@@ -7,6 +7,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # Every check, the long ones included, runs on main after a merge and once a night;
+  # a pull request runs the fast tier (the long jobs are marked "main and nightly only").
+  schedule:
+    - cron: '30 1 * * *'
 
 concurrency:
   # One run per PR commit: a newer push to the same PR cancels the older run; main keeps every run.
@@ -23,7 +27,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cxx: [g++, clang++-18]
+        # main and nightly: both compilers; a pull request: g++ only.
+        cxx: ${{ fromJSON(github.event_name == 'pull_request' && '["g++"]' || '["g++","clang++-18"]') }}
     steps:
       - uses: actions/checkout@v4
       - name: Bound host package downloads
@@ -483,12 +488,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cxx: [g++, clang++-18]
-        standard: [c++20]
-        mode: [release]
-        include:
-          - {cxx: clang++-18, standard: c++20, mode: sanitized}
-          - {cxx: g++, standard: c++20, mode: nullchecks}
+        # main and nightly: g++ and clang release, clang sanitized, g++ nullchecks; a pull request: g++ release.
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"cxx":"g++","standard":"c++20","mode":"release"}]' || '[{"cxx":"g++","standard":"c++20","mode":"release"},{"cxx":"clang++-18","standard":"c++20","mode":"release"},{"cxx":"clang++-18","standard":"c++20","mode":"sanitized"},{"cxx":"g++","standard":"c++20","mode":"nullchecks"}]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -977,6 +978,8 @@ jobs:
           if-no-files-found: ignore
   arm:
     name: Cortex-M7 compile and link
+    # main and nightly only: about 55 minutes; agents run the ARM gate locally on both compilers.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
