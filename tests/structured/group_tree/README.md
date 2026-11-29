@@ -37,8 +37,8 @@ directory must be outside the checkout. Nothing touches a device.
    space shared by the families (`idOf<>` and `model.idOf<>()`), O(1) encoded
    dispatch through the unchanged `ModelView` with an empty row where a group
    has none of a family, the registry's two `Config` names, the per-family
-   catalog form of the same tables (`telemetry/testing/V30Model.hpp`, v3.0
-   bytes), ABI revision 6, and typed access by path: `read<>` of a
+   catalog form of the same tables (the catalog engine,
+   `telemetry::detail::CatalogModel`, a flat descriptor), ABI revision 6, and typed access by path: `read<>` of a
    Field, a member and an array element, `write<>` of a whole Field in each
    branch, `call<>` of a Command and a Service. Named handles
    (`endpoint<model, "adc/channel1/Gain">`) for a Field, a member, an element,
@@ -76,10 +76,9 @@ directory must be outside the checkout. Nothing touches a device.
    `EmptyEndpointCatalog`, `TableGroup`, `makeId` (both forms), `tryMakeId`,
    typed access by a compile-time ID (`fields().read<id>()`, `write<id>()`,
    `get<id>()`, `readAs<T, id>()`, `commands().call<id>()`,
-   `services().call<id>()`), `model.flat()` and `telemetry::testing::V30Model`
-   must each fail with GCC's or Clang's diagnostic for it; the control builds
-   handles, paths, `idOf`, `handle.id`, runtime-ID access and checks that the
-   testing header was not included.
+   `services().call<id>()`) and `model.flat()` must each fail with GCC's or
+   Clang's diagnostic for it; the control builds handles, paths, `idOf`,
+   `handle.id` and runtime-ID access.
 4. **ARM.** With `--arm-cxx`, the tree descriptor from ARM GCC must equal
    `tree.hex`, and `DispatchSize.cpp` links `dispatch_root` alone over the same
    endpoints as a tree and as today's flat catalogs. `HandleSize.cpp` writes
@@ -97,7 +96,7 @@ path or name, the ARM sizes and the handle comparison.
 
 `tree.hex` (1130 B) is produced byte for byte by MinGW g++ 15.1.0, g++ 13.3.0
 and clang++ 18.1.3 (WSL), and by arm-none-eabi-g++ 14.3.1 (CubeIDE 2.0.0). The
-same endpoints as flat v3.0 catalogs take 1305 B: one group record replaces
+same endpoints as flat catalogs take 1305 B: one group record replaces
 up to three family catalog records.
 
 What a diagnostic names, besides its message:

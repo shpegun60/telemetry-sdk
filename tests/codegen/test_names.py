@@ -1,13 +1,11 @@
-"""Descriptor v3.1 in the generator: type names, the group tree, attributes, v3.0 identity.
+"""Descriptor v3.1 in the generator: type names, the group tree, attributes, the flat form.
 
 The goldens are the reviewed output of names.write_goldens(); every other file
-is pinned by the golden manifest's hashes. The v3.0 output is pinned by
-v30_output_hashes.json: the frozen v3.0 descriptors in the one group form.
+is pinned by the golden manifest's hashes.
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 """
 import contextlib
 import difflib
-import hashlib
 import io
 import json
 from pathlib import Path
@@ -23,9 +21,8 @@ from names import golden  # noqa: E402
 from tools.telemetry_codegen import cli  # noqa: E402
 from tools.telemetry_codegen.cli import render  # noqa: E402
 from tools.telemetry_codegen.generators.cpp import generate as generate_cpp  # noqa: E402
+from tools.telemetry_codegen.parser import VERSION_REFUSAL, InvalidDescriptor  # noqa: E402
 from tools.telemetry_codegen.schema import load_schema  # noqa: E402
-
-V30_HASHES = Path(__file__).resolve().parent / "v30_output_hashes.json"
 
 
 def text(data):
@@ -33,20 +30,16 @@ def text(data):
     return data.replace(b"\r\n", b"\n")
 
 
-class V30IdentityTests(unittest.TestCase):
-    def test_v30_input_gives_the_frozen_output(self):
-        """Every core profile of the three v3.0 goldens matches the pinned hashes of the group form."""
-        baseline = json.loads(V30_HASHES.read_text())["profiles"]
-        for fixture in ("empty", "mixed", "edge"):
-            schema = load_schema(names.fixture(fixture))
-            self.assertEqual(schema.minor, 0)
-            for profile, options in (("core", False), ("core-options", True)):
-                files = render(schema, ("cpp", "js", "ts"), client_runtime=options, structural_metadata=options)
-                hashes = {path: hashlib.sha256(data).hexdigest() for path, data in files.items()}
-                self.assertEqual(hashes, baseline[f"{fixture}-{profile}"]["generated"], fixture + "-" + profile)
+class FlatInputTests(unittest.TestCase):
+    def test_v30_input_is_refused(self):
+        """A descriptor v3.0 (minor 0) is refused with the one wording of the three decoders."""
+        data = bytearray(names.fixture("mixed"))
+        data[6] = 0
+        with self.assertRaisesRegex(InvalidDescriptor, "^" + re.escape(VERSION_REFUSAL) + "$"):
+            load_schema(golden.rehash(bytes(data)))
 
-    def test_v30_input_gets_the_group_form(self):
-        """A v3.0 descriptor generates the one group form, with no per-family symbols."""
+    def test_flat_input_gets_the_group_form(self):
+        """A flat descriptor generates the one group form, with no per-family symbols."""
         files = render(load_schema(names.fixture("mixed")), ("cpp", "js", "ts"), client_runtime=True)
         endpoints = files["cpp/device_api/Endpoints.hpp"].decode()
         self.assertIn("namespace motor {\ninline constexpr endpoint::Field<detail::Type_1> Enabled{0, 1, 1, 1};",
@@ -101,7 +94,7 @@ class GoldenTests(unittest.TestCase):
         self.assertEqual(schema["endpoints"][2]["path"], "adc/channel1/Gain")
 
     def test_exact_header_and_real_minor(self):
-        for name in ("named", "tree", "attrs", "tree_unnamed", "flat_roots"):
+        for name in ("named", "tree", "attrs", "tree_unnamed", "flat_roots", "mixed", "empty"):
             data = names.fixture(name)
             schema = load_schema(data)
             self.assertEqual(schema.minor, 1)
@@ -175,13 +168,9 @@ class HandleTests(unittest.TestCase):
         # symbols take the kind, and the root group is not a device method.
         groups = ((("read", [(2, "Reset"), (2, "Mode")]),), (("read", [(0, "Reset")]),), ())
         from test_core import descriptor
-        for minor in (0, 1):
-            flat = bytearray(descriptor((golden.enum_type(12, 2, 1, [(0, "A")], name="Kind"),), groups))
-            flat[6] = minor  # the name makes it v3.1; without it the input is v3.0
-            if minor == 0:
-                flat = bytearray(descriptor((golden.enum_type(12, 2, 1, [(0, "A")]),), groups))
-            schema = load_schema(golden.rehash(bytes(flat)))
-            self.assertEqual(schema.minor, minor)
+        for name in ("Kind", None):  # with a type name and without one; both are v3.1
+            schema = load_schema(descriptor((golden.enum_type(12, 2, 1, [(0, "A")], name=name),), groups))
+            self.assertEqual(schema.minor, 1)
             roots, leaves = handle_tree(schema)
             self.assertEqual([symbol for symbol, _ in roots], ["read_2"])
             self.assertEqual([(leaf.path, leaf.registered, leaf.access) for leaf in leaves],
@@ -268,7 +257,8 @@ class SourceTests(unittest.TestCase):
         self.assertIn("ts::service<&serviceWith<::device_api::detail::Type_17, ::device_api::detail::Type_18>>", tree)
         self.assertIn("::telemetry::descriptor::Descriptor{model}", tree)
         flat = names.rebuild_source(load_schema(names.fixture("edge")))
-        self.assertIn("::telemetry::descriptor::withoutTypeNames(model)", flat)
+        self.assertIn("::telemetry::descriptor::Descriptor{model}", flat)
+        self.assertNotIn("withoutTypeNames", flat)
         self.assertIn("ts::FieldTable<> table1_1{};", flat)
         flat, tree = names.root_twins()
         self.assertEqual([e.id for e in load_schema(flat).endpoints], [e.id for e in load_schema(tree).endpoints])

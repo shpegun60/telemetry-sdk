@@ -1,12 +1,13 @@
 /*
  * @file telemetry_config.hpp
- * @brief Pins the MCU qualification fixture to descriptor v3.0 (no type names).
+ * @brief Keeps the MCU qualification fixture's type names off.
  * @author Ruslan Kovtun (shpegun60), codexAi
  * SPDX-License-Identifier: MIT
  *
  * The H7S fixture image and its host/ARM qualification builds publish the
- * 1775-byte v3.0 descriptor that verify.py and the historical receipts pin.
- * This project file keeps that image v3.0 while the SDK default emits names;
+ * fixture's descriptor v3.1 without type names, as the historical receipts
+ * recorded it without them. This project file keeps names off while the SDK
+ * default emits them;
  * mcu/run.py and mcu/h7s/run.py put this directory on the include path.
  */
 #ifndef TELEMETRY_TESTS_MCU_CONFIG_HPP

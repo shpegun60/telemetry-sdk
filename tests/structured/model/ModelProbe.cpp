@@ -6,7 +6,7 @@
  */
 
 #include <telemetry/Telemetry.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 
 #include <array>
 #include <cstddef>
@@ -55,14 +55,15 @@ inline constexpr ts::Model model{
               ts::service<&Device::readCalibration>("LateRead", ownerSlot))};
 inline constexpr auto readCalibration = ts::endpoint<model, "calibration/ReadCalibration">;
 
-// The catalog engine under the tree, through the testing header: decltype on
+// The catalog engine under the tree: decltype on
 // the inline constexpr empty markers retains const, and explicit Model
 // arguments must support those same live objects as deduction does.
-namespace v30 = ts::testing;
-inline constexpr v30::ServiceCatalogTable services{v30::group("calibration", local)};
-using ConstEmptyModel =
-    v30::V30Model<decltype(v30::emptyFields), decltype(v30::emptyCommands), decltype(services)>;
-inline constexpr ConstEmptyModel constEmptyModel{v30::emptyFields, v30::emptyCommands, services};
+namespace engine = ts::detail;
+inline constexpr engine::ServiceCatalogTable services{engine::tableGroup("calibration", local)};
+using ConstEmptyModel = engine::CatalogModel<decltype(engine::emptyFields),
+                                             decltype(engine::emptyCommands), decltype(services)>;
+inline constexpr ConstEmptyModel constEmptyModel{engine::emptyFields, engine::emptyCommands,
+                                                 services};
 inline constexpr auto constEmptyView = constEmptyModel.view();
 static_assert(constEmptyModel.fieldIndex().count() == 0);
 static_assert(constEmptyModel.commandIndex().count() == 0);
@@ -87,10 +88,12 @@ ts::CommandResult execute() noexcept
 
 inline constexpr ts::FieldTable constLocalFields{ts::field<&readValue>("Value")};
 inline constexpr ts::CommandTable constLocalCommands{ts::command<&execute>("Execute")};
-inline constexpr v30::FieldCatalogTable constFields{v30::group("fields", constLocalFields)};
-inline constexpr v30::CommandCatalogTable constCommands{v30::group("commands", constLocalCommands)};
+inline constexpr engine::FieldCatalogTable constFields{
+    engine::tableGroup("fields", constLocalFields)};
+inline constexpr engine::CommandCatalogTable constCommands{
+    engine::tableGroup("commands", constLocalCommands)};
 using ConstFullModel =
-    v30::V30Model<decltype(constFields), decltype(constCommands), decltype(services)>;
+    engine::CatalogModel<decltype(constFields), decltype(constCommands), decltype(services)>;
 inline constexpr ConstFullModel constFullModel{constFields, constCommands, services};
 inline constexpr auto constFullView = constFullModel.view();
 static_assert(constFullView.fields.count() == 1 && constFullView.fieldCatalogCount == 1);

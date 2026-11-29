@@ -1,16 +1,17 @@
-"""Independent explicit fixtures for descriptor v3.0 and v3.1 (not producer-generated).
+"""Independent explicit fixtures for descriptor v3.1 (not producer-generated).
 
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
-v3.0: mixed, edge, empty. v3.1: named (mixed with its three C++ type names),
-attrs (named plus advisory and application attributes on every record kind)
-and tree (the GroupTree mode: two branches, adc and metrology, in one shared
-tree of group records).
-The v3.1 table lists accepted inputs and one malformed descriptor per rule,
-with the verdict that the C++, JS and Python decoders must all give.
+Flat (per-family catalogs) without type names: mixed, edge, empty. With
+names: named (mixed with its three C++ type names) and attrs (named plus
+advisory and application attributes on every record kind). The GroupTree
+mode: tree (two branches, adc and metrology, in one shared tree of group
+records). Every one is minor 1: descriptor v3.0 (minor 0) is refused.
+The decoder table lists accepted inputs and one malformed descriptor per
+rule, with the verdict that the C++, JS and Python decoders must all give.
 """
 import json
 import struct
-from parser import fingerprint
+from parser import VERSION_REFUSAL, fingerprint
 
 
 def u32(*values):
@@ -217,7 +218,7 @@ def fixture(which, names=None, attributes=None, minor=None, extra=None, motor='m
                 first += len(entries)
             counts[(category - 1) * 2 + 1] = first
     if minor is None:
-        minor = 1 if names or attributes else 0
+        minor = 1
     type_bytes, catalog_bytes, endpoint_bytes = b''.join(types), b''.join(catalogs), b''.join(endpoints)
     total = 64 + len(type_bytes) + len(catalog_bytes) + len(endpoint_bytes)
     header = b'TDS3' + struct.pack('<4HIQ10I', 3, minor, 64, 0, total, 0, len(types), *counts,
@@ -234,7 +235,7 @@ def rehash(data):
 
 
 def negative_cases():
-    """One v3.1 rule broken per case; every decoder must refuse with the verdict.
+    """One rule broken per case; every decoder must refuse with the verdict.
 
     verdict is the C++ runtime::ParseError name; python and js are substrings
     of the Python InvalidDescriptor and JS TelemetryFormatError messages.
@@ -245,11 +246,13 @@ def negative_cases():
         cases.append(dict(name=name, verdict=verdict, python=python, js=js, hex=data.hex()))
 
     struct15 = {('type', 15): attribute(ADVISORY_A)}
-    # Header minor and type names.
+    # Header minor: descriptor v3.0 has one refusal, worded alike in every
+    # language; any other minor but 1 is an unknown header.
+    add('minor-0', fixture('mixed', minor=0), 'Version', VERSION_REFUSAL, VERSION_REFUSAL)
+    add('minor-0-with-name', fixture('named', minor=0), 'Version', VERSION_REFUSAL, VERSION_REFUSAL)
+    add('minor-0-group-tree', tree_fixture(minor=0), 'Version', VERSION_REFUSAL, VERSION_REFUSAL)
     add('minor-2', fixture('named', minor=2), 'Header', 'header version', 'Descriptor version')
-    add('minor-1-without-name-or-attribute', fixture('mixed', minor=1), 'Header', 'header version',
-        'Descriptor version')
-    add('minor-0-with-name', fixture('named', minor=0), 'Reserved', 'reserved bytes', 'Nonzero reserved')
+    # Type names.
     add('named-void', fixture('named', extra={('type', 0): dict(name='Nothing')}), 'TypeShape',
         'type kind', 'Type name on')
     add('named-scalar', fixture('named', extra={('type', 2): dict(name='Byte')}), 'TypeShape',
@@ -283,8 +286,6 @@ def negative_cases():
     struct.pack_into('<I', data, cursor + 8 + 12, payload)
     add('truncated-type-name', rehash(data), 'Record', 'truncated record', 'Truncated record')
     # Attribute area behind record header flags bit 0.
-    add('attribute-flag-on-minor-0', fixture('mixed', attributes=struct15, minor=0), 'Reserved',
-        'reserved bytes', 'Nonzero reserved')
     add('attribute-flag-without-attribute', fixture('named', extra={('type', 14): dict(flags=1)}), 'Record',
         'flag without attribute', 'Attribute flag without attribute')
     add('record-flag-bit-1', fixture('named', extra={('type', 14): dict(flags=2)}), 'Reserved',
@@ -318,7 +319,6 @@ def negative_cases():
         add(f'unknown-critical-tag-{tag:02x}', fixture('named', attributes={('type', 14): attribute(tag)}),
             'Record', 'unknown critical attribute tag', 'Unknown critical attribute tag')
     # GroupTree: the header flag, group records and the tree's name rules.
-    add('group-tree-on-minor-0', tree_fixture(minor=0), 'Header', 'header version', 'Header size/flags')
     add('header-flag-bit-1', tree_fixture(flags=2), 'Header', 'header version', 'Header size/flags')
     add('header-flags-tree-and-bit-1', tree_fixture(flags=3), 'Header', 'header version', 'Header size/flags')
     add('tree-catalog-counts-differ', tree_fixture(counts=[4, 5, 3, 1, 4, 1]), 'Header',
@@ -359,8 +359,9 @@ def negative_cases():
 
 
 def positive_cases():
-    """v3.1 inputs every decoder must accept; stripped names the v3.0/v3.1 model each equals."""
+    """Inputs every decoder must accept; equals names the golden whose model each decodes to."""
     return [
+        dict(name='flat-without-names', hex=fixture('mixed').hex(), equals='mixed'),
         dict(name='named', hex=fixture('named').hex(), equals='named'),
         dict(name='attrs', hex=fixture('attrs').hex(), equals='named'),
         dict(name='attrs-without-names', hex=fixture('mixed', attributes=MIXED_ATTRIBUTES).hex(),

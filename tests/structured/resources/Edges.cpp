@@ -42,17 +42,19 @@ float nan() noexcept
 constexpr ts::FieldTable numeric{ts::field<&u64>("U64"), ts::field<&s64>("S64"),
                                  ts::field<&nan>("NaN")};
 // The catalog engine with deduced and explicit const-qualified arguments.
-constexpr fixture::v30::FieldCatalogTable numericFields{fixture::v30::group("numeric", numeric)};
-constexpr fixture::v30::V30Model numericModel{numericFields, fixture::v30::emptyCommands, services};
+constexpr fixture::engine::FieldCatalogTable numericFields{
+    fixture::engine::tableGroup("numeric", numeric)};
+constexpr fixture::engine::CatalogModel numericModel{numericFields, fixture::engine::emptyCommands,
+                                                     services};
 constexpr ::telemetry::descriptor::Descriptor numericDescriptor{numericModel};
 std::array<std::byte, numericModel.maxFieldScratch()> numericStorage;
 ts::Workspace numericWorkspace{numericStorage};
 constexpr rs::ValuesFile numbers{numericDescriptor, numericWorkspace};
 
 using ExactCvNumericModel =
-    fixture::v30::V30Model<decltype(numericFields), decltype(fixture::v30::emptyCommands),
-                           decltype(services)>;
-constexpr ExactCvNumericModel exactCvNumericModel{numericFields, fixture::v30::emptyCommands,
+    fixture::engine::CatalogModel<decltype(numericFields), decltype(fixture::engine::emptyCommands),
+                                  decltype(services)>;
+constexpr ExactCvNumericModel exactCvNumericModel{numericFields, fixture::engine::emptyCommands,
                                                   services};
 constexpr ::telemetry::descriptor::Descriptor exactCvNumericDescriptor{exactCvNumericModel};
 constexpr rs::ValuesFile exactCvNumbers{exactCvNumericDescriptor, numericWorkspace};
@@ -106,9 +108,11 @@ int main()
 
 	char invalidName[] = "Duplicate";
 	const ts::FieldTable badTable{ts::field<&u64>(invalidName), ts::field<&s64>(invalidName)};
-	// Duplicate names are a v3.0 catalog's refusal; a tree refuses them earlier.
-	const fixture::v30::FieldCatalogTable badFields{fixture::v30::group("bad", badTable)};
-	const fixture::v30::V30Model badModel{badFields, fixture::v30::emptyCommands, services};
+	// Duplicate names are a flat catalog's refusal; a tree refuses them earlier.
+	const fixture::engine::FieldCatalogTable badFields{
+	    fixture::engine::tableGroup("bad", badTable)};
+	const fixture::engine::CatalogModel badModel{badFields, fixture::engine::emptyCommands,
+	                                             services};
 	const ::telemetry::descriptor::Descriptor badDescriptor{badModel};
 	assert(!badDescriptor.valid());
 	rs::ValuesFile rejected{badDescriptor, workspace};

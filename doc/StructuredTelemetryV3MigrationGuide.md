@@ -3,11 +3,12 @@
 Автори: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
 [Індекс](README.md) · [Посібник](user/README.md) · [Архітектура](Architecture.md) ·
-[API](../lib/telemetry/README.md) · [Wire v3.0](WireV3.md)
+[API](../lib/telemetry/README.md) · [Wire v3.1](WireV3.md)
 
 Це чинна карта перенесення consumer. Поточний repository має один C++20
-`telemetry`, exact native values, owning/borrowed outputs та binary wire
-v3.0 з адитивним descriptor v3.1 ([нижче](#descriptor-v31-імена-типів-і-дерево-груп)).
+`telemetry`, exact native values, owning/borrowed outputs та binary
+descriptor v3.1, єдину версію: descriptor v3.0 відхиляється
+([нижче](#v31-only-v30-descriptors-are-refused)).
 Source, in-memory ABI і wire compatibility з попереднім Scalar/v2.1
 API не надаються. Нове підключення починайте з
 [GettingStarted](user/GettingStarted.md).
@@ -19,6 +20,7 @@ API не надаються. Нове підключення починайте 
 - [Native access та lifetimes](#native-access-та-lifetimes)
 - [Encoded transport і resources](#encoded-transport-і-resources)
 - [One way: the group tree, paths and handles](#one-way-the-group-tree-paths-and-handles)
+- [v3.1 only: v3.0 descriptors are refused](#v31-only-v30-descriptors-are-refused)
 - [Descriptor v3.1: імена типів і дерево груп](#descriptor-v31-імена-типів-і-дерево-груп)
 - [Перевірка перенесення](#перевірка-перенесення)
 - [Походження попередніх результатів](#походження-попередніх-результатів)
@@ -137,8 +139,8 @@ capacity. Один Values token неподільний; READ payload має вм
 найбільший Field. Resource cursor — provider-owned state; продовжуйте
 операцію з повернутого `next`, а не з самостійно вгаданого offset.
 
-Descriptor/Values fingerprint та canonical bytes лишаються wire v3.0
-після додавання borrowed outputs. In-memory ABI змінюється окремо.
+Descriptor/Values fingerprint та canonical bytes не змінюються після
+додавання borrowed outputs. In-memory ABI змінюється окремо.
 Зберігайте дві перевірки: dispatch та endpoint status; віддавайте рівно
 committed payload bytes. Деталі — у [wire reference](WireV3.md),
 [transport walkthrough](user/TransportWalkthrough.md) та
@@ -149,8 +151,9 @@ committed payload bytes. Деталі — у [wire reference](WireV3.md),
 One way to write a device: the group tree, paths and handles, on the device,
 the generated Static clients and the Dynamic clients. The flat Model, the
 public `makeId` and the per-family generated symbols are removed. No device
-used the SDK in its released form yet, so nothing is kept for compatibility;
-hosts still read v3.0 descriptors from older devices.
+used the SDK in its released form yet, so nothing is kept for compatibility.
+The same holds for descriptor v3.0, which hosts now refuse
+([below](#v31-only-v30-descriptors-are-refused)).
 
 ### What was removed and what replaces it
 
@@ -168,9 +171,8 @@ Runtime IDs stay: an ID from a packet goes through `model.fields()`,
 `visit(id, visitor)`, `call(id[, request])`, `callAs<R>(id[, request])`) or the
 encoded functions over `model.view()`. Local tables (`FieldTable`,
 `CommandTable`, `ServiceTable`) stay for native access without a Model. The
-catalog engine under the tree is internal (`telemetry::detail`); the
-testing-only `telemetry/testing/V30Model.hpp` names it for v3.0 checks and is
-neither installed nor included by `Telemetry.hpp`.
+catalog engine under the tree is internal (`telemetry::detail`); only its own
+checks name it.
 
 ### Before and after
 
@@ -222,13 +224,46 @@ device.read<"motor/RPM">(callback);               // after: the path form
   of the second and later groups. Paths do not change; a hand-written client
   that stores an ID stores it with the descriptor's fingerprint
   ([WireV3: PackedId](WireV3.md#packedid)).
-- **Descriptor.** A tree always carries the GroupTree flag, so its descriptor
-  is v3.1 even with `TELEMETRY_TYPE_NAMES 0`. Hosts built with this SDK read
-  v3.0 and v3.1 alike; a host older than descriptor v3.1 needs rebuilding.
-- **v3.0 input to the generator.** A v3.0 descriptor generates the same group
-  form: its catalogs of one name are one root group of the three families, and
-  a Field and a Command sharing a name there get a kind suffix
+- **Descriptor.** Every descriptor is v3.1, with `TELEMETRY_TYPE_NAMES 0` too.
+  Hosts built with this SDK read v3.1 only; a host older than descriptor v3.1
+  needs rebuilding.
+- **A flat descriptor in the generator.** A flat descriptor generates the same
+  group form: its catalogs of one name are one root group of the three
+  families, and a Field and a Command sharing a name there get a kind suffix
   (`control::Reset_Field`, `control::Reset_Command`) and no path form.
+
+## v3.1 only: v3.0 descriptors are refused
+
+The owner, 26 November 2026: "All the old descriptors too - we migrate
+nothing, there is not one project on this library yet." Descriptor v3.1 is
+the only descriptor version. Every decoder refuses a v3.0 descriptor (header
+minor 0) with one error, worded alike in the three languages:
+
+```text
+Descriptor v3.0 is not supported: this SDK reads descriptor v3.1 only
+```
+
+| Decoder | The refusal |
+| --- | --- |
+| C++ `telemetry::runtime::RuntimeSchema::parse` | `ParseError::Version`; its text is `telemetry::runtime::versionRefusal` |
+| JS `web/telemetry.js` `parseDescriptor` | `TelemetryFormatError` with the message `versionRefusal` |
+| Python `tools/telemetry_codegen/parser.py` (and the generator) | `InvalidDescriptor` with the message `VERSION_REFUSAL` |
+
+Nothing converts a v3.0 descriptor, and the generator takes no v3.0 input.
+
+| Situation | What to do |
+| --- | --- |
+| A device built with this SDK | Nothing: its `Model` is a group tree, and its descriptor is v3.1 |
+| `#define TELEMETRY_TYPE_NAMES 0` | Nothing: it still leaves every type name out, and the descriptor is v3.1 without names |
+| A host (Dynamic client, UX, Inspector) | Rebuild it with this SDK; it then refuses a v3.0 device with the message above |
+| A v3.0 descriptor saved in a file, a project or a test fixture | Read the descriptor again from a device built with this SDK; a static SDK generated from v3.0 is regenerated from it |
+| A check that used the testing-only `telemetry/testing/V30Model.hpp` | The header is removed; the catalog engine's own checks name `telemetry::detail::CatalogModel`, whose flat descriptor is v3.1 too |
+
+The frozen goldens `mixed.hex`, `edge.hex`, `empty.hex` and `values.hex` keep
+their models and are v3.1 now (minor 1, new fingerprints); the generator's
+pinned v3.0 outputs (`tests/codegen/v30_output_hashes.json`) are removed.
+Historical hardware receipts keep their recorded v3.0 bytes as archived
+evidence and are not re-run.
 
 ## Descriptor v3.1: імена типів і дерево груп
 
@@ -239,8 +274,8 @@ enum чи struct надсилає їх і має відповідний fingerpr
 
 | Ситуація | Що зробити |
 | --- | --- |
-| Host зібраний з цим SDK (Dynamic client, UX, Inspector) | Нічого: hosts читають v3.0 і v3.1 |
-| Host старший за цей SDK | Він відмовляє descriptor v3.1: перезберіть host, або вимкніть імена на пристрої |
+| Host зібраний з цим SDK (Dynamic client, UX, Inspector) | Нічого: hosts читають v3.1 і відмовляють v3.0 |
+| Host старший за цей SDK | Він відмовляє descriptor v3.1: перезберіть host; вимкнення імен не допоможе, descriptor лишається v3.1 |
 | Static SDK, згенерований зі старого descriptor | Перегенеруйте його; per-family symbols (`fields::`) замініть символами групи ([вище](#one-way-the-group-tree-paths-and-handles)) |
 | Пристрій без імен типів | `#define TELEMETRY_TYPE_NAMES 0` у `telemetry_config.hpp` пристрою на include path, або `-DTELEMETRY_TYPE_NAMES=0` для кожного translation unit; дерево лишається v3.1 |
 | Два типи з однаковим ім'ям (`DuplicateName`) | `TypeReflection<T>` з `typeName("...")` для одного з них або `noTypeName()` |

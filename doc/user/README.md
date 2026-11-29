@@ -62,7 +62,7 @@
 | [Model](Model.md) | Спільний structural registry, ModelView, TypeIds і encoded access | [Codec and Workspace](CodecAndWorkspace.md) |
 | [Codec and Workspace](CodecAndWorkspace.md) | Canonical bytes, Lease lifetime, storage budget, scratch і overlap | [Descriptor and Values](DescriptorAndValues.md) |
 | [Resource files](Resources.md) | Provider signatures, FileSystem/FileView, cursor, partial transfer і capability | [Descriptor and Values](DescriptorAndValues.md) |
-| [Descriptor and Values](DescriptorAndValues.md) | Model metadata, live Fields, fingerprint, buffers і token boundaries | [Wire v3.0 і v3.1](../WireV3.md) |
+| [Descriptor and Values](DescriptorAndValues.md) | Model metadata, live Fields, fingerprint, buffers і token boundaries | [Wire v3.1](../WireV3.md) |
 | [Reading a Field without the SDK](ReadingAFieldByHand.md) | Один FieldRead через TCP байт за байтом: файли, descriptor, ID `1:0`, session, request і reply | [Request and reply frames](../WireV3.md#request-and-reply-frames-teq1-v1) |
 | [Resource packet protocol](../../lib/resource/protocol/README.md) | Exact LIST/STAT/READ/WRITE/SAVE envelopes і errors | [Transport walkthrough](TransportWalkthrough.md) |
 | [COBS integration](COBSIntegration.md) | Real `cobs::Endpoint`, pending TX ownership і повний resource round trip | [COBS example](../../examples/cobs_integration/README.md) |

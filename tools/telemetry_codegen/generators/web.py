@@ -336,11 +336,11 @@ def _named_scopes(schema):
 
 
 def _named_types_runtime(schema, typed: bool) -> list[str]:
-    """v3.1: `types.adc.Config` is the codec (or enum dictionary) of the type named adc::Config."""
+    """`types.adc.Config` is the codec (or enum dictionary) of the type named adc::Config."""
     scopes = _named_scopes(schema)
     if not scopes:
         return []
-    lines = ["// Named types (descriptor v3.1), by their wire scope: adc::Config is types.adc.Config."]
+    lines = ["// Named types, by their wire scope: adc::Config is types.adc.Config."]
     if typed:
         lines.append("export namespace types {")
         for scope, rows in scopes.items():
@@ -398,7 +398,7 @@ def _tree_members(schema):
 
 def _group_comment(schema, separator):
     if schema.groups is not None:
-        return f"// Group tree (descriptor v3.1): adc{separator}channel1{separator}Gain is the path adc/channel1/Gain."
+        return f"// Group tree: adc{separator}channel1{separator}Gain is the path adc/channel1/Gain."
     return f"// Groups: the catalogs of one name are one group; motor{separator}Config is the path motor/Config."
 
 
@@ -516,7 +516,7 @@ def _tree_declarations(schema, wire_editing=False) -> list[str]:
 
 
 def _declarations(schema, wire_editing=False) -> str:
-    lines = ["// Generated telemetry v3.0 contract. SPDX-License-Identifier: MIT."]
+    lines = ["// Generated telemetry descriptor v3.1 contract. SPDX-License-Identifier: MIT."]
     lines += _types(schema, wire_editing)
     lines += ["export declare class TelemetryCodecError extends Error { constructor(reason: string); }",
               f"export declare const fingerprint: {schema.fingerprint}n;",
@@ -540,7 +540,7 @@ def _declarations(schema, wire_editing=False) -> str:
 
 
 def _runtime(schema, typed: bool, wire_editing=False) -> str:
-    lines = ["// Generated telemetry v3.0 codec. SPDX-License-Identifier: MIT.",
+    lines = ["// Generated telemetry descriptor v3.1 codec. SPDX-License-Identifier: MIT.",
              "// Pure payloads only: transport status envelopes are owned by the application.",
              "// Arrays are ordinary JS arrays. Decoded aggregates own their data.",
              "// Aggregate encodeInto may write a prefix before a later member is rejected.",

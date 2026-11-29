@@ -80,7 +80,7 @@ REMOVED_FAILURES = {
     9: _missing('TableGroup'), 10: _missing('makeId'), 11: _missing('makeId'),
     12: _missing('tryMakeId'),
     **{case: r'is private within this context|is a private member of' for case in range(13, 19)},
-    19: rf"has no member named {QUOTE}flat{QUOTE}|no member named {QUOTE}flat{QUOTE}", 20: _missing('testing'),
+    19: rf"has no member named {QUOTE}flat{QUOTE}|no member named {QUOTE}flat{QUOTE}",
 }
 REMOVED_CONTROLS = (100,)
 # What each diagnostic names besides its message: the path or the bad name.

@@ -3,10 +3,10 @@
 Автори: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
 [Індекс](README.md) · [Посібник](user/README.md) · [API](../lib/telemetry/README.md) ·
-[Wire v3.0](WireV3.md) · [Перевірки](../tests/README.md)
+[Wire v3.1](WireV3.md) · [Перевірки](../tests/README.md)
 
 Це карта чинної реалізації: незалежні [модулі](Modules.md), native
-Field/Command/Service та формат descriptor/values v3.0. Приклади, команди
+Field/Command/Service та формат descriptor v3.1 і Values. Приклади, команди
 збирання й порядок першого підключення — у [посібнику](user/README.md).
 
 ## Навігація
@@ -154,7 +154,7 @@ symbols перевіряють exact view layout на межі модулів. �
 
 ## Descriptor and Values
 
-[Wire v3.0](WireV3.md) визначає всі headers, records, коди та порядки bytes.
+[Wire v3.1](WireV3.md) визначає всі headers, records, коди та порядки bytes.
 Descriptor — immutable model structure; його створення/read/hash не читає
 getter. FNV-1a-64 fingerprint пов'язує descriptor і Values, включає metadata
 та shape, не включає поточні values, pointers чи slot state.

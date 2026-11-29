@@ -3,7 +3,7 @@
 Автори: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
 [API Overview](APIOverview.md) · [Посібник](README.md) · [Resource files](Resources.md) ·
-[V3 provider API](../../lib/integration/telemetry/v3/README.md) · [Wire v3.0](../WireV3.md)
+[V3 provider API](../../lib/integration/telemetry/v3/README.md) · [Wire v3.1](../WireV3.md)
 
 Перед providers прочитайте [Model](Model.md); для payload/scratch capacities
 та lifetime leases є окремий [Codec and Workspace](CodecAndWorkspace.md).
@@ -139,7 +139,7 @@ Explicit profile для `Descriptor<Fields, Commands, Services, Profile>`
 змінює technical parser/model ceilings у підтриманому profile interface.
 Він не додає business limits чи unsupported wire types.
 Default 11 constants і descriptor layout описані у
-[Wire v3.0](../WireV3.md#default-technical-ceilings).
+[Wire v3.1](../WireV3.md#default-technical-ceilings).
 
 `DescriptorError` має окремий domain від resource/dispatch status:
 
@@ -259,10 +259,10 @@ Client reading algorithm:
 ## Fingerprint та зміни моделі
 
 Fingerprint — FNV-1a-64 canonical immutable descriptor. Він включає
-names, shape, endpoint order/capabilities і enum dictionary. With descriptor
-v3.1 it also covers type names and attribute areas, so a renamed type or
-switching `TELEMETRY_TYPE_NAMES` changes the fingerprint; names off gives
-exactly the v3.0 bytes and fingerprint. Live values,
+names, shape, endpoint order/capabilities і enum dictionary. It also covers
+type names and attribute areas, so a renamed type or switching
+`TELEMETRY_TYPE_NAMES` changes the fingerprint; names off gives a descriptor
+that is still v3.1, without names. Live values,
 owner/callback pointers і slot Ready/empty state не входять.
 Slot rebind, Field mutation чи owning→borrowed output з тією самою
 canonical shape не змінює descriptor bytes.
@@ -365,6 +365,6 @@ signaling/quiet NaN patterns для F32/F64. Для NaN вони вимагаю�
 | Mixed reflected DTOs, immutable descriptor та Values | [Device.hpp](../../examples/structured_client/Device.hpp), [client README](https://github.com/shpegun60/telemetry-ux/blob/a336b8c2984d5adf235b0791b545a37d3da3cc8b/examples/structured_client/README.md) |
 | Незалежний JS parser/codec, U64/S64 BigInt і shape-driven payload | [Client API](../../tests/structured/client/README.md), [telemetry.js](../../web/telemetry.js) |
 | Provider internals, exact default/profile contracts і qmake | [V3 README](../../lib/integration/telemetry/v3/README.md) |
-| Exact bytes/header/record/fingerprint reference | [Wire v3.0](../WireV3.md) |
+| Exact bytes/header/record/fingerprint reference | [Wire v3.1](../WireV3.md) |
 | Host, sanitizer, ARM та H7S доказові межі | [Descriptor checks](../../tests/structured/descriptor/README.md), [Values checks](../../tests/structured/resources/README.md) |
 | Receive framing, LIST і file transfer | [Transport walkthrough](TransportWalkthrough.md) |

@@ -23,6 +23,10 @@ a permanent artifact archive. The neutral build/helper contract is in
 [h7s_support](../../../h7s_support/README.md).
 
 The adjacent `verify.py --self-test` performs offline receipt/mutation
-validation. It does not operate the device or establish a fresh run.
+validation. It does not operate the device or establish a fresh run. It checks
+the receipt against itself only: its fields must be the UART lines it
+recorded, and every reader of both images must report one checksum per
+profile. The run read its own snapshot's descriptor, then v3.0; today's
+descriptor is v3.1 and is never compared with the archived measurement.
 
 The [Stage 20 baseline receipt](../../../../doc/evidence/pre-borrowed/h7s/descriptor/receipt.json) retains its original source identity. This new receipt does not relabel that measurement.

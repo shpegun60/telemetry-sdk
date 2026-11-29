@@ -2,11 +2,11 @@
 
 Type IDs remain the descriptor's original positional IDs, including when a
 backend emits only reachable definitions. No native C++ offsets are inferred.
-Named types (v3.1) live in a dedicated `types` scope, nested by their own
+Named types live in a dedicated `types` scope, nested by their own
 scope (`adc::Config` -> `types::adc::Config`). Endpoints have one form, the
 group form (`api_groups`, `api_symbols`): every group is a nested scope that
 holds its subgroups and endpoints side by side. A GroupTree descriptor gives
-its own groups; a catalog descriptor's (v3.0) catalogs of one name are one
+its own groups; a flat descriptor's catalogs of one name are one
 root group of all three families, and two endpoints of different families
 sharing a name there take a kind suffix (`Reset_Field`, `Reset_Command`), as
 their path names neither. An endpoint's `symbol` is its symbol in its group.
@@ -102,7 +102,7 @@ class Schema:
     endpoints: tuple[Endpoint, ...]
     member_names: tuple[tuple[str, ...], ...]
     enum_names: tuple[tuple[str, ...], ...]
-    # Additions of v3.1; empty or None for a v3.0 descriptor.
+    # Type names and the tree; empty or None when the descriptor has none.
     type_symbols: tuple[Optional[TypeSymbol], ...] = ()
     groups: Optional[tuple[Group, ...]] = None
     tree_symbols: tuple[str, ...] = ()  # per endpoint: its symbol among its group's siblings
@@ -122,7 +122,7 @@ class Schema:
 
     @property
     def minor(self):
-        """0 for a v3.0 descriptor; 1 when it names a type, has attributes or a group tree (v3.1)."""
+        """The descriptor minor: always 1 (v3.1), as the parser refuses any other."""
         return self.raw["minor"]
 
     @property

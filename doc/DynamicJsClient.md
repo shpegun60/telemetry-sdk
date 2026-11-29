@@ -32,7 +32,9 @@ async function readConfig(session, observedHeader) {
 A descriptor v3.1 names its enums and structs (`adc::Config`, at most one `::`): `type.name` on a kind 2/3 type,
 undefined when unnamed. Names are unique, so `findType(schema, name)` from
 `telemetry.js`, or `client.findType(name)` for the admitted schema, returns
-that type or undefined; `schema.minor` is 0 for v3.0 and 1 for v3.1.
+that type or undefined; `schema.minor` is always 1. A v3.0 descriptor is
+refused with `versionRefusal`, "Descriptor v3.0 is not supported: this SDK reads
+descriptor v3.1 only".
 Attribute areas are validated and skipped and never change the model.
 In GroupTree mode `schema.groupTree` is true and `schema.groups` lists the
 groups in pre-order with `depth`, `parent`, `path` and per-family counts.

@@ -1,6 +1,6 @@
 /*
  * @file Producer.cpp
- * @brief Native producer side of descriptor v3.1 type names and their switch.
+ * @brief Native producer side of descriptor type names and their switch.
  * @author Ruslan Kovtun (shpegun60), codexAi
  * SPDX-License-Identifier: MIT
  *
@@ -9,13 +9,13 @@
  * profile and through withoutTypeNames, plus a model with explicit and removed
  * names, and checks the typeName<T>() seam, the registry's names, streamed
  * reads of a named descriptor and the runtime DuplicateName refusal. The runner
- * compares the written bytes with named.hex and the frozen v3.0 goldens.
+ * compares the written bytes with named.hex and the frozen goldens without names.
  */
 
 #include "../descriptor/Fixture.hpp"
 
 #include <telemetry/abi/StructuredAbi.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 
 #include <array>
 #include <cstdio>
@@ -109,20 +109,20 @@ inline constexpr ts::FieldTable explicitFields{
     ts::field<&read<Pair<float>>>("Pair"), ts::field<&read<Internal>>("Internal"),
     ts::field<&read<Phase>>("Phase"), ts::field<&read<Level>>("Level"),
     ts::field<&read<std::array<Level, 2>>>("Levels")};
-inline constexpr ts::testing::FieldCatalogTable explicitCatalog{
-    ts::testing::group("names", explicitFields)};
-inline constexpr ts::testing::ServiceCatalogTable<> noServices{};
-inline constexpr ts::testing::V30Model explicitModel{explicitCatalog, ts::testing::emptyCommands,
-                                                     noServices};
+inline constexpr ts::detail::FieldCatalogTable explicitCatalog{
+    ts::detail::tableGroup("names", explicitFields)};
+inline constexpr ts::detail::ServiceCatalogTable<> noServices{};
+inline constexpr ts::detail::CatalogModel explicitModel{explicitCatalog, ts::detail::emptyCommands,
+                                                        noServices};
 inline constexpr ::telemetry::descriptor::Descriptor explicitDescriptor{explicitModel};
 inline constexpr auto explicitBytes = ::telemetry::descriptor::packDescriptor<explicitDescriptor>();
 
 inline constexpr ts::FieldTable clashFields{ts::field<&read<left::io::Status>>("Left"),
                                             ts::field<&read<right::io::Status>>("Right")};
-inline constexpr ts::testing::FieldCatalogTable clashCatalog{
-    ts::testing::group("clash", clashFields)};
-inline constexpr ts::testing::V30Model clashModel{clashCatalog, ts::testing::emptyCommands,
-                                                  noServices};
+inline constexpr ts::detail::FieldCatalogTable clashCatalog{
+    ts::detail::tableGroup("clash", clashFields)};
+inline constexpr ts::detail::CatalogModel clashModel{clashCatalog, ts::detail::emptyCommands,
+                                                     noServices};
 
 // The seam: automatic scoped names (innermost scope only), explicit and removed
 // names, no name on arrays, scalars and Void, whatever the switch says about
@@ -190,10 +190,10 @@ bool write(const char* directory, const char* name, const std::array<std::byte, 
 }
 
 // Defaults through the project switch; the profile strips on every build.
-inline constexpr ::telemetry::descriptor::Descriptor defaultMixed{fixture::v30Model};
+inline constexpr ::telemetry::descriptor::Descriptor defaultMixed{fixture::flatModel};
 inline constexpr ::telemetry::descriptor::Descriptor defaultEdge{df::model};
 inline constexpr ::telemetry::descriptor::Descriptor defaultEmpty{df::emptyModel};
-inline constexpr auto strippedMixed = ::telemetry::descriptor::withoutTypeNames(fixture::v30Model);
+inline constexpr auto strippedMixed = ::telemetry::descriptor::withoutTypeNames(fixture::flatModel);
 inline constexpr auto strippedEdge = ::telemetry::descriptor::withoutTypeNames(df::model);
 inline constexpr auto strippedEmpty = ::telemetry::descriptor::withoutTypeNames(df::emptyModel);
 
@@ -203,19 +203,19 @@ struct TightProfile : ts::Limits {
 };
 
 template<class Profile, class F, class C, class S>
-constexpr auto withProfile(const ts::testing::V30Model<F, C, S>& model) noexcept
+constexpr auto withProfile(const ts::detail::CatalogModel<F, C, S>& model) noexcept
 {
 	return ::telemetry::descriptor::Descriptor<F, C, S, Profile>{model};
 }
 
 inline constexpr auto tightStripped =
-    withProfile<::telemetry::descriptor::WithoutTypeNames<TightProfile>>(fixture::v30Model);
+    withProfile<::telemetry::descriptor::WithoutTypeNames<TightProfile>>(fixture::flatModel);
 
 static_assert(strippedMixed.valid() && strippedMixed.fingerprint() == tightStripped.fingerprint());
 static_assert(::telemetry::descriptor::packDescriptor<strippedMixed>() == df::mixedBytes);
 static_assert(::telemetry::descriptor::packDescriptor<strippedEdge>() == df::edgeBytes);
 static_assert(::telemetry::descriptor::packDescriptor<strippedEmpty>() == df::emptyBytes);
-// A model without enums or structs is v3.0 even with names on.
+// A model without enums or structs has no name to emit even with names on.
 static_assert(::telemetry::descriptor::packDescriptor<defaultEmpty>() == df::emptyBytes);
 #if TELEMETRY_TYPE_NAMES
 static_assert(defaultMixed.size() == strippedMixed.size() + 4 * 3 + 13 + 14 + 20);

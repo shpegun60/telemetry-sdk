@@ -253,7 +253,7 @@ struct CollectRoots<List, First, Rest...> {
 	using type = typename CollectRoots<WithFirst, Rest...>::type;
 };
 
-// These exact positions are part of the descriptor v3.0 contract.
+// These exact positions are part of the descriptor contract.
 using Builtins = TypeList<Void, bool, std::uint8_t, std::int8_t, std::uint16_t, std::int16_t,
                           std::uint32_t, std::int32_t, std::uint64_t, std::int64_t, float, double>;
 

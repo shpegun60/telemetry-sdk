@@ -5,6 +5,31 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-11-29: descriptor v3.1 only
+
+ROADMAP API-1, step R6. The owner, 26 November 2026: "All the old descriptors
+too - we migrate nothing, there is not one project on this library yet."
+Descriptor v3.1 is the only descriptor version; v3.0 descriptors are refused.
+
+- **Decoders.** The C++ `RuntimeSchema`, JS `web/telemetry.js` and Python
+  `tools/telemetry_codegen/parser.py` accept header minor 1 only and refuse
+  minor 0 with one error worded alike: "Descriptor v3.0 is not supported: this
+  SDK reads descriptor v3.1 only" (C++ `ParseError::Version` with
+  `telemetry::runtime::versionRefusal`, JS `versionRefusal`, Python
+  `VERSION_REFUSAL`). Minor 1 no longer has to carry a type name, an attribute
+  area or the tree.
+- **Producer.** Every descriptor is minor 1. `TELEMETRY_TYPE_NAMES 0` and
+  `withoutTypeNames(model)` still strip every type name; the descriptor stays
+  v3.1, without names.
+- **Removed.** The testing-only `telemetry/testing/V30Model.hpp` (checks of the
+  catalog engine name `telemetry::detail::CatalogModel`); the generator's v3.0
+  input path and its pinned outputs `tests/codegen/v30_output_hashes.json`; the
+  checks that existed only for v3.0. The goldens `mixed.hex`, `edge.hex`,
+  `empty.hex` and `values.hex` are v3.1 now; historical hardware receipts stay
+  as archived evidence.
+- **Docs.** [WireV3](WireV3.md) describes v3.1 only;
+  [migration guide](StructuredTelemetryV3MigrationGuide.md#v31-only-v30-descriptors-are-refused).
+
 ## 2026-11-25: one way - the group tree, paths and handles
 
 ROADMAP API-1, step R3. The SDK has one way to describe and address a device:

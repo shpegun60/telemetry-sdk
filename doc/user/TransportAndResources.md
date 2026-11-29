@@ -1,7 +1,7 @@
 # Файли ресурсів, пакети та encoded доступ
 
 [Посібник](README.md) · [API Overview](APIOverview.md) · [Resource files](Resources.md) ·
-[Descriptor and Values](DescriptorAndValues.md) · [Wire v3.0](../WireV3.md) ·
+[Descriptor and Values](DescriptorAndValues.md) · [Wire v3.1](../WireV3.md) ·
 [Transport walkthrough](TransportWalkthrough.md)
 
 Готовий [COBS integration](COBSIntegration.md) використовує upstream

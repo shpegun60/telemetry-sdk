@@ -8,7 +8,7 @@
  * combination of three switches and reports .text, .rodata and .data:
  *   MODEL 0  the NUCLEO-H7S3L8 demo's Model, a tree of two groups (four named types)
  *   MODEL 1  the group-tree fixture as a tree, Model{adc, metrology}
- *   MODEL 2  the same endpoints as per-family catalogs (telemetry/testing/V30Model.hpp)
+ *   MODEL 2  the same endpoints as per-family catalogs (telemetry::detail::CatalogModel)
  *   FORM 0   the packed descriptor: consteval bytes in .rodata, copied out
  *   FORM 1   the streaming descriptor: bytes made by DescriptorView::read()
  *   TELEMETRY_TYPE_NAMES 1 or 0 on the command line, the project switch.
@@ -24,7 +24,7 @@
 #endif
 
 #include <telemetry/descriptor/Descriptor.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -52,13 +52,13 @@ inline constexpr ts::FieldTable meter{
                                                                        metrology::tlm::instance)};
 inline constexpr ts::CommandTable adcCommands{ts::command<&Adc::reset>("Reset", instance)};
 inline constexpr ts::ServiceTable adcServices{ts::service<&Adc::calibrate>("Calibrate", instance)};
-namespace v30 = ts::testing;
-inline constexpr v30::FieldCatalogTable fields{
-    v30::group("adc", adcFields), v30::group("channel1", channel1),
-    v30::group("channel2", channel2), v30::group("metrology", meter)};
-inline constexpr v30::CommandCatalogTable commands{v30::group("adc", adcCommands)};
-inline constexpr v30::ServiceCatalogTable services{v30::group("adc", adcServices)};
-inline constexpr v30::V30Model model{fields, commands, services};
+namespace engine = ts::detail;
+inline constexpr engine::FieldCatalogTable fields{
+    engine::tableGroup("adc", adcFields), engine::tableGroup("channel1", channel1),
+    engine::tableGroup("channel2", channel2), engine::tableGroup("metrology", meter)};
+inline constexpr engine::CommandCatalogTable commands{engine::tableGroup("adc", adcCommands)};
+inline constexpr engine::ServiceCatalogTable services{engine::tableGroup("adc", adcServices)};
+inline constexpr engine::CatalogModel model{fields, commands, services};
 #endif
 
 inline constexpr ts::descriptor::Descriptor descriptor{model};

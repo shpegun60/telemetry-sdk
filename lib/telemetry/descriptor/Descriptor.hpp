@@ -42,8 +42,9 @@ enum class TypeNames : std::uint8_t {
 	Strip
 };
 
-// Profile that keeps Base's ceilings and strips every type name, so the bytes
-// and fingerprint are exactly v3.0's. With TELEMETRY_TYPE_NAMES=0 it adds nothing.
+// Profile that keeps Base's ceilings and strips every type name: the
+// descriptor is still v3.1, without names. With TELEMETRY_TYPE_NAMES=0 it adds
+// nothing.
 template<class Base = ts::Limits>
 struct WithoutTypeNames : Base {
 	static constexpr TypeNames typeNames = TypeNames::Strip;
@@ -61,7 +62,8 @@ inline constexpr bool profileEmitsTypeNames = [] {
 }();
 
 // The model a Descriptor<F, C, S> describes: a group-tree Model, or the
-// catalog engine under it (the testing-only v3.0 producer derives from that).
+// catalog engine under it, which the engine's own checks describe as a flat
+// descriptor.
 template<class F, class C, class S>
 struct ModelOf {
 	using type = ts::detail::CatalogModel<F, C, S>;
@@ -332,7 +334,7 @@ private:
 
 // The segment count depends only on structural types/table arities. Names and
 // bindings can belong to a constexpr or runtime Model. No getter is invoked.
-// Type names (v3.1) are compile-time registry facts emitted when the project
+// Type names are compile-time registry facts emitted when the project
 // switch and the Profile allow them; a repeated type name is DuplicateName.
 // The object owns offsets/header, and borrows the same metadata as ModelView.
 template<class Fields, class Commands, class Services, class Profile = ts::Limits>
@@ -357,7 +359,7 @@ class Descriptor {
 	using ServiceShape = detail::Shape<std::remove_cv_t<typename Catalogs::Services>>;
 	using Ceilings = detail::TreeCeilings<Profile>;
 
-	// GroupTree mode (v3.1): one group record per group of the shared tree.
+	// GroupTree mode: one group record per group of the shared tree.
 	static constexpr bool groupTree = ts::detail::groupTreeModel<Model>;
 
 	static consteval std::size_t countCatalogRecords() noexcept
@@ -790,7 +792,7 @@ private:
 		for (std::uint32_t i = 0; i < header_.typeCount; ++i) {
 			const auto& type = model_.types.data[i];
 			const auto start = header_.totalBytes;
-			// A v3.1 name rides inside the Type segment: 4 + n bytes, no new
+			// A type name rides inside the Type segment: 4 + n bytes, no new
 			// segment. The registry admits names on Enum and Struct only.
 			const auto name = detail::typeName(header_, i);
 			const std::uint64_t named = name.empty() ? 0 : 4ULL + nameBytes(name);
@@ -833,9 +835,6 @@ private:
 			fail(DescriptorError::MetadataMismatch);
 			return;
 		}
-		// One canonical encoding per model: minor 1 exactly when a type is named
-		// or the catalogs are one group tree.
-		header_.minor = namedBytes != 0 || groupTree ? typeNamesMinor : binaryMinor;
 		header_.catalogsOffset = header_.totalBytes;
 		if constexpr (groupTree) {
 			if (!groupRecords(next, model_.fields) || !treeEndpointsFit(model_.fields) ||
@@ -885,9 +884,9 @@ Descriptor(const ts::Model<F, C, S>&) -> Descriptor<F, C, S>;
 template<class F, class C, class S>
 Descriptor(const ts::detail::CatalogModel<F, C, S>&) -> Descriptor<F, C, S>;
 
-// The same model without type names: v3.0 bytes and fingerprint, for a program
-// that must emit both forms (a legacy fixture beside named profiles). A build
-// that never emits names sets TELEMETRY_TYPE_NAMES to 0 instead.
+// The same model without type names, still descriptor v3.1, for a program
+// that must emit both forms. A build that never emits names sets
+// TELEMETRY_TYPE_NAMES to 0 instead.
 template<class F, class C, class S>
 [[nodiscard]] constexpr Descriptor<F, C, S, WithoutTypeNames<>>
 withoutTypeNames(const ts::Model<F, C, S>& model) noexcept

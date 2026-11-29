@@ -611,17 +611,17 @@ struct telemetry::reflection::TypeReflection<app::Internal> {
 #define TELEMETRY_TYPE_NAMES 0
 ```
 
-З 0 жоден рядок імені не потрапляє в image; descriptor дерева груп лишається
-v3.1, бо несе GroupTree flag. Ім'я коштує 4 байти довжини плюс свої байти: у
-[NUCLEO demo](../../examples/nucleo_h7s3l8/README.md#type-names) чотири імена
+З 0 жоден рядок імені не потрапляє в image; descriptor лишається v3.1, лише
+без імен (v3.0 SDK не створює й не читає). Ім'я коштує 4 байти довжини плюс
+свої байти: у [NUCLEO demo](../../examples/nucleo_h7s3l8/README.md#type-names) чотири імена
 займають 90 B packed descriptor. Значення має бути однаковим у кожному
 translation unit; compiled SDK sources перетворюють розбіжність на link error.
 Hosts читають імена завжди, перемикач вирішує лише, що надсилає пристрій.
 
-Hosts, зібрані до descriptor v3.1, відмовляють пристрою з іменами. Тоді або
-перезберіть host, або перегенеруйте static SDK (код користувача компілюється
-без змін), або поставте `TELEMETRY_TYPE_NAMES 0`. Для однієї програми, що
-має віддавати обидві форми, є profile `descriptor::withoutTypeNames(model)`.
+Hosts, зібрані до descriptor v3.1, відмовляють пристрою з цим SDK, з іменами
+чи без них: перезберіть host або перегенеруйте static SDK (код користувача
+компілюється без змін). Для однієї програми, що має віддавати descriptor з
+іменами й без них, є profile `descriptor::withoutTypeNames(model)`.
 Байти й правила — [Descriptor і Values](DescriptorAndValues.md).
 
 ## 9. Джерела й подальші приклади

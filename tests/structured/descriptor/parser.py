@@ -11,7 +11,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from tools.telemetry_codegen.parser import (  # noqa: E402
-    InvalidDescriptor, Limits, Reader, fingerprint, parse, require,
+    VERSION_REFUSAL, InvalidDescriptor, Limits, Reader, fingerprint, parse, require,
 )
 
-__all__ = ["InvalidDescriptor", "Limits", "Reader", "fingerprint", "parse", "require"]
+__all__ = ["VERSION_REFUSAL", "InvalidDescriptor", "Limits", "Reader", "fingerprint", "parse", "require"]

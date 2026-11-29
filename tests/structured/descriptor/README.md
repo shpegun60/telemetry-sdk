@@ -4,7 +4,7 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. MIT license.
 
 Implementation: [integration/telemetry/v3](../../../lib/integration/telemetry/v3/README.md),
 using the native API in `<telemetry/Telemetry.hpp>` and namespace `telemetry`.
-This slice implements v3.0 descriptor bytes and identity, without ValuesFile,
+This slice implements descriptor v3.1 bytes and identity, without ValuesFile,
 Bind/Exchange, transport integration or a client UI.
 
 ## Reproduce
@@ -19,8 +19,9 @@ python tests/structured/descriptor/run.py --arm --cxx arm-none-eabi-g++ --build-
 `golden.py` constructs fixtures independently from explicit format records.
 The frozen `.hex` files must agree with that specification, the C++ constexpr
 packed arrays, every-offset/chunked reads and ARM object-section extraction.
-The frozen models are built through `withoutTypeNames`, so `mixed`, `edge`
-and `empty` stay v3.0 whatever `TELEMETRY_TYPE_NAMES` says. The same script
+The frozen flat models are built through `withoutTypeNames`, so `mixed`,
+`edge` and `empty` carry no type name whatever `TELEMETRY_TYPE_NAMES` says;
+like every descriptor they are v3.1 (minor 1). The same script
 writes the descriptor v3.1 fixtures: `named.hex` (1027 B, the mixed model
 with the scoped names `fixture::Mode`, `fixture::State` and
 `fixture::MotorConfig`, which the default producer emits byte for byte),
@@ -36,9 +37,9 @@ Running `golden.py` explicitly rewrites fixtures; the test runner never does.
 
 | Fixture | Bytes | Types | Section offsets | FNV-1a 64 |
 |---|---:|---:|---|---|
-| mixed | 968 | 16 | 64 / 545 / 644 | `0c8d769b46fae6b6` |
-| edge | 1486 | 22 | 64 / 797 / 992 | `c380b060ffc7ce47` |
-| empty | 348 | 12 | 64 / 348 / 348 | `685aa33933892327` |
+| mixed | 968 | 16 | 64 / 545 / 644 | `877bbbd723b810d7` |
+| edge | 1486 | 22 | 64 / 797 / 992 | `bbaa59981f6343ae` |
+| empty | 348 | 12 | 64 / 348 / 348 | `119e21cd91d28c62` |
 
 The edge model covers a type shared by Field/Command/Service, all builtin
 records, enum names and signed/sparse/u64 codes, UTF-8 labels, nested structs,
@@ -52,7 +53,8 @@ changed capability/name, duplicate names and another translation unit.
 Runtime construction/reading also runs with C++ allocation operators replaced
 by aborting controls. Twenty-two compile-fail cases require specific diagnostics.
 
-The parser's 1729 checks include every-byte corruption, reserved bits/version,
+The parser's 1730 checks include every-byte corruption, reserved bits/version
+(a v3.0 header refused with the one v3.0 wording),
 length/count/section inconsistencies, references to future/Void/missing types,
 incorrect wire sizes, dictionaries, invalid UTF-8/NUL, metadata tails and all
 resource ceilings. Structural mutations recalculate the hash before parsing,

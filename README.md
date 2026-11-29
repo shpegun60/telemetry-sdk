@@ -53,7 +53,7 @@ Native API не потребує генератора коду, virtual base cla
 сімействами прибрано ([migration guide](doc/StructuredTelemetryV3MigrationGuide.md#one-way-the-group-tree-paths-and-handles)).
 
 Необов'язковий [host-side генератор C++/TS/JS SDK](doc/CodeGenerator.md) читає
-Descriptor v3.0 і v3.1 та створює готові типи, endpoint handles за шляхами,
+Descriptor v3.1 (v3.0 відхиляє) та створює готові типи, endpoint handles за шляхами,
 endpoint contracts і standalone кодеки.
 Вони працюють із власним транспортом, Encoded API або чинним RpcClient;
 оригінальні структури STM32 та wire-контракти залишаються чинними.
@@ -150,7 +150,7 @@ ownership, backpressure та recovery; host transport у ньому є fake.
 | Canonical bytes, три decode forms, Workspace/Lease, local budget та overlap | [Codec and Workspace](doc/user/CodecAndWorkspace.md) · [Runnable приклад](examples/user_guide/Codec.cpp) |
 | Providers, FileSystem/FileView, cursor і partial READ/WRITE | [Resource files](doc/user/Resources.md) |
 | Immutable descriptor, live Values, fingerprint і buffers | [Descriptor and Values](doc/user/DescriptorAndValues.md) |
-| Exact binary headers/records/default ceilings, PackedId, value encoding, TEQ1 request/reply frames | [Wire v3.0 і v3.1](doc/WireV3.md) · [Клієнт без SDK](doc/user/ReadingAFieldByHand.md) |
+| Exact binary headers/records/default ceilings, PackedId, value encoding, TEQ1 request/reply frames | [Wire v3.1](doc/WireV3.md) · [Клієнт без SDK](doc/user/ReadingAFieldByHand.md) |
 | Complete LIST/STAT/READ/WRITE/SAVE packet processor | [Resource protocol](lib/resource/protocol/README.md) |
 | Typed remote Field/Command/Service без ручного TRPC header | [RpcClient](doc/RpcClientV1.md) · [Приклад](examples/rpc_client/README.md) |
 | Кілька незалежних клієнтів одного Model | [RpcSessionPool](doc/RpcSessionsV1.md) · [Приклад](examples/rpc_multi_session/README.md) |

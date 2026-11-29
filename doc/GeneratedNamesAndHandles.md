@@ -12,13 +12,13 @@ and `device.adc.Config` in C++, `await device.read('adc/Config')` in TS/JS, and
 There are no per-family symbols (`fields::`, `commands::`, `services::`): the
 group form is the one form for every descriptor.
 
-Descriptor v3.1 adds three things to a device's descriptor: a unique type name on
-an enum or struct (`adc::Config`), a group tree (groups inside groups, each holding
-Fields, Commands and Services side by side) and a skippable attribute area. The
-generator reads all three. Every descriptor gets the same group form: a v3.0
-descriptor's catalogs of one name are one root group of all three families
-([v3.0 input](#a-v30-descriptor)). The output of the frozen v3.0 descriptors is
-pinned by `tests/codegen/v30_output_hashes.json` and `tests/codegen/test_names.py`.
+Descriptor v3.1, the only descriptor version, has three optional parts: a unique
+type name on an enum or struct (`adc::Config`), a group tree (groups inside groups,
+each holding Fields, Commands and Services side by side) and a skippable attribute
+area. The generator reads all three. Every descriptor gets the same group form: a
+flat descriptor's catalogs of one name are one root group of all three families
+([flat input](#a-flat-descriptor)). A v3.0 descriptor (minor 0) is refused with
+the parser's `VERSION_REFUSAL`, as the C++ and JS decoders refuse it.
 
 ## Type names
 
@@ -46,13 +46,12 @@ Symbols come from the generator's allocator in a dedicated scope: a struct calle
 `Status` stays `Status` there; keywords, macros, `Type_N`, `std`, `codecs`, `enums`
 and the JS object hazards (`then`, `toJSON`, `prototype`) get a suffix. Structural
 metadata (`--structural-metadata`) gains `name`, `cppName` and `jsName` on named
-types and a `path` on every endpoint, only for a v3.1 descriptor.
+types and a `path` on every endpoint.
 
 `TelemetryBindings.hpp` gives every enum and struct its exact wire name, or
-`noTypeName()`, for a v3.1 descriptor, so a native Model built from the generated
-DTOs re-emits the input descriptor byte for byte (tested in `tests/codegen`). For a
-v3.0 descriptor the file is unchanged; such a Model is built with
-`withoutTypeNames(model)` to keep v3.0 bytes.
+`noTypeName()`, so a native Model built from the generated DTOs re-emits the input
+descriptor byte for byte, a descriptor without type names included (tested in
+`tests/codegen`).
 
 ## Group trees
 
@@ -76,12 +75,12 @@ tree with the same group names (`tests/codegen`, `names-aliases-*`). Names in on
 group share one scope; a support name such as `Status` gets a `_value` suffix
 (`adc::Status_value`). Every JS/TS endpoint object carries its `path`.
 
-## A v3.0 descriptor
+## A flat descriptor
 
-A v3.0 descriptor has per-family catalogs instead of a tree. The generator gives it
+A flat descriptor has per-family catalogs instead of a tree. The generator gives it
 the group form all the same: the catalogs of one name, whichever families hold them,
 are one root group, and each endpoint is a constant in it (`api::motor::Config`,
-`motor.Config`, path `motor/Config`). In a v3.0 descriptor a Field and a Command may
+`motor.Config`, path `motor/Config`). In a flat descriptor a Field and a Command may
 share a name in one group; the path `control/Reset` then names neither, so both
 take their kind as a suffix and have no path form, as `RuntimeSchema::findEndpoint`
 refuses that path too:
@@ -119,8 +118,8 @@ For every descriptor the generated client also binds every endpoint to a client 
 a **handle**. A handle keeps its client and endpoint (its PackedId and value type),
 is cheap to copy and stays valid as long as the client does. The nested form, the
 path form and, in C++, the free function give the same handle. A group tree nests
-groups (`device.adc.channel1.Gain`); a v3.0 descriptor has the same form with one
-root group per catalog name (`device.motor.Config`, path `motor/Config`). A v3.0
+groups (`device.adc.channel1.Gain`); a flat descriptor has the same form with one
+root group per catalog name (`device.motor.Config`, path `motor/Config`). A flat
 path that names endpoints of two families has no path form, as
 `RuntimeSchema::findEndpoint` refuses it too, and the two handles take a kind
 suffix; a root group named like a device method gets a suffix (`read_2`).

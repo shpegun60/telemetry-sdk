@@ -23,7 +23,7 @@ namespace {
 using Reader = ::telemetry::descriptor::ReadResult (*)(::telemetry::descriptor::Cursor,
                                                        ::telemetry::descriptor::Output) noexcept;
 namespace df = descriptor_fixture;
-static_assert(df::edge.size() == 1486 && df::edge.fingerprint() == 0xc380b060ffc7ce47ULL);
+static_assert(df::edge.size() == 1486 && df::edge.fingerprint() == 0xbbaa59981f6343aeULL);
 std::array<std::uint32_t, 256> positions;
 
 void line(const char* text)

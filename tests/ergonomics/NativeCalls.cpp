@@ -6,7 +6,7 @@
  */
 
 #include <telemetry/Telemetry.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 #include <telemetry/result/NativeCallResult.hpp>
 #include <array>
 #include <cassert>
@@ -89,8 +89,8 @@ const ts::CommandTable commands{ts::command<&configure>("Configure"), ts::comman
 const ts::ServiceTable services{ts::service<&query>("Query"), ts::service<&borrow>("Borrow"),
                                 ts::service<&notify>("Notify"), ts::service<&large>("Large"),
                                 ts::service("Slot", serviceSlot)};
-const ts::testing::CommandCatalogTable commandCatalog{ts::testing::group("Control", commands)};
-const ts::testing::ServiceCatalogTable serviceCatalog{ts::testing::group("Control", services)};
+const ts::detail::CommandCatalogTable commandCatalog{ts::detail::tableGroup("Control", commands)};
+const ts::detail::ServiceCatalogTable serviceCatalog{ts::detail::tableGroup("Control", services)};
 
 // A factory result with deleted copy/move makes guaranteed direct construction
 // observable independently of optimizer choices for a trivially copyable DTO.
@@ -186,8 +186,8 @@ int main()
 	      ts::NativeCallStatus::NotFound);
 	const ts::CommandTable<> emptyCommands{};
 	const ts::ServiceTable<> emptyServices{};
-	const ts::testing::CommandCatalogTable<> emptyCommandCatalog{};
-	const ts::testing::ServiceCatalogTable<> emptyServiceCatalog{};
+	const ts::detail::CommandCatalogTable<> emptyCommandCatalog{};
+	const ts::detail::ServiceCatalogTable<> emptyServiceCatalog{};
 	CHECK(emptyCommands.callAs(0).status() == ts::NativeCallStatus::NotFound);
 	CHECK(emptyServices.callAs<Owned>(0).status() == ts::NativeCallStatus::NotFound);
 	CHECK(emptyCommandCatalog.callAs(0).status() == ts::NativeCallStatus::NotFound);

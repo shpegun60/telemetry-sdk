@@ -2,6 +2,8 @@
 import type {ByteInput} from '../lib/client/web/Client.js';
 
 export const TypeKind: Readonly<{Void : 0; Scalar : 1; Enum : 2; Struct : 3; Array : 4}>;
+/** The message of the one refusal of a descriptor v3.0 (header minor 0). */
+export const versionRefusal: string;
 export interface Limits {
 	readonly descriptorBytes: number;
 	readonly typeCount: number;
@@ -45,13 +47,13 @@ export type RuntimeType = TypeBase&({readonly kind : 0}|{
 	readonly scalarCode: 1|2|3|4|5|6|7|8|9|10|11
 }|{
 	readonly kind: 2;
-	/** v3.1 unique type name; absent when the enum is unnamed. */
+	/** Unique type name; absent when the enum is unnamed. */
 	readonly name?: string;
 	readonly underlyingTypeId: number;
 	readonly entries: readonly RuntimeEnumEntry[]
 }|{
 	readonly kind: 3;
-	/** v3.1 unique type name; absent when the struct is unnamed. */
+	/** Unique type name; absent when the struct is unnamed. */
 	readonly name?: string;
 	readonly members: readonly RuntimeStructMember[]
 }|{
@@ -81,7 +83,7 @@ export interface RuntimeCommand extends EndpointBase {
 export interface RuntimeService extends RuntimeCommand {
 	readonly responseTypeId: number;
 }
-/** One group of a GroupTree descriptor (v3.1), in pre-order. */
+/** One group of a GroupTree descriptor, in pre-order. */
 export interface RuntimeGroup {
 	readonly index: number;
 	readonly name: string;
@@ -103,9 +105,9 @@ export interface RuntimeSchema {
 	readonly[validatedModel]: true;
 	readonly fingerprint: bigint;
 	readonly byteLength: number;
-	/** 0 without type names and attributes (v3.0), 1 otherwise (v3.1). */
-	readonly minor: 0|1;
-	/** v3.1 GroupTree mode: one shared tree of groups replaces the family catalogs. */
+	/** The descriptor minor: always 1 (v3.1); a v3.0 descriptor is refused. */
+	readonly minor: 1;
+	/** GroupTree mode: one shared tree of groups replaces the family catalogs. */
 	readonly groupTree: boolean;
 	/** The tree's groups in pre-order; undefined for a flat descriptor. */
 	readonly groups: readonly RuntimeGroup[]|undefined;
@@ -120,7 +122,7 @@ export interface RuntimeSchema {
 export function descriptorFingerprint(input: ByteInput): bigint;
 export function parseDescriptor(input: ByteInput, overrides?: Partial<Limits>): RuntimeSchema;
 export function matchesDescriptorHeader(model: RuntimeSchema, input: ByteInput): boolean;
-/** The Enum/Struct with this unique v3.1 type name, or undefined. */
+/** The Enum/Struct with this unique type name, or undefined. */
 export function findType(model: RuntimeSchema, name: string): RuntimeType|undefined;
 /** A flat name as one path segment: / . [ ] and backslash escaped with a backslash. */
 export function escapePathSegment(name: string): string;

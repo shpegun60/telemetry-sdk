@@ -15,11 +15,10 @@
 #include <cstring>
 
 namespace resource::telemetry::v3::detail {
-// Values (TVL3) stays 3.0 for every descriptor minor: a v3.1 descriptor only
-// adds type names and attributes, which never change a value token. A values
-// file pairs with its descriptor by fingerprint, not by version.
-static_assert(valuesMajor == ::telemetry::descriptor::binaryMajor &&
-              valuesMinor == ::telemetry::descriptor::binaryMinor);
+// Values (TVL3) is 3.0 beside descriptor v3.1: type names, attributes and
+// the tree never change a value token. A values file pairs with its
+// descriptor by fingerprint, not by version.
+static_assert(valuesMajor == ::telemetry::descriptor::binaryMajor && valuesMinor == 0);
 
 namespace {
 

@@ -1,4 +1,4 @@
-// Generated telemetry v3.0 contract. SPDX-License-Identifier: MIT.
+// Generated telemetry descriptor v3.1 contract. SPDX-License-Identifier: MIT.
 export type ByteInput = ArrayBuffer | ArrayBufferView;
 export interface ValueCodec<T> {
   readonly wireBytes: number;

@@ -6,7 +6,7 @@
  */
 
 #include <telemetry/Telemetry.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 #include <array>
 #include <cassert>
 #include <cstdio>
@@ -284,12 +284,12 @@ const ts::CommandTable<> emptyCommands{};
 const ts::ServiceTable<> emptyServices{};
 const ts::CommandTable extraCommands{ts::command<&commandNoRequest>("Extra")};
 const ts::ServiceTable extraServices{ts::service<&plainNoRequest>("Extra")};
-const ts::testing::CommandCatalogTable commandCatalog{ts::testing::group("Empty", emptyCommands),
-                                                      ts::testing::group("Control", commands),
-                                                      ts::testing::group("Extra", extraCommands)};
-const ts::testing::ServiceCatalogTable serviceCatalog{ts::testing::group("Empty", emptyServices),
-                                                      ts::testing::group("Control", services),
-                                                      ts::testing::group("Extra", extraServices)};
+const ts::detail::CommandCatalogTable commandCatalog{
+    ts::detail::tableGroup("Empty", emptyCommands), ts::detail::tableGroup("Control", commands),
+    ts::detail::tableGroup("Extra", extraCommands)};
+const ts::detail::ServiceCatalogTable serviceCatalog{
+    ts::detail::tableGroup("Empty", emptyServices), ts::detail::tableGroup("Control", services),
+    ts::detail::tableGroup("Extra", extraServices)};
 
 constexpr std::uint32_t packed(std::uint32_t entry) noexcept
 {
@@ -466,8 +466,8 @@ void checkRouting()
 	auto otherGroup = serviceCatalog.callAs<Reply>(0x20000);
 	checkReply(otherGroup, ts::ServiceCallStatus::Ok);
 
-	const ts::testing::CommandCatalogTable<> noCommandGroups{};
-	const ts::testing::ServiceCatalogTable<> noServiceGroups{};
+	const ts::detail::CommandCatalogTable<> noCommandGroups{};
+	const ts::detail::ServiceCatalogTable<> noServiceGroups{};
 	CHECK(emptyCommands.call(0) == ts::CommandCallStatus::NotFound);
 	CHECK(emptyCommands.call(0, Request{}) == ts::CommandCallStatus::NotFound);
 	CHECK(noCommandGroups.call(0) == ts::CommandCallStatus::NotFound);
@@ -885,10 +885,10 @@ void checkTypesAndCompatibility()
 	static_assert(std::same_as<decltype(serviceCatalog.callAs<ts::BorrowedServiceResult<Reply>>(0)),
 	                           ts::NativeCallResult<ts::BorrowedServiceResult<Reply>>>);
 	CHECK(commands.call<0>(Request{}) == ts::CommandResult::Executed);
-	CHECK(ts::testing::CatalogAccess::call<0x10000>(commandCatalog, Request{}) ==
+	CHECK(ts::detail::CatalogAccess::call<0x10000>(commandCatalog, Request{}) ==
 	      ts::CommandResult::Executed);
 	CHECK(services.call<0>(Request{}).value().value == 73);
-	CHECK(ts::testing::CatalogAccess::call<0x10000>(serviceCatalog, Request{}).value().value == 73);
+	CHECK(ts::detail::CatalogAccess::call<0x10000>(serviceCatalog, Request{}).value().value == 73);
 	auto oldOwned = services.callAs<ts::ServiceResult<Reply>>(0, Request{3});
 	CHECK(oldOwned.hasValue() && !oldOwned.value().hasValue());
 	CHECK(oldOwned.status() == ts::NativeCallStatus::Ok &&

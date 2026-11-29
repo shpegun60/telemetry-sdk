@@ -5,7 +5,7 @@
 // Case zero supplies positive controls so failures are tied to the identifier contract being exercised.
 
 #include <telemetry/Telemetry.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 #include <atomic>
 
 #ifndef TELEMETRY_ID_BOUNDARY_FAIL_CASE
@@ -40,10 +40,11 @@ CommandResult run() noexcept
 }
 
 constexpr FieldTable rows{field<&readValue, &writeValue>("value")};
-constexpr testing::FieldCatalogTable fields{testing::group("fields", rows)};
+constexpr detail::FieldCatalogTable fields{detail::tableGroup("fields", rows)};
 constexpr const auto& fixed = fields;
 constexpr CommandTable local{command<&run>("run")};
-[[maybe_unused]] constexpr testing::CommandCatalogTable commands{testing::group("commands", local)};
+[[maybe_unused]] constexpr detail::CommandCatalogTable commands{
+    detail::tableGroup("commands", local)};
 
 // User-defined wide identifier conversion used to check exact public argument contracts.
 // Public methods:
@@ -259,11 +260,11 @@ int main()
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 84
 	(void)commands.index().executeEncoded(narrow, {}, workspace);
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 85
-	(void)testing::CatalogAccess::read<Position::First>(fields);
+	(void)detail::CatalogAccess::read<Position::First>(fields);
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 86
-	(void)testing::CatalogAccess::readAs<float, Position::First>(fields);
+	(void)detail::CatalogAccess::readAs<float, Position::First>(fields);
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 87
-	(void)testing::CatalogAccess::write<Position::First>(fields, 2.f);
+	(void)detail::CatalogAccess::write<Position::First>(fields, 2.f);
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 88
 	(void)fixed.read<Position::First>();
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 89
@@ -271,13 +272,13 @@ int main()
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 90
 	(void)fixed.write<Position::First>(2.f);
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 91
-	(void)testing::CatalogAccess::call<Position::First>(commands);
+	(void)detail::CatalogAccess::call<Position::First>(commands);
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 92
-	(void)testing::CatalogAccess::read<LegacyFirst>(fields);
+	(void)detail::CatalogAccess::read<LegacyFirst>(fields);
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 93
-	(void)testing::CatalogAccess::readAs<float, LegacyFirst>(fields);
+	(void)detail::CatalogAccess::readAs<float, LegacyFirst>(fields);
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 94
-	(void)testing::CatalogAccess::write<LegacyFirst>(fields, 2.f);
+	(void)detail::CatalogAccess::write<LegacyFirst>(fields, 2.f);
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 95
 	(void)fixed.read<LegacyFirst>();
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 96
@@ -285,17 +286,17 @@ int main()
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 97
 	(void)fixed.write<LegacyFirst>(2.f);
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 98
-	(void)testing::CatalogAccess::call<LegacyFirst>(commands);
+	(void)detail::CatalogAccess::call<LegacyFirst>(commands);
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 99
-	(void)testing::CatalogAccess::read<0x100000000ULL>(fields);
+	(void)detail::CatalogAccess::read<0x100000000ULL>(fields);
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 100
 	(void)fixed.read<-1>();
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 101
-	(void)testing::CatalogAccess::call<0x100000000ULL>(commands);
+	(void)detail::CatalogAccess::call<0x100000000ULL>(commands);
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 102
-	(void)testing::CatalogAccess::readAs<float, -1>(fields);
+	(void)detail::CatalogAccess::readAs<float, -1>(fields);
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 103
-	(void)testing::CatalogAccess::write<0x100000000ULL>(fields, 2.f);
+	(void)detail::CatalogAccess::write<0x100000000ULL>(fields, 2.f);
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE == 104
 	(void)fixed.write<0x100000000ULL>(2.f);
 #elif TELEMETRY_ID_BOUNDARY_FAIL_CASE != 0

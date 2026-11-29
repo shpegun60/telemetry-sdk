@@ -48,21 +48,21 @@ extern "C" bool SCALABILITY_CLIENT_FUNCTION() noexcept
 {
 #if SCALABILITY_TYPED_HEADER
 	const auto before =
-	    telemetry::testing::CatalogAccess::read<selectedId>(modular::composition::fields);
+	    telemetry::detail::CatalogAccess::read<selectedId>(modular::composition::fields);
 	if (!before) {
 		return false;
 	}
 	using Reading = std::remove_cvref_t<decltype(*before)>;
-	if (telemetry::testing::CatalogAccess::write<selectedId>(
+	if (telemetry::detail::CatalogAccess::write<selectedId>(
 	        modular::composition::fields, Reading{submitted}) != telemetry::WriteResult::Applied) {
 		return false;
 	}
-	if (telemetry::testing::CatalogAccess::call<selectedId>(modular::composition::commands,
-	                                                        modular::Delta{2}) !=
+	if (telemetry::detail::CatalogAccess::call<selectedId>(modular::composition::commands,
+	                                                       modular::Delta{2}) !=
 	    telemetry::CommandResult::Executed) {
 		return false;
 	}
-	const auto inspected = telemetry::testing::CatalogAccess::call<selectedId>(
+	const auto inspected = telemetry::detail::CatalogAccess::call<selectedId>(
 	    modular::composition::services, modular::Query{3});
 	if (!inspected.hasValue() || inspected.value().value != (submitted + 2) * 3) {
 		return false;

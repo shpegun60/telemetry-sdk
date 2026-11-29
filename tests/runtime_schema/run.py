@@ -43,7 +43,7 @@ def access_descriptor(descriptor):
     types.append(record(struct.pack('<IB3xII', 13, 3, 65537, 2) + members))
     body = b''.join(types)
     end = 64 + len(body)
-    data = bytearray(struct.pack('<4s4HIQ10I', b'TDS3', 3, 0, 64, 0, end, 0,
+    data = bytearray(struct.pack('<4s4HIQ10I', b'TDS3', 3, 1, 64, 0, end, 0,
                                  len(types), 0, 0, 0, 0, 0, 0, 64, end, end) + body)
     struct.pack_into('<Q', data, 16, descriptor_parser.fingerprint(data))
     descriptor_parser.parse(data)
@@ -160,7 +160,7 @@ def corpus(descriptor):
     def build(types):
         body = b''.join(types)
         end = 64 + len(body)
-        return struct.pack('<4s4HIQ10I', b'TDS3', 3, 0, 64, 0, end, 0,
+        return struct.pack('<4s4HIQ10I', b'TDS3', 3, 1, 64, 0, end, 0,
                            len(types), 0, 0, 0, 0, 0, 0, 64, end, end) + body
 
     chain = list(primitives)
@@ -203,7 +203,7 @@ def corpus(descriptor):
         cat_start = 64 + len(types)
         ep_start = cat_start + sum(map(len, catalogs))
         total = ep_start + sum(map(len, endpoints))
-        return struct.pack('<4s4HIQ10I', b'TDS3', 3, 0, 64, 0, total, 0, 12,
+        return struct.pack('<4s4HIQ10I', b'TDS3', 3, 1, 64, 0, total, 0, 12,
                            len(catalogs), len(endpoints), 0, 0, 0, 0, 64, cat_start, ep_start) + types + b''.join(catalogs + endpoints)
 
     add('endpoint-name-positive', endpoint_descriptor([field_catalog(0, 0, 2, b'g')],

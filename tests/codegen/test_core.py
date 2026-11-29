@@ -55,7 +55,7 @@ def descriptor(extra=(), groups=((), (), ())):
         counts.extend((len(entries_by_catalog), first))
     cat, ep = b"".join(catalogs), b"".join(endpoints)
     total = 64 + len(types) + len(cat) + len(ep)
-    header = b"TDS3" + struct.pack("<4HIQ10I", 3, 0, 64, 0, total, 0, 12 + len(extra),
+    header = b"TDS3" + struct.pack("<4HIQ10I", 3, 1, 64, 0, total, 0, 12 + len(extra),
                                    *counts, 64, 64 + len(types), 64 + len(types) + len(cat))
     data = bytearray(header + types + cat + ep)
     struct.pack_into("<Q", data, 16, fingerprint(data))
@@ -161,7 +161,7 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(first, second)
         manifest = json.loads(first[cli.MANIFEST])
         self.assertEqual(manifest["options"]["targets"], ["cpp", "js"])
-        self.assertEqual(manifest["descriptor_wire_version"], [3, 0])
+        self.assertEqual(manifest["descriptor_wire_version"], [3, 1])
         self.assertIn("enum_entries", manifest["generated_symbol_mapping"]["types"][21])
         self.assertNotIn(str(ROOT), first[cli.MANIFEST].decode())
         self.assertEqual(manifest["generated_files"]["cpp/Types.hpp"],

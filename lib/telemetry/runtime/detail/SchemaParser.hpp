@@ -4,11 +4,12 @@
  * @author Ruslan Kovtun (shpegun60), codexAi
  * SPDX-License-Identifier: MIT
  *
- * Reads v3.0 and v3.1. A v3.1 type name is validated, checked for uniqueness
- * and published in RuntimeType::name; an attribute area is validated and
- * skipped, so nothing is stored for it and the model is that of the same
- * descriptor without attributes. In GroupTree mode the G group records are
- * published as G rows in each family's catalogs, with parent and depth.
+ * Reads descriptor v3.1 only; a v3.0 descriptor (minor 0) is ParseError::Version.
+ * A type name is validated, checked for uniqueness and published in
+ * RuntimeType::name; an attribute area is validated and skipped, so nothing is
+ * stored for it and the model is that of the same descriptor without
+ * attributes. In GroupTree mode the G group records are published as G rows in
+ * each family's catalogs, with parent and depth.
  */
 #ifndef TELEMETRY_RUNTIME_DETAIL_SCHEMA_PARSER_HPP
 #define TELEMETRY_RUNTIME_DETAIL_SCHEMA_PARSER_HPP
@@ -26,11 +27,11 @@ namespace telemetry::runtime::detail {
 class SchemaReader {
 public:
 	SchemaReader(Input bytes, std::size_t begin, std::size_t end, ParseError& error,
-	             const ParseLimits& limits, std::uint16_t minor = 0) noexcept
-	    : bytes_(bytes), pos_(begin), end_(end), error_(error), limits_(limits), minor_(minor)
+	             const ParseLimits& limits) noexcept
+	    : bytes_(bytes), pos_(begin), end_(end), error_(error), limits_(limits)
 	{}
 
-	// v3.1: this record's header flags an attribute area after its payload.
+	// This record's header flags an attribute area after its payload.
 	bool attributes() const noexcept
 	{
 		return attributes_;
@@ -123,19 +124,19 @@ public:
 	{
 		if (number(1) != kind || number(1) != descriptor::recordVersion)
 			fail(ParseError::Record);
-		// v3.0 reserves the record flags; v3.1 defines bit 0 only.
+		// The record flags define bit 0 only.
 		const auto flags = number(2);
 		constexpr auto area = static_cast<unsigned>(descriptor::RecordFlag::Attributes);
-		if (flags != 0 && (minor_ < descriptor::typeNamesMinor || flags != area))
+		if (flags != 0 && flags != area)
 			fail(ParseError::Reserved);
 		const auto size = number(4);
 		if (!good() || size > remaining()) {
 			fail(ParseError::Record);
-			return {bytes_, pos_, pos_, error_, limits_, minor_};
+			return {bytes_, pos_, pos_, error_, limits_};
 		}
 		const auto begin = pos_;
 		pos_ += static_cast<std::size_t>(size);
-		SchemaReader result{bytes_, begin, pos_, error_, limits_, minor_};
+		SchemaReader result{bytes_, begin, pos_, error_, limits_};
 		result.attributes_ = flags == area;
 		return result;
 	}
@@ -144,7 +145,7 @@ public:
 	// runs to the record end as {u8 tag, u32 length, value} with tags strictly
 	// ascending; each value describes the whole record and is skipped by its
 	// length. Advisory and application tags are validated and skipped;
-	// reserved and (all, in v3.1) critical tags refuse the descriptor.
+	// reserved and critical tags (none is defined yet) refuse the descriptor.
 	void done() noexcept
 	{
 		if (!attributes_) {
@@ -185,7 +186,6 @@ private:
 	std::size_t pos_, end_;
 	ParseError& error_;
 	const ParseLimits& limits_;
-	std::uint16_t minor_;
 	bool attributes_ = false;
 
 	void fail(ParseError error) noexcept
@@ -234,9 +234,6 @@ private:
 	std::array<std::uint32_t, 3> cats_{}, eps_{};
 	std::uint32_t catStart_ = 0, epStart_ = 0;
 	std::uint64_t fingerprint_ = 0;
-	std::uint16_t minor_ = 0;
-	// Minor 1 must carry at least one type name, attribute area or the tree.
-	bool extended_ = false;
 	bool tree_ = false;
 
 	SchemaParser(Input bytes, RuntimeSchemaWorkspace& workspace, const ParseLimits& limits) noexcept
@@ -312,15 +309,15 @@ private:
 		SchemaReader row(bytes_, 0, 64, error_, limits_);
 		require(row.number(4) == 0x33534454, ParseError::Header);
 		require(row.number(2) == descriptor::binaryMajor, ParseError::Header);
-		minor_ = static_cast<std::uint16_t>(row.number(2));
-		require((minor_ == descriptor::binaryMinor || minor_ == descriptor::typeNamesMinor) &&
-		            row.number(2) == 64,
-		        ParseError::Header);
-		// v3.0 reserves the header flags; v3.1 defines bit 0, GroupTree.
+		// Descriptor v3.0 (minor 0) has a refusal of its own; any other minor
+		// but v3.1's is an unknown header.
+		const auto minor = row.number(2);
+		require(minor != 0, ParseError::Version);
+		require(minor == descriptor::descriptorMinor && row.number(2) == 64, ParseError::Header);
+		// The header flags define bit 0, GroupTree, only.
 		const auto flags = row.number(2);
 		constexpr auto groupTree = static_cast<unsigned>(descriptor::HeaderFlag::GroupTree);
-		require(flags == 0 || (minor_ == descriptor::typeNamesMinor && flags == groupTree),
-		        ParseError::Header);
+		require(flags == 0 || flags == groupTree, ParseError::Header);
 		tree_ = flags == groupTree;
 		require(row.number(4) == bytes_.size(), ParseError::Header);
 		fingerprint_ = row.number(8);
@@ -365,7 +362,7 @@ private:
 		return require(hash == fingerprint_, ParseError::Fingerprint);
 	}
 
-	// v3.1 type names are [scope "::"] name: at most one "::", each part
+	// Type names are [scope "::"] name: at most one "::", each part
 	// nonempty and without ':' or the path characters / . [ ] and backslash.
 	// One pass and no substr, so no exception path reaches a device image.
 	static bool typeNameShapeValid(std::string_view name) noexcept
@@ -417,11 +414,10 @@ private:
 		item.id = index;
 		require(row.number(4) == index, ParseError::TypeShape);
 		item.kind = static_cast<TypeKind>(row.number(1));
-		// v3.1 typeFlags: bit 0 Named, only under minor 1; bits 1..7 reserved.
+		// typeFlags: bit 0 Named; bits 1..7 reserved.
 		const auto flags = row.number(1);
 		constexpr auto named = static_cast<unsigned>(descriptor::TypeFlag::Named);
-		require(flags == 0 || (minor_ == descriptor::typeNamesMinor && flags == named),
-		        ParseError::Reserved);
+		require(flags == 0 || flags == named, ParseError::Reserved);
 		row.zeros(2);
 		item.wireBytes = static_cast<std::uint32_t>(row.number(4));
 		require(item.wireBytes <= limits_.wireBytes, ParseError::Limit);
@@ -440,13 +436,12 @@ private:
 			require(!good() || typeNameShapeValid(item.name), ParseError::TypeShape);
 			require(!good() || typeNameFits(item.name), ParseError::Limit);
 		}
-		extended_ = extended_ || row.attributes() || !item.name.empty();
 		return good();
 	}
 
 	bool countStorage() noexcept
 	{
-		SchemaReader reader(bytes_, 64, catStart_, error_, limits_, minor_);
+		SchemaReader reader(bytes_, 64, catStart_, error_, limits_);
 		for (std::uint32_t index = 0; index < required_.types && good(); ++index) {
 			auto row = reader.record(1);
 			RuntimeType item;
@@ -482,7 +477,7 @@ private:
 	bool types() noexcept
 	{
 		constexpr unsigned widths[]{0, 1, 1, 1, 2, 2, 4, 4, 8, 8, 4, 8};
-		SchemaReader reader(bytes_, 64, catStart_, error_, limits_, minor_);
+		SchemaReader reader(bytes_, 64, catStart_, error_, limits_);
 		std::uint32_t memberPos = 0, enumPos = 0;
 		for (std::uint32_t index = 0; index < required_.types && good(); ++index) {
 			auto row = reader.record(1);
@@ -652,7 +647,7 @@ private:
 	// family with prefix-sum ranges, the parent and the depth.
 	bool groupRecords() noexcept
 	{
-		SchemaReader reader(bytes_, catStart_, epStart_, error_, limits_, minor_);
+		SchemaReader reader(bytes_, catStart_, epStart_, error_, limits_);
 		const auto groups = cats_[0];
 		std::uint32_t endpointBase = 0;
 		for (unsigned c = 0; c < 3; ++c) {
@@ -665,7 +660,6 @@ private:
 		std::array<std::uint32_t, 3> first{};
 		for (std::uint32_t group = 0; group < groups && good(); ++group) {
 			auto row = reader.record(2);
-			extended_ = extended_ || row.attributes();
 			require(row.number(1) == descriptor::groupCategory, ParseError::Catalog);
 			row.zeros(1);
 			const auto depth = static_cast<std::uint32_t>(row.number(2));
@@ -715,7 +709,7 @@ private:
 	{
 		if (tree_)
 			return groupRecords();
-		SchemaReader reader(bytes_, catStart_, epStart_, error_, limits_, minor_);
+		SchemaReader reader(bytes_, catStart_, epStart_, error_, limits_);
 		std::uint32_t pos = 0, endpointBase = 0;
 		for (unsigned c = 0; c < 3 && good(); ++c) {
 			ws_.catFirst_[c] = pos;
@@ -752,7 +746,7 @@ private:
 
 	bool endpoints() noexcept
 	{
-		SchemaReader reader(bytes_, epStart_, bytes_.size(), error_, limits_, minor_);
+		SchemaReader reader(bytes_, epStart_, bytes_.size(), error_, limits_);
 		std::uint32_t pos = 0;
 		for (unsigned c = 0; c < 3 && good(); ++c) {
 			for (std::uint32_t g = 0; g < cats_[c] && good(); ++g) {
@@ -761,7 +755,6 @@ private:
 				const auto begin = pos;
 				for (std::uint32_t local = 0; local < catalog.endpointCount && good(); ++local) {
 					auto row = reader.record(c + 3);
-					extended_ = extended_ || row.attributes();
 					RuntimeEndpoint item;
 					item.category = static_cast<descriptor::Category>(c + 1);
 					item.catalogIndex = g;
@@ -880,13 +873,8 @@ private:
 			return refused(Status::Capacity);
 		if (!types() || !typeNames() || !catalogs() || !endpoints())
 			return refused();
-		// One canonical encoding per model: without names, attributes and a tree
-		// the descriptor is v3.0, so minor 1 must carry at least one of them.
-		if (!require(minor_ == descriptor::binaryMinor || extended_ || tree_, ParseError::Header))
-			return refused();
 		ws_.bytes_ = bytes_;
 		ws_.fingerprint_ = fingerprint_;
-		ws_.minor_ = minor_;
 		ws_.groupTree_ = tree_;
 		ws_.counts_ = required_;
 		ws_.published_ = true;

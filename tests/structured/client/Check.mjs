@@ -90,13 +90,19 @@ for (const {bytes} of models.values()) {
 }
 check(descriptorAccepted > 0 && descriptorRejected > 0);
 mutation(8, (view, at) => view.setUint16(at, 63, true), /Header size/);
-mutation(10, (view, at) => view.setUint16(at, 1, true), /Header size/);
+mutation(10, (view, at) => view.setUint16(at, 2, true), /Header size/);
+// Descriptor v3.0 (minor 0) has its own refusal, this exact message; any other
+// minor but 1 is unknown.
+mutation(6, (view, at) => view.setUint16(at, 0, true), codec.versionRefusal);
+check(codec.versionRefusal ===
+      'Descriptor v3.0 is not supported: this SDK reads descriptor v3.1 only');
+mutation(6, (view, at) => view.setUint16(at, 2, true), /Descriptor version/);
 mutation(24, (view, at) => view.setUint32(at, 0xffffffff, true), /Type budget/);
 mutation(28, (view, at) => view.setUint32(at, 0xffffffff, true), /Catalog budget/);
 mutation(32, (view, at) => view.setUint32(at, 0xffffffff, true), /Endpoint budget/);
 mutation(56, (view, at) => view.setUint32(at, 63, true), /Section offsets/);
 mutation(mixed.types[12].offset + 1, (view, at) => view.setUint8(at, 2), /Record version/);
-mutation(mixed.types[12].offset + 2, (view, at) => view.setUint16(at, 1, true), /reserved/);
+mutation(mixed.types[12].offset + 2, (view, at) => view.setUint16(at, 2, true), /reserved/);
 mutation(mixed.types[12].offset + 20, (view, at) => view.setUint32(at, 12, true), /Backward/);
 mutation(mixed.types[12].offset + 36, (view, at) => view.setUint8(at, 0), /Enum code order/);
 mutation(mixed.types[15].offset + 24, (view, at) => view.setUint32(at, 15, true), /Backward/);

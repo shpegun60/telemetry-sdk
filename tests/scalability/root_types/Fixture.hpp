@@ -7,9 +7,9 @@
  * One source supports the baseline and optimized composition paths. The test
  * switch enables new-alias assertions without changing endpoints or wire data.
  * The per-family catalog form is public in the baseline library and, since the
- * flat Model left the public API, reached through the testing-only producer;
+ * flat Model left the public API, the catalog engine in telemetry::detail;
  * __has_include picks the one the selected source root has, with the same
- * endpoints and bytes.
+ * endpoints.
  */
 #ifndef TELEMETRY_TESTS_SCALABILITY_ROOT_TYPES_FIXTURE_HPP
 #define TELEMETRY_TESTS_SCALABILITY_ROOT_TYPES_FIXTURE_HPP
@@ -24,13 +24,14 @@
 #else
 #include <resource/telemetry/v3/ValuesFile.hpp>
 #endif
-#if __has_include(<telemetry/testing/V30Model.hpp>)
-#include <telemetry/testing/V30Model.hpp>
-#define ROOT_TYPES_CATALOGS ::telemetry::testing
-#define ROOT_TYPES_MODEL ::telemetry::testing::V30Model
+#if __has_include(<telemetry/model/GroupTree.hpp>)
+#define ROOT_TYPES_CATALOGS ::telemetry::detail
+#define ROOT_TYPES_MODEL ::telemetry::detail::CatalogModel
+#define ROOT_TYPES_GROUP ::telemetry::detail::tableGroup
 #else
 #define ROOT_TYPES_CATALOGS ::telemetry
 #define ROOT_TYPES_MODEL ::telemetry::Model
+#define ROOT_TYPES_GROUP ::telemetry::group
 #endif
 #include <array>
 #include <cstddef>
@@ -229,9 +230,9 @@ inline constexpr ts::FieldTable fieldB{ts::field<&Device::modeB>("ModeB", device
                                        ts::field<&Device::secondB>("SecondB", device),
                                        ts::field<&Device::leaf>("Leaf", device)};
 inline constexpr ts::FieldTable<> emptyField{};
-inline constexpr catalogs::FieldCatalogTable fields{catalogs::group("first", fieldA),
-                                                    catalogs::group("empty", emptyField),
-                                                    catalogs::group("last", fieldB)};
+inline constexpr catalogs::FieldCatalogTable fields{ROOT_TYPES_GROUP("first", fieldA),
+                                                    ROOT_TYPES_GROUP("empty", emptyField),
+                                                    ROOT_TYPES_GROUP("last", fieldB)};
 
 inline constexpr ts::CommandTable commandA{ts::command<&Device::reset>("Reset", device),
                                            ts::command<&Device::accept>("AcceptA", device),
@@ -240,9 +241,9 @@ inline constexpr ts::CommandTable commandB{ts::command<&Device::acceptSame>("Acc
                                            ts::command<&Device::reset>("ResetAgain", device),
                                            ts::command<&Device::acceptLeaf>("AcceptLeaf", device)};
 inline constexpr ts::CommandTable<> emptyCommand{};
-inline constexpr catalogs::CommandCatalogTable commands{catalogs::group("first", commandA),
-                                                        catalogs::group("empty", emptyCommand),
-                                                        catalogs::group("last", commandB)};
+inline constexpr catalogs::CommandCatalogTable commands{ROOT_TYPES_GROUP("first", commandA),
+                                                        ROOT_TYPES_GROUP("empty", emptyCommand),
+                                                        ROOT_TYPES_GROUP("last", commandB)};
 
 inline constexpr ts::ServiceTable serviceA{ts::service<&Device::echo>("Echo", device),
                                            ts::service<&Device::lookup>("Lookup", device),
@@ -253,9 +254,9 @@ inline constexpr ts::ServiceTable serviceB{
     ts::service<&Device::convert>("Convert", device),
     ts::service<&Device::borrowReply>("BorrowReply", device)};
 inline constexpr ts::ServiceTable<> emptyService{};
-inline constexpr catalogs::ServiceCatalogTable services{catalogs::group("first", serviceA),
-                                                        catalogs::group("empty", emptyService),
-                                                        catalogs::group("last", serviceB)};
+inline constexpr catalogs::ServiceCatalogTable services{ROOT_TYPES_GROUP("first", serviceA),
+                                                        ROOT_TYPES_GROUP("empty", emptyService),
+                                                        ROOT_TYPES_GROUP("last", serviceB)};
 inline constexpr ROOT_TYPES_MODEL model{fields, commands, services};
 inline constexpr descriptor_api::Descriptor descriptor{model};
 inline constexpr auto descriptorBytes = descriptor_api::packDescriptor<descriptor>();

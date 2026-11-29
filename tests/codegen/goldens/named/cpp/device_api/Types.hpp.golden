@@ -55,7 +55,7 @@ using EchoRequest = detail::Type_15;
 using EchoResponse = detail::Type_15;
 } // namespace motor::types
 
-// Named types (descriptor v3.1), by their wire scope: adc::Config is types::adc::Config.
+// Named types, by their wire scope: adc::Config is types::adc::Config.
 namespace types {
 namespace fixture {
 using Mode = ::device_api::detail::fixture::Mode;

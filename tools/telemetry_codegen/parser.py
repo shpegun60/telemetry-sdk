@@ -1,10 +1,12 @@
-"""Bounded production Descriptor v3.0/v3.1 parser; no C++ producer code is imported.
+"""Bounded production Descriptor v3.1 parser; no C++ producer code is imported.
 
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 C++ producer goldens and the independent JS consumer validate this parser.
-v3.1 adds an optional unique type name on Enum/Struct records, a skippable
-attribute area after any record payload, and the GroupTree mode: one shared
-tree of group records in pre-order replaces the three family catalogs.
+Descriptor v3.1 is the only version read; a v3.0 descriptor (minor 0) is
+refused with VERSION_REFUSAL. Its optional parts are a unique type name on
+Enum/Struct records, a skippable attribute area after any record payload, and
+the GroupTree mode: one shared tree of group records in pre-order replaces the
+three family catalogs.
 Attributes are validated and kept raw beside the model, as (record, tag,
 bytes): a descriptor with attributes yields the model of the same bytes
 without them, plus its `attributes` list, which no host output reads.
@@ -16,6 +18,11 @@ import struct
 # Descriptor contract refusal raised by every bounded parser check.
 class InvalidDescriptor(ValueError):
     pass
+
+
+# The one refusal of a descriptor v3.0 (header minor 0), worded as the C++
+# (ParseError::Version) and JS decoders word it.
+VERSION_REFUSAL = 'Descriptor v3.0 is not supported: this SDK reads descriptor v3.1 only'
 
 
 # Immutable parser ceilings checked before slicing strings or allocating record lists.
@@ -70,7 +77,7 @@ def tree_name_valid(name):
 
 
 def escape_segment(name):
-    """A flat (v3.0) name in a path: backslash before / . [ ] and backslash."""
+    """A flat descriptor's name in a path: backslash before / . [ ] and backslash."""
     return ''.join('\\' + c if c in PATH_CHARACTERS else c for c in name)
 
 
@@ -186,8 +193,8 @@ def attribute_tag_class(tag):
 # bounded child reader; done requires exact payload exhaustion or, when the
 # record header flags an attribute area, a valid area that runs to its end.
 class Reader:
-    def __init__(self, data, begin, end, limits, minor=0):
-        self.data, self.pos, self.end, self.limits, self.minor = data, begin, end, limits, minor
+    def __init__(self, data, begin, end, limits):
+        self.data, self.pos, self.end, self.limits = data, begin, end, limits
         self.attributes = False
         self.items = ()  # (tag, value bytes) of a record's attribute area, kept raw
 
@@ -219,11 +226,11 @@ class Reader:
         require(self.number(1) == kind, 'record kind/order')
         require(self.number(1) == 1, 'record version')
         flags = self.number(2)
-        # v3.0 reserves the record flags; v3.1 defines bit 0 only.
-        require(flags == 0 or (self.minor >= 1 and flags == RECORD_ATTRIBUTES), 'reserved bytes')
+        # The record flags define bit 0 only.
+        require(flags in (0, RECORD_ATTRIBUTES), 'reserved bytes')
         size = self.number(4)
         require(size <= self.end - self.pos, 'record length')
-        result = Reader(self.data, self.pos, self.pos + size, self.limits, self.minor)
+        result = Reader(self.data, self.pos, self.pos + size, self.limits)
         result.attributes = flags == RECORD_ATTRIBUTES
         self.pos += size
         result.offset = begin
@@ -253,13 +260,13 @@ class Reader:
             previous = tag
             category = attribute_tag_class(tag)
             require(category != 'reserved', 'reserved attribute tag')
-            # No SDK tag is defined in v3.1: every critical tag is unknown here.
+            # No SDK tag is defined yet: every critical tag is unknown here.
             require(category != 'critical', 'unknown critical attribute tag')
         self.items = tuple(items)
 
 
 def parse(data, limits=Limits()):
-    # Generation profiles may tighten the frozen v3.0 ceilings, never widen them.
+    # Generation profiles may tighten the default ceilings, never widen them.
     require(isinstance(limits, Limits), 'invalid parser limits')
     for name, ceiling in vars(Limits()).items():
         value = getattr(limits, name)
@@ -270,9 +277,11 @@ def parse(data, limits=Limits()):
     data = memoryview(data)
     require(bytes(data[:4]) == b'TDS3', 'magic')
     major, minor, header, flags, total, stored_hash, *tail = struct.unpack_from('<4HIQ10I', data, 4)
-    # v3.0 reserves the header flags; v3.1 defines bit 0, GroupTree.
-    require(major == 3 and minor in (0, 1) and header == 64 and
-            (flags == 0 or (minor >= 1 and flags == HEADER_GROUP_TREE)), 'header version/flags')
+    # Descriptor v3.0 (minor 0) has a refusal of its own; any other minor but
+    # v3.1's is an unknown header. The header flags define bit 0, GroupTree, only.
+    require(major != 3 or minor != 0, VERSION_REFUSAL)
+    require(major == 3 and minor == 1 and header == 64 and flags in (0, HEADER_GROUP_TREE),
+            'header version/flags')
     tree = flags == HEADER_GROUP_TREE
     require(total == len(data), 'total length')
     type_count, fc, fe, cc, ce, sc, se, type_start, cat_start, ep_start = tail
@@ -303,10 +312,9 @@ def parse(data, limits=Limits()):
             attributes.extend(dict(record=record, id=ident, category=category, offset=row.offset,
                                    tag=tag, value=value) for tag, value in row.items)
 
-    reader = Reader(data, type_start, cat_start, limits, minor)
+    reader = Reader(data, type_start, cat_start, limits)
     types = []
     type_names = set()
-    extended = False  # minor 1 requires at least one name or attribute area
     enum_total = 0
     scalar_sizes = (0, 1, 1, 1, 2, 2, 4, 4, 8, 8, 4, 8)
 
@@ -316,11 +324,10 @@ def parse(data, limits=Limits()):
 
     for index in range(type_count):
         row = reader.record(1)
-        extended |= row.attributes
         require(row.number(4) == index, 'positional type ID')
         kind = row.number(1)
         type_flags = row.number(1)
-        require(type_flags == 0 or (minor >= 1 and type_flags == TYPE_NAMED), 'reserved bytes')
+        require(type_flags in (0, TYPE_NAMED), 'reserved bytes')
         row.zeros(2)
         wire = row.number(4)
         require(wire <= limits.wire_bytes, 'value wire budget')
@@ -337,7 +344,6 @@ def parse(data, limits=Limits()):
             require(name not in type_names, 'duplicate type name')
             type_names.add(name)
             item['name'] = name
-            extended = True
         expected_wire = 0
         if kind == 1:
             code = row.number(1)
@@ -396,14 +402,13 @@ def parse(data, limits=Limits()):
         types.append(item)
     reader.done()
 
-    reader = Reader(data, cat_start, ep_start, limits, minor)
+    reader = Reader(data, cat_start, ep_start, limits)
     catalogs = [[], [], []]
     groups = [] if tree else None
     firsts = [0, 0, 0]
     for index in range(fc if tree else 0):
         # One group of the shared tree, in pre-order.
         row = reader.record(2)
-        extended |= row.attributes
         require(row.number(1) == GROUP_CATEGORY, 'catalog category/order')
         row.zeros(1)
         depth = row.number(2)
@@ -436,7 +441,6 @@ def parse(data, limits=Limits()):
         first, names = 0, set()
         for group in range(count):
             row = reader.record(2)
-            extended |= row.attributes
             require(row.number(1) == category + 1, 'catalog category/order')
             row.zeros(3)
             require(row.number(4) == group, 'catalog group index')
@@ -453,14 +457,13 @@ def parse(data, limits=Limits()):
         require(first == ep_counts[category], 'catalog total entries')
     reader.done()
 
-    reader = Reader(data, ep_start, total, limits, minor)
+    reader = Reader(data, ep_start, total, limits)
     endpoints = [[], [], []]
     for category in range(3):
         for catalog in catalogs[category]:
             names = set()
             for local in range(catalog['count']):
                 row = reader.record(category + 3)
-                extended |= row.attributes
                 packed = row.number(4)
                 require(packed == catalog['group'] << 16 | local, 'endpoint positional ID')
                 primary = row.number(4)
@@ -503,9 +506,6 @@ def parse(data, limits=Limits()):
                 held.setdefault(endpoint['id'] >> 16, []).append(endpoint['name'])
         for names in held.values():
             require(len(names) == len(set(names)), 'duplicate sibling name')
-    # One canonical encoding per model: a descriptor without names, attributes
-    # and a tree is v3.0, so minor 1 must carry at least one of them.
-    require(minor == 0 or extended or tree, 'header version: minor 1 without a type name or attribute')
     return dict(fingerprint=stored_hash, total=total, minor=minor, flags=flags, types=types,
                 catalogs=catalogs, endpoints=endpoints, groups=groups,
                 offsets=(type_start, cat_start, ep_start), attributes=tuple(attributes))

@@ -73,7 +73,6 @@ struct Header {
 	std::array<std::uint32_t, 3> endpointCount{};
 	std::uint32_t catalogsOffset = 0;
 	std::uint32_t endpointsOffset = 0;
-	std::uint16_t minor = binaryMinor;
 	std::span<const std::string_view> typeNames{};
 	std::span<const std::uint16_t> groupDepths{};
 	std::uint16_t flags = 0; // HeaderFlag::GroupTree when groupDepths is the tree's
@@ -235,7 +234,7 @@ constexpr void emit(const Segment& part, std::uint32_t bytes, const ts::ModelVie
 		case SegmentKind::Header:
 			sink.text("TDS3");
 			sink.integer(binaryMajor, 2);
-			sink.integer(header.minor, 2);
+			sink.integer(descriptorMinor, 2);
 			sink.integer(descriptorHeaderBytes, 2);
 			sink.integer(header.flags, 2);
 			sink.integer(header.totalBytes, 4);
@@ -251,7 +250,7 @@ constexpr void emit(const Segment& part, std::uint32_t bytes, const ts::ModelVie
 			return;
 		case SegmentKind::Type: {
 			const auto& type = model.types.data[part.key];
-			// v3.1: a named type sets TypeFlag::Named and places its name
+			// A named type sets TypeFlag::Named and places its name
 			// right after the 12-byte prefix; recordBytes excludes the name.
 			const auto name = typeName(header, part.key);
 			const auto named = name.empty() ? 0u : 4u + static_cast<std::uint32_t>(name.size());

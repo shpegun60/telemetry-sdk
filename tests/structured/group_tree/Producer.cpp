@@ -8,7 +8,7 @@
  * without knowing each other, each with its own Config. run.py compares the
  * written descriptor with tree.hex. The program checks the flattened outline,
  * the shared PackedIds and O(1) dispatch through the unchanged ModelView, the
- * flat Model over the same tables (v3.0 bytes), the registry's scoped type
+ * catalog engine over the same tables (a flat descriptor), the registry's scoped type
  * names, and typed access by path: read<model, path>() of a Field, a member
  * and an element, write<> of a whole Field, call<> of a Command and a
  * Service, idOf<> and the consteval model.idOf<>().
@@ -19,7 +19,7 @@
 
 #include <telemetry/abi/StructuredAbi.hpp>
 #include <telemetry/descriptor/Descriptor.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 
 #include <array>
 #include <cstdio>
@@ -58,9 +58,9 @@ static_assert(Tree::Registry::typeNames()[Tree::typeId<metrology::Config>()] ==
               "metrology::Config");
 static_assert(Tree::typeId<adc::Config>() != Tree::typeId<metrology::Config>());
 
-// The same tables as a flat Model are v3.0: no tree, and the group names are
-// per-family catalogs again.
-inline constexpr ts::testing::V30Model flat{model.fields(), model.commands(), model.services()};
+// The same tables in the catalog engine are a flat descriptor: no tree, and
+// the group names are per-family catalogs again.
+inline constexpr ts::detail::CatalogModel flat{model.fields(), model.commands(), model.services()};
 inline constexpr auto flatDescriptor = ::telemetry::descriptor::withoutTypeNames(flat);
 static_assert(flatDescriptor.valid());
 static_assert(::telemetry::descriptor::withoutTypeNames(model).valid());
@@ -211,7 +211,7 @@ int main(int argc, char** argv)
 	          adc::tlm::instance.calibrations == 2,
 	      "call a Service through its handle with its argument");
 
-	// The flat Model over the same tables writes v3.0 bytes with the same counts.
+	// The catalog engine over the same tables writes a flat descriptor.
 	check(tf::flatDescriptor.view().size() > 0, "flat descriptor of the same tables");
 	std::printf("tree descriptor %zu bytes, fingerprint %016llx, flat %u bytes\n", tf::bytes.size(),
 	            static_cast<unsigned long long>(tf::descriptor.fingerprint()),

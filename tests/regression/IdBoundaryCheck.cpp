@@ -3,7 +3,7 @@
 // Invalid runtime identifiers must neither select another row nor modify output or application state.
 
 #include <telemetry/Telemetry.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 #include "SharedSupport.hpp"
 #include <atomic>
 #include <limits>
@@ -41,11 +41,11 @@ CommandResult callValue() noexcept
 }
 
 constexpr FieldTable rows{field<&readValue, &writeValue>("value")};
-[[maybe_unused]] constexpr testing::FieldCatalogTable fields{testing::group("first", rows),
-                                                             testing::group("sensor", rows)};
+[[maybe_unused]] constexpr detail::FieldCatalogTable fields{detail::tableGroup("first", rows),
+                                                            detail::tableGroup("sensor", rows)};
 constexpr CommandTable local{command<&callValue>("run")};
-[[maybe_unused]] constexpr testing::CommandCatalogTable commands{testing::group("first", local),
-                                                                 testing::group("sensor", local)};
+[[maybe_unused]] constexpr detail::CommandCatalogTable commands{
+    detail::tableGroup("first", local), detail::tableGroup("sensor", local)};
 #if TELEMETRY_ID_BOUNDARY_ABORT_CASE == 6
 [[maybe_unused]] const PackedId invalidBeforeMain = detail::makeId(0, 70000);
 #endif
@@ -72,9 +72,9 @@ int main()
 	CHECK(rows.read<Position::First>() == 21.5f);
 	CHECK(rows.write<Position::First>(22.f) == WriteResult::Applied);
 	CHECK(local.call<Position::First>() == CommandResult::Executed);
-	CHECK(testing::CatalogAccess::read<UINT64_C(65536)>(fields) == 22.f);
-	CHECK(testing::CatalogAccess::write<INT64_C(65536)>(fields, 23.f) == WriteResult::Applied);
-	CHECK(testing::CatalogAccess::call<UINT64_C(65536)>(commands) == CommandResult::Executed);
+	CHECK(detail::CatalogAccess::read<UINT64_C(65536)>(fields) == 22.f);
+	CHECK(detail::CatalogAccess::write<INT64_C(65536)>(fields, 23.f) == WriteResult::Applied);
+	CHECK(detail::CatalogAccess::call<UINT64_C(65536)>(commands) == CommandResult::Executed);
 	CHECK(groupOf(std::int64_t{65536}) == 1 && indexOf(std::int64_t{65536}) == 0);
 	CHECK(tryGroupOf(0xffffffffULL) == 65535 && tryIndexOf(0xffffffffULL) == 65535);
 	Workspace workspace{std::span<std::byte>{}};

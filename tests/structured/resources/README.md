@@ -9,7 +9,8 @@ and the cached u64 descriptor fingerprint. This last field was added at the
 user's request during Stage 10; it identifies a schema, not live payload
 integrity. The active providers live in `integration/telemetry/v3` and namespace
 `resource::telemetry::v3`; their native endpoints use `<telemetry/Telemetry.hpp>`
-and namespace `telemetry`. Descriptor v3.0 bytes remain unchanged. Legacy
+and namespace `telemetry`. The descriptor is v3.1; `values.hex` copies its
+fingerprint. Legacy
 v2.1 providers and their decoder are retired.
 
 ## Reproduction

@@ -233,7 +233,7 @@ function graph(model)
 					requestType : key === 'field' ? 0 : endpoint.requestTypeId,
 					responseType : key === 'service' ? endpoint.responseTypeId : 0,
 					capabilities : endpoint.capabilities ?? 0,
-					...(model.minor >= 1 ? {path : endpointPath(model, index, endpoint)} : {})
+					path : endpointPath(model, index, endpoint)
 				});
 		}
 	}

@@ -10,7 +10,7 @@
 #pragma once
 
 #include <telemetry/Telemetry.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 #include <array>
 
 namespace fixture {
@@ -157,19 +157,20 @@ inline constexpr auto reset = ts::endpoint<model, "motor/Reset">;
 inline constexpr auto echo = ts::endpoint<model, "motor/Echo">;
 
 // The same endpoints in per-family local tables, and the catalog twin over
-// them: the producer of the frozen descriptor v3.0 golden mixed.hex
-// (telemetry/testing/V30Model.hpp). It has the tree's IDs, one catalog per family.
+// them in the catalog engine: the producer of the frozen flat golden
+// mixed.hex. It has the tree's IDs, one catalog per family.
 inline constexpr ts::FieldTable mixedFields{enabledField, rpmField,   temperatureField,
                                             preciseField, modeField,  samplesField,
                                             stateField,   configField};
 inline constexpr ts::CommandTable localCommands{configureCommand, resetCommand};
 inline constexpr ts::ServiceTable localServices{echoService};
-inline constexpr ts::testing::FieldCatalogTable v30Fields{ts::testing::group("motor", mixedFields)};
-inline constexpr ts::testing::CommandCatalogTable v30Commands{
-    ts::testing::group("motor", localCommands)};
-inline constexpr ts::testing::ServiceCatalogTable v30Services{
-    ts::testing::group("motor", localServices)};
-inline constexpr ts::testing::V30Model v30Model{v30Fields, v30Commands, v30Services};
+inline constexpr ts::detail::FieldCatalogTable flatFields{
+    ts::detail::tableGroup("motor", mixedFields)};
+inline constexpr ts::detail::CommandCatalogTable flatCommands{
+    ts::detail::tableGroup("motor", localCommands)};
+inline constexpr ts::detail::ServiceCatalogTable flatServices{
+    ts::detail::tableGroup("motor", localServices)};
+inline constexpr ts::detail::CatalogModel flatModel{flatFields, flatCommands, flatServices};
 } // namespace fixture
 
 #endif // TELEMETRY_TESTS_STRUCTURED_ENDPOINTS_MIXEDFIXTURE_HPP

@@ -1,12 +1,14 @@
 # Telemetry v3: фінальна кваліфікація Stage 20
 
-[Documentation index](README.md) · [User guide](user/README.md) · [Architecture](Architecture.md) · [Wire v3.0](WireV3.md)
+[Documentation index](README.md) · [User guide](user/README.md) · [Architecture](Architecture.md) · [Wire v3.1](WireV3.md)
 
 Автори: Ruslan Kovtun (shpegun60), codexAi. Дата: 2026-10-03.
 
 Це історичний qualification checkpoint зі своїми source identities та
-measured inputs. Чинний API описують [архітектура](Architecture.md),
-[Wire v3.0](WireV3.md) та [посібник](user/README.md); наступний
+measured inputs. Його descriptor v3.0 відтоді замінено єдиною версією v3.1
+([release notes](ReleaseNotes.md#2026-11-29-descriptor-v31-only)). Чинний API
+описують [архітектура](Architecture.md), [Wire v3.1](WireV3.md) та
+[посібник](user/README.md); наступний
 [borrowed-result slice](BorrowedNativeValues.md) має окремі результати.
 
 Stage 16–20 закрито на `8c56a5e54b79ef3c5bb1111c9769af103b663eec`:

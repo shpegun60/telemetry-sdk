@@ -209,7 +209,9 @@ def main():
     table = json.loads((DESCRIPTOR / 'v31_cases.json').read_text(encoding='utf-8'))
     if table != json.loads(json.dumps(golden.table())):
         raise RuntimeError('golden.py disagrees with v31_cases.json')
-    if frozen('named')[6] != 1 or frozen('mixed')[6] != 0 or len(frozen('named')) != 968 + 59:
+    if any(frozen(name)[6] != 1 for name in ('mixed', 'edge', 'empty', 'named', 'attrs', 'tree')):
+        raise RuntimeError('a golden is not descriptor v3.1 (minor 1)')
+    if len(frozen('named')) != 968 + 59:
         raise RuntimeError('named.hex is not mixed plus its three type names')
     attrs, named = frozen('attrs'), frozen('named')
     if fingerprint(attrs) != struct.unpack_from('<Q', attrs, 16)[0] or fingerprint(attrs) == fingerprint(named):
@@ -234,7 +236,7 @@ def main():
     if produced['on']['default-mixed'] != named:
         raise RuntimeError('the default build does not emit named.hex')
     if produced['on']['default-empty'] != frozen('empty'):
-        raise RuntimeError('a model without enums/structs must stay v3.0 with names on')
+        raise RuntimeError('a model without enums/structs must have no name with names on')
     edge = parse(produced['on']['default-edge'])
     edge_names = {item['id']: item.get('name') for item in edge['types'] if item['kind'] >= 2}
     scope = 'descriptor_fixture::'
@@ -246,7 +248,8 @@ def main():
     explicit = {mode: parse(produced[mode]['explicit']) for mode in ('on', 'off')}
     explicit_names = [item.get('name') for item in explicit['on']['types'][12:]]
     if (explicit_names != ['PairF²', None, 'PhaseSelector', 'names_fixture::Level', None]
-            or explicit['off']['minor'] != 0):
+            or explicit['off']['minor'] != 1
+            or any(item.get('name') for item in explicit['off']['types'])):
         raise RuntimeError('explicit/removed names differ: ' + repr(explicit_names))
     summary['producer'] = dict(named_bytes=len(named), stripped_bytes=len(frozen('mixed')),
                                edge_named_bytes=len(produced['on']['default-edge']))
@@ -265,7 +268,15 @@ def main():
     decoder = out / ('Decode' + suffix)
     run(host.argv([*strict, '-Ilib', *flags[len(strict) + len(include):], HERE / 'Decode.cpp', '-o', decoder]),
         'build-decoder')
-    cpp = split_cases(run(host.execute(decoder, pack), 'execute-decoder-cpp'), 'C++ decoder')
+    cpp_output = run(host.execute(decoder, pack), 'execute-decoder-cpp')
+    cpp = split_cases(cpp_output, 'C++ decoder')
+    # Descriptor v3.0 has one refusal, worded alike: the C++ text of
+    # ParseError::Version, the JS versionRefusal and the Python VERSION_REFUSAL.
+    cpp_refusal = next(line[len('version-refusal '):] for line in cpp_output.splitlines()
+                       if line.startswith('version-refusal '))
+    versions = [case for case in table['negative'] if case['verdict'] == 'Version']
+    if not versions or any(case['python'] != cpp_refusal or case['js'] != cpp_refusal for case in versions):
+        raise RuntimeError('the v3.0 refusal is not worded alike in C++, JS and Python')
     js = split_cases(run([args.node, HERE / 'decode.mjs', ROOT / 'web/telemetry.js', out / 'cases.json'],
                          'execute-decoder-js'), 'JS decoder')
     models = {}
@@ -290,13 +301,17 @@ def main():
             parse(data)
             raise RuntimeError('Python accepted ' + case['name'])
         except InvalidDescriptor as error:
-            if case['python'] not in str(error):
+            message = str(error)
+            if case['python'] not in message:
                 raise RuntimeError(f'Python verdict for {case["name"]}: {error}')
         if cpp[case['name']][0] != case['verdict']:
             raise RuntimeError(f'C++ verdict for {case["name"]}: {cpp[case["name"]][0]}')
         verdict = js[case['name']][0]
         if not verdict.startswith('refused ') or case['js'] not in verdict:
             raise RuntimeError(f'JS verdict for {case["name"]}: {verdict}')
+        if case['verdict'] == 'Version' and (verdict != 'refused ' + cpp_refusal or
+                                              message != cpp_refusal):
+            raise RuntimeError(f'v3.0 refusal for {case["name"]}: JS {verdict!r}, Python {message!r}')
     summary['decoders'] = dict(positive=len(positives), negative=len(table['negative']),
                                languages=['C++', 'JS', 'Python'])
     print(f'decoder table: {len(positives)} accepted, {len(table["negative"])} refused, '
@@ -341,11 +356,11 @@ def main():
 
     config = '-I' + host.path(HERE / 'config')
     expectations = {
-        'config-default': ([], 'TELEMETRY_TYPE_NAMES=1 TELEMETRY_STRUCTURED_LOCAL_BYTES=32 maxLocalObjectBytes=32 minor=1'),
-        'config-project-file': ([config], 'TELEMETRY_TYPE_NAMES=0 TELEMETRY_STRUCTURED_LOCAL_BYTES=16 maxLocalObjectBytes=16 minor=0'),
-        'config-define-names': (['-DTELEMETRY_TYPE_NAMES=0'], 'TELEMETRY_TYPE_NAMES=0 TELEMETRY_STRUCTURED_LOCAL_BYTES=32 maxLocalObjectBytes=32 minor=0'),
-        'config-define-bytes': (['-DTELEMETRY_STRUCTURED_LOCAL_BYTES=8'], 'TELEMETRY_TYPE_NAMES=1 TELEMETRY_STRUCTURED_LOCAL_BYTES=8 maxLocalObjectBytes=8 minor=1'),
-        'config-file-and-same-define': ([config, '-DTELEMETRY_TYPE_NAMES=0'], 'TELEMETRY_TYPE_NAMES=0 TELEMETRY_STRUCTURED_LOCAL_BYTES=16 maxLocalObjectBytes=16 minor=0'),
+        'config-default': ([], 'TELEMETRY_TYPE_NAMES=1 TELEMETRY_STRUCTURED_LOCAL_BYTES=32 maxLocalObjectBytes=32 named=1'),
+        'config-project-file': ([config], 'TELEMETRY_TYPE_NAMES=0 TELEMETRY_STRUCTURED_LOCAL_BYTES=16 maxLocalObjectBytes=16 named=0'),
+        'config-define-names': (['-DTELEMETRY_TYPE_NAMES=0'], 'TELEMETRY_TYPE_NAMES=0 TELEMETRY_STRUCTURED_LOCAL_BYTES=32 maxLocalObjectBytes=32 named=0'),
+        'config-define-bytes': (['-DTELEMETRY_STRUCTURED_LOCAL_BYTES=8'], 'TELEMETRY_TYPE_NAMES=1 TELEMETRY_STRUCTURED_LOCAL_BYTES=8 maxLocalObjectBytes=8 named=1'),
+        'config-file-and-same-define': ([config, '-DTELEMETRY_TYPE_NAMES=0'], 'TELEMETRY_TYPE_NAMES=0 TELEMETRY_STRUCTURED_LOCAL_BYTES=16 maxLocalObjectBytes=16 named=0'),
     }
     for label, (extra, expected) in expectations.items():
         if probe(label, extra) != expected:

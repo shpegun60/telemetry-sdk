@@ -13,26 +13,26 @@ extern "C" void metadata_probe()
 	};
 	for (auto byte : md::descriptorHeader)
 		value = value * 33 + byte;
-	for (auto row : md::typeRecords)
+	for (const auto& row : md::typeRecords)
 		value += row.id + row.kind + row.scalarCode + row.wireBytes + row.relatedType +
 		         row.elementCount + row.memberFirst + row.memberCount + row.enumFirst +
 		         row.enumCount;
-	for (auto row : md::memberRecords) {
+	for (const auto& row : md::memberRecords) {
 		value += row.ownerType + row.typeId + row.wireOffset;
 		text(row.name);
 		text(row.cppName);
 	}
-	for (auto row : md::enumRecords) {
+	for (const auto& row : md::enumRecords) {
 		value += row.ownerType + static_cast<std::uint32_t>(row.bits) +
 		         static_cast<std::uint32_t>(row.bits >> 32);
 		text(row.name);
 	}
-	for (auto row : md::catalogs) {
+	for (const auto& row : md::catalogs) {
 		value += row.category + row.group + row.firstInCategory + row.count;
 		text(row.name);
 		text(row.symbol);
 	}
-	for (auto row : md::endpoints) {
+	for (const auto& row : md::endpoints) {
 		value += row.category + row.id + row.catalogIndex + row.valueType + row.requestType +
 		         row.responseType + row.capabilities;
 		text(row.catalogName);

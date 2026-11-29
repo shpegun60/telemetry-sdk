@@ -66,7 +66,7 @@ def symbol_mapping(schema):
                 for index, (code, name) in enumerate(item["entries"])]
         symbol = schema.type_symbol(item["id"])
         if symbol:
-            # v3.1: the wire name and its public symbols; Type_N stays the canonical name.
+            # The wire name and its public symbols; Type_N stays the canonical name.
             record.update(name=symbol.name, cpp_symbol=symbol.cpp, js_symbol=symbol.js)
         types.append(record)
     endpoints = [asdict(endpoint) for endpoint in schema.endpoints]

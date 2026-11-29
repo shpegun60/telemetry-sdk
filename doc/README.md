@@ -4,7 +4,7 @@
 [API шпаргалка](user/API-CHEATSHEET.md) · [Архітектура](Architecture.md) ·
 [Runtime native та обхід](user/Ergonomics.md) ·
 [Command/Service: один результат](user/FlatNative.md) ·
-[Wire v3.0 і v3.1](WireV3.md) · [Клієнт без SDK](user/ReadingAFieldByHand.md) ·
+[Wire v3.1](WireV3.md) · [Клієнт без SDK](user/ReadingAFieldByHand.md) ·
 [Тести](../tests/README.md)
 
 [Генератор C++/TS/JS SDK](CodeGenerator.md) ·
@@ -54,7 +54,8 @@ endpoint на пристрої, у Static C++ клієнті, у TS/JS і в Dyn
 Плоскі каталоги, публічний `makeId` і згенеровані символи за сімействами
 [прибрано](user/APIOverview.md#прибрано).
 
-Цей індекс описує чинний C++20 `telemetry` і wire v3.0 та v3.1. Для першої
+Цей індекс описує чинний C++20 `telemetry` і descriptor v3.1, єдину версію
+(v3.0 відхиляється). Для першої
 інтеграції почніть із [GettingStarted](user/GettingStarted.md); повні
 програми мають окремі runnable source files. Таблиці нижче ведуть до
 документа, який володіє конкретною темою.
@@ -105,7 +106,7 @@ endpoint на пристрої, у Static C++ клієнті, у TS/JS і в Dyn
 | З'єднати telemetry resources і реальний COBS endpoint | [COBS integration](user/COBSIntegration.md) |
 | Повернути `const T&` без owning copy і забезпечити lifetime | [Borrowed native values](BorrowedNativeValues.md) |
 | Зрозуміти межі Model, codec, providers і transport | [Архітектура](Architecture.md) |
-| Реалізувати незалежний descriptor/Values decoder | [Wire v3.0 і v3.1](WireV3.md) |
+| Реалізувати незалежний descriptor/Values decoder | [Wire v3.1](WireV3.md) |
 | Написати клієнт без SDK: PackedId, value encoding, TEQ1 request і reply | [WireV3](WireV3.md#request-and-reply-frames-teq1-v1), [Reading a Field without the SDK](user/ReadingAFieldByHand.md) |
 | Перенести consumer з попереднього API | [Migration guide](StructuredTelemetryV3MigrationGuide.md) |
 | Оновити headers, accessor types та повністю перезібрати consumer | [Release notes](ReleaseNotes.md) |
@@ -142,7 +143,7 @@ Fenced fragments пояснюють окремий крок; повну прог
 | Optional RPC provider: wire v1.0, повтори, стани й сеанс | [RpcMailbox contract](RpcMailboxV1.md), [host example](../examples/rpc_mailbox/README.md) |
 | Optional typed caller і server session manager | [RpcClient](RpcClientV1.md), [RpcSessionPool](RpcSessionsV1.md) |
 | Descriptor/Values provider lifetime і storage | [V3 providers](../lib/integration/telemetry/v3/README.md) |
-| Exact wire constants, default ceilings, goldens, PackedId, value encoding і TEQ1 frames | [Wire v3.0 і v3.1](WireV3.md), [freeze manifest](../tests/structured/freeze/contract.json), [walkthrough bytes check](../tests/field_by_hand/README.md) |
+| Exact wire constants, default ceilings, goldens, PackedId, value encoding і TEQ1 frames | [Wire v3.1](WireV3.md), [freeze manifest](../tests/structured/freeze/contract.json), [walkthrough bytes check](../tests/field_by_hand/README.md) |
 | JS native payload codec та parser | [Client API](../tests/structured/client/README.md) |
 
 ## Перевірки та вимірювання
