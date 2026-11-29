@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: MIT
  */
 #include <telemetry/Telemetry.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 
 struct Request {
 	unsigned value;
@@ -27,10 +27,10 @@ Reply service(const Request&) noexcept
 
 inline constexpr telemetry::CommandTable commands{telemetry::command<&command>("Command")};
 inline constexpr telemetry::ServiceTable services{telemetry::service<&service>("Service")};
-inline constexpr telemetry::testing::CommandCatalogTable commandCatalog{
-    telemetry::testing::group("Control", commands)};
-inline constexpr telemetry::testing::ServiceCatalogTable serviceCatalog{
-    telemetry::testing::group("Control", services)};
+inline constexpr telemetry::detail::CommandCatalogTable commandCatalog{
+    telemetry::detail::tableGroup("Control", commands)};
+inline constexpr telemetry::detail::ServiceCatalogTable serviceCatalog{
+    telemetry::detail::tableGroup("Control", services)};
 using Result = telemetry::ServiceResult<Reply>;
 
 void test()

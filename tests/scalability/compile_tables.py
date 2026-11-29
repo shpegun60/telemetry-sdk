@@ -55,10 +55,10 @@ def program(rows, family, layout, shard_rows, targets):
                     entries.append(f'    ts::{name}<{", ".join(selected)}>("{name}_{i:04}", devices[{i}])')
                 declarations.append(f"inline constexpr ts::{table_type}Table {name}Table{group}{{\n" +
                                     ",\n".join(entries) + "\n};")
-            group_args = [f'ts::testing::group("{name}_{i:04}", {name}Table{i})' for i in range(groups)]
+            group_args = [f'ts::detail::tableGroup("{name}_{i:04}", {name}Table{i})' for i in range(groups)]
         else:
             group_args = []
-        declarations.append(f"inline constexpr ts::testing::{table_type}CatalogTable {name}s{{" +
+        declarations.append(f"inline constexpr ts::detail::{table_type}CatalogTable {name}s{{" +
                             ",\n    ".join(group_args) + "};")
     loops = []
     for name in active:
@@ -112,17 +112,17 @@ def program(rows, family, layout, shard_rows, targets):
 """)
     native = []
     if "field" in active:
-        native.append("check(ts::testing::CatalogAccess::read<0>(fields).has_value());")
+        native.append("check(ts::detail::CatalogAccess::read<0>(fields).has_value());")
     if "command" in active:
-        native.append("check(ts::testing::CatalogAccess::call<0>(commands, Payload{11, 2, true}) == "
+        native.append("check(ts::detail::CatalogAccess::call<0>(commands, Payload{11, 2, true}) == "
                       "ts::CommandResult::Executed);")
     if "service" in active:
-        native.append("check(ts::testing::CatalogAccess::call<0>(services, Payload{11, 2, true}).hasValue());")
+        native.append("check(ts::detail::CatalogAccess::call<0>(services, Payload{11, 2, true}).hasValue());")
     source = """/* Generated homogeneous endpoint scaling probe; inputs live outside the repository.
  * Public Device methods read/write native Payload, configure a Command, and echo a Service.
  * Distinct helpers deliberately create separate endpoint target specializations. */
 #include <telemetry/Telemetry.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 #include <array>
 #include <cstdio>
 
@@ -161,7 +161,7 @@ inline Device devices[ROWS];
     source += "\n".join(declarations)
     source += """
 #ifdef SCALE_FULL_MODEL
-inline constexpr ts::testing::V30Model model{fields, commands, services};
+inline constexpr ts::detail::CatalogModel model{fields, commands, services};
 static_assert(decltype(model)::Registry::typeCount == 13);
 // Keep the actual registry records reachable in the measured linked image.
 [[gnu::noinline]] ts::TypeRegistryView observedRegistry() noexcept {

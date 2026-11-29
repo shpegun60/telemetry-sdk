@@ -4,8 +4,8 @@ A handle keeps one client and one endpoint: it is cheap to copy and stays
 valid as long as the client does. `device.adc.channel1.Gain` (C++ and TS/JS)
 and the path forms `device.endpoint<"adc/channel1/Gain">()` (C++) or
 `device.endpoint("adc/channel1/Gain")` (TS/JS) give the same handle. Paths
-follow the section-15 grammar. A group tree nests its groups; a catalog
-descriptor (v3.0) has the same form with one root group per catalog name
+follow the section-15 grammar. A group tree nests its groups; a flat
+descriptor has the same form with one root group per catalog name
 (`device.motor.Config`, path `motor/Config`). There two endpoints of
 different families sharing a name take a kind suffix (`Reset_Field`,
 `Reset_Command`) and have no path form: the path is ambiguous, and

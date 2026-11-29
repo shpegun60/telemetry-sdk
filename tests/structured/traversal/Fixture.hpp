@@ -5,7 +5,7 @@
 #pragma once
 
 #include <telemetry/Telemetry.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 #include <array>
 
 namespace fixture {
@@ -215,9 +215,9 @@ inline constexpr ts::ServiceTable localServices{
 inline constexpr ts::FieldTable<> noFields{};
 inline constexpr ts::CommandTable<> noCommands{};
 inline constexpr ts::ServiceTable<> noServices{};
-inline constexpr ts::testing::FieldCatalogTable<> noFieldCatalogs{};
-inline constexpr ts::testing::CommandCatalogTable<> noCommandCatalogs{};
-inline constexpr ts::testing::ServiceCatalogTable<> noServiceCatalogs{};
+inline constexpr ts::detail::FieldCatalogTable<> noFieldCatalogs{};
+inline constexpr ts::detail::CommandCatalogTable<> noCommandCatalogs{};
+inline constexpr ts::detail::ServiceCatalogTable<> noServiceCatalogs{};
 
 // The tree: first, an empty group and repeat, each with ten Fields, three
 // Commands and four Services (the same endpoints as the local tables; one

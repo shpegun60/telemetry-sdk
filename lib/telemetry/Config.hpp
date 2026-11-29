@@ -29,9 +29,9 @@
 #define TELEMETRY_STRUCTURED_LOCAL_BYTES 32
 #endif
 
-// 1 emits the optional name of every enum and struct (descriptor v3.1);
-// 0 compiles no name into the image and the descriptor bytes are v3.0's.
-// Hosts always read names; this switch only decides what a device emits.
+// 1 emits the optional name of every enum and struct; 0 compiles no name
+// into the image, and the descriptor is still v3.1, without names. Hosts
+// always read names; this switch only decides what a device emits.
 #ifndef TELEMETRY_TYPE_NAMES
 #define TELEMETRY_TYPE_NAMES 1
 #endif

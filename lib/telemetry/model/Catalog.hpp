@@ -32,7 +32,7 @@ namespace telemetry {
 namespace detail {
 
 // A declaration-time label and borrowed local-table address: one row of the
-// catalog engine under a group tree (and of the testing-only v3.0 producer).
+// catalog engine under a group tree.
 // Construct through tableGroup() so the name is validated and the table
 // argument is an actual lvalue. The table and immutable name must outlive all
 // catalogs built from this group.

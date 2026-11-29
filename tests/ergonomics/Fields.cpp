@@ -6,7 +6,7 @@
  */
 
 #include <telemetry/field/FieldCatalogs.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 #include <array>
 #include <cmath>
 #include <concepts>
@@ -213,7 +213,7 @@ void fields()
 	        ts::field<&Meter::getCode>("code", meter), ts::field("late big", lateBig),
 	        ts::field("late integer", lateInt), ts::field<&Meter::getBig>("late owner", owner))};
 	const auto& catalogs = model.fields();
-	ts::testing::FieldCatalogTable noCatalogs;
+	ts::detail::FieldCatalogTable noCatalogs;
 	constexpr auto bigId = ts::detail::makeId<1, 0>();
 	constexpr auto intId = ts::detail::makeId<1, 2>();
 	static_assert(std::same_as<decltype(local.readBorrowed<Big>(0)), ts::BorrowedValue<Big>>);
@@ -228,7 +228,7 @@ void fields()
 	check(copyOfView.valueOrNull() == &meter.big);
 	check(catalogs.readBorrowed<Big>(bigId).valueOrNull() == &meter.big && meter.calls[0] == 2);
 	check((local.readBorrowed<Big, 0>().valueOrNull() == &meter.big));
-	check((ts::testing::CatalogAccess::readBorrowed<BigAlias, bigId>(catalogs).valueOrNull() ==
+	check((ts::detail::CatalogAccess::readBorrowed<BigAlias, bigId>(catalogs).valueOrNull() ==
 	       &meter.big));
 	const auto beforeMismatch = meter.calls;
 	check(!local.readBorrowed<Big>(1));
@@ -287,7 +287,7 @@ void fields()
 	expect(local.readAsResult<std::uint32_t>(2), Status::ConversionFailed);
 	check(meter.calls[2] == beforeNumber + 2);
 	check((local.readAsResult<bool, 2>().value()));
-	check((ts::testing::CatalogAccess::readAsResult<double, intId>(catalogs).value() == -3.0));
+	check((ts::detail::CatalogAccess::readAsResult<double, intId>(catalogs).value() == -3.0));
 	check(local.get<2>().readAsResult<double>().value() == -3.0);
 	check(catalogs.readAsResult<std::int32_t>(intId).value() == -3);
 	check(local.readAsResult<std::int32_t>(3).value() == 12);

@@ -13,7 +13,7 @@ static constexpr telemetry::Model model{telemetry::group("empty")};
 #if defined(MODULE_RUNTIME) || defined(MODULE_VALUES_READER)
 #include <telemetry/runtime/RuntimeSchema.hpp>
 
-// The frozen empty v3 registry, constructed without importing its producer.
+// The empty descriptor v3.1 registry, constructed without importing its producer.
 static std::array<std::byte, 348> emptyRegistry()
 {
 	std::array<std::byte, 348> descriptor{};
@@ -26,6 +26,7 @@ static std::array<std::byte, 348> emptyRegistry()
 	descriptor[2] = std::byte{'S'};
 	descriptor[3] = std::byte{'3'};
 	number(4, 3, 2);
+	number(6, 1, 2); // minor 1: a v3.0 descriptor is refused
 	number(8, 64, 2);
 	number(12, descriptor.size(), 4);
 	number(24, 12, 4);

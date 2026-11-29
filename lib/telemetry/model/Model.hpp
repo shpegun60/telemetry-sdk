@@ -110,8 +110,7 @@ struct EmptyEndpointCatalog {
 inline constexpr EmptyEndpointCatalog emptyFields{};
 inline constexpr EmptyEndpointCatalog emptyCommands{};
 
-// The catalog engine under every group-tree Model, and the testing-only v3.0
-// producer's base (telemetry/testing/V30Model.hpp); not a way to write a
+// The catalog engine under every group-tree Model; not a way to write a
 // device. It borrows stable endpoint catalogs and derives one immutable
 // registry from all roots. Copying it copies catalog pointers; it owns no live value storage.
 // Catalogs, local tables, names and their transitive owner references must outlive
@@ -326,6 +325,11 @@ private:
 	const Commands* commands_;
 	const Services* services_;
 };
+
+// The engine's own checks spell CatalogModel{fields, commands, services}.
+template<class Fields, class Commands, class Services>
+CatalogModel(const Fields&, const Commands&, const Services&)
+    -> CatalogModel<Fields, Commands, Services>;
 
 } // namespace detail
 

@@ -34,7 +34,7 @@ def document(schema):
             row.update(elementTypeId=source["element"], elementCount=source["count"])
         symbol = schema.type_symbol(source["id"])
         if symbol:
-            # v3.1 additions: the wire name and the generated spellings.
+            # The wire name and the generated spellings.
             row.update(name=symbol.name, cppName=symbol.cpp, jsName=symbol.js)
         types.append(row)
     if schema.groups is not None:
@@ -51,12 +51,11 @@ def document(schema):
                       symbol=row.symbol, valueType=row.value_type, requestType=row.request_type,
                       responseType=row.response_type, capabilities=row.capabilities)
                  for row in schema.endpoints]
-    if schema.minor >= 1:
-        # v3.1: every endpoint's section-15 path, and in a tree its symbol beside its siblings.
-        for index, (row, endpoint) in enumerate(zip(endpoints, schema.endpoints)):
-            row["path"] = schema.endpoint_path(endpoint)
-            if schema.groups is not None:
-                row["treeSymbol"] = schema.tree_symbols[index]
+    # Every endpoint's section-15 path, and in a tree its symbol beside its siblings.
+    for index, (row, endpoint) in enumerate(zip(endpoints, schema.endpoints)):
+        row["path"] = schema.endpoint_path(endpoint)
+        if schema.groups is not None:
+            row["treeSymbol"] = schema.tree_symbols[index]
     result = dict(format=FORMAT, version=VERSION, wireVersion=dict(major=3, minor=schema.minor),
                   fingerprint=f"0x{schema.fingerprint:016x}", descriptorSha256=schema.descriptor_sha256,
                   descriptorHeader=list(schema.descriptor_header), namespace=schema.namespace,
@@ -101,7 +100,7 @@ export interface StructuralEndpoint {
 }
 export interface StructuralMetadata {
   readonly format: 'telemetry-structural-metadata'; readonly version: 1;
-  readonly wireVersion: Readonly<{major: 3; minor: 0}>;
+  readonly wireVersion: Readonly<{major: 3; minor: 1}>;
   readonly fingerprint: string; readonly descriptorSha256: string;
   readonly descriptorHeader: readonly number[]; readonly namespace: string;
   readonly types: readonly StructuralType[]; readonly catalogs: readonly StructuralCatalog[];
@@ -111,31 +110,25 @@ export interface StructuralMetadata {
 
 
 NAMED_TYPE = "export interface StructuralTypeBase { readonly id: number; readonly wireBytes: number; }\n"
-NAMED_TYPE_V31 = ("export interface StructuralTypeBase {\n"
+NAMED_TYPE_NAMES = ("export interface StructuralTypeBase {\n"
                   "  readonly id: number; readonly wireBytes: number;\n"
                   "  readonly name?: string; readonly cppName?: string; readonly jsName?: string;\n}\n")
 ENDPOINT_TAIL = "  readonly responseType: number; readonly capabilities: number;\n}\n"
-GROUP_V31 = """export interface StructuralGroup {
+GROUP = """export interface StructuralGroup {
   readonly index: number; readonly name: string; readonly path: string; readonly depth: number;
   readonly parent: number | null; readonly symbol: string; readonly cppName: string; readonly jsName: string;
 }
 """
 
 
-def _declarations(minor, tree=False):
-    """The typings pin the descriptor's own minor, as wireVersion does.
-
-    A v3.1 descriptor adds optional type names, endpoint paths and, for a
-    group tree, the groups; v3.0 typings stay exactly as they were.
-    """
-    text = DECLARATIONS.replace("{major: 3; minor: 0}", f"{{major: 3; minor: {minor}}}")
-    if minor >= 1:
-        text = text.replace(NAMED_TYPE, NAMED_TYPE_V31)
-        text = text.replace(ENDPOINT_TAIL, "  readonly responseType: number; readonly capabilities: number;\n"
-                            "  readonly path: string;" + (" readonly treeSymbol: string;" if tree else "") +
-                            "\n}\n")
+def _declarations(tree=False):
+    """The typings: optional type names, endpoint paths and, for a group tree, the groups."""
+    text = DECLARATIONS.replace(NAMED_TYPE, NAMED_TYPE_NAMES)
+    text = text.replace(ENDPOINT_TAIL, "  readonly responseType: number; readonly capabilities: number;\n"
+                        "  readonly path: string;" + (" readonly treeSymbol: string;" if tree else "") +
+                        "\n}\n")
     if tree:
-        text = text.replace("export interface StructuralMetadata {", GROUP_V31 + "export interface StructuralMetadata {")
+        text = text.replace("export interface StructuralMetadata {", GROUP + "export interface StructuralMetadata {")
         text = text.replace("  readonly endpoints: readonly StructuralEndpoint[];\n}",
                             "  readonly endpoints: readonly StructuralEndpoint[];\n"
                             "  readonly groups: readonly StructuralGroup[];\n}")
@@ -146,7 +139,7 @@ def _web(data, typed):
     rows = ["// Optional generated structural wire metadata. SPDX-License-Identifier: MIT.",
             "// No native offsets, defaults, units, session or executable client state."]
     if typed:
-        rows.append(_declarations(data["wireVersion"]["minor"], "groups" in data))
+        rows.append(_declarations("groups" in data))
     rows += ["function freeze" + ("<T>" if typed else "") + "(value" +
              (": T): Readonly<T>" if typed else ")") + " {",
              "  if (value !== null && typeof value === 'object') {",
@@ -160,13 +153,12 @@ def _web(data, typed):
 
 
 def _cpp(schema, data):
-    v31 = schema.minor >= 1
     out = [cpp._header(schema, "Metadata", "#include <array>\n#include <cstdint>\n#include <string_view>\n"),
            "namespace metadata {\n",
            "// Wire-local offsets only. These records never describe native DTO memory.\n",
            "struct TypeRecord { std::uint32_t id; std::uint8_t kind, scalarCode; "
            "std::uint32_t wireBytes, relatedType, elementCount, memberFirst, memberCount, enumFirst, enumCount;" +
-           (" std::string_view name, cppName, jsName;" if v31 else "") + " };\n",
+           " std::string_view name, cppName, jsName; };\n",
            "struct MemberRecord { std::uint32_t ownerType, typeId, wireOffset; "
            "std::string_view name, cppName; };\n",
            "struct EnumRecord { std::uint32_t ownerType; std::uint64_t bits; std::string_view name; };\n",
@@ -174,8 +166,7 @@ def _cpp(schema, data):
            "std::string_view name, symbol; };\n",
            "struct EndpointRecord { std::uint8_t category; std::uint32_t id, catalogIndex, "
            "valueType, requestType, responseType; std::uint8_t capabilities; "
-           "std::string_view catalogName, name, groupSymbol, symbol;" + (" std::string_view path;" if v31 else "") +
-           " };\n",
+           "std::string_view catalogName, name, groupSymbol, symbol, path; };\n",
            f'inline constexpr char format[] = "{FORMAT}";\n',
            "inline constexpr std::uint32_t version = 1;\n",
            f"inline constexpr std::uint16_t wireMajor = 3, wireMinor = {schema.minor};\n",
@@ -196,15 +187,14 @@ def _cpp(schema, data):
         values = [row["id"], row["kind"], row.get("scalarCode", 0), row["wireBytes"],
                   row.get("underlyingTypeId", row.get("elementTypeId", 0)), row.get("elementCount", 0),
                   first_member, len(members) - first_member, first_enum, len(enums) - first_enum]
-        names = ("".join(", " + (quote(row[key]) if key in row else "{}") for key in ("name", "cppName", "jsName"))
-                 if v31 else "")
+        names = "".join(", " + (quote(row[key]) if key in row else "{}") for key in ("name", "cppName", "jsName"))
         types.append("{" + ", ".join(map(str, values)) + names + "}")
     catalogs = ["{" + ", ".join(str(row[key]) for key in ("category", "group", "firstInCategory", "count")) +
                 ", " + quote(row["name"]) + ", " + quote(row["symbol"]) + "}" for row in data["catalogs"]]
     endpoints = ["{" + ", ".join(str(row[key]) for key in
                  ("category", "id", "catalogIndex", "valueType", "requestType", "responseType", "capabilities")) +
-                 ", " + ", ".join(quote(row[key]) for key in ("catalogName", "name", "groupSymbol", "symbol") +
-                                  (("path",) if v31 else ())) +
+                 ", " + ", ".join(quote(row[key]) for key in ("catalogName", "name", "groupSymbol", "symbol",
+                                                              "path")) +
                  "}" for row in data["endpoints"]]
     for record, name, values in (("TypeRecord", "typeRecords", types), ("MemberRecord", "memberRecords", members),
                                  ("EnumRecord", "enumRecords", enums), ("CatalogRecord", "catalogs", catalogs),
@@ -216,7 +206,7 @@ def _cpp(schema, data):
                 (str(row["parent"]) if row["parent"] is not None else "noParent") + ", " +
                 ", ".join(quote(row[key]) for key in ("name", "path", "symbol", "cppName", "jsName")) + "}"
                 for row in data["groups"]]
-        out += ["// Group tree (v3.1): pre-order; the parent of a root is noParent.\n",
+        out += ["// Group tree: pre-order; the parent of a root is noParent.\n",
                 "inline constexpr std::uint32_t noParent = 0xffffffffu;\n",
                 "struct GroupRecord { std::uint32_t index, depth, parent; "
                 "std::string_view name, path, symbol, cppName, jsName; };\n",
@@ -235,7 +225,7 @@ def generate(schema, targets):
     if "js" in targets:
         files["js/device.metadata.js"] = _web(data, False)
         files["js/device.metadata.d.ts"] = ("// Optional structural wire metadata. MIT.\n" +
-                                            _declarations(schema.minor, schema.groups is not None) +
+                                            _declarations(schema.groups is not None) +
                                             "export declare const structuralMetadata: StructuralMetadata;\n")
     if "ts" in targets:
         files["ts/device.metadata.ts"] = _web(data, True)

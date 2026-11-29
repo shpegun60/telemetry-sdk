@@ -1,6 +1,6 @@
 /* Incremental object sections for 32/128 positional native visitor rows. MIT. */
 #include <telemetry/Telemetry.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 namespace ts = telemetry;
 static std::uint32_t value;
 
@@ -16,7 +16,7 @@ constexpr auto make(std::index_sequence<I...>)
 }
 
 static constexpr auto table = make(std::make_index_sequence<ROWS>{});
-static constexpr ts::testing::FieldCatalogTable catalogs{ts::testing::group("group", table)};
+static constexpr ts::detail::FieldCatalogTable catalogs{ts::detail::tableGroup("group", table)};
 
 extern "C" const char* selected_name(std::uint32_t id)
 {

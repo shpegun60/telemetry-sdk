@@ -416,7 +416,8 @@ def main():
             if emitted.read_bytes() != data:
                 raise RuntimeError("native model rebuilt from generated DTOs changed the descriptor: " + name)
             report["executions"].append(dict(name="names-rebuild-" + name, checks=1))
-            if schema.minor >= 1:
+            # Every descriptor is v3.1; the empty one has no name or path to compare.
+            if schema.endpoints:
                 source = names_build / (name + "-Parity.cpp")
                 source.write_text(names.parity_source(schema, _reachable(schema)), encoding="utf-8")
                 program = compile_program(source, "names-parity-" + name, (), target)

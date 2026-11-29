@@ -108,11 +108,11 @@ auto invalid = ts::command<&Owner::call, const Owner>("bad", {});
 #elif CASE == 17
 auto invalid = mixedFields.read<8>();
 #elif CASE == 18
-auto invalid = ts::testing::CatalogAccess::read<ts::detail::makeId<1, 0>()>(v30Fields);
+auto invalid = ts::detail::CatalogAccess::read<ts::detail::makeId<1, 0>()>(flatFields);
 #elif CASE == 19
 auto invalid = localCommands.call<2>();
 #elif CASE == 20
-auto invalid = ts::testing::CatalogAccess::call<ts::detail::makeId<1, 0>()>(v30Commands);
+auto invalid = ts::detail::CatalogAccess::call<ts::detail::makeId<1, 0>()>(flatCommands);
 #elif CASE == 21
 auto invalid = mixedFields.write<7>(12.0f);
 #elif CASE == 22
@@ -122,11 +122,11 @@ auto invalid = mixedFields;
 #elif CASE == 24
 auto invalid = model;
 #elif CASE == 25
-auto invalid = ts::testing::group("bad", ts::FieldTable{ts::field<&get>("f")});
+auto invalid = ts::detail::tableGroup("bad", ts::FieldTable{ts::field<&get>("f")});
 #elif CASE == 26
-auto invalid = ts::testing::FieldCatalogTable{ts::testing::group("bad", localCommands)};
+auto invalid = ts::detail::FieldCatalogTable{ts::detail::tableGroup("bad", localCommands)};
 #elif CASE == 27
-auto invalid = v30Fields.read<Position::Config>();
+auto invalid = flatFields.read<Position::Config>();
 #elif CASE == 28
 auto invalid = ts::field("bad", "V", &get);
 #elif CASE == 29
@@ -143,26 +143,27 @@ auto invalid = ts::command<static_cast<CR (*)() noexcept>(nullptr)>("bad");
 #elif CASE == 33
 auto invalid = ts::field<&Owner::read, &Owner::write, const Owner>("bad", {Owner{}});
 #elif CASE == 34
-auto invalid = ts::testing::V30Model{v30Fields, v30Commands, ts::testing::ServiceCatalogTable{}};
+auto invalid =
+    ts::detail::CatalogModel{flatFields, flatCommands, ts::detail::ServiceCatalogTable{}};
 #elif CASE == 35
 auto invalid = model.fieldIndex().find<std::uint16_t>(65537);
 #elif CASE == 36
 auto invalid = model.commandIndex().executeEncoded<std::uint16_t>(
     65537, {}, *static_cast<ts::Workspace*>(nullptr));
 #elif CASE == 37
-auto invalid = ts::testing::group<const ts::FieldTable<>>("bad", ts::FieldTable<>{});
+auto invalid = ts::detail::tableGroup<const ts::FieldTable<>>("bad", ts::FieldTable<>{});
 #elif CASE == 38
-auto invalid = ts::testing::group<const ts::CommandTable<>>("bad", {ts::CommandTable<>{}});
+auto invalid = ts::detail::tableGroup<const ts::CommandTable<>>("bad", {ts::CommandTable<>{}});
 #elif CASE == 39
-ts::testing::V30Model<ts::testing::FieldCatalogTable<>, ts::testing::CommandCatalogTable<>,
-                      ts::testing::ServiceCatalogTable<>>
-    invalid{{ts::testing::FieldCatalogTable<>{}},
-            {ts::testing::CommandCatalogTable<>{}},
-            {ts::testing::ServiceCatalogTable<>{}}};
+ts::detail::CatalogModel<ts::detail::FieldCatalogTable<>, ts::detail::CommandCatalogTable<>,
+                         ts::detail::ServiceCatalogTable<>>
+    invalid{{ts::detail::FieldCatalogTable<>{}},
+            {ts::detail::CommandCatalogTable<>{}},
+            {ts::detail::ServiceCatalogTable<>{}}};
 #elif CASE == 40
-ts::testing::V30Model<ts::testing::EmptyEndpointCatalog, ts::testing::EmptyEndpointCatalog,
-                      std::remove_cv_t<decltype(v30Services)>>
-    invalid{{}, ts::testing::emptyCommands, v30Services};
+ts::detail::CatalogModel<ts::detail::EmptyEndpointCatalog, ts::detail::EmptyEndpointCatalog,
+                         std::remove_cv_t<decltype(flatServices)>>
+    invalid{{}, ts::detail::emptyCommands, flatServices};
 #else
 #error Select a negative case
 #endif

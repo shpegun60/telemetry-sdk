@@ -1,16 +1,21 @@
 /*
- * Validate structural telemetry v3.0/v3.1 descriptors and encode their exact payload types.
+ * Validate structural telemetry descriptor v3.1 and encode its exact payload types.
  *
  * One checked model supplies immutable shapes and private endpoint indexes to all
  * payload operations. Descriptor input is copied; decoded values own their data,
  * U64/S64 stay BigInt, and callers own framing, status envelopes and session policy.
- * v3.1 type names appear as type.name on Enum/Struct; attribute areas are validated
- * and skipped, so they never change the model.
+ * Type names appear as type.name on Enum/Struct; attribute areas are validated
+ * and skipped, so they never change the model. A v3.0 descriptor (minor 0) is
+ * refused with versionRefusal.
  *
  * Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
  */
 
 export const TypeKind = Object.freeze({Void : 0, Scalar : 1, Enum : 2, Struct : 3, Array : 4});
+// The one refusal of a descriptor v3.0 (header minor 0), worded as the C++
+// (ParseError::Version) and Python decoders word it.
+export const versionRefusal =
+    'Descriptor v3.0 is not supported: this SDK reads descriptor v3.1 only';
 // Resource ceilings constrain parser work; per-load overrides can only tighten them.
 export const defaultLimits = Object.freeze({
 	descriptorBytes : 4194304,
@@ -50,11 +55,11 @@ const schemas = new WeakMap();
 const scalarWidths = [ 0, 1, 1, 1, 2, 2, 4, 4, 8, 8, 4, 8 ];
 const signedCodes = new Set([ 3, 5, 7, 9 ]);
 const u32Max = 0xffffffff;
-const typeNamed = 1;            // v3.1 Type prefix typeFlags bit 0
-const recordAttributes = 1;     // v3.1 record header flags bit 0
-const attributeHeaderBytes = 5; // v3.1 attribute: u8 tag, u32 length
-const headerGroupTree = 1;      // v3.1 descriptor header flags bit 0
-const groupCategory = 0;        // v3.1 group record category
+const typeNamed = 1;            // Type prefix typeFlags bit 0
+const recordAttributes = 1;     // record header flags bit 0
+const attributeHeaderBytes = 5; // attribute: u8 tag, u32 length
+const headerGroupTree = 1;      // descriptor header flags bit 0
+const groupCategory = 0;        // group record category
 const pathCharacters = /[/.[\]\\]/;
 const utf8Length = text => new TextEncoder().encode(text).length;
 
@@ -118,14 +123,13 @@ export function descriptorFingerprint(input)
 // - record(): Borrow bounded record.
 // - done(): Check exact consumption or skip a validated attribute area.
 class Reader {
-	constructor(bytes, begin, end, limits, minor = 0)
+	constructor(bytes, begin, end, limits)
 	{
 		this.bytes = bytes;
 		this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 		this.pos = begin;
 		this.end = end;
 		this.limits = limits;
-		this.minor = minor;
 		this.attributes = false;
 	}
 
@@ -183,13 +187,12 @@ class Reader {
 		const offset = this.pos;
 		require(this.u8() === kind, 'Record kind/order');
 		require(this.u8() === 1, 'Record version');
-		// v3.0 reserves the record flags; v3.1 defines bit 0 (attribute area) only.
+		// The record flags define bit 0 (attribute area) only.
 		const flags = this.u16();
-		require(flags === 0 || (this.minor >= 1 && flags === recordAttributes),
-		        'Nonzero reserved bytes');
+		require(flags === 0 || flags === recordAttributes, 'Nonzero reserved bytes');
 		const count = this.u32();
 		const start = this.take(count);
-		const row = new Reader(this.bytes, start, start + count, this.limits, this.minor);
+		const row = new Reader(this.bytes, start, start + count, this.limits);
 		row.offset = offset;
 		row.attributes = flags === recordAttributes;
 		return row;
@@ -217,13 +220,13 @@ class Reader {
 			previous = tag;
 			const category = attributeTagClass(tag);
 			require(category !== 'reserved', 'Reserved attribute tag');
-			// v3.1 defines no critical tag, so every critical tag is unknown here.
+			// No critical tag is defined yet, so every critical tag is unknown here.
 			require(category !== 'critical', 'Unknown critical attribute tag');
 		}
 	}
 }
 
-// v3.1 type names are [scope "::"] name: at most one "::", each part nonempty
+// Type names are [scope "::"] name: at most one "::", each part nonempty
 // and without ':' or the path characters / . [ ] \\.
 function typeNameShapeValid(name)
 {
@@ -236,7 +239,7 @@ function typeNameShapeValid(name)
 // A group or endpoint name of a tree is a path segment: no / . [ ] or backslash.
 const treeNameValid = name => !pathCharacters.test(name);
 
-// A flat (v3.0) name in a path: a backslash before / . [ ] and backslash.
+// A flat descriptor's name in a path: a backslash before / . [ ] and backslash.
 export function escapePathSegment(name)
 {
 	return name.replace(/[/.[\]\\]/g, c => '\\' + c);
@@ -275,7 +278,7 @@ function splitPath(path)
 	return {segments, member : path.slice(i)};
 }
 
-// v3.1 u8 attribute tag ranges: SDK advisory, application, critical; 0x00, 0x80
+// u8 attribute tag ranges: SDK advisory, application, critical; 0x00, 0x80
 // and 0xC0..0xFF are reserved.
 function attributeTagClass(tag)
 {
@@ -300,13 +303,15 @@ export function parseDescriptor(input, overrides = {})
 	const header = new Reader(bytes, 0, 64, limits);
 	require(header.u32() === 0x33534454, 'Descriptor magic'); // TDS3, LE
 	require(header.u16() === 3, 'Descriptor version');
-	const minor = header.u16(); // 0: v3.0; 1: v3.1 type names and attribute areas
-	require(minor === 0 || minor === 1, 'Descriptor version');
+	// Descriptor v3.0 (minor 0) has a refusal of its own; any other minor but
+	// v3.1's is an unknown version.
+	const minor = header.u16();
+	require(minor !== 0, versionRefusal);
+	require(minor === 1, 'Descriptor version');
 	require(header.u16() === 64, 'Header size/flags');
-	// v3.0 reserves the header flags; v3.1 defines bit 0, GroupTree.
+	// The header flags define bit 0, GroupTree, only.
 	const headerFlags = header.u16();
-	require(headerFlags === 0 || (minor >= 1 && headerFlags === headerGroupTree),
-	        'Header size/flags');
+	require(headerFlags === 0 || headerFlags === headerGroupTree, 'Header size/flags');
 	const tree = headerFlags === headerGroupTree;
 	const total = header.u32();
 	const fingerprint = header.u64();
@@ -340,21 +345,18 @@ export function parseDescriptor(input, overrides = {})
 
 	const types = [];
 	const typeNames = new Set();
-	let extended = false; // minor 1 must carry a type name or an attribute area
 	let enumCount = 0;
 	const reference = (id, current) => {
 		require(id > 0 && id < current, 'Backward non-Void type reference');
 		return types[id];
 	};
-	let reader = new Reader(bytes, typesOffset, catalogsOffset, limits, minor);
+	let reader = new Reader(bytes, typesOffset, catalogsOffset, limits);
 	for (let i = 0; i < typeCount; ++i) {
 		const row = reader.record(1);
-		extended ||= row.attributes;
 		require(row.u32() === i, 'Positional type ID');
 		const kind = row.u8();
 		const typeFlags = row.u8();
-		require(typeFlags === 0 || (minor >= 1 && typeFlags === typeNamed),
-		        'Nonzero reserved bytes');
+		require(typeFlags === 0 || typeFlags === typeNamed, 'Nonzero reserved bytes');
 		row.zeros(2);
 		const wireBytes = row.u32();
 		require(wireBytes <= limits.valueWireBytes, 'Value wire budget');
@@ -373,7 +375,6 @@ export function parseDescriptor(input, overrides = {})
 			        'Name budget');
 			require(!typeNames.has(type.name), 'Duplicate type name');
 			typeNames.add(type.name);
-			extended = true;
 		}
 		let expectedBytes = 0;
 		if (kind === TypeKind.Scalar) {
@@ -436,13 +437,12 @@ export function parseDescriptor(input, overrides = {})
 	reader.done();
 
 	const catalogs = [ [], [], [] ];
-	reader = new Reader(bytes, catalogsOffset, endpointsOffset, limits, minor);
+	reader = new Reader(bytes, catalogsOffset, endpointsOffset, limits);
 	const groups = [];
 	const firsts = [ 0, 0, 0 ];
 	for (let index = 0; tree && index < catalogsCount[0]; ++index) {
 		// One group of the shared tree, in pre-order.
 		const row = reader.record(2);
-		extended ||= row.attributes;
 		require(row.u8() === groupCategory, 'Catalog category/order');
 		row.zeros(1);
 		const depth = row.u16();
@@ -497,7 +497,6 @@ export function parseDescriptor(input, overrides = {})
 		const names = new Set();
 		for (let group = 0; group < catalogsCount[category]; ++group) {
 			const row = reader.record(2);
-			extended ||= row.attributes;
 			require(row.u8() === category + 1, 'Catalog category/order');
 			row.zeros(3);
 			require(row.u32() === group && row.u32() === first, 'Catalog positional range');
@@ -516,13 +515,12 @@ export function parseDescriptor(input, overrides = {})
 	reader.done();
 
 	const endpoints = [ [], [], [] ];
-	reader = new Reader(bytes, endpointsOffset, total, limits, minor);
+	reader = new Reader(bytes, endpointsOffset, total, limits);
 	for (let category = 0; category < 3; ++category) {
 		for (const catalog of catalogs[category]) {
 			const names = new Set();
 			for (let local = 0; local < catalog.count; ++local) {
 				const row = reader.record(category + 3);
-				extended ||= row.attributes;
 				const id = row.u32();
 				require(id === catalog.group * 65536 + local, 'Endpoint positional ID');
 				const typeId = row.u32();
@@ -576,10 +574,6 @@ export function parseDescriptor(input, overrides = {})
 			for (const endpoint of rows)
 				hold(Math.floor(endpoint.id / 65536), endpoint.name);
 	}
-	// One canonical encoding per model: without names, attributes and a tree a
-	// descriptor is v3.0, so minor 1 must carry at least one of them.
-	require(minor === 0 || extended || tree,
-	        'Descriptor version: minor 1 without a type name or attribute');
 	const model = freezeShape({
 		fingerprint,
 		byteLength : total,
@@ -612,7 +606,7 @@ export function findType(model, name)
 }
 
 // A group of a GroupTree descriptor by its path, group/.../group, or
-// undefined. A flat (v3.0) descriptor has no shared groups.
+// undefined. A flat descriptor has no shared groups.
 export function findGroup(model, path)
 {
 	require(schemas.has(model), 'Expected a validated descriptor model');

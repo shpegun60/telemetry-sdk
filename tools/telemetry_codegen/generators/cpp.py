@@ -107,11 +107,11 @@ def _types(schema, reachable):
 
 
 def _named_types(schema, reachable):
-    """The public `types` scope of named types, nested by their own scope (v3.1)."""
+    """The public `types` scope of named types, nested by their own scope."""
     named = [schema.type_symbol(index) for index in reachable if schema.type_symbol(index)]
     if not named:
         return ""
-    rows = ["\n// Named types (descriptor v3.1), by their wire scope: adc::Config is types::adc::Config.\n",
+    rows = ["\n// Named types, by their wire scope: adc::Config is types::adc::Config.\n",
             "namespace types {\n"]
     scopes = {}
     for symbol in named:
@@ -209,7 +209,7 @@ def _endpoints(schema):
     rows = [_header(schema, "Endpoints", '#include "Types.hpp"\n#include "Schema.hpp"\n#include <type_traits>\n'),
             ENDPOINTS]
     if schema.groups is not None:
-        rows.append("\n// Group tree (descriptor v3.1): api::adc::channel1::Gain is the path adc/channel1/Gain.\n")
+        rows.append("\n// Group tree: api::adc::channel1::Gain is the path adc/channel1/Gain.\n")
     else:
         rows.append("\n// Groups: the catalogs of one name are one group; api::motor::Config is the path motor/Config.\n")
     members = {}
@@ -506,12 +506,11 @@ def _bindings_refusal(schema):
 def _telemetry_bindings(schema, reachable):
     if schema.attributes:
         return _bindings_refusal(schema)
-    # v3.1: every enum and struct carries its exact wire name, or explicitly none,
-    # so a native model built from these DTOs re-emits the input descriptor.
-    names = schema.minor >= 1
+    # Every enum and struct carries its exact wire name, or explicitly none, so a
+    # native model built from these DTOs re-emits the input descriptor.
     rows = ["// Generated optional Telemetry Codec interoperability. SPDX-License-Identifier: MIT\n",
-            "#pragma once\n#include \"Types.hpp\"\n#include <telemetry/reflection/Enum.hpp>\n" +
-            ("#include <telemetry/reflection/TypeName.hpp>\n" if names else "") + "\n",
+            "#pragma once\n#include \"Types.hpp\"\n#include <telemetry/reflection/Enum.hpp>\n"
+            "#include <telemetry/reflection/TypeName.hpp>\n\n",
             "// Include before using generated enums with Telemetry Codec.\n",
             "namespace telemetry::reflection {\n"]
     for index in reachable:
@@ -527,7 +526,7 @@ def _telemetry_bindings(schema, reachable):
                            for (_, label), symbol in zip(item["entries"], schema.enum_names[index])]
                 rows.append(",\n".join(entries) + ");\n")
             rows.append("};\n")
-        if names and item["kind"] in (2, 3):
+        if item["kind"] in (2, 3):
             label = f"typeName({_string(item['name'])})" if item.get("name") else "noTypeName()"
             rows.append(f"template<> struct TypeReflection<{name}> {{\n"
                         f"    static constexpr auto name = {label};\n}};\n")

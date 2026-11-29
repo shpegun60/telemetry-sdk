@@ -6,7 +6,7 @@
  */
 
 #include <telemetry/model/Model.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 
 #include <cstdint>
 
@@ -26,9 +26,9 @@ Response readValue(const Request& request) noexcept
 }
 
 inline constexpr ts::ServiceTable local{ts::service<&readValue>("Read")};
-// The catalog engine's refusals, through the testing header.
-namespace v30 = ts::testing;
-inline constexpr v30::ServiceCatalogTable global{v30::group("group", local)};
+// The catalog engine's refusals.
+namespace engine = ts::detail;
+inline constexpr engine::ServiceCatalogTable global{engine::tableGroup("group", local)};
 enum class BigPosition : std::uint64_t {
 	Invalid = 0x100000000ULL
 };
@@ -41,30 +41,30 @@ auto bad = local.call<1>(Request{});
 #elif CASE == 2
 auto bad = local.call<BigPosition::Invalid>(Request{});
 #elif CASE == 3
-auto bad = v30::CatalogAccess::call<ts::detail::makeId<1, 0>()>(global, Request{});
+auto bad = engine::CatalogAccess::call<ts::detail::makeId<1, 0>()>(global, Request{});
 #elif CASE == 4
-auto bad = v30::CatalogAccess::call<ts::detail::makeId<0, 1>()>(global, Request{});
+auto bad = engine::CatalogAccess::call<ts::detail::makeId<0, 1>()>(global, Request{});
 #elif CASE == 5
-auto bad = v30::CatalogAccess::call<LocalPosition::First>(global, Request{});
+auto bad = engine::CatalogAccess::call<LocalPosition::First>(global, Request{});
 #elif CASE == 6
 ts::ServiceTable bad{local};
 #elif CASE == 7
-auto bad = v30::group("temporary", ts::ServiceTable{ts::service<&readValue>("Read")});
+auto bad = engine::tableGroup("temporary", ts::ServiceTable{ts::service<&readValue>("Read")});
 #elif CASE == 8
 auto bad = global.index().find<std::uint16_t>(65537);
 #elif CASE == 9
-auto bad = v30::V30Model{v30::emptyFields, v30::emptyCommands, global}
+auto bad = engine::CatalogModel{engine::emptyFields, engine::emptyCommands, global}
                .view()
                .serviceTypeIds<std::uint16_t>(65537);
 #elif CASE == 10
 auto bad = ts::ServiceTable{ts::service<&readValue>("Read")}.data();
 #elif CASE == 11
-auto bad = v30::ServiceCatalogTable{v30::group("group", local)}.index();
+auto bad = engine::ServiceCatalogTable{engine::tableGroup("group", local)}.index();
 #elif CASE == 12
-auto bad = v30::V30Model{v30::emptyFields, v30::emptyCommands,
-                         v30::ServiceCatalogTable{v30::group("group", local)}};
+auto bad = engine::CatalogModel{engine::emptyFields, engine::emptyCommands,
+                                engine::ServiceCatalogTable{engine::tableGroup("group", local)}};
 #elif CASE == 13
-auto bad = v30::V30Model{v30::EmptyEndpointCatalog{}, v30::emptyCommands, global};
+auto bad = engine::CatalogModel{engine::EmptyEndpointCatalog{}, engine::emptyCommands, global};
 #else
 #error Select a negative case
 #endif

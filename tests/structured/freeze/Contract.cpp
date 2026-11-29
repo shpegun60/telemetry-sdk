@@ -21,7 +21,7 @@ static_assert(ts::idOf<fixture::model, "repeat/Config">() == 0x00020007u);
 static_assert(ts::structuredAbiRevision == 6);
 static_assert(TELEMETRY_STRUCTURED_LOCAL_BYTES == 32);
 static_assert(::telemetry::descriptor::binaryMajor == 3 &&
-              ::telemetry::descriptor::binaryMinor == 0);
+              ::telemetry::descriptor::descriptorMinor == 1 && rs::valuesMinor == 0);
 static_assert(::telemetry::descriptor::descriptorHeaderBytes == 64 && rs::valuesHeaderBytes == 24);
 static_assert(::telemetry::descriptor::recordVersion == 1 &&
               ::telemetry::descriptor::recordHeaderBytes == 8);

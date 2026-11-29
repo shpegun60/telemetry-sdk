@@ -48,7 +48,7 @@ def hostile_descriptor():
         endpoints.append(record(3, u32(index << 16, 12 if index % 2 == 0 else 13) + bytes((3, 0, 0, 0)) + text(name)))
     type_bytes, catalog_bytes, endpoint_bytes = b"".join(rows), b"".join(catalogs), b"".join(endpoints)
     total = 64 + len(type_bytes) + len(catalog_bytes) + len(endpoint_bytes)
-    result = bytearray(b"TDS3" + struct.pack("<4HIQ10I", 3, 0, 64, 0, total, 0,
+    result = bytearray(b"TDS3" + struct.pack("<4HIQ10I", 3, 1, 64, 0, total, 0,
         len(rows), len(names), len(names), 0, 0, 0, 0, 64,
         64 + len(type_bytes), 64 + len(type_bytes) + len(catalog_bytes)) +
         type_bytes + catalog_bytes + endpoint_bytes)

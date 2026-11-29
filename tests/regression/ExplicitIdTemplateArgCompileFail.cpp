@@ -12,7 +12,7 @@
 // Each selected case exercises a public access route before any narrowing or local indexing.
 
 #include <telemetry/Telemetry.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 #include <cstdint>
 #include <cstdio>
 
@@ -44,9 +44,9 @@ CommandResult c1() noexcept
 }
 
 constexpr FieldTable g0{field<&r0>("a"), field<&r1>("b")};
-constexpr testing::FieldCatalogTable fields{testing::group("g0", g0)};
+constexpr detail::FieldCatalogTable fields{detail::tableGroup("g0", g0)};
 constexpr CommandTable k0{command<&c0>("c0"), command<&c1>("c1")};
-constexpr testing::CommandCatalogTable commands{testing::group("k0", k0)};
+constexpr detail::CommandCatalogTable commands{detail::tableGroup("k0", k0)};
 
 // User-defined wide identifier conversion used to check exact public argument contracts.
 // Public methods:

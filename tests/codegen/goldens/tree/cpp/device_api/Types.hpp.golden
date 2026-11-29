@@ -80,7 +80,7 @@ namespace metrology::types {
 using Config = detail::Type_16;
 } // namespace metrology::types
 
-// Named types (descriptor v3.1), by their wire scope: adc::Config is types::adc::Config.
+// Named types, by their wire scope: adc::Config is types::adc::Config.
 namespace types {
 namespace adc {
 using Config = ::device_api::detail::adc::Config;

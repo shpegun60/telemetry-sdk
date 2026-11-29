@@ -7,10 +7,9 @@
  * One way: the group tree, paths and handles. The flat Model, its catalog
  * tables and empty catalogs, the catalog form of group(name, table), the
  * public makeId and typed access by a compile-time ID are gone from the
- * public API, and the testing-only v3.0 producer is not reachable from
- * Telemetry.hpp. run.py compiles one CASE at a time with -fsyntax-only:
- * cases below 100 must fail with their own diagnostic, cases from 100 are
- * controls that must build. Nothing here includes telemetry/testing.
+ * public API. run.py compiles one CASE at a time with -fsyntax-only: cases
+ * below 100 must fail with their own diagnostic, cases from 100 are controls
+ * that must build.
  */
 
 #include <telemetry/Telemetry.hpp>
@@ -100,9 +99,6 @@ inline const auto value = model.fields().readAs<float, ts::idOf<model, "adc/Gain
 #elif CASE == 19
 // The engine under the tree is not a public member.
 inline const auto& engine = model.flat();
-#elif CASE == 20
-// The testing-only v3.0 producer is not reachable from Telemetry.hpp.
-using Producer = ts::testing::V30Model<int, int, int>;
 #elif CASE == 100
 // Control: the one way builds - paths, handles, idOf and handle.id, and the
 // runtime-ID access a transport needs.
@@ -118,9 +114,6 @@ inline const auto doubled = ts::call<model, "adc/Twice">(Count{3u});
 inline const auto runtime = model.fields().readAs<float>(gainHandle.id);
 inline const bool visited = model.commands().visit(resetHandle.id, [](const auto&) noexcept {
 });
-#ifdef TELEMETRY_TESTING_V30_MODEL_HPP
-#error Telemetry.hpp includes the testing-only v3.0 producer
-#endif
 #else
 #error Unknown CASE
 #endif

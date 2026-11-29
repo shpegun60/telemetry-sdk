@@ -6,7 +6,7 @@
  */
 
 #include <telemetry/Telemetry.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 #include <array>
 #include <cassert>
 #include <cstdio>
@@ -50,10 +50,10 @@ const Big& borrowed(const Request&) noexcept
 
 inline constexpr ts::ServiceTable ownedTable{ts::service<&owned>("Owned")};
 inline constexpr ts::ServiceTable borrowedTable{ts::service<&borrowed>("Borrowed")};
-inline constexpr ts::testing::ServiceCatalogTable ownedCatalog{
-    ts::testing::group("Buffers", ownedTable)};
-inline constexpr ts::testing::ServiceCatalogTable borrowedCatalog{
-    ts::testing::group("Buffers", borrowedTable)};
+inline constexpr ts::detail::ServiceCatalogTable ownedCatalog{
+    ts::detail::tableGroup("Buffers", ownedTable)};
+inline constexpr ts::detail::ServiceCatalogTable borrowedCatalog{
+    ts::detail::tableGroup("Buffers", borrowedTable)};
 
 struct OwnedVisitor {
 	void* output;

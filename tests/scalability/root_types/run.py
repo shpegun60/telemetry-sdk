@@ -18,6 +18,19 @@ import time
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURE = Path(__file__).resolve().parent
 ARTIFACTS = ('descriptor.bin', 'values.bin', 'type-ids.bin')
+# The baseline library predates descriptor v3.1 and writes the header minor 0;
+# this one writes 1. Parity covers every other byte: the descriptor without its
+# minor (6..8) and fingerprint (16..24), the values file without the copy of
+# that fingerprint (16..24), and the type IDs whole.
+VERSION_BYTES = {'descriptor.bin': ((6, 8), (16, 24)), 'values.bin': ((16, 24),), 'type-ids.bin': ()}
+
+
+def positional(name, data):
+    """The bytes the registry decides: the artifact with its version fields zeroed."""
+    data = bytearray(data)
+    for begin, end in VERSION_BYTES[name]:
+        data[begin:end] = bytes(end - begin)
+    return bytes(data)
 
 
 def digest(path):
@@ -121,8 +134,8 @@ def main():
              '-pedantic-errors', '-fdiagnostics-color=never',
              '-DTELEMETRY_TEST_REGISTRY_ROOTS=' + str(int(args.expect_new)),
              '-DTELEMETRY_TEST_MODULAR_LAYOUT=' + str(int(layout_name == 'modular')),
-             # The canonical descriptor must equal the v3.0 baseline's bytes, so this
-             # program keeps type names off; a pre-v3.1 source root ignores the switch.
+             # The baseline library has no type names, so this program keeps them off;
+             # a source root without the switch ignores it.
              '-DTELEMETRY_TYPE_NAMES=0',
              '-I' + str(source / 'lib'), '-I' + str(source / 'lib/boost_pfr/include'),
              '-I' + str(source / 'lib/magic_enum'), '-I' + str(source / 'lib/delegate')]
@@ -145,10 +158,10 @@ def main():
     if before:
         if previous['fixture_hashes'] != fixture_hashes:
             raise RuntimeError('Before/after fixture sources differ')
-        if previous['result'] != result:
-            raise RuntimeError('Before/after type IDs, fingerprint or correctness counts differ')
+        if {**previous['result'], 'fingerprint': None} != {**result, 'fingerprint': None}:
+            raise RuntimeError('Before/after type IDs or correctness counts differ')
         for name in ARTIFACTS:
-            if (before / name).read_bytes() != (out / name).read_bytes():
+            if positional(name, (before / name).read_bytes()) != positional(name, (out / name).read_bytes()):
                 raise RuntimeError('Canonical before/after bytes differ: ' + name)
         report['before_directory'] = str(before)
         report['canonical_parity'] = True

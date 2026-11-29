@@ -100,10 +100,8 @@ def verify_fixtures():
         if len(payload) != expected['bytes'] or digest(payload) != expected['sha256']:
             raise RuntimeError('Frozen wire bytes changed: ' + name)
         magic = wire['values_magic'] if name.endswith('/values.hex') else wire['descriptor_magic']
-        # v3.0 goldens carry the frozen minor; v3.1 goldens state their own.
-        minor = expected.get('minor', wire['minor'])
-        if minor not in (wire['minor'], contract['wire_v3_1']['minor']):
-            raise RuntimeError('Golden states an unknown minor: ' + name)
+        # Every descriptor golden is v3.1; the values golden is TVL3 3.0.
+        minor = wire['values_minor'] if name.endswith('/values.hex') else wire['minor']
         if payload[:4] != magic.encode('ascii') or struct.unpack_from('<HH', payload, 4) != (wire['major'], minor):
             raise RuntimeError('Manifest version/magic differs from frozen bytes: ' + name)
     return contract
@@ -115,11 +113,12 @@ def manifest_assertions(contract):
     lines = ['#include <telemetry/Telemetry.hpp>',
              '#include <telemetry/descriptor/Format.hpp>',
              '#include <integration/telemetry/v3/ValuesFormat.hpp>']
-    for key, name in (('major', 'binaryMajor'), ('minor', 'binaryMinor'),
+    for key, name in (('major', 'binaryMajor'), ('minor', 'descriptorMinor'), ('values_minor', 'valuesMinor'),
                       ('descriptor_header_bytes', 'descriptorHeaderBytes'),
                       ('values_header_bytes', 'valuesHeaderBytes'),
                       ('record_header_bytes', 'recordHeaderBytes'), ('record_version', 'recordVersion')):
-        owner = 'resource::telemetry::v3' if name == 'valuesHeaderBytes' else 'telemetry::descriptor'
+        owner = ('resource::telemetry::v3' if name in ('valuesHeaderBytes', 'valuesMinor')
+                 else 'telemetry::descriptor')
         lines.append(f'static_assert({owner}::{name} == {int(wire[key])});')
     for key, name in (('record_kinds', 'RecordKind'), ('categories', 'Category'),
                       ('capabilities', 'Capability'), ('value_status', 'ValueStatus')):
@@ -136,8 +135,7 @@ def manifest_assertions(contract):
               f'static_assert(TELEMETRY_STRUCTURED_LOCAL_BYTES == {int(contract["default_local_object_bytes"])});',
               f'static_assert(TELEMETRY_TYPE_NAMES == {int(contract["default_type_names"])});']
     v31 = contract['wire_v3_1']
-    lines += [f'static_assert(telemetry::descriptor::typeNamesMinor == {int(v31["minor"])});',
-              f'static_assert(telemetry::descriptor::attributeHeaderBytes == {int(v31["attribute_header_bytes"])});']
+    lines += [f'static_assert(telemetry::descriptor::attributeHeaderBytes == {int(v31["attribute_header_bytes"])});']
     lines.append(f'static_assert(telemetry::descriptor::groupCategory == {int(v31["group_category"])});')
     for key, name in (('type_flags', 'TypeFlag'), ('record_flags', 'RecordFlag'), ('header_flags', 'HeaderFlag')):
         for entry, code in v31[key].items():

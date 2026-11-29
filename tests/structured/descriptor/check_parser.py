@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 import struct
 from golden import fixture, type_record, struct_type, u32
-from parser import parse, fingerprint, InvalidDescriptor, Limits
+from parser import VERSION_REFUSAL, parse, fingerprint, InvalidDescriptor, Limits
 
 
 def rehash(data):
@@ -47,7 +47,7 @@ def check(produced=None):
     model = parse(data)
     types, catalogs, endpoints = model['types'], model['catalogs'], model['endpoints']
     assert model['offsets'] == (64, 797, 992)
-    assert model['total'] == 1486 and model['fingerprint'] == 0xc380b060ffc7ce47
+    assert model['total'] == 1486 and model['fingerprint'] == 0xbbaa59981f6343ae
     assert types[20]['entries'] == [(-1000, 'N\u00e9gatif'), (2000, 'Haut')]
     assert types[21]['entries'] == [(0xffffffffffffffff, 'Max')]
     assert types[19]['wire'] == 17 and types[19]['depth'] == 3 and types[19]['nodes'] == 14
@@ -67,8 +67,8 @@ def check(produced=None):
             raise AssertionError(f'Undetected mutation at byte {offset}')
 
     for offset, size, value, reason in (
-        (4, 2, 4, 'header version'), (6, 2, 1, 'header version'), (8, 2, 63, 'header version'),
-        (10, 2, 1, 'header version'), (12, 4, len(data) + 1, 'total length'),
+        (4, 2, 4, 'header version'), (6, 2, 0, VERSION_REFUSAL), (6, 2, 2, 'header version'),
+        (8, 2, 63, 'header version'), (10, 2, 2, 'header version'), (12, 4, len(data) + 1, 'total length'),
         (24, 4, 0xffffffff, 'type budget'), (28, 4, 0xffffffff, 'catalog budget'),
         (32, 4, 0xffffffff, 'endpoint budget'), (52, 4, 65, 'section offsets'),
         (56, 4, 63, 'section offsets'), (60, 4, len(data) + 1, 'section offsets')):
@@ -78,12 +78,12 @@ def check(produced=None):
         offset = item['offset']
         bad(edit(data, offset, 1, 255), 'record kind')
         bad(edit(data, offset + 1, 1, 2), 'record version')
-        bad(edit(data, offset + 2, 2, 1), 'reserved bytes')
+        bad(edit(data, offset + 2, 2, 2), 'reserved bytes')
         bad(edit(data, offset + 4, 4, 0xffffffff), 'record length')
 
     bad(edit(data, types[2]['offset'] + 8, 4, 1), 'positional type ID')
     bad(edit(data, types[2]['offset'] + 12, 1, 7), 'type kind')
-    bad(edit(data, types[2]['offset'] + 13, 1, 1), 'reserved bytes')
+    bad(edit(data, types[2]['offset'] + 13, 1, 2), 'reserved bytes')
     bad(edit(data, types[2]['offset'] + 20, 1, 10), 'builtin scalar code')
     bad(edit(data, types[2]['offset'] + 16, 4, 2), 'wire size mismatch')
     bad(edit(data, types[20]['offset'] + 20, 4, 10), 'enum underlying integer')

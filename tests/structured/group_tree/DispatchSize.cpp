@@ -17,7 +17,7 @@
 #include "MetrologyBranch.hpp"
 
 #include <telemetry/descriptor/Descriptor.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -43,13 +43,15 @@ inline constexpr ts::FieldTable meter{
                                                                        metrology::tlm::instance)};
 inline constexpr ts::CommandTable adcCommands{ts::command<&Adc::reset>("Reset", instance)};
 inline constexpr ts::ServiceTable adcServices{ts::service<&Adc::calibrate>("Calibrate", instance)};
-inline constexpr ts::testing::FieldCatalogTable fields{
-    ts::testing::group("adc", adcFields), ts::testing::group("channel1", channel1),
-    ts::testing::group("channel2", channel2), ts::testing::group("metrology", meter)};
-inline constexpr ts::testing::CommandCatalogTable commands{ts::testing::group("adc", adcCommands)};
-inline constexpr ts::testing::ServiceCatalogTable services{ts::testing::group("adc", adcServices)};
+inline constexpr ts::detail::FieldCatalogTable fields{
+    ts::detail::tableGroup("adc", adcFields), ts::detail::tableGroup("channel1", channel1),
+    ts::detail::tableGroup("channel2", channel2), ts::detail::tableGroup("metrology", meter)};
+inline constexpr ts::detail::CommandCatalogTable commands{
+    ts::detail::tableGroup("adc", adcCommands)};
+inline constexpr ts::detail::ServiceCatalogTable services{
+    ts::detail::tableGroup("adc", adcServices)};
 // The same endpoints as per-family catalogs, the engine under the tree.
-inline constexpr ts::testing::V30Model model{fields, commands, services};
+inline constexpr ts::detail::CatalogModel model{fields, commands, services};
 #endif
 
 #if GROUP_TREE && DESCRIPTOR_SECTION

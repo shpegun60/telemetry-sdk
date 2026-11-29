@@ -1,6 +1,6 @@
 /*
  * @file Decode.cpp
- * @brief C++ RuntimeSchema side of the three-language descriptor v3.1 decoder table.
+ * @brief C++ RuntimeSchema side of the three-language descriptor decoder table.
  * @author Ruslan Kovtun (shpegun60), codexAi
  * SPDX-License-Identifier: MIT
  *
@@ -9,6 +9,8 @@
  * with decode.mjs and run.py. Names are printed as UTF-8 hex, enum codes as
  * raw little-endian bits, so the three dumps compare byte for byte. The name
  * API (typeName, findType, minorVersion) is checked against the same model.
+ * The first line is the text of ParseError::Version, which run.py holds to
+ * the JS and Python wording of the same refusal.
  */
 
 #include <telemetry/runtime/RuntimeSchema.hpp>
@@ -65,6 +67,8 @@ const char* verdict(rt::ParseError error) noexcept
 			return "Endpoint";
 		case rt::ParseError::Trailing:
 			return "Trailing";
+		case rt::ParseError::Version:
+			return "Version";
 	}
 	return "Unknown";
 }
@@ -192,6 +196,8 @@ int main(int argc, char** argv)
 		       static_cast<std::size_t>(pack[at + 2]) << 16 |
 		       static_cast<std::size_t>(pack[at + 3]) << 24;
 	};
+	std::printf("version-refusal %.*s\n", static_cast<int>(rt::versionRefusal.size()),
+	            rt::versionRefusal.data());
 	std::size_t cursor = 0, cases = 0;
 	while (cursor + 4 <= pack.size()) {
 		const auto nameBytes = u32(cursor);

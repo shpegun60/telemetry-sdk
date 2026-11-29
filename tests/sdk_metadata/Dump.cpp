@@ -18,7 +18,7 @@ void name(std::string_view value)
 
 int main()
 {
-	static_assert(md::version == 1 && md::wireMajor == 3 && md::wireMinor == 0);
+	static_assert(md::version == 1 && md::wireMajor == 3 && md::wireMinor == 1);
 	for (auto row : md::typeRecords)
 		std::cout << "T\t" << row.id << '\t' << unsigned(row.kind) << '\t'
 		          << unsigned(row.scalarCode) << '\t' << row.wireBytes << '\t' << row.relatedType

@@ -6,7 +6,7 @@
  */
 
 #include <telemetry/Telemetry.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 #include <cassert>
 #include <cstdio>
 
@@ -61,13 +61,13 @@ inline constexpr auto localServices = makeServices<Group>(std::make_index_sequen
 template<std::size_t... G>
 constexpr auto commandGroups(std::index_sequence<G...>)
 {
-	return ts::testing::CommandCatalogTable{ts::testing::group("Group", localCommands<G>)...};
+	return ts::detail::CommandCatalogTable{ts::detail::tableGroup("Group", localCommands<G>)...};
 }
 
 template<std::size_t... G>
 constexpr auto serviceGroups(std::index_sequence<G...>)
 {
-	return ts::testing::ServiceCatalogTable{ts::testing::group("Group", localServices<G>)...};
+	return ts::detail::ServiceCatalogTable{ts::detail::tableGroup("Group", localServices<G>)...};
 }
 
 static_assert(TARGETS % 32 == 0);

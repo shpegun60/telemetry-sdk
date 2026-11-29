@@ -14,22 +14,22 @@
 #include "ModuleB.hpp"
 #include "ModuleC.hpp"
 #include <telemetry/model/Model.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 
 namespace modular::composition {
-inline constinit const telemetry::testing::FieldCatalogTable fields{
-    telemetry::testing::group("A", moduleA::fields),
-    telemetry::testing::group("B", moduleB::fields),
-    telemetry::testing::group("C", moduleC::fields)};
-inline constinit const telemetry::testing::CommandCatalogTable commands{
-    telemetry::testing::group("A", moduleA::commands),
-    telemetry::testing::group("B", moduleB::commands),
-    telemetry::testing::group("C", moduleC::commands)};
-inline constinit const telemetry::testing::ServiceCatalogTable services{
-    telemetry::testing::group("A", moduleA::services),
-    telemetry::testing::group("B", moduleB::services),
-    telemetry::testing::group("C", moduleC::services)};
-inline constexpr telemetry::testing::V30Model model{fields, commands, services};
+inline constinit const telemetry::detail::FieldCatalogTable fields{
+    telemetry::detail::tableGroup("A", moduleA::fields),
+    telemetry::detail::tableGroup("B", moduleB::fields),
+    telemetry::detail::tableGroup("C", moduleC::fields)};
+inline constinit const telemetry::detail::CommandCatalogTable commands{
+    telemetry::detail::tableGroup("A", moduleA::commands),
+    telemetry::detail::tableGroup("B", moduleB::commands),
+    telemetry::detail::tableGroup("C", moduleC::commands)};
+inline constinit const telemetry::detail::ServiceCatalogTable services{
+    telemetry::detail::tableGroup("A", moduleA::services),
+    telemetry::detail::tableGroup("B", moduleB::services),
+    telemetry::detail::tableGroup("C", moduleC::services)};
+inline constexpr telemetry::detail::CatalogModel model{fields, commands, services};
 using Registry = decltype(model)::Registry;
 static_assert(Registry::typeCount == 17);
 static_assert(Registry::typeId<moduleA::Reading>() != Registry::typeId<moduleB::Reading>());

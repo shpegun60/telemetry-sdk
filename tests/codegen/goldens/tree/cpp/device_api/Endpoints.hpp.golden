@@ -42,7 +42,7 @@ template<class Q, class R> struct Service {
 };
 } // namespace endpoint
 
-// Group tree (descriptor v3.1): api::adc::channel1::Gain is the path adc/channel1/Gain.
+// Group tree: api::adc::channel1::Gain is the path adc/channel1/Gain.
 namespace adc {
 inline constexpr endpoint::Field<detail::Type_12> Config{0, 12, 7, 3};
 inline constexpr endpoint::Field<detail::Type_14> Status_value{1, 14, 6, 1};

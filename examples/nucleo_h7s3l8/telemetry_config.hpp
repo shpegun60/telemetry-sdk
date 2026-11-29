@@ -22,9 +22,8 @@
 // "enum nucleo_demo::Mode" and "struct nucleo_demo::Probe"; the names are the
 // innermost namespace and the type's own name, taken from the code, and a
 // TypeReflection<T> specialisation can replace or remove one. 0 leaves every
-// name out: the descriptor is then byte for byte the v3.0 one, which hosts
-// built before descriptor v3.1 need, and the packed descriptor is 90 bytes
-// smaller.
+// name out: the descriptor is still v3.1, only without names, and the packed
+// descriptor is 90 bytes smaller.
 // #define TELEMETRY_TYPE_NAMES 0
 
 // The payload-object budget in bytes (default 32): a value, request or result

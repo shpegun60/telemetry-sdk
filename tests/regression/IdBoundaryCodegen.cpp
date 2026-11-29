@@ -5,7 +5,7 @@
 // The wrappers separate high-bit rejection from the known-target path without claiming target timing.
 
 #include <telemetry/Telemetry.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 
 using namespace telemetry;
 float idBoundaryRead() noexcept;
@@ -13,9 +13,9 @@ CommandResult idBoundaryCommand() noexcept;
 
 namespace {
 constexpr FieldTable rows{field<&idBoundaryRead>("value")};
-constexpr testing::FieldCatalogTable fields{testing::group("fields", rows)};
+constexpr detail::FieldCatalogTable fields{detail::tableGroup("fields", rows)};
 constexpr CommandTable commands{command<&idBoundaryCommand>("run")};
-constexpr testing::CommandCatalogTable grouped{testing::group("commands", commands)};
+constexpr detail::CommandCatalogTable grouped{detail::tableGroup("commands", commands)};
 } // namespace
 
 extern "C" {

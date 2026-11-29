@@ -12,7 +12,7 @@
 #include "MetrologyBranch.hpp"
 
 #include <telemetry/descriptor/Descriptor.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 
 #include <array>
 #include <cstdint>
@@ -136,9 +136,9 @@ inline constexpr ::telemetry::descriptor::Descriptor descriptor{tree};
 #elif CASE == 10
 // One part of a type name over maxNameBytes, in a flat model too.
 inline constexpr ts::FieldTable rows{ts::field<&read<Plain>>("x")};
-inline constexpr ts::testing::FieldCatalogTable catalogs{ts::testing::group("g", rows)};
-inline constexpr ts::testing::ServiceCatalogTable<> noServices{};
-inline constexpr ts::testing::V30Model flat{catalogs, ts::testing::emptyCommands, noServices};
+inline constexpr ts::detail::FieldCatalogTable catalogs{ts::detail::tableGroup("g", rows)};
+inline constexpr ts::detail::ServiceCatalogTable<> noServices{};
+inline constexpr ts::detail::CatalogModel flat{catalogs, ts::detail::emptyCommands, noServices};
 inline constexpr ::telemetry::descriptor::Descriptor descriptor{flat};
 #elif CASE == 11
 inline const auto value = ts::read<model, "adc/channel3/Gain">();
@@ -200,17 +200,17 @@ inline const auto value = handle.write(adc::Config{});
 #elif CASE == 35
 // Paths address the group-tree form only.
 inline constexpr ts::FieldTable rows{ts::field<&read<float>>("x")};
-inline constexpr ts::testing::FieldCatalogTable catalogs{ts::testing::group("g", rows)};
-inline constexpr ts::testing::ServiceCatalogTable<> noServices{};
-inline constexpr ts::testing::V30Model flat{catalogs, ts::testing::emptyCommands, noServices};
+inline constexpr ts::detail::FieldCatalogTable catalogs{ts::detail::tableGroup("g", rows)};
+inline constexpr ts::detail::ServiceCatalogTable<> noServices{};
+inline constexpr ts::detail::CatalogModel flat{catalogs, ts::detail::emptyCommands, noServices};
 inline constexpr auto handle = ts::endpoint<flat, "g/x">;
 #elif CASE == 104
 // The flat form keeps any UTF-8: path characters and names past 64 bytes.
 inline constexpr ts::FieldTable rows{ts::field<&read<float>>("a.b[0]/" NAME65)};
-inline constexpr ts::testing::FieldCatalogTable catalogs{
-    ts::testing::group("a/b.c\\d" NAME65, rows)};
-inline constexpr ts::testing::ServiceCatalogTable<> noServices{};
-inline constexpr ts::testing::V30Model flat{catalogs, ts::testing::emptyCommands, noServices};
+inline constexpr ts::detail::FieldCatalogTable catalogs{
+    ts::detail::tableGroup("a/b.c\\d" NAME65, rows)};
+inline constexpr ts::detail::ServiceCatalogTable<> noServices{};
+inline constexpr ts::detail::CatalogModel flat{catalogs, ts::detail::emptyCommands, noServices};
 inline constexpr ::telemetry::descriptor::Descriptor descriptor{flat};
 static_assert(descriptor.valid());
 #elif CASE == 105

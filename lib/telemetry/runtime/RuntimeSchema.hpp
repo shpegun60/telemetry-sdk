@@ -51,8 +51,14 @@ enum class ParseError : std::uint8_t {
 	DuplicateName,
 	Catalog,
 	Endpoint,
-	Trailing
+	Trailing,
+	// A descriptor v3.0 (header minor 0): only v3.1 is read. Its text is
+	// versionRefusal, worded as the JS and Python decoders word this refusal.
+	Version
 };
+
+inline constexpr std::string_view versionRefusal =
+    "Descriptor v3.0 is not supported: this SDK reads descriptor v3.1 only";
 
 // Public methods: explicit success check.
 template<class T>
@@ -78,7 +84,7 @@ struct ParseLimits {
 	std::uint32_t wireBytes = Limits::maxValueWireBytes;
 	std::uint32_t depth = Limits::maxTypeDepth;
 	std::uint32_t expandedNodes = Limits::maxExpandedValueNodes;
-	// Group-tree ceilings (v3.1). Hosts are lenient so that every device reads;
+	// Group-tree ceilings. Hosts are lenient so that every device reads;
 	// a producer's defaults are 8 levels, 64-byte names and 256-byte paths.
 	// groupDepth counts levels (depths 0..groupDepth-1); nameBytes bounds one
 	// group, endpoint or member name of a tree and one part of a type name;
@@ -88,7 +94,7 @@ struct ParseLimits {
 	std::uint32_t pathBytes = Limits::maxStringBytes;
 };
 
-// RuntimeCatalog::parent of a root group, and of every flat (v3.0) catalog.
+// RuntimeCatalog::parent of a root group, and of every flat catalog.
 inline constexpr std::uint32_t noParentGroup = 0xffffffffu;
 
 struct Requirements {
@@ -103,7 +109,7 @@ struct RuntimeType {
 	TypeId relatedTypeId = 0;
 	std::uint32_t elementCount = 0, firstMember = 0, memberCount = 0;
 	std::uint32_t firstEnum = 0, enumCount = 0, depth = 0, expandedNodes = 0;
-	// v3.1 type name of an Enum or Struct, unique in the descriptor; empty when
+	// Type name of an Enum or Struct, unique in the descriptor; empty when
 	// unnamed. It borrows the descriptor bytes like every other name.
 	std::string_view name{};
 };
@@ -125,7 +131,7 @@ struct RuntimeCatalog {
 	// firstEndpoint indexes schema.endpoints(category), not global storage.
 	std::uint32_t group = 0, firstEndpoint = 0, endpointCount = 0;
 	std::string_view name{};
-	// GroupTree (v3.1): the parent group's index (noParentGroup at a root) and
+	// GroupTree: the parent group's index (noParentGroup at a root) and
 	// the depth. A tree publishes one row per group in each family, so every
 	// family's catalogs() lists all G groups; a flat catalog has no parent.
 	std::uint32_t parent = noParentGroup;
@@ -195,7 +201,6 @@ private:
 	bool published_ = false;
 	Input bytes_{};
 	std::uint64_t fingerprint_ = 0;
-	std::uint16_t minor_ = 0;
 	bool groupTree_ = false;
 	Requirements counts_{};
 	std::array<std::uint32_t, 3> catFirst_{}, catCount_{}, epFirst_{}, epCount_{};
@@ -314,13 +319,13 @@ public:
 		return valid() ? owner_->fingerprint_ : 0;
 	}
 
-	// 0 for a descriptor without type names and attributes (v3.0), 1 otherwise.
+	// The descriptor minor, 1 (v3.1) for every schema; 0 when invalid.
 	[[nodiscard]] std::uint16_t minorVersion() const noexcept
 	{
-		return valid() ? owner_->minor_ : 0;
+		return valid() ? descriptor::descriptorMinor : 0;
 	}
 
-	// v3.1 GroupTree mode: one shared tree of groups replaces the family catalogs.
+	// GroupTree mode: one shared tree of groups replaces the family catalogs.
 	[[nodiscard]] bool groupTree() const noexcept
 	{
 		return valid() && owner_->groupTree_;
@@ -413,7 +418,7 @@ public:
 		return valid() && id < owner_->counts_.types ? &owner_->types_[id] : nullptr;
 	}
 
-	// The v3.1 name of an Enum or Struct; empty when unnamed or out of range.
+	// The type name of an Enum or Struct; empty when unnamed or out of range.
 	[[nodiscard]] std::string_view typeName(TypeId id) const noexcept
 	{
 		const auto* t = type(id);

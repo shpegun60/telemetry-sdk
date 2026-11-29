@@ -11,18 +11,18 @@
     "cpp/device_api/Codec.hpp": "cb5ab7c416b5b202b41cda50852030c7052a2814c5e251bdba03ce0f78985504",
     "cpp/device_api/EncodedBindings.hpp": "5be7af06db65062179aac241aac91813341eb886601f74949e6eaa990a0bc394",
     "cpp/device_api/Endpoints.hpp": "e12840843b45274dbbbed9796afad34491aff21d277f80a6be98d5cd2c60798f",
-    "cpp/device_api/Metadata.hpp": "82d591ecd86072693b971b3ddc2d108c49f25a7199643064e10e88797b608b27",
+    "cpp/device_api/Metadata.hpp": "8d9d42caf2accad6647237d43e897a47a1a7e22bd200f65f2cd9814e26695d14",
     "cpp/device_api/RpcBindings.hpp": "efa67091e53c6b34ecd1ebc91f715ce61a34aacbd89219ca1582668344a7a7c6",
     "cpp/device_api/Schema.hpp": "72f1fa124477a6cb47667ab26cc38da3bf54e879e4a6b2e134fba9ccb8d06dfa",
     "cpp/device_api/TelemetryBindings.hpp": "29429a387e5b83c51a94b4e1d9b984a32c10b6f3bd362f8cd96ff23f23b8c526",
-    "cpp/device_api/Types.hpp": "339521adcd7a25fe5e7294591fe8dcbfc28bbeeb6eb1fab918d66143324c9af2",
-    "js/device.d.ts": "091af935a33b20fd5726cf358ebcd2c54a15ff815884aa448f8f956a52ee0da8",
-    "js/device.js": "c20e00acf9c2d23493d402241ca6469d320be650885e2f2301ee83ca8e642d90",
+    "cpp/device_api/Types.hpp": "8ae17a6f6353065c8aab0c2b59d229332ddc1d10e5d966d3b6e6c53dfccf6f9a",
+    "js/device.d.ts": "34dc504b9fd57a1b4e88f733ab95681350d48e62362a121ac6d13b5e6934fb1b",
+    "js/device.js": "b86ff2652a9a71ef6efa75cbef6450ad46d0552db78297b9ff43296e298e9656",
     "js/device.metadata.d.ts": "bd912d9e9a5faecd3e0ffcbfc3ed09433845c4a6888934f7e5cc2097015974e3",
     "js/device.metadata.js": "625a03bd76a6ea8b3025d0a77ec90d2b3e8e1e9e9f6a5307798dd53a456c8d81",
     "metadata/schema.json": "e3ba17ebc61b9ab53640ef7f973618f58cbc96d27df3d9e749835f65fa142c85",
     "ts/device.metadata.ts": "4e6fc7a037990b4411844466209169cded4437603b0721bfeb1ece2448673bd6",
-    "ts/device.ts": "93f920a8c59c22d0eb8c93aa5840fefc55b88667eb5e37b26af9b6649e029a31"
+    "ts/device.ts": "480001cd98be7cba06befd15330e427ca431d63ddf31393500048a5d4033c86b"
   },
   "generated_symbol_mapping": {
     "endpoints": [

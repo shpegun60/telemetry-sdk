@@ -6,7 +6,7 @@
  */
 
 #include <telemetry/field/FieldCatalogs.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 #include <array>
 #include <cstdint>
 #include <utility>
@@ -44,7 +44,7 @@ void reject()
 	(void)proxy;
 	ts::FieldTable table{ts::field<&Owner::get>("borrowed", owner),
 	                     ts::field<&Owner::own>("owning", owner)};
-	ts::testing::FieldCatalogTable catalogs{ts::testing::group("group", table)};
+	ts::detail::FieldCatalogTable catalogs{ts::detail::tableGroup("group", table)};
 	(void)catalogs;
 #if CASE == 1
 	(void)std::move(table).readBorrowed<Big>(0);
@@ -91,7 +91,7 @@ void reject()
 #elif CASE == 21
 	(void)table.readAsResult<Big, (std::uint64_t{1} << 32)>();
 #elif CASE == 22
-	(void)ts::testing::CatalogAccess::readAsResult<Big, (std::uint64_t{1} << 32)>(catalogs);
+	(void)ts::detail::CatalogAccess::readAsResult<Big, (std::uint64_t{1} << 32)>(catalogs);
 #elif CASE == 23
 	(void)std::move(catalogs).readAsResult<Big, 0>();
 #elif CASE == 24

@@ -86,10 +86,10 @@ int main(int argc, char** argv)
 	const ts::FieldTable originalFields{
 	    ts::field<&fixture::Device::config, &fixture::Device::setConfig>("Config",
 	                                                                     fixture::device)};
-	const ts::testing::FieldCatalogTable a{ts::testing::group("motor", otherFields)};
-	const ts::testing::FieldCatalogTable b{ts::testing::group("motor", originalFields)};
-	const ts::testing::V30Model ma{a, ts::testing::emptyCommands, df::noServices};
-	const ts::testing::V30Model mb{b, ts::testing::emptyCommands, df::noServices};
+	const ts::detail::FieldCatalogTable a{ts::detail::tableGroup("motor", otherFields)};
+	const ts::detail::FieldCatalogTable b{ts::detail::tableGroup("motor", originalFields)};
+	const ts::detail::CatalogModel ma{a, ts::detail::emptyCommands, df::noServices};
+	const ts::detail::CatalogModel mb{b, ts::detail::emptyCommands, df::noServices};
 	const ::telemetry::descriptor::Descriptor da{ma}, db{mb};
 	assert(da.fingerprint() == db.fingerprint() && readAll(da) == readAll(db));
 	assert(other.reads == 0);
@@ -107,17 +107,17 @@ int main(int argc, char** argv)
 	assert(df::calls == 0);
 
 	const ts::FieldTable ro{ts::field<&fixture::Device::config>("Config", fixture::device)};
-	const ts::testing::FieldCatalogTable rc{ts::testing::group("motor", ro)};
-	const ts::testing::V30Model rm{rc, ts::testing::emptyCommands, df::noServices};
+	const ts::detail::FieldCatalogTable rc{ts::detail::tableGroup("motor", ro)};
+	const ts::detail::CatalogModel rm{rc, ts::detail::emptyCommands, df::noServices};
 	const ::telemetry::descriptor::Descriptor rd{rm};
 	assert(rd.fingerprint() != da.fingerprint());
 
 	// Duplicate names are scoped to category/catalog. Runtime construction
 	// returns an invalid descriptor without publishing partially built data.
-	const ts::testing::FieldCatalogTable duplicate{ts::testing::group("same", ro),
-	                                               ts::testing::group("same", otherFields)};
-	const ts::testing::V30Model duplicateModel{duplicate, ts::testing::emptyCommands,
-	                                           df::noServices};
+	const ts::detail::FieldCatalogTable duplicate{ts::detail::tableGroup("same", ro),
+	                                              ts::detail::tableGroup("same", otherFields)};
+	const ts::detail::CatalogModel duplicateModel{duplicate, ts::detail::emptyCommands,
+	                                              df::noServices};
 	const ::telemetry::descriptor::Descriptor invalid{duplicateModel};
 	assert(invalid.error() == ::telemetry::descriptor::DescriptorError::DuplicateName &&
 	       invalid.size() == 0 && invalid.fingerprint() == 0);
@@ -130,9 +130,9 @@ int main(int argc, char** argv)
 	// and remain immutable throughout each descriptor's lifetime.
 	char label[32] = "renamed";
 	const ts::FieldTable renamed{ts::field<&fixture::Device::config>(label, fixture::device)};
-	const ts::testing::FieldCatalogTable renamedCatalogs{ts::testing::group("motor", renamed)};
-	const ts::testing::V30Model renamedModel{renamedCatalogs, ts::testing::emptyCommands,
-	                                         df::noServices};
+	const ts::detail::FieldCatalogTable renamedCatalogs{ts::detail::tableGroup("motor", renamed)};
+	const ts::detail::CatalogModel renamedModel{renamedCatalogs, ts::detail::emptyCommands,
+	                                            df::noServices};
 	const ::telemetry::descriptor::Descriptor renamedDescriptor{renamedModel};
 	assert(renamedDescriptor.fingerprint() != rd.fingerprint());
 
@@ -140,8 +140,9 @@ int main(int argc, char** argv)
 	std::array<char, ts::Limits::maxStringBytes + 1> longName{};
 	std::fill(longName.begin(), longName.end() - 1, 'x');
 	const ts::FieldTable longRow{ts::field<&df::read<std::uint32_t>>(longName.data())};
-	const ts::testing::FieldCatalogTable longCatalog{ts::testing::group("long", longRow)};
-	const ts::testing::V30Model longModel{longCatalog, ts::testing::emptyCommands, df::noServices};
+	const ts::detail::FieldCatalogTable longCatalog{ts::detail::tableGroup("long", longRow)};
+	const ts::detail::CatalogModel longModel{longCatalog, ts::detail::emptyCommands,
+	                                         df::noServices};
 	const ::telemetry::descriptor::Descriptor longDescriptor{longModel};
 	for (auto cursor = longDescriptor.size() - ts::Limits::maxStringBytes;
 	     cursor < longDescriptor.size(); ++cursor) {

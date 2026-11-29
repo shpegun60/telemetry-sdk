@@ -23,7 +23,7 @@
  */
 
 #include <telemetry/Telemetry.hpp>
-#include <telemetry/testing/V30Model.hpp>
+#include <telemetry/model/Model.hpp>
 #include <telemetry/descriptor/Descriptor.hpp>
 
 #include <array>
@@ -142,9 +142,9 @@ inline constexpr ts::FieldTable fields{ts::field<&read<Mode>>("mode"),
                                        ts::field<&read<Sealed>>("sealed"),
                                        ts::field<&read<Global>>("global"),
                                        ts::field<&read<std::array<Board::Probe, 2>>>("probes")};
-inline constexpr ts::testing::FieldCatalogTable catalogs{ts::testing::group("device", fields)};
-inline constexpr ts::testing::ServiceCatalogTable<> noServices{};
-inline constexpr ts::testing::V30Model model{catalogs, ts::testing::emptyCommands, noServices};
+inline constexpr ts::detail::FieldCatalogTable catalogs{ts::detail::tableGroup("device", fields)};
+inline constexpr ts::detail::ServiceCatalogTable<> noServices{};
+inline constexpr ts::detail::CatalogModel model{catalogs, ts::detail::emptyCommands, noServices};
 inline constexpr ::telemetry::descriptor::Descriptor descriptor{model};
 inline constexpr auto bytes = ::telemetry::descriptor::packDescriptor<descriptor>();
 } // namespace device
