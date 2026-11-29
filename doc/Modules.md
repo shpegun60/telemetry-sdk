@@ -81,8 +81,8 @@ it hands out one span per Field for DynamicValueView. `qt_connection` brings it.
 
 Old Client and Resource/Telemetry include trees and compatibility facades are
 removed. Applications must update their includes and client/transport namespaces
-and rebuild their C++ modules. Descriptor v3.0, RPC v1.0, TEQ1 and Resource bytes
-remain unchanged. Native endpoint definitions and DeviceClient behavior remain
+and rebuild their C++ modules. Descriptor v3.1, Values v3.0, RPC v1.0, TEQ1 and
+Resource bytes remain unchanged. Native endpoint definitions and DeviceClient behavior remain
 unchanged.
 
 ## CMake

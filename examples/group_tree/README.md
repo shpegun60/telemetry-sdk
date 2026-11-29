@@ -81,7 +81,8 @@ struct telemetry::reflection::TypeReflection<metrology::Spectrum<4>> {
 `noTypeName()` in place of `typeName("...")` removes a name. A type's
 `TypeReflection` lives in the file of the branch that owns the type, before
 its group expression. `#define TELEMETRY_TYPE_NAMES 0` in the project's
-`telemetry_config.hpp` leaves every name out; see
+`telemetry_config.hpp` leaves every name out, and the descriptor stays v3.1;
+see
 [Fields](../../doc/user/Fields.md#8-імена-типів-у-descriptor).
 
 ## Handles and paths

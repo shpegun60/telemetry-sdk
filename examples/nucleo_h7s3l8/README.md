@@ -81,7 +81,8 @@ The commented [telemetry_config.hpp](telemetry_config.hpp) shows the
 project-wide switch. `#define TELEMETRY_TYPE_NAMES 0` leaves every name out;
 the descriptor stays a v3.1 group tree, only without names, and the endpoint IDs
 above do not change. Hosts older than the SDK that introduced v3.1 refuse it
-either way, so a project that must serve them rebuilds its hosts. The image size
+either way, so a project that must serve them rebuilds its hosts; hosts built
+with this SDK read v3.1 only. The image size
 with and without names is in the
 [ARM descriptor size report](../../tests/README.md#arm-descriptor-size-report);
 the tree costs the default image 676 bytes of text against the flat catalogs

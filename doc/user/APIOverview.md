@@ -313,7 +313,8 @@ Endpoint адресують шляхом, а не позицією:
 `telemetry::endpoint<model, "adc/channel1/Gain">` оголошує handle
 (`gain1.read()`, `gain1.write(2.5f)`), розв'язаний під час компіляції в
 PackedId. Кожен enum і struct у descriptor має ім'я типу з коду
-(`adc::Config`); `TELEMETRY_TYPE_NAMES 0` прибирає імена. Плоску
+(`adc::Config`); `TELEMETRY_TYPE_NAMES 0` прибирає імена, descriptor лишається
+v3.1. Плоску
 `Model{fields, commands, services}` із catalog tables [прибрано](#прибрано).
 
 **Деталі:** [Model](Model.md), [Tables/Catalogs](TablesAndCatalogs.md),
@@ -379,4 +380,6 @@ Runtime-ID доступ лишається: `model.fields().readAs<T>(id)`, `vis
 `model.commands().call(id)`, `model.services().callAs<R>(id, request)`. Catalog
 engine під деревом внутрішній (`telemetry::detail`,
 [Tables and catalogs](TablesAndCatalogs.md)); PackedId лишається у wire та в descriptor:
-[WireV3: PackedId](../WireV3.md#packedid). Hosts і далі читають descriptors v3.0.
+[WireV3: PackedId](../WireV3.md#packedid). Descriptor лише v3.1: hosts відхиляють
+v3.0 з однією помилкою, "Descriptor v3.0 is not supported: this SDK reads
+descriptor v3.1 only".

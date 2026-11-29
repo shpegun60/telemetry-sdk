@@ -1,6 +1,6 @@
 # Native values by const reference
 
-[Documentation index](README.md) · [User guide](user/README.md) · [Architecture](Architecture.md) · [Wire v3.0](WireV3.md)
+[Documentation index](README.md) · [User guide](user/README.md) · [Architecture](Architecture.md) · [Wire v3.1](WireV3.md)
 
 Authors: Ruslan Kovtun (shpegun60), codexAi.
 
@@ -8,7 +8,7 @@ This separate extension follows the completed Stage 16–20 baseline
 `8c56a5e` (exact CI 6/6) and the test-only ARM branch gate checkpoint
 `595a65b`. Endpoint declarations remain name + binding. The extension changes
 native ownership and Field scratch metadata, without changing canonical type
-shapes, packed u32 IDs, descriptor v3.0 or Values bytes.
+shapes, packed u32 IDs, descriptor or Values bytes.
 
 ## Навігація
 
@@ -195,8 +195,8 @@ in-memory consumers must be rebuilt; no compatibility alias hides the layout.
 Value/Request/Response aliases and registry roots use canonical T, never a view
 wrapper. Ownership has no descriptor bit: otherwise equal names, bindings,
 capabilities and shapes have identical TypeIds, descriptor bytes/fingerprint and
-Values payloads. Wire v3.0, 11 acceptance ceilings, dependency pins and four
-frozen golden files remain unchanged.
+Values payloads. The wire format, 11 acceptance ceilings, dependency pins and
+four frozen golden files remained unchanged by it.
 
 ## Qualification
 

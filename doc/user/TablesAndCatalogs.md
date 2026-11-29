@@ -12,8 +12,7 @@
 > [одна операція в чотирьох місцях](APIOverview.md#одна-операція-в-чотирьох-місцях)).
 > `FieldCatalogTable`, `CommandCatalogTable`, `ServiceCatalogTable`, `group(name, table)`,
 > `emptyFields`, `emptyCommands`, `makeId` і `CatalogModel` живуть у `telemetry::detail`;
-> лише testing-only `telemetry/testing/V30Model.hpp` (не встановлюється, не в
-> `Telemetry.hpp`) називає їх для перевірок v3.0. Публічні тут лише local tables
+> їх називають лише власні перевірки engine. Публічні тут лише local tables
 > (`FieldTable`, `CommandTable`, `ServiceTable`) і runtime-ID доступ, який
 > `model.fields()`, `commands()` і `services()` дають до catalogs моделі. Група
 > дерева — це рядок кожного catalog, а `ts::idOf<model, "path">()` дає PackedId

@@ -29,12 +29,15 @@ directory must be outside the checkout. Nothing touches a device.
    a presence bitmap and items, an Enum, an Array, a Catalog, a Field, a
    Command and a Service record, and one application tag) from explicit
    records, without the producer. It also writes
-   [v31_cases.json](../descriptor/v31_cases.json): accepted v3.1 inputs and
-   one malformed descriptor per rule with the verdict every decoder must give.
+   [v31_cases.json](../descriptor/v31_cases.json): accepted inputs and one
+   malformed descriptor per rule with the verdict every decoder must give,
+   descriptor v3.0 (minor 0, with and without names, flat and as a tree)
+   among them.
 2. **Producer.** `Producer.cpp` is built with the default configuration and
    with `TELEMETRY_TYPE_NAMES=0`. The default build emits `named.hex` byte for
-   byte; names off reproduces `mixed.hex`, `edge.hex` and `empty.hex`; the
-   `withoutTypeNames` profile reproduces them on both builds. It also checks
+   byte; names off reproduces `mixed.hex`, `edge.hex` and `empty.hex`, which
+   are v3.1 without names like every golden; the `withoutTypeNames` profile
+   reproduces them on both builds. It also checks
    the scoped automatic names (`fixture::MotorConfig`, a nested class
    `Outer::Inner`, `left::Status` beside `right::Status`), explicit
    (`typeName("...")`), removed (`noTypeName()`) and absent names (template
@@ -48,7 +51,11 @@ directory must be outside the checkout. Nothing touches a device.
    empty part, one or three colons, `/ . [ ] \` in a part: `TypeShape`).
    `attrs.hex` decodes to the model of `named.hex`, and each fingerprint is
    FNV-1a over every byte, attribute bytes included. `findType`, `typeName`
-   and the minor are checked against the same model.
+   and the minor are checked against the same model. A v3.0 descriptor is
+   refused with one wording in the three languages: the C++ decoder prints
+   the text of `ParseError::Version` (`telemetry::runtime::versionRefusal`),
+   and it must equal the JS `versionRefusal` and the Python `VERSION_REFUSAL`
+   messages of the same cases.
 4. **Compile-time refusals.** Duplicate automatic struct names, duplicate
    automatic enum names and an explicit name colliding with an automatic one
    (`duplicateTypeName`), invalid UTF-8, NUL and empty explicit names, an
@@ -67,9 +74,10 @@ directory must be outside the checkout. Nothing touches a device.
    the structured ABI tag, like the local-bytes budget.
 6. **Configuration.** `ConfigProbe.cpp` sees the defaults, a project file
    found through `__has_include` ([config/telemetry_config.hpp](config/telemetry_config.hpp)),
-   and `-D` definitions; the same value set both ways builds, a different
-   value set both ways is the reported redefinition, and a value other than
-   0 or 1 is refused.
+   and `-D` definitions, each by whether the descriptor names its struct
+   (the descriptor is v3.1 either way); the same value set both ways builds,
+   a different value set both ways is the reported redefinition, and a value
+   other than 0 or 1 is refused.
 7. **Cross-compiler names.** `CrossCompiler.cpp` packs one named model whose
    automatic names come from each compiler's function-signature spelling:
    a namespace (`device::Mode`, `device::Level`), nested classes

@@ -103,7 +103,7 @@ calibrate.call(adc::Reference{1.25f});   // ServiceResult<adc::Offset>
 `adc/Status.raw[1]`, `metrology/Config`. Рядок групи не має кінцевого `/`.
 Той самий текст приймають ключі Dynamic clients, `RuntimeSchema::findEndpoint(path)`,
 `inspect` генератора і compile-time доступ пристрою нижче. У дереві імена не
-містять службових символів, тому шлях однозначний; плоска v3.0 модель зберігає
+містять службових символів, тому шлях однозначний; плоский descriptor зберігає
 будь-який UTF-8 в іменах, і host екранує такі символи в шляху через `\`.
 
 ### Named handles

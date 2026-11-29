@@ -1,15 +1,17 @@
 # Universal code generator
 
-The optional host tool turns a **binary Descriptor v3.0** into C++20 DTOs,
+The optional host tool turns a **binary Descriptor v3.1** into C++20 DTOs,
 endpoint contracts and standalone C++/TypeScript/JavaScript codecs. The native
-STM32 model, structures, reflection, Encoded API, Descriptor/Values v3.0 and
-RPC v1.0 retain their existing contracts. Firmware does not run this tool.
+STM32 model, structures, reflection, Encoded API, Descriptor v3.1, Values v3.0
+and RPC v1.0 retain their existing contracts. Firmware does not run this tool.
+A v3.0 descriptor is refused: "Descriptor v3.0 is not supported: this SDK reads
+descriptor v3.1 only".
 
-Every descriptor, v3.1 or v3.0, generates one form: group namespaces and objects
+Every descriptor generates one form: group namespaces and objects
 with endpoint constants (`device_api::adc::Config`) and endpoint handles by path:
 C++ `device.read<"adc/Config">(callback)` and, with `--client-runtime`, TS/JS
-`await device.read('adc/Config')`. A v3.1 descriptor adds type names, a group tree
-and attributes. A v3.0 descriptor's catalogs of one name form one root group of
+`await device.read('adc/Config')`. A descriptor may carry type names, a group tree
+and attributes. A flat descriptor's catalogs of one name form one root group of
 all three families; two endpoints of different families that share a name there
 take a kind suffix (`control::Reset_Field`, `control::Reset_Command`) and have no
 path form. There are no per-family symbols (`fields::`, `commands::`,

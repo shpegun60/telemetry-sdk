@@ -8,11 +8,11 @@ Address endpoints by path. For every descriptor `ClientBindings.hpp` gives
 the device's handles, `device.read<"adc/Config">(callback)`,
 `device.adc.channel1.Gain` and `device_api::client::endpoint<"adc/channel1/Gain">(device)`,
 and the group namespaces hold their endpoint constants without a family level
-(`codec::encode(adc::Calibrate, request, bytes)`; for a v3.0 descriptor one
-group per catalog name). Named types (v3.1) are `types::adc::Config`. See [type names, group trees and endpoint
+(`codec::encode(adc::Calibrate, request, bytes)`; for a flat descriptor one
+group per catalog name). Named types are `types::adc::Config`. See [type names, group trees and endpoint
 handles](GeneratedNamesAndHandles.md) and the
 [API map](user/APIOverview.md#одна-операція-в-чотирьох-місцях). The examples
-below use the `device` group's constants (`device::Inspect`) of a v3.0
+below use the `device` group's constants (`device::Inspect`) of a flat
 fixture.
 
 ## Types and operations

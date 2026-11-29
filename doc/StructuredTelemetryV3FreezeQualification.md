@@ -1,12 +1,14 @@
 # Structured v1 / wire v3.0: Stage 15 freeze
 
-[Documentation index](README.md) · [User guide](user/README.md) · [Architecture](Architecture.md) · [Wire v3.0](WireV3.md)
+[Documentation index](README.md) · [User guide](user/README.md) · [Architecture](Architecture.md) · [Wire v3.1](WireV3.md)
 
 Автори: Ruslan Kovtun (shpegun60), codexAi. Дата: 2026-10-03.
 
 Це історичний Stage 15/20 checkpoint. Recorded source identities, ABI revision
-і статуси нижче стосуються цього зрізу. Чинні контракти описують
-[архітектура](Architecture.md), [Wire v3.0](WireV3.md) та
+і статуси нижче стосуються цього зрізу. Descriptor v3.0, заморожений тут,
+відтоді замінено: чинна й єдина версія — v3.1, а v3.0 відхиляється
+([release notes](ReleaseNotes.md#2026-11-29-descriptor-v31-only)). Чинні
+контракти описують [архітектура](Architecture.md), [Wire v3.1](WireV3.md) та
 [freeze manifest](../tests/structured/freeze/contract.json); наступний
 [borrowed-result slice](BorrowedNativeValues.md) має окремі результати.
 

@@ -263,8 +263,8 @@ the innermost scope and the type's own name (`adc::Config`). A
 first descriptor containing `T`, like `EnumReflection`. The project switch
 `TELEMETRY_TYPE_NAMES` (default 1, in [Config.hpp](Config.hpp), set in the
 project's own `telemetry_config.hpp`) at 0 leaves every name out. A group
-tree's descriptor stays v3.1 (it carries the GroupTree flag); hosts read v3.0
-descriptors from older devices as before. See [Fields](../../doc/user/Fields.md#8-імена-типів-у-descriptor).
+tree's descriptor is v3.1 with names or without them; hosts read v3.1 only and
+refuse a v3.0 descriptor. See [Fields](../../doc/user/Fields.md#8-імена-типів-у-descriptor).
 
 ## Encoded access and storage
 
@@ -366,7 +366,7 @@ during a native typed value call.
 ABI revision **6** splits Field read/write scratch requirements. In the
 qualified Cortex-M7 layout, FieldEntry is 32 bytes/alignment 4; CommandEntry
 and ServiceEntry remain 20/4 and 24/4. This in-memory change does not alter
-wire v3.0 or its existing descriptor/values fixtures.
+the wire format or its existing descriptor/values fixtures.
 
 The [frozen contract](../../doc/StructuredTelemetryV3FreezeQualification.md)
 records wire constants and dependency pins. The

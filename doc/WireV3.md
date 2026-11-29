@@ -1,4 +1,4 @@
-# Descriptor, Values and frames: formats v3.0 and v3.1
+# Descriptor v3.1, Values and frames
 
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
@@ -11,10 +11,10 @@ This is the current binary contract of `descriptor.bin` and `values.bin`. Its
 constants, dependency pins and independent golden fixtures are fixed in the
 [freeze manifest](../tests/structured/freeze/contract.json) and the
 [compile-time contract](../tests/structured/freeze/Contract.cpp).
-The in-memory C++ ABI revision 6 has its own number; the canonical wire stays 3.0.
-Descriptor v3.1 adds an optional type name, a skippable attribute area and
-one shared tree of groups; a descriptor without them is byte-identical v3.0,
-which stays frozen as the stripped form. See
+The in-memory C++ ABI revision 6 has its own number. The descriptor is v3.1,
+the only descriptor version: header minor 1, with an optional type name, a
+skippable attribute area and one shared tree of groups. A v3.0 descriptor
+(minor 0) is refused, and nothing converts one. Values (`TVL3`) is 3.0. See
 [Descriptor v3.1](#descriptor-v31-type-names-and-attributes) and
 [Group tree](#group-tree).
 
@@ -59,10 +59,11 @@ Bind/Exchange are described separately.
 - There is no padding between records. Native pointers, `size_t`, C++ object
   layout, alignment and struct padding are not exported.
 - Nonzero reserved bits or bytes, unknown record kinds, flags or versions and
-  an unsupported header version are refused by a v3.0 client. A v3.1 client
-  accepts minor 0 and 1; under minor 1 only the Type prefix `typeFlags` bit 0
-  and the record header flags bit 0 are defined, every other reserved bit
-  and byte is still refused.
+  an unsupported header version are refused. A client reads minor 1 only and
+  refuses minor 0, descriptor v3.0, with an error of its own
+  ([Header minor](#header-minor)). The header flags bit 0, the Type prefix
+  `typeFlags` bit 0 and the record header flags bit 0 are defined; every other
+  reserved bit and byte is refused.
 - Endpoint and group names are nonempty. Endpoint names are unique within a
   catalog; catalog names are unique within a category. Different categories
   may have the same names. A group tree has its own, stricter
@@ -78,9 +79,9 @@ Bind/Exchange are described separately.
 | --- | --- | --- |
 | 0 | 4 bytes | ASCII `TDS3` |
 | 4 | u16 | major = 3 |
-| 6 | u16 | minor = 0; v3.1: 1 when a type is named or a record has attributes |
+| 6 | u16 | minor = 1 |
 | 8 | u16 | headerBytes = 64 |
-| 10 | u16 | flags = 0; v3.1: bit 0 GroupTree |
+| 10 | u16 | flags: bit 0 GroupTree, bits 1..15 zero |
 | 12 | u32 | totalBytes |
 | 16 | u64 | descriptorFingerprint |
 | 24 | u32 | typeCount, including Void and the builtins |
@@ -107,14 +108,13 @@ and end at totalBytes.
 | --- | --- | --- |
 | 0 | u8 | kind: Type=1, Catalog=2, Field=3, Command=4, Service=5 |
 | 1 | u8 | recordVersion = 1 |
-| 2 | u16 | flags = 0; v3.1: bit 0 Attributes, bits 1..15 zero |
+| 2 | u16 | flags: bit 0 Attributes, bits 1..15 zero |
 | 4 | u32 | payloadBytes, without the 8-byte header |
 
 The length bounds the record. It does not let unknown semantics be accepted
-silently: the rules of a new kind or minor need their own version contract.
-v3.1 is that contract for minor 1: a flagged attribute area runs from the end
-of the payload to `payloadBytes` and is validated and skipped by tag class;
-there is no new record kind.
+silently: the rules of a new kind or minor need their own version contract. A
+flagged attribute area runs from the end of the payload to `payloadBytes` and
+is validated and skipped by tag class; there is no new record kind.
 
 ## Type records
 
@@ -123,10 +123,10 @@ A common 12-byte prefix:
 ```text
 u32 typeId
 u8  typeKind       // Void=0, Scalar=1, Enum=2, Struct=3, Array=4
-u8  typeFlags      // v3.0: zero; v3.1: bit 0 Named
+u8  typeFlags      // bit 0 Named, bits 1..7 zero
 u8  reserved[2]    // zero
 u32 wireBytes
-[string name]      // v3.1, present iff Named; Enum and Struct only
+[string name]      // present iff Named; Enum and Struct only
 ```
 
 | Kind | Payload after the prefix |
@@ -159,9 +159,9 @@ always emits Void and the eleven scalars first, as TypeIds 0..11 in code
 order (`f32` is 10); the format does not require it, so a client looks every
 type up by its TypeId.
 
-v3.0 has no type name; a consumer uses endpoint and member names. v3.1 adds
-an optional, unique name on Enum and Struct records; arrays, scalars and
-Void are never named.
+An Enum or Struct record may carry an optional, unique name; arrays, scalars
+and Void are never named. A consumer that finds no name uses endpoint and
+member names.
 Structural identity on the wire and exact C++ identity for the native API are
 different contracts: two C++ structs of the same shape do not become one
 exact native type.
@@ -170,7 +170,9 @@ exact native type.
 
 ## Catalog and endpoint records
 
-Catalog payload:
+A descriptor is flat, one catalog per family and group name (header flags 0),
+or a [group tree](#group-tree) (header flag `GroupTree`). This SDK's `Model`
+always writes the group tree; decoders read both. Flat catalog payload:
 
 ```text
 u8  category      // Field=1, Command=2, Service=3
@@ -210,11 +212,10 @@ string name
 
 PackedId: the high 16 bits are the group position, the low 16 bits the entry
 position ([PackedId](#packedid)). The categories have separate ID spaces. A
-Field's capabilities are 1 (read-only) or 3 (readable and writable). In v3.0
-every endpoint record ends after its name. In v3.1 any record may continue
-with an attribute area flagged in its header; no tag defines units, defaults,
-limits or metadata policy yet, and a tag enters the area only through its own
-reviewed contract. Request and Response members are described by the type
+Field's capabilities are 1 (read-only) or 3 (readable and writable). An
+endpoint record ends after its name unless its header flags an attribute area;
+no tag defines units, defaults, limits or metadata policy yet, and a tag
+enters the area only through its own reviewed contract. Request and Response members are described by the type
 records, which the producer's TypeRegistry emits. Empty tables are allowed; endpoint holes and reserved placeholder
 entries are not introduced. Late-bound slot state changes neither the
 descriptor nor the fingerprint.
@@ -256,8 +257,8 @@ fingerprint) replaced by zeros. The basis is `0xcbf29ce484222325`, the prime
 `0x100000001b3`; unsigned arithmetic modulo 2^64.
 
 The hash covers the headers, names, the enum dictionary, type shapes, endpoint
-order and Field capabilities; in v3.1 also type names and attribute areas, the
-skipped ones included. Current values, owner and callback addresses and slot
+order, Field capabilities, type names and attribute areas, the skipped ones
+included. Current values, owner and callback addresses and slot
 state are not included. The Descriptor caches the fingerprint once; the Values
 header copies it. Values are not rehashed after each READ, write or call.
 
@@ -297,42 +298,41 @@ so none of them has to store a raw ID.
 
 ## Descriptor v3.1: type names and attributes
 
-v3.1 is an additive contract on top of the frozen v3.0 bytes. It adds two
-optional parts and nothing else: a type name on Enum and Struct records, and
-a skippable attribute area after any record's payload. A descriptor with
-neither is byte-identical v3.0 (same bytes, same fingerprint): v3.0 stays
-frozen as the stripped form. Values (`TVL3`) stays 3.0; it pairs with its
-descriptor by fingerprint, not by version.
+Descriptor v3.1 is the only descriptor version. Its optional parts are a type
+name on Enum and Struct records, a skippable attribute area after any
+record's payload and the [group tree](#group-tree). Values (`TVL3`) stays
+3.0; it pairs with its descriptor by fingerprint, not by version.
 
 ### Header minor
 
-The header minor is 0 or 1. It is 1 exactly when at least one type is named
-or at least one record has an attribute area; a nameless model without
-attributes is always minor 0, so every model has one canonical encoding.
-Header flags stay 0, `recordVersion` stays 1 and there is no new record kind.
-A v3.1 host reads v3.0 and v3.1; a v3.0 host refuses v3.1 at the header, as
-it refuses any unknown minor, which is a clear refusal and never a misread.
+The header minor is 1 for every descriptor, with or without type names,
+attributes and the tree, so every model has one encoding. A decoder refuses
+minor 0, descriptor v3.0, with one error worded alike in the three languages:
+C++ `ParseError::Version` (its text is `telemetry::runtime::versionRefusal`),
+the JS `versionRefusal` and the Python `VERSION_REFUSAL`, all
 
-| Descriptor | v3.0 host | v3.1 host |
-| --- | --- | --- |
-| v3.0 (no names and attributes, or names stripped) | reads it | reads it; every type name is empty |
-| v3.1 | refuses it at the header | reads it |
+```text
+Descriptor v3.0 is not supported: this SDK reads descriptor v3.1 only
+```
+
+Nothing converts a v3.0 descriptor; a device built with this SDK writes v3.1.
+Any other minor is an unknown header (`Header`). `recordVersion` stays 1 and
+there is no new record kind.
 
 ### Type names
 
 ```text
 u32 typeId
 u8  typeKind        // unchanged
-u8  typeFlags       // v3.0: 0. v3.1: bit 0 Named, bits 1..7 zero
+u8  typeFlags       // bit 0 Named, bits 1..7 zero
 u8  reserved[2]     // zero
 u32 wireBytes
 [string name]       // present iff Named; Enum and Struct only
 kind payload        // unchanged
 ```
 
-- Under minor 0 every `typeFlags` is 0, exactly as in v3.0.
-- Under minor 1 `typeFlags` is 0 or 1, and `Named` is allowed only on Enum
-  (2) and Struct (3). Void, Scalar and Array records are never named: a host
+- `typeFlags` is 0 or 1, and `Named` is allowed only on Enum (2) and
+  Struct (3). Void, Scalar and Array records are never named: a host
   keeps its builtin labels and composes `Mode[4]` or `Config[2]`.
 - The name is an ordinary descriptor string (1..`maxStringBytes` bytes of
   valid UTF-8, no NUL). It is unique among the descriptor's type names, by
@@ -358,8 +358,7 @@ payload        unchanged
                u8 tag, u32 length, u8 value[length]
 ```
 
-- Under minor 0 the record flags are 0. The flag means at least one
-  attribute; there is no area length word, because `payloadBytes` bounds the
+- The flag means at least one attribute; there is no area length word, because `payloadBytes` bounds the
   area and each attribute's own length makes it skippable. The header is 5
   bytes; the length stays u32, like every length in the format, because a
   value may carry whole wire values.
@@ -378,14 +377,14 @@ payload        unchanged
 | `0x00`, `0x80`, `0xC0..0xFF` | reserved | refuses the descriptor |
 | `0x01..0x3F` | SDK advisory, registered here; `0x01` Range, `0x02` Unit and `0x03` Default are reserved, not yet defined | skips it |
 | `0x40..0x7F` | application advisory; the SDK never assigns them | skips it |
-| `0x81..0xBF` | SDK critical (must be understood); none is defined in v3.1 | refuses the descriptor |
+| `0x81..0xBF` | SDK critical (must be understood); none is defined yet | refuses the descriptor |
 
 To skip an attribute is to validate its header (order, bounds) and pass its
 value by its length. The fingerprint still covers it, so hosts of every age agree
 on the model's identity. An addition that hosts must not ignore takes a
 critical tag: it refuses only the descriptors that use it, where a minor bump
-would refuse them all. v3.1 defines no tag; a tag enters the area only through
-its own reviewed contract. No producer emits attributes yet, and decoders
+would refuse them all. No tag is defined yet; a tag enters the area only
+through its own reviewed contract. No producer emits attributes yet, and decoders
 store nothing for a skipped attribute: a descriptor decodes to the same model
 as the same bytes without its attributes.
 
@@ -393,8 +392,9 @@ as the same bytes without its attributes.
 
 | Rule broken | C++ `ParseError` |
 | --- | --- |
-| minor other than 0 or 1; minor 1 without any name, attribute or tree; header flags other than 0 (minor 0) or GroupTree (minor 1); a tree whose three catalog counts differ | `Header` |
-| `typeFlags` or record flags nonzero under minor 0; stray flag bits; a reserved tag | `Reserved` |
+| minor 0: descriptor v3.0 | `Version` |
+| minor other than 0 and 1; header flags other than 0 or GroupTree; a tree whose three catalog counts differ | `Header` |
+| stray `typeFlags` or record flag bits; a reserved tag | `Reserved` |
 | `Named` on Void, Scalar or Array; an area on Void or Scalar; a type name not of the shape `[scope "::"] name` | `TypeShape` |
 | two equal type names | `DuplicateName` |
 | empty or overlong name | `Limit` |
@@ -409,7 +409,7 @@ The JS and Python decoders refuse the same descriptors; the shared table is
 
 The C++ producer emits names when the project switch `TELEMETRY_TYPE_NAMES` in
 [Config.hpp](../lib/telemetry/Config.hpp) is 1 (the default); 0 compiles no
-name into the image and the bytes are v3.0's. Names come from
+name into the image, and the descriptor is still v3.1, without names. Names come from
 `telemetry::reflection::typeName<T>()`: the compiler's function signature for
 enums and aggregates alike, cut to the innermost scope and the type's own name
 (`adc::Config`, `Adc::Mode`; the name alone at global or anonymous-namespace
@@ -431,7 +431,7 @@ emits no attribute.
 
 A device built from branch files describes one tree of groups shared by the
 three families, as a folder holds folders and files. The header flag bit 0
-`GroupTree` (minor 1 only) selects it; the three catalog counts of the header
+`GroupTree` selects it; the three catalog counts of the header
 then all equal G, the number of groups, and the Catalogs section holds G
 group records in pre-order:
 
@@ -450,12 +450,12 @@ string name
   the header's endpoint count.
 - PackedId stays 16|16. The group part is the group's pre-order position,
   shared by all three families; the entry part is its position among the
-  group's endpoints of that family. Endpoint records keep their v3.0 layout
-  and order (Field, Command, Service, then group and entry).
+  group's endpoints of that family. Endpoint records keep their layout and
+  order (Field, Command, Service, then group and entry).
 - Names in a tree are path segments: a group or endpoint name holds no `/`,
   `.`, `[`, `]` or `\`, and names are unique among everything one group
   holds, its subgroups and the endpoints of all three families. Root groups
-  are siblings too. A flat (v3.0) descriptor keeps any UTF-8 name.
+  are siblings too. A flat descriptor keeps any UTF-8 name.
 - A group record costs 28 + n bytes, as a family catalog record does, but one
   per group instead of one per family that uses it. A group may be empty.
 

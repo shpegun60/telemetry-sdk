@@ -1,6 +1,6 @@
 # Runtime schema and dynamic wire values
 
-The C++20 runtime module consumes Descriptor v3.0 and v3.1 bytes without knowing a
+The C++20 runtime module consumes Descriptor v3.1 bytes without knowing a
 Model's native C++ types. `RuntimeSchema` indexes validated types, structure
 members, enum entries, catalogs and endpoints in caller-owned storage.
 `DynamicValueView` borrows canonical payload bytes and reads scalar leaves;
@@ -13,7 +13,10 @@ limits and descriptor constants as the producer, without native reflection,
 Resource, Client, Integration, Qt or an operating system. Remote runtime
 requests use the separate [DynamicClient integration](DynamicClientUsage.md)
 and its existing DeviceClient FIFO; the runtime module itself schedules no
-requests. Existing Descriptor v3.0, TEQ1 and RPC wire contracts are unchanged.
+requests. Existing Descriptor v3.1, TEQ1 and RPC wire contracts are unchanged.
+A v3.0 descriptor (minor 0) is refused with `ParseError::Version`, whose text
+`telemetry::runtime::versionRefusal` is the JS and Python wording of the same
+refusal: "Descriptor v3.0 is not supported: this SDK reads descriptor v3.1 only".
 
 ## Read an unknown value
 
@@ -94,8 +97,8 @@ generation checks.
 A descriptor v3.1 may name its enums and structs. `RuntimeType::name` holds
 the name, or an empty view when the type is unnamed and for every array,
 scalar and Void; it borrows the descriptor bytes like every other name.
-`typeName(id)` returns the same view and `minorVersion()` reports 0 for a
-v3.0 descriptor, 1 for v3.1. Type names are unique in a descriptor, so a
+`typeName(id)` returns the same view and `minorVersion()` reports 1, the
+only descriptor minor. Type names are unique in a descriptor, so a
 name is a key. A type name has the shape `[scope "::"] name` (an automatic
 name is the type's innermost namespace or class and its own name, or the name
 alone); anything else is refused with `TypeShape`:
@@ -265,7 +268,7 @@ applied to a different root or workspace, even when their type IDs coincide.
 ## Validation and value semantics
 
 Descriptor validation covers the fingerprint, strict header/version/flags
-(minor 0 or 1, minor 1 only with a type name or attribute area), v3.1 type
+(minor 1 only; minor 0 is `Version`), type
 names (Enum/Struct only, unique, `[scope "::"] name`) and attribute areas (5-byte headers, strictly
 ascending tags, bounds, reserved and unknown critical tags), section and record bounds, reserved bytes, exact record exhaustion, positional
 IDs, canonical built-in types, backward type references, checked wire sizes,

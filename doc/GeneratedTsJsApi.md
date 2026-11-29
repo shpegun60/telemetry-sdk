@@ -9,11 +9,11 @@ Address endpoints by path. For every descriptor, `bindDevice(client)` (with
 and the handles `device.adc.channel1.Gain` and
 `device.endpoint('adc/channel1/Gain')`; TypeScript checks the path and the
 value type. The group objects hold their endpoints without a family level
-(`adc.channel1.Gain`; for a v3.0 descriptor one group per catalog name), and
-named types (v3.1) are `types.adc.Config`. See [type names,
+(`adc.channel1.Gain`; for a flat descriptor one group per catalog name), and
+named types are `types.adc.Config`. See [type names,
 group trees and endpoint handles](GeneratedNamesAndHandles.md) and the
 [API map](user/APIOverview.md#одна-операція-в-чотирьох-місцях). The example
-below uses the `device` group's exports (`device.Inspect`) of a v3.0
+below uses the `device` group's exports (`device.Inspect`) of a flat
 fixture.
 
 ```ts

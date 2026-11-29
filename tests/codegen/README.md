@@ -45,11 +45,12 @@ byte oracle. Default generated SDKs retain their prior output without that optio
 
 Descriptor v3.1 ([names.py](names.py), [test_names.py](test_names.py)): goldens for a
 named flat model and a two-branch tree ([goldens](goldens), refreshed only by
-`python tests/codegen/names.py write-goldens`); v3.0 inputs, which get the same group
+`python tests/codegen/names.py write-goldens`); flat inputs, which get the same group
 form and handles (a kind suffix where two families share a name) and no per-family
-symbols, against the pinned hashes of [v30_output_hashes.json](v30_output_hashes.json); named, tree and attributed fixtures through every web
-check; a native Model rebuilt from the generated DTOs re-emits the named, tree,
-unnamed-tree, v3.0 and native descriptors byte for byte; RuntimeSchema against
+symbols; a v3.0 input refused with the one wording of the three decoders; named, tree and
+attributed fixtures through every web check; a native Model rebuilt from the generated
+DTOs re-emits the named, tree, unnamed-tree, flat unnamed and native descriptors byte for
+byte; RuntimeSchema against
 generated metadata and `typeName<T>()` for every name and path; code written for a
 flat model compiles against the same model in the group form (C++ and TS); every
 path form of the generated device is its nested handle; `TelemetryBindings.hpp` is

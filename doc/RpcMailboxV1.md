@@ -2,7 +2,7 @@
 
 **Статус: реалізований optional provider, RPC wire v1.0.**
 [`RpcMailbox`](../lib/integration/telemetry/v3/RpcMailbox.hpp) підключається явно;
-він не змінює чинні Telemetry v3.0, Resource v1, DescriptorFile, ValuesFile
+він не змінює чинні Telemetry descriptor v3.1, Resource v1, DescriptorFile, ValuesFile
 або optional Bind/Exchange example. Нормативні слова «має», «дозволено» та
 «відхиляємо» визначають контракт реалізації. Повний runnable host-приклад —
 [`examples/rpc_mailbox`](../examples/rpc_mailbox/README.md). Наявність коду
@@ -95,7 +95,7 @@ application. Приклад показує відмову старому generat
 ## 3. Формат запиту: 24 bytes
 
 RPC bytes передаються як `data[]` звичайних Resource WRITE. Це окремий
-wire v1.0, незалежний від версії Telemetry descriptor v3.0. Усі integers
+wire v1.0, незалежний від версії Telemetry descriptor. Усі integers
 explicit little-endian, без C++ padding і typed unaligned loads.
 Кожний Resource `data[]` має не більше 65535 bytes; повний RPC request
 може бути більшим і передаватися багатьма WRITE.

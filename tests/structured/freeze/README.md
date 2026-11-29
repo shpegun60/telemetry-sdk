@@ -2,12 +2,12 @@
 
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
-This suite fixes the current C++20 public contract and frozen wire v3.0.
-Descriptor v3.1 is an additive contract: `wire_v3_1` in the manifest pins its
-minor, type and record flags and attribute tag ranges, and `named.hex` and
-`attrs.hex` join the goldens with their own minor 1. v3.0 stays frozen as the
-stripped form: the four v3.0 goldens are unchanged, `binaryMinor` stays 0 and
-Values stays 3.0. `default_type_names` pins the `TELEMETRY_TYPE_NAMES`
+This suite fixes the current C++20 public contract and the wire: descriptor
+v3.1, the only descriptor version, and Values 3.0. `wire` in the manifest pins
+the descriptor minor 1 (`descriptorMinor`) and the Values minor 0
+(`valuesMinor`); `wire_v3_1` pins the type and record flags, the GroupTree
+header flag and the attribute tag ranges. Every descriptor golden is minor 1:
+`mixed`, `edge` and `empty` without type names, `named`, `attrs` and `tree`. `default_type_names` pins the `TELEMETRY_TYPE_NAMES`
 default of [Config.hpp](../../../lib/telemetry/Config.hpp).
 This suite does not execute hardware. The separate
 [Stage 14 H7S results](../mcu/h7s/RESULTS.md) record that execution.
@@ -35,8 +35,8 @@ the step/constraints/limits/defaults clauses in the metadata detector.
 The readable [contract.json](contract.json) records header widths, LE,
 record/type/scalar/status/capability codes, FNV-1a-64 constants, u32 packed
 identity, ABI revision, the default 32-byte storage budget, all fourteen
-default `ts::Limits` resource ceilings (the eleven of v3.0 and the three
-group-tree ceilings of v3.1), exact dependency pins and the independent
+default `ts::Limits` resource ceilings (eleven for types, strings and sizes,
+and three for the group tree), exact dependency pins and the independent
 descriptor/values goldens, v3.1's `named`, `attrs` and `tree` included. Generated compile-time
 assertions tie its numeric constants to the implementation. Golden hashes
 are over decoded bytes, independent of `.hex` whitespace. Existing
