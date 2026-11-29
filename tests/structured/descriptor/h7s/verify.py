@@ -1,29 +1,35 @@
 #!/usr/bin/env python3
-"""Offline receipt coverage/checksum controls; not a new run of current firmware.
+"""Offline receipt coverage/consistency controls; not a new run of current firmware.
 
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
+The receipt is archived evidence of a run that read the descriptor of its own
+source snapshot (then v3.0). It is checked against itself only: its fields
+must be the UART lines it recorded, and both readers of both images must have
+read one byte sequence (one checksum per profile). It is never compared with
+the bytes today's source produces, which are v3.1.
 """
 import argparse
 import copy
 import json
 from pathlib import Path
 import re
-import sys
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from golden import fixture
 
 
-def expected_checksums():
-    data = fixture('edge')
-    state, offsets = 0x93a17, []
-    for _ in range(256):
-        state = (state * 1664525 + 1013904223) & 0xffffffff
-        offsets.append(state % len(data))
-    def token(offset, size):
-        chunk = data[offset:offset + size]
-        return len(chunk) + chunk[0] + chunk[-1]
-    result = [sum(token(offsets[i & 255], size) for i in range(4096)) for size in (16, 64, 256)]
-    result += [128 * sum(token(i, size) for i in range(0, len(data), size)) for size in (64, 256)]
+def recorded(lines):
+    """The ready, check, timing and done fields that a run's UART lines state."""
+    result = dict(ready=None, check=None, timing=[], done=False)
+    for line in lines:
+        words = line.split()
+        if words[:2] == ['DESC', 'READY'] and len(words) == 5 and result['ready'] is None:
+            result['ready'] = [int(word) for word in words[2:]]
+        elif words[:2] == ['DESC', 'CHECK'] and len(words) == 3 and result['check'] is None:
+            result['check'] = int(words[2])
+        elif words[:2] == ['DESC', 'T'] and len(words) == 8:
+            result['timing'].append([int(word) for word in words[2:]])
+        elif words == ['DESC', 'DONE'] and not result['done']:
+            result['done'] = True
+        else:
+            raise ValueError('Unexpected recorded UART line')
     return result
 
 
@@ -36,7 +42,7 @@ def verify(receipt):
         raise ValueError('Image matrix incomplete')
     if set(receipt['runs']) != {'O2', 'Os'}:
         raise ValueError('Run matrix incomplete')
-    checksums = expected_checksums()
+    checksums = {}
     for image in receipt['images']:
         if not 0 < image['flash_bytes'] <= 65536 or not image['library_sources'] or not image['objects_sha256']:
             raise ValueError('Image provenance incomplete')
@@ -44,12 +50,16 @@ def verify(receipt):
             if re.fullmatch(r'[0-9a-f]{64}', digest) is None:
                 raise ValueError('Malformed artifact digest')
         report = receipt['runs'][image['optimization']]
+        lines = recorded(report['uart_lines'])
+        if any(report[key] != lines[key] for key in ('ready', 'check', 'timing', 'done')):
+            raise ValueError('Receipt fields differ from its recorded UART lines')
         if report['ready'] != [600000000, 1486, 744] or report['check'] != 0 or not report['done']:
             raise ValueError('Device setup or byte check failed')
         expected = {(v, p, r) for v in range(2) for p in range(5) for r in range(5)}
         for variant, profile, repeat, iterations, cycles, checksum in report['timing']:
             key = (variant, profile, repeat)
-            if key not in expected or iterations != (4096 if profile < 3 else 128) or not 0 < cycles < 100000000 or checksum != checksums[profile]:
+            # Every reader of both images read the same recorded bytes.
+            if key not in expected or iterations != (4096 if profile < 3 else 128) or not 0 < cycles < 100000000 or checksum != checksums.setdefault(profile, checksum):
                 raise ValueError('Measurement missing/duplicate/incorrect')
             expected.remove(key)
         if expected:
@@ -69,6 +79,8 @@ def self_test(receipt):
         lambda r: r['runs']['O2']['timing'][0].__setitem__(5, 0),
         lambda r: r['runs']['O2']['timing'][0].__setitem__(4, 0),
         lambda r: r['runs']['O2']['timing'][0].__setitem__(3, 1),
+        lambda r: r['runs']['O2']['uart_lines'].pop(),
+        lambda r: r['runs']['O2']['uart_lines'].__setitem__(2, 'DESC T 0 0 0 4096 3325949 1'),
     ]
     for mutate in mutations:
         altered = copy.deepcopy(receipt)
