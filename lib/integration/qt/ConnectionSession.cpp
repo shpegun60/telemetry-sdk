@@ -1031,7 +1031,8 @@ bool ConnectionSession::connectTcpReference(const QString& inputHost, quint16 in
 	    Qt::QueuedConnection);
 	QObject::connect(
 	    state->transport.get(), &DeviceTransport::packetReceived, this,
-	    [this, weak, epoch](const QByteArray& bytes, quint32 session, quint32 id, qint64 arrivalNs) {
+	    [this, weak, epoch](const QByteArray& bytes, quint32 session, quint32 id,
+	                        qint64 arrivalNs) {
 		    if (const auto value = weak.lock(); value && value->generation == epoch) {
 			    if (value->current)
 				    (void)value->current->receivePacket(bytes, session, id, arrivalNs);

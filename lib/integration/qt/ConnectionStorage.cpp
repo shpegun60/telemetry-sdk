@@ -116,7 +116,8 @@ bool ConnectionStorage::acceptPacket(quint32 session, quint32 id) noexcept
 	return true;
 }
 
-bool ConnectionStorage::receivePacket(const QByteArray& bytes, quint32 session, quint32 id, qint64 arrivalNs)
+bool ConnectionStorage::receivePacket(const QByteArray& bytes, quint32 session, quint32 id,
+                                      qint64 arrivalNs)
 {
 	if (session != inspector.session() || id != remoteRequestId || !replies.empty() ||
 	    bytes.size() < 0 || static_cast<std::size_t>(bytes.size()) > rx.size())
@@ -206,7 +207,8 @@ bool FilesOnlyStorage::acceptPacket(quint32 session, quint32 id) noexcept
 	return true;
 }
 
-bool FilesOnlyStorage::receivePacket(const QByteArray& bytes, quint32 session, quint32 id, qint64 arrivalNs)
+bool FilesOnlyStorage::receivePacket(const QByteArray& bytes, quint32 session, quint32 id,
+                                     qint64 arrivalNs)
 {
 	if (session != client.session() || id != remoteRequestId || !replies.empty() ||
 	    static_cast<std::size_t>(bytes.size()) > rx.size())
