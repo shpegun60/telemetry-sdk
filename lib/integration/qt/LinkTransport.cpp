@@ -335,8 +335,9 @@ struct LinkTransport::Impl {
 				}
 				auto* target = &owner;
 				const auto sentSession = session, sentId = requestId;
-				later(0, [target, bytes, sentSession, sentId] {
-					Q_EMIT target->packetReceived(bytes, sentSession, sentId);
+				const auto arrival = steadyNowNs();
+				later(0, [target, bytes, sentSession, sentId, arrival] {
+					Q_EMIT target->packetReceived(bytes, sentSession, sentId, arrival);
 				});
 				return;
 			}
@@ -358,8 +359,11 @@ struct LinkTransport::Impl {
 					timeout.stop();
 				}
 				auto* target = &owner;
-				later(0, [target, bytes, header] {
-					Q_EMIT target->packetReceived(bytes, header.session, header.requestId);
+				// Stamped as the frame completes, not a turn later when it is
+				// handed on: the reading's time is its arrival (PL-2 b).
+				const auto arrival = steadyNowNs();
+				later(0, [target, bytes, header, arrival] {
+					Q_EMIT target->packetReceived(bytes, header.session, header.requestId, arrival);
 				});
 			} else {
 				// A Resource packet has no identity. Never reinterpret a buffered tail

@@ -11,8 +11,19 @@
 #include <client/Backend.hpp>
 #include <QtCore/QByteArray>
 #include <QtCore/QObject>
+#include <chrono>
 
 namespace telemetry::integration::qt {
+// When a reply's last byte arrived, in steady-clock nanoseconds - the clock
+// Telemetry.UX's WatchTimestamp reads, so a reading is placed at its arrival
+// and not when the GUI thread got round to it (PL-2 b). Zero: not known.
+inline qint64 steadyNowNs() noexcept
+{
+	return std::chrono::duration_cast<std::chrono::nanoseconds>(
+	           std::chrono::steady_clock::now().time_since_epoch())
+	    .count();
+}
+
 class DeviceTransport : public QObject {
 	Q_OBJECT
 public:
@@ -41,7 +52,8 @@ public:
 Q_SIGNALS:
 	void descriptorReceived(QByteArray bytes);
 	void packetAccepted(quint32 session, quint32 requestId);
-	void packetReceived(QByteArray bytes, quint32 session, quint32 requestId);
+	// arrivalNs: when its last byte arrived (steadyNowNs()); 0 when not known.
+	void packetReceived(QByteArray bytes, quint32 session, quint32 requestId, qint64 arrivalNs);
 	void transportError(QString message);
 };
 } // namespace telemetry::integration::qt

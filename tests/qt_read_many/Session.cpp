@@ -210,8 +210,14 @@ void modern()
 	      cap->fingerprint == descriptor.fingerprint());
 	unsigned batches = 0, reads = 0;
 	bool batchOk = false, readOk = false;
+	// PL-2 b: inside its callback a reply says when it arrived - before the
+	// callback runs, after the request was made; nothing outside a delivery.
+	const auto requested = qt::steadyNowNs();
+	qint64 batchArrival = 0, readArrival = 0, batchCalled = 0, readCalled = 0;
 	const std::array<std::uint32_t, 1> ids{0};
 	CHECK(connection.readMany(ids, [&](const rm::ReadManyResult& result) noexcept {
+		batchArrival = connection.storage()->deliveringArrivalNs;
+		batchCalled = qt::steadyNowNs();
 		++batches;
 		batchOk = result.operation.succeeded() && result.count == 1 && result.items[0].hasValue();
 		if (batchOk) {
@@ -222,6 +228,8 @@ void modern()
 	}));
 	CHECK(connection.readFieldValue(
 	    0, [&](const telemetry::integration::dynamic::DynamicResult& result) noexcept {
+		    readArrival = connection.storage()->deliveringArrivalNs;
+		    readCalled = qt::steadyNowNs();
 		    ++reads;
 		    const auto value = result.value.get<std::uint32_t>();
 		    readOk =
@@ -232,6 +240,9 @@ void modern()
 		return batches == 1 && reads == 1;
 	}));
 	CHECK(batchOk && readOk && peer.encoded == 2 && device.reads == before + 2);
+	CHECK(requested < batchArrival && batchArrival <= batchCalled && requested < readArrival &&
+	      readArrival <= readCalled && batchArrival != readArrival);
+	CHECK(connection.storage()->deliveringArrivalNs == 0);
 	// An accepted request is written on the owner loop's next turn, not on
 	// the session timer's next 5 ms tick. 64 ReadMany, each submitted once the
 	// one before has been answered, take far less than 64 ticks (320 ms).

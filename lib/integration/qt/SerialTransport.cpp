@@ -216,8 +216,9 @@ struct SerialTransport::Impl {
 				timeout.stop();
 			}
 			auto* target = &owner;
-			later(0, [target, bytes = std::move(bytes), header] {
-				Q_EMIT target->packetReceived(bytes, header.session, header.requestId);
+			const auto arrival = steadyNowNs();
+			later(0, [target, bytes = std::move(bytes), header, arrival] {
+				Q_EMIT target->packetReceived(bytes, header.session, header.requestId, arrival);
 			});
 			return;
 		}
