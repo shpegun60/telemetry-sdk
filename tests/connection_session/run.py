@@ -143,7 +143,8 @@ def main():
         with tarfile.open(tarball) as archive:
             names = set(archive.getnames())
         for name in ('web/Session.js', 'web/Session.d.ts', 'web/WebSocketTransport.js',
-                     'web/WebSocketConnection.js', 'web/WebSocketConnection.d.ts'):
+                     'web/WebSocketConnection.js', 'web/WebSocketConnection.d.ts', 'web/push.js',
+                     'web/push.d.ts'):
             check('package/' + name in names, 'Missing packed optional module: ' + name)
         check(not any('/tests/' in p or '/apps/' in p or p.endswith('.qml') for p in names),
               'Headless package contains no UX/test dependency')

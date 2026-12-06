@@ -4,7 +4,7 @@ export const SubscriptionMode: Readonly<{Off: 0; Every: 1; Changed: 2}>;
 export type SubscriptionModeValue = 0|1|2;
 export const PushStatus: Readonly<{Ok: 'ok'; NotOurs: 'notOurs'; Malformed: 'malformed'; Stale: 'stale'}>;
 export type PushStatusValue = 'ok'|'notOurs'|'malformed'|'stale';
-type ByteInput = Uint8Array|ArrayBuffer|ArrayBufferView;
+type PushBytesInput = Uint8Array|ArrayBuffer|ArrayBufferView;
 
 /** What a device's subscribe.bin offers; modes: bit 0 Every, bit 1 Changed. */
 export interface SubscribeCapability {
@@ -47,12 +47,12 @@ export type PushEvent = {readonly status: 'notOurs'|'malformed'|'stale'}|{
 	readonly heartbeat: boolean;
 };
 
-export function decodeSubscribeCapability(input: ByteInput): SubscribeCapability;
+export function decodeSubscribeCapability(input: PushBytesInput): SubscribeCapability;
 export function encodeSubscription(subscription: Subscription): Uint8Array;
 /** Whether a frame is a push (TEQ1 flags 2): route it apart from replies. */
-export function isPush(input: ByteInput): boolean;
-export function decodePush(input: ByteInput): PushFrame;
-export function decodePushItems(input: ByteInput, ids: readonly number[], mode: SubscriptionModeValue): PushItems;
+export function isPush(input: PushBytesInput): boolean;
+export function decodePush(input: PushBytesInput): PushFrame;
+export function decodePushItems(input: PushBytesInput, ids: readonly number[], mode: SubscriptionModeValue): PushItems;
 
 /** The host's half of one subscription; one u32 millisecond clock. */
 export class PushSubscriber {
@@ -64,5 +64,5 @@ export class PushSubscriber {
 	/** The subscribe.bin Resource WRITE to send now, or null. */
 	due(now: number): Uint8Array|null;
 	sent(now: number): void;
-	onPush(frame: ByteInput): PushEvent;
+	onPush(frame: PushBytesInput): PushEvent;
 }
