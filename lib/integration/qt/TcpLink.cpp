@@ -19,6 +19,10 @@ public:
 	{
 		socket->setReadBufferSize(bound);
 		QObject::connect(socket, &QTcpSocket::connected, this, [this] {
+			// A request is one write here, sent at once: no wait for the ACK of
+			// the one before (Nagle), which a reader on its own thread would meet
+			// whenever a request's pieces reach it in two turns.
+			socket->setSocketOption(QAbstractSocket::LowDelayOption, 1);
 			const auto peer = socket->peerAddress().toString();
 			post([peer](TcpLink& link, quint64) {
 				link.peer_ = peer;
@@ -51,6 +55,7 @@ public:
 		generation = to;
 		socket->abort();
 		unread = 0;
+		outgoing.clear();
 		socket->connectToHost(host, port);
 	}
 
@@ -59,12 +64,29 @@ public:
 		generation = to;
 		socket->abort();
 		unread = 0;
+		outgoing.clear();
 	}
 
+	// The transport writes a request in pieces (as small as one byte); they
+	// reach the socket as one write once every piece already sent here is in,
+	// as the socket's own buffer gathered them on the owner's thread before.
+	// One small write per piece would meet Nagle and a delayed ACK: 40 ms an
+	// exchange on Linux.
 	void write(const QByteArray& bytes, quint64 from)
 	{
-		if (from == generation)
-			(void)socket->write(bytes);
+		if (from != generation)
+			return;
+		const bool first = outgoing.isEmpty();
+		outgoing += bytes;
+		if (first)
+			QMetaObject::invokeMethod(
+			    this,
+			    [this, from] {
+				    if (from == generation && !outgoing.isEmpty())
+					    (void)socket->write(outgoing);
+				    outgoing.clear();
+			    },
+			    Qt::QueuedConnection);
 	}
 
 	// Takes what has arrived, as far as the bound allows; the rest waits in the
@@ -86,6 +108,7 @@ public:
 	}
 
 	QTcpSocket* socket;
+	QByteArray outgoing;
 	const qint64 bound;
 	std::atomic<qint64> unread{0};
 
