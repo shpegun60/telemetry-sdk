@@ -5,6 +5,20 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-06: device-pushed values, the design and the device core
+
+ROADMAP SUB-1, its first part, slice 1. [Device-pushed values](DevicePushedValues.md)
+fixes the contract: `/telemetry/subscribe.bin` gives the capability on read
+and takes the host's subscription on write (`TSB1`); the device then sends TEQ1
+frames with flags 2 and operation 8 carrying a ReadMany reply body - every
+subscribed Field each period (Every), or only the changed ones with a
+heartbeat (Changed) - under a lease the host renews. `SubscribeWire.hpp` holds
+the bytes both ways; `SubscriptionEndpoint` serves the file and makes pushes
+when the application calls `pump()`, skipping (never queueing) a push the
+transmitter cannot take ([tests/push](../tests/push/README.md)). The TCP server,
+the clients and the web runtime follow in the next slices; requests and
+replies are unchanged.
+
 ## 2026-12-06: Fields bound to variables
 
 ROADMAP FR-1. `ts::field(name, variable)` binds a Field straight to a variable

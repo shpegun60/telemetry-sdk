@@ -592,6 +592,15 @@ jobs:
           flags=()
           if [ "$MODE" = sanitized ]; then flags+=(--sanitize); fi
           python3 -B tests/field_variables/run.py --build-dir build/field-variables "${flags[@]}"
+      - name: Device-pushed values, device and host back to back
+        env:
+          CXX: ${{ matrix.cxx }}
+          MODE: ${{ matrix.mode }}
+        shell: bash
+        run: |
+          flags=()
+          if [ "$MODE" = sanitized ]; then flags+=(--sanitize); fi
+          python3 -B tests/push/run.py --build-dir build/push "${flags[@]}"
       - name: C++20 structured reflection backend
         if: matrix.standard == 'c++20' && matrix.mode == 'release'
         env:
@@ -1024,6 +1033,8 @@ jobs:
           if-no-files-found: error
       - name: User-guide examples Cortex-M7 compile and link
         run: python3 tests/docs/run.py --arm --cxx arm-none-eabi-g++ --build-dir build/arm-docs
+      - name: Device-pushed values, Cortex-M7 build
+        run: python3 -B tests/push/run.py --cxx g++ --arm-cxx arm-none-eabi-g++ --build-dir build/arm-push
       - name: Fields bound to variables, Cortex-M7 code
         run: python3 -B tests/field_variables/run.py --cxx g++ --arm-cxx arm-none-eabi-g++ --build-dir build/arm-field-variables
       - uses: actions/checkout@v4
