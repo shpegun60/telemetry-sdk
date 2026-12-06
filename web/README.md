@@ -21,6 +21,14 @@ values for all supported operations. See the [checked usage and lifecycle
 contract](../doc/DynamicJsClient.md) and [native parity tests](../tests/client_dynamic_web/README.md).
 It introduces no DOM/Qt dependency or second execution engine.
 
+`decodeIdentity(bytes)` reads the device's `/telemetry/identity.bin`
+([IdentityWire.hpp](../lib/wire/IdentityWire.hpp)) as the C++ reader does - the
+first four texts, a later version's extra texts skipped - and returns `{id, name,
+model, firmware}`, so a web client names a device as the Qt client does; bytes
+that are not an identity throw a `TelemetryFormatError` with the C++ reader's
+words and the refusal's name as `problem`. It is checked on the C++ writer's own
+bytes ([tests/identity_web](../tests/identity_web/README.md)).
+
 For editing a previously read DTO, `encodeValuePreserving(model, typeId, edited,
 originalPayload)` snapshots the original bytes and uses the same checked writer.
 When an original floating leaf and its edited value are both NaN, its exact

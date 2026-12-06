@@ -339,6 +339,8 @@ jobs:
           python3 -B tests/client_dynamic_web/run.py --node node \
             --tsc "$RUNNER_TEMP/async-tools/node_modules/typescript/bin/tsc" \
             --cxx clang++-18 --sanitize --build-dir "$RUNNER_TEMP/dynamic-web-sanitized"
+      - name: Identity file read by the web client on the C++ writer's bytes
+        run: python3 -B tests/identity_web/run.py --node node
       - name: Endpoint handles by path, generated and Dynamic clients (C++ and JS)
         run: |
           python3 -B tests/client_handles/run.py --node node \

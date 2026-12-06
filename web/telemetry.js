@@ -951,6 +951,128 @@ export function decodeValues(model, input)
 	return result;
 }
 
+// The device's identity file, /telemetry/identity.bin (wire/IdentityWire.hpp):
+// which unit a device is (id) and what its user calls it (name), with an
+// optional model and firmware. Read as the C++ reader reads it - the first four
+// texts, a later version's extra texts skipped - so a web client names a device
+// as the Qt client does. Returns {id, name, model, firmware}; bytes that are
+// not an identity throw a TelemetryFormatError whose message is the C++
+// reader's words (identity::describe) and whose problem is its Problem's name.
+export const identityPath = '/telemetry/identity.bin';
+export const identityMaxText = 64;
+export const identityMaxBytes = 512;
+const identityWords = Object.freeze({
+	Empty : 'the file is empty',
+	Truncated : 'the file ends early',
+	Magic : 'not an identity file',
+	Version : 'an identity version this program does not read',
+	Flags : 'identity flags this program does not read',
+	Size : 'its size does not match its header',
+	Texts : 'fewer texts than an identity has',
+	Id : 'its id is empty or has characters other than letters, digits, \'.\', \'_\' and \'-\'',
+	Text : 'its name, model or firmware is too long or not readable text'
+});
+
+function identityProblem(problem)
+{
+	const error = new TelemetryFormatError(identityWords[problem]);
+	error.problem = problem;
+	return error;
+}
+
+// 1..64 of [A-Za-z0-9._-], beginning with a letter or a digit.
+function identityIdValid(bytes)
+{
+	if (bytes.length === 0 || bytes.length > identityMaxText)
+		return false;
+	const alnum = c =>
+	    (c >= 0x41 && c <= 0x5a) || (c >= 0x61 && c <= 0x7a) || (c >= 0x30 && c <= 0x39);
+	if (!alnum(bytes[0]))
+		return false;
+	return bytes.every(c => alnum(c) || c === 0x2e || c === 0x5f || c === 0x2d);
+}
+
+// At most 64 bytes of well-formed UTF-8 with no control character, C1 included.
+function identityTextValid(bytes)
+{
+	if (bytes.length > identityMaxText)
+		return false;
+	for (let i = 0; i < bytes.length;) {
+		const lead = bytes[i];
+		if (lead < 0x80) {
+			if (lead < 0x20 || lead === 0x7f)
+				return false;
+			++i;
+			continue;
+		}
+		let length = 0, point = 0;
+		if (lead >= 0xc2 && lead <= 0xdf)
+			[length, point] = [ 2, lead & 0x1f ];
+		else if (lead >= 0xe0 && lead <= 0xef)
+			[length, point] = [ 3, lead & 0x0f ];
+		else if (lead >= 0xf0 && lead <= 0xf4)
+			[length, point] = [ 4, lead & 0x07 ];
+		else
+			return false;
+		if (i + length > bytes.length)
+			return false;
+		for (let k = 1; k < length; ++k) {
+			const next = bytes[i + k];
+			if ((next & 0xc0) !== 0x80)
+				return false;
+			point = (point << 6) | (next & 0x3f);
+		}
+		// Overlong forms, surrogates, beyond U+10FFFF, and C1 controls.
+		if ((length === 3 && point < 0x800) || (length === 4 && point < 0x10000) ||
+		    (point >= 0xd800 && point <= 0xdfff) || point > 0x10ffff ||
+		    (point >= 0x80 && point < 0xa0))
+			return false;
+		i += length;
+	}
+	return true;
+}
+
+export function decodeIdentity(input)
+{
+	const bytes = bytesOf(input);
+	const u16 = at => bytes[at] | (bytes[at + 1] << 8);
+	if (bytes.length === 0)
+		throw identityProblem('Empty');
+	if (bytes.length < 12)
+		throw identityProblem('Truncated');
+	if (bytes[0] !== 0x54 || bytes[1] !== 0x49 || bytes[2] !== 0x44 || bytes[3] !== 0x31) // TID1
+		throw identityProblem('Magic');
+	if (u16(4) !== 1)
+		throw identityProblem('Version');
+	if (u16(6) !== 0)
+		throw identityProblem('Flags');
+	if (u16(8) !== bytes.length || bytes.length > identityMaxBytes)
+		throw identityProblem('Size');
+	const count = u16(10);
+	if (count < 4)
+		throw identityProblem('Texts');
+	const texts = [];
+	let at = 12;
+	for (let i = 0; i < count; ++i) {
+		if (at + 2 > bytes.length)
+			throw identityProblem('Truncated');
+		const length = u16(at);
+		at += 2;
+		if (at + length > bytes.length)
+			throw identityProblem('Truncated');
+		if (i < 4)
+			texts.push(bytes.subarray(at, at + length));
+		at += length;
+	}
+	if (!identityIdValid(texts[0]))
+		throw identityProblem('Id');
+	if (!texts.slice(1).every(identityTextValid))
+		throw identityProblem('Text');
+	const decoder = new TextDecoder('utf-8', {fatal : true});
+	const [id, name, model, firmware] = texts.map(text => decoder.decode(text));
+	return Object.freeze({id, name, model, firmware});
+}
+
 // A small client cache, not a telemetry session. Loading always validates new
 // bytes; a rare equal-hash/different-byte pair is refused rather than aliased.
 // Public methods:

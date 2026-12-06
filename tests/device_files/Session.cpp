@@ -1,6 +1,7 @@
 // The device's files through a ConnectionSession over real TCP: listing, a
 // FileReader driven from the owner loop while Field reads share the queue,
 // a lost connection mid-read, and refusals without a connection. MIT.
+#include "IdentityGolden.hpp"
 #include <integration/qt/ConnectionSession.hpp>
 #include <integration/tcp/EncodedProfile.hpp>
 #include <integration/tcp/Server.hpp>
@@ -488,6 +489,20 @@ void identityBytes()
 	CHECK(problem == id::Problem::None && parsed.id == "0028003A3132510D33373935" &&
 	      parsed.name == "Bench analyzer" && parsed.model == "PA-3" && parsed.firmware == "1.4.2");
 	CHECK(file.size() == id::headerBytes + 4 * 2 + 24 + 14 + 4 + 5);
+	// The bytes the web reader is checked against (IdentityGolden.hpp): this
+	// writer makes exactly them.
+	{
+		std::array<std::byte, id::writtenBytes> golden{};
+		const auto written =
+		    id::write({"0028003A3132510D33373935", "Стенд 2", "PA-3", "1.4.2"}, golden);
+		std::string hex;
+		constexpr char digits[] = "0123456789ABCDEF";
+		for (std::size_t i = 0; i < written; ++i) {
+			hex += digits[static_cast<unsigned>(golden[i]) >> 4];
+			hex += digits[static_cast<unsigned>(golden[i]) & 0x0fu];
+		}
+		CHECK(written > 0 && hex == identity_golden::hex);
+	}
 	// A rename keeps the rest; Cyrillic is UTF-8 like any other name.
 	CHECK(file.rename("Стенд 2") && file.name() == "Стенд 2" &&
 	      file.id() == "0028003A3132510D33373935" && file.firmware() == "1.4.2");

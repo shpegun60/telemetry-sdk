@@ -79,7 +79,8 @@ def main():
         prefix.rename(relocated)
         consumer = out / 'consumer'
         consumer.mkdir()
-        for name in ('Reader.cpp', 'Writer.cpp', 'Values.cpp', 'Session.cpp', 'FilesOnly.cpp', 'CMakeLists.txt'):
+        for name in ('Reader.cpp', 'Writer.cpp', 'Values.cpp', 'Session.cpp', 'FilesOnly.cpp', 'IdentityGolden.hpp',
+                     'CMakeLists.txt'):
             shutil.copy2(HERE / name, consumer / name)
         search = str(relocated) + (';' + args.qt_prefix if args.qt_prefix else '')
         run('consumer-configure', [cmake, '-S', consumer, '-B', out / 'consumer-build', *common,
