@@ -13,11 +13,15 @@
  * and every reply still matched to its request; a push held back while a
  * reply waits; a renewal from due(); a push of another session, a replayed
  * one and a missed one; stop(); and the connection's end ending the pushes.
+ * submitDue() hands the writes to a client's queue (here one that runs them
+ * through the device's Resource path at once): accepted, refused by the
+ * client, and refused by the device.
  * It prints "Push stream: N checks, 0 failures".
  */
 
 #include <integration/encoded/Subscriber.hpp>
 #include <integration/encoded/Subscription.hpp>
+#include <client/ClientResult.hpp>
 #include <integration/tcp/Server.hpp>
 #include <telemetry/Telemetry.hpp>
 
@@ -103,6 +107,32 @@ struct Device {
 		const auto push = endpoint.pump(now, !replyWaiting && transportFree);
 		if (!push.empty())
 			out.emplace_back(push.begin(), push.end());
+	}
+};
+
+// A client queue as DeviceClient's submitResource() presents it: here every
+// request runs through the device's files at once and calls back.
+struct QueueClient {
+	Device& device;
+	bool refuse = false;
+	int submitted = 0;
+
+	template<class F>
+	telemetry::client::Submission submitResource(telemetry::client::Input request,
+	                                             std::uint32_t replyBytes, F&& callback,
+	                                             std::uint32_t) noexcept
+	{
+		if (refuse)
+			return {telemetry::client::Status::QueueFull, {}};
+		++submitted;
+		std::array<std::byte, 64> reply{};
+		const auto processed = ::resource::protocol::process(device.files.view(), request, reply);
+		telemetry::client::ResultView result;
+		result.operation = telemetry::client::Operation::Resource;
+		result.payload = std::span<const std::byte>{reply}.first(
+		    processed.written < replyBytes ? processed.written : replyBytes);
+		callback(result);
+		return {telemetry::client::Status::Ok, {}};
 	}
 };
 
@@ -261,6 +291,30 @@ int main()
 	device.step(2100, toDevice, toHost);
 	check(!device.endpoint.active() && toHost.empty(),
 	      "the closed connection takes the subscription with it");
+
+	// submitDue(): the writes through a client's own queue.
+	Device second;
+	toDevice.push_back(fieldRead(session, 1, voltage));
+	second.step(0, toDevice, toHost);
+	toHost.clear();
+	QueueClient queue{second};
+	en::Subscriber through;
+	check(through.start(wanted, session, 0) && en::submitDue(through, queue, 0) &&
+	          queue.submitted == 1 && second.endpoint.active() && through.running(),
+	      "submitDue() hands the first write to the queue and the device takes it");
+	check(!en::submitDue(through, queue, 100) && queue.submitted == 1,
+	      "nothing due before half the lease");
+	queue.refuse = true;
+	check(!en::submitDue(through, queue, 600) && !through.due(600).empty(),
+	      "a queue that refuses leaves the renewal due");
+	queue.refuse = false;
+	check(en::submitDue(through, queue, 610) && queue.submitted == 2 && through.running(),
+	      "the renewal goes later");
+	sw::Subscription tooFast = wanted;
+	tooFast.periodMs = 1;
+	check(through.start(tooFast, session, 0) && en::submitDue(through, queue, 700) &&
+	          !through.running(),
+	      "a write the device refuses ends the subscription on the host");
 
 	std::printf("Push stream: %d checks, %d failures\n", checks, failures);
 	return failures == 0 ? 0 : 1;

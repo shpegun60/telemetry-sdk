@@ -5,6 +5,16 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-06: device-pushed values through a client's queue
+
+ROADMAP SUB-1, slice 2. `submitDue(subscriber, client, now)` hands the
+subscription's writes - the first, the renewals, the stop - to the async
+`DeviceClient`'s or the `DynamicClient`'s own queue through
+`submitResource`, so they go out in order with the requests; a reply that is
+not an Ok WRITE ends the subscription on the host
+([tests/push](../tests/push/README.md)). The emulated device and the clients
+follow in their repositories, the web runtime and `ConnectionSession` in slice 3.
+
 ## 2026-12-06: device-pushed values beside replies, the host's Subscriber
 
 ROADMAP SUB-1, slice 2 begun. `Subscriber` (lib/integration/encoded) is the

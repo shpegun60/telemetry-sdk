@@ -39,8 +39,13 @@ Server's Resource path; FieldRead replies and pushes interleave and every
 reply still matches its request while every push goes to the Subscriber;
 `due()`'s renewals keep the lease; a push held back while a reply waits is
 skipped and counted as missed; another session's push, a replayed one and a
-cut frame are refused; `stop()` and the connection's end end the pushes. It
-must report exactly its 16 checks with no failure.
+cut frame are refused; `stop()` and the connection's end end the pushes.
+`submitDue()` then hands the writes to a client's own queue - one that runs
+them through the device's Resource path, as `DeviceClient::submitResource`
+presents it: the first write taken, nothing due before half the lease, a
+queue that refuses leaving the renewal due, and a write the device refuses
+ending the subscription on the host. It must report exactly its 21 checks
+with no failure.
 
 With
 `--arm-cxx` the same file is compiled for Cortex-M7 at `-O2` and `-Os`, and
