@@ -175,6 +175,12 @@ public:
 		return services_->index();
 	}
 
+	// The borrowed Field catalogs, for a Descriptor that reads their limits.
+	[[nodiscard]] constexpr const Fields& fields() const noexcept
+	{
+		return *fields_;
+	}
+
 	[[nodiscard]] constexpr FieldIndex fieldIndex() const noexcept
 	{
 		if constexpr (std::is_same_v<std::remove_cv_t<Fields>, EmptyEndpointCatalog>)

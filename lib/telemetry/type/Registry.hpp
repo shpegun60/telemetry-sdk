@@ -20,6 +20,7 @@
 #pragma once
 
 #include "Descriptor.hpp"
+#include "ValueLimits.hpp"
 
 #include <array>
 #include <cstddef>
@@ -421,6 +422,29 @@ private:
 		inline static constexpr auto values = make(Ordered{});
 	};
 
+	// The attribute area of each type record in TypeId order: the Range, Unit
+	// and Default attributes of a struct whose TypeReflection<T> writes
+	// limits, empty for every other type. Outside TypeDescriptor like the
+	// names; only a Descriptor that emits limits instantiates it.
+	struct LimitAreas {
+		template<class T>
+		[[nodiscard]] static consteval std::span<const std::byte> of() noexcept
+		{
+			if constexpr (limits_detail::writesLimits<T>())
+				return limits_detail::StructAttributes<T>::bytes;
+			else
+				return {};
+		}
+
+		template<class... Present>
+		[[nodiscard]] static consteval auto make(detail::TypeList<Present...>) noexcept
+		{
+			return std::array<std::span<const std::byte>, sizeof...(Present)>{of<Present>()...};
+		}
+
+		inline static constexpr auto values = make(Ordered{});
+	};
+
 public:
 	static constexpr std::uint32_t recordsBytes = static_cast<std::uint32_t>(wideRecordsBytes_);
 
@@ -436,6 +460,14 @@ public:
 	[[nodiscard]] static constexpr std::span<const std::string_view> typeNames() noexcept
 	{
 		return Names::values;
+	}
+
+	// Borrow each type record's attribute area indexed by TypeId; a view
+	// never outlives the static arrays. recordBytes excludes the area.
+	[[nodiscard]] static constexpr std::span<const std::span<const std::byte>>
+	typeAttributes() noexcept
+	{
+		return LimitAreas::values;
 	}
 
 	template<TypeId Id>

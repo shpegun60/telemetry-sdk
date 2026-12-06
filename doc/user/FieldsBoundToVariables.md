@@ -127,3 +127,6 @@ point.
 
 A type the variable cannot hold - a pointer, a container, a struct that is not
 a trivial aggregate - is refused with the same message as for a getter.
+
+A variable Field takes a range, a unit and a default like any Field:
+`ts::field("Gain", gain).range(0, 10).unit("V/V")` ([Value limits](ValueLimits.md)).

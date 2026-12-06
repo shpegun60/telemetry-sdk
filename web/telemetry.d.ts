@@ -40,7 +40,20 @@ export interface RuntimeEnumEntry {
 	readonly code: number|bigint;
 	readonly name: string;
 }
-export interface RuntimeStructMember {
+/** A value's declared range, both bounds included; BigInt for 64-bit integers. */
+export interface ValueRange {
+	readonly low: number|bigint;
+	readonly high: number|bigint;
+}
+/** The range, unit and default a device declares for a value; each absent when not declared. */
+export interface ValueLimits {
+	readonly range?: ValueRange;
+	/** UTF-8, at most 32 bytes. */
+	readonly unit?: string;
+	/** Decoded as decodeValue decodes the value's type. */
+	readonly defaultValue?: unknown;
+}
+export interface RuntimeStructMember extends ValueLimits {
 	readonly typeId: number;
 	readonly name: string;
 }
@@ -75,7 +88,7 @@ interface EndpointBase {
 	readonly name: string;
 	readonly offset: number;
 }
-export interface RuntimeField extends EndpointBase {
+export interface RuntimeField extends EndpointBase, ValueLimits {
 	readonly typeId: number;
 	readonly capabilities: 1|3;
 }
@@ -139,6 +152,12 @@ export interface EndpointMatch {
 }
 /** The endpoint at group/.../endpoint[.member][[i]], or undefined (unknown or ambiguous). */
 export function findEndpoint(model: RuntimeSchema, path: string): EndpointMatch|undefined;
+/**
+ * The range, unit and default declared for the value at a path - a Field, or a member or an
+ * element of one; undefined for a path that names nothing. An element has its array's range
+ * and unit and its part of the default.
+ */
+export function valueLimits(model: RuntimeSchema, path: string): ValueLimits|undefined;
 /** group/.../endpoint in a tree, escaped group/endpoint in a flat descriptor. */
 export function endpointPath(model: RuntimeSchema, category: 0|1|2,
                              endpoint: RuntimeField|RuntimeCommand|RuntimeService): string;
