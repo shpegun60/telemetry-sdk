@@ -54,6 +54,7 @@
 | --- | --- | --- |
 | [Model: дерево груп](Model.md#group-tree-модель-із-файлів-гілок) | Групи з файлів гілок, шлях `group/.../endpoint`, named handles, імена типів | [group_tree](../../examples/group_tree/README.md) |
 | [Fields](Fields.md) | Getter/setter forms, exact/As доступ, owning/borrowed results і callbacks | [Tables and catalogs](TablesAndCatalogs.md) |
+| [Value limits](ValueLimits.md) | Ranges, units and defaults of values in the descriptor: for a struct's members and for a Field, read in C++, JS and Python | [tests/value_limits](../../tests/value_limits/README.md) |
 | [Fields bound to variables](FieldsBoundToVariables.md) | Field прямо на змінній: read-only за constness, check і notification, live або snapshot під guard | [tests/field_variables](../../tests/field_variables/README.md) |
 | [Runtime native API та обхід](Ergonomics.md) | callAs, readBorrowed, readAsResult, flat traversal і caller buffer maxima | [Runnable example](../../examples/user_guide/Ergonomics.cpp) |
 | [Command/Service: один runtime result](FlatNative.md) | call, callAs<Reply>, callBorrowed<Reply>, один status/value і exact ownership | [Runnable example](../../examples/user_guide/FlatNative.cpp) |

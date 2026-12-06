@@ -36,10 +36,19 @@
 #define TELEMETRY_TYPE_NAMES 1
 #endif
 
-// TELEMETRY_VALUE_LIMITS joins here with the value-limits item.
+// 1 emits the ranges, units and defaults an application writes (Range, Unit
+// and Default attributes); 0 compiles none of them into the image. Nothing
+// is emitted that the application did not write.
+#ifndef TELEMETRY_VALUE_LIMITS
+#define TELEMETRY_VALUE_LIMITS 1
+#endif
 
 #if TELEMETRY_TYPE_NAMES != 0 && TELEMETRY_TYPE_NAMES != 1
 #error "TELEMETRY_TYPE_NAMES must be 0 or 1"
+#endif
+
+#if TELEMETRY_VALUE_LIMITS != 0 && TELEMETRY_VALUE_LIMITS != 1
+#error "TELEMETRY_VALUE_LIMITS must be 0 or 1"
 #endif
 
 #endif

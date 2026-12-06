@@ -65,7 +65,8 @@ def enum_type(index, base, width, entries, **extra):
 # The mixed model's C++ types as the default (names on) producer spells them.
 MIXED_NAMES = {12: 'fixture::Mode', 14: 'fixture::State', 15: 'fixture::MotorConfig'}
 
-# Unregistered SDK advisory tags and one application tag; v3.1 defines none.
+# Unregistered SDK advisory tags and one application tag; 0x01..0x03 (value
+# limits) have a contract and are not used here.
 ADVISORY_A, ADVISORY_B, APPLICATION = 0x3E, 0x3F, 0x40
 
 # attrs: advisory attributes on a Struct (one of them in the member shape), an

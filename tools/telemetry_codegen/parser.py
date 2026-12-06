@@ -9,7 +9,10 @@ the GroupTree mode: one shared tree of group records in pre-order replaces the
 three family catalogs.
 Attributes are validated and kept raw beside the model, as (record, tag,
 bytes): a descriptor with attributes yields the model of the same bytes
-without them, plus its `attributes` list, which no host output reads.
+without them, plus its `attributes` list. The SDK tags Range (0x01), Unit
+(0x02) and Default (0x03) are checked against the record that carries them
+and decoded into `limits`: on a struct type, by member index; on a Field,
+for the Field's own value (WireV3, value limits).
 """
 from dataclasses import dataclass
 import struct
@@ -241,7 +244,8 @@ class Reader:
 
         Each attribute is u8 tag, u32 length, value; tags ascend strictly, so a
         tag appears at most once per record and its value describes the whole
-        record. A value is skipped by its length; no tag is defined in v3.1.
+        record. A value is skipped by its length; Range, Unit and Default are
+        checked by the record's caller, against the record (value limits).
         """
         if not self.attributes:
             require(self.pos == self.end, 'extra or missing payload bytes')
@@ -260,9 +264,124 @@ class Reader:
             previous = tag
             category = attribute_tag_class(tag)
             require(category != 'reserved', 'reserved attribute tag')
-            # No SDK tag is defined yet: every critical tag is unknown here.
+            # No SDK critical tag is defined: every critical tag is unknown here.
             require(category != 'critical', 'unknown critical attribute tag')
         self.items = tuple(items)
+
+
+RANGE_TAG, UNIT_TAG, DEFAULT_TAG = 0x01, 0x02, 0x03
+MAX_UNIT_BYTES = 32
+SCALAR_FORMATS = {1: '<?', 2: '<B', 3: '<b', 4: '<H', 5: '<h', 6: '<I', 7: '<i', 8: '<Q', 9: '<q',
+                  10: '<f', 11: '<d'}
+
+
+def number_code(types, type_id):
+    """The scalar code Range and Unit apply to: a number, or an array of numbers; 0 otherwise."""
+    item = types[type_id]
+    if item['kind'] == 4:
+        item = types[item['element']]
+    return item['code'] if item['kind'] == 1 and item['code'] != 1 else 0
+
+
+def limit_value(types, type_id, data, offset):
+    """A default's canonical bytes as a value; refuses bool other than 0/1 and unknown enum codes."""
+    item = types[type_id]
+    kind = item['kind']
+    if kind == 1:
+        if item['code'] == 1:
+            require(data[offset] <= 1, 'value limits: default not a value of its type')
+            return data[offset] == 1
+        return struct.unpack_from(SCALAR_FORMATS[item['code']], data, offset)[0]
+    if kind == 2:
+        code = types[item['underlying']]['code']
+        value = struct.unpack_from(SCALAR_FORMATS[code], data, offset)[0]
+        require(any(entry == value for entry, _ in item['entries']), 'value limits: default not a value of its type')
+        return value
+    if kind == 4:
+        child = types[item['element']]
+        return [limit_value(types, item['element'], data, offset + i * child['wire']) for i in range(item['count'])]
+    result = {}
+    for child_id, name in item['members']:
+        result[name] = limit_value(types, child_id, data, offset)
+        offset += types[child_id]['wire']
+    return result
+
+
+def limit_item(types, tag, type_id, data, offset, end):
+    """One item of one tag for a value of type_id: (size, decoded)."""
+    if tag == RANGE_TAG:
+        code = number_code(types, type_id)
+        require(code != 0, 'value limits: a range on a value that is not a number')
+        width = struct.calcsize(SCALAR_FORMATS[code])
+        require(offset + 2 * width <= end, 'value limits: item past its attribute')
+        low, high = struct.unpack_from('<' + SCALAR_FORMATS[code][1] * 2, data, offset)
+        require(code not in (10, 11) or all(x == x and abs(x) != float('inf') for x in (low, high)),
+                'value limits: a bound that is not finite')
+        require(low <= high, 'value limits: low above high')
+        return 2 * width, (low, high)
+    if tag == UNIT_TAG:
+        require(number_code(types, type_id) != 0, 'value limits: a unit on a value that is not a number')
+        require(offset + 4 <= end, 'value limits: item past its attribute')
+        length = int.from_bytes(data[offset:offset + 4], 'little')
+        require(1 <= length <= MAX_UNIT_BYTES and offset + 4 + length <= end, 'value limits: a unit of 1 to 32 bytes')
+        raw = bytes(data[offset + 4:offset + 4 + length])
+        require(all(c >= 0x20 and c != 0x7f for c in raw), 'value limits: a unit with a control character')
+        try:
+            return 4 + length, raw.decode('utf-8', errors='strict')
+        except UnicodeDecodeError as error:
+            raise InvalidDescriptor('value limits: a unit that is not UTF-8') from error
+    wire = types[type_id]['wire']
+    require(offset + wire <= end, 'value limits: item past its attribute')
+    return wire, limit_value(types, type_id, data, offset)
+
+
+def default_inside(value, bounds):
+    values = value if isinstance(value, list) else [value]
+    return all(bounds[0] <= v <= bounds[1] for v in values)
+
+
+LIMIT_KEYS = {RANGE_TAG: 'range', UNIT_TAG: 'unit', DEFAULT_TAG: 'default'}
+
+
+def field_limits(types, type_id, items):
+    """A Field record's limits: each value one item of the Field's type."""
+    result = {}
+    for tag, value in items:
+        if tag not in LIMIT_KEYS:
+            continue
+        require(tag != DEFAULT_TAG or types[type_id]['kind'] != 3, 'value limits: a default on a struct Field')
+        size, decoded = limit_item(types, tag, type_id, value, 0, len(value))
+        require(size == len(value), 'value limits: attribute length')
+        result[LIMIT_KEYS[tag]] = decoded
+    if 'range' in result and 'default' in result:
+        require(default_inside(result['default'], result['range']), 'value limits: default outside its range')
+    return result
+
+
+def struct_limits(types, item, items):
+    """A Struct Type record's limits: a member bitmap, then one item per member set."""
+    members = item['members']
+    count = len(members)
+    size = (count + 7) // 8
+    result = {}
+    for tag, value in items:
+        if tag not in LIMIT_KEYS:
+            continue
+        require(size > 0 and len(value) >= size, 'value limits: member bitmap')
+        bitmap = value[:size]
+        require(any(bitmap), 'value limits: an empty member bitmap')
+        require(count % 8 == 0 or bitmap[-1] >> (count % 8) == 0, 'value limits: a bit past the last member')
+        at = size
+        for index, (child_id, _) in enumerate(members):
+            if bitmap[index >> 3] >> (index & 7) & 1:
+                used, decoded = limit_item(types, tag, child_id, value, at, len(value))
+                at += used
+                result.setdefault(index, {})[LIMIT_KEYS[tag]] = decoded
+        require(at == len(value), 'value limits: attribute length')
+    for limits in result.values():
+        if 'range' in limits and 'default' in limits:
+            require(default_inside(limits['default'], limits['range']), 'value limits: default outside its range')
+    return result
 
 
 def parse(data, limits=Limits()):
@@ -400,6 +519,9 @@ def parse(data, limits=Limits()):
         row.done()
         keep(row, item, 'type', index)
         types.append(item)
+        if any(tag in LIMIT_KEYS for tag, _ in row.items):
+            require(kind == 3, 'value limits on a type other than Struct')
+            item['limits'] = struct_limits(types, item, row.items)
     reader.done()
 
     reader = Reader(data, cat_start, ep_start, limits)
@@ -493,6 +615,9 @@ def parse(data, limits=Limits()):
                 item['name'] = name
                 row.done()  # only a flagged, skippable attribute area may follow the name
                 keep(row, item, ('field', 'command', 'service')[category], packed)
+                if any(tag in LIMIT_KEYS for tag, _ in row.items):
+                    require(category == 0, 'value limits on a Command or Service')
+                    item['limits'] = field_limits(types, primary, row.items)
                 endpoints[category].append(item)
     reader.done()
     if tree:

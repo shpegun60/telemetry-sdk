@@ -1,0 +1,81 @@
+// The web client reads the C++ producer's ranges, units and defaults as the C++ decoder does. MIT.
+import assert from 'node:assert/strict';
+import {readFileSync, readdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+const t = await import(pathToFileURL(process.argv[2]).href);
+const folder = process.argv[3];
+const model = t.parseDescriptor(new Uint8Array(readFileSync(join(folder, 'limits.bin'))));
+let checks = 0;
+const bytes = text => Uint8Array.from(text.match(/../g) ?? [], pair => parseInt(pair, 16));
+const scalar = (code, text) => {
+	const view = new DataView(bytes(text).buffer);
+	const read = {
+		2 : () => view.getUint8(0),
+		3 : () => view.getInt8(0),
+		4 : () => view.getUint16(0, true),
+		5 : () => view.getInt16(0, true),
+		6 : () => view.getUint32(0, true),
+		7 : () => view.getInt32(0, true),
+		8 : () => view.getBigUint64(0, true),
+		9 : () => view.getBigInt64(0, true),
+		10 : () => view.getFloat32(0, true),
+		11 : () => view.getFloat64(0, true)
+	};
+	return read[code]();
+};
+
+// The type of the value at a path, walked as valueLimits walks it.
+function typeAt(path)
+{
+	const found = t.findEndpoint(model, path);
+	let typeId = found.category === 0 ? found.endpoint.typeId : found.endpoint.requestTypeId;
+	for (const step of found.member.match(/\.[^.[\]]+|\[\d+\]/g) ?? []) {
+		const type = model.types[typeId];
+		typeId = step.startsWith('[') ? type.elementTypeId
+		                              : type.members.find(m => m.name === step.slice(1)).typeId;
+	}
+	return typeId;
+}
+
+for (const line of readFileSync(join(folder, 'limits.txt'), 'utf8').split('\n').filter(Boolean)) {
+	const [path, ...parts] = line.split(' ');
+	const expected = Object.fromEntries(
+	    parts.map(part => [part.slice(0, part.indexOf('=')), part.slice(part.indexOf('=') + 1)]));
+	const limits = t.valueLimits(model, path);
+	assert(limits !== undefined, path);
+	if (expected.range === '-') {
+		assert.equal(limits.range, undefined, path + ' range');
+	} else {
+		const [code, low, high] = expected.range.split(':');
+		assert.deepEqual(limits.range,
+		                 {low : scalar(Number(code), low), high : scalar(Number(code), high)},
+		                 path + ' range');
+	}
+	assert.equal(limits.unit, expected.unit === '-' ? undefined : expected.unit, path + ' unit');
+	if (expected.default === '-')
+		assert(!('defaultValue' in limits), path + ' default');
+	else
+		assert.deepEqual(limits.defaultValue,
+		                 t.decodeValue(model, typeAt(path), bytes(expected.default)),
+		                 path + ' default');
+	++checks;
+}
+assert.equal(t.valueLimits(model, 'bench/Nothing'), undefined);
+assert.equal(t.valueLimits(model, 'bench/Config.nope'), undefined);
+checks += 2;
+
+// Damaged descriptors: each refused; the accepted variants keep the same limits.
+for (const name of readdirSync(join(folder, 'cases')).sort()) {
+	const data = new Uint8Array(readFileSync(join(folder, 'cases', name)));
+	if (name.startsWith('accept-')) {
+		const variant = t.parseDescriptor(data);
+		assert.deepEqual(t.valueLimits(variant, 'bench/Gain'), t.valueLimits(model, 'bench/Gain'),
+		                 name);
+	} else {
+		assert.throws(() => t.parseDescriptor(data), t.TelemetryFormatError, name);
+	}
+	++checks;
+}
+console.log(`Value limits web reader: ${checks} checks, 0 failures`);

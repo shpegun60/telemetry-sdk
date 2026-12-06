@@ -583,6 +583,15 @@ jobs:
           flags=()
           if [ "$MODE" = sanitized ]; then flags+=(--sanitize); fi
           python3 tests/field_by_hand/run.py --build-dir build/field-by-hand "${flags[@]}"
+      - name: Value limits, written and read in C++, JS and Python
+        env:
+          CXX: ${{ matrix.cxx }}
+          MODE: ${{ matrix.mode }}
+        shell: bash
+        run: |
+          flags=()
+          if [ "$MODE" = sanitized ]; then flags+=(--sanitize); fi
+          python3 -B tests/value_limits/run.py --build-dir build/value-limits "${flags[@]}"
       - name: Fields bound to variables
         env:
           CXX: ${{ matrix.cxx }}
