@@ -28,6 +28,7 @@ SUPPORT = {
     "FlatNative": ["lib/telemetry/abi/StructuredAbi.cpp"],
     "Codec": [],
     "Encoded": ["lib/telemetry/abi/StructuredAbi.cpp", "lib/telemetry/model/Adapter.cpp"],
+    "YourOwnParts": ["lib/telemetry/abi/StructuredAbi.cpp", "lib/telemetry/model/Adapter.cpp"],
 }
 PROJECT = ROOT / "examples/device_integration"
 PROJECT_SOURCES = [PROJECT / name for name in ("main.cpp", "Device.cpp", "Api.cpp")]
@@ -171,7 +172,8 @@ def main():
                     prefix = {"Resources": "Resource", "Encoded": "Encoded",
                               "DeviceIntegration": "Device integration", "Ergonomics": "Ergonomics",
                               "FlatNative": "Flat native", "Codec": "Codec",
-                              "NativeOnly": "Native only", "GroupTree": "Group tree"}[name]
+                              "NativeOnly": "Native only", "GroupTree": "Group tree",
+                              "YourOwnParts": "Your own parts"}[name]
                     rows = re.findall(r"^" + prefix + r" guide: (\d+) checks passed$", result, re.M)
                     if len(rows) != 1 or int(rows[0]) <= 0:
                         raise RuntimeError(name + ": expected one positive counted report")

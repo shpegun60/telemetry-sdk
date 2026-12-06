@@ -23,6 +23,7 @@ Native, Encoded, Ergonomics і FlatNative теж будують `Model{...}` з 
 | [FlatNative.cpp](FlatNative.cpp) | Command call і Service callAs/callBorrowed з одним result/status; owning, borrowed, void | `StructuredAbi.cpp` |
 | [ResourceClient.cpp](ResourceClient.cpp) | Checked resource request builders і borrowed reply parsers | `Protocol.cpp` |
 | [Codec.cpp](Codec.cpp) | Nested DTO і `std::array`; existing object, RAII Workspace result та low-level Lease decode | Header-only; compiled sources відсутні |
+| [YourOwnParts.cpp](YourOwnParts.cpp) | Only the parts you want beside your own code: the codec in your own frame, a Service as your own endpoint, settings through telemetry beside a hand-made stream, your transport calling the encoded dispatch ([Using only what you need](../../doc/user/UsingOnlyWhatYouNeed.md)) | `StructuredAbi.cpp`, `Adapter.cpp` |
 
 ```sh
 python tests/docs/run.py --cxx g++ --build-dir /tmp/telemetry-doc-examples

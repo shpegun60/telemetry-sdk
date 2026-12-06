@@ -5,6 +5,14 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-06: using only what you need
+
+ROADMAP SUB-1, its second part. [Using only what you need](user/UsingOnlyWhatYouNeed.md)
+and [YourOwnParts.cpp](../examples/user_guide/YourOwnParts.cpp), built and run
+by the documentation checks: the codec alone in a frame of the application's
+own, a Service as a hand-made endpoint that assembles what it likes, settings
+through telemetry beside a fast stream written by hand, and the application's
+own transport calling the encoded dispatch. Nothing in the SDK changes.
 ## 2026-12-06: value limits - ranges, units and defaults
 
 ROADMAP VL-1, the SDK part. The descriptor's SDK advisory tags `0x01` Range,
