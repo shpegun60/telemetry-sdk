@@ -91,6 +91,7 @@ endpoint на пристрої, у Static C++ клієнті, у TS/JS і в Dyn
 | Модель із файлів гілок, шляхи й named handles | [Model: group tree](user/Model.md#group-tree-модель-із-файлів-гілок), [приклад](../examples/group_tree/README.md) |
 | Ту саму операцію на пристрої, у Static C++, TS/JS і Dynamic клієнті | [API Map](user/APIOverview.md#одна-операція-в-чотирьох-місцях), [handles клієнтів](GeneratedNamesAndHandles.md) |
 | Getter/setter і конкретні Field operations | [Fields](user/Fields.md) |
+| Field прямо на змінній, без getter і setter | [Fields bound to variables](user/FieldsBoundToVariables.md) |
 | Request та результат application дії | [Commands](user/Commands.md) |
 | Request/Response, Service statuses і reply payload | [Services](user/Services.md) |
 | Local tables, packed IDs і internal catalog engine під деревом | [Tables and catalogs](user/TablesAndCatalogs.md) |
