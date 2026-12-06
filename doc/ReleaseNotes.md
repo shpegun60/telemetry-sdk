@@ -13,6 +13,25 @@ by the documentation checks: the codec alone in a frame of the application's
 own, a Service as a hand-made endpoint that assembles what it likes, settings
 through telemetry beside a fast stream written by hand, and the application's
 own transport calling the encoded dispatch. Nothing in the SDK changes.
+## 2026-12-06: value limits - ranges, units and defaults
+
+ROADMAP VL-1, the SDK part. The descriptor's SDK advisory tags `0x01` Range,
+`0x02` Unit and `0x03` Default have a contract ([WireV3](WireV3.md#value-limits-range-unit-and-default)):
+on a Field record one item for the Field's value, on a Struct Type record one
+item per member in the member shape. A struct writes its members' limits in
+`TypeReflection<T>::limits = telemetry::memberLimits(range(...), unit(...),
+defaults())` - the initialisers are the defaults, or only the members named -
+and a Field takes `.range()`, `.unit()` and `.defaultValue()` after any binding
+form. Member names, number types, exact bounds, units and defaults inside
+their range are checked at build time. `TELEMETRY_VALUE_LIMITS` (Config.hpp,
+default 1, in the structured ABI tag) at 0 compiles none into the image. The
+C++ `RuntimeSchema::limits(path)`, the JS `valueLimits(model, path)` and the
+Python parser's `limits` read them and refuse the same malformed items
+([Value limits](user/ValueLimits.md), [tests/value_limits](../tests/value_limits/README.md)).
+Descriptors without limits keep their bytes. Not yet: the editor's refusal of
+an out-of-range value before sending, the clients' display (after a design
+pass), and the C++ native bindings of `telemetry-codegen`, which still refuse
+a descriptor that carries attributes.
 
 ## 2026-12-06: Fields bound to variables
 

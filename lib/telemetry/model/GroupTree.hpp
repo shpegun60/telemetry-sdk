@@ -59,8 +59,9 @@ inline constexpr TreeItemKind treeItemKind = TreeItemKind::None;
 template<class... Items>
 inline constexpr TreeItemKind treeItemKind<GroupBranch<Items...>> = TreeItemKind::Group;
 
-template<class Getter, class Setter>
-inline constexpr TreeItemKind treeItemKind<FieldDefinition<Getter, Setter>> = TreeItemKind::Field;
+template<class Getter, class Setter, class Limits>
+inline constexpr TreeItemKind treeItemKind<FieldDefinition<Getter, Setter, Limits>> =
+    TreeItemKind::Field;
 
 template<class Binding>
 inline constexpr TreeItemKind treeItemKind<CommandDefinition<Binding>> = TreeItemKind::Command;

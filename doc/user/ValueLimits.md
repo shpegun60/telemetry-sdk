@@ -1,0 +1,90 @@
+# Value limits: ranges, units and defaults
+
+[Fields](Fields.md) · [Fields bound to variables](FieldsBoundToVariables.md) ·
+[WireV3: value limits](../WireV3.md#value-limits-range-unit-and-default) ·
+[the check](../../tests/value_limits/README.md)
+
+A device can say, in its descriptor, which values a Field or a member
+accepts, in which unit, and what its default is. A client then shows
+"Enter a number from 100 to 10000", puts "Hz" beside the value and offers
+Reset to default - before anything is sent. The limits are advisory: the
+device's setter still checks what it receives.
+
+Nothing is invented. A limit exists only where it is written; with
+`TELEMETRY_VALUE_LIMITS` set to 0 in the project's `telemetry_config.hpp`
+none reaches the image, and the descriptor is that of the same model
+without them.
+
+## A struct's members
+
+Write the limits once, beside the struct, in the branch file:
+
+```cpp
+namespace adc {
+enum class Mode : std::uint8_t { Idle, Run };
+struct Config {
+	std::uint32_t rateHz = 1000;
+	Mode mode = Mode::Run;
+	std::array<float, 4> gains{1, 1, 1, 1};
+};
+} // namespace adc
+
+template<>
+struct telemetry::reflection::TypeReflection<adc::Config> {
+	static constexpr auto limits = telemetry::memberLimits(
+	    telemetry::range("rateHz", 100, 10000), telemetry::unit("rateHz", "Hz"),
+	    telemetry::range("gains", 0.0, 10.0), telemetry::unit("gains", "V/V"),
+	    telemetry::defaults());
+};
+```
+
+- `range(member, low, high)` - both bounds included. The member is a number
+  (any integer or floating type, not `bool`) or a `std::array` of numbers,
+  whose every element the range covers. Each bound must be exactly a value
+  of the member's type: `range("level", 0, 300)` on a `std::uint8_t` is a
+  build error, and so is `low` above `high`.
+- `unit(member, text)` - 1 to 32 bytes of UTF-8 without a control
+  character, shown beside the value: `"Hz"`, `"°C"`, `"V/V"`.
+- `defaults()` - the initialisers are the defaults: every member's value in
+  `T{}`. `defaults("rateHz", "mode")` takes only the members named. Any
+  member type has a default, structs and enums included; a default outside
+  its member's range is a build error.
+
+Member names are checked against the struct's own: a misspelt name, a range
+on a `bool` or an enum, a limit written twice, all fail the build with the
+reason in the compiler's message (`limitNamesNoMember`, `limitOnNonNumber`,
+`boundDoesNotFitType`, `rangeLowAboveHigh`, `unitNotValid`,
+`defaultOutsideRange`, `limitWrittenTwice`). The same specialisation may
+also set the struct's type name (`name = typeName("...")`).
+
+Every Field, Command or Service argument of that type carries these limits:
+they belong to the type.
+
+## A Field of its own
+
+A Field of a number takes options, after any binding form:
+
+```cpp
+ts::field("Gain", gain).range(0, 10).unit("V/V").defaultValue(1)
+ts::field<&getTrim, &setTrim>("Trim").range(-100, 100)
+ts::field("Taps", taps).range(-512, 511).defaultValue(std::array<std::int16_t, 4>{1, 2, 3, 4})
+ts::field("Mode", mode).defaultValue(adc::Mode::Run)
+```
+
+`range()` and `unit()` take a number or an array of numbers;
+`defaultValue()` takes any Field that is not a struct (a struct Field's
+defaults are its type's). A number default is converted exactly, like a
+bound; an enum, a `bool` or an array is given as the Field's own type.
+
+## What a client reads
+
+| | C++ | JS | Python |
+| --- | --- | --- | --- |
+| Reader | `schema.limits("adc/Config.rateHz")` | `valueLimits(model, "adc/Config.rateHz")` | `parse(data)`: `limits` on the struct type (by member index) and on the Field |
+| Range | `low`, `high`: the bounds' bytes, `number`: their scalar code | `range: {low, high}` (BigInt for 64-bit) | `'range': (low, high)` |
+| Unit | `unit` | `unit` | `'unit'` |
+| Default | `defaultValue`: its wire bytes; `type` decodes them | `defaultValue`, decoded | `'default'`, decoded |
+
+A path names a Field, a member or an element: `adc/Config.gains[2]` has the
+range and unit of `gains` and the third of its defaults. A value without
+limits reads as empty limits.

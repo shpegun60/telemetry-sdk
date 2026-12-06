@@ -175,7 +175,10 @@ generic Field цього не вирішує.
 
 Field без getter і setter — прив'язаний прямо до змінної, live або snapshot
 під guard, з check перед присвоєнням і notification після — описано в
-[Fields bound to variables](FieldsBoundToVariables.md).
+[Fields bound to variables](FieldsBoundToVariables.md). Діапазон, одиницю й
+значення за замовчуванням Field отримує опціями `.range()`, `.unit()` і
+`.defaultValue()` після будь-якої форми binding —
+[Value limits](ValueLimits.md).
 
 Owner — actual object lvalue відповідного класу або derived object з
 доступним base adjustment. Pointer та smart-pointer передайте як `*pointer`

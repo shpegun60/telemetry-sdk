@@ -93,6 +93,7 @@ endpoint на пристрої, у Static C++ клієнті, у TS/JS і в Dyn
 | Getter/setter і конкретні Field operations | [Fields](user/Fields.md) |
 | Field прямо на змінній, без getter і setter | [Fields bound to variables](user/FieldsBoundToVariables.md) |
 | Лише потрібні частини SDK поруч із власним кодом і транспортом | [Using only what you need](user/UsingOnlyWhatYouNeed.md) |
+| Діапазон, одиниця й значення за замовчуванням у descriptor | [Value limits](user/ValueLimits.md) |
 | Request та результат application дії | [Commands](user/Commands.md) |
 | Request/Response, Service statuses і reply payload | [Services](user/Services.md) |
 | Local tables, packed IDs і internal catalog engine під деревом | [Tables and catalogs](user/TablesAndCatalogs.md) |
