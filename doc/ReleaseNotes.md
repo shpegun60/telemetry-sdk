@@ -5,6 +5,26 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-06: telemetry-cli
+
+ROADMAP S7-A. [telemetry-cli](../tools/telemetry_cli/README.md) lists, reads,
+writes, calls and watches a device over the TCP reference profile from a shell
+or a script, through an installed `qt_connection` component and the session's
+own Workbench.
+
+- **Commands.** `list`; `read PATH...` (a member or an element by its path);
+  `write PATH=VALUE...` with each value read back; `call PATH [NAME=VALUE...]`
+  for a Command or a Service; `watch PATH...` every `--interval`, `--count`
+  times. Writes and calls need `--allow-changes`.
+- **Output.** JSON on stdout, CSV for `read` and `watch` with `--csv`; a 64-bit
+  integer past 2^53 is its digits as a string, an enum its name. A failure is
+  one line on stderr and an exit code: 1 refused, 2 the command line, 3 no
+  connection.
+- **Checks.** [tests/telemetry_cli](../tests/telemetry_cli/README.md) builds the
+  tool against a relocated installation and runs every command, its refusals
+  and its exit codes against a real Model served over TCP, sanitized in CI.
+- **Later.** A Python package.
+
 ## 2026-11-29: descriptor v3.1 only
 
 ROADMAP API-1, step R6. The owner, 26 November 2026: "All the old descriptors
