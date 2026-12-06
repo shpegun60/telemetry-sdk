@@ -25,6 +25,7 @@ The byte layouts are defined elsewhere; each row links to its definition.
 | `/telemetry/session.bin` | Binds one connection to a session number: four bytes, a little-endian nonzero `u32` | The TCP profile | writes once while connecting | When `read-many.bin` or `batch.bin` is listed |
 | `/telemetry/read-many.bin` | What ReadMany admits: `TRM1`, [ReadManyEncoded.md](ReadManyEncoded.md) | `ReadManyProfile` and `EncodedProfile` | reads | No |
 | `/telemetry/batch.bin` | What Mixed Batch admits: `TBM1`, [MixedBatchEncoded.md](MixedBatchEncoded.md) | `EncodedProfile` | reads | No |
+| `/telemetry/subscribe.bin` | Device-pushed values: the capability on read, the host's subscription on write, both `TSB1`, [DevicePushedValues.md](DevicePushedValues.md) | The application places a `SubscriptionEndpoint` | reads, then writes to subscribe, renew and end | No |
 | `/telemetry/rpc.bin` | An RPC mailbox: `TRPC` requests, `TRPS` replies, [RpcMailboxV1.md](RpcMailboxV1.md) | The application places an `RpcMailbox`; this path is the convention, and an application may serve it under another path outside `/telemetry/` | an RPC client writes and reads it | No |
 
 The first six are the protocol's own files; the mailbox is a channel a host

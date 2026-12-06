@@ -739,6 +739,16 @@ a write, a Command or a Service is in `endpointStatus`.
 - There are no retries, no polling and no duplicate suppression in this
   contract: a request delivered twice runs twice.
 
+### Pushes
+
+A device that lists `/telemetry/subscribe.bin` sends the Fields a host
+subscribed to without a request: TEQ1 frames with flags 2 (Push) and
+operation 8, a push sequence in `requestId` and a ReadMany reply body
+([Device-pushed values](DevicePushedValues.md),
+[SubscribeWire.hpp](../lib/wire/SubscribeWire.hpp)). A push is never a reply;
+`parse()` refuses it, and a host that subscribed reads it with `parsePush()`.
+A device that does not list the file never sends one.
+
 ### Over TCP
 
 - TCP carries Resource packets and TEQ1 frames unchanged, with no further

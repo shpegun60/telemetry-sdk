@@ -1,0 +1,130 @@
+# Device-pushed values: a design
+
+ROADMAP SUB-1, its first part. Today a client polls: every value it shows
+costs a request and the wait for its reply ([ReadCost.md](ReadCost.md)). A
+subscription lets the device send chosen Fields at a rate, or only those that
+changed, with no request per sample. This page fixes the wire contract, the
+device's part and the hosts' part, and the order the work lands in. It is a
+capability: a device without it keeps answering polls, and a client that
+never subscribes sees nothing new.
+
+## What stays as it is
+
+- Every request still gets one reply, in order. A push is never a reply: it
+  carries its own flag and its own sequence, so a client that only polls can
+  ignore it and one that subscribes routes it apart from its request queue.
+- The SDK owns no thread, timer or heap on the device. The application calls
+  the pump from its own loop, as it calls the server.
+- Values keep their encoding. A push body is a ReadMany reply body
+  ([ReadManyEncoded.md](ReadManyEncoded.md)), so every client that decodes
+  ReadMany decodes pushes; like ReadMany it is sequential, not a snapshot.
+
+## The capability and the subscription: `/telemetry/subscribe.bin`
+
+A device that can push lists one more protocol file
+([DeviceFileConventions.md](DeviceFileConventions.md)):
+
+| Read (`TSB1` capability) | Write (the host's subscription) |
+| --- | --- |
+| `u32 magic` `TSB1`, `u16 version` 1, `u16 maxItems` (1..32), `u32 minPeriodMs`, `u32 minLeaseMs`, `u32 maxLeaseMs`, `u32 pushBytes` (the largest push frame), `u8 modes` (bit 0 Every, bit 1 Changed), reserved zero | `u32 magic` `TSB1`, `u16 version` 1, `u8 mode` (0 off, 1 Every, 2 Changed), `u8` reserved, `u32 periodMs`, `u32 heartbeatMs` (Changed only, at least the period), `u32 leaseMs`, `u16 count`, `u16` reserved, then `count` PackedIds |
+
+- The write is one final resource WRITE at cursor 0; a write that does not
+  parse, names a Field ReadMany would not admit (not a scalar or open enum,
+  unknown, repeated), or asks for a period, heartbeat or lease out of the
+  capability's bounds is refused whole, and the previous subscription stays.
+  Mode 0 (or `count` 0) ends the subscription.
+- A subscription belongs to the session that wrote it (the TCP connection's
+  session, or the serial link's bound session) and ends with it, or when its
+  lease runs out. Writing it again - the same or another - renews the lease.
+  A serial link gives no sign that its host has gone, which is why the lease
+  is not optional: a host renews at half the lease.
+
+## The push frame
+
+A TEQ1 frame ([WireV3.md](WireV3.md#request-and-reply-frames-teq1-v1)) with:
+
+| Field | Value |
+| --- | --- |
+| flags | 2 (Push); a reply keeps 1, a request 0 |
+| operation | 8 (Push) |
+| session | the subscription's session |
+| requestId | the push sequence: 1, 2, 3 ... per subscription, never reused within it |
+| endpoint | 0 |
+| dispatch, endpointStatus | 0 |
+| expectedResponseBytes | 0 |
+| payload | a ReadMany reply body: the subscribed Fields in subscription order (Every), or only those whose bytes changed since the last push (Changed); none for a heartbeat |
+
+A gap in the sequence tells the host a push was lost or dropped; a heartbeat
+(Changed mode, nothing changed) keeps the host's "Stale" honest. A device
+older than this design never sends flag 2, and today's clients refuse a frame
+with flags 2 as malformed, which is why only a client that wrote a
+subscription accepts them.
+
+## The device's part
+
+`SubscriptionEndpoint` (beside `ReadManyProfile` in the encoded server):
+
+- serves `subscribe.bin` (the capability on read, the subscription on write)
+  against the Model's ReadMany admission;
+- `pump(now, transmitter)` is called by the application whenever it likes: it
+  ends an expired lease, and when a push is due and the transmitter is free it
+  writes one push frame into its own buffer of `pushBytes` - a second buffer,
+  never the reply's, so a push cannot overwrite a reply in flight - and hands
+  it to the transmitter;
+- a push that cannot go out (the transmitter still busy with the last push, a
+  TCP peer that stopped reading) is not queued: the next one carries the newer
+  values (coalescing), and the sequence number shows the gap;
+- Changed keeps the last pushed bytes of each item (at most 32 x 8 bytes) to
+  compare with.
+
+Memory: `pushBytes` (32 + up to 514) plus 256 bytes for Changed and the
+subscription itself; nothing when the endpoint is not compiled in.
+
+## The hosts' part
+
+Every client the SDK has takes subscriptions the same way:
+
+- `subscribe(paths, periodMs, mode, callback)` writes `subscribe.bin` through
+  the client's own queue, renews it at half the lease from `process(now)`, and
+  calls `callback` with each push decoded as a ReadMany result, plus the
+  sequence gap and whether it was a heartbeat; `unsubscribe()` writes mode 0.
+- A push is routed by its flag, never through the request queue: it cannot
+  complete, delay or reorder a request.
+- The C++ async `DeviceClient` and `DynamicClient`, the web runtime and the Qt
+  `ConnectionSession` get the same calls; `ConnectionSession` subscribes for a
+  watched list when the device lists `subscribe.bin` and polls otherwise, so
+  UX and the client gain it without a change of their own.
+
+## Slices
+
+1. **The wire and the device core** - built: [SubscribeWire.hpp](../lib/wire/SubscribeWire.hpp),
+   [Subscription.hpp](../lib/integration/encoded/Subscription.hpp),
+   checked by [tests/push](../tests/push/README.md). `SubscribeWire.hpp` (`TSB1` both ways),
+   the push flag and operation in `EncodedWire.hpp` (`parsePush`),
+   `SubscriptionEndpoint` with `pump`, and a host-side push decoder; checked in
+   process, device and host bytes back to back: admission and refusals, Every
+   and Changed, heartbeat, lease expiry and renewal, coalescing with a busy
+   transmitter, sequence gaps, the session's end.
+2. **TCP and the C++ clients.** The TCP server sends a push between replies,
+   never inside one; the emulated device subscribes its Model; the async
+   `DeviceClient` and `DynamicClient` get `subscribe`.
+3. **The web runtime and Qt.** `subscribe` in `web/telemetry.js`;
+   `ConnectionSession` chooses push over polling; the Watchlist's rate and
+   "Stale" follow the pushes. UX and the client follow without API changes.
+
+Each slice keeps the request/reply contract untouched and ships its checks.
+The protocol review (PR-1) reads this contract with the rest of TEQ1.
+
+## Decisions taken here, and why
+
+- **A protocol file, not an operation, for the subscription.** It reuses the
+  resource WRITE every client already has, it is discoverable by listing, and
+  an old device simply does not list it. A new request operation would be
+  dropped silently by today's devices (a malformed frame gets no reply).
+- **Scalar and open-enum Fields only, like ReadMany.** The body, the
+  admission and every decoder exist already; struct Fields can follow when a
+  reply budget for them is decided (ReadCost.md, "ReadMany of any type").
+- **Coalescing over queueing.** A watched value wants the newest sample; a
+  queue would grow on a stalled TCP peer and deliver old values late.
+- **The lease is the host's job.** The device cannot tell a quiet host from a
+  gone one on a serial link; a subscription nobody renews must end by itself.

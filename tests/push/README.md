@@ -1,0 +1,39 @@
+# Device-pushed values, slice 1
+
+[`run.py`](run.py) holds the first slice of
+[Device-pushed values](../../doc/DevicePushedValues.md) - `subscribe.bin`
+([SubscribeWire.hpp](../../lib/wire/SubscribeWire.hpp)) and the device's
+[SubscriptionEndpoint](../../lib/integration/encoded/Subscription.hpp) - to
+what a host sees. No board is used.
+
+[`main.cpp`](main.cpp) puts a device Model with a `SubscriptionEndpoint` and a
+host side back to back on one simulated clock. The host writes and reads
+`subscribe.bin` through the device's own file table and decodes every push
+with `parsePush` and `parseItems`:
+
+- the capability as read; nothing accepted before a session is bound;
+- refusals - a period or a lease out of the capability's bounds, a struct
+  Field, an unknown or repeated id, an unknown mode, a heartbeat on Every or
+  shorter than the period - none of which starts a subscription;
+- Every: the first push at once, then one a period with every Field in
+  subscription order and the sequence 1, 2, ...; nothing between periods;
+- a busy transmitter: the push skipped, not queued, the next one carrying
+  the newest value and the sequence showing the gap;
+- the lease: a renewal keeps the schedule and the sequence, and without one
+  the subscription ends when the lease runs out;
+- Changed: everything first, then only what changed, an empty push when
+  nothing did for a heartbeat's time, a change skipped by a busy transmitter
+  still news on the next push, and a host refusing an item it did not
+  subscribe;
+- mode Off, and another session, end the subscription;
+- today's `encoded::parse()` still refusing a push frame.
+
+The program must report exactly its 35 checks with no failure. With
+`--arm-cxx` the same file is compiled for Cortex-M7 at `-O2` and `-Os`, and
+`SubscriptionEndpoint::pump`'s frame must stay within 320 B (240 and 224 B
+with GCC 14.3).
+
+```sh
+python3 tests/push/run.py --cxx g++ --build-dir /tmp/push
+python3 tests/push/run.py --cxx g++ --arm-cxx arm-none-eabi-g++ --build-dir /tmp/push-arm
+```

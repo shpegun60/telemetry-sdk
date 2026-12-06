@@ -196,6 +196,9 @@ physical cable-removal behavior require separate integration checks.
 encoded examples linked from the [public guide](../doc/user/README.md).
 Host mode executes the examples with assertions enabled; ARM mode compiles
 and links them without running an image on a device.
+The [push check](push/README.md) puts a device's `subscribe.bin` and its
+pushes back to back with a host on one simulated clock: admission, Every and
+Changed, the heartbeat, the lease, coalescing and the session's end.
 The [walkthrough bytes check](field_by_hand/README.md) runs the group_tree
 example's Model behind the real TCP server and encoded profile and holds every
 hex block of [Reading a Field without the SDK](../doc/user/ReadingAFieldByHand.md),
