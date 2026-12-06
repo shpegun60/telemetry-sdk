@@ -25,6 +25,8 @@ export const defaultLimits: Limits;
 
 export class TelemetryFormatError extends Error {
 	constructor(reason: string);
+	// Set by decodeIdentity: which of the identity reader's refusals it is.
+	problem?: IdentityProblem;
 }
 
 interface TypeBase {
@@ -152,6 +154,17 @@ export function encodeServiceRequest(model: RuntimeSchema, id: number, value?: u
 export function decodeServiceResponse(model: RuntimeSchema, id: number, input: ByteInput): unknown;
 export function decodeValues(model: RuntimeSchema, input: ByteInput):
     {readonly id: number; readonly status : 0 | 1; readonly value : unknown}[];
+
+// The device's identity file (wire/IdentityWire.hpp), read as the C++ reader
+// reads it; bytes that are not one throw a TelemetryFormatError with the C++
+// reader's words and the Problem's name as `problem`.
+export const identityPath: '/telemetry/identity.bin';
+export const identityMaxText: 64;
+export const identityMaxBytes: 512;
+export type IdentityProblem =
+    'Empty' | 'Truncated' | 'Magic' | 'Version' | 'Flags' | 'Size' | 'Texts' | 'Id' | 'Text';
+export function decodeIdentity(input: ByteInput):
+    {readonly id: string; readonly name: string; readonly model: string; readonly firmware: string};
 
 export class DescriptorCache {
 	constructor(capacity?: number);

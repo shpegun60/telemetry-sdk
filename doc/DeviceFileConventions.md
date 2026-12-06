@@ -65,6 +65,9 @@ list:
 | lists no `identity.bin`, or serves it empty | connects; `identityState()` is `Absent` |
 | serves an `identity.bin` that is not an identity | connects; `identityState()` is `Unreadable`, and `identityProblem()` says why |
 
+A web client reads the same bytes with `decodeIdentity` in
+[web/telemetry.js](../web/README.md), refusing them in the same words.
+
 A `ConnectionSession` keeps the first 4096 listed paths in `discoveredPaths()`.
 It finds the descriptor, session, ReadMany and Batch files further down the
 list too. But it looks for the identity, and applies the write protection below,

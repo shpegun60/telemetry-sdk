@@ -5,6 +5,17 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-06: the identity file in the web client
+
+ROADMAP I-1, its follow-up. `decodeIdentity(bytes)` in `web/telemetry.js` (and
+`telemetry.d.ts`) reads `/telemetry/identity.bin` as the C++ reader does and
+returns `{id, name, model, firmware}`; bytes that are not an identity throw a
+`TelemetryFormatError` with the C++ reader's words and the refusal's name as
+`problem`. `tests/device_files/IdentityGolden.hpp` holds one identity's bytes:
+the C++ test checks that `identity::write` makes exactly them, and
+[tests/identity_web](../tests/identity_web/README.md) that the web reader decodes
+them to the same texts and refuses every changed byte as the C++ reader does.
+
 ## 2026-12-06: telemetry-cli
 
 ROADMAP S7-A. [telemetry-cli](../tools/telemetry_cli/README.md) lists, reads,
