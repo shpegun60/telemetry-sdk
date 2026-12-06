@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Device-pushed values, slice 1: subscribe.bin and push frames, device and host back to back.
+"""Device-pushed values: subscribe.bin, push frames and pushes beside replies on one connection.
 
-Builds and runs main.cpp and requires its exact report; with --arm-cxx also
+Builds and runs main.cpp (the endpoint and the wire) and Stream.cpp (the TCP
+Server, the push pump and the host's Subscriber on one connection) and
+requires each one's exact report; with --arm-cxx also
 compiles it for Cortex-M7 (the device side builds without a heap) and holds
 SubscriptionEndpoint::pump's frame to a ceiling. No board is used.
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
@@ -20,6 +22,8 @@ ROOT = HERE.parents[1]
 SOURCES = ['lib/telemetry/model/Adapter.cpp', 'lib/telemetry/abi/StructuredAbi.cpp',
            'lib/telemetry/encoded/ReadMany.cpp']
 CHECKS = 35
+STREAM_CHECKS = 16
+STREAM_SOURCES = SOURCES + ['lib/integration/encoded/Dispatcher.cpp', 'lib/resource/protocol/Protocol.cpp']
 PUMP_FRAME_CEILING = 320
 
 
@@ -64,6 +68,12 @@ def main():
         if f'Push: {CHECKS} checks, 0 failures' not in text:
             raise RuntimeError('The program did not report its checks:\n' + text)
         report['checks'] = CHECKS
+        stream = out / ('push_stream' + ('.exe' if os.name == 'nt' else ''))
+        run([*flags, HERE / 'Stream.cpp', *STREAM_SOURCES, '-o', stream], 'build-stream')
+        text = run([stream], 'execute-stream')
+        if f'Push stream: {STREAM_CHECKS} checks, 0 failures' not in text:
+            raise RuntimeError('The stream program did not report its checks:\n' + text)
+        report['stream_checks'] = STREAM_CHECKS
         if args.arm_cxx:
             arm = Path(shutil.which(args.arm_cxx) or args.arm_cxx).absolute()
             frames = {}
@@ -86,7 +96,7 @@ def main():
         raise
     finally:
         (out / 'summary.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
-    print(f'Push: {CHECKS} checks' + (', Cortex-M7 build' if args.arm_cxx else ''))
+    print(f'Push: {CHECKS} checks, stream {STREAM_CHECKS} checks' + (', Cortex-M7 build' if args.arm_cxx else ''))
 
 
 if __name__ == '__main__':
