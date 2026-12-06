@@ -31,8 +31,9 @@ inline ts::WriteResult checkConfig(const Config& value) noexcept
 inline void reconfigure(const Config& value) noexcept { /* apply the new rate */ }
 
 struct IrqGuard {
-	void lock() noexcept { __disable_irq(); }
-	void unlock() noexcept { __enable_irq(); }
+	std::uint32_t primask = 0;
+	void lock() noexcept { primask = __get_PRIMASK(); __disable_irq(); }
+	void unlock() noexcept { __set_PRIMASK(primask); } // restores, never enables blindly
 };
 inline IrqGuard irq;
 
@@ -102,6 +103,32 @@ and the notification run outside the guard.
 | Encoded read | from the variable, no scratch | copied into the Workspace, then encoded |
 | Write | assignment | assignment under the guard |
 | A concurrent writer | may be seen half-way | never seen half-way, if it takes the same guard |
+
+## Writing a guard
+
+A guard is any object with `lock()` and `unlock()`, both `noexcept`; the
+Field borrows it, so it lives as long as the Field - an `inline` object
+beside the variable is the simple way. What it locks out is the writer of
+the variable, so the guard follows the writer:
+
+| The variable is written by | Guard |
+| --- | --- |
+| an interrupt | a critical section that saves and restores PRIMASK (above), so it also works where interrupts are already off |
+| one interrupt only | that interrupt alone, so others keep their latency: `NVIC_DisableIRQ(DMA1_Stream0_IRQn)` / `NVIC_EnableIRQ(...)` |
+| a FreeRTOS task | `taskENTER_CRITICAL()` / `taskEXIT_CRITICAL()`, or a mutex (`xSemaphoreTake` / `xSemaphoreGive`) when the copy is long - never a mutex against an interrupt |
+| another host thread (an emulator, a test) | a `std::mutex` behind `noexcept` wrappers: `void lock() noexcept { m.lock(); }` |
+
+Two things a guard does not do:
+
+- **It does not stop a DMA.** Masking an interrupt leaves the DMA controller
+  writing memory. Bind the Field to the copy the DMA's half- or
+  complete-transfer interrupt makes (or to the finished half of a ping-pong
+  buffer), never to the buffer the DMA is filling; the guard then keeps that
+  interrupt out of the copy.
+- **It does not shorten itself.** Under the guard runs one copy of the whole
+  value, `sizeof(T)` bytes - microseconds for a kilobyte on a Cortex-M7, but
+  added to the interrupt latency of everything the guard masks. For a large
+  value, mask only its writer's interrupt, or use a mutex where a task writes.
 
 ## Members by path, without a copy
 
