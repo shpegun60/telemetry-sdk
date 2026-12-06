@@ -39,6 +39,15 @@ public:
 	virtual bool quiescent() const noexcept = 0;
 	// The far end as a person would name it; empty when there is none.
 	virtual QString peer() const = 0;
+
+	// When the bytes the transport last read from device() arrived
+	// (steadyNowNs()), for a link that reads on a thread of its own; 0 when
+	// the link cannot tell, and the transport stamps a reply itself.
+	virtual qint64 lastArrivalNs() const noexcept
+	{
+		return 0;
+	}
+
 Q_SIGNALS:
 	void opened();
 	void lost(QString reason);

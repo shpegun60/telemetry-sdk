@@ -30,6 +30,8 @@ public:
 	struct Reply {
 		std::vector<std::byte> bytes;
 		quint32 session = 0, id = 0, due = 0;
+		// When its last byte arrived (steadyNowNs()); 0 when not known.
+		qint64 arrivalNs = 0;
 	};
 
 	explicit ConnectionStorage(QByteArray bytes);
@@ -45,7 +47,12 @@ public:
 	client::Packet progressTransport(DeviceTransport* transport);
 	void settleReplies();
 	bool acceptPacket(quint32 session, quint32 id) noexcept;
-	bool receivePacket(const QByteArray& bytes, quint32 session, quint32 id);
+	bool receivePacket(const QByteArray& bytes, quint32 session, quint32 id, qint64 arrivalNs = 0);
+	// While a reply is handed to the client its completion callbacks run, and
+	// they may read when that reply arrived (steady ns): a reading is placed at
+	// its arrival, however late the GUI thread delivers it (PL-2 b). Zero
+	// outside a delivery, and for a completion no reply caused (a timeout).
+	qint64 deliveringArrivalNs = 0;
 	// The caller closes/releases physical transport before invoking this. It
 	// settles complete already-owned replies, closes once, then drains callbacks.
 	void closeAndDrain();
@@ -115,7 +122,9 @@ public:
 	void progressTransport(DeviceTransport* transport);
 	void settleReplies();
 	bool acceptPacket(quint32 session, quint32 id) noexcept;
-	bool receivePacket(const QByteArray& bytes, quint32 session, quint32 id);
+	bool receivePacket(const QByteArray& bytes, quint32 session, quint32 id, qint64 arrivalNs = 0);
+	// As ConnectionStorage's: the arrival of the reply being handed over.
+	qint64 deliveringArrivalNs = 0;
 	// The caller closes the physical transport first.
 	void closeAndDrain();
 

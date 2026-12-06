@@ -1031,12 +1031,13 @@ bool ConnectionSession::connectTcpReference(const QString& inputHost, quint16 in
 	    Qt::QueuedConnection);
 	QObject::connect(
 	    state->transport.get(), &DeviceTransport::packetReceived, this,
-	    [this, weak, epoch](const QByteArray& bytes, quint32 session, quint32 id) {
+	    [this, weak, epoch](const QByteArray& bytes, quint32 session, quint32 id,
+	                        qint64 arrivalNs) {
 		    if (const auto value = weak.lock(); value && value->generation == epoch) {
 			    if (value->current)
-				    (void)value->current->receivePacket(bytes, session, id);
+				    (void)value->current->receivePacket(bytes, session, id, arrivalNs);
 			    else if (value->filesOnly)
-				    (void)value->filesOnly->receivePacket(bytes, session, id);
+				    (void)value->filesOnly->receivePacket(bytes, session, id, arrivalNs);
 			    // Settle it, and send what waits behind it, without a tick's wait.
 			    pumpSoon();
 		    }

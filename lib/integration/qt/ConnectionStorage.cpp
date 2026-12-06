@@ -100,7 +100,9 @@ void ConnectionStorage::settleReplies()
 			++it;
 			continue;
 		}
+		deliveringArrivalNs = it->arrivalNs;
 		(void)inspector.onReply(it->bytes, it->session, it->id);
+		deliveringArrivalNs = 0;
 		it = replies.erase(it);
 	}
 	inspector.process(time);
@@ -114,13 +116,14 @@ bool ConnectionStorage::acceptPacket(quint32 session, quint32 id) noexcept
 	return true;
 }
 
-bool ConnectionStorage::receivePacket(const QByteArray& bytes, quint32 session, quint32 id)
+bool ConnectionStorage::receivePacket(const QByteArray& bytes, quint32 session, quint32 id,
+                                      qint64 arrivalNs)
 {
 	if (session != inspector.session() || id != remoteRequestId || !replies.empty() ||
 	    bytes.size() < 0 || static_cast<std::size_t>(bytes.size()) > rx.size())
 		return false;
 	const auto* first = reinterpret_cast<const std::byte*>(bytes.constData());
-	replies.push_back({{first, first + bytes.size()}, session, id, now()});
+	replies.push_back({{first, first + bytes.size()}, session, id, now(), arrivalNs});
 	return true;
 }
 
@@ -129,8 +132,11 @@ void ConnectionStorage::closeAndDrain()
 	// Never progress TX here. onReply enforces the existing absolute deadline;
 	// queued readback from a successful Write is closed before another handoff.
 	for (const auto& reply : replies)
-		if (client::expired(now(), reply.due))
+		if (client::expired(now(), reply.due)) {
+			deliveringArrivalNs = reply.arrivalNs;
 			(void)inspector.onReply(reply.bytes, reply.session, reply.id);
+			deliveringArrivalNs = 0;
+		}
 	replies.clear();
 	inspector.close();
 	for (unsigned i = 0; i < 16 && !inspector.drained(); ++i)
@@ -184,8 +190,11 @@ void FilesOnlyStorage::progressTransport(DeviceTransport* transport)
 
 void FilesOnlyStorage::settleReplies()
 {
-	for (const auto& reply : replies)
+	for (const auto& reply : replies) {
+		deliveringArrivalNs = reply.arrivalNs;
 		(void)client.onReply(reply.bytes, reply.session, reply.id);
+		deliveringArrivalNs = 0;
+	}
 	replies.clear();
 	client.process(now());
 }
@@ -198,13 +207,14 @@ bool FilesOnlyStorage::acceptPacket(quint32 session, quint32 id) noexcept
 	return true;
 }
 
-bool FilesOnlyStorage::receivePacket(const QByteArray& bytes, quint32 session, quint32 id)
+bool FilesOnlyStorage::receivePacket(const QByteArray& bytes, quint32 session, quint32 id,
+                                     qint64 arrivalNs)
 {
 	if (session != client.session() || id != remoteRequestId || !replies.empty() ||
 	    static_cast<std::size_t>(bytes.size()) > rx.size())
 		return false;
 	const auto* first = reinterpret_cast<const std::byte*>(bytes.constData());
-	replies.push_back({{first, first + bytes.size()}, session, id, now()});
+	replies.push_back({{first, first + bytes.size()}, session, id, now(), arrivalNs});
 	return true;
 }
 
@@ -214,8 +224,11 @@ void FilesOnlyStorage::closeAndDrain()
 		return;
 	closed = true;
 	// Replies already owned complete their requests; nothing new is sent.
-	for (const auto& reply : replies)
+	for (const auto& reply : replies) {
+		deliveringArrivalNs = reply.arrivalNs;
 		(void)client.onReply(reply.bytes, reply.session, reply.id);
+		deliveringArrivalNs = 0;
+	}
 	replies.clear();
 	client.close();
 	for (unsigned i = 0; i < 16 && !client.drained(); ++i)
