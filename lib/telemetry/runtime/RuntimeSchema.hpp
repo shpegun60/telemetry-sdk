@@ -154,6 +154,27 @@ struct RuntimeEndpoint {
 
 class RuntimeSchema;
 class DynamicValueView;
+
+namespace detail {
+// The parsed type tables an attribute area's value limits are checked
+// against; the checks are defined in detail/LimitAreas.hpp.
+struct LimitTypes {
+	std::span<const RuntimeType> types;
+	std::span<const RuntimeMember> members;
+	std::span<const RuntimeEnumEntry> enums;
+
+	[[nodiscard]] const RuntimeType* type(TypeId id) const noexcept
+	{
+		return id < types.size() ? &types[id] : nullptr;
+	}
+};
+
+[[nodiscard]] inline bool validFieldArea(const LimitTypes& tables, TypeId id,
+                                         std::span<const std::byte> area) noexcept;
+[[nodiscard]] inline bool validStructArea(const LimitTypes& tables, const RuntimeType& type,
+                                          std::span<const std::byte> area) noexcept;
+[[nodiscard]] inline bool holdsLimitTags(std::span<const std::byte> area) noexcept;
+} // namespace detail
 struct ParseResult;
 
 namespace detail {
@@ -845,5 +866,6 @@ inline Result<PreparedHandle> RuntimeSchema::resolve(TypeId root,
 
 } // namespace telemetry::runtime
 
+#include "detail/LimitAreas.hpp"
 #include "detail/SchemaParser.hpp"
 #endif // TELEMETRY_RUNTIME_RUNTIME_SCHEMA_HPP

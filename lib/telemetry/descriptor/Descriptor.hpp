@@ -282,9 +282,8 @@ class DescriptorView {
 
 	constexpr DescriptorView(const ts::ModelView& model, const detail::Header* header,
 	                         std::span<const detail::Segment> segments,
-	                         detail::FieldAreas fieldAreas, DescriptorError error) noexcept
-	    : model_(&model), header_(header), segments_(segments), fieldAreas_(fieldAreas),
-	      error_(error)
+	                         DescriptorError error) noexcept
+	    : model_(&model), header_(header), segments_(segments), error_(error)
 	{}
 
 public:
@@ -335,7 +334,7 @@ public:
 		                       static_cast<std::uint32_t>(cursor) - segments_[low].offset};
 		while (sink.written < count) {
 			detail::emit(segments_[low], segments_[low + 1].offset - segments_[low].offset, *model_,
-			             *header_, fieldAreas_, sink);
+			             *header_, sink);
 			++low;
 		}
 		const auto next = cursor + sink.written;
@@ -346,7 +345,6 @@ private:
 	const ts::ModelView* model_;
 	const detail::Header* header_;
 	std::span<const detail::Segment> segments_;
-	detail::FieldAreas fieldAreas_;
 	DescriptorError error_;
 };
 
@@ -495,14 +493,6 @@ class Descriptor {
 
 	struct NoFieldAreaTable {};
 
-	[[nodiscard]] constexpr detail::FieldAreas fieldAreas() const noexcept
-	{
-		if constexpr (fieldLimits)
-			return fieldAreas_.areas;
-		else
-			return {};
-	}
-
 	// Names are compile-time facts of the registry. With the project switch at
 	// 0 or a stripping profile the registry's names are never instantiated.
 	static constexpr bool emitTypeNames =
@@ -580,8 +570,38 @@ public:
 			model.fields().forEach([&](std::string_view, const auto& definition) constexpr {
 				fieldAreas_.areas[ordinal++] = definition.limitArea();
 			});
+			header_.fieldAreas = fieldAreas_.areas;
 		}
 		build();
+	}
+
+	// A copy points its header at its own Field areas, never at the original's;
+	// a descriptor without Field limits keeps its trivial copy.
+	constexpr Descriptor(const Descriptor&) noexcept
+	    requires(!fieldLimits)
+	= default;
+	constexpr Descriptor& operator=(const Descriptor&) noexcept
+	    requires(!fieldLimits)
+	= default;
+
+	constexpr Descriptor(const Descriptor& other) noexcept
+	    requires fieldLimits
+	    : model_(other.model_), header_(other.header_), segments_(other.segments_),
+	      fieldAreas_(other.fieldAreas_), error_(other.error_)
+	{
+		header_.fieldAreas = fieldAreas_.areas;
+	}
+
+	constexpr Descriptor& operator=(const Descriptor& other) noexcept
+	    requires fieldLimits
+	{
+		model_ = other.model_;
+		header_ = other.header_;
+		segments_ = other.segments_;
+		fieldAreas_ = other.fieldAreas_;
+		error_ = other.error_;
+		header_.fieldAreas = fieldAreas_.areas;
+		return *this;
 	}
 
 	[[nodiscard]] constexpr DescriptorError error() const noexcept
@@ -613,7 +633,7 @@ public:
 
 	[[nodiscard]] constexpr DescriptorView view() const& noexcept
 	{
-		return {model_, &header_, segments_, fieldAreas(), error_};
+		return {model_, &header_, segments_, error_};
 	}
 
 	DescriptorView view() const&& = delete;
@@ -762,10 +782,10 @@ private:
 	{
 		auto entries = std::span{segments_}.subspan(begin, count);
 		const auto name = [&](const Segment& part) constexpr {
-			const auto area = part.kind() == Kind::Field
-			                      ? static_cast<std::uint32_t>(
-			                            detail::fieldArea(fieldAreas(), part.index()).size())
-			                      : 0u;
+			const auto area =
+			    part.kind() == Kind::Field
+			        ? static_cast<std::uint32_t>(detail::fieldArea(header_, part.index()).size())
+			        : 0u;
 			return detail::segmentName(part, part.offset - area, model_);
 		};
 		detail::sort(entries, [&](const Segment& a, const Segment& b) constexpr {
@@ -818,7 +838,7 @@ private:
 				// A Field record carries its limits after its name; the
 				// segment index keeps the ordinal that finds them.
 				const auto area =
-				    kind == Kind::Field ? detail::fieldArea(fieldAreas(), ordinal).size() : 0;
+				    kind == Kind::Field ? detail::fieldArea(header_, ordinal).size() : 0;
 				const auto bytes = (kind == Kind::Command ? 20ULL : 24ULL) +
 				                   nameBytes(catalog.entries[entry].name) + area;
 				const bool writable =
@@ -948,7 +968,7 @@ private:
 		detail::HashSink hash;
 		for (std::size_t i = 0; i < segmentCount; ++i) {
 			detail::emit(segments_[i], segments_[i + 1].offset - segments_[i].offset, model_,
-			             header_, fieldAreas(), hash);
+			             header_, hash);
 		}
 		header_.fingerprint = hash.value; // Header hash bytes were zero during emission.
 	}

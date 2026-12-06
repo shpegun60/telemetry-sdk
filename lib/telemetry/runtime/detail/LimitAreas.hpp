@@ -29,18 +29,6 @@ inline constexpr std::uint8_t unitTag = 0x02;
 inline constexpr std::uint8_t defaultTag = 0x03;
 inline constexpr std::size_t maxUnitBytes = 32;
 
-// The parsed type tables an area is checked against.
-struct LimitTypes {
-	std::span<const RuntimeType> types;
-	std::span<const RuntimeMember> members;
-	std::span<const RuntimeEnumEntry> enums;
-
-	[[nodiscard]] const RuntimeType* type(TypeId id) const noexcept
-	{
-		return id < types.size() ? &types[id] : nullptr;
-	}
-};
-
 [[nodiscard]] inline std::uint64_t littleEndian(std::span<const std::byte> bytes) noexcept
 {
 	std::uint64_t value = 0;

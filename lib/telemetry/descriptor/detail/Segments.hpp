@@ -76,6 +76,10 @@ struct Header {
 	std::uint32_t endpointsOffset = 0;
 	std::span<const std::string_view> typeNames{};
 	std::span<const std::span<const std::byte>> typeAttributes{};
+	// Each Field record's attribute area in Field ordinal order; empty when no
+	// Field has limits. Borrows the owning Descriptor's table, which re-points
+	// it whenever the Descriptor is copied.
+	std::span<const std::span<const std::byte>> fieldAreas{};
 	std::span<const std::uint16_t> groupDepths{};
 	std::uint16_t flags = 0; // HeaderFlag::GroupTree when groupDepths is the tree's
 };
@@ -87,14 +91,11 @@ struct Header {
 	return id < header.typeNames.size() ? header.typeNames[id] : std::string_view{};
 }
 
-// Each Field record's attribute area in Field ordinal order; empty when no
-// Field has limits. Borrowed from the Descriptor that emits them.
-using FieldAreas = std::span<const std::span<const std::byte>>;
-
-[[nodiscard]] constexpr std::span<const std::byte> fieldArea(FieldAreas areas,
+[[nodiscard]] constexpr std::span<const std::byte> fieldArea(const Header& header,
                                                              std::uint32_t ordinal) noexcept
 {
-	return ordinal < areas.size() ? areas[ordinal] : std::span<const std::byte>{};
+	return ordinal < header.fieldAreas.size() ? header.fieldAreas[ordinal]
+	                                          : std::span<const std::byte>{};
 }
 
 // The emitted attribute area of one type record: empty without limits.
@@ -178,11 +179,21 @@ struct SliceSink {
 };
 
 template<class Sink>
-constexpr void record(Sink& sink, RecordKind kind, std::uint32_t bytes, unsigned flags = 0) noexcept
+constexpr void record(Sink& sink, RecordKind kind, std::uint32_t bytes) noexcept
 {
 	sink.integer(static_cast<unsigned>(kind), 1);
 	sink.integer(recordVersion, 1);
-	sink.integer(flags, 2);
+	sink.integer(0, 2);
+	sink.integer(bytes - recordHeaderBytes, 4);
+}
+
+// A record whose header flags an attribute area (the value limits).
+template<class Sink>
+constexpr void recordWithArea(Sink& sink, RecordKind kind, std::uint32_t bytes) noexcept
+{
+	sink.integer(static_cast<unsigned>(kind), 1);
+	sink.integer(recordVersion, 1);
+	sink.integer(static_cast<unsigned>(RecordFlag::Attributes), 2);
 	sink.integer(bytes - recordHeaderBytes, 4);
 }
 
@@ -242,11 +253,74 @@ constexpr void groupRecord(const Segment& part, const ts::ModelView& model, cons
 	string(sink, {name, size});
 }
 
+// An attribute area's bytes, out of line like groupRecord so that the loop
+// does not widen the streaming emitter's ARM frame.
+template<class Sink>
+#if defined(__GNUC__)
+__attribute__((noinline))
+#endif
+constexpr void attributeBytes(std::span<const std::byte> area, Sink& sink) noexcept
+{
+	for (const auto value : area)
+		sink.byte(static_cast<std::uint8_t>(value));
+}
+
+// One Field record, out of line like groupRecord: four arguments stay in
+// registers, the name's length is recounted rather than passed, and the
+// Field's limits close the record after its name. The segment index is the
+// Field's ordinal.
+template<class Sink>
+#if defined(__GNUC__)
+__attribute__((noinline))
+#endif
+constexpr void fieldRecord(const Segment& part, const ts::ModelView& model, const Header& header,
+                           Sink& sink) noexcept
+{
+	const auto group = part.key >> 16;
+	const auto entry = part.key & 0xffff;
+	const char* name = model.fields.catalogs()[group].entries[entry].name;
+	std::uint32_t size = 0;
+	while (name[size] != '\0')
+		++size;
+	const auto area = fieldArea(header, part.index());
+	const auto bytes = 24 + size + static_cast<std::uint32_t>(area.size());
+	if (area.empty())
+		record(sink, RecordKind::Field, bytes);
+	else
+		recordWithArea(sink, RecordKind::Field, bytes);
+	sink.integer(part.key, 4);
+	sink.integer(model.fieldTypes[group].entries[entry], 4);
+	sink.integer((part.detail & 16) != 0 ? 3 : 1, 1);
+	sink.integer(0, 3);
+	string(sink, {name, size});
+	if (!area.empty())
+		attributeBytes(area, sink);
+}
+
+// The header of a Type record in a descriptor that carries limits, out of
+// line so that a descriptor without them keeps the emitter's frame: flagged
+// and with the area counted when the type has one.
+template<class Sink>
+#if defined(__GNUC__)
+__attribute__((noinline))
+#endif
+constexpr void typeRecordHeader(const ts::TypeDescriptor& type, const Header& header,
+                                std::uint32_t id, Sink& sink) noexcept
+{
+	const auto name = typeName(header, id);
+	const auto named = name.empty() ? 0u : 4u + static_cast<std::uint32_t>(name.size());
+	const auto area = static_cast<std::uint32_t>(typeAttributes(header, id).size());
+	if (area == 0)
+		record(sink, RecordKind::Type, type.recordBytes + named);
+	else
+		recordWithArea(sink, RecordKind::Type, type.recordBytes + named + area);
+}
+
 // part/bytes must come from the validated positional index. The emitter
 // performs no lookup validation and never dereferences an endpoint owner.
 template<class Sink>
 constexpr void emit(const Segment& part, std::uint32_t bytes, const ts::ModelView& model,
-                    const Header& header, FieldAreas fieldAreas, Sink& sink) noexcept
+                    const Header& header, Sink& sink) noexcept
 {
 	const auto group = part.key >> 16;
 	const auto entry = part.key & 0xffff;
@@ -274,9 +348,10 @@ constexpr void emit(const Segment& part, std::uint32_t bytes, const ts::ModelVie
 			// right after the 12-byte prefix; recordBytes excludes the name.
 			const auto name = typeName(header, part.key);
 			const auto named = name.empty() ? 0u : 4u + static_cast<std::uint32_t>(name.size());
-			const auto area = static_cast<std::uint32_t>(typeAttributes(header, part.key).size());
-			record(sink, RecordKind::Type, type.recordBytes + named + area,
-			       area == 0 ? 0u : static_cast<unsigned>(RecordFlag::Attributes));
+			if (header.typeAttributes.empty())
+				record(sink, RecordKind::Type, type.recordBytes + named);
+			else
+				typeRecordHeader(type, header, part.key, sink);
 			sink.integer(type.id, 4);
 			sink.integer(static_cast<unsigned>(type.kind), 1);
 			sink.integer(named == 0 ? 0u : static_cast<unsigned>(TypeFlag::Named), 1);
@@ -341,25 +416,11 @@ constexpr void emit(const Segment& part, std::uint32_t bytes, const ts::ModelVie
 			groupRecord(part, model, header, sink);
 			return;
 		case SegmentKind::Attributes:
-			for (const auto value : typeAttributes(header, part.key))
-				sink.byte(static_cast<std::uint8_t>(value));
+			attributeBytes(typeAttributes(header, part.key), sink);
 			return;
-		case SegmentKind::Field: {
-			// A Field's limits close its record, after the name; the segment
-			// index is the Field's ordinal.
-			const auto area = fieldArea(fieldAreas, part.index());
-			const auto areaBytes = static_cast<std::uint32_t>(area.size());
-			record(sink, RecordKind::Field, bytes,
-			       areaBytes == 0 ? 0u : static_cast<unsigned>(RecordFlag::Attributes));
-			sink.integer(part.key, 4);
-			sink.integer(model.fieldTypes[group].entries[entry], 4);
-			sink.integer((part.detail & 16) != 0 ? 3 : 1, 1);
-			sink.integer(0, 3);
-			string(sink, segmentName(part, bytes - areaBytes, model));
-			for (const auto value : area)
-				sink.byte(static_cast<std::uint8_t>(value));
+		case SegmentKind::Field:
+			fieldRecord(part, model, header, sink);
 			return;
-		}
 		case SegmentKind::Command:
 			record(sink, RecordKind::Command, bytes);
 			sink.integer(part.key, 4);
