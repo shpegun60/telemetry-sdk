@@ -201,6 +201,10 @@ example's Model behind the real TCP server and encoded profile and holds every
 hex block of [Reading a Field without the SDK](../doc/user/ReadingAFieldByHand.md),
 and the value-encoding example of [WireV3](../doc/WireV3.md#value-encoding), to
 the bytes the server sends.
+The [value limits check](value_limits/README.md) holds the ranges, units and
+defaults a producer writes to what the C++, JS and Python decoders read, to
+the same refusals of damaged descriptors in all three, and to sixteen build
+refusals.
 The [variable Fields check](field_variables/README.md) holds
 [Fields bound to variables](../doc/user/FieldsBoundToVariables.md) to the
 native API, the encoded dispatch, the descriptor bytes, ten build-time

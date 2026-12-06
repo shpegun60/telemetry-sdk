@@ -21,6 +21,11 @@ values for all supported operations. See the [checked usage and lifecycle
 contract](../doc/DynamicJsClient.md) and [native parity tests](../tests/client_dynamic_web/README.md).
 It introduces no DOM/Qt dependency or second execution engine.
 
+`valueLimits(model, path)` gives the range, unit and default a device declares
+for a Field, a member or an element ([Value limits](../doc/user/ValueLimits.md));
+`parseDescriptor` refuses a malformed one, as the C++ reader does, and puts
+them on each Field and struct member too.
+
 `decodeIdentity(bytes)` reads the device's `/telemetry/identity.bin`
 ([IdentityWire.hpp](../lib/wire/IdentityWire.hpp)) as the C++ reader does - the
 first four texts, a later version's extra texts skipped - and returns `{id, name,

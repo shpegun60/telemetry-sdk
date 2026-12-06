@@ -109,6 +109,8 @@ struct RuntimeType {
 	TypeId relatedTypeId = 0;
 	std::uint32_t elementCount = 0, firstMember = 0, memberCount = 0;
 	std::uint32_t firstEnum = 0, enumCount = 0, depth = 0, expandedNodes = 0;
+	// The record's attribute area in the descriptor: offset and size, 0 when none.
+	std::uint32_t attributeOffset = 0, attributeBytes = 0;
 	// Type name of an Enum or Struct, unique in the descriptor; empty when
 	// unnamed. It borrows the descriptor bytes like every other name.
 	std::string_view name{};
@@ -143,6 +145,8 @@ struct RuntimeEndpoint {
 	std::uint32_t id = 0;
 	TypeId typeId = 0, responseTypeId = 0;
 	std::uint8_t capabilities = 0;
+	// The record's attribute area in the descriptor: offset and size, 0 when none.
+	std::uint32_t attributeOffset = 0, attributeBytes = 0;
 	// Index into schema.catalogs(category), equal to the category-local group.
 	std::uint32_t catalogIndex = 0;
 	std::string_view name{};
@@ -257,6 +261,28 @@ private:
 struct EndpointTarget {
 	const RuntimeEndpoint* endpoint = nullptr;
 	PreparedHandle handle{};
+};
+
+// The range, unit and default a device declares for one value - a Field, or
+// a member or an element of one (descriptor v3.1 Range, Unit and Default
+// attributes). Each part is empty when the device declares none; the bytes
+// are borrowed from the descriptor.
+struct ValueLimits {
+	TypeId type = 0;                           // the value's type, for decoding defaultValue
+	ScalarCode number = ScalarCode::Bool;      // the bounds' number type when there is a range
+	std::span<const std::byte> low{}, high{};  // the bounds, little-endian; both or neither
+	std::string_view unit{};                   // UTF-8, at most 32 bytes
+	std::span<const std::byte> defaultValue{}; // the default's canonical wire bytes
+
+	[[nodiscard]] bool hasRange() const noexcept
+	{
+		return !low.empty();
+	}
+
+	[[nodiscard]] bool empty() const noexcept
+	{
+		return low.empty() && unit.empty() && defaultValue.empty();
+	}
 };
 
 // Public methods: member and index construct explicit path components.
@@ -546,6 +572,12 @@ public:
 			return {handle.status, {}};
 		return {Status::Ok, {found, handle.value}};
 	}
+
+	// The range, unit and default declared for the value at a path - a Field,
+	// or a member or an element of one, as resolvePath() reads it. Ok with
+	// empty limits when the device declares none; a range and a unit apply to
+	// every element of an array, an element's default is its part of the whole.
+	[[nodiscard]] Result<ValueLimits> limits(std::string_view path) const noexcept;
 
 	[[nodiscard]] const RuntimeEndpoint* findField(std::string_view group,
 	                                               std::string_view name) const noexcept

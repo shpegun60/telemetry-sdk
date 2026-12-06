@@ -167,6 +167,22 @@ struct Writable<ts::detail::FieldCatalogTable<Groups...>> {
 	}
 };
 
+// Whether any Field of a catalog was written with range(), unit() or
+// defaultValue(): a fact of the definitions' types.
+template<class Catalogs>
+struct AnyFieldLimits : std::false_type {};
+
+template<class Table>
+struct TableFieldLimits : std::false_type {};
+
+template<class... Definitions>
+struct TableFieldLimits<ts::FieldTable<Definitions...>>
+    : std::bool_constant<(Definitions::hasLimits || ...)> {};
+
+template<class... Groups>
+struct AnyFieldLimits<ts::detail::FieldCatalogTable<Groups...>>
+    : std::bool_constant<(TableFieldLimits<typename Groups::TableType>::value || ...)> {};
+
 template<>
 struct Writable<ts::detail::EmptyEndpointCatalog> {
 	static constexpr bool at(std::uint32_t, std::uint32_t) noexcept
@@ -266,8 +282,9 @@ class DescriptorView {
 
 	constexpr DescriptorView(const ts::ModelView& model, const detail::Header* header,
 	                         std::span<const detail::Segment> segments,
-	                         DescriptorError error) noexcept
-	    : model_(&model), header_(header), segments_(segments), error_(error)
+	                         detail::FieldAreas fieldAreas, DescriptorError error) noexcept
+	    : model_(&model), header_(header), segments_(segments), fieldAreas_(fieldAreas),
+	      error_(error)
 	{}
 
 public:
@@ -318,7 +335,7 @@ public:
 		                       static_cast<std::uint32_t>(cursor) - segments_[low].offset};
 		while (sink.written < count) {
 			detail::emit(segments_[low], segments_[low + 1].offset - segments_[low].offset, *model_,
-			             *header_, sink);
+			             *header_, fieldAreas_, sink);
 			++low;
 		}
 		const auto next = cursor + sink.written;
@@ -329,6 +346,7 @@ private:
 	const ts::ModelView* model_;
 	const detail::Header* header_;
 	std::span<const detail::Segment> segments_;
+	detail::FieldAreas fieldAreas_;
 	DescriptorError error_;
 };
 
@@ -444,7 +462,46 @@ class Descriptor {
 		return result;
 	}
 
-	static constexpr auto typeSegments = countTypeSegments();
+	// Limits are compile-time facts of the registry, like names; with the
+	// project switch at 0 the registry's areas are never instantiated.
+	static constexpr bool emitValueLimits = TELEMETRY_VALUE_LIMITS != 0;
+
+	static constexpr std::span<const std::span<const std::byte>> emittedTypeAttributes() noexcept
+	{
+		if constexpr (emitValueLimits)
+			return Registry::typeAttributes();
+		else
+			return {};
+	}
+
+	static consteval std::size_t countAttributeSegments() noexcept
+	{
+		std::size_t result = 0;
+		for (const auto area : emittedTypeAttributes())
+			result += area.empty() ? 0 : 1;
+		return result;
+	}
+
+	static constexpr auto typeSegments = countTypeSegments() + countAttributeSegments();
+
+	// A Field written with range(), unit() or defaultValue(): its type says so,
+	// so a model without one keeps no table.
+	static constexpr bool fieldLimits =
+	    emitValueLimits && detail::AnyFieldLimits<FieldCatalogs>::value;
+
+	struct FieldAreaTable {
+		std::array<std::span<const std::byte>, FieldShape::endpoints> areas{};
+	};
+
+	struct NoFieldAreaTable {};
+
+	[[nodiscard]] constexpr detail::FieldAreas fieldAreas() const noexcept
+	{
+		if constexpr (fieldLimits)
+			return fieldAreas_.areas;
+		else
+			return {};
+	}
 
 	// Names are compile-time facts of the registry. With the project switch at
 	// 0 or a stripping profile the registry's names are never instantiated.
@@ -517,6 +574,13 @@ public:
 
 	constexpr explicit Descriptor(const Model& model) noexcept : model_(model.view())
 	{
+		if constexpr (fieldLimits) {
+			// Field order is catalog order, the order the Field records take.
+			std::size_t ordinal = 0;
+			model.fields().forEach([&](std::string_view, const auto& definition) constexpr {
+				fieldAreas_.areas[ordinal++] = definition.limitArea();
+			});
+		}
 		build();
 	}
 
@@ -549,7 +613,7 @@ public:
 
 	[[nodiscard]] constexpr DescriptorView view() const& noexcept
 	{
-		return {model_, &header_, segments_, error_};
+		return {model_, &header_, segments_, fieldAreas(), error_};
 	}
 
 	DescriptorView view() const&& = delete;
@@ -698,7 +762,11 @@ private:
 	{
 		auto entries = std::span{segments_}.subspan(begin, count);
 		const auto name = [&](const Segment& part) constexpr {
-			return detail::segmentName(part, part.offset, model_);
+			const auto area = part.kind() == Kind::Field
+			                      ? static_cast<std::uint32_t>(
+			                            detail::fieldArea(fieldAreas(), part.index()).size())
+			                      : 0u;
+			return detail::segmentName(part, part.offset - area, model_);
 		};
 		detail::sort(entries, [&](const Segment& a, const Segment& b) constexpr {
 			if (endpoints && (a.key >> 16) != (b.key >> 16)) {
@@ -743,14 +811,20 @@ private:
 	constexpr bool endpoints(std::size_t& next, Index index, Kind kind) noexcept
 	{
 		const auto begin = next;
+		std::uint32_t ordinal = 0;
 		for (std::uint32_t group = 0; group < index.count(); ++group) {
 			const auto& catalog = index.catalogs()[group];
-			for (std::uint32_t entry = 0; entry < catalog.count; ++entry) {
+			for (std::uint32_t entry = 0; entry < catalog.count; ++entry, ++ordinal) {
+				// A Field record carries its limits after its name; the
+				// segment index keeps the ordinal that finds them.
+				const auto area =
+				    kind == Kind::Field ? detail::fieldArea(fieldAreas(), ordinal).size() : 0;
 				const auto bytes = (kind == Kind::Command ? 20ULL : 24ULL) +
-				                   nameBytes(catalog.entries[entry].name);
+				                   nameBytes(catalog.entries[entry].name) + area;
 				const bool writable =
 				    kind == Kind::Field && detail::Writable<FieldCatalogs>::at(group, entry);
-				if (!add(next, bytes, kind, (group << 16) | entry, 0, writable)) {
+				if (!add(next, bytes, kind, (group << 16) | entry,
+				         kind == Kind::Field ? ordinal : 0, writable)) {
 					return false;
 				}
 			}
@@ -782,6 +856,7 @@ private:
 			return;
 		}
 		header_.typeNames = emittedTypeNames();
+		header_.typeAttributes = emittedTypeAttributes();
 		header_.groupDepths = groupDepths();
 		header_.flags = groupTree ? static_cast<std::uint16_t>(HeaderFlag::GroupTree) : 0;
 		std::size_t next = 0;
@@ -826,7 +901,13 @@ private:
 					return;
 				}
 			}
-			if (header_.totalBytes - start != type.recordBytes + named) {
+			// The attribute area closes the record, after members or entries.
+			const auto area = detail::typeAttributes(header_, i).size();
+			if (area != 0 && !add(next, area, Kind::Attributes, i)) {
+				return;
+			}
+			namedBytes += area;
+			if (header_.totalBytes - start != type.recordBytes + named + area) {
 				fail(DescriptorError::MetadataMismatch);
 				return;
 			}
@@ -867,7 +948,7 @@ private:
 		detail::HashSink hash;
 		for (std::size_t i = 0; i < segmentCount; ++i) {
 			detail::emit(segments_[i], segments_[i + 1].offset - segments_[i].offset, model_,
-			             header_, hash);
+			             header_, fieldAreas(), hash);
 		}
 		header_.fingerprint = hash.value; // Header hash bytes were zero during emission.
 	}
@@ -875,6 +956,8 @@ private:
 	ts::ModelView model_;
 	detail::Header header_{};
 	std::array<Segment, segmentCount + 1> segments_{};
+	[[no_unique_address]] std::conditional_t<fieldLimits, FieldAreaTable, NoFieldAreaTable>
+	    fieldAreas_{};
 	DescriptorError error_ = DescriptorError::None;
 };
 

@@ -34,7 +34,8 @@ enum class SegmentKind : std::uint8_t {
 	Field,
 	Command,
 	Service,
-	GroupCatalog
+	GroupCatalog,
+	Attributes // a type record's attribute area, after its members or enum entries
 };
 
 // Twelve bytes per segment on every supported ABI. Metadata addresses remain
@@ -74,6 +75,7 @@ struct Header {
 	std::uint32_t catalogsOffset = 0;
 	std::uint32_t endpointsOffset = 0;
 	std::span<const std::string_view> typeNames{};
+	std::span<const std::span<const std::byte>> typeAttributes{};
 	std::span<const std::uint16_t> groupDepths{};
 	std::uint16_t flags = 0; // HeaderFlag::GroupTree when groupDepths is the tree's
 };
@@ -83,6 +85,24 @@ struct Header {
 [[nodiscard]] constexpr std::string_view typeName(const Header& header, std::uint32_t id) noexcept
 {
 	return id < header.typeNames.size() ? header.typeNames[id] : std::string_view{};
+}
+
+// Each Field record's attribute area in Field ordinal order; empty when no
+// Field has limits. Borrowed from the Descriptor that emits them.
+using FieldAreas = std::span<const std::span<const std::byte>>;
+
+[[nodiscard]] constexpr std::span<const std::byte> fieldArea(FieldAreas areas,
+                                                             std::uint32_t ordinal) noexcept
+{
+	return ordinal < areas.size() ? areas[ordinal] : std::span<const std::byte>{};
+}
+
+// The emitted attribute area of one type record: empty without limits.
+[[nodiscard]] constexpr std::span<const std::byte> typeAttributes(const Header& header,
+                                                                  std::uint32_t id) noexcept
+{
+	return id < header.typeAttributes.size() ? header.typeAttributes[id]
+	                                         : std::span<const std::byte>{};
 }
 
 // Hash the same bytes that SliceSink emits; the caller controls when the
@@ -158,11 +178,11 @@ struct SliceSink {
 };
 
 template<class Sink>
-constexpr void record(Sink& sink, RecordKind kind, std::uint32_t bytes) noexcept
+constexpr void record(Sink& sink, RecordKind kind, std::uint32_t bytes, unsigned flags = 0) noexcept
 {
 	sink.integer(static_cast<unsigned>(kind), 1);
 	sink.integer(recordVersion, 1);
-	sink.integer(0, 2);
+	sink.integer(flags, 2);
 	sink.integer(bytes - recordHeaderBytes, 4);
 }
 
@@ -226,7 +246,7 @@ constexpr void groupRecord(const Segment& part, const ts::ModelView& model, cons
 // performs no lookup validation and never dereferences an endpoint owner.
 template<class Sink>
 constexpr void emit(const Segment& part, std::uint32_t bytes, const ts::ModelView& model,
-                    const Header& header, Sink& sink) noexcept
+                    const Header& header, FieldAreas fieldAreas, Sink& sink) noexcept
 {
 	const auto group = part.key >> 16;
 	const auto entry = part.key & 0xffff;
@@ -254,7 +274,9 @@ constexpr void emit(const Segment& part, std::uint32_t bytes, const ts::ModelVie
 			// right after the 12-byte prefix; recordBytes excludes the name.
 			const auto name = typeName(header, part.key);
 			const auto named = name.empty() ? 0u : 4u + static_cast<std::uint32_t>(name.size());
-			record(sink, RecordKind::Type, type.recordBytes + named);
+			const auto area = static_cast<std::uint32_t>(typeAttributes(header, part.key).size());
+			record(sink, RecordKind::Type, type.recordBytes + named + area,
+			       area == 0 ? 0u : static_cast<unsigned>(RecordFlag::Attributes));
 			sink.integer(type.id, 4);
 			sink.integer(static_cast<unsigned>(type.kind), 1);
 			sink.integer(named == 0 ? 0u : static_cast<unsigned>(TypeFlag::Named), 1);
@@ -318,14 +340,26 @@ constexpr void emit(const Segment& part, std::uint32_t bytes, const ts::ModelVie
 			// One group of the shared tree: every family's row at this position.
 			groupRecord(part, model, header, sink);
 			return;
-		case SegmentKind::Field:
-			record(sink, RecordKind::Field, bytes);
+		case SegmentKind::Attributes:
+			for (const auto value : typeAttributes(header, part.key))
+				sink.byte(static_cast<std::uint8_t>(value));
+			return;
+		case SegmentKind::Field: {
+			// A Field's limits close its record, after the name; the segment
+			// index is the Field's ordinal.
+			const auto area = fieldArea(fieldAreas, part.index());
+			const auto areaBytes = static_cast<std::uint32_t>(area.size());
+			record(sink, RecordKind::Field, bytes,
+			       areaBytes == 0 ? 0u : static_cast<unsigned>(RecordFlag::Attributes));
 			sink.integer(part.key, 4);
 			sink.integer(model.fieldTypes[group].entries[entry], 4);
 			sink.integer((part.detail & 16) != 0 ? 3 : 1, 1);
 			sink.integer(0, 3);
-			string(sink, segmentName(part, bytes, model));
+			string(sink, segmentName(part, bytes - areaBytes, model));
+			for (const auto value : area)
+				sink.byte(static_cast<std::uint8_t>(value));
 			return;
+		}
 		case SegmentKind::Command:
 			record(sink, RecordKind::Command, bytes);
 			sink.integer(part.key, 4);

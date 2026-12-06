@@ -6,9 +6,11 @@
  *
  * Reads descriptor v3.1 only; a v3.0 descriptor (minor 0) is ParseError::Version.
  * A type name is validated, checked for uniqueness and published in
- * RuntimeType::name; an attribute area is validated and skipped, so nothing is
- * stored for it and the model is that of the same descriptor without
- * attributes. In GroupTree mode the G group records are published as G rows in
+ * RuntimeType::name. An attribute area is validated and its place kept on the
+ * record (attributeOffset, attributeBytes); the Range, Unit and Default tags
+ * are checked against the record that carries them - a struct's members or a
+ * Field's type - and anything else is skipped, so the model is that of the
+ * same descriptor without attributes. RuntimeSchema::limits() reads them. In GroupTree mode the G group records are published as G rows in
  * each family's catalogs, with parent and depth.
  */
 #ifndef TELEMETRY_RUNTIME_DETAIL_SCHEMA_PARSER_HPP
@@ -16,6 +18,7 @@
 #pragma once
 
 #include "../RuntimeSchema.hpp"
+#include "LimitAreas.hpp"
 
 #include <functional>
 #include <utility>
@@ -35,6 +38,17 @@ public:
 	bool attributes() const noexcept
 	{
 		return attributes_;
+	}
+
+	// Where done() found the attribute area: offset and size, 0 when none.
+	std::uint32_t areaOffset() const noexcept
+	{
+		return static_cast<std::uint32_t>(areaBegin_);
+	}
+
+	std::uint32_t areaBytes() const noexcept
+	{
+		return static_cast<std::uint32_t>(end_ - areaBegin_);
 	}
 
 	bool good() const noexcept
@@ -145,7 +159,8 @@ public:
 	// runs to the record end as {u8 tag, u32 length, value} with tags strictly
 	// ascending; each value describes the whole record and is skipped by its
 	// length. Advisory and application tags are validated and skipped;
-	// reserved and critical tags (none is defined yet) refuse the descriptor.
+	// reserved and critical tags (no critical one is defined) refuse the
+	// descriptor. Range, Unit and Default are checked by the record's caller.
 	void done() noexcept
 	{
 		if (!attributes_) {
@@ -155,6 +170,7 @@ public:
 		}
 		if (good() && pos_ == end_)
 			fail(ParseError::Record);
+		areaBegin_ = pos_;
 		unsigned previous = 0;
 		for (bool first = true; good() && pos_ < end_; first = false) {
 			if (remaining() < descriptor::attributeHeaderBytes) {
@@ -187,6 +203,7 @@ private:
 	ParseError& error_;
 	const ParseLimits& limits_;
 	bool attributes_ = false;
+	std::size_t areaBegin_ = 0;
 
 	void fail(ParseError error) noexcept
 	{
@@ -569,6 +586,19 @@ private:
 			item.depth = static_cast<std::uint32_t>(depth);
 			item.expandedNodes = static_cast<std::uint32_t>(nodes);
 			row.done();
+			if (good() && row.attributes()) {
+				item.attributeOffset = row.areaOffset();
+				item.attributeBytes = row.areaBytes();
+				// Range, Unit and Default describe a struct's members; on an
+				// Enum or Array record they are refused.
+				const auto area = bytes_.subspan(item.attributeOffset, item.attributeBytes);
+				const detail::LimitTypes tables{ws_.types_.first(index + 1),
+				                                ws_.members_.first(memberPos),
+				                                ws_.enums_.first(enumPos)};
+				require(item.kind == TypeKind::Struct ? detail::validStructArea(tables, item, area)
+				                                      : !detail::holdsLimitTags(area),
+				        ParseError::Record);
+			}
 		}
 		reader.done();
 		return good();
@@ -785,6 +815,19 @@ private:
 					}
 					item.name = row.text();
 					row.done();
+					if (good() && row.attributes()) {
+						item.attributeOffset = row.areaOffset();
+						item.attributeBytes = row.areaBytes();
+						// A Field's own limits fit its type; a Command or a Service
+						// carries none (its arguments' ride on the request struct).
+						const auto area = bytes_.subspan(item.attributeOffset, item.attributeBytes);
+						const detail::LimitTypes tables{ws_.types_.first(required_.types),
+						                                ws_.members_.first(required_.members),
+						                                ws_.enums_.first(required_.enumEntries)};
+						require(c == 0 ? detail::validFieldArea(tables, item.typeId, area)
+						               : !detail::holdsLimitTags(area),
+						        ParseError::Record);
+					}
 					// Endpoint names of a tree are path segments too.
 					require(!tree_ || !good() || treeNameValid(item.name), ParseError::Endpoint);
 					require(!tree_ || !good() ||
