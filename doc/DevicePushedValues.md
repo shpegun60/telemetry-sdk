@@ -62,6 +62,17 @@ subscription accepts them.
 
 ## The device's part
 
+The TCP Server stays a request/reply adapter. The application's loop sends a
+push when no reply waits for the transport:
+
+```cpp
+endpoint.bind(server.session());               // the connection's session
+if (server.reply().empty())                     // never inside or before a reply
+    if (auto push = endpoint.pump(now, socketWritable); !push.empty())
+        send(push);
+if (server.closed()) endpoint.end();            // the session's end
+```
+
 `SubscriptionEndpoint` (beside `ReadManyProfile` in the encoded server):
 
 - serves `subscribe.bin` (the capability on read, the subscription on write)
@@ -81,6 +92,11 @@ Memory: `pushBytes` (32 + up to 514) plus 256 bytes for Changed and the
 subscription itself; nothing when the endpoint is not compiled in.
 
 ## The hosts' part
+
+A host routes each frame before its request client: `Subscriber::isPush(frame)`
+sends it to the `Subscriber`, everything else to the client waiting for a
+reply. A push must never reach that client - it would end the request it is
+waiting for as a malformed reply.
 
 Every client the SDK has takes subscriptions the same way:
 
@@ -105,7 +121,12 @@ Every client the SDK has takes subscriptions the same way:
    process, device and host bytes back to back: admission and refusals, Every
    and Changed, heartbeat, lease expiry and renewal, coalescing with a busy
    transmitter, sequence gaps, the session's end.
-2. **TCP and the C++ clients.** The TCP server sends a push between replies,
+2. **TCP and the C++ clients.** Built so far: the host's
+   [Subscriber](../lib/integration/encoded/Subscriber.hpp) (the writes to send,
+   the pushes checked and decoded) and the device loop beside the TCP Server,
+   checked by [tests/push/Stream.cpp](../tests/push/README.md). Left: the
+   `subscribe` calls on the async `DeviceClient` and `DynamicClient`, and the
+   emulated device. The TCP server sends a push between replies,
    never inside one; the emulated device subscribes its Model; the async
    `DeviceClient` and `DynamicClient` get `subscribe`.
 3. **The web runtime and Qt.** Built so far: [web/push.js](../web/push.js) -

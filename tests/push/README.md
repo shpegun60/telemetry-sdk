@@ -1,4 +1,4 @@
-# Device-pushed values, slice 1
+# Device-pushed values
 
 [`run.py`](run.py) holds the first slice of
 [Device-pushed values](../../doc/DevicePushedValues.md) - `subscribe.bin`
@@ -28,7 +28,21 @@ with `parsePush` and `parseItems`:
 - mode Off, and another session, end the subscription;
 - today's `encoded::parse()` still refusing a push frame.
 
-The program must report exactly its 35 checks with no failure. With
+The program must report exactly its 35 checks with no failure.
+
+[`Stream.cpp`](Stream.cpp) puts the pushes beside replies on one connection:
+the device is the TCP `Server` with `subscribe.bin` in its file table and the
+endpoint pumped between replies, as an application's loop does it; the host
+is a request side and a [Subscriber](../../lib/integration/encoded/Subscriber.hpp).
+The first request binds the session; the subscription goes through the
+Server's Resource path; FieldRead replies and pushes interleave and every
+reply still matches its request while every push goes to the Subscriber;
+`due()`'s renewals keep the lease; a push held back while a reply waits is
+skipped and counted as missed; another session's push, a replayed one and a
+cut frame are refused; `stop()` and the connection's end end the pushes. It
+must report exactly its 16 checks with no failure.
+
+With
 `--arm-cxx` the same file is compiled for Cortex-M7 at `-O2` and `-Os`, and
 `SubscriptionEndpoint::pump`'s frame must stay within 320 B (240 and 224 B
 with GCC 14.3).
