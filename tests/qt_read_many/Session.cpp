@@ -243,6 +243,48 @@ void modern()
 	CHECK(requested < batchArrival && batchArrival <= batchCalled && requested < readArrival &&
 	      readArrival <= readCalled && batchArrival != readArrival);
 	CHECK(connection.storage()->deliveringArrivalNs == 0);
+	// The TCP link reads on a thread of its own: a reply that came while the
+	// owner's thread was busy is timed by its arrival, not by when the owner
+	// took it (PL-2 b). The owner's thread is held 60 ms once the peer has
+	// written the reply; on the rare turn where the client took the reply
+	// before the hold began, the attempt is made again.
+	unsigned heldReads = 0;
+	{
+		bool shown = false;
+		for (int attempt = 0; attempt < 3 && !shown; ++attempt) {
+			++heldReads;
+			const auto handled = peer.encoded;
+			qint64 arrival = 0, called = 0;
+			bool done = false;
+			CHECK(connection.readFieldValue(
+			    0, [&](const telemetry::integration::dynamic::DynamicResult& result) noexcept {
+				    arrival = connection.storage()->deliveringArrivalNs;
+				    called = qt::steadyNowNs();
+				    done = result.operation.succeeded();
+			    }));
+			CHECK(await([&] {
+				return peer.encoded == handled + 1;
+			}));
+			if (peer.socket)
+				peer.socket->flush();
+			const bool early = done;
+			const auto held = qt::steadyNowNs();
+			while (qt::steadyNowNs() - held < 60'000'000) {
+			}
+			CHECK(await([&] {
+				return done;
+			}));
+			shown = !early && arrival > held - 5'000'000 && arrival < held + 30'000'000 &&
+			        called - arrival >= 40'000'000;
+			if (!shown)
+				std::fprintf(
+				    stderr,
+				    "held reply, attempt %d: early %d, arrival - hold %lld us, callback - arrival %lld us\n",
+				    attempt + 1, early ? 1 : 0, static_cast<long long>((arrival - held) / 1000),
+				    static_cast<long long>((called - arrival) / 1000));
+		}
+		CHECK(shown);
+	}
 	// An accepted request is written on the owner loop's next turn, not on
 	// the session timer's next 5 ms tick. 64 ReadMany, each submitted once the
 	// one before has been answered, take far less than 64 ticks (320 ms).
@@ -327,8 +369,8 @@ void modern()
 	}));
 	connection.disconnect(); // Queued callback owns its backing through synchronous retirement.
 	CHECK(cancelled == 1 && !connection.ready());
-	// The two first reads, then the 64 + 64 + 8 timed ones.
-	CHECK(device.reads == before + 2 + 136);
+	// The two first reads, the held ones, then the 64 + 64 + 8 timed ones.
+	CHECK(device.reads == before + 2 + heldReads + 136);
 }
 
 void discoveryFailures()

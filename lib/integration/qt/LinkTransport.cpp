@@ -66,6 +66,9 @@ struct LinkTransport::Impl {
 	const Options options;
 	QTimer timeout, discoveryTimeout;
 	QByteArray incoming, tx;
+	// When the bytes in incoming arrived: the link's stamp for a link that reads
+	// on a thread of its own, the time they were read otherwise (PL-2 b).
+	qint64 incomingArrival = 0;
 	telemetry::integration::qt::DescriptorBootstrap discovery;
 	qsizetype offset = 0;
 	int writeChunk = std::numeric_limits<int>::max(), timeoutMs = 10000;
@@ -305,8 +308,11 @@ struct LinkTransport::Impl {
 			return;
 		unsigned budget = 32;
 		while (budget-- != 0 && (device.bytesAvailable() != 0 || !incoming.isEmpty())) {
-			if (incoming.isEmpty())
+			if (incoming.isEmpty()) {
 				incoming = device.read(4096);
+				const auto stamped = link->lastArrivalNs();
+				incomingArrival = stamped > 0 ? stamped : steadyNowNs();
+			}
 			if (incoming.isEmpty())
 				break;
 			const auto fed = framer->feed(input(incoming));
@@ -335,7 +341,7 @@ struct LinkTransport::Impl {
 				}
 				auto* target = &owner;
 				const auto sentSession = session, sentId = requestId;
-				const auto arrival = steadyNowNs();
+				const auto arrival = incomingArrival;
 				later(0, [target, bytes, sentSession, sentId, arrival] {
 					Q_EMIT target->packetReceived(bytes, sentSession, sentId, arrival);
 				});
@@ -361,7 +367,7 @@ struct LinkTransport::Impl {
 				auto* target = &owner;
 				// Stamped as the frame completes, not a turn later when it is
 				// handed on: the reading's time is its arrival (PL-2 b).
-				const auto arrival = steadyNowNs();
+				const auto arrival = incomingArrival;
 				later(0, [target, bytes, header, arrival] {
 					Q_EMIT target->packetReceived(bytes, header.session, header.requestId, arrival);
 				});
