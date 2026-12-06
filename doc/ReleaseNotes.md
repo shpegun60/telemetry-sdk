@@ -5,6 +5,18 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-06: device-pushed values beside replies, the host's Subscriber
+
+ROADMAP SUB-1, slice 2 begun. `Subscriber` (lib/integration/encoded) is the
+host's half of a subscription, independent of transport and client: `due(now)`
+gives the subscribe.bin WRITE to send (the first, a renewal at half the
+lease, the stop), `onPush(frame)` checks a push against the session, the
+subscription and the last sequence and gives its Fields, the pushes missed
+and whether it was a heartbeat; `isPush()` routes a frame away from the
+request client. [tests/push](../tests/push/README.md) now runs the TCP Server
+with the push pump between replies and a host on one connection. The C++
+clients' `subscribe` and the emulated device follow.
+
 ## 2026-12-06: device-pushed values, the design and the device core
 
 ROADMAP SUB-1, its first part, slice 1. [Device-pushed values](DevicePushedValues.md)
