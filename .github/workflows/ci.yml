@@ -1296,6 +1296,10 @@ jobs:
         run: |
           python3 -B tests/link_transport/run.py --build-dir "$RUNNER_TEMP/link-transport" \
             --qt-prefix "$QT_ROOT_DIR" --cxx /usr/bin/clang++-18 --sanitize --cmake cmake --ninja ninja
+      - name: Sanitized installed telemetry-cli against a device
+        run: |
+          python3 -B tests/telemetry_cli/run.py --build-dir "$RUNNER_TEMP/telemetry-cli" \
+            --qt-prefix "$QT_ROOT_DIR" --cxx /usr/bin/clang++-18 --sanitize --cmake cmake --ninja ninja
       - name: Install the current SDK with every Qt component, sanitized
         run: |
           cmake -S . -B "$RUNNER_TEMP/ux-sdk-build" -G Ninja \

@@ -23,6 +23,10 @@ With the matching UX extension installed, `--targets js --structural-metadata
 view. See [installed SDK and UX packages](../doc/SDKPackages.md) for setup and
 ownership. The host supplies its existing client and chosen transport.
 
+[telemetry-cli](telemetry_cli/README.md) lists, reads, writes, calls and watches a
+device over the TCP reference profile from a shell or a script, JSON on stdout
+(CSV for `read` and `watch`), over an installed `qt_connection` component.
+
 [Source style](source_style/check.py) verifies maintained source comments,
 guards and pinned clang-format output; [documentation navigation](documentation_navigation/check.py)
 validates local Markdown links and heading anchors. They operate on the Git
