@@ -130,7 +130,8 @@ using CurrentStructuredAbiTag = StructuredAbiTag<
     sizeof(EncodedCommandResult), alignof(EncodedCommandResult),
     offsetof(EncodedCommandResult, dispatch), offsetof(EncodedCommandResult, endpointStatus),
     maxLocalObjectBytes, offsetof(FieldEntry, writeContext),
-    offsetof(FieldEntry, writeScratchBytes), std::uint64_t{TELEMETRY_TYPE_NAMES}>;
+    offsetof(FieldEntry, writeScratchBytes), std::uint64_t{TELEMETRY_TYPE_NAMES},
+    std::uint64_t{TELEMETRY_VALUE_LIMITS}>;
 
 // Only the exact current specialization is defined in StructuredAbi.cpp.
 template<class Tag>

@@ -28,6 +28,7 @@
 #include "../detail/FieldAccess.hpp"
 #include "../detail/Name.hpp"
 #include "../detail/VariableBinding.hpp"
+#include "../type/ValueLimits.hpp"
 #include <telemetry/result/EndpointStatus.hpp>
 #include "../result/BorrowedValue.hpp"
 #include <cstddef>
@@ -42,6 +43,9 @@ class FieldTable;
 namespace field_detail {
 // Empty marker for an absent declared Field setter capability.
 struct NoSetter {};
+
+// Empty marker for a Field without a range, a unit or a default.
+struct NoLimits {};
 
 // A named constraint keeps invalid writes absent from requires expressions
 // while the compiler diagnostic points callers to explicit conversion.
@@ -93,18 +97,87 @@ consteval bool checkSetter()
 // - readAs(): Read owning conversion.
 // - readAsResult(): Read owning conversion with native failure status.
 // - writeAs(): Apply checked conversion.
-template<class Getter, class Setter = field_detail::NoSetter>
+template<class Getter, class Setter = field_detail::NoSetter, class Limits = field_detail::NoLimits>
 class FieldDefinition {
 public:
 	using Value = typename field_detail::GetterShape<Getter>::Value;
 	static constexpr bool borrowsValue = field_detail::GetterShape<Getter>::borrowsResult;
 	using ReadResult = std::conditional_t<borrowsValue, BorrowedValue<Value>, std::optional<Value>>;
 	static constexpr bool writable = !std::is_same_v<Setter, field_detail::NoSetter>;
+	static constexpr bool hasLimits = !std::is_same_v<Limits, field_detail::NoLimits>;
 	static_assert(field_detail::checkSetter<Setter, Value>());
 
-	constexpr FieldDefinition(detail::Name name, Getter getter, Setter setter = {}) noexcept
-	    : name_(name), getter_(getter), setter_(setter)
+	constexpr FieldDefinition(detail::Name name, Getter getter, Setter setter = {},
+	                          Limits limits = {}) noexcept
+	    : name_(name), getter_(getter), setter_(setter), limits_(limits)
 	{} // detail::Name already validated the borrowed metadata.
+
+	// The Field's range, both bounds included, for a number or an array of
+	// numbers (every element): each bound must be exactly a value of its type.
+	// Advisory: a client shows it and refuses outside it before sending; the
+	// setter still decides.
+	template<class Low, class High>
+	    requires(std::is_arithmetic_v<Low> && std::is_arithmetic_v<High>)
+	[[nodiscard]] constexpr auto range(Low low, High high) const noexcept
+	{
+		static_assert(limits_detail::limitable<Value>,
+		              "range() takes a Field of a number or an array of numbers");
+		auto limits = startLimits();
+		using Element = typename limits_detail::Element<Value>::type;
+		limits.low = limits_detail::convert<Element>(limits_detail::Bound{low});
+		limits.high = limits_detail::convert<Element>(limits_detail::Bound{high});
+		limits.hasRange = true;
+		limits.encode();
+		return withLimits(limits);
+	}
+
+	// The Field's unit, shown beside its value: 1 to 32 bytes of UTF-8; the
+	// text is borrowed, so a literal.
+	[[nodiscard]] constexpr auto unit(std::string_view text) const noexcept
+	{
+		static_assert(limits_detail::limitable<Value>,
+		              "unit() takes a Field of a number or an array of numbers");
+		if (!limits_detail::unitValid(text))
+			limits_detail::unitNotValid();
+		auto limits = startLimits();
+		limits.unitText = text;
+		limits.hasUnit = true;
+		limits.encode();
+		return withLimits(limits);
+	}
+
+	// The Field's default, offered by a client as Reset to default; inside
+	// the range when there is one. A number is converted exactly; an enum,
+	// a bool or an array is given as the Field's own type.
+	template<class Given>
+	[[nodiscard]] constexpr auto defaultValue(const Given& value) const noexcept
+	{
+		static_assert(Type<Value>::kind != TypeKind::Struct,
+		              "A struct Field's defaults are its type's: TypeReflection<T>::limits with "
+		              "telemetry::defaults()");
+		auto limits = startLimits();
+		if constexpr (limits_detail::number<Value> && std::is_arithmetic_v<Given> &&
+		              !std::is_same_v<Given, bool>) {
+			limits.defaultValue = limits_detail::convert<Value>(limits_detail::Bound{value});
+		} else {
+			static_assert(
+			    std::is_same_v<Given, Value>,
+			    "defaultValue() takes the Field's own type, or a number for a number Field");
+			limits.defaultValue = value;
+		}
+		limits.hasDefault = true;
+		limits.encode();
+		return withLimits(limits);
+	}
+
+	// The attribute area of this Field's endpoint record; empty without limits.
+	[[nodiscard]] constexpr std::span<const std::byte> limitArea() const noexcept
+	{
+		if constexpr (hasLimits)
+			return limits_.area();
+		else
+			return {};
+	}
 
 	[[nodiscard]] constexpr const char* name() const noexcept
 	{
@@ -202,9 +275,27 @@ private:
 	friend class FieldTable;
 	using GetterBinding = Getter;
 	using SetterBinding = Setter;
+	template<class, class, class>
+	friend class FieldDefinition;
+
+	[[nodiscard]] constexpr auto startLimits() const noexcept
+	{
+		if constexpr (hasLimits)
+			return limits_;
+		else
+			return limits_detail::FieldLimits<Value>{};
+	}
+
+	template<class Next>
+	[[nodiscard]] constexpr auto withLimits(const Next& limits) const noexcept
+	{
+		return FieldDefinition<Getter, Setter, Next>{detail::Name{name_}, getter_, setter_, limits};
+	}
+
 	const char* name_;
 	Getter getter_;
 	[[no_unique_address]] Setter setter_;
+	[[no_unique_address]] Limits limits_;
 };
 
 template<auto Get>
