@@ -100,10 +100,12 @@ waiting for as a malformed reply.
 
 Every client the SDK has takes subscriptions the same way:
 
-- `subscribe(paths, periodMs, mode, callback)` writes `subscribe.bin` through
-  the client's own queue, renews it at half the lease from `process(now)`, and
-  calls `callback` with each push decoded as a ReadMany result, plus the
-  sequence gap and whether it was a heartbeat; `unsubscribe()` writes mode 0.
+- A `Subscriber` holds the subscription: `start()` with the Fields' ids, the
+  period, the mode and the lease; `submitDue(subscriber, client, now)` from the
+  owner's loop writes `subscribe.bin` through the client's own queue and renews
+  it at half the lease; `onPush(frame)` gives each push's Fields (ReadMany
+  records), the pushes missed and whether it was a heartbeat; `stop()` writes
+  mode 0.
 - A push is routed by its flag, never through the request queue: it cannot
   complete, delay or reorder a request.
 - The C++ async `DeviceClient` and `DynamicClient`, the web runtime and the Qt
@@ -124,9 +126,10 @@ Every client the SDK has takes subscriptions the same way:
 2. **TCP and the C++ clients.** Built so far: the host's
    [Subscriber](../lib/integration/encoded/Subscriber.hpp) (the writes to send,
    the pushes checked and decoded) and the device loop beside the TCP Server,
-   checked by [tests/push/Stream.cpp](../tests/push/README.md). Left: the
-   `subscribe` calls on the async `DeviceClient` and `DynamicClient`, and the
-   emulated device. The TCP server sends a push between replies,
+   checked by [tests/push/Stream.cpp](../tests/push/README.md); `submitDue()`
+   hands the subscription's writes to the async `DeviceClient`'s or the
+   `DynamicClient`'s own queue (`submitResource`), so they go out in order with
+   the requests. Left: the emulated device, in the client's repository. The TCP server sends a push between replies,
    never inside one; the emulated device subscribes its Model; the async
    `DeviceClient` and `DynamicClient` get `subscribe`.
 3. **The web runtime and Qt.** `subscribe` in `web/telemetry.js`;

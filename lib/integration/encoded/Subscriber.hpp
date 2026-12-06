@@ -10,8 +10,9 @@
  * first, a renewal at half the lease, or the stop - and sent(now) records
  * that it went; onPush(frame) checks a push against the subscription and
  * gives its Fields, the pushes missed since the last one and whether it was a
- * heartbeat. A host routes frames with isPush() before its request client:
- * a push must never reach a client waiting for a reply. No allocation.
+ * heartbeat. submitDue() hands the writes to a client's own queue. A host
+ * routes frames with isPush() before its request client: a push must never
+ * reach a client waiting for a reply. No allocation.
  */
 #ifndef TELEMETRY_INTEGRATION_ENCODED_SUBSCRIBER_HPP
 #define TELEMETRY_INTEGRATION_ENCODED_SUBSCRIBER_HPP
@@ -173,6 +174,34 @@ private:
 	std::uint32_t lastSequence_ = 0;
 	std::array<std::byte, packetBytes> packet_{};
 };
+
+// Hand the write due now to a client's own queue - the async DeviceClient,
+// the DynamicClient, or anything with their submitResource() - so it goes out
+// in order with the requests. sent() follows the client's acceptance; a
+// refused submission leaves the write due, and a reply that is not an Ok
+// WRITE calls refused(). The Subscriber outlives the submission. True when a
+// write was handed over.
+template<class Client>
+bool submitDue(Subscriber& subscriber, Client& client, std::uint32_t now,
+               std::uint32_t timeoutMs = 30000) noexcept
+{
+	const auto packet = subscriber.due(now);
+	if (packet.empty())
+		return false;
+	const auto bytes = packet.size() - resource::protocol::wire::writeRequestHeaderSize;
+	const auto submitted = client.submitResource(
+	    packet, static_cast<std::uint32_t>(resource::protocol::wire::writeReplySize),
+	    [&subscriber, bytes](const auto& result) noexcept {
+		    const auto reply = resource::protocol::client::parseWrite(result.payload, bytes);
+		    if (!result.succeeded() || !reply || reply.response.status != resource::Status::Ok)
+			    subscriber.refused();
+	    },
+	    timeoutMs);
+	if (!submitted)
+		return false;
+	subscriber.sent(now);
+	return true;
+}
 
 } // namespace telemetry::integration::encoded
 

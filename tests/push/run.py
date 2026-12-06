@@ -22,7 +22,7 @@ ROOT = HERE.parents[1]
 SOURCES = ['lib/telemetry/model/Adapter.cpp', 'lib/telemetry/abi/StructuredAbi.cpp',
            'lib/telemetry/encoded/ReadMany.cpp']
 CHECKS = 35
-STREAM_CHECKS = 16
+STREAM_CHECKS = 21
 STREAM_SOURCES = SOURCES + ['lib/integration/encoded/Dispatcher.cpp', 'lib/resource/protocol/Protocol.cpp']
 PUMP_FRAME_CEILING = 320
 
