@@ -12,7 +12,8 @@
     "./dynamic": {"types": "./web/DynamicClient.d.ts", "default": "./web/DynamicClient.js"},
     "./session": {"types": "./web/Session.d.ts", "default": "./web/Session.js"},
     "./transports/websocket": {"types": "./web/WebSocketConnection.d.ts", "default": "./web/WebSocketConnection.js"},
-    "./transports/websocket/carrier": {"types": "./web/WebSocketTransport.d.ts", "default": "./web/WebSocketTransport.js"}
+    "./transports/websocket/carrier": {"types": "./web/WebSocketTransport.d.ts", "default": "./web/WebSocketTransport.js"},
+    "./push": {"types": "./web/push.d.ts", "default": "./web/push.js"}
   },
   "files": [
     "VERSION", "LICENSE", "lib/client/web/Client.js", "lib/client/web/Client.d.ts",
@@ -20,6 +21,6 @@
     "web/DynamicClient.js", "web/DynamicClient.d.ts", "web/package.json",
     "web/Session.js", "web/Session.d.ts", "web/index.js", "web/index.d.ts",
     "web/WebSocketTransport.js", "web/WebSocketTransport.d.ts",
-    "web/WebSocketConnection.js", "web/WebSocketConnection.d.ts"
+    "web/WebSocketConnection.js", "web/WebSocketConnection.d.ts", "web/push.js", "web/push.d.ts"
   ]
 }

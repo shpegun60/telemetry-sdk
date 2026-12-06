@@ -1,0 +1,275 @@
+// Device-pushed values in the web runtime: subscribe.bin and push frames (doc/DevicePushedValues.md). MIT.
+//
+// The bytes of lib/wire/SubscribeWire.hpp and the host half of
+// lib/integration/encoded/Subscriber.hpp, for a browser or Node host: read
+// the capability, write a subscription (and renew it at half the lease),
+// route a frame with isPush() before the request client and decode its
+// Fields. A push must never reach a client waiting for a reply.
+import {TelemetryFormatError} from './telemetry.js';
+
+export const subscribePath = '/telemetry/subscribe.bin';
+export const SubscriptionMode = Object.freeze({Off : 0, Every : 1, Changed : 2});
+export const PushStatus =
+    Object.freeze({Ok : 'ok', NotOurs : 'notOurs', Malformed : 'malformed', Stale : 'stale'});
+
+const magic = 0x31425354;        // TSB1
+const encodedMagic = 0x31514554; // TEQ1
+const version = 1;
+const capabilityBytes = 24;
+const subscriptionHeaderBytes = 24;
+const headerBytes = 32;
+const maxItems = 32;
+const maxReplyPayload = 514;
+const pushFlags = 2;
+const pushOperation = 8;
+const resourceWrite = 4;
+
+const require = (condition, reason) => {
+	if (!condition)
+		throw new TelemetryFormatError(reason);
+};
+const bytesOf = input => {
+	if (input instanceof Uint8Array)
+		return input;
+	if (input instanceof ArrayBuffer)
+		return new Uint8Array(input);
+	if (ArrayBuffer.isView(input))
+		return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+	throw new TelemetryFormatError('Expected bytes');
+};
+const viewOf = bytes => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+const u32 = value => Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
+
+// What a device's subscribe.bin offers: {maxItems, minPeriodMs, minLeaseMs,
+// maxLeaseMs, pushBytes, modes} (modes: bit 0 Every, bit 1 Changed).
+export function decodeSubscribeCapability(input)
+{
+	const bytes = bytesOf(input);
+	require(bytes.length === capabilityBytes, 'Subscribe capability length');
+	const view = viewOf(bytes);
+	require(view.getUint32(0, true) === magic, 'Not a subscribe capability');
+	require(view.getUint16(4, true) === version, 'A subscribe version this program does not read');
+	const capability = Object.freeze({
+		maxItems : view.getUint16(6, true),
+		minPeriodMs : view.getUint32(8, true),
+		minLeaseMs : view.getUint32(12, true),
+		maxLeaseMs : view.getUint32(16, true),
+		pushBytes : view.getUint16(20, true),
+		modes : view.getUint8(22)
+	});
+	require(bytes[23] === 0 && capability.maxItems >= 1 && capability.maxItems <= maxItems &&
+	            capability.minPeriodMs >= 1 && capability.minLeaseMs >= 1 &&
+	            capability.minLeaseMs <= capability.maxLeaseMs &&
+	            capability.pushBytes >= headerBytes + 2 &&
+	            capability.pushBytes <= headerBytes + maxReplyPayload && capability.modes !== 0 &&
+	            (capability.modes & ~3) === 0,
+	        'Subscribe capability field');
+	return capability;
+}
+
+function wellFormed(subscription)
+{
+	const {mode, periodMs, heartbeatMs, leaseMs, ids} = subscription;
+	if (!Array.isArray(ids) || ids.length > maxItems || !ids.every(u32) ||
+	    new Set(ids).size !== ids.length)
+		return false;
+	if (mode === SubscriptionMode.Off || ids.length === 0)
+		return true;
+	if ((mode !== SubscriptionMode.Every && mode !== SubscriptionMode.Changed) || !u32(periodMs) ||
+	    periodMs === 0 || !u32(leaseMs) || leaseMs === 0 || !u32(heartbeatMs))
+		return false;
+	return mode === SubscriptionMode.Every ? heartbeatMs === 0 : heartbeatMs >= periodMs;
+}
+
+// A subscription's bytes, to write to subscribe.bin: {mode, periodMs,
+// heartbeatMs (Changed only, at least the period), leaseMs, ids}.
+export function encodeSubscription(subscription)
+{
+	const value = {heartbeatMs : 0, ...subscription};
+	require(wellFormed(value), 'Subscription field');
+	const off = value.mode === SubscriptionMode.Off || value.ids.length === 0;
+	const ids = off ? [] : value.ids;
+	const bytes = new Uint8Array(subscriptionHeaderBytes + 4 * ids.length);
+	const view = viewOf(bytes);
+	view.setUint32(0, magic, true);
+	view.setUint16(4, version, true);
+	bytes[6] = off ? SubscriptionMode.Off : value.mode;
+	if (!off) {
+		view.setUint32(8, value.periodMs, true);
+		view.setUint32(12, value.heartbeatMs, true);
+		view.setUint32(16, value.leaseMs, true);
+	}
+	view.setUint16(20, ids.length, true);
+	ids.forEach((id, i) => view.setUint32(subscriptionHeaderBytes + 4 * i, id, true));
+	return bytes;
+}
+
+// Whether a frame is a push (TEQ1 flags 2), to route it apart from replies.
+export function isPush(input)
+{
+	const bytes = bytesOf(input);
+	return bytes.length >= headerBytes && viewOf(bytes).getUint32(0, true) === encodedMagic &&
+	       bytes[5] === pushFlags;
+}
+
+// One push frame: {session, sequence, body}.
+export function decodePush(input)
+{
+	const bytes = bytesOf(input);
+	require(bytes.length >= headerBytes, 'Push frame cut short');
+	const view = viewOf(bytes);
+	require(view.getUint32(0, true) === encodedMagic && bytes[4] === 1, 'Not a TEQ1 frame');
+	const session = view.getUint32(8, true), sequence = view.getUint32(12, true);
+	const bodyBytes = view.getUint32(20, true);
+	require(bytes[5] === pushFlags && bytes[6] === pushOperation && bytes[7] === 0 &&
+	            view.getUint32(16, true) === 0 && view.getUint32(24, true) === 0 &&
+	            bytes[28] === 0 && bytes[29] === 0 && bytes[30] === 0 && bytes[31] === 0 &&
+	            session !== 0 && sequence !== 0 && bodyBytes >= 2 && bodyBytes <= maxReplyPayload,
+	        'Push frame field');
+	require(bytes.length - headerBytes === bodyBytes, 'Push frame length');
+	return Object.freeze({session, sequence, body : bytes.subarray(headerBytes)});
+}
+
+// A push body's Fields, ReadMany records whose ids are the subscription's in
+// its order: {items: [{id, status, payload}], heartbeat}.
+export function decodePushItems(input, ids, mode)
+{
+	const body = bytesOf(input);
+	require(body.length >= 2, 'Push body cut short');
+	const view = viewOf(body);
+	const count = view.getUint16(0, true);
+	require(count <= ids.length && (mode !== SubscriptionMode.Every || count === ids.length),
+	        'Push item count');
+	const items = [];
+	let cursor = 2, next = 0;
+	for (let i = 0; i < count; ++i) {
+		require(body.length - cursor >= 8, 'Push item cut short');
+		const id = view.getUint32(cursor, true), status = body[cursor + 4],
+		      length = view.getUint16(cursor + 6, true);
+		while (next < ids.length && ids[next] !== id)
+			++next;
+		require(next < ids.length && status <= 4 && body[cursor + 5] === 0 &&
+		            (status === 0 ? [ 1, 2, 4, 8 ].includes(length) : length === 0),
+		        'Push item field');
+		++next;
+		cursor += 8;
+		require(length <= body.length - cursor, 'Push item cut short');
+		items.push(Object.freeze({id, status, payload : body.subarray(cursor, cursor + length)}));
+		cursor += length;
+	}
+	require(cursor === body.length, 'Push body length');
+	return Object.freeze({items : Object.freeze(items), heartbeat : count === 0});
+}
+
+// The host's half of one subscription, as lib/integration/encoded/Subscriber.hpp:
+// start(), due(now) -> the subscribe.bin Resource WRITE to send now, sent(now),
+// refused(), stop(), onPush(frame). One u32 millisecond clock.
+export class PushSubscriber {
+	#wanted = null;
+	#session = 0;
+	#file = 0;
+	#running = false;
+	#writeDue = false;
+	#lastWrite = 0;
+	#lastSequence = 0;
+	#haveSequence = false;
+
+	start(subscription, session, fileIndex)
+	{
+		const value = {heartbeatMs : 0, ...subscription};
+		if (!u32(session) || session === 0 || !u32(fileIndex) ||
+		    value.mode === SubscriptionMode.Off || !Array.isArray(value.ids) ||
+		    value.ids.length === 0 || !wellFormed(value))
+			return false;
+		this.#wanted = Object.freeze({...value, ids : Object.freeze([...value.ids ])});
+		this.#session = session;
+		this.#file = fileIndex;
+		this.#running = true;
+		this.#writeDue = true;
+		this.#haveSequence = false;
+		return true;
+	}
+
+	stop()
+	{
+		if (!this.#running)
+			return;
+		this.#running = false;
+		this.#writeDue = true;
+	}
+
+	refused()
+	{
+		this.#running = false;
+		this.#writeDue = false;
+	}
+
+	get running()
+	{
+		return this.#running;
+	}
+
+	get subscription()
+	{
+		return this.#wanted;
+	}
+
+	// The Resource WRITE to send now, or null: the first, a renewal at half the
+	// lease, or the stop.
+	due(now)
+	{
+		if (!this.#writeDue && this.#running &&
+		    ((now - this.#lastWrite) >>> 0) >= Math.floor(this.#wanted.leaseMs / 2))
+			this.#writeDue = true;
+		if (!this.#writeDue)
+			return null;
+		const payload = encodeSubscription(this.#running ? this.#wanted
+		                                                 : {mode : SubscriptionMode.Off, ids : []});
+		const packet = new Uint8Array(16 + payload.length);
+		const view = viewOf(packet);
+		packet[0] = resourceWrite;
+		view.setUint32(1, this.#file, true);
+		view.setBigUint64(5, 0n, true);
+		packet[13] = 1;
+		view.setUint16(14, payload.length, true);
+		packet.set(payload, 16);
+		return packet;
+	}
+
+	sent(now)
+	{
+		this.#writeDue = false;
+		this.#lastWrite = now >>> 0;
+	}
+
+	// One push: {status, items, sequence, missed, heartbeat}; its Fields borrow the frame.
+	onPush(frame)
+	{
+		let push;
+		try {
+			push = decodePush(frame);
+		} catch {
+			return Object.freeze({status : PushStatus.Malformed});
+		}
+		if (!this.#running || push.session !== this.#session)
+			return Object.freeze({status : PushStatus.NotOurs});
+		if (this.#haveSequence && ((push.sequence - this.#lastSequence) | 0) <= 0)
+			return Object.freeze({status : PushStatus.Stale});
+		let decoded;
+		try {
+			decoded = decodePushItems(push.body, this.#wanted.ids, this.#wanted.mode);
+		} catch {
+			return Object.freeze({status : PushStatus.Malformed});
+		}
+		const missed = this.#haveSequence ? ((push.sequence - this.#lastSequence - 1) >>> 0) : 0;
+		this.#lastSequence = push.sequence;
+		this.#haveSequence = true;
+		return Object.freeze({
+			status : PushStatus.Ok,
+			items : decoded.items,
+			sequence : push.sequence,
+			missed,
+			heartbeat : decoded.heartbeat
+		});
+	}
+}

@@ -26,6 +26,14 @@ for a Field, a member or an element ([Value limits](../doc/user/ValueLimits.md))
 `parseDescriptor` refuses a malformed one, as the C++ reader does, and puts
 them on each Field and struct member too.
 
+[push.js](push.js) takes device-pushed values ([DevicePushedValues.md](../doc/DevicePushedValues.md)):
+`decodeSubscribeCapability`, `encodeSubscription`, `isPush`, `decodePush`,
+`decodePushItems` and a `PushSubscriber` - `start`, `due(now)` (the
+`subscribe.bin` write to send: the first, a renewal at half the lease, the
+stop), `sent`, `onPush(frame)` with the Fields, the pushes missed and the
+heartbeat. A frame `isPush()` accepts goes to the subscriber, never to the
+client waiting for a reply ([tests/push_web](../tests/push_web/README.md)).
+
 `decodeIdentity(bytes)` reads the device's `/telemetry/identity.bin`
 ([IdentityWire.hpp](../lib/wire/IdentityWire.hpp)) as the C++ reader does - the
 first four texts, a later version's extra texts skipped - and returns `{id, name,

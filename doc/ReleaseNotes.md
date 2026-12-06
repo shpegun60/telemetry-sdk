@@ -40,6 +40,15 @@ when the application calls `pump()`, skipping (never queueing) a push the
 transmitter cannot take ([tests/push](../tests/push/README.md)). The TCP server,
 the clients and the web runtime follow in the next slices; requests and
 replies are unchanged.
+## 2026-12-06: device-pushed values in the web runtime
+
+ROADMAP SUB-1, slice 3 begun. `web/push.js` (and `push.d.ts`, exported from
+`web/index.js`) holds the subscribe.bin capability and subscription, the push
+frame and its items, and a `PushSubscriber` with the C++ Subscriber's calls;
+[tests/push_web](../tests/push_web/README.md) holds it to a real device's
+capability, writes and pushes. The WebSocket connection's routing and the Qt
+`ConnectionSession` follow.
+
 ## 2026-12-06: using only what you need
 
 ROADMAP SUB-1, its second part. [Using only what you need](user/UsingOnlyWhatYouNeed.md)
