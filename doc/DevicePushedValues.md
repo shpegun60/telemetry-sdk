@@ -108,7 +108,10 @@ Every client the SDK has takes subscriptions the same way:
 2. **TCP and the C++ clients.** The TCP server sends a push between replies,
    never inside one; the emulated device subscribes its Model; the async
    `DeviceClient` and `DynamicClient` get `subscribe`.
-3. **The web runtime and Qt.** `subscribe` in `web/telemetry.js`;
+3. **The web runtime and Qt.** Built so far: [web/push.js](../web/push.js) -
+   the wire and a `PushSubscriber` as the C++ one, held to a device's bytes by
+   [tests/push_web](../tests/push_web/README.md). Left: routing pushes in the
+   `WebSocketConnection`;
    `ConnectionSession` chooses push over polling; the Watchlist's rate and
    "Stale" follow the pushes. UX and the client follow without API changes.
 
