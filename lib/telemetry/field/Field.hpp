@@ -12,6 +12,12 @@
  * preserves that distinction. readAs explicitly requests an owning value and
  * permits checked numeric conversion. Definitions borrow names and bindings,
  * and applications provide synchronization and validation of their state.
+ *
+ * A Field can also be bound straight to a variable or a struct member,
+ * field(name, variable): read through a const reference, written by
+ * assignment, read-only when the variable is const or passed as std::cref,
+ * with an optional check before the assignment and notification after it;
+ * guarded(variable, guard) copies and assigns under the application's guard.
  */
 
 #ifndef TELEMETRY_FIELD_FIELD_HPP
@@ -21,8 +27,10 @@
 #include "../detail/Binding.hpp"
 #include "../detail/FieldAccess.hpp"
 #include "../detail/Name.hpp"
+#include "../detail/VariableBinding.hpp"
 #include <telemetry/result/EndpointStatus.hpp>
 #include "../result/BorrowedValue.hpp"
+#include <cstddef>
 #include <cstdlib>
 #include <optional>
 
@@ -233,24 +241,118 @@ template<auto Get, auto Set, class... Explicit, class Owner>
 }
 
 template<class... Explicit, class Getter>
-    requires(sizeof...(Explicit) == 0 && detail::Bindable<Getter>)
+    requires(sizeof...(Explicit) == 0 && detail::Bindable<Getter> &&
+             !detail::VariableArgument<Getter>)
 [[nodiscard]] constexpr auto field(detail::Name name, Getter&& getter) noexcept
 {
 	return FieldDefinition{name, detail::binding(std::forward<Getter>(getter))};
 }
 
 template<class... Explicit, class Getter, class Setter>
-    requires(sizeof...(Explicit) == 0 && detail::Bindable<Getter> && detail::Bindable<Setter>)
+    requires(sizeof...(Explicit) == 0 && detail::Bindable<Getter> && detail::Bindable<Setter> &&
+             !detail::VariableArgument<Getter>)
 [[nodiscard]] constexpr auto field(detail::Name name, Getter&& getter, Setter&& setter) noexcept
 {
 	return FieldDefinition{name, detail::binding(std::forward<Getter>(getter)),
 	                       detail::binding(std::forward<Setter>(setter))};
 }
 
+namespace field_detail {
+// One variable Field: a borrowing (or, guarded, copying) getter, and a
+// setter only for a variable that can be written.
+template<class T, class Guard, class Check, class Applied>
+[[nodiscard]] constexpr auto variableField(detail::Name name,
+                                           detail::VariableStorage<T, Guard> storage, Check check,
+                                           Applied applied) noexcept
+{
+	using Getter = detail::VariableGetter<T, Guard>;
+	if constexpr (std::is_const_v<T>) {
+		static_assert(std::is_same_v<Check, detail::NoCheck> &&
+		                  std::is_same_v<Applied, detail::NoNotification>,
+		              "A check or a notification needs a variable that can be written; this one is "
+		              "const or passed as std::cref, so its Field is read-only");
+		return FieldDefinition{name, Getter{storage}};
+	} else {
+		static_assert(detail::checkHook<Check, T>());
+		static_assert(detail::appliedHook<Applied, T>());
+		return FieldDefinition{
+		    name, Getter{storage},
+		    detail::VariableSetter<T, Guard, Check, Applied>{storage, check, applied}};
+	}
+}
+} // namespace field_detail
+
+// A Field bound straight to a variable or a struct member that outlives it.
+// It reads the variable through a const reference - no getter, no copy - and
+// a write assigns to it. Constness decides: a const variable, or one passed
+// as std::cref, gives a read-only Field; a non-const one a writable Field.
+// guarded(variable, guard) copies and assigns under the application's guard.
+template<class... Explicit, class Variable>
+    requires(sizeof...(Explicit) == 0 && detail::VariableArgument<Variable>)
+[[nodiscard]] constexpr auto field(detail::Name name, Variable&& variable) noexcept
+{
+	return field_detail::variableField(name,
+	                                   detail::variableStorage(std::forward<Variable>(variable)),
+	                                   detail::NoCheck{}, detail::NoNotification{});
+}
+
+// The same with a check, WriteResult(const T&) noexcept, that sees a written
+// value before the assignment: anything but Applied is the write's result and
+// leaves the variable as it was.
+template<class... Explicit, class Variable, class Check>
+    requires(sizeof...(Explicit) == 0 && detail::VariableArgument<Variable> &&
+             detail::Bindable<Check>)
+[[nodiscard]] constexpr auto field(detail::Name name, Variable&& variable, Check&& check) noexcept
+{
+	return field_detail::variableField(
+	    name, detail::variableStorage(std::forward<Variable>(variable)),
+	    detail::binding(std::forward<Check>(check)), detail::NoNotification{});
+}
+
+// The same with a check and a notification, void(const T&) noexcept, called
+// after the assignment with the value now held - to recompute what depends on
+// it. nullptr as the check notifies without checking.
+template<class... Explicit, class Variable, class Check, class Applied>
+    requires(sizeof...(Explicit) == 0 && detail::VariableArgument<Variable> &&
+             detail::Bindable<Check> && detail::Bindable<Applied>)
+[[nodiscard]] constexpr auto field(detail::Name name, Variable&& variable, Check&& check,
+                                   Applied&& applied) noexcept
+{
+	return field_detail::variableField(name,
+	                                   detail::variableStorage(std::forward<Variable>(variable)),
+	                                   detail::binding(std::forward<Check>(check)),
+	                                   detail::binding(std::forward<Applied>(applied)));
+}
+
+template<class... Explicit, class Variable, class Applied>
+    requires(sizeof...(Explicit) == 0 && detail::VariableArgument<Variable> &&
+             detail::Bindable<Applied>)
+[[nodiscard]] constexpr auto field(detail::Name name, Variable&& variable, std::nullptr_t,
+                                   Applied&& applied) noexcept
+{
+	return field_detail::variableField(
+	    name, detail::variableStorage(std::forward<Variable>(variable)), detail::NoCheck{},
+	    detail::binding(std::forward<Applied>(applied)));
+}
+
+// Refuse what field() cannot bind as a variable, saying why.
+template<class... Explicit, class Variable>
+    requires(sizeof...(Explicit) == 0 && detail::RefusedVariable<Variable>)
+constexpr void field(detail::Name, Variable&&) noexcept
+{
+	static_assert(
+	    !std::is_volatile_v<std::remove_reference_t<Variable>>,
+	    "A Field cannot bind a volatile variable: read it in a getter that copies it, under the "
+	    "guard it needs");
+	static_assert(std::is_lvalue_reference_v<Variable>,
+	              "A Field binds a variable that outlives it, not a temporary value");
+}
+
 // Explain legacy declaration mistakes at the factory boundary. These
 // overloads store nothing and can never form a usable definition.
 template<class Getter, class Setter>
-    requires(!detail::callable<Getter> || !detail::callable<Setter>)
+    requires((!detail::callable<Getter> || !detail::callable<Setter>) &&
+             !(detail::VariableArgument<Getter> && detail::callable<Setter>))
 constexpr void field(const char*, Getter&&, Setter&&) noexcept
 {
 	static_assert(

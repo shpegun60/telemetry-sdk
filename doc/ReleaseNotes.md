@@ -5,6 +5,25 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-06: Fields bound to variables
+
+ROADMAP FR-1. `ts::field(name, variable)` binds a Field straight to a variable
+or a struct member, with no getter and no setter: read through a const
+reference, written by assignment. Constness decides - a `const` variable or
+`std::cref(variable)` gives a read-only Field. `field(name, variable, check)`
+runs `WriteResult(const T&) noexcept` before the assignment (anything but
+`Applied` leaves the variable as it was); `field(name, variable, check,
+applied)` and `field(name, variable, nullptr, applied)` also call
+`void(const T&) noexcept` after it. `ts::guarded(variable, guard)` takes every
+read as a copy under the application's guard (`lock()`/`unlock()`, noexcept)
+and every write as an assignment under it; a plain variable Field stays live,
+read in place. A temporary, a `volatile` variable and a hook on a read-only
+variable are build errors with their own messages. Nothing changes on the
+wire: a Model of variable Fields writes the same descriptor bytes as the same
+Model of getters and setters. A member read by path compiles on a Cortex-M7 to
+the member's own load ([Fields bound to variables](user/FieldsBoundToVariables.md),
+[tests/field_variables](../tests/field_variables/README.md)).
+
 ## 2026-12-06: the identity file in the web client
 
 ROADMAP I-1, its follow-up. `decodeIdentity(bytes)` in `web/telemetry.js` (and

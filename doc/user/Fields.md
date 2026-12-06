@@ -169,6 +169,13 @@ generic Field цього не вирішує.
 | Getter і setter різних binding kinds | `field("Value", getter, setter)` | Кожна сторона обирає свою форму binding |
 | Callable slot | `field("Value", getterSlot)` | Borrowed slot address |
 | Getter/setter slots | `field("Value", getterSlot, setterSlot)` | Два independently selected targets |
+| Змінна або член структури | `field("Config", config)`, `field("Serial", std::cref(serial))` | Borrowed address змінної: read через const reference, write присвоєнням; const або `std::cref` — read-only |
+| Змінна з check і notification | `field("Config", config, &check, &applied)`, `field("Config", config, nullptr, &applied)` | Адреса змінної й binding кожного hook |
+| Змінна під guard застосунку | `field("Samples", guarded(samples, irq))` | Адреси змінної й guard; read — копія під `lock()`/`unlock()` |
+
+Field без getter і setter — прив'язаний прямо до змінної, live або snapshot
+під guard, з check перед присвоєнням і notification після — описано в
+[Fields bound to variables](FieldsBoundToVariables.md).
 
 Owner — actual object lvalue відповідного класу або derived object з
 доступним base adjustment. Pointer та smart-pointer передайте як `*pointer`
