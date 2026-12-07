@@ -5,6 +5,21 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-07: watch() on a ConnectionSession
+
+ROADMAP SUB-1, slice 3. `qt::ConnectionSession` reads `subscribe.bin` as the
+connection becomes ready (`pushSupported()`, `pushCapability()`) and
+`watch(ids, options, callback)` subscribes, renews at half the lease, replaces
+(stop first, start once it is answered, so no old push reaches the new
+callback) and ends (`stopWatching()`, the connection); `watchState()`,
+`watchProblem()` and `watchChanged()` say where it stands. `subscribe.bin` joins
+the protocol files a host may not write. Two findings of the API review (API-2)
+go with it: `tcp::Server::session()` gives the profile's session as soon as
+`session.bin` binds it, so a subscription may be written before the first read,
+and `EncodedBackend::onReply` passes a push by instead of ending the request in
+flight as malformed ([tests/device_files](../tests/device_files/README.md),
+[tests/async_client](../tests/async_client/README.md)).
+
 ## 2026-12-07: a subscription of the device's own size
 
 ROADMAP SUB-1. How many Fields one subscription names is now the device's:

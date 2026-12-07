@@ -114,7 +114,7 @@ public:
 
 	[[nodiscard]] resource::FileEntry file() noexcept
 	{
-		return resource::file("/telemetry/subscribe.bin", file_);
+		return resource::file(protocol::encoded::subscribe::path, file_);
 	}
 
 	// Whether the limits and the buffer make a usable capability.

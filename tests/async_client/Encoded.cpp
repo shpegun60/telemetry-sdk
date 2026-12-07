@@ -1,5 +1,6 @@
 /* Complete-frame wire, actual Model bridge and bounded backend lifecycle. MIT. */
 #include "EncodedFixture.hpp"
+#include <wire/SubscribeWire.hpp>
 #include <cstdio>
 #include <cstring>
 #include <type_traits>
@@ -390,6 +391,12 @@ static void backendRoundtrip() noexcept
 	put32(wrong, 16, 9);
 	CHECK(!h.backend.onReply(Input{wrong}.first(response.written), 17, packet.requestId));
 	CHECK(!h.backend.onReply(Input{h.reply}.first(response.written), 18, packet.requestId));
+	// A device's push whose sequence happens to be this request's id is not its
+	// reply and does not end it (doc/DevicePushedValues.md).
+	std::array<std::byte, 64> push{};
+	const auto pushed =
+	    telemetry::protocol::encoded::subscribe::writePushHeader(push, 17, packet.requestId, 2);
+	CHECK(pushed && !h.backend.onReply(Input{push}.first(pushed.written), 17, packet.requestId));
 	CHECK(!h.backend.completed());
 	CHECK(h.backend.onReply(Input{h.reply}.first(response.written), 17, packet.requestId));
 	CHECK(h.backend.completed() && !h.backend.recoveryRequired());

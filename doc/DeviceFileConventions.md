@@ -28,7 +28,7 @@ The byte layouts are defined elsewhere; each row links to its definition.
 | `/telemetry/subscribe.bin` | Device-pushed values: the capability on read, the host's subscription on write, both `TSB1`, [DevicePushedValues.md](DevicePushedValues.md) | The application places a `SubscriptionEndpoint` | reads, then writes to subscribe, renew and end | No |
 | `/telemetry/rpc.bin` | An RPC mailbox: `TRPC` requests, `TRPS` replies, [RpcMailboxV1.md](RpcMailboxV1.md) | The application places an `RpcMailbox`; this path is the convention, and an application may serve it under another path outside `/telemetry/` | an RPC client writes and reads it | No |
 
-The first six are the protocol's own files; the mailbox is a channel a host
+The first seven are the protocol's own files; the mailbox is a channel a host
 writes to. Every path is exact: a host does not look for a file under another
 name or in another folder.
 
@@ -105,12 +105,13 @@ mode: a descriptor that is missing, unreadable or rejected, or a required
 
 ## What a host may change
 
-- **The six protocol files.** `ConnectionSession::submitResource` refuses a
+- **The seven protocol files.** `ConnectionSession::submitResource` refuses a
   WRITE or a SAVE to `descriptor.bin`, `values.bin`, `identity.bin`,
-  `session.bin`, `read-many.bin` and `batch.bin` with `ReadOnly`, before the
-  request leaves. `ConnectionSession::protocolFile(path)` says whether a path is
+  `session.bin`, `read-many.bin`, `batch.bin` and `subscribe.bin` with
+  `ReadOnly`, before the request leaves. `ConnectionSession::protocolFile(path)` says whether a path is
   one of them, so a program can avoid offering such a write.
   - The identity changes only through `ConnectionSession::rename()`.
+  - A subscription is written only through `ConnectionSession::watch()`.
   - The session file is written only by the session's own connection steps.
 - **Every other file** a host may write when its Stat says Writable, and keep
   across a restart (SAVE) when it says Savable. That includes the device's own

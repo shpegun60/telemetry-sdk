@@ -7,6 +7,7 @@
 #define TELEMETRY_INTEGRATION_QT_CONNECTION_SESSION_HPP
 #pragma once
 
+#include <integration/encoded/Subscriber.hpp>
 #include <integration/qt/ConnectionStorage.hpp>
 #include <integration/read_many/Workbench.hpp>
 #include <integration/batch/Workbench.hpp>
@@ -27,6 +28,9 @@ class ConnectionSession final : public QObject {
 	Q_PROPERTY(QString lastError READ lastError NOTIFY stateChanged)
 	Q_PROPERTY(bool readManySupported READ readManySupported NOTIFY admissionChanged)
 	Q_PROPERTY(bool batchSupported READ batchSupported NOTIFY admissionChanged)
+	Q_PROPERTY(bool pushSupported READ pushSupported NOTIFY admissionChanged)
+	Q_PROPERTY(WatchState watchState READ watchState NOTIFY watchChanged)
+	Q_PROPERTY(QString watchProblem READ watchProblem NOTIFY watchChanged)
 	Q_PROPERTY(bool busy READ busy NOTIFY progressed)
 	Q_PROPERTY(bool filesOnly READ filesOnly NOTIFY stateChanged)
 	Q_PROPERTY(Limitation limitation READ limitation NOTIFY stateChanged)
@@ -95,6 +99,44 @@ public:
 	};
 	Q_ENUM(RenameResult)
 
+	// Where the session's watch stands (watch()).
+	enum class WatchState {
+		// No watch: none was asked for, it was stopped, or the connection ended.
+		Off,
+		// Its subscribe.bin write is on its way; no push has come yet.
+		Starting,
+		// The device took it and pushes.
+		Running,
+		// The device refused it, or its write could not be sent: watchProblem()
+		// says which. Nothing is pushed; the host may watch() again.
+		Refused
+	};
+	Q_ENUM(WatchState)
+
+	// The most Fields one watch holds on this side; the device's own limit,
+	// pushCapability()->maxItems, may be lower.
+	static constexpr std::size_t maxWatchedItems = 1024;
+
+	// How the device pushes the watched Fields.
+	struct WatchOptions {
+		// Every: all of them each period. Changed: only those whose value
+		// changed, checked each period, and an empty push (a heartbeat) when
+		// none did for heartbeatMs.
+		protocol::encoded::subscribe::Mode mode = protocol::encoded::subscribe::Mode::Every;
+		std::uint32_t periodMs = 100;
+		// Changed only: at least the period; 0 picks ten periods, at least 1 s.
+		std::uint32_t heartbeatMs = 0;
+		// The device ends a subscription not renewed within it; the session
+		// renews at half. At least 3 s, as the session renews on its heartbeat.
+		std::uint32_t leaseMs = 10000;
+	};
+
+	// One push of the watch, on the owner thread: its Fields as ReadMany items
+	// (borrowing the frame for the call), the pushes missed since the last one,
+	// whether it was a heartbeat, and when its last byte arrived
+	// (steadyNowNs()). It must not throw; it may call watch() or stopWatching().
+	using WatchCallback = std::function<void(const encoded::PushEvent&, qint64 arrivalNs)>;
+
 	using StorageFactory = std::function<std::shared_ptr<ConnectionStorage>(QByteArray)>;
 	explicit ConnectionSession(QObject* parent = nullptr);
 	// Advanced seam for an existing host's outcome slots. The factory supplies
@@ -113,6 +155,29 @@ public:
 	std::optional<read_many::wire::Capability> readManyCapability() const noexcept;
 	bool batchSupported() const noexcept;
 	std::optional<batch::wire::Capability> batchCapability() const noexcept;
+	// Device-pushed values (doc/DevicePushedValues.md): whether the device lists
+	// /telemetry/subscribe.bin with a capability this side reads. It is read as
+	// the connection becomes ready, so it turns true a little after ready(),
+	// with admissionChanged().
+	bool pushSupported() const noexcept;
+	std::optional<protocol::encoded::subscribe::Capability> pushCapability() const noexcept;
+	// Asks the device to push these Fields instead of being polled for them:
+	// the session writes subscribe.bin, renews it at half the lease, and ends it
+	// with stopWatching(), another watch() (which replaces it) or the
+	// connection. One watch at a time; callback runs for each of its pushes.
+	// False, with nothing sent, when push is not supported, callback is empty,
+	// or the watch is not one the device's capability takes: no id, more than
+	// its maxItems or maxWatchedItems, an id twice, a mode it does not offer,
+	// a period, heartbeat or lease outside it. The device may still refuse a
+	// Field it cannot push (one that is not a scalar): watchState() says so.
+	bool watch(std::span<const std::uint32_t> ids, const WatchOptions& options,
+	           WatchCallback callback);
+	// Ends the watch: the device is told to stop, and no callback runs after this.
+	void stopWatching();
+	WatchState watchState() const noexcept;
+	// Why the watch was Refused, in English, as a clause that fits after a
+	// colon; empty otherwise.
+	QString watchProblem() const;
 	// Whether the device's files can be read on this connection: it is ready,
 	// or connected files only, and its transport frames Resource replies.
 	bool filesSupported() const noexcept;
@@ -160,9 +225,9 @@ public:
 	Q_INVOKABLE QString nameProblem(const QString& name) const;
 
 	// Whether path names one of the SDK's own files (descriptor.bin, values.bin,
-	// identity.bin, session.bin, read-many.bin, batch.bin under /telemetry/):
-	// submitResource refuses a WRITE or SAVE to it, whatever its Stat says. A
-	// program uses it not to offer such a write.
+	// identity.bin, session.bin, read-many.bin, batch.bin, subscribe.bin under
+	// /telemetry/): submitResource refuses a WRITE or SAVE to it, whatever its
+	// Stat says. A program uses it not to offer such a write.
 	Q_INVOKABLE bool protocolFile(const QString& path) const noexcept;
 
 	// Cancels a request of this session's queue that has not been sent yet; its
@@ -174,9 +239,10 @@ public:
 	// queue. This makes the session a files client: files::list, stat, read,
 	// write, save, FileReader and FileWriter take it directly. Here a WRITE or
 	// SAVE to one of the SDK's own files (descriptor.bin, values.bin,
-	// identity.bin, session.bin, read-many.bin, batch.bin under /telemetry/)
-	// is refused with ReadOnly - those are the protocol's; the identity changes
-	// only through rename(). An RPC mailbox such as /telemetry/rpc.bin is
+	// identity.bin, session.bin, read-many.bin, batch.bin, subscribe.bin under
+	// /telemetry/) is refused with ReadOnly - those are the protocol's; the
+	// identity changes only through rename(), a subscription only through
+	// watch(). An RPC mailbox such as /telemetry/rpc.bin is
 	// written through here by its client. doc/DeviceFileConventions.md lists
 	// every file. The reply view ends at callback return.
 	template<class F>
@@ -384,6 +450,8 @@ Q_SIGNALS:
 	// problem is empty for Renamed and RenamedUntilRestart; otherwise one
 	// plain clause, in English, that fits after a colon.
 	void renameFinished(RenameResult result, const QString& problem);
+	// watchState() or watchProblem() changed.
+	void watchChanged();
 
 private:
 	// Whether request is a WRITE or SAVE to one of the SDK's own files from outside the session.

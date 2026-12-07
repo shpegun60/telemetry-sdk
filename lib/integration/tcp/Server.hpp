@@ -170,8 +170,13 @@ public:
 		return closed_;
 	}
 
+	// The connection's session: the one its first Encoded request carried,
+	// or - with a profile - the one session.bin bound before that request,
+	// so a subscribe.bin write may come first (doc/DevicePushedValues.md).
 	[[nodiscard]] std::uint32_t session() const noexcept
 	{
+		if (session_ == 0 && profile_ && profileOps_->bound(profile_))
+			return profileOps_->session(profile_);
 		return session_;
 	}
 

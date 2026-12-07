@@ -75,6 +75,44 @@ condition of either.
   the same queue without this check. [Device file conventions](DeviceFileConventions.md)
   lists every file.
 
+### Device-pushed values: `watch()`
+
+When the device lists `/telemetry/subscribe.bin`
+([DevicePushedValues.md](DevicePushedValues.md)), the session reads its
+capability as the connection becomes ready; `pushSupported()` turns true a
+moment after `ready()`, with `admissionChanged()`, and `pushCapability()` holds
+it. A device without the file, or with one this side cannot read, is polled as
+before.
+
+```cpp
+const std::array<std::uint32_t, 2> ids{voltageId, currentId};
+session.watch(ids, {.mode = sw::Mode::Every, .periodMs = 100},
+              [](const encoded::PushEvent& push, qint64 arrivalNs) {
+                  for (const auto item : push.items) { /* id, status, payload */ }
+              });
+```
+
+- The session writes `subscribe.bin`, renews it at half the lease (10 s by
+  default, at least 3 s) and ends it with `stopWatching()`, another `watch()` or
+  the connection. One watch at a time; the device holds one subscription per
+  session.
+- Each push reaches the callback on the owner thread: its Fields as ReadMany
+  items (borrowing the frame for the call), the pushes missed since the last,
+  whether it was a heartbeat, and when its last byte arrived. Pushes never pass
+  through the request queue, so they cannot complete, delay or reorder a request.
+- `watch()` returns false, with nothing sent, for a watch the capability does
+  not take: no id, more than its `maxItems` (or `maxWatchedItems`, 1024), an id
+  twice, a mode it does not offer, a period, heartbeat or lease outside it.
+- `watchState()` is `Starting` until the device takes it, then `Running`;
+  `Refused` with `watchProblem()` when the device refuses it (a Field that is not
+  a scalar) or the write cannot be sent; `Off` after `stopWatching()` or the
+  connection's end. `watchChanged()` announces each change.
+- A `watch()` that replaces another first stops it and starts once the stop is
+  answered: every push of the old subscription is before that answer on the
+  stream, so none reaches the new callback.
+- `subscribe.bin` is one of the protocol's files: `submitResource` refuses a
+  host's own WRITE to it.
+
 ### Files only
 
 A device whose file list is read correctly but which offers no usable descriptor

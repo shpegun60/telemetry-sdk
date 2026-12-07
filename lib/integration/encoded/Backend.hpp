@@ -17,6 +17,7 @@
 #include <client/Backend.hpp>
 #include <wire/BatchWire.hpp>
 #include <wire/EncodedWire.hpp>
+#include <wire/SubscribeWire.hpp>
 #include <cstring>
 #include <cstdlib>
 
@@ -244,6 +245,10 @@ public:
 	[[nodiscard]] bool onReply(::telemetry::client::Input bytes, std::uint32_t generation,
 	                           std::uint32_t requestId) noexcept override
 	{
+		// A device's push answers no request (doc/DevicePushedValues.md): it is
+		// not this request's reply, whatever its sequence, and never ends it.
+		if (protocol::encoded::subscribe::isPush(bytes))
+			return false;
 		if (!matches(generation, requestId) || (state_ != State::Prepared && state_ != State::Sent))
 			return false;
 		process(clock_.now());
