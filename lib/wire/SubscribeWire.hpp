@@ -25,12 +25,15 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 namespace telemetry::protocol::encoded::subscribe {
 
 using Input = std::span<const std::byte>;
 using Output = std::span<std::byte>;
 
+// Where a device that can push lists it (doc/DeviceFileConventions.md).
+inline constexpr std::string_view path = "/telemetry/subscribe.bin";
 inline constexpr std::uint32_t magic = 0x31425354u; // LE bytes: TSB1.
 inline constexpr std::uint16_t version = 1;
 inline constexpr std::size_t capabilityBytes = 24;

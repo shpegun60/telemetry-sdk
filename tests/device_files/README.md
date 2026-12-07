@@ -83,7 +83,7 @@ the relocated installed package. No board; only ephemeral localhost sockets.
     `RenamedNotKept`; a device that shortens the name `Renamed` with what it
     serves; one that answers Ok but keeps the old name `NotRenamed`; a host's
     own WRITE or SAVE to the identity, and a WRITE to the session file, refused
-    with ReadOnly (the SDK's six files are the protocol's), while a WRITE to a
+    with ReadOnly (the SDK's seven files are the protocol's), while a WRITE to a
     mailbox at `/telemetry/rpc.bin` reaches the device; a disconnect before the request
     leaves `NotRenamed`, and one in the middle of a save `Unconfirmed`, each
     ending at once, once; a device without `save()` `RenamedUntilRestart`; a
@@ -99,6 +99,22 @@ the relocated installed package. No board; only ephemeral localhost sockets.
   read byte for byte. A device that answers with bytes that are not the protocol is
   a plain failure with no files. A files-only device's identity is read within
   80 ms of connecting, as a telemetry session's is, then renamed.
+- **Watch** (`Watch.cpp`). Device-pushed values through a `ConnectionSession`
+  against the native server with its encoded profile, `subscribe.bin` beside the
+  profile's files and a `SubscriptionEndpoint` pumped between replies: the
+  capability read as the connection becomes ready (`pushSupported()`,
+  `pushCapability()`); watches the capability does not take refused with nothing
+  sent (no id, no callback, a period, lease or heartbeat outside it, 33 ids, an
+  id twice); a watch written before any read - the profile's session already
+  the device's - `Starting` then `Running`, its pushes stamped with their
+  arrival and following the device's value; Field reads beside the pushes, each
+  with its own reply; the renewal keeping it past its first lease; a host's own
+  WRITE to `subscribe.bin` refused with ReadOnly; Changed replacing Every -
+  everything first, then only what changed, then a heartbeat, with no push of
+  the old watch in the new callback; the stop ending it on the device with no
+  callback after; a struct Field refused by the device, said in
+  `watchProblem()`; a watch again after the refusal; the connection's end
+  `Off`; a device without `subscribe.bin` not `pushSupported()`.
 
 ```sh
 python3 -B tests/device_files/run.py --build-dir /external/device-files \

@@ -18,10 +18,14 @@ target_link_libraries(session PRIVATE Telemetry::qt_connection Telemetry::tcp_se
 add_executable(files_only FilesOnly.cpp)
 target_link_libraries(files_only PRIVATE Telemetry::qt_connection Telemetry::tcp_server
     Telemetry::resource_adapter)
-foreach(target session files_only)
+# Device-pushed values through the session: subscribe.bin and watch().
+add_executable(watch Watch.cpp)
+target_link_libraries(watch PRIVATE Telemetry::qt_connection Telemetry::tcp_server
+    Telemetry::tcp_encoded_profile Telemetry::resource_adapter)
+foreach(target session files_only watch)
     target_compile_definitions(${target} PRIVATE QT_NO_KEYWORDS)
 endforeach()
-foreach(target reader writer values session files_only)
+foreach(target reader writer values session files_only watch)
     target_compile_options(${target} PRIVATE -Wall -Wextra -Werror)
 endforeach()
 # GCC 13 at -O3 reports the always-emplaced std::optional inside the ReadMany
@@ -32,4 +36,5 @@ endforeach()
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     target_compile_options(session PRIVATE -Wno-error=maybe-uninitialized)
     target_compile_options(files_only PRIVATE -Wno-error=maybe-uninitialized)
+    target_compile_options(watch PRIVATE -Wno-error=maybe-uninitialized)
 endif()

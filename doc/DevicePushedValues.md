@@ -73,7 +73,8 @@ The TCP Server stays a request/reply adapter. The application's loop sends a
 push when no reply waits for the transport:
 
 ```cpp
-endpoint.bind(server.session());               // the connection's session
+endpoint.bind(server.session());               // the connection's session, known
+                                               // once session.bin binds it
 if (server.reply().empty())                     // never inside or before a reply
     if (auto push = endpoint.pump(now, socketWritable); !push.empty())
         send(push);
@@ -109,8 +110,16 @@ a device's own limit is best a few hundred Fields.
 
 A host routes each frame before its request client: `Subscriber::isPush(frame)`
 sends it to the `Subscriber`, everything else to the client waiting for a
-reply. A push must never reach that client - it would end the request it is
-waiting for as a malformed reply.
+reply. The C++ `EncodedBackend` also passes a push by - `onReply` reports it as
+not its reply, whatever its sequence - so a push that does reach a client
+leaves the request it waits for alone.
+
+`qt::ConnectionSession` does all of it for a Qt host: it reads `subscribe.bin`
+as the connection becomes ready, and `watch(ids, options, callback)` subscribes,
+renews, replaces and stops, with each push in the callback
+([QtConnectionSession.md](QtConnectionSession.md)). A watch that replaces
+another stops it first and starts once the stop is answered: every push of the
+old subscription is before that answer on the stream.
 
 Every client the SDK has takes subscriptions the same way (the C++
 `Subscriber` is in component `files_client`, since it writes a device file
@@ -157,8 +166,13 @@ through the client's queue):
    never as a reply, a push may follow a Resource reply in the same read, and a
    Resource request sent while a push is still arriving switches the framing at
    the push's end ([tests/link_transport](../tests/link_transport/README.md)).
-   Left: routing pushes in the `WebSocketConnection`; the serial transport,
-   which has no Resource writes after admission and so cannot subscribe yet;
+   `ConnectionSession` reads the capability and `watch()` subscribes over it,
+   tested against the native server with its profile
+   ([tests/device_files](../tests/device_files/README.md)); `Server::session()`
+   gives the profile's session as soon as `session.bin` binds it, so a
+   subscription may come before the first read. Left: routing pushes in the
+   `WebSocketConnection`; the serial transport, which has no Resource writes
+   after admission and so cannot subscribe yet;
    `ConnectionSession` chooses push over polling; the Watchlist's rate and
    "Stale" follow the pushes. UX and the client follow without API changes.
 

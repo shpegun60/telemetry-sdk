@@ -6,12 +6,15 @@
 #include <integration/qt/ConnectionSession.hpp>
 #include <integration/qt/TcpTransport.hpp>
 #include <wire/IdentityWire.hpp>
+#include <wire/SubscribeWire.hpp>
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QPointer>
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
 #include <QtNetwork/QHostAddress>
 #include <algorithm>
 #include <limits>
+#include <vector>
 
 namespace telemetry::integration::qt {
 struct ConnectionSession::Impl {
@@ -112,6 +115,49 @@ struct ConnectionSession::Impl {
 		}
 	} identityRename;
 
+	// Device-pushed values: subscribe.bin's capability, read once as the
+	// connection becomes ready, and the one watch on it. Completions only
+	// record; advancePush() submits and publishes, from the owner loop.
+	struct Push {
+		quint64 epoch = 0; // the connection it belongs to
+		::resource::FileIndex index = 0;
+		bool due = false, inFlight = false;
+		std::optional<::telemetry::protocol::encoded::subscribe::Capability> capability;
+		std::unique_ptr<encoded::BasicSubscriber<ConnectionSession::maxWatchedItems>> subscriber;
+		ConnectionSession::WatchCallback callback;
+		ConnectionSession::WatchState state = ConnectionSession::WatchState::Off;
+		QString problem;
+		// Which watch a write belongs to: a reply to a replaced or stopped
+		// one changes nothing.
+		quint64 watch = 0;
+		std::uint32_t leaseMs = 0, lastWriteMs = 0;
+		// stopping: a mode-0 write is due or on its way.
+		bool writeInFlight = false, stopping = false, admissionChanged = false,
+		     stateChanged = false;
+
+		// A watch that replaces another waits for the other's stop to be
+		// answered: every push of the old one comes before that answer on the
+		// stream, so none reaches the new callback as its own.
+		struct Next {
+			::telemetry::protocol::encoded::subscribe::Subscription settings;
+			std::vector<std::uint32_t> ids;
+			ConnectionSession::WatchCallback callback;
+		};
+
+		std::optional<Next> next;
+	} push;
+
+	QElapsedTimer clock = [] {
+		QElapsedTimer started;
+		started.start();
+		return started;
+	}();
+
+	std::uint32_t nowMs() const noexcept
+	{
+		return static_cast<std::uint32_t>(clock.elapsed());
+	}
+
 	// The timer is a backstop, not the engine: every request, cancel, handover
 	// and reply already queues a pass. It runs every backstopMs while anything
 	// is pending, since deadlines are checked only in a pass. An idle session
@@ -143,7 +189,15 @@ struct ConnectionSession::Impl {
 		                  filesOnly->remoteAccepted))
 			return true;
 		return identityRead.due || identityRead.inFlight || identityRename.running() ||
-		       identityRename.step == IdentityRename::Step::Ended;
+		       identityRename.step == IdentityRename::Step::Ended || push.due || push.inFlight ||
+		       push.writeInFlight || renewalNear();
+	}
+
+	// The watch's renewal falls before the next heartbeat would look.
+	bool renewalNear() const noexcept
+	{
+		return push.subscriber && push.subscriber->running() && !push.writeInFlight &&
+		       nowMs() - push.lastWriteMs + heartbeatMs >= push.leaseMs / 2;
 	}
 
 	// The backstop while there is work, the heartbeat while there is none, and
@@ -221,12 +275,17 @@ struct ConnectionSession::Impl {
 		// carries the old epoch and is ignored.
 		const bool hadIdentity = identityState != ConnectionSession::IdentityState::Absent;
 		forgetIdentity();
+		// The device ends a subscription with its session: nothing to send.
+		const bool hadWatch = push.state != ConnectionSession::WatchState::Off;
+		forgetPush();
 		retiring = false;
 		if (owner)
 			Q_EMIT owner->admissionChanged();
 		notify();
 		if (hadIdentity && owner)
 			Q_EMIT owner->identityChanged();
+		if (hadWatch && owner)
+			Q_EMIT owner->watchChanged();
 		// A rename the disconnect cut short ends now, not on a later connection.
 		if (identityRename.step == IdentityRename::Step::Ended)
 			endRename();
@@ -297,6 +356,200 @@ struct ConnectionSession::Impl {
 		identityRead.due = true;
 		identityState = ConnectionSession::IdentityState::Reading;
 		identityRead.changed = true;
+	}
+
+	// Called as a connection becomes ready: a listed subscribe.bin is read on
+	// the next pass. Files-only connections have no Encoded stream to push on.
+	void beginPush()
+	{
+		forgetPush();
+		push.epoch = generation;
+		const auto at = discoveredPaths.indexOf(QString::fromLatin1(
+		    ::telemetry::protocol::encoded::subscribe::path.data(),
+		    static_cast<qsizetype>(::telemetry::protocol::encoded::subscribe::path.size())));
+		if (at < 0)
+			return;
+		push.index = static_cast<::resource::FileIndex>(at);
+		push.due = true;
+	}
+
+	void forgetPush()
+	{
+		const auto watch = push.watch;
+		push = {};
+		// Replies still drained for an old watch must not match a new one.
+		push.watch = watch + 1;
+	}
+
+	void setWatch(ConnectionSession::WatchState state, QString problem = {})
+	{
+		if (push.state == state && push.problem == problem)
+			return;
+		push.state = state;
+		push.problem = std::move(problem);
+		push.stateChanged = true;
+	}
+
+	void capabilityRead(quint64 epoch, const files::ReadResult& result) noexcept
+	{
+		if (epoch != generation || push.epoch != epoch)
+			return;
+		push.inFlight = false;
+		// No usable capability: the device is polled, as one without the file.
+		if (!result.succeeded() || !result.reply.eof)
+			return;
+		const auto parsed =
+		    ::telemetry::protocol::encoded::subscribe::parseCapability(result.reply.data);
+		if (!parsed)
+			return;
+		push.capability = parsed.capability;
+		push.admissionChanged = true;
+	}
+
+	// Starts the watch that waited for a stop: its write goes on this pass.
+	void startNext() noexcept
+	{
+		auto next = std::move(*push.next);
+		push.next.reset();
+		if (!push.subscriber->start(next.settings, next.ids, lastSession, push.index))
+			return setWatch(ConnectionSession::WatchState::Refused,
+			                QStringLiteral("the subscription could not be made"));
+		push.callback = std::move(next.callback);
+		push.leaseMs = next.settings.leaseMs;
+	}
+
+	void subscriptionWritten(quint64 epoch, quint64 watch, std::size_t bytes, bool stopping,
+	                         const client::ResultView& result) noexcept
+	{
+		if (epoch != generation || push.epoch != epoch)
+			return;
+		push.writeInFlight = false;
+		if (stopping) {
+			// Answered or not, the old pushes are behind this point.
+			push.stopping = false;
+			if (push.next && push.subscriber)
+				startNext();
+			return;
+		}
+		if (watch != push.watch || !push.subscriber || !push.subscriber->running())
+			return;
+		const auto reply = ::resource::protocol::client::parseWrite(result.payload, bytes);
+		if (!result.succeeded() || !reply) {
+			push.subscriber->refused();
+			return setWatch(ConnectionSession::WatchState::Refused,
+			                QStringLiteral("the subscription could not be written"));
+		}
+		if (reply.response.status != ::resource::Status::Ok) {
+			push.subscriber->refused();
+			return setWatch(ConnectionSession::WatchState::Refused,
+			                QStringLiteral("the device refused the subscription (code %1)")
+			                    .arg(static_cast<int>(reply.response.status)));
+		}
+		if (push.state == ConnectionSession::WatchState::Starting)
+			setWatch(ConnectionSession::WatchState::Running);
+	}
+
+	// A push from the transport, on the owner thread outside every pass.
+	void pushed(const QByteArray& bytes, qint64 arrivalNs)
+	{
+		if (!push.subscriber || !push.callback)
+			return;
+		const auto event =
+		    push.subscriber->onPush({reinterpret_cast<const std::byte*>(bytes.constData()),
+		                             static_cast<std::size_t>(bytes.size())});
+		if (event.status != encoded::PushStatus::Ok)
+			return;
+		// A push proves the device took it, even before its write's reply is settled.
+		if (push.state == ConnectionSession::WatchState::Starting) {
+			setWatch(ConnectionSession::WatchState::Running);
+			push.stateChanged = false;
+			if (owner)
+				Q_EMIT owner->watchChanged();
+		}
+		// A copy: the callback may replace the watch, and with it this one.
+		const auto callback = push.callback;
+		callback(event, arrivalNs);
+	}
+
+	// Submits subscribe.bin's read, and the watch's write when one is due (the
+	// first, a renewal at half the lease, or the stop), and publishes what
+	// changed; from the owner loop only, outside every completion.
+	void advancePush()
+	{
+		if (!owner || working || retiring || !connected || !current || push.epoch != generation)
+			return;
+		if (push.due && !push.inFlight) {
+			struct Read {
+				std::weak_ptr<Impl> state;
+				quint64 epoch;
+
+				void operator()(const files::ReadResult& result) noexcept
+				{
+					if (const auto value = state.lock())
+						value->capabilityRead(epoch, result);
+				}
+			};
+
+			const auto submitted = files::read(*owner, push.index, 0, Read{owner->d, push.epoch});
+			if (submitted) {
+				push.due = false;
+				push.inFlight = true;
+			} else if (!retryable(submitted.status)) {
+				push.due = false;
+			}
+		}
+		if (push.subscriber && !push.writeInFlight) {
+			const auto now = nowMs();
+			const auto packet = push.subscriber->due(now);
+			if (!packet.empty()) {
+				struct Written {
+					std::weak_ptr<Impl> state;
+					quint64 epoch, watch;
+					std::size_t bytes;
+					bool stopping;
+
+					void operator()(const client::ResultView& result) noexcept
+					{
+						if (const auto value = state.lock())
+							value->subscriptionWritten(epoch, watch, bytes, stopping, result);
+					}
+				};
+
+				const auto bytes =
+				    packet.size() - ::resource::protocol::wire::writeRequestHeaderSize;
+				const bool stopping = !push.subscriber->running();
+				const ProtocolWrite allowed{*this};
+				const auto submitted = owner->submitResource(
+				    packet, static_cast<std::uint32_t>(::resource::protocol::wire::writeReplySize),
+				    Written{owner->d, push.epoch, push.watch, bytes, stopping},
+				    static_cast<std::uint32_t>(exchangeTimeout));
+				if (submitted) {
+					push.subscriber->sent(now);
+					push.lastWriteMs = now;
+					push.writeInFlight = true;
+				} else if (!retryable(submitted.status)) {
+					if (stopping) {
+						// The stop cannot go: the device lets the lease run out.
+						push.subscriber->refused();
+						push.stopping = false;
+						if (push.next)
+							startNext();
+					} else {
+						push.subscriber->refused();
+						setWatch(ConnectionSession::WatchState::Refused,
+						         QStringLiteral("the subscription could not be sent"));
+					}
+				}
+			}
+		}
+		if (push.admissionChanged) {
+			push.admissionChanged = false;
+			Q_EMIT owner->admissionChanged();
+		}
+		if (push.stateChanged) {
+			push.stateChanged = false;
+			Q_EMIT owner->watchChanged();
+		}
 	}
 
 	void identityFailed(QString reason)
@@ -822,6 +1075,7 @@ struct ConnectionSession::Impl {
 		opening = false;
 		error.clear();
 		beginIdentity();
+		beginPush();
 		// The identity's first request is submitted by a pass: queue one now.
 		rearm();
 		if (owner)
@@ -911,6 +1165,7 @@ struct ConnectionSession::Impl {
 			fail(QStringLiteral("Session is no longer current; reconnect explicitly"));
 		} else {
 			advanceIdentity();
+			advancePush();
 			if ((moved.settled || moved.completed) && owner)
 				owner->pumpSoon();
 		}
@@ -1044,6 +1299,13 @@ bool ConnectionSession::connectTcpReference(const QString& inputHost, quint16 in
 	    },
 	    Qt::QueuedConnection);
 	QObject::connect(
+	    state->transport.get(), &DeviceTransport::pushReceived, this,
+	    [weak, epoch](const QByteArray& bytes, qint64 arrivalNs) {
+		    if (const auto value = weak.lock(); value && value->generation == epoch)
+			    value->pushed(bytes, arrivalNs);
+	    },
+	    Qt::QueuedConnection);
+	QObject::connect(
 	    state->transport.get(), &DeviceTransport::transportError, this,
 	    [weak, epoch](QString error) {
 		    if (const auto value = weak.lock(); value && value->generation == epoch) {
@@ -1148,6 +1410,95 @@ bool ConnectionSession::batchSupported() const noexcept
 std::optional<batch::wire::Capability> ConnectionSession::batchCapability() const noexcept
 {
 	return batchSupported() ? d->current->batch : std::nullopt;
+}
+
+bool ConnectionSession::pushSupported() const noexcept
+{
+	return ready() && d->push.capability.has_value();
+}
+
+std::optional<protocol::encoded::subscribe::Capability>
+ConnectionSession::pushCapability() const noexcept
+{
+	return pushSupported() ? d->push.capability : std::nullopt;
+}
+
+bool ConnectionSession::watch(std::span<const std::uint32_t> ids, const WatchOptions& options,
+                              WatchCallback callback)
+{
+	namespace sw = protocol::encoded::subscribe;
+	auto& push = d->push;
+	const auto capability = pushCapability();
+	if (!capability || ids.empty() || !callback)
+		return false;
+	const auto limit = std::min<std::size_t>(capability->maxItems, maxWatchedItems);
+	const auto bit = options.mode == sw::Mode::Every     ? sw::modeEvery
+	                 : options.mode == sw::Mode::Changed ? sw::modeChanged
+	                                                     : std::uint8_t{0};
+	if (ids.size() > limit || (capability->modes & bit) == 0 ||
+	    options.periodMs < capability->minPeriodMs || options.leaseMs < 3000 ||
+	    options.leaseMs < capability->minLeaseMs || options.leaseMs > capability->maxLeaseMs)
+		return false;
+	auto heartbeat = std::uint32_t{0};
+	if (options.mode == sw::Mode::Changed)
+		heartbeat = options.heartbeatMs != 0
+		                ? options.heartbeatMs
+		                : std::max<std::uint32_t>(1000, options.periodMs > 0xffffffffu / 10
+		                                                    ? 0xffffffffu
+		                                                    : options.periodMs * 10);
+	const sw::Subscription settings{options.mode, options.periodMs, heartbeat, options.leaseMs};
+	if (!sw::wellFormed(settings, ids))
+		return false;
+	if (!push.subscriber)
+		push.subscriber = std::make_unique<encoded::BasicSubscriber<maxWatchedItems>>();
+	++push.watch;
+	if (push.subscriber->running() || push.stopping) {
+		// Replacing a watch: stop it first, start this one once that is answered.
+		if (push.subscriber->running()) {
+			push.subscriber->stop();
+			push.stopping = true;
+		}
+		push.callback = nullptr;
+		push.next = Impl::Push::Next{settings, {ids.begin(), ids.end()}, std::move(callback)};
+	} else {
+		if (!push.subscriber->start(settings, ids, d->lastSession, push.index))
+			return false;
+		push.callback = std::move(callback);
+		push.leaseMs = options.leaseMs;
+	}
+	d->setWatch(WatchState::Starting);
+	push.stateChanged = false;
+	Q_EMIT watchChanged();
+	pumpSoon();
+	return true;
+}
+
+void ConnectionSession::stopWatching()
+{
+	auto& push = d->push;
+	push.callback = nullptr;
+	push.next.reset();
+	if (push.subscriber && push.subscriber->running()) {
+		push.subscriber->stop();
+		push.stopping = true;
+	}
+	++push.watch;
+	if (push.state != WatchState::Off) {
+		d->setWatch(WatchState::Off);
+		push.stateChanged = false;
+		Q_EMIT watchChanged();
+	}
+	pumpSoon();
+}
+
+ConnectionSession::WatchState ConnectionSession::watchState() const noexcept
+{
+	return d->push.state;
+}
+
+QString ConnectionSession::watchProblem() const
+{
+	return d->push.problem;
 }
 
 bool ConnectionSession::cancel(client::RequestHandle handle) noexcept
@@ -1371,7 +1722,8 @@ bool ConnectionSession::protocolFile(const QString& path) const noexcept
 	static const QString protocolFiles[] = {
 	    QStringLiteral("/telemetry/descriptor.bin"), QStringLiteral("/telemetry/values.bin"),
 	    QStringLiteral("/telemetry/identity.bin"),   QStringLiteral("/telemetry/session.bin"),
-	    QStringLiteral("/telemetry/read-many.bin"),  QStringLiteral("/telemetry/batch.bin")};
+	    QStringLiteral("/telemetry/read-many.bin"),  QStringLiteral("/telemetry/batch.bin"),
+	    QStringLiteral("/telemetry/subscribe.bin")};
 	return std::find(std::begin(protocolFiles), std::end(protocolFiles), path) !=
 	       std::end(protocolFiles);
 }
