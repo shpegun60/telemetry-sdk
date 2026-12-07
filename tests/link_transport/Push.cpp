@@ -102,7 +102,7 @@ public:
 	QPointer<QTcpSocket> socket;
 	alignas(32) std::array<std::byte, model.maxScratch()> scratch{};
 	telemetry::Workspace workspace{scratch};
-	std::array<std::byte, sw::maxPushBytes> pushBuffer{};
+	std::array<std::byte, sw::defaultPushBytes> pushBuffer{};
 	alignas(32) std::array<std::byte, 256> pushScratch{};
 	telemetry::Workspace pushWorkspace{pushScratch};
 	en::SubscriptionEndpoint endpoint{model.view(), pushBuffer, pushWorkspace};
@@ -248,7 +248,7 @@ public:
 			                 const auto event = subscriber.onPush(spanOf(bytes));
 			                 if (event.status != en::PushStatus::Ok || event.items.count != 1)
 				                 return;
-			                 const auto& item = event.items.items[0];
+			                 const auto item = *event.items.begin();
 			                 if (item.id != valueId || item.payload.size() != 4)
 				                 return;
 			                 std::memcpy(&lastValue, item.payload.data(), 4);
@@ -348,13 +348,9 @@ void stream()
 	CHECK(owner.fieldRead() == 42);
 
 	// subscribe.bin is the second file; Every 10 ms, a lease of 10 s.
-	sw::Subscription wanted{};
-	wanted.mode = sw::Mode::Every;
-	wanted.periodMs = 10;
-	wanted.leaseMs = 10000;
-	wanted.count = 1;
-	wanted.ids[0] = valueId;
-	CHECK(owner.subscriber.start(wanted, 1, 1));
+	const std::array<std::uint32_t, 1> ids{valueId};
+	CHECK(owner.subscriber.start({.mode = sw::Mode::Every, .periodMs = 10, .leaseMs = 10000}, ids,
+	                             1, 1));
 	CHECK(owner.writeDue(0));
 	CHECK(peer.endpoint.active() && owner.subscriber.running());
 

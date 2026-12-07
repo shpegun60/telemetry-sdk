@@ -18,8 +18,9 @@ const version = 1;
 const capabilityBytes = 24;
 const subscriptionHeaderBytes = 24;
 const headerBytes = 32;
-const maxItems = 32;
-const maxReplyPayload = 514;
+// The wire's bounds; a device states its own, within them, in its capability.
+const wireMaxItems = 16377;     // the ids one Resource WRITE of 65535 bytes carries
+const wireMaxPushBytes = 65535; // a push the capability's u16 can name
 const pushFlags = 2;
 const pushOperation = 8;
 const resourceWrite = 4;
@@ -57,11 +58,10 @@ export function decodeSubscribeCapability(input)
 		pushBytes : view.getUint16(20, true),
 		modes : view.getUint8(22)
 	});
-	require(bytes[23] === 0 && capability.maxItems >= 1 && capability.maxItems <= maxItems &&
+	require(bytes[23] === 0 && capability.maxItems >= 1 && capability.maxItems <= wireMaxItems &&
 	            capability.minPeriodMs >= 1 && capability.minLeaseMs >= 1 &&
 	            capability.minLeaseMs <= capability.maxLeaseMs &&
-	            capability.pushBytes >= headerBytes + 2 &&
-	            capability.pushBytes <= headerBytes + maxReplyPayload && capability.modes !== 0 &&
+	            capability.pushBytes >= headerBytes + 2 && capability.modes !== 0 &&
 	            (capability.modes & ~3) === 0,
 	        'Subscribe capability field');
 	return capability;
@@ -70,7 +70,7 @@ export function decodeSubscribeCapability(input)
 function wellFormed(subscription)
 {
 	const {mode, periodMs, heartbeatMs, leaseMs, ids} = subscription;
-	if (!Array.isArray(ids) || ids.length > maxItems || !ids.every(u32) ||
+	if (!Array.isArray(ids) || ids.length > wireMaxItems || !ids.every(u32) ||
 	    new Set(ids).size !== ids.length)
 		return false;
 	if (mode === SubscriptionMode.Off || ids.length === 0)
@@ -124,7 +124,8 @@ export function decodePush(input)
 	require(bytes[5] === pushFlags && bytes[6] === pushOperation && bytes[7] === 0 &&
 	            view.getUint32(16, true) === 0 && view.getUint32(24, true) === 0 &&
 	            bytes[28] === 0 && bytes[29] === 0 && bytes[30] === 0 && bytes[31] === 0 &&
-	            session !== 0 && sequence !== 0 && bodyBytes >= 2 && bodyBytes <= maxReplyPayload,
+	            session !== 0 && sequence !== 0 && bodyBytes >= 2 &&
+	            bodyBytes <= wireMaxPushBytes - headerBytes,
 	        'Push frame field');
 	require(bytes.length - headerBytes === bodyBytes, 'Push frame length');
 	return Object.freeze({session, sequence, body : bytes.subarray(headerBytes)});

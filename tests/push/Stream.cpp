@@ -63,14 +63,14 @@ using Frame = std::vector<std::byte>;
 struct Device {
 	std::array<std::byte, 256> scratch{};
 	ts::Workspace workspace{scratch};
-	std::array<std::byte, sw::maxPushBytes> pushBuffer{};
+	std::array<std::byte, sw::defaultPushBytes> pushBuffer{};
 	std::array<std::byte, 64> pushScratch{};
 	ts::Workspace pushWorkspace{pushScratch};
 	en::SubscriptionEndpoint endpoint{
 	    bench::model.view(),
 	    pushBuffer,
 	    pushWorkspace,
-	    {10, 500, 60000, sw::maxItems, sw::modeEvery | sw::modeChanged}};
+	    {10, 500, 60000, sw::defaultMaxItems, sw::modeEvery | sw::modeChanged}};
 	decltype(::resource::filesystem(endpoint.file())) files =
 	    ::resource::filesystem(endpoint.file());
 	std::array<std::byte, 512> rx{};
@@ -173,9 +173,9 @@ int main()
 				if (event.status == en::PushStatus::Ok) {
 					++pushes;
 					missed += event.missed;
-					for (std::size_t i = 0; i < event.items.count; ++i)
-						if (event.items.items[i].id == voltage)
-							std::memcpy(&lastVoltage, event.items.items[i].payload.data(), 4);
+					for (const auto item : event.items)
+						if (item.id == voltage)
+							std::memcpy(&lastVoltage, item.payload.data(), 4);
 				}
 				continue;
 			}
@@ -200,14 +200,9 @@ int main()
 	device.step(0, toDevice, toHost);
 	check(drain(requestId) && device.server.session() == session,
 	      "the first request binds the session");
-	sw::Subscription wanted;
-	wanted.mode = sw::Mode::Every;
-	wanted.periodMs = 100;
-	wanted.leaseMs = 1000;
-	wanted.ids[0] = voltage;
-	wanted.ids[1] = count;
-	wanted.count = 2;
-	check(subscriber.start(wanted, session, 0), "the host starts a subscription");
+	const sw::Subscription wanted{.mode = sw::Mode::Every, .periodMs = 100, .leaseMs = 1000};
+	const std::array<std::uint32_t, 2> ids{voltage, count};
+	check(subscriber.start(wanted, ids, session, 0), "the host starts a subscription");
 	auto packet = subscriber.due(0);
 	check(!packet.empty(), "its first write is due at once");
 	toDevice.emplace_back(packet.begin(), packet.end());
@@ -250,7 +245,7 @@ int main()
 	      "a push held back by a waiting reply is skipped and counted as missed");
 
 	// Frames the Subscriber must not take.
-	std::array<std::byte, sw::maxPushBytes> foreign{};
+	std::array<std::byte, sw::defaultPushBytes> foreign{};
 	std::array<std::byte, 64> body{};
 	body[0] = std::byte{0}; // a heartbeat body: no items
 	const auto header = sw::writePushHeader(foreign, session + 1, 99, 2);
@@ -280,7 +275,7 @@ int main()
 	      "stop() ends the pushes");
 
 	// The connection's end ends the subscription with it.
-	check(subscriber.start(wanted, session, 0), "subscribed again");
+	check(subscriber.start(wanted, ids, session, 0), "subscribed again");
 	packet = subscriber.due(2000);
 	toDevice.emplace_back(packet.begin(), packet.end());
 	subscriber.sent(2000);
@@ -299,7 +294,7 @@ int main()
 	toHost.clear();
 	QueueClient queue{second};
 	en::Subscriber through;
-	check(through.start(wanted, session, 0) && en::submitDue(through, queue, 0) &&
+	check(through.start(wanted, ids, session, 0) && en::submitDue(through, queue, 0) &&
 	          queue.submitted == 1 && second.endpoint.active() && through.running(),
 	      "submitDue() hands the first write to the queue and the device takes it");
 	check(!en::submitDue(through, queue, 100) && queue.submitted == 1,
@@ -312,7 +307,7 @@ int main()
 	      "the renewal goes later");
 	sw::Subscription tooFast = wanted;
 	tooFast.periodMs = 1;
-	check(through.start(tooFast, session, 0) && en::submitDue(through, queue, 700) &&
+	check(through.start(tooFast, ids, session, 0) && en::submitDue(through, queue, 700) &&
 	          !through.running(),
 	      "a write the device refuses ends the subscription on the host");
 

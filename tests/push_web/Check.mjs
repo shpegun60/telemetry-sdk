@@ -121,4 +121,20 @@ assert.throws(() => push.encodeSubscription({...every, ids : [ voltage, voltage 
 equal(new push.PushSubscriber().start({...changed, heartbeatMs : 10}, 0x51, 0), false,
       'a heartbeat shorter than the period');
 
+// A device that takes 40 Fields says so, and one push carries all 40.
+equal(push.decodeSubscribeCapability(file('wide-capability.bin')).maxItems, 40,
+      'the capability states the device\'s own 40');
+equal(push.decodeSubscribeCapability(file('wide-capability.bin')).pushBytes, 434,
+      'and a push of 40 two-byte Fields');
+const wideIds = expect['wide-1.bin'].items.map(item => item.id);
+equal(wideIds.length, 40, 'the golden push has 40');
+const wide = new push.PushSubscriber();
+equal(wide.start({...every, ids : wideIds}, 0x51, 0), true, 'start with 40');
+equal(hex(wide.due(0)), hex(file('wide-write.bin')), 'the write of 40, byte for byte');
+wide.sent(0);
+const wideEvent = wide.onPush(file('wide-1.bin'));
+equal(wideEvent.status, push.PushStatus.Ok, 'the push of 40 is ours');
+equal(wideEvent.items.map(item => ({id : item.id, payload : hex(item.payload)})),
+      expect['wide-1.bin'].items, 'all 40 Fields, in order, across the batch of 32');
+
 console.log(`Push web: ${checks} checks, 0 failures`);

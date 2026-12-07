@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SOURCES = ['lib/telemetry/model/Adapter.cpp', 'lib/telemetry/abi/StructuredAbi.cpp',
            'lib/telemetry/encoded/ReadMany.cpp']
-CHECKS = 35
+CHECKS = 47
 STREAM_CHECKS = 21
 STREAM_SOURCES = SOURCES + ['lib/integration/encoded/Dispatcher.cpp', 'lib/resource/protocol/Protocol.cpp']
 PUMP_FRAME_CEILING = 320
@@ -82,12 +82,16 @@ def main():
                 run([arm, *common, '-mcpu=cortex-m7', '-mthumb', '-mfpu=fpv5-d16', '-mfloat-abi=hard',
                      '-fno-exceptions', '-fno-rtti', '-fstack-usage', '-' + optimization, '-c', HERE / 'main.cpp',
                      '-o', obj], 'arm-' + optimization)
+                # pump() and the batched read it calls, if not inlined, add up.
+                size = 0
                 for line in obj.with_suffix('.su').read_text(encoding='utf-8').splitlines():
-                    if 'SubscriptionEndpoint::pump' in line:
-                        size = int(line.rsplit('\t', 2)[1])
-                        if size > PUMP_FRAME_CEILING:
-                            raise RuntimeError(f'pump() frame {size} B over {PUMP_FRAME_CEILING} B at -{optimization}')
-                        frames[optimization] = size
+                    if re.search(r'SubscriptionEndpoint<Capacity>::(pump|readAll)\(.*Capacity = 32\]', line):
+                        size += int(line.rsplit('\t', 2)[1])
+                if size == 0:
+                    raise RuntimeError(f'pump() not found in the stack usage at -{optimization}')
+                if size > PUMP_FRAME_CEILING:
+                    raise RuntimeError(f'pump() frame {size} B over {PUMP_FRAME_CEILING} B at -{optimization}')
+                frames[optimization] = size
             report['arm_pump_frames'] = frames
             print(f'arm: pump() frames {frames}', flush=True)
         report['completed'] = True

@@ -12,6 +12,11 @@
  * busy is skipped, never queued, and the next one carries newer values (the
  * sequence shows the gap). A subscription belongs to the bound session and
  * ends with it, or when its lease runs out. No allocation, no thread.
+ *
+ * How many Fields one subscription names is the endpoint's own:
+ * BasicSubscriptionEndpoint<N> holds N (14 bytes each), SubscriptionEndpoint
+ * holds ReadMany's 32, and the capability tells the host. The push buffer's
+ * size is the largest push, up to 65535 bytes.
  */
 #ifndef TELEMETRY_INTEGRATION_ENCODED_SUBSCRIPTION_HPP
 #define TELEMETRY_INTEGRATION_ENCODED_SUBSCRIPTION_HPP
@@ -33,16 +38,18 @@ namespace telemetry::integration::encoded {
 // - file(): The subscribe.bin entry for the device's file table.
 // - bind(), end(): The session pushes belong to; its end ends the subscription.
 // - pump(): The push to send now, or nothing.
-// - active(), subscription(), sequence(): State, for the application and its checks.
-class SubscriptionEndpoint {
+// - active(), subscription(), items(), sequence(): State, for the application and its checks.
+template<std::size_t Capacity>
+class BasicSubscriptionEndpoint {
 	using Wire = protocol::encoded::subscribe::Subscription;
 	using Capability = protocol::encoded::subscribe::Capability;
 	using Mode = protocol::encoded::subscribe::Mode;
 	static constexpr std::size_t headerBytes = protocol::encoded::headerBytes;
-	static constexpr std::size_t maxItems = protocol::encoded::subscribe::maxItems;
+	static_assert(Capacity >= 1 && Capacity <= protocol::encoded::subscribe::wireMaxItems,
+	              "a subscription names 1 to 16377 Fields");
 
 	struct File {
-		SubscriptionEndpoint& owner;
+		BasicSubscriptionEndpoint& owner;
 
 		resource::FileSize size() const noexcept
 		{
@@ -67,41 +74,43 @@ class SubscriptionEndpoint {
 	};
 
 public:
-	// What the device offers; the push buffer must hold capability.pushBytes.
+	// What the device offers. maxItems is at most Capacity; the push buffer's
+	// size is the capability's pushBytes.
 	struct Limits {
 		std::uint32_t minPeriodMs = 10;
 		std::uint32_t minLeaseMs = 500;
 		std::uint32_t maxLeaseMs = 60000;
-		std::uint16_t maxItems = static_cast<std::uint16_t>(protocol::encoded::subscribe::maxItems);
+		std::uint16_t maxItems = static_cast<std::uint16_t>(Capacity);
 		std::uint8_t modes =
 		    protocol::encoded::subscribe::modeEvery | protocol::encoded::subscribe::modeChanged;
 	};
 
 	// The Model, its owners, the buffer and the Workspace are borrowed and must
 	// outlive the endpoint; calls are serialized with the server's.
-	SubscriptionEndpoint(ModelView model, std::span<std::byte> pushBuffer, Workspace& workspace,
-	                     Limits limits) noexcept
+	BasicSubscriptionEndpoint(ModelView model, std::span<std::byte> pushBuffer,
+	                          Workspace& workspace, Limits limits) noexcept
 	    : model_(model), buffer_(pushBuffer), workspace_(workspace), file_{*this}
 	{
-		const auto pushBytes = pushBuffer.size() < protocol::encoded::subscribe::maxPushBytes
+		const auto pushBytes = pushBuffer.size() < protocol::encoded::subscribe::wireMaxPushBytes
 		                           ? pushBuffer.size()
-		                           : protocol::encoded::subscribe::maxPushBytes;
+		                           : protocol::encoded::subscribe::wireMaxPushBytes;
+		buffer_ = pushBuffer.first(pushBytes);
 		capability_ = {limits.maxItems,
 		               limits.minPeriodMs,
 		               limits.minLeaseMs,
 		               limits.maxLeaseMs,
 		               static_cast<std::uint16_t>(pushBytes),
 		               limits.modes};
-		valid_ = protocol::encoded::subscribe::valid(capability_);
+		valid_ = limits.maxItems <= Capacity && protocol::encoded::subscribe::valid(capability_);
 	}
 
-	SubscriptionEndpoint(ModelView model, std::span<std::byte> pushBuffer,
-	                     Workspace& workspace) noexcept
-	    : SubscriptionEndpoint(model, pushBuffer, workspace, Limits{})
+	BasicSubscriptionEndpoint(ModelView model, std::span<std::byte> pushBuffer,
+	                          Workspace& workspace) noexcept
+	    : BasicSubscriptionEndpoint(model, pushBuffer, workspace, Limits{})
 	{}
 
-	SubscriptionEndpoint(const SubscriptionEndpoint&) = delete;
-	SubscriptionEndpoint& operator=(const SubscriptionEndpoint&) = delete;
+	BasicSubscriptionEndpoint(const BasicSubscriptionEndpoint&) = delete;
+	BasicSubscriptionEndpoint& operator=(const BasicSubscriptionEndpoint&) = delete;
 
 	[[nodiscard]] resource::FileEntry file() noexcept
 	{
@@ -132,6 +141,7 @@ public:
 	void end() noexcept
 	{
 		subscription_ = {};
+		count_ = 0;
 		active_ = false;
 		restart_ = false;
 	}
@@ -144,6 +154,12 @@ public:
 	[[nodiscard]] const Wire& subscription() const noexcept
 	{
 		return subscription_;
+	}
+
+	// The subscribed Fields' ids, in the order the pushes carry them.
+	[[nodiscard]] std::span<const std::uint32_t> items() const noexcept
+	{
+		return {ids_.data(), count_};
 	}
 
 	// The last push's sequence; a push skipped for a busy transmitter counts.
@@ -178,12 +194,12 @@ public:
 			return {};
 		nextDue_ = now + subscription_.periodMs;
 		const auto body = buffer_.subspan(headerBytes);
-		const auto read = readManyEncoded(model_, subscription_.items(), body, workspace_);
-		if (read.dispatch != DispatchStatus::Ok)
+		const auto written = readAll(body);
+		if (written == 0)
 			return {};
-		std::uint32_t bytes = read.written;
+		std::uint32_t bytes = written;
 		if (subscription_.mode == Mode::Changed) {
-			bytes = changedOnly(body.first(read.written), !transmitterFree);
+			bytes = changedOnly(body.first(written), !transmitterFree);
 			const bool heartbeat = now - lastSent_ >= subscription_.heartbeatMs;
 			if (bytes == 2 && !heartbeat)
 				return {};
@@ -212,18 +228,19 @@ private:
 		if (!parsed)
 			return false;
 		const auto& wanted = parsed.subscription;
-		if (wanted.mode == Mode::Off || wanted.count == 0) {
+		if (wanted.mode == Mode::Off || parsed.count == 0) {
 			end();
 			return true;
 		}
 		const auto bit = wanted.mode == Mode::Every ? protocol::encoded::subscribe::modeEvery
 		                                            : protocol::encoded::subscribe::modeChanged;
-		if ((capability_.modes & bit) == 0 || wanted.count > capability_.maxItems ||
+		if ((capability_.modes & bit) == 0 || parsed.count > capability_.maxItems ||
 		    wanted.periodMs < capability_.minPeriodMs || wanted.leaseMs < capability_.minLeaseMs ||
 		    wanted.leaseMs > capability_.maxLeaseMs)
 			return false;
 		std::size_t replyBytes = 2;
-		for (const auto id : wanted.items()) {
+		for (std::size_t i = 0; i < parsed.count; ++i) {
+			const auto id = parsed.id(i);
 			const auto* entry = model_.fields.find(id);
 			const auto type = model_.fieldTypeId(id);
 			if (entry == nullptr || !type)
@@ -237,9 +254,13 @@ private:
 		}
 		if (headerBytes + replyBytes > capability_.pushBytes)
 			return false;
-		const bool same = active_ && wanted.mode == subscription_.mode &&
-		                  wanted.count == subscription_.count && wanted.ids == subscription_.ids;
+		bool same = active_ && wanted.mode == subscription_.mode && parsed.count == count_;
+		for (std::size_t i = 0; same && i < count_; ++i)
+			same = parsed.id(i) == ids_[i];
 		subscription_ = wanted;
+		count_ = parsed.count;
+		for (std::size_t i = 0; i < count_; ++i)
+			ids_[i] = parsed.id(i);
 		if (!same) {
 			// Another subscription starts over: every item is news to it.
 			lastLength_.fill(unknownLength);
@@ -252,13 +273,39 @@ private:
 
 	static constexpr std::uint8_t unknownLength = 0xff;
 
+	// Every subscribed Field as one ReadMany reply body, read in ReadMany's
+	// batches of 32: each batch is written over the last two bytes of the one
+	// before (its own count), which are put back. Returns the body's size, or
+	// zero when the Model refused a read.
+	std::uint32_t readAll(std::span<std::byte> body) noexcept
+	{
+		constexpr std::size_t batch = protocol::encoded::read_many::maxItems;
+		std::size_t cursor = 2;
+		for (std::size_t first = 0; first < count_; first += batch) {
+			const auto ids =
+			    items().subspan(first, count_ - first < batch ? count_ - first : batch);
+			const std::array<std::byte, 2> kept{body[cursor - 2], body[cursor - 1]};
+			const auto read = readManyEncoded(model_, ids, body.subspan(cursor - 2), workspace_);
+			if (read.dispatch != DispatchStatus::Ok)
+				return 0;
+			if (first != 0) {
+				body[cursor - 2] = kept[0];
+				body[cursor - 1] = kept[1];
+			}
+			cursor += read.written - 2;
+		}
+		body[0] = std::byte(count_ & 0xffu);
+		body[1] = std::byte(count_ >> 8);
+		return static_cast<std::uint32_t>(cursor);
+	}
+
 	// Keep only the records whose status or bytes changed since the last push
 	// that went out; a skipped push keeps them news. Returns the body's size.
 	std::uint32_t changedOnly(std::span<std::byte> body, bool skipped) noexcept
 	{
 		std::size_t read = 2, write = 2;
 		std::uint16_t kept = 0;
-		for (std::size_t i = 0; i < subscription_.count && read + 8 <= body.size(); ++i) {
+		for (std::size_t i = 0; i < count_ && read + 8 <= body.size(); ++i) {
 			const auto status = std::to_integer<std::uint8_t>(body[read + 4]);
 			const auto length =
 			    static_cast<std::size_t>(std::to_integer<unsigned>(body[read + 6]) |
@@ -294,6 +341,8 @@ private:
 	Capability capability_{};
 	bool valid_ = false;
 	Wire subscription_{};
+	std::array<std::uint32_t, Capacity> ids_{};
+	std::size_t count_ = 0;
 	std::uint32_t session_ = 0;
 	bool active_ = false;
 	bool restart_ = false;
@@ -302,10 +351,14 @@ private:
 	std::uint32_t nextDue_ = 0;
 	std::uint32_t lastSent_ = 0;
 	std::uint32_t sequence_ = 0;
-	std::array<std::array<std::byte, 8>, maxItems> last_{};
-	std::array<std::uint8_t, maxItems> lastLength_{};
-	std::array<std::uint8_t, maxItems> lastStatus_{};
+	std::array<std::array<std::byte, 8>, Capacity> last_{};
+	std::array<std::uint8_t, Capacity> lastLength_{};
+	std::array<std::uint8_t, Capacity> lastStatus_{};
 };
+
+// The endpoint most devices want: ReadMany's 32 Fields a subscription.
+using SubscriptionEndpoint =
+    BasicSubscriptionEndpoint<protocol::encoded::subscribe::defaultMaxItems>;
 
 } // namespace telemetry::integration::encoded
 

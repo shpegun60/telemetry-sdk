@@ -26,9 +26,15 @@ with `parsePush` and `parseItems`:
   still news on the next push, and a host refusing an item it did not
   subscribe;
 - mode Off, and another session, end the subscription;
-- today's `encoded::parse()` still refusing a push frame.
+- today's `encoded::parse()` still refusing a push frame;
+- more Fields than ReadMany's 32: an endpoint for 40 says so in its
+  capability, takes the write a `BasicSubscriber<40>` makes (the default
+  `Subscriber` refuses 40), and pushes all 40 in order across ReadMany's
+  batch of 32; Changed finds a change on each side of the batch boundary; a
+  capability of 39 refuses 40, limits above the endpoint's capacity make no
+  capability, and a push buffer too small for 40 refuses them.
 
-The program must report exactly its 35 checks with no failure.
+The program must report exactly its 47 checks with no failure.
 
 [`Stream.cpp`](Stream.cpp) puts the pushes beside replies on one connection:
 the device is the TCP `Server` with `subscribe.bin` in its file table and the
@@ -49,8 +55,9 @@ with no failure.
 
 With
 `--arm-cxx` the same file is compiled for Cortex-M7 at `-O2` and `-Os`, and
-`SubscriptionEndpoint::pump`'s frame must stay within 320 B (240 and 224 B
-with GCC 14.3).
+`SubscriptionEndpoint::pump`'s frame (with the batched read, when it is not
+inlined) must stay within 320 B (272 and 240 B with GCC 14.3; 240 and 224 B
+before the reads were batched).
 
 ```sh
 python3 tests/push/run.py --cxx g++ --build-dir /tmp/push

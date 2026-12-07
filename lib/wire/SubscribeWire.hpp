@@ -10,7 +10,9 @@
  * frames with flags 2 and operation 8 whose payload is a ReadMany reply body:
  * every subscribed Field (Every) or only the changed ones (Changed, none for
  * a heartbeat). encoded::parse() still refuses them, so only a client that
- * subscribed reads them, with parsePush(). No allocation, no runtime state.
+ * subscribed reads them, with parsePush(). How many Fields and how large a
+ * push are the device's own, stated in its capability within the wire's
+ * bounds. No allocation, no runtime state.
  */
 #ifndef TELEMETRY_PROTOCOL_SUBSCRIBE_WIRE_HPP
 #define TELEMETRY_PROTOCOL_SUBSCRIBE_WIRE_HPP
@@ -33,12 +35,23 @@ inline constexpr std::uint32_t magic = 0x31425354u; // LE bytes: TSB1.
 inline constexpr std::uint16_t version = 1;
 inline constexpr std::size_t capabilityBytes = 24;
 inline constexpr std::size_t subscriptionHeaderBytes = 24;
-inline constexpr std::size_t maxItems = read_many::maxItems;
-inline constexpr std::size_t maxSubscriptionBytes = subscriptionHeaderBytes + 4 * maxItems;
 inline constexpr std::uint8_t pushFlags = 2;
 inline constexpr std::uint8_t pushOperation = 8;
-// A push frame's largest size: the TEQ1 header and a full ReadMany reply body.
-inline constexpr std::size_t maxPushBytes = headerBytes + read_many::maxReplyPayload;
+// The wire's own bounds; a device states its own, at most these, in its
+// capability: the ids one Resource WRITE (65535 bytes) carries, and a push
+// frame the capability's u16 can name.
+inline constexpr std::size_t wireMaxItems = (0xffff - subscriptionHeaderBytes) / 4; // 16377
+inline constexpr std::size_t wireMaxPushBytes = 0xffff;
+// What an endpoint and a subscriber hold unless told otherwise: ReadMany's 32
+// Fields, and a push with room for 32 Fields of 8 bytes.
+inline constexpr std::size_t defaultMaxItems = read_many::maxItems;
+inline constexpr std::size_t defaultPushBytes = headerBytes + read_many::maxReplyPayload;
+
+// The bytes of a subscribe.bin write naming count ids.
+[[nodiscard]] constexpr std::size_t subscriptionBytes(std::size_t count) noexcept
+{
+	return subscriptionHeaderBytes + 4 * count;
+}
 
 enum class Mode : std::uint8_t {
 	Off = 0,
@@ -48,29 +61,42 @@ enum class Mode : std::uint8_t {
 
 inline constexpr std::uint8_t modeEvery = 1, modeChanged = 2; // capability bits
 
+namespace detail {
+template<class T>
+[[nodiscard]] constexpr T load(Input bytes, std::size_t offset) noexcept
+{
+	T value = 0;
+	for (std::size_t i = 0; i < sizeof(T); ++i)
+		value =
+		    static_cast<T>(value | (T(std::to_integer<unsigned>(bytes[offset + i])) << (8 * i)));
+	return value;
+}
+
+template<class T>
+constexpr void store(Output bytes, std::size_t offset, T value) noexcept
+{
+	for (std::size_t i = 0; i < sizeof(T); ++i)
+		bytes[offset + i] = std::byte((value >> (8 * i)) & 0xffu);
+}
+} // namespace detail
+
 // What a device's subscribe.bin offers, read before subscribing.
 struct Capability {
-	std::uint16_t maxItems = 0;    // 1..32
+	std::uint16_t maxItems = 0;    // 1..wireMaxItems, the device's own
 	std::uint32_t minPeriodMs = 0; // the shortest period and heartbeat
 	std::uint32_t minLeaseMs = 0;  // a lease shorter than this is refused
 	std::uint32_t maxLeaseMs = 0;  // and one longer than this
-	std::uint16_t pushBytes = 0;   // the device's largest push frame
+	std::uint16_t pushBytes = 0;   // the device's largest push frame (from 34)
 	std::uint8_t modes = 0;        // modeEvery | modeChanged
 };
 
-// What a host writes to subscribe.bin. Mode Off, or no id, ends the subscription.
+// What a host asks of subscribe.bin; the Fields' ids travel beside it.
+// Mode Off, or no id, ends the subscription.
 struct Subscription {
 	Mode mode = Mode::Off;
 	std::uint32_t periodMs = 0;
 	std::uint32_t heartbeatMs = 0; // Changed: at least the period; Every: 0
 	std::uint32_t leaseMs = 0;
-	std::array<std::uint32_t, maxItems> ids{};
-	std::uint16_t count = 0;
-
-	[[nodiscard]] constexpr std::span<const std::uint32_t> items() const noexcept
-	{
-		return {ids.data(), count};
-	}
 };
 
 enum class Status : std::uint8_t {
@@ -93,13 +119,22 @@ struct CapabilityResult {
 	}
 };
 
+// A written subscription as parsed: its settings and its ids, read from the
+// bytes it borrows.
 struct SubscriptionResult {
 	Status status = Status::Truncated;
 	Subscription subscription{};
+	std::uint16_t count = 0;
+	Input idBytes{}; // count little-endian u32 ids
 
 	[[nodiscard]] constexpr explicit operator bool() const noexcept
 	{
 		return status == Status::Ok;
+	}
+
+	[[nodiscard]] constexpr std::uint32_t id(std::size_t index) const noexcept
+	{
+		return detail::load<std::uint32_t>(idBytes, 4 * index);
 	}
 };
 
@@ -131,11 +166,60 @@ struct PushResult {
 };
 
 // A push body's Fields: an ordered subset of the subscription's ids (Every:
-// all of them); none is a heartbeat.
+// all of them); none is a heartbeat. Checked whole by parseItems(), then read
+// one by one: for (const read_many::ItemView item : items). They borrow the frame.
 struct ItemsResult {
+	class Iterator {
+	public:
+		using value_type = read_many::ItemView;
+		using difference_type = std::ptrdiff_t;
+
+		constexpr Iterator() noexcept = default;
+
+		constexpr Iterator(Input records, std::size_t cursor) noexcept
+		    : records_(records), cursor_(cursor)
+		{}
+
+		[[nodiscard]] constexpr read_many::ItemView operator*() const noexcept
+		{
+			return {detail::load<std::uint32_t>(records_, cursor_),
+			        static_cast<read_many::ItemStatus>(
+			            std::to_integer<std::uint8_t>(records_[cursor_ + 4])),
+			        records_.subspan(cursor_ + 8, length())};
+		}
+
+		constexpr Iterator& operator++() noexcept
+		{
+			cursor_ += 8 + length();
+			return *this;
+		}
+
+		constexpr Iterator operator++(int) noexcept
+		{
+			auto before = *this;
+			++*this;
+			return before;
+		}
+
+		[[nodiscard]] friend constexpr bool operator==(const Iterator& left,
+		                                               const Iterator& right) noexcept
+		{
+			return left.cursor_ == right.cursor_;
+		}
+
+	private:
+		[[nodiscard]] constexpr std::size_t length() const noexcept
+		{
+			return detail::load<std::uint16_t>(records_, cursor_ + 6);
+		}
+
+		Input records_{};
+		std::size_t cursor_ = 0;
+	};
+
 	Status status = Status::Truncated;
-	std::array<read_many::ItemView, maxItems> items{};
 	std::uint16_t count = 0;
+	Input records{}; // the body after its count, every record checked
 
 	[[nodiscard]] constexpr explicit operator bool() const noexcept
 	{
@@ -146,34 +230,25 @@ struct ItemsResult {
 	{
 		return status == Status::Ok && count == 0;
 	}
+
+	[[nodiscard]] constexpr Iterator begin() const noexcept
+	{
+		return {records, 0};
+	}
+
+	[[nodiscard]] constexpr Iterator end() const noexcept
+	{
+		return {records, status == Status::Ok ? records.size() : 0};
+	}
 };
-
-namespace detail {
-template<class T>
-[[nodiscard]] constexpr T load(Input bytes, std::size_t offset) noexcept
-{
-	T value = 0;
-	for (std::size_t i = 0; i < sizeof(T); ++i)
-		value =
-		    static_cast<T>(value | (T(std::to_integer<unsigned>(bytes[offset + i])) << (8 * i)));
-	return value;
-}
-
-template<class T>
-constexpr void store(Output bytes, std::size_t offset, T value) noexcept
-{
-	for (std::size_t i = 0; i < sizeof(T); ++i)
-		bytes[offset + i] = std::byte((value >> (8 * i)) & 0xffu);
-}
-} // namespace detail
 
 [[nodiscard]] constexpr bool valid(const Capability& capability) noexcept
 {
-	return capability.maxItems >= 1 && capability.maxItems <= maxItems &&
+	return capability.maxItems >= 1 && capability.maxItems <= wireMaxItems &&
 	       capability.minPeriodMs >= 1 && capability.minLeaseMs >= 1 &&
 	       capability.minLeaseMs <= capability.maxLeaseMs &&
-	       capability.pushBytes >= headerBytes + 2 && capability.pushBytes <= maxPushBytes &&
-	       capability.modes != 0 && (capability.modes & ~(modeEvery | modeChanged)) == 0;
+	       capability.pushBytes >= headerBytes + 2 && capability.modes != 0 &&
+	       (capability.modes & ~(modeEvery | modeChanged)) == 0;
 }
 
 [[nodiscard]] constexpr WriteResult writeCapability(Output output,
@@ -214,14 +289,14 @@ constexpr void store(Output bytes, std::size_t offset, T value) noexcept
 	return {Status::Ok, capability};
 }
 
-// The subscription's own shape, before a device holds it to its capability
-// and its Model: a known mode, a nonzero period, a heartbeat only for Changed
-// and never below the period, a lease, distinct nonzero ids.
-[[nodiscard]] constexpr bool wellFormed(const Subscription& subscription) noexcept
+namespace detail {
+template<class Id>
+[[nodiscard]] constexpr bool wellFormed(const Subscription& subscription, std::size_t count,
+                                        Id id) noexcept
 {
-	if (subscription.count > maxItems)
+	if (count > wireMaxItems)
 		return false;
-	if (subscription.mode == Mode::Off || subscription.count == 0)
+	if (subscription.mode == Mode::Off || count == 0)
 		return true;
 	if (subscription.mode != Mode::Every && subscription.mode != Mode::Changed)
 		return false;
@@ -230,19 +305,34 @@ constexpr void store(Output bytes, std::size_t offset, T value) noexcept
 	if (subscription.mode == Mode::Every ? subscription.heartbeatMs != 0
 	                                     : subscription.heartbeatMs < subscription.periodMs)
 		return false;
-	for (std::size_t i = 0; i < subscription.count; ++i)
+	// Quadratic, as a device's own limit is a few hundred ids at most.
+	for (std::size_t i = 0; i < count; ++i)
 		for (std::size_t j = 0; j < i; ++j)
-			if (subscription.ids[i] == subscription.ids[j])
+			if (id(i) == id(j))
 				return false;
 	return true;
 }
+} // namespace detail
+
+// The subscription's own shape, before a device holds it to its capability
+// and its Model: a known mode, a nonzero period, a heartbeat only for Changed
+// and never below the period, a lease, distinct ids, no more than the wire's.
+[[nodiscard]] constexpr bool wellFormed(const Subscription& subscription,
+                                        std::span<const std::uint32_t> ids) noexcept
+{
+	return detail::wellFormed(subscription, ids.size(), [ids](std::size_t i) {
+		return ids[i];
+	});
+}
 
 [[nodiscard]] constexpr WriteResult writeSubscription(Output output,
-                                                      const Subscription& subscription) noexcept
+                                                      const Subscription& subscription,
+                                                      std::span<const std::uint32_t> ids) noexcept
 {
-	if (!wellFormed(subscription))
+	if (!wellFormed(subscription, ids))
 		return {Status::InvalidField};
-	const auto bytes = subscriptionHeaderBytes + 4 * std::size_t{subscription.count};
+	const auto count = subscription.mode == Mode::Off ? std::size_t{0} : ids.size();
+	const auto bytes = subscriptionBytes(count);
 	if (output.size() < bytes)
 		return {Status::BufferTooSmall};
 	detail::store<std::uint32_t>(output, 0, magic);
@@ -252,10 +342,10 @@ constexpr void store(Output bytes, std::size_t offset, T value) noexcept
 	detail::store<std::uint32_t>(output, 8, subscription.periodMs);
 	detail::store<std::uint32_t>(output, 12, subscription.heartbeatMs);
 	detail::store<std::uint32_t>(output, 16, subscription.leaseMs);
-	detail::store<std::uint16_t>(output, 20, subscription.count);
+	detail::store<std::uint16_t>(output, 20, static_cast<std::uint16_t>(count));
 	detail::store<std::uint16_t>(output, 22, std::uint16_t{0});
-	for (std::size_t i = 0; i < subscription.count; ++i)
-		detail::store<std::uint32_t>(output, subscriptionHeaderBytes + 4 * i, subscription.ids[i]);
+	for (std::size_t i = 0; i < count; ++i)
+		detail::store<std::uint32_t>(output, subscriptionHeaderBytes + 4 * i, ids[i]);
 	return {Status::Ok, bytes};
 }
 
@@ -267,22 +357,25 @@ constexpr void store(Output bytes, std::size_t offset, T value) noexcept
 		return {Status::InvalidMagic};
 	if (detail::load<std::uint16_t>(input, 4) != version)
 		return {Status::InvalidVersion};
-	Subscription subscription;
+	SubscriptionResult result{Status::Ok};
+	auto& subscription = result.subscription;
 	subscription.mode = static_cast<Mode>(std::to_integer<std::uint8_t>(input[6]));
 	subscription.periodMs = detail::load<std::uint32_t>(input, 8);
 	subscription.heartbeatMs = detail::load<std::uint32_t>(input, 12);
 	subscription.leaseMs = detail::load<std::uint32_t>(input, 16);
 	const auto count = detail::load<std::uint16_t>(input, 20);
-	if (input[7] != std::byte{0} || detail::load<std::uint16_t>(input, 22) != 0 || count > maxItems)
+	if (input[7] != std::byte{0} || detail::load<std::uint16_t>(input, 22) != 0 ||
+	    count > wireMaxItems)
 		return {Status::InvalidField};
-	if (input.size() != subscriptionHeaderBytes + 4 * std::size_t{count})
+	if (input.size() != subscriptionBytes(count))
 		return {Status::InvalidLength};
-	subscription.count = count;
-	for (std::size_t i = 0; i < count; ++i)
-		subscription.ids[i] = detail::load<std::uint32_t>(input, subscriptionHeaderBytes + 4 * i);
-	if (!wellFormed(subscription))
+	result.count = count;
+	result.idBytes = input.subspan(subscriptionHeaderBytes);
+	if (!detail::wellFormed(subscription, count, [&result](std::size_t i) {
+		    return result.id(i);
+	    }))
 		return {Status::InvalidField};
-	return {Status::Ok, subscription};
+	return result;
 }
 
 // A push frame's header, written before its body (which the caller places at
@@ -291,7 +384,8 @@ constexpr void store(Output bytes, std::size_t offset, T value) noexcept
                                                     std::uint32_t sequence,
                                                     std::uint32_t bodyBytes) noexcept
 {
-	if (session == 0 || sequence == 0 || bodyBytes < 2 || bodyBytes > read_many::maxReplyPayload)
+	if (session == 0 || sequence == 0 || bodyBytes < 2 ||
+	    bodyBytes > wireMaxPushBytes - headerBytes)
 		return {Status::InvalidField};
 	if (output.size() < headerBytes + bodyBytes)
 		return {Status::BufferTooSmall};
@@ -333,7 +427,8 @@ constexpr void store(Output bytes, std::size_t offset, T value) noexcept
 	for (std::size_t i = 28; i < headerBytes; ++i)
 		zeros = zeros && frame[i] == std::byte{0};
 	if (frame[5] != std::byte{pushFlags} || frame[6] != std::byte{pushOperation} || !zeros ||
-	    session == 0 || sequence == 0 || bodyBytes < 2 || bodyBytes > read_many::maxReplyPayload)
+	    session == 0 || sequence == 0 || bodyBytes < 2 ||
+	    bodyBytes > wireMaxPushBytes - headerBytes)
 		return {Status::InvalidField};
 	if (frame.size() - headerBytes != bodyBytes)
 		return {Status::InvalidLength};
@@ -350,7 +445,7 @@ parseItems(Input body, std::span<const std::uint32_t> subscribed, Mode mode) noe
 	const auto count = detail::load<std::uint16_t>(body, 0);
 	if (count > subscribed.size() || (mode == Mode::Every && count != subscribed.size()))
 		return {Status::InvalidField};
-	ItemsResult result{Status::Ok, {}, count};
+	ItemsResult result{Status::Ok, count, body.subspan(2)};
 	std::size_t cursor = 2, next = 0;
 	for (std::size_t i = 0; i < count; ++i) {
 		if (body.size() - cursor < 8)
@@ -370,8 +465,6 @@ parseItems(Input body, std::span<const std::uint32_t> subscribed, Mode mode) noe
 		cursor += 8;
 		if (length > body.size() - cursor)
 			return {Status::Truncated};
-		result.items[i] = {id, static_cast<read_many::ItemStatus>(status),
-		                   body.subspan(cursor, length)};
 		cursor += length;
 	}
 	return cursor == body.size() ? result : ItemsResult{Status::InvalidLength};

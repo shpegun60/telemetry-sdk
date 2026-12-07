@@ -26,7 +26,7 @@ A device that can push lists one more protocol file
 
 | Read (`TSB1` capability) | Write (the host's subscription) |
 | --- | --- |
-| `u32 magic` `TSB1`, `u16 version` 1, `u16 maxItems` (1..32), `u32 minPeriodMs`, `u32 minLeaseMs`, `u32 maxLeaseMs`, `u32 pushBytes` (the largest push frame), `u8 modes` (bit 0 Every, bit 1 Changed), reserved zero | `u32 magic` `TSB1`, `u16 version` 1, `u8 mode` (0 off, 1 Every, 2 Changed), `u8` reserved, `u32 periodMs`, `u32 heartbeatMs` (Changed only, at least the period), `u32 leaseMs`, `u16 count`, `u16` reserved, then `count` PackedIds |
+| `u32 magic` `TSB1`, `u16 version` 1, `u16 maxItems` (1..16377, the device's own), `u32 minPeriodMs`, `u32 minLeaseMs`, `u32 maxLeaseMs`, `u16 pushBytes` (the largest push frame, from 34), `u8 modes` (bit 0 Every, bit 1 Changed), reserved zero | `u32 magic` `TSB1`, `u16 version` 1, `u8 mode` (0 off, 1 Every, 2 Changed), `u8` reserved, `u32 periodMs`, `u32 heartbeatMs` (Changed only, at least the period), `u32 leaseMs`, `u16 count`, `u16` reserved, then `count` PackedIds |
 
 - The write is one final resource WRITE at cursor 0; a write that does not
   parse, names a Field ReadMany would not admit (not a scalar or open enum,
@@ -38,6 +38,13 @@ A device that can push lists one more protocol file
   lease runs out. Writing it again - the same or another - renews the lease.
   A serial link gives no sign that its host has gone, which is why the lease
   is not optional: a host renews at half the lease.
+
+How many Fields one subscription names is the device's own: `maxItems`
+says it, and `pushBytes` says how large a push it can make. The wire's own
+bounds are what one Resource WRITE carries (16377 ids in 65535 bytes) and
+what the u16 names (a push of 65535 bytes). A host learns the device's from
+the capability and subscribes within it; the device refuses more, and a
+subscription whose push could not fit its `pushBytes`.
 
 ## The push frame
 
@@ -52,7 +59,7 @@ A TEQ1 frame ([WireV3.md](WireV3.md#request-and-reply-frames-teq1-v1)) with:
 | endpoint | 0 |
 | dispatch, endpointStatus | 0 |
 | expectedResponseBytes | 0 |
-| payload | a ReadMany reply body: the subscribed Fields in subscription order (Every), or only those whose bytes changed since the last push (Changed); none for a heartbeat |
+| payload | a ReadMany reply body (records of `u32 id`, `u8 status`, `u8` zero, `u16 length`, the value; after a `u16 count`): the subscribed Fields in subscription order (Every), or only those whose bytes changed since the last push (Changed); none for a heartbeat. Unlike a ReadMany reply it may carry more than 32 Fields and more than 514 bytes, up to the capability's `pushBytes` |
 
 A gap in the sequence tells the host a push was lost or dropped; a heartbeat
 (Changed mode, nothing changed) keeps the host's "Stale" honest. A device
@@ -74,7 +81,9 @@ if (server.closed()) endpoint.end();            // the session's end
 ```
 
 `SubscriptionEndpoint` (component `resource_adapter`, beside the device's
-other files; its wire, `SubscribeWire.hpp`, is in `encoded_wire`):
+other files; its wire, `SubscribeWire.hpp`, is in `encoded_wire`) takes
+ReadMany's 32 Fields a subscription; `BasicSubscriptionEndpoint<N>` takes N,
+and its capability says so:
 
 - serves `subscribe.bin` (the capability on read, the subscription on write)
   against the Model's ReadMany admission;
@@ -86,11 +95,15 @@ other files; its wire, `SubscribeWire.hpp`, is in `encoded_wire`):
 - a push that cannot go out (the transmitter still busy with the last push, a
   TCP peer that stopped reading) is not queued: the next one carries the newer
   values (coalescing), and the sequence number shows the gap;
-- Changed keeps the last pushed bytes of each item (at most 32 x 8 bytes) to
-  compare with.
+- the Fields are read in ReadMany's batches of 32 into one push;
+- Changed keeps the last pushed bytes of each item (8 bytes, its length and
+  its status) to compare with.
 
-Memory: `pushBytes` (32 + up to 514) plus 256 bytes for Changed and the
-subscription itself; nothing when the endpoint is not compiled in.
+Memory: the push buffer (`pushBytes`: 546 bytes hold 32 Fields of 8 bytes)
+plus 14 bytes for each Field the endpoint can hold (its id and what Changed
+compares) - 448 bytes for the default 32; nothing when the endpoint is not
+compiled in. A subscription is checked for repeated ids in quadratic time, so
+a device's own limit is best a few hundred Fields.
 
 ## The hosts' part
 
@@ -103,8 +116,10 @@ Every client the SDK has takes subscriptions the same way (the C++
 `Subscriber` is in component `files_client`, since it writes a device file
 through the client's queue):
 
-- A `Subscriber` holds the subscription: `start()` with the Fields' ids, the
-  period, the mode and the lease; `submitDue(subscriber, client, now)` from the
+- A `Subscriber` holds the subscription: `start(settings, ids, session,
+  file)` with the mode, the period, the heartbeat and the lease, and the
+  Fields' ids - up to 32, or N for a `BasicSubscriber<N>`, and no more than
+  the device's `maxItems`; `submitDue(subscriber, client, now)` from the
   owner's loop writes `subscribe.bin` through the client's own queue and renews
   it at half the lease; `onPush(frame)` gives each push's Fields (ReadMany
   records), the pushes missed and whether it was a heartbeat; `stop()` writes
