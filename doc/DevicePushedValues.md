@@ -73,7 +73,8 @@ if (server.reply().empty())                     // never inside or before a repl
 if (server.closed()) endpoint.end();            // the session's end
 ```
 
-`SubscriptionEndpoint` (beside `ReadManyProfile` in the encoded server):
+`SubscriptionEndpoint` (component `resource_adapter`, beside the device's
+other files; its wire, `SubscribeWire.hpp`, is in `encoded_wire`):
 
 - serves `subscribe.bin` (the capability on read, the subscription on write)
   against the Model's ReadMany admission;
@@ -98,7 +99,9 @@ sends it to the `Subscriber`, everything else to the client waiting for a
 reply. A push must never reach that client - it would end the request it is
 waiting for as a malformed reply.
 
-Every client the SDK has takes subscriptions the same way:
+Every client the SDK has takes subscriptions the same way (the C++
+`Subscriber` is in component `files_client`, since it writes a device file
+through the client's queue):
 
 - A `Subscriber` holds the subscription: `start()` with the Fields' ids, the
   period, the mode and the lease; `submitDue(subscriber, client, now)` from the
@@ -134,8 +137,13 @@ Every client the SDK has takes subscriptions the same way:
    `DeviceClient` and `DynamicClient` get `subscribe`.
 3. **The web runtime and Qt.** Built so far: [web/push.js](../web/push.js) -
    the wire and a `PushSubscriber` as the C++ one, held to a device's bytes by
-   [tests/push_web](../tests/push_web/README.md). Left: routing pushes in the
-   `WebSocketConnection`;
+   [tests/push_web](../tests/push_web/README.md); the Qt TCP transport frames a
+   push under either reply and emits it as `DeviceTransport::pushReceived()`,
+   never as a reply, a push may follow a Resource reply in the same read, and a
+   Resource request sent while a push is still arriving switches the framing at
+   the push's end ([tests/link_transport](../tests/link_transport/README.md)).
+   Left: routing pushes in the `WebSocketConnection`; the serial transport,
+   which has no Resource writes after admission and so cannot subscribe yet;
    `ConnectionSession` chooses push over polling; the Watchlist's rate and
    "Stale" follow the pushes. UX and the client follow without API changes.
 

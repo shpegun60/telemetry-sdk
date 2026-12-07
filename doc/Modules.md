@@ -78,6 +78,10 @@ format and sampling behavior. Its layout is the header-only `values_wire`, which
 `readValues` checks a whole values.bin against a parsed RuntimeSchema - magic,
 version, size, the descriptor's fingerprint, every status and blank - before
 it hands out one span per Field for DynamicValueView. `qt_connection` brings it.
+Device-pushed values split the same way: `resource_adapter` serves
+`subscribe.bin` and makes the pushes (`SubscriptionEndpoint`), `files_client`
+holds a host's subscription (`Subscriber`), and both share `SubscribeWire.hpp`
+from `encoded_wire` ([Device-pushed values](DevicePushedValues.md)).
 
 Old Client and Resource/Telemetry include trees and compatibility facades are
 removed. Applications must update their includes and client/transport namespaces
