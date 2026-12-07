@@ -83,14 +83,14 @@ def main():
     try:
         prefix = out / 'prefix'
         run('package-configure', [cmake, '-S', ROOT, '-B', out / 'package', *common,
-            '-DTELEMETRY_COMPONENTS=qt_connection;tcp_server', '-DCMAKE_DISABLE_FIND_PACKAGE_Qt6SerialPort=ON',
+            '-DTELEMETRY_COMPONENTS=qt_connection;tcp_server;resource_adapter', '-DCMAKE_DISABLE_FIND_PACKAGE_Qt6SerialPort=ON',
             '-DCMAKE_INSTALL_PREFIX=' + str(prefix)])
         run('package-install', [cmake, '--build', out / 'package', '--target', 'install', '-j2'])
         relocated = out / 'relocated-prefix'
         prefix.rename(relocated)
         consumer = out / 'consumer'
         consumer.mkdir()
-        for name in ('Framer.cpp', 'Channel.cpp', 'Resource.cpp', 'Trace.cpp', 'CMakeLists.txt'):
+        for name in ('Framer.cpp', 'Channel.cpp', 'Resource.cpp', 'Push.cpp', 'Trace.cpp', 'CMakeLists.txt'):
             shutil.copy2(HERE / name, consumer / name)
         search = str(relocated) + (';' + args.qt_prefix if args.qt_prefix else '')
         run('consumer-configure', [cmake, '-S', consumer, '-B', out / 'consumer-build', *common,
@@ -105,7 +105,8 @@ def main():
 
         for target, pattern, floor in (('framer', r'Link framer: (\d+) checks, 0 failures', 60),
                                        ('channel', r'Link channel: (\d+) checks, 0 failures', 25),
-                                       ('resource', r'Resource exchange: (\d+) checks, 0 failures', 40)):
+                                       ('resource', r'Resource exchange: (\d+) checks, 0 failures', 40),
+                                       ('push', r'Push routing: (\d+) checks, 0 failures', 30)):
             found = re.findall(pattern, run(target + '-execute', [executable(target)], 60))
             if len(found) != 1 or int(found[0]) < floor:
                 raise RuntimeError('Missing maintained nonzero check count: ' + target)

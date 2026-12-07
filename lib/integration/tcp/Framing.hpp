@@ -7,6 +7,9 @@
  * A ready frame borrows stable storage until release(). Framing failures latch
  * until reset() at a genuinely new connection boundary. Resource replies need
  * the one outstanding operation; timeout/EOF never completes a short error.
+ * A host's reader also frames a device's push (TEQ1 flags 2) whichever reply
+ * it waits for: a Resource reply never starts with the TEQ1 magic, so the two
+ * cannot be confused. The caller routes it by subscribe::isPush(frame()).
  */
 #ifndef TELEMETRY_INTEGRATION_TCP_FRAMING_HPP
 #define TELEMETRY_INTEGRATION_TCP_FRAMING_HPP
@@ -15,6 +18,7 @@
 #include <resource/Types.hpp>
 #include <resource/protocol/Wire.hpp>
 #include <wire/EncodedWire.hpp>
+#include <wire/SubscribeWire.hpp>
 #include <algorithm>
 #include <cstring>
 
@@ -48,7 +52,8 @@ struct FeedResult {
 //   Input overlapping storage is refused without consuming bytes or changing state.
 // - frame()/ready()/partial()/empty()/failed(): Inspect framing state.
 // - release(): Retire a ready frame without changing its bytes.
-// - expect(): Change reply interpretation only at an empty boundary.
+// - expect(): Change reply interpretation at an empty boundary, or - for a
+//   host - at the end of the TEQ1 frame in progress (a push identifies itself).
 // - close(): Latch closure without releasing external transport storage.
 // - reset(): Begin a new, externally established connection boundary.
 class FrameReader {
@@ -137,16 +142,33 @@ public:
 		if (ready()) {
 			used_ = header_ = total_ = 0;
 			status_ = Status::NeedMore;
+			if (pending_) {
+				mode_ = pendingMode_;
+				operation_ = pendingOperation_;
+				pending_ = false;
+			}
 		}
 	}
 
+	// A host may ask for another reply while a TEQ1 frame - a push - is still
+	// arriving: that frame is read as it began, and the new mode applies from
+	// its end. A Resource frame in progress, or a request reader, refuses.
 	[[nodiscard]] bool
 	expect(Mode mode, resource::protocol::Op operation = resource::protocol::Op::Read) noexcept
 	{
-		if (!empty() || failed())
+		if (failed())
 			return false;
+		if (!empty()) {
+			if (ready() || !encoded_ || mode_ == Mode::Request || mode == Mode::Request)
+				return false;
+			pendingMode_ = mode;
+			pendingOperation_ = operation;
+			pending_ = true;
+			return true;
+		}
 		mode_ = mode;
 		operation_ = operation;
+		pending_ = false;
 		return true;
 	}
 
@@ -162,6 +184,7 @@ public:
 		status_ = Status::NeedMore;
 		mode_ = mode;
 		operation_ = operation;
+		pending_ = false;
 	}
 
 private:
@@ -183,7 +206,8 @@ private:
 	{
 		using resource::protocol::Op;
 		const auto first = std::to_integer<unsigned>(storage_[0]);
-		encoded_ = mode_ == Mode::EncodedReply || (mode_ == Mode::Request && first == 0x54);
+		// A Resource reply starts with its status (0..8); 0x54 there is a push.
+		encoded_ = mode_ == Mode::EncodedReply || first == 0x54;
 		if (encoded_) {
 			if (first != 0x54) {
 				status_ = Status::Invalid;
@@ -268,8 +292,16 @@ private:
 		}
 		total_ = header_ + payload;
 		if (encoded_) {
-			// parse() inspects only this initialized header; it does not read payload.
-			const auto checked = protocol::encoded::parse(Input{storage_}.first(total_));
+			// Both parsers inspect only this initialized header; they do not read payload.
+			const auto frame = Input{storage_}.first(total_);
+			if (mode_ != Mode::Request && protocol::encoded::subscribe::isPush(frame)) {
+				if (!protocol::encoded::subscribe::parsePush(frame)) {
+					status_ = Status::Invalid;
+					return false;
+				}
+				return true;
+			}
+			const auto checked = protocol::encoded::parse(frame);
 			if (!checked || checked.header.reply != (mode_ == Mode::EncodedReply)) {
 				status_ = Status::Invalid;
 				return false;
@@ -284,6 +316,9 @@ private:
 	std::size_t used_ = 0, header_ = 0, total_ = 0;
 	Status status_ = Status::NeedMore;
 	bool encoded_ = false;
+	bool pending_ = false;
+	Mode pendingMode_ = Mode::Request;
+	resource::protocol::Op pendingOperation_ = resource::protocol::Op::Read;
 };
 } // namespace telemetry::integration::tcp
 #endif // TELEMETRY_INTEGRATION_TCP_FRAMING_HPP

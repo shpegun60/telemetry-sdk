@@ -13,6 +13,7 @@
 #include <resource/protocol/Packets.hpp>
 #include <telemetry/type/WireTypes.hpp>
 #include <wire/EncodedWire.hpp>
+#include <wire/SubscribeWire.hpp>
 #include <QtCore/QTimer>
 #include <algorithm>
 #include <array>
@@ -324,11 +325,25 @@ struct LinkTransport::Impl {
 				     QStringLiteral(" frame"));
 				return;
 			}
+			if (phase == Phase::Encoded &&
+			    telemetry::protocol::encoded::subscribe::isPush(framer->frame())) {
+				// A push answers no request: it leaves the one awaited, and its
+				// deadline, as they are.
+				const auto bytes = copy(framer->frame());
+				framer->release();
+				auto* target = &owner;
+				const auto arrival = incomingArrival;
+				later(0, [target, bytes, arrival] {
+					Q_EMIT target->pushReceived(bytes, arrival);
+				});
+				continue;
+			}
 			if ((phase == Phase::Encoded || phase == Phase::FilesOnly) && resourceExchange) {
 				// A Resource reply has no identity; it answers the one outstanding
-				// request. Bytes beyond it were never asked for.
-				if (!awaiting || !incoming.isEmpty() || device.bytesAvailable() != 0) {
-					fail(QStringLiteral("Unsolicited bytes after a Resource reply"));
+				// request. What follows it is framed as Encoded: a push, or a
+				// reply with its own identity, passes; anything else fails there.
+				if (!awaiting) {
+					fail(QStringLiteral("Unsolicited Resource reply"));
 					return;
 				}
 				const auto bytes = copy(framer->frame());
@@ -345,7 +360,7 @@ struct LinkTransport::Impl {
 				later(0, [target, bytes, sentSession, sentId, arrival] {
 					Q_EMIT target->packetReceived(bytes, sentSession, sentId, arrival);
 				});
-				return;
+				continue;
 			}
 			if (phase == Phase::FilesOnly) {
 				fail(QStringLiteral("Unsolicited bytes from a files-only device"));

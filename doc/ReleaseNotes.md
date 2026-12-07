@@ -5,6 +5,21 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-07: device-pushed values through the Qt TCP transport
+
+ROADMAP SUB-1, slice 3. The push headers are installed: `SubscribeWire.hpp`
+with `encoded_wire`, the device's `SubscriptionEndpoint` with
+`resource_adapter` and the host's `Subscriber` with `files_client`
+([Modules.md](Modules.md)). The TCP `FrameReader` of a host frames a push
+under either reply (a Resource reply never starts with the TEQ1 magic), and
+`expect()` in the middle of a TEQ1 frame now applies from its end instead of
+refusing; a Resource frame in progress and a request reader still refuse.
+`LinkTransport` emits a push as `DeviceTransport::pushReceived(bytes,
+arrivalNs)`, never as `packetReceived`, and no longer fails on bytes after a
+Resource reply: they are framed as Encoded, so a push passes and anything else
+fails there ([tests/link_transport](../tests/link_transport/README.md)).
+`ConnectionSession` choosing push over polling follows.
+
 ## 2026-12-06: device-pushed values through a client's queue
 
 ROADMAP SUB-1, slice 2. `submitDue(subscriber, client, now)` hands the

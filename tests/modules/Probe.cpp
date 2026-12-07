@@ -303,6 +303,7 @@ int main()
 	           : 1;
 }
 #elif defined(MODULE_FILES_CLIENT)
+#include <integration/encoded/Subscriber.hpp>
 #include <integration/files/Client.hpp>
 
 // Any client with submitResource drives a reader; this one refuses.
@@ -326,7 +327,17 @@ int main()
 {
 	Refusing client;
 	telemetry::integration::files::FileReader<Refusing, Sink> reader{client, Sink{}};
-	return reader.start(0) == telemetry::client::Status::NotAdmitted &&
+	// A subscription's write goes through the same queue; this client refuses it too.
+	telemetry::integration::encoded::Subscriber subscriber;
+	telemetry::protocol::encoded::subscribe::Subscription wanted{};
+	wanted.mode = telemetry::protocol::encoded::subscribe::Mode::Every;
+	wanted.periodMs = 100;
+	wanted.leaseMs = 2000;
+	wanted.count = 1;
+	wanted.ids[0] = 1;
+	const bool subscribed = subscriber.start(wanted, 1, 0) &&
+	                        !telemetry::integration::encoded::submitDue(subscriber, client, 0);
+	return subscribed && reader.start(0) == telemetry::client::Status::NotAdmitted &&
 	               reader.state() == telemetry::integration::files::ReadState::Failed
 	           ? 0
 	           : 1;
@@ -374,9 +385,20 @@ int main()
 #include <integration/telemetry/v3/DescriptorFile.hpp>
 #include <integration/telemetry/v3/IdentityFile.hpp>
 #include <integration/telemetry/v3/ValuesFile.hpp>
+#include <integration/encoded/Subscription.hpp>
 
 int main()
 {
+	// subscribe.bin beside the other files, its push buffer the device's own.
+	std::array<std::byte, 256> pushBuffer{};
+	std::array<std::byte, 256> scratch{};
+	telemetry::Workspace workspace{scratch};
+	telemetry::integration::encoded::SubscriptionEndpoint pushes{model.view(), pushBuffer,
+	                                                             workspace};
+	const resource::FileEntry entry = pushes.file();
+	(void)entry;
+	if (!pushes.valid() || pushes.capability().pushBytes != pushBuffer.size())
+		return 1;
 	telemetry::descriptor::Descriptor descriptor{model};
 	resource::telemetry::v3::DescriptorFile file{descriptor};
 	std::array<std::byte, 64> out{};

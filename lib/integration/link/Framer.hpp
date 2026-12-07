@@ -15,7 +15,9 @@
  * - A Ready frame borrows the framer's storage until release().
  * - Invalid latches until reset(): a broken stream is never resynchronised
  *   inside one connection.
- * - expect() changes how replies are read only at an empty frame boundary and
+ * - expect() changes how replies are read at an empty frame boundary. While a
+ *   device's push is arriving it may also accept the change, which then applies
+ *   from the push's end: a push identifies itself under either reply. It
  *   reports false otherwise.
  * - reset() starts a new connection boundary; close() latches a closed one.
  */

@@ -9,6 +9,7 @@
 #include <resource/protocol/Packets.hpp>
 #include <telemetry/descriptor/Descriptor.hpp>
 #include <telemetry/model/Model.hpp>
+#include <wire/SubscribeWire.hpp>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -177,7 +178,11 @@ void splitFrames(Input frame, tcp::Mode mode = tcp::Mode::Request, Op op = Op::R
 		CHECK(first.status == (split == frame.size() ? tcp::Status::Ready : tcp::Status::NeedMore));
 		if (!reader.ready()) {
 			CHECK(!reader.frame().size());
-			CHECK(!reader.expect(tcp::Mode::EncodedReply) || split == 0);
+			// Mid-frame, a request reader or a Resource reply refuses another
+			// mode; a host's TEQ1 frame takes it from its end (a push).
+			const bool deferred = split != 0 && mode != tcp::Mode::Request &&
+			                      std::to_integer<unsigned>(frame[0]) == 0x54;
+			CHECK(reader.expect(tcp::Mode::EncodedReply) == (split == 0 || deferred));
 			if (split == 0)
 				CHECK(reader.expect(mode, op));
 			const auto rest = reader.feed(frame.subspan(split));
@@ -267,6 +272,36 @@ void framingChecks() noexcept
 	CHECK(reader.feed(Input{reply}.first(1)).status == tcp::Status::NeedMore);
 	CHECK(reader.feed(Input{reply}.subspan(1, 11)).status == tcp::Status::Ready);
 	CHECK(rc::parseRead(reader.frame()));
+}
+
+// A device's push (DevicePushedValues.md): a host's reader frames it under
+// either reply, split anywhere; a request reader - the device's own - refuses it.
+void pushChecks() noexcept
+{
+	namespace sw = telemetry::protocol::encoded::subscribe;
+	std::array<std::byte, ew::headerBytes + 2> push{};
+	CHECK(sw::writePushHeader(push, 7, 1, 2));
+	splitFrames(push, tcp::Mode::EncodedReply);
+	splitFrames(push, tcp::Mode::ResourceReply, Op::Write);
+	std::array<std::byte, 64> storage{};
+	tcp::FrameReader device(storage);
+	CHECK(device.feed(push).status == tcp::Status::Invalid);
+	// A pending mode applies once, at the push's end, and a reset forgets it.
+	tcp::FrameReader host(storage, tcp::Mode::EncodedReply);
+	CHECK(host.feed(Input{push}.first(3)).status == tcp::Status::NeedMore);
+	CHECK(host.expect(tcp::Mode::ResourceReply, Op::Stat));
+	CHECK(!host.expect(tcp::Mode::Request));
+	host.reset(tcp::Mode::EncodedReply);
+	CHECK(host.feed(push).status == tcp::Status::Ready);
+	host.release();
+	std::array<std::byte, 64> reply{};
+	ew::Header header{};
+	header.reply = true;
+	header.operation = ew::Operation::FieldRead;
+	header.session = 7;
+	header.requestId = 2;
+	const auto built = ew::write(reply, header, {});
+	CHECK(built && host.feed(Input{reply}.first(built.written)).status == tcp::Status::Ready);
 }
 
 void inputOverlapChecks() noexcept
@@ -492,6 +527,7 @@ int main()
 	return 1;
 #else
 	framingChecks();
+	pushChecks();
 	inputOverlapChecks();
 	serverChecks();
 	lifetimeChecks();

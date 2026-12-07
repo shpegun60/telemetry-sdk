@@ -1,15 +1,18 @@
 # Installed link transport
 
 `TcpTransport` is a `LinkTransport` over a `TcpLink` and the TCP profile's
-`ProfileFramer`. This suite proves the split along three lines, each against
+`ProfileFramer`. This suite proves the split along four lines, each against
 the relocated installed package, with no board and only ephemeral localhost
 sockets:
 
 - **Framer** (`Framer.cpp`, Qt-free, `Telemetry::tcp_link` only): encoding adds
   no wire bytes and refuses what does not fit; frames split to single bytes or
   joined back to back come out whole and in order; `expect()` is refused in the
-  middle of a frame; bytes that are not a frame, an oversized header and
-  `close()` all latch `Invalid` until `reset()`.
+  middle of a Resource reply and, in the middle of a TEQ1 frame, applies from
+  its end; a device's push is framed under either reply, alone or joined to a
+  Resource reply, and one that only looks like a push fails; bytes that are not
+  a frame, an oversized header and `close()` all latch `Invalid` until
+  `reset()`.
 - **Channel** (`Channel.cpp`): `LinkTransport` over a link that is not a socket,
   an in-memory `QIODevice` answered by the native TCP profile server. Discovery
   with the optional ReadMany profile completes through one-byte writes and
@@ -17,6 +20,14 @@ sockets:
   reported once; a broken frame, a silent peer and a zero session give their
   errors with the medium's own name (`MEMORY`), and the transport ends locally
   quiescent each time.
+- **Push** (`Push.cpp`): device-pushed values over the real TCP transport and
+  the native server with a `SubscriptionEndpoint` in its files. A `Subscriber`
+  writes `subscribe.bin`; pushes then arrive between replies, just before an
+  Encoded and a Resource reply, joined after a Resource reply, three in one
+  write, and half of one when the renewal is sent. Each reaches
+  `pushReceived()` stamped with its arrival and none reaches the backend, every
+  request completes with its own reply, a skipped push shows as missed, and the
+  stop ends the device's subscription.
 - **Trace** (`Trace.cpp`): a `ConnectionSession` over TCP against a peer that
   answers, closes right after answering, answers with bytes that are not a
   frame, or never answers. Every change of the session's observable state and

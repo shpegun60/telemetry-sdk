@@ -54,6 +54,9 @@ Q_SIGNALS:
 	void packetAccepted(quint32 session, quint32 requestId);
 	// arrivalNs: when its last byte arrived (steadyNowNs()); 0 when not known.
 	void packetReceived(QByteArray bytes, quint32 session, quint32 requestId, qint64 arrivalNs);
+	// A device's push (DevicePushedValues.md): never a reply, so it never
+	// reaches the request client; the owner hands it to its Subscriber.
+	void pushReceived(QByteArray bytes, qint64 arrivalNs);
 	void transportError(QString message);
 };
 } // namespace telemetry::integration::qt
