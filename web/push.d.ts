@@ -6,7 +6,11 @@ export const PushStatus: Readonly<{Ok: 'ok'; NotOurs: 'notOurs'; Malformed: 'mal
 export type PushStatusValue = 'ok'|'notOurs'|'malformed'|'stale';
 type PushBytesInput = Uint8Array|ArrayBuffer|ArrayBufferView;
 
-/** What a device's subscribe.bin offers; modes: bit 0 Every, bit 1 Changed. */
+/**
+ * What a device's subscribe.bin offers; modes: bit 0 Every, bit 1 Changed.
+ * maxItems is the device's own limit of Fields a subscription (1..16377);
+ * pushBytes its largest push frame.
+ */
 export interface SubscribeCapability {
 	readonly maxItems: number;
 	readonly minPeriodMs: number;

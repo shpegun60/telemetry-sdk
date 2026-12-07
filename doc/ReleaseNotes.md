@@ -5,6 +5,22 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-07: a subscription of the device's own size
+
+ROADMAP SUB-1. How many Fields one subscription names is now the device's:
+`BasicSubscriptionEndpoint<N>` holds N and its capability says so
+(`SubscriptionEndpoint` is `<32>`, as before); the push reads them in
+ReadMany's batches of 32 and may exceed ReadMany's 514 bytes, up to the
+capability's `pushBytes`. The wire's own bounds are 16377 ids and a 65535-byte
+push. On the host, `BasicSubscriber<N>` (`Subscriber` is `<32>`) and
+`start(settings, ids, session, file)`; `sw::Subscription` is the settings
+alone (mode, period, heartbeat, lease) and the ids travel beside it;
+`ItemsResult` is read with a range-for instead of an array of 32.
+`sw::maxItems`, `sw::maxSubscriptionBytes` and `sw::maxPushBytes` are gone:
+`defaultMaxItems`, `subscriptionBytes(count)`, `defaultPushBytes` and the
+`wire*` bounds replace them. `web/push.js` takes the same bounds. TSB1 stays
+version 1: only its bounds widened, before any release.
+
 ## 2026-12-07: device-pushed values through the Qt TCP transport
 
 ROADMAP SUB-1, slice 3. The push headers are installed: `SubscribeWire.hpp`

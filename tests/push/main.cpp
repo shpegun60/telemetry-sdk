@@ -15,6 +15,7 @@
  * It prints "Push: N checks, 0 failures".
  */
 
+#include <integration/encoded/Subscriber.hpp>
 #include <integration/encoded/Subscription.hpp>
 #include <telemetry/Telemetry.hpp>
 
@@ -51,6 +52,35 @@ inline constexpr ts::Model model{ts::group(
     ts::field("Flag", flag), ts::field("Big", big), ts::field("Config", config))};
 } // namespace bench
 
+// More Fields than ReadMany's 32: a device that takes 40 in one subscription.
+namespace wide {
+inline std::uint16_t values[40]{};
+inline constexpr char names[40][4] = {"w00", "w01", "w02", "w03", "w04", "w05", "w06", "w07",
+                                      "w08", "w09", "w10", "w11", "w12", "w13", "w14", "w15",
+                                      "w16", "w17", "w18", "w19", "w20", "w21", "w22", "w23",
+                                      "w24", "w25", "w26", "w27", "w28", "w29", "w30", "w31",
+                                      "w32", "w33", "w34", "w35", "w36", "w37", "w38", "w39"};
+
+template<std::size_t... I>
+constexpr auto fields(std::index_sequence<I...>)
+{
+	return ts::group("wide", ts::field(names[I], values[I])...);
+}
+
+inline constexpr ts::Model model{fields(std::make_index_sequence<40>{})};
+
+// A group's Fields have consecutive ids; the last one checks it.
+constexpr std::array<std::uint32_t, 40> idsOf()
+{
+	std::array<std::uint32_t, 40> ids{};
+	for (std::size_t i = 0; i < ids.size(); ++i)
+		ids[i] = ts::idOf<model, "wide/w00">() + static_cast<std::uint32_t>(i);
+	return ids;
+}
+
+static_assert(idsOf()[39] == ts::idOf<model, "wide/w39">());
+} // namespace wide
+
 static int checks = 0;
 static int failures = 0;
 
@@ -67,15 +97,10 @@ static std::vector<std::byte> subscription(sw::Mode mode, std::uint32_t period,
                                            std::uint32_t heartbeat, std::uint32_t lease,
                                            std::initializer_list<std::uint32_t> ids)
 {
-	sw::Subscription value;
-	value.mode = mode;
-	value.periodMs = period;
-	value.heartbeatMs = heartbeat;
-	value.leaseMs = lease;
-	for (const auto id : ids)
-		value.ids[value.count++] = id;
-	std::vector<std::byte> bytes(sw::maxSubscriptionBytes);
-	const auto written = sw::writeSubscription(bytes, value);
+	const sw::Subscription value{mode, period, heartbeat, lease};
+	const std::vector<std::uint32_t> list(ids);
+	std::vector<std::byte> bytes(sw::subscriptionBytes(list.size()));
+	const auto written = sw::writeSubscription(bytes, value, list);
 	bytes.resize(written ? written.written : 0);
 	return bytes;
 }
@@ -113,6 +138,113 @@ static T valueOf(const ts::protocol::encoded::read_many::ItemView& item)
 	return value;
 }
 
+// The item at index, read the way a host reads them: one after another.
+static ts::protocol::encoded::read_many::ItemView nth(const sw::ItemsResult& items,
+                                                      std::size_t index)
+{
+	auto item = items.begin();
+	for (std::size_t i = 0; i < index && item != items.end(); ++i)
+		++item;
+	return item != items.end() ? *item : ts::protocol::encoded::read_many::ItemView{};
+}
+
+// A subscription of more Fields than ReadMany's 32, read in its batches and
+// carried in one push; the device's limit is its own and the host learns it
+// from the capability.
+static void wideSubscription()
+{
+	constexpr auto ids = wide::idsOf();
+	for (std::size_t i = 0; i < 40; ++i)
+		wide::values[i] = static_cast<std::uint16_t>(1000 + i);
+	std::array<std::byte, 64> scratch{};
+	ts::Workspace workspace{scratch};
+	// The push of 40 Fields of 2 bytes: header, count, 40 records of 8 + 2.
+	constexpr std::size_t pushBytes = ts::protocol::encoded::headerBytes + 2 + 40 * 10;
+	std::array<std::byte, pushBytes> buffer{};
+	en::BasicSubscriptionEndpoint<40> endpoint{wide::model.view(), buffer, workspace};
+	auto table = ::resource::filesystem(endpoint.file());
+	const auto files = table.view();
+	std::array<std::byte, sw::capabilityBytes> image{};
+	(void)files.read(0, 0, image);
+	const auto capability = sw::parseCapability(image);
+	check(endpoint.valid() && capability && capability.capability.maxItems == 40 &&
+	          capability.capability.pushBytes == pushBytes,
+	      "the capability states the endpoint's own 40 Fields and its push size");
+
+	// The host's half, sized for the device: the write it makes is the device's input.
+	en::BasicSubscriber<40> subscriber;
+	check(subscriber.start({sw::Mode::Every, 100, 0, 2000}, ids, 7, 0),
+	      "a subscriber for 40 takes 40 ids");
+	en::Subscriber small;
+	check(!small.start({sw::Mode::Every, 100, 0, 2000}, ids, 7, 0),
+	      "the default subscriber holds 32 and refuses 40");
+	const auto packet = subscriber.due(0);
+	const auto body = packet.subspan(::resource::protocol::wire::writeRequestHeaderSize);
+	endpoint.bind(7);
+	check(files.write(0, 0, body, true).status == ::resource::Status::Ok && endpoint.active() &&
+	          endpoint.items().size() == 40,
+	      "the device takes a subscription of 40");
+	subscriber.sent(0);
+
+	auto frame = endpoint.pump(1000, true);
+	auto event = subscriber.onPush(frame);
+	bool inOrder = event.status == en::PushStatus::Ok && event.items.count == 40;
+	std::size_t index = 0;
+	for (const auto item : event.items) {
+		inOrder = inOrder && index < 40 && item.id == ids[index] &&
+		          valueOf<std::uint16_t>(item) == 1000 + index;
+		++index;
+	}
+	check(inOrder && index == 40 && frame.size() == pushBytes,
+	      "one push carries all 40, across ReadMany's batch of 32, in order");
+
+	// Changed over 40: one change below the batch boundary and one above it.
+	check(subscriber.start({sw::Mode::Changed, 50, 500, 2000}, ids, 7, 0), "Changed over 40");
+	check(files.write(0, 0, subscriber.due(2000).subspan(16), true).status ==
+	          ::resource::Status::Ok,
+	      "the device takes it");
+	subscriber.sent(2000);
+	frame = endpoint.pump(3000, true);
+	check(subscriber.onPush(frame).items.count == 40, "the first Changed push has all 40");
+	wide::values[2] = 7;
+	wide::values[35] = 9;
+	frame = endpoint.pump(3050, true);
+	event = subscriber.onPush(frame);
+	check(event.status == en::PushStatus::Ok && event.items.count == 2 &&
+	          nth(event.items, 0).id == ids[2] &&
+	          valueOf<std::uint16_t>(nth(event.items, 0)) == 7 &&
+	          nth(event.items, 1).id == ids[35] && valueOf<std::uint16_t>(nth(event.items, 1)) == 9,
+	      "two changes, one each side of the batch boundary, in subscription order");
+
+	// The device's own bounds: a capability of 39, and a push too small for 40.
+	std::array<std::byte, 64> scratch2{};
+	ts::Workspace workspace2{scratch2};
+	std::array<std::byte, pushBytes> buffer2{};
+	en::BasicSubscriptionEndpoint<40> fewer{
+	    wide::model.view(), buffer2, workspace2, {10, 500, 60000, 39, sw::modeEvery}};
+	auto fewerTable = ::resource::filesystem(fewer.file());
+	fewer.bind(7);
+	const auto writeTo = [](auto& view, std::span<const std::uint32_t> list) {
+		const sw::Subscription settings{sw::Mode::Every, 100, 0, 2000};
+		std::vector<std::byte> bytes(sw::subscriptionBytes(list.size()));
+		(void)sw::writeSubscription(bytes, settings, list);
+		return view.write(0, 0, bytes, true).status == ::resource::Status::Ok;
+	};
+	auto fewerView = fewerTable.view();
+	check(!writeTo(fewerView, ids) && writeTo(fewerView, std::span{ids}.first(39)),
+	      "a capability of 39 refuses 40 and takes 39");
+	en::BasicSubscriptionEndpoint<40> over{
+	    wide::model.view(), buffer2, workspace2, {10, 500, 60000, 41, sw::modeEvery}};
+	check(!over.valid(), "limits above the endpoint's capacity make no capability");
+	std::array<std::byte, 200> tight{};
+	en::BasicSubscriptionEndpoint<40> cramped{wide::model.view(), tight, workspace2};
+	auto crampedTable = ::resource::filesystem(cramped.file());
+	auto crampedView = crampedTable.view();
+	cramped.bind(7);
+	check(!writeTo(crampedView, ids) && writeTo(crampedView, std::span{ids}.first(16)),
+	      "a push buffer too small for 40 refuses them and takes 16");
+}
+
 int main()
 {
 	constexpr auto voltage = ts::idOf<bench::model, "bench/Voltage">();
@@ -124,12 +256,12 @@ int main()
 
 	std::array<std::byte, 128> scratch{};
 	ts::Workspace workspace{scratch};
-	std::array<std::byte, sw::maxPushBytes> buffer{};
+	std::array<std::byte, sw::defaultPushBytes> buffer{};
 	en::SubscriptionEndpoint endpoint{
 	    bench::model.view(),
 	    buffer,
 	    workspace,
-	    {10, 500, 60000, sw::maxItems, sw::modeEvery | sw::modeChanged}};
+	    {10, 500, 60000, sw::defaultMaxItems, sw::modeEvery | sw::modeChanged}};
 	auto table = ::resource::filesystem(endpoint.file());
 	const auto files = table.view();
 	const auto write = [&](const std::vector<std::byte>& bytes) {
@@ -144,7 +276,8 @@ int main()
 	check(read.status == ::resource::Status::Ok && capability &&
 	          capability.capability.minPeriodMs == 10 &&
 	          capability.capability.maxLeaseMs == 60000 &&
-	          capability.capability.pushBytes == sw::maxPushBytes &&
+	          capability.capability.maxItems == sw::defaultMaxItems &&
+	          capability.capability.pushBytes == sw::defaultPushBytes &&
 	          capability.capability.modes == (sw::modeEvery | sw::modeChanged),
 	      "subscribe.bin reads as the capability");
 
@@ -178,8 +311,7 @@ int main()
 	auto push = sw::parsePush(frame);
 	auto items = sw::parseItems(push.push.body, every, sw::Mode::Every);
 	check(push && push.push.session == 7 && push.push.sequence == 1 && items && items.count == 5 &&
-	          valueOf<float>(items.items[0]) == 230.0f &&
-	          valueOf<std::uint64_t>(items.items[4]) == 1,
+	          valueOf<float>(nth(items, 0)) == 230.0f && valueOf<std::uint64_t>(nth(items, 4)) == 1,
 	      "the first push goes out at once, every Field in subscription order");
 	check(sw::isPush(frame) && !ts::protocol::encoded::parse(frame),
 	      "today's parse() still refuses a push");
@@ -188,7 +320,7 @@ int main()
 	frame = endpoint.pump(now + 100, true);
 	push = sw::parsePush(frame);
 	items = sw::parseItems(push.push.body, every, sw::Mode::Every);
-	check(push && push.push.sequence == 2 && valueOf<std::uint32_t>(items.items[1]) == 5,
+	check(push && push.push.sequence == 2 && valueOf<std::uint32_t>(nth(items, 1)) == 5,
 	      "the next period's push");
 
 	// A busy transmitter: the push is skipped, not queued; the next one is newer.
@@ -199,7 +331,7 @@ int main()
 	frame = endpoint.pump(now + 300, true);
 	push = sw::parsePush(frame);
 	items = sw::parseItems(push.push.body, every, sw::Mode::Every);
-	check(push && push.push.sequence == 4 && valueOf<std::uint32_t>(items.items[1]) == 7,
+	check(push && push.push.sequence == 4 && valueOf<std::uint32_t>(nth(items, 1)) == 7,
 	      "the next push carries the newest value; the gap in the sequence shows the skip");
 
 	// The lease: renewed by writing again, gone when not.
@@ -224,8 +356,8 @@ int main()
 	bench::voltage = 231.5f;
 	frame = endpoint.pump(now + 100, true);
 	items = sw::parseItems(sw::parsePush(frame).push.body, watched, sw::Mode::Changed);
-	check(items && items.count == 1 && items.items[0].id == voltage &&
-	          valueOf<float>(items.items[0]) == 231.5f,
+	check(items && items.count == 1 && nth(items, 0).id == voltage &&
+	          valueOf<float>(nth(items, 0)) == 231.5f,
 	      "one Field changed: one item");
 	frame = endpoint.pump(now + 300, true);
 	items = sw::parseItems(sw::parsePush(frame).push.body, watched, sw::Mode::Changed);
@@ -235,7 +367,7 @@ int main()
 	      "a change while the transmitter is busy is skipped");
 	frame = endpoint.pump(now + 400, true);
 	items = sw::parseItems(sw::parsePush(frame).push.body, watched, sw::Mode::Changed);
-	check(items && items.count == 1 && items.items[0].id == flag,
+	check(items && items.count == 1 && nth(items, 0).id == flag,
 	      "the skipped change is still news on the next push");
 	check(!sw::parseItems(sw::parsePush(frame).push.body, std::array<std::uint32_t, 1>{voltage},
 	                      sw::Mode::Changed),
@@ -249,6 +381,8 @@ int main()
 	endpoint.bind(8);
 	check(!endpoint.active() && endpoint.pump(now + 1000, true).empty(),
 	      "another session ends the subscription");
+
+	wideSubscription();
 
 	std::printf("Push: %d checks, %d failures\n", checks, failures);
 	return failures == 0 ? 0 : 1;

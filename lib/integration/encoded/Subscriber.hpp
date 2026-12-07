@@ -12,7 +12,8 @@
  * gives its Fields, the pushes missed since the last one and whether it was a
  * heartbeat. submitDue() hands the writes to a client's own queue. A host
  * routes frames with isPush() before its request client: a push must never
- * reach a client waiting for a reply. No allocation.
+ * reach a client waiting for a reply. No allocation: BasicSubscriber<N> holds
+ * up to N ids (a device's capability says how many it takes), Subscriber 32.
  */
 #ifndef TELEMETRY_INTEGRATION_ENCODED_SUBSCRIBER_HPP
 #define TELEMETRY_INTEGRATION_ENCODED_SUBSCRIBER_HPP
@@ -50,10 +51,15 @@ struct PushEvent {
 // - refused(): The device refused the write: the subscription is not running.
 // - onPush(): One push frame, checked and decoded.
 // - isPush(): Whether a frame is a push, to route it apart from replies.
-class Subscriber {
+template<std::size_t Capacity>
+class BasicSubscriber {
 	using Wire = protocol::encoded::subscribe::Subscription;
-	static constexpr std::size_t packetBytes = resource::protocol::wire::writeRequestHeaderSize +
-	                                           protocol::encoded::subscribe::maxSubscriptionBytes;
+	static_assert(Capacity >= 1 && Capacity <= protocol::encoded::subscribe::wireMaxItems,
+	              "a subscription names 1 to 16377 Fields");
+	static constexpr std::size_t bodyBytes =
+	    protocol::encoded::subscribe::subscriptionBytes(Capacity);
+	static constexpr std::size_t packetBytes =
+	    resource::protocol::wire::writeRequestHeaderSize + bodyBytes;
 
 public:
 	[[nodiscard]] static constexpr bool isPush(std::span<const std::byte> frame) noexcept
@@ -63,14 +69,19 @@ public:
 
 	// Subscribe on the connection's session to the Fields given, through the
 	// device's subscribe.bin at its file index; the first write is due at once.
-	// False when the subscription is not well formed.
-	[[nodiscard]] bool start(const Wire& wanted, std::uint32_t session,
-	                         resource::FileIndex file) noexcept
+	// False when the subscription is not well formed or names more than
+	// Capacity ids; the device refuses more than its capability's maxItems.
+	//   subscriber.start({.mode = Mode::Every, .periodMs = 100, .leaseMs = 2000}, ids, session, file)
+	[[nodiscard]] bool start(const Wire& wanted, std::span<const std::uint32_t> ids,
+	                         std::uint32_t session, resource::FileIndex file) noexcept
 	{
-		if (session == 0 || wanted.mode == protocol::encoded::subscribe::Mode::Off ||
-		    wanted.count == 0 || !protocol::encoded::subscribe::wellFormed(wanted))
+		if (session == 0 || wanted.mode == protocol::encoded::subscribe::Mode::Off || ids.empty() ||
+		    ids.size() > Capacity || !protocol::encoded::subscribe::wellFormed(wanted, ids))
 			return false;
 		wanted_ = wanted;
+		count_ = ids.size();
+		for (std::size_t i = 0; i < count_; ++i)
+			ids_[i] = ids[i];
 		session_ = session;
 		file_ = file;
 		running_ = true;
@@ -107,6 +118,12 @@ public:
 		return wanted_;
 	}
 
+	// The ids subscribed to, in the order the pushes carry them.
+	[[nodiscard]] std::span<const std::uint32_t> items() const noexcept
+	{
+		return {ids_.data(), count_};
+	}
+
 	// The resource WRITE packet to send now, or nothing: the first write, a
 	// renewal at half the lease, or the stop. One u32 millisecond clock; the
 	// packet lives here until the next call.
@@ -116,9 +133,10 @@ public:
 			writeDue_ = true;
 		if (!writeDue_)
 			return {};
-		Wire wire = running_ ? wanted_ : Wire{};
-		std::array<std::byte, protocol::encoded::subscribe::maxSubscriptionBytes> body{};
-		const auto bytes = protocol::encoded::subscribe::writeSubscription(body, wire);
+		std::array<std::byte, bodyBytes> body{};
+		const auto bytes =
+		    running_ ? protocol::encoded::subscribe::writeSubscription(body, wanted_, items())
+		             : protocol::encoded::subscribe::writeSubscription(body, Wire{}, {});
 		if (!bytes)
 			return {};
 		const auto packet = resource::protocol::client::makeWrite(
@@ -149,8 +167,8 @@ public:
 		if (haveSequence_ && static_cast<std::int32_t>(sequence - lastSequence_) <= 0)
 			return {PushStatus::Stale};
 		PushEvent event;
-		event.items = protocol::encoded::subscribe::parseItems(parsed.push.body, wanted_.items(),
-		                                                       wanted_.mode);
+		event.items =
+		    protocol::encoded::subscribe::parseItems(parsed.push.body, items(), wanted_.mode);
 		if (!event.items)
 			return {PushStatus::Malformed};
 		event.status = PushStatus::Ok;
@@ -164,6 +182,8 @@ public:
 
 private:
 	Wire wanted_{};
+	std::array<std::uint32_t, Capacity> ids_{};
+	std::size_t count_ = 0;
 	std::uint32_t session_ = 0;
 	resource::FileIndex file_ = 0;
 	bool running_ = false;
@@ -175,14 +195,17 @@ private:
 	std::array<std::byte, packetBytes> packet_{};
 };
 
+// The subscriber most hosts want: ReadMany's 32 Fields a subscription.
+using Subscriber = BasicSubscriber<protocol::encoded::subscribe::defaultMaxItems>;
+
 // Hand the write due now to a client's own queue - the async DeviceClient,
 // the DynamicClient, or anything with their submitResource() - so it goes out
 // in order with the requests. sent() follows the client's acceptance; a
 // refused submission leaves the write due, and a reply that is not an Ok
 // WRITE calls refused(). The Subscriber outlives the submission. True when a
 // write was handed over.
-template<class Client>
-bool submitDue(Subscriber& subscriber, Client& client, std::uint32_t now,
+template<std::size_t Capacity, class Client>
+bool submitDue(BasicSubscriber<Capacity>& subscriber, Client& client, std::uint32_t now,
                std::uint32_t timeoutMs = 30000) noexcept
 {
 	const auto packet = subscriber.due(now);

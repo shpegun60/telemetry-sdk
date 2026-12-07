@@ -329,14 +329,11 @@ int main()
 	telemetry::integration::files::FileReader<Refusing, Sink> reader{client, Sink{}};
 	// A subscription's write goes through the same queue; this client refuses it too.
 	telemetry::integration::encoded::Subscriber subscriber;
-	telemetry::protocol::encoded::subscribe::Subscription wanted{};
-	wanted.mode = telemetry::protocol::encoded::subscribe::Mode::Every;
-	wanted.periodMs = 100;
-	wanted.leaseMs = 2000;
-	wanted.count = 1;
-	wanted.ids[0] = 1;
-	const bool subscribed = subscriber.start(wanted, 1, 0) &&
-	                        !telemetry::integration::encoded::submitDue(subscriber, client, 0);
+	const std::array<std::uint32_t, 1> ids{1};
+	const bool subscribed =
+	    subscriber.start({telemetry::protocol::encoded::subscribe::Mode::Every, 100, 0, 2000}, ids,
+	                     1, 0) &&
+	    !telemetry::integration::encoded::submitDue(subscriber, client, 0);
 	return subscribed && reader.start(0) == telemetry::client::Status::NotAdmitted &&
 	               reader.state() == telemetry::integration::files::ReadState::Failed
 	           ? 0
