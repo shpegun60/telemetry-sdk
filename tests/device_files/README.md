@@ -115,6 +115,17 @@ the relocated installed package. No board; only ephemeral localhost sockets.
   callback after; a struct Field refused by the device, said in
   `watchProblem()`; a watch again after the refusal; the connection's end
   `Off`; a device without `subscribe.bin` not `pushSupported()`.
+- **DeviceServer** (`DeviceServer.cpp`). One `tcp::DeviceServer` made once,
+  with an application file and pushes, serving three connections in a row
+  through `accept()` - each one starting with no session and nothing to send -
+  to a `ConnectionSession`: the six files in order (the profile's four,
+  `subscribe.bin`, then `/logs/events.csv`), a Field read, pushes following the
+  device's value, the same outgoing bytes until `sent()`, and the connection's
+  end taking its subscription with it. Then why a Server or a DeviceServer
+  built wrong answers nothing: `fault()` for an empty buffer, buffers that
+  overlap, a table out of order, a profile inside a buffer and push limits that
+  make no capability; a faulted Server staying closed through `reset()`; a good
+  one serving again after `reset()`.
 
 ```sh
 python3 -B tests/device_files/run.py --build-dir /external/device-files \

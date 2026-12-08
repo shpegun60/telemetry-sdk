@@ -20,11 +20,27 @@
 namespace telemetry::integration::tcp {
 class EncodedProfile;
 
+// Why a Server closed itself when it was built: it answers nothing then, and
+// receive() says Closed. None for a Server built right.
+enum class ServerFault : std::uint8_t {
+	None,
+	// The receive or the reply buffer is empty.
+	EmptyBuffer,
+	// The receive buffer, the reply buffer and the Workspace's storage share bytes.
+	BuffersOverlap,
+	// The file table does not begin with the profile's own files, in their order.
+	TableOrder,
+	// The profile object lies inside a buffer or the Workspace's storage.
+	ProfileInBuffer
+};
+
 // Public methods:
 // - Server(): Borrow one stable Model, Workspace, file table and disjoint RX/TX buffers.
 // - receive(): Assemble one request and dispatch only when a complete reply fits.
 // - reply()/releaseReply(): Borrow and retire the single pending reply after transport handoff.
 // - close()/closed(): Revoke ingress without claiming physical buffer release.
+// - reset(): Serve a new connection on the same objects.
+// - fault(): Why the Server closed itself when it was built.
 // - session()/lastRequestId(): Inspect connection-bound Encoded replay guards.
 class Server {
 public:
@@ -32,9 +48,11 @@ public:
 	       Output tx) noexcept
 	    : model_(model), workspace_(workspace), files_(files), reader_(rx), tx_(tx)
 	{
-		if (buffersOverlap(rx, tx) || buffersOverlap(rx, workspace.storage()) ||
-		    buffersOverlap(tx, workspace.storage()) || rx.empty() || tx.empty())
-			close();
+		if (rx.empty() || tx.empty())
+			refuse(ServerFault::EmptyBuffer);
+		else if (buffersOverlap(rx, tx) || buffersOverlap(rx, workspace.storage()) ||
+		         buffersOverlap(tx, workspace.storage()))
+			refuse(ServerFault::BuffersOverlap);
 	}
 
 	// Explicit optional profile; its Resource providers bind a nonzero session
@@ -73,7 +91,7 @@ public:
 			begins = files.path(static_cast<resource::FileIndex>(i)) ==
 			         system.path(static_cast<resource::FileIndex>(i));
 		if (!begins) {
-			close();
+			refuse(ServerFault::TableOrder);
 			return;
 		}
 		configureProfile(profile, rx);
@@ -170,6 +188,27 @@ public:
 		return closed_;
 	}
 
+	// A new connection on the same objects: no session, no request seen, no
+	// reply pending, the reader empty and open again. The transport no longer
+	// borrows reply(). With a profile, reset the profile too (DeviceServer's
+	// accept() does both). A Server that closed itself when it was built stays
+	// closed: see fault().
+	void reset() noexcept
+	{
+		if (fault_ != ServerFault::None || handling_)
+			return;
+		closed_ = false;
+		txBytes_ = 0;
+		session_ = 0;
+		lastRequestId_ = 0;
+		reader_.reset();
+	}
+
+	[[nodiscard]] ServerFault fault() const noexcept
+	{
+		return fault_;
+	}
+
 	// The connection's session: the one its first Encoded request carried,
 	// or - with a profile - the one session.bin bound before that request,
 	// so a subscribe.bin write may come first (doc/DevicePushedValues.md).
@@ -237,10 +276,19 @@ private:
 		const Input control{reinterpret_cast<const std::byte*>(&profile), sizeof(profile)};
 		if (buffersOverlap(rx, control) || buffersOverlap(tx_, control) ||
 		    buffersOverlap(workspace_.storage(), control))
-			close();
+			refuse(ServerFault::ProfileInBuffer);
+	}
+
+	// A fault found while building: closed for good, the first reason kept.
+	void refuse(ServerFault fault) noexcept
+	{
+		if (fault_ == ServerFault::None)
+			fault_ = fault;
+		close();
 	}
 
 	bool closed_ = false, handling_ = false;
+	ServerFault fault_ = ServerFault::None;
 };
 } // namespace telemetry::integration::tcp
 #endif // TELEMETRY_INTEGRATION_TCP_SERVER_HPP

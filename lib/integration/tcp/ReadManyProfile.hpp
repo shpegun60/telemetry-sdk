@@ -15,7 +15,8 @@ class Server;
 // this object, which in turn outlives Server and every borrowed Resource reply.
 // A normal Resource WRITE (cursor zero, final, four LE bytes) chooses the host's
 // nonzero session exactly once. It invokes no Model getter or mutation. Reads
-// and STAT never choose a session; reconnect requires a fresh profile object.
+// and STAT never choose a session. A new connection calls reset() - the same
+// object, its file table still valid - or builds a fresh one.
 class ReadManyProfile {
 	using Wire = protocol::encoded::read_many::Capability;
 
@@ -112,6 +113,17 @@ public:
 	bool frozen() const noexcept
 	{
 		return frozen_;
+	}
+
+	// A new connection: no session chosen, session.bin writable once more. The
+	// providers stay where they are, so a table built on systemFiles() remains
+	// valid. Call it with the Server's reset(), never while a reply is borrowed.
+	void reset() noexcept
+	{
+		capability_.session = 0;
+		bytes_.fill(std::byte{0});
+		bound_ = false;
+		frozen_ = false;
 	}
 
 private:

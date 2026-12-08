@@ -349,7 +349,14 @@ runtime API. Це вибір межі модуля, не втрата досту
 
 ## Крок 10. Підключіть transport або files
 
-Для UART/TCP та optional files далі читайте
+Для TCP є готовий сервер, який відкривають хости SDK (Qt `ConnectionSession`,
+CLI, клієнт): один об'єкт `tcp::DeviceServer` з компонента `device_server`
+збирає descriptor, `session.bin`, ReadMany, Batch, ваші файли й, за бажанням,
+push (`subscribe.bin`). Ви лише передаєте йому байти з сокета й надсилаєте те,
+що він повертає; `accept()` на кожне нове з'єднання. Див.
+[lib/integration/tcp/README.md](../../lib/integration/tcp/README.md#the-ready-way-deviceserver).
+
+Власний протокол для UART/TCP та optional files розбирає
 [transport walkthrough](TransportWalkthrough.md). Він проходить шлях
 receive chunk → complete frame → processor → reply і пояснює, як клієнт
 знаходить index файла та читає його порціями.
