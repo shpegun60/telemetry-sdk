@@ -58,10 +58,10 @@ constexpr telemetry::Model model{
 constexpr auto valueId = telemetry::idOf<model, "test/Value">();
 
 // The application's own file, after the telemetry's.
-constexpr std::array<std::byte, 12> eventBytes{std::byte{'b'}, std::byte{'o'}, std::byte{'o'},
-                                               std::byte{'t'}, std::byte{','}, std::byte{'o'},
+constexpr std::array<std::byte, 12> eventBytes{std::byte{'b'}, std::byte{'o'},  std::byte{'o'},
+                                               std::byte{'t'}, std::byte{','},  std::byte{'o'},
                                                std::byte{'k'}, std::byte{'\n'}, std::byte{'r'},
-                                               std::byte{'u'}, std::byte{'n'}, std::byte{'\n'}};
+                                               std::byte{'u'}, std::byte{'n'},  std::byte{'\n'}};
 const resource::BytesFile events{eventBytes};
 
 using Served = tcp::DeviceServer<model, {.files = 1, .pushFields = 32}>;
@@ -127,10 +127,12 @@ struct Device {
 			if (out.empty())
 				return;
 			// The same bytes come back until sent().
-			CHECK(server.outgoing(static_cast<std::uint32_t>(clock.elapsed())).data() == out.data());
-			const bool push = out.size() > 5 && out[5] == std::byte{sw::pushFlags} &&
-			                  out[0] == std::byte{0x54};
-			socket->write(reinterpret_cast<const char*>(out.data()), static_cast<qint64>(out.size()));
+			CHECK(server.outgoing(static_cast<std::uint32_t>(clock.elapsed())).data() ==
+			      out.data());
+			const bool push =
+			    out.size() > 5 && out[5] == std::byte{sw::pushFlags} && out[0] == std::byte{0x54};
+			socket->write(reinterpret_cast<const char*>(out.data()),
+			              static_cast<qint64>(out.size()));
 			server.sent();
 			push ? ++pushes : ++replies;
 		}
@@ -143,8 +145,9 @@ struct Device {
 		pending += socket->readAll();
 		while (!pending.isEmpty()) {
 			flush();
-			const auto fed = server.receive({reinterpret_cast<const std::byte*>(pending.constData()),
-			                                 static_cast<std::size_t>(pending.size())});
+			const auto fed =
+			    server.receive({reinterpret_cast<const std::byte*>(pending.constData()),
+			                    static_cast<std::size_t>(pending.size())});
 			pending.remove(0, static_cast<qsizetype>(fed.consumed));
 			if (fed.status == tcp::Status::NeedMore)
 				break;
@@ -177,10 +180,11 @@ void serve(Device& device, unsigned round)
 	CHECK(device.server.session() != 0);
 
 	bool readOk = false;
-	CHECK(session.readFieldValue(valueId, [&](const telemetry::integration::dynamic::DynamicResult& result) noexcept {
-		const auto read = result.value.get<std::uint32_t>();
-		readOk = result.operation.succeeded() && read && read.value == value;
-	}));
+	CHECK(session.readFieldValue(
+	    valueId, [&](const telemetry::integration::dynamic::DynamicResult& result) noexcept {
+		    const auto read = result.value.get<std::uint32_t>();
+		    readOk = result.operation.succeeded() && read && read.value == value;
+	    }));
 	CHECK(await([&] {
 		return readOk;
 	}));
@@ -191,12 +195,13 @@ void serve(Device& device, unsigned round)
 	unsigned taken = 0;
 	std::uint32_t last = 0;
 	const std::array<std::uint32_t, 1> one{valueId};
-	CHECK(session.watch(one, {sw::Mode::Every, 20, 0, 4000}, [&](const en::PushEvent& event, qint64) {
-		for (const auto item : event.items)
-			if (item.id == valueId && item.payload.size() == 4)
-				std::memcpy(&last, item.payload.data(), 4);
-		++taken;
-	}));
+	CHECK(
+	    session.watch(one, {sw::Mode::Every, 20, 0, 4000}, [&](const en::PushEvent& event, qint64) {
+		    for (const auto item : event.items)
+			    if (item.id == valueId && item.payload.size() == 4)
+				    std::memcpy(&last, item.payload.data(), 4);
+		    ++taken;
+	    }));
 	CHECK(await([&] {
 		return taken >= 3 && last == value;
 	}));
@@ -246,7 +251,8 @@ void faults()
 	CHECK(order.closed() && order.fault() == tcp::ServerFault::TableOrder);
 
 	// The profile inside the reply buffer.
-	alignas(tcp::EncodedProfile) static std::array<std::byte, sizeof(tcp::EncodedProfile) + 64> inside{};
+	alignas(tcp::EncodedProfile) static std::array<std::byte, sizeof(tcp::EncodedProfile) + 64>
+	    inside{};
 	auto* placed = new (inside.data()) tcp::EncodedProfile{packed, fingerprint};
 	const auto placedTable = resource::filesystem(placed->systemFiles());
 	const tcp::Server profiled(model.view(), workspace, *placed, placedTable.view(), rx, inside);

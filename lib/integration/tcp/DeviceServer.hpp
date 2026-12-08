@@ -72,13 +72,15 @@ struct DevicePushes {
 	DevicePushes(ModelView model, Workspace& workspace) noexcept
 	    : endpoint(model, buffer, workspace)
 	{}
+
 	std::array<std::byte, Bytes> buffer{};
 	encoded::BasicSubscriptionEndpoint<Fields> endpoint;
 };
 
 template<std::size_t Bytes>
 struct DevicePushes<0, Bytes> {
-	DevicePushes(ModelView, Workspace&) noexcept {}
+	DevicePushes(ModelView, Workspace&) noexcept
+	{}
 };
 } // namespace detail
 
@@ -96,7 +98,8 @@ class DeviceServer {
 	static constexpr bool pushes = options.pushFields != 0;
 	static constexpr std::size_t systemFiles = 4;
 	static constexpr std::size_t fileCount = systemFiles + (pushes ? 1 : 0) + options.files;
-	static_assert(options.rxBytes != 0 && options.txBytes != 0, "A DeviceServer needs both buffers");
+	static_assert(options.rxBytes != 0 && options.txBytes != 0,
+	              "A DeviceServer needs both buffers");
 	static_assert(options.pushBytes > protocol::encoded::headerBytes,
 	              "A push frame must hold its header and a body");
 
@@ -109,7 +112,8 @@ public:
 	// read-many.bin, batch.bin and - with pushes - subscribe.bin. Their
 	// providers are borrowed and stay alive at stable addresses.
 	template<class... Entry>
-	    requires(sizeof...(Entry) == options.files && (std::same_as<Entry, resource::FileEntry> && ...))
+	    requires(sizeof...(Entry) == options.files &&
+	             (std::same_as<Entry, resource::FileEntry> && ...))
 	explicit DeviceServer(Entry... files) noexcept
 	    : profile_(std::span<const std::byte>(packedDescriptor), descriptor.fingerprint()),
 	      pushes_(model.view(), workspace_), table_(table(files...)),
