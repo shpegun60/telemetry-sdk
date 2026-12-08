@@ -268,7 +268,9 @@ public:
 	[[nodiscard]] Submission submitEncoded(RequestView request, F&& callback,
 	                                       std::uint32_t timeoutMs = 30000) noexcept
 	{
-		static_assert(std::is_nothrow_invocable_v<std::decay_t<F>&, const ResultView&>);
+		static_assert(
+		    std::is_nothrow_invocable_v<std::decay_t<F>&, const ResultView&>,
+		    "The callback must be noexcept: add noexcept to the lambda, [&](const auto& result) noexcept { ... }");
 		static_assert(std::is_nothrow_constructible_v<std::decay_t<F>, F&&>,
 		              "Completion ownership must be constructed without exceptions");
 		if (!validTimeout(timeoutMs))
@@ -422,8 +424,9 @@ private:
 		using Callback = std::decay_t<F>;
 		static_assert(std::is_nothrow_constructible_v<Callback, F&&>,
 		              "Completion ownership must be constructed without exceptions");
-		static_assert(std::is_nothrow_invocable_v<Callback&, const Result<R>&>,
-		              "Completion must be noexcept");
+		static_assert(
+		    std::is_nothrow_invocable_v<Callback&, const Result<R>&>,
+		    "The callback must be noexcept: add noexcept to the lambda, [&](const auto& result) noexcept { ... }");
 		if (!validTimeout(timeoutMs))
 			return {Status::InvalidArgument, {}};
 		if constexpr (std::is_pointer_v<std::remove_reference_t<F>>)

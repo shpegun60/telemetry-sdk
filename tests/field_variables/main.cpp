@@ -187,6 +187,21 @@ static_assert(std::is_same_v<ConfigField::ReadResult, ts::BorrowedValue<adc::Con
 static_assert(std::is_same_v<SamplesField::ReadResult, std::optional<adc::Samples>>);
 // A plain variable Field costs a pointer for its getter and one for its setter.
 static_assert(sizeof(ConfigField) <= 3 * sizeof(void*));
+// The check and the notification as options are the positional ones, in either
+// order (API-2 (13)).
+using PositionalConfig =
+    decltype(ts::field("Config", adc::config, &adc::checkConfig, &adc::recompute));
+static_assert(std::is_same_v<PositionalConfig, decltype(ts::field("Config", adc::config)
+                                                            .check(&adc::checkConfig)
+                                                            .onWrite(&adc::recompute))>);
+static_assert(std::is_same_v<PositionalConfig, decltype(ts::field("Config", adc::config)
+                                                            .onWrite(&adc::recompute)
+                                                            .check(&adc::checkConfig))>);
+static_assert(
+    std::is_same_v<decltype(ts::field("Limit", std::ref(adc::limit), nullptr, &adc::limitApplied)),
+                   decltype(ts::field("Limit", std::ref(adc::limit)).onWrite(&adc::limitApplied))>);
+static_assert(std::is_same_v<decltype(ts::field("Config", adc::config, &adc::checkConfig)),
+                             decltype(ts::field("Config", adc::config).check(&adc::checkConfig))>);
 
 static int checks = 0;
 static int failures = 0;
@@ -215,6 +230,24 @@ int main()
 	adc::config.rateHz = 1200;
 	check(view->rateHz == 1200, "a borrowed read sees the variable as it is now");
 	check(configField.readAs<adc::Config>().value().rateHz == 1200, "readAs copies on request");
+
+	// The chained Field checks, assigns and notifies as the positional one.
+	{
+		constexpr auto chained =
+		    ts::field("Config", adc::config).check(&adc::checkConfig).onWrite(&adc::recompute);
+		const auto saved = adc::config;
+		const auto seen = adc::recomputed;
+		check(chained.write(adc::Config{0, adc::Mode::Run, true, {1.0f, 1.0f}}) ==
+		              ts::WriteResult::InvalidValue &&
+		          adc::config.rateHz == saved.rateHz && adc::recomputed == seen,
+		      "a chained check refuses and leaves the variable as it was");
+		check(chained.write(adc::Config{750, adc::Mode::Run, true, {1.0f, 1.0f}}) ==
+		              ts::WriteResult::Applied &&
+		          adc::config.rateHz == 750 && adc::recomputed == seen + 1 && adc::lastRate == 750,
+		      "a chained Field: checked, assigned, then notified with the value held");
+		adc::config = saved;
+		adc::recomputed = seen;
+	}
 
 	// Write: an assignment; with a check that refuses, nothing changes.
 	check(configField.write(adc::Config{2000, adc::Mode::Run, false, {3.0f, 4.0f}}) ==

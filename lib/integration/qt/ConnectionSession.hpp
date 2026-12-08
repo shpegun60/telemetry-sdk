@@ -249,8 +249,12 @@ public:
 	client::Submission submitResource(client::Input request, std::uint32_t replyBytes, F&& callback,
 	                                  std::uint32_t timeoutMs = 30000) noexcept
 	{
-		static_assert(std::is_nothrow_invocable_v<std::decay_t<F>&, const client::ResultView&>);
-		static_assert(std::is_nothrow_constructible_v<std::decay_t<F>, F&&>);
+		static_assert(
+		    std::is_nothrow_invocable_v<std::decay_t<F>&, const client::ResultView&>,
+		    "The callback must be noexcept: add noexcept to the lambda, [&](const auto& result) noexcept { ... }");
+		static_assert(
+		    std::is_nothrow_constructible_v<std::decay_t<F>, F&&>,
+		    "The callback must be moved in without throwing: capture what it needs by reference or by noexcept-movable values");
 		if (writeRefused(request))
 			return {client::Status::ReadOnly, {}};
 		client::Status status;
@@ -301,8 +305,12 @@ public:
 	client::Submission batch(std::span<const BatchRequest> requests, F&& callback,
 	                         std::uint32_t timeoutMs = 30000) noexcept
 	{
-		static_assert(std::is_nothrow_invocable_v<std::decay_t<F>&, const batch::BatchResult&>);
-		static_assert(std::is_nothrow_constructible_v<std::decay_t<F>, F&&>);
+		static_assert(
+		    std::is_nothrow_invocable_v<std::decay_t<F>&, const batch::BatchResult&>,
+		    "The callback must be noexcept: add noexcept to the lambda, [&](const auto& result) noexcept { ... }");
+		static_assert(
+		    std::is_nothrow_constructible_v<std::decay_t<F>, F&&>,
+		    "The callback must be moved in without throwing: capture what it needs by reference or by noexcept-movable values");
 		client::Status status;
 		auto owner = operationStorage(status);
 		if (!owner)
@@ -351,8 +359,11 @@ public:
 	                            std::uint32_t timeoutMs = 30000) noexcept
 	{
 		static_assert(
-		    std::is_nothrow_invocable_v<std::decay_t<F>&, const read_many::ReadManyResult&>);
-		static_assert(std::is_nothrow_constructible_v<std::decay_t<F>, F&&>);
+		    std::is_nothrow_invocable_v<std::decay_t<F>&, const read_many::ReadManyResult&>,
+		    "The callback must be noexcept: add noexcept to the lambda, [&](const auto& result) noexcept { ... }");
+		static_assert(
+		    std::is_nothrow_constructible_v<std::decay_t<F>, F&&>,
+		    "The callback must be moved in without throwing: capture what it needs by reference or by noexcept-movable values");
 		client::Status status;
 		auto owner = operationStorage(status);
 		if (!owner)
@@ -381,8 +392,12 @@ public:
 	client::Submission readFieldValue(std::uint32_t id, F&& callback,
 	                                  std::uint32_t timeoutMs = 30000) noexcept
 	{
-		static_assert(std::is_nothrow_invocable_v<std::decay_t<F>&, const dynamic::DynamicResult&>);
-		static_assert(std::is_nothrow_constructible_v<std::decay_t<F>, F&&>);
+		static_assert(
+		    std::is_nothrow_invocable_v<std::decay_t<F>&, const dynamic::DynamicResult&>,
+		    "The callback must be noexcept: add noexcept to the lambda, [&](const auto& result) noexcept { ... }");
+		static_assert(
+		    std::is_nothrow_constructible_v<std::decay_t<F>, F&&>,
+		    "The callback must be moved in without throwing: capture what it needs by reference or by noexcept-movable values");
 		client::Status status;
 		auto owner = operationStorage(status);
 		if (!owner)

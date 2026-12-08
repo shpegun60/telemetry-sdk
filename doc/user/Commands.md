@@ -14,7 +14,9 @@
 
 `Command` відкриває дію: скинути лічильник, застосувати повний configuration
 block, вибрати канал, почати збереження або передати роботу прикладній черзі.
-Callback повертає `telemetry::CommandResult`. Command не має response payload;
+Callback повертає `telemetry::CommandResult` - або нічого: callback з `void`
+(наприклад, уже наявний `void resetCounters() noexcept`) після виконання
+відповідає `Executed`, обгортка не потрібна. Command не має response payload;
 якщо потрібні дані у відповіді, використовуйте [Service](Services.md).
 
 Request — або відсутній, або одна ordinary aggregate struct. Її C++-члени

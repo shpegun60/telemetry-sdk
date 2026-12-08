@@ -123,7 +123,7 @@ def main():
             4: r'Response exceeds the single DTO scratch',
             5: r'(no matching|constraints)',
             6: r'(synchronized|Lock policy)',
-            7: r'Completion must be noexcept',
+            7: r'The callback must be noexcept',
         }
         for case in range(8):
             output = run([*flags, '-fsyntax-only', '-DASYNC_NEGATIVE_CASE=' + str(case),

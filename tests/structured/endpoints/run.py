@@ -27,7 +27,7 @@ DIAGNOSTICS = {
     5: 'Field setter must return telemetry::WriteResult',
     6: 'Request must be by value or const lvalue reference',
     7: 'Command request must be an aggregate struct or void',
-    8: 'Command must return telemetry::CommandResult',
+    8: 'A Command returns telemetry::CommandResult, or void for always Executed',
     9: 'Use one request structure',
     10: 'Request must be by value or const lvalue reference',
     11: 'Structured endpoints must be noexcept',

@@ -6,9 +6,11 @@
 #include <telemetry/Telemetry.hpp>
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <span>
+#include <type_traits>
 
 namespace ts = telemetry;
 using Op = ts::Operation;
@@ -85,6 +87,12 @@ struct Owner {
 		++services;
 	}
 
+	// A Command that returns nothing: executed once it ran (API-2 (13)).
+	void done() noexcept
+	{
+		++commands;
+	}
+
 	unsigned calls() const noexcept
 	{
 		return reads + writes + commands + services;
@@ -95,7 +103,7 @@ static Owner owner;
 static constexpr ts::Model model{ts::group(
     "device", ts::field<&Owner::read, &Owner::write>("Value", owner),
     ts::field<&Owner::read>("ReadOnly", owner), ts::command<&Owner::command>("Command", owner),
-    ts::command<&Owner::noRequest>("NoRequest", owner),
+    ts::command<&Owner::noRequest>("NoRequest", owner), ts::command<&Owner::done>("Done", owner),
     ts::service<&Owner::service>("Service", owner), ts::service<&Owner::empty>("Empty", owner),
     ts::service<&Owner::noResponse>("Void", owner))};
 
@@ -118,8 +126,14 @@ static void outcome(const ts::EncodedDispatchResult& result, Op operation,
 int main()
 {
 	static_assert(ts::wireSize<Value> == 5 && ts::wireSize<Empty> == 0);
-	std::array<std::byte, model.maxScratch()> scratch{};
-	ts::Workspace workspace{scratch};
+	// The Workspace with its own bytes, as a device declares it (API-2 (13)).
+	ts::WorkspaceStorage<model.maxScratch()> workspace;
+	static_assert(std::is_base_of_v<ts::Workspace, decltype(workspace)>);
+	check(workspace.storage().size() == model.maxScratch() &&
+	          reinterpret_cast<std::uintptr_t>(workspace.storage().data()) %
+	                  alignof(std::max_align_t) ==
+	              0,
+	      "WorkspaceStorage owns aligned bytes of the Model's size");
 	std::array<std::byte, 32> output{};
 	const auto request = encoded({42, false});
 	const auto expected = encoded({43, false});
@@ -161,6 +175,12 @@ int main()
 	}
 	owner.serviceStatus = ts::ServiceStatus::Ok;
 	outcome(dispatch(Op::Command, 1), Op::Command, ts::DispatchStatus::Ok);
+	{
+		const auto calls = owner.commands;
+		outcome(dispatch(Op::Command, 2), Op::Command, ts::DispatchStatus::Ok,
+		        static_cast<unsigned>(ts::CommandResult::Executed));
+		check(owner.commands == calls + 1, "a void Command runs once and answers Executed");
+	}
 	outcome(dispatch(Op::Service, 1), Op::Service, ts::DispatchStatus::Ok);
 	outcome(dispatch(Op::Service, 2), Op::Service, ts::DispatchStatus::Ok);
 

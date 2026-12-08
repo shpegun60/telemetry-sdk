@@ -22,7 +22,7 @@ import time
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SOURCES = ['lib/telemetry/model/Adapter.cpp', 'lib/telemetry/abi/StructuredAbi.cpp']
-CHECKS = 24
+CHECKS = 26
 REFUSALS = {
     1: 'A Field binds a variable that outlives it, not a temporary value',
     2: 'A Field cannot bind a volatile variable',

@@ -43,8 +43,11 @@ class CommandDefinition {
 
 public:
 	using Request = typename Shape::Request;
-	static_assert(std::is_same_v<typename Shape::Result, telemetry::CommandResult>,
-	              "Command must return telemetry::CommandResult");
+	// A Command returns telemetry::CommandResult, or nothing: a void target
+	// that returns has done its work, and answers Executed.
+	static_assert(std::is_same_v<typename Shape::Result, telemetry::CommandResult> ||
+	                  std::is_void_v<typename Shape::Result>,
+	              "A Command returns telemetry::CommandResult, or void for always Executed");
 	static_assert(std::is_void_v<Request> || Type<Request>::kind == TypeKind::Struct,
 	              "Command request must be an aggregate struct or void");
 
@@ -85,7 +88,12 @@ private:
 		auto selected = binding_.snapshot();
 		if (!Binding::available(selected))
 			return telemetry::CommandResult::Unavailable;
-		return Binding::invoke(selected, std::forward<Args>(args)...);
+		if constexpr (std::is_void_v<typename Shape::Result>) {
+			Binding::invoke(selected, std::forward<Args>(args)...);
+			return telemetry::CommandResult::Executed;
+		} else {
+			return Binding::invoke(selected, std::forward<Args>(args)...);
+		}
 	}
 
 	const char* name_;
