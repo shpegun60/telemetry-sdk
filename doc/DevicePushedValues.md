@@ -136,9 +136,9 @@ through the client's queue):
 - A push is routed by its flag, never through the request queue: it cannot
   complete, delay or reorder a request.
 - The C++ async `DeviceClient` and `DynamicClient`, the web runtime and the Qt
-  `ConnectionSession` get the same calls; `ConnectionSession` subscribes for a
-  watched list when the device lists `subscribe.bin` and polls otherwise, so
-  UX and the client gain it without a change of their own.
+  `ConnectionSession` get the same calls. The UX Watchlist subscribes through
+  `ConnectionSession::watch()` when the device lists `subscribe.bin` and polls
+  otherwise.
 
 ## Slices
 
@@ -156,8 +156,8 @@ through the client's queue):
    checked by [tests/push/Stream.cpp](../tests/push/README.md); `submitDue()`
    hands the subscription's writes to the async `DeviceClient`'s or the
    `DynamicClient`'s own queue (`submitResource`), so they go out in order with
-   the requests. Left: the emulated device, in the client's repository. The TCP server sends a push between replies,
-   never inside one; the emulated device subscribes its Model; the async
+   the requests. The emulated device in the client's repository serves
+   `subscribe.bin` (telemetry-qt-client #162). Left: the async
    `DeviceClient` and `DynamicClient` get `subscribe`.
 3. **The web runtime and Qt.** Built so far: [web/push.js](../web/push.js) -
    the wire and a `PushSubscriber` as the C++ one, held to a device's bytes by
@@ -170,11 +170,29 @@ through the client's queue):
    tested against the native server with its profile
    ([tests/device_files](../tests/device_files/README.md)); `Server::session()`
    gives the profile's session as soon as `session.bin` binds it, so a
-   subscription may come before the first read. Left: routing pushes in the
-   `WebSocketConnection`; the serial transport, which has no Resource writes
-   after admission and so cannot subscribe yet;
-   `ConnectionSession` chooses push over polling; the Watchlist's rate and
-   "Stale" follow the pushes. UX and the client follow without API changes.
+   subscription may come before the first read. The UX Watchlist chooses push
+   over polling for its scalar Fields, and its "Stale" follows the pushes
+   (telemetry-ux #184, telemetry-qt-client #163). Left: the serial transport,
+   which has no Resource writes after admission and so cannot subscribe yet.
+4. **The web runtime's connection - designed, deferred until a device serves
+   telemetry over WebSocket** (decided 8 December 2026). Today the web runtime
+   reaches only the UX demo server, whose native peer answers request by
+   request, and `bindWebSocket` hands every message to the request client, so
+   a push would end the request in flight. The design:
+   - `bindWebSocket` routes each message by its first bytes: a TEQ1 push to
+     the session, any other TEQ1 frame to the request client, a Resource frame
+     to the session's file writer.
+   - The subscription is written as on TCP: a Resource WRITE of
+     `subscribe.bin` on the same WebSocket - the frame `PushSubscriber.due()`
+     already builds - and the capability read with the other files when the
+     connection opens.
+   - The JS session gets `watch(ids, options, callback)`, as the Qt
+     `ConnectionSession`: it renews at half the lease and replaces a watch
+     through its stop. Its `subscribe` stays the connection-state listener.
+   - The device side is the `DeviceServer` the API review proposes for frame
+     transports: its complete-frame input takes WebSocket messages as it takes
+     COBS frames. The demo server then forwards frames both ways instead of
+     line by line.
 
 Each slice keeps the request/reply contract untouched and ships its checks.
 The protocol review (PR-1) reads this contract with the rest of TEQ1.
