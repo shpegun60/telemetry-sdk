@@ -220,7 +220,7 @@ public:
 	bool visit(Position, Visitor&&) const&& = delete;
 
 	template<auto Position>
-	[[nodiscard]] auto read() const noexcept
+	[[nodiscard]] TELEMETRY_FORCE_INLINE auto read() const noexcept
 	{
 		constexpr auto i = telemetry::detail::positionValue<Position>();
 		static_assert(i < staticSize, "Field position is outside this table");
@@ -229,7 +229,8 @@ public:
 	}
 
 	template<auto Position, class Argument>
-	[[nodiscard]] telemetry::WriteResult write(Argument&& value) const noexcept
+	[[nodiscard]] TELEMETRY_FORCE_INLINE telemetry::WriteResult
+	write(Argument&& value) const noexcept
 	{
 		constexpr auto i = telemetry::detail::positionValue<Position>();
 		static_assert(i < staticSize, "Field position is outside this table");

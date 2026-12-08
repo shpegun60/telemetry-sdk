@@ -20,6 +20,7 @@
 
 #include "../type/Descriptor.hpp"
 #include "../detail/Name.hpp"
+#include "../core/Compiler.hpp"
 #include <concepts>
 #include <cstdlib>
 #include <memory>
@@ -65,13 +66,14 @@ struct CatalogAccess {
 	}
 
 	template<auto Id, class Catalogs>
-	[[nodiscard]] static auto read(const Catalogs& catalogs) noexcept
+	[[nodiscard]] static TELEMETRY_FORCE_INLINE auto read(const Catalogs& catalogs) noexcept
 	{
 		return catalogs.template read<Id>();
 	}
 
 	template<auto Id, class Catalogs, class Argument>
-	[[nodiscard]] static decltype(auto) write(const Catalogs& catalogs, Argument&& value) noexcept
+	[[nodiscard]] static TELEMETRY_FORCE_INLINE decltype(auto) write(const Catalogs& catalogs,
+	                                                                 Argument&& value) noexcept
 	{
 		return catalogs.template write<Id>(std::forward<Argument>(value));
 	}
