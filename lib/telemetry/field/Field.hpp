@@ -83,6 +83,24 @@ consteval bool checkSetter()
 	}
 	return true;
 }
+
+// What a variable Field's setter holds, to replace one hook of it.
+template<class Setter>
+struct VariableSetterParts {
+	static constexpr bool variable = false;
+};
+
+template<class T, class Guard, class Check, class Applied>
+struct VariableSetterParts<detail::VariableSetter<T, Guard, Check, Applied>> {
+	static constexpr bool variable = true;
+	using Value = T;
+	using GuardType = Guard;
+	using CheckType = Check;
+	using AppliedType = Applied;
+};
+
+template<class>
+inline constexpr bool notAVariableField = false;
 } // namespace field_detail
 
 // A named typed getter plus a declared optional setter capability. read()
@@ -129,6 +147,62 @@ public:
 		limits.hasRange = true;
 		limits.encode();
 		return withLimits(limits);
+	}
+
+	// On a Field bound to a variable: a check, WriteResult(const T&) noexcept,
+	// that sees a written value before the assignment - anything but Applied
+	// is the write's result and leaves the variable as it was. The same as
+	// field(name, variable, check), as an option:
+	//   ts::field("Config", config).check(&checkConfig).onWrite(&recompute)
+	template<class Check>
+	    requires detail::Bindable<Check>
+	[[nodiscard]] constexpr auto check(Check&& check) const noexcept
+	{
+		using Parts = field_detail::VariableSetterParts<Setter>;
+		if constexpr (!Parts::variable) {
+			static_assert(
+			    field_detail::notAVariableField<Check>,
+			    "check() takes a Field bound to a variable that can be written: "
+			    "ts::field(name, variable).check(&f); a Field with a setter checks in it");
+			return *this;
+		} else {
+			static_assert(std::is_same_v<typename Parts::CheckType, detail::NoCheck>,
+			              "This Field already has a check");
+			auto bound = detail::binding(std::forward<Check>(check));
+			static_assert(detail::checkHook<decltype(bound), typename Parts::Value>());
+			using Next = detail::VariableSetter<typename Parts::Value, typename Parts::GuardType,
+			                                    decltype(bound), typename Parts::AppliedType>;
+			return FieldDefinition<Getter, Next, Limits>{
+			    detail::Name{name_}, getter_, Next{setter_.storage, bound, setter_.applied},
+			    limits_};
+		}
+	}
+
+	// On a Field bound to a variable: a notification, void(const T&) noexcept,
+	// called after the assignment with the value now held - to recompute what
+	// depends on it. The same as field(name, variable, check, applied), or with
+	// nullptr for the check, as an option.
+	template<class Applied>
+	    requires detail::Bindable<Applied>
+	[[nodiscard]] constexpr auto onWrite(Applied&& applied) const noexcept
+	{
+		using Parts = field_detail::VariableSetterParts<Setter>;
+		if constexpr (!Parts::variable) {
+			static_assert(
+			    field_detail::notAVariableField<Applied>,
+			    "onWrite() takes a Field bound to a variable that can be written: "
+			    "ts::field(name, variable).onWrite(&g); a Field with a setter notifies in it");
+			return *this;
+		} else {
+			static_assert(std::is_same_v<typename Parts::AppliedType, detail::NoNotification>,
+			              "This Field already has a notification");
+			auto bound = detail::binding(std::forward<Applied>(applied));
+			static_assert(detail::appliedHook<decltype(bound), typename Parts::Value>());
+			using Next = detail::VariableSetter<typename Parts::Value, typename Parts::GuardType,
+			                                    typename Parts::CheckType, decltype(bound)>;
+			return FieldDefinition<Getter, Next, Limits>{
+			    detail::Name{name_}, getter_, Next{setter_.storage, setter_.check, bound}, limits_};
+		}
 	}
 
 	// The Field's unit, shown beside its value: 1 to 32 bytes of UTF-8; the

@@ -64,10 +64,14 @@ variable with static storage does.
 ## A check before, a notification after
 
 ```cpp
-ts::field("Config", config, &checkConfig)                // check only
-ts::field("Config", config, &checkConfig, &reconfigure)  // check, then notification
-ts::field("Config", config, nullptr, &reconfigure)       // notification only
+ts::field("Config", config).check(&checkConfig)                        // check only
+ts::field("Config", config).check(&checkConfig).onWrite(&reconfigure)  // check, then notification
+ts::field("Config", config).onWrite(&reconfigure)                      // notification only
 ```
+
+The same hooks can be given in place, as the third and fourth arguments:
+`ts::field("Config", config, &checkConfig, &reconfigure)`, with `nullptr` for
+no check. Both forms make the same Field, of the same type.
 
 - The check, `WriteResult(const T&) noexcept` (or taking `T` by value), sees
   a written value before the assignment. Anything but `Applied` is the write's
@@ -77,7 +81,9 @@ ts::field("Config", config, nullptr, &reconfigure)       // notification only
 - Each is bound as a getter or setter is: a function pointer is copied, a
   capture-free lambda becomes one, a named functor or `std::ref(functor)` is
   borrowed, a slot is borrowed ([binding forms](Fields.md#3-усі-форми-declaration)).
-- A check or a notification on a read-only variable is a build error.
+- A check or a notification on a read-only variable is a build error, and so
+  is `check()` or `onWrite()` on a Field with a setter, which checks and
+  notifies in the setter itself.
 
 ## Live or a snapshot
 

@@ -32,7 +32,7 @@ LIMIT_NAMES = (
 )
 DIAGNOSTICS = (
     'Structured field accepts name and bindings only; semantic metadata is not supported',
-    'Command must return telemetry::CommandResult',
+    'A Command returns telemetry::CommandResult, or void for always Executed',
     'Command request must be an aggregate struct or void',
     'Service response must be an aggregate struct or void',
     'Structured endpoints must be noexcept',

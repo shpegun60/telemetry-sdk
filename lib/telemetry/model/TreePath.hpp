@@ -41,6 +41,7 @@
 
 #include "../core/Id.hpp"
 #include "Catalog.hpp"
+#include "../core/Compiler.hpp"
 #include "../reflection/Aggregate.hpp"
 #include "../reflection/Callable.hpp"
 #include "../result/EndpointStatus.hpp"
@@ -390,7 +391,7 @@ template<const auto& M, EndpointPath P>
 // Read a Field, or one member or element of it, by path. The whole Field's
 // getter runs; the result is empty when the getter is unavailable.
 template<const auto& M, EndpointPath P>
-[[nodiscard]] auto read() noexcept
+[[nodiscard]] TELEMETRY_FORCE_INLINE auto read() noexcept
 {
 	using Tree = std::remove_cvref_t<decltype(M)>;
 	static_assert(detail::groupTreeModel<Tree>, "read<model, path> takes a group-tree Model");
@@ -414,7 +415,7 @@ template<const auto& M, EndpointPath P>
 
 // Write a whole Field by path; the value type is checked as by the Field's own write.
 template<const auto& M, EndpointPath P, class Argument>
-[[nodiscard]] WriteResult write(Argument&& value) noexcept
+[[nodiscard]] TELEMETRY_FORCE_INLINE WriteResult write(Argument&& value) noexcept
 {
 	using Tree = std::remove_cvref_t<decltype(M)>;
 	static_assert(detail::groupTreeModel<Tree>, "write<model, path> takes a group-tree Model");
@@ -514,7 +515,7 @@ public:
 
 	// Read the Field, or the member or element the handle names: the whole
 	// Field's getter runs, and a member's result is empty when it is unavailable.
-	[[nodiscard]] auto read() const noexcept
+	[[nodiscard]] TELEMETRY_FORCE_INLINE auto read() const noexcept
 	{
 		static_assert(Kind == reflection::EndpointKind::Field,
 		              "read() takes a Field handle; this handle names a Command or Service");
@@ -533,7 +534,7 @@ public:
 
 	// Write the whole Field; the value type is checked as by the Field's own write.
 	template<class Argument>
-	[[nodiscard]] WriteResult write(Argument&& value) const noexcept
+	[[nodiscard]] TELEMETRY_FORCE_INLINE WriteResult write(Argument&& value) const noexcept
 	{
 		static_assert(Kind == reflection::EndpointKind::Field,
 		              "write() takes a Field handle; this handle names a Command or Service");

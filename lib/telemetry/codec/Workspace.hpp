@@ -18,6 +18,7 @@
 #define TELEMETRY_CODEC_WORKSPACE_HPP
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <new>
@@ -183,6 +184,21 @@ public:
 private:
 	std::span<std::byte> storage_;
 	std::size_t used_ = 0;
+};
+
+// A Workspace with bytes of its own, for a Model in one line:
+//   ts::WorkspaceStorage<model.maxScratch()> workspace;
+// and passed wherever a Workspace& is taken. maxScratch() already allows for
+// the alignment every lease needs; the bytes start aligned for any object
+// besides. It is the Workspace and its storage at once: not copied or moved.
+template<std::size_t Bytes>
+class WorkspaceStorage : public Workspace {
+public:
+	constexpr WorkspaceStorage() noexcept : Workspace(std::span<std::byte>(bytes_))
+	{}
+
+private:
+	alignas(std::max_align_t) std::array<std::byte, Bytes> bytes_{};
 };
 
 } // namespace telemetry

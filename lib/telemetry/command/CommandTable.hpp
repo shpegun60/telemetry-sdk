@@ -291,10 +291,17 @@ private:
 		auto selected = detail::ErasedBinding<Binding>::snapshot(context);
 		if (!Binding::available(selected))
 			return {DispatchStatus::Unavailable};
-		const auto result = Binding::invoke(selected, std::forward<Args>(args)...);
-		if (!model_detail::validStatus(result))
-			return {DispatchStatus::InternalError};
-		return {DispatchStatus::Ok, result};
+		// A Command that returns nothing ran, so it was executed.
+		if constexpr (std::is_void_v<decltype(Binding::invoke(selected,
+		                                                      std::forward<Args>(args)...))>) {
+			Binding::invoke(selected, std::forward<Args>(args)...);
+			return {DispatchStatus::Ok, telemetry::CommandResult::Executed};
+		} else {
+			const auto result = Binding::invoke(selected, std::forward<Args>(args)...);
+			if (!model_detail::validStatus(result))
+				return {DispatchStatus::InternalError};
+			return {DispatchStatus::Ok, result};
+		}
 	}
 
 	// Complete representation validation and request construction before target

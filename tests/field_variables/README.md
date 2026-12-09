@@ -15,7 +15,7 @@ to what the SDK does. No board is used.
   and write through the Model's runtime entries, the check included, and a const
   variable's encoded write refused as ReadOnly; and a Model of variable Fields
   writes the same descriptor bytes as the same Model of getters and setters.
-  The program must report exactly its 24 checks with no failure.
+  The program must report exactly its 26 checks with no failure.
 - [`Negative.cpp`](Negative.cpp), compiled: `CASE=0` holds every accepted form
   and must build; each refused case must fail with its own message - a
   temporary, a `volatile` variable, a check on a const variable, a notification

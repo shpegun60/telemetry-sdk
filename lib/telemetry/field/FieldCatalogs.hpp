@@ -392,7 +392,7 @@ private:
 	void get() const&& = delete;
 
 	template<auto Id>
-	[[nodiscard]] auto read() const noexcept
+	[[nodiscard]] TELEMETRY_FORCE_INLINE auto read() const noexcept
 	{
 		constexpr auto packed = telemetry::detail::packedIdValue<Id>();
 		constexpr auto group = packed >> 16;
@@ -403,7 +403,8 @@ private:
 	}
 
 	template<auto Id, class Argument>
-	[[nodiscard]] telemetry::WriteResult write(Argument&& value) const noexcept
+	[[nodiscard]] TELEMETRY_FORCE_INLINE telemetry::WriteResult
+	write(Argument&& value) const noexcept
 	{
 		constexpr auto packed = telemetry::detail::packedIdValue<Id>();
 		constexpr auto group = packed >> 16;

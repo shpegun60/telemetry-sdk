@@ -90,6 +90,32 @@ const ts::ServiceTable services{ts::service<&query>("Query"), ts::service<&borro
                                 ts::service<&notify>("Notify"), ts::service<&large>("Large"),
                                 ts::service("Slot", serviceSlot)};
 const ts::detail::CommandCatalogTable commandCatalog{ts::detail::tableGroup("Control", commands)};
+
+// Commands that return nothing (API-2 (13)): one that ran answers Executed.
+void clearLog() noexcept
+{
+	++calls;
+}
+
+void apply(const Request& request) noexcept
+{
+	calls += request.value;
+}
+
+struct Counters {
+	unsigned resets = 0;
+
+	void reset() noexcept
+	{
+		++resets;
+	}
+};
+
+Counters counters;
+ts::FunctionSlot<void() noexcept> voidSlot;
+const ts::CommandTable voidCommands{
+    ts::command<&clearLog>("ClearLog"), ts::command<&apply>("Apply"),
+    ts::command<&Counters::reset>("ResetCounters", counters), ts::command("Slot", voidSlot)};
 const ts::detail::ServiceCatalogTable serviceCatalog{ts::detail::tableGroup("Control", services)};
 
 // A factory result with deleted copy/move makes guaranteed direct construction
@@ -147,6 +173,20 @@ int main()
 	CHECK(commands.callAs(2, Request{1}).value() == ts::CommandResult::Executed);
 	commandSlot.reset();
 	CHECK(commands.callAs(2, Request{}).value() == ts::CommandResult::Unavailable);
+	// A void Command answers Executed once it ran, whatever it is bound to;
+	// one with nothing bound is Unavailable and runs nothing.
+	const auto beforeVoid = calls;
+	CHECK(voidCommands.callAs(0).value() == ts::CommandResult::Executed && calls == beforeVoid + 1);
+	CHECK(voidCommands.callAs(1, Request{5}).value() == ts::CommandResult::Executed &&
+	      calls == beforeVoid + 6);
+	CHECK(voidCommands.callAs(2).value() == ts::CommandResult::Executed && counters.resets == 1);
+	CHECK(voidCommands.callAs(3).value() == ts::CommandResult::Unavailable &&
+	      calls == beforeVoid + 6);
+	voidSlot.bind(&clearLog);
+	CHECK(voidCommands.callAs(3).value() == ts::CommandResult::Executed && calls == beforeVoid + 7);
+	voidSlot.reset();
+	CHECK(voidCommands.callAs(1).status() == ts::NativeCallStatus::SignatureMismatch &&
+	      calls == beforeVoid + 7);
 	auto reply = services.callAs<Owned>(0, Request{29});
 	CHECK(reply.status() == ts::NativeCallStatus::Ok && reply.value().hasValue());
 	CHECK(reply.value().value().value == 29);

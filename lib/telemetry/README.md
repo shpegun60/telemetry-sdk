@@ -300,7 +300,9 @@ native returns, supported types or wire bytes. It is a budget for live payload
 object sizes, not a bound on total stack use or callback stack use.
 
 `model.maxScratch()` is a sufficient bound for one encoded operation, including
-alignment. Nested or concurrent operations need space for all live leases or
+alignment. `telemetry::WorkspaceStorage<model.maxScratch()> workspace;` declares
+a Workspace with its own bytes in one line, usable wherever a `Workspace&` is
+taken; a Workspace over bytes of your own, as above, stays available. Nested or concurrent operations need space for all live leases or
 separate Workspaces. Scratch leases must be released in reverse order. A fully
 local endpoint does not access Workspace. If scratch is required, wire bytes
 must be disjoint from the complete Workspace span, including active outer
