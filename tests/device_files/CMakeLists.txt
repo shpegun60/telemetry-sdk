@@ -25,10 +25,13 @@ target_link_libraries(watch PRIVATE Telemetry::qt_connection Telemetry::tcp_serv
 # One DeviceServer made once, serving connection after connection.
 add_executable(device_server DeviceServer.cpp)
 target_link_libraries(device_server PRIVATE Telemetry::qt_connection Telemetry::device_server)
+# The same DeviceServer fed whole frames, as a COBS UART link delivers them.
+add_executable(device_server_frames DeviceServerFrames.cpp)
+target_link_libraries(device_server_frames PRIVATE Telemetry::device_server)
 foreach(target session files_only watch device_server)
     target_compile_definitions(${target} PRIVATE QT_NO_KEYWORDS)
 endforeach()
-foreach(target reader writer values session files_only watch device_server)
+foreach(target reader writer values session files_only watch device_server device_server_frames)
     target_compile_options(${target} PRIVATE -Wall -Wextra -Werror)
 endforeach()
 # GCC 13 at -O3 reports the always-emplaced std::optional inside the ReadMany

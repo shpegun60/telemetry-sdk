@@ -1,6 +1,6 @@
 /*
  * @file DeviceServer.hpp
- * @brief A Model served over a TCP connection, ready to use: one object, no heap.
+ * @brief A Model served over TCP or a frame link (UART), ready to use: one object, no heap.
  * @author Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
  *
  * What a device needs to be opened by the SDK's hosts - the Qt
@@ -9,6 +9,9 @@
  * batch.bin), the application's own files, optional pushes (subscribe.bin)
  * and the Server, built together and kept in the right order. It owns no
  * socket and no task: the application feeds it bytes and sends what it gives.
+ * A link that delimits its own frames - COBS over a UART - feeds
+ * receiveFrame() instead of receive(), one frame at a time; the profile is
+ * the same, so a host opens it the same way.
  *
  *   tcp::DeviceServer<model, {.files = 1, .pushFields = 32}> server{
  *       resource::file("/logs/events.csv", eventLog)};
@@ -18,6 +21,9 @@
  *       socketSend(out);
  *       server.sent();
  *   }
+ *
+ *   if (const auto frame = cobsReceived())              // a UART: one decoded frame
+ *       (void)server.receiveFrame(frame);               // then outgoing()/sent() as above
  *
  * Every part stays reachable (profile(), server(), push()) for those who want
  * them; nothing here is required to use the SDK.
@@ -88,6 +94,7 @@ struct DevicePushes<0, Bytes> {
 // - DeviceServer(): Build every part for the Model; the application's files in order.
 // - accept(): Start over for a newly accepted connection.
 // - receive(): Take stream bytes; at most one request at a time.
+// - receiveFrame(): Take one frame of a frame link (UART); a discovery from the start accepts.
 // - outgoing()/sent(): The next bytes to send - a reply first, else a due push - and their handoff.
 // - close()/closed(): End the connection's service.
 // - fault(): Why it answers nothing, if it was built wrong.
@@ -157,6 +164,24 @@ public:
 		if constexpr (pushes)
 			pushes_.endpoint.bind(server_.session());
 		return server_.receive(bytes);
+	}
+
+	// One frame from a link that delimits its own (COBS over a UART): one
+	// whole request, refused without a reply when it is not. Such a link has
+	// no connection to accept, so a Resource LIST from cursor 0 - where every
+	// host's discovery begins - starts over as accept() does. While a reply
+	// or a push still waits to be sent it is not taken (Blocked, consumed 0):
+	// offer the frame again after sent().
+	[[nodiscard]] FeedResult receiveFrame(Input frame) noexcept
+	{
+		if (startsDiscovery(frame)) {
+			if (!out_.empty() || !server_.reply().empty())
+				return {Status::Blocked, 0};
+			accept();
+		}
+		if constexpr (pushes)
+			pushes_.endpoint.bind(server_.session());
+		return server_.receiveFrame(frame);
 	}
 
 	// What to send next: the reply to the last request first, else a push that
@@ -245,6 +270,18 @@ public:
 	}
 
 private:
+	// A LIST from cursor 0: the first request of every host's discovery.
+	[[nodiscard]] static bool startsDiscovery(Input frame) noexcept
+	{
+		if (frame.size() != resource::protocol::wire::listRequestSize ||
+		    frame[0] != std::byte(resource::protocol::Op::List))
+			return false;
+		for (std::size_t i = 1; i < frame.size(); ++i)
+			if (frame[i] != std::byte{0})
+				return false;
+		return true;
+	}
+
 	template<class... Entry>
 	resource::FileSystem<fileCount> table(Entry... files) noexcept
 	{
