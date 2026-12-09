@@ -167,7 +167,9 @@ class Check {
 	{
 		discovered_.clear();
 		failure_.clear();
-		port_.connectTo(name_, baud_);
+		// session.bin when the board lists it, else the session its epoch
+		// profile chose; either way a newer one than the last admitted.
+		port_.connectToWithEncoded(name_, baud_, capability_.session + 1);
 		wait(
 		    [&] {
 			    return !discovered_.isEmpty();
