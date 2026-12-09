@@ -194,7 +194,12 @@ private:
 	int fd_ = -1;
 	QString path_;
 	ui::DemoPeer native_;
-	nucleo_demo::Protocol board_;
+	// The board's Model; this peer serves the Resource files itself, so the
+	// TEQ1 requests go to the Model directly (the board's DeviceServer is
+	// qualified by examples/nucleo_h7s3l8/tests and tests/read_many_serial).
+	alignas(
+	    std::max_align_t) std::array<std::byte, nucleo_demo::model.maxScratch()> boardScratch_{};
+	telemetry::Workspace boardWorkspace_{boardScratch_};
 	Profile profile_;
 	telemetry::Workspace pacedWorkspace_{std::span<std::byte>{}};
 	File decoy_{QByteArrayLiteral("version 1")}, descriptor_;
@@ -317,7 +322,11 @@ public:
 				const auto parsed = ew::parse(input(body));
 				CHECK(parsed && !parsed.header.reply);
 				++fieldReads;
-				written = profile_ == Profile::Board ? board_.dispatch(input(body), response_, 0)
+				written = profile_ == Profile::Board
+				              ? telemetry::integration::encoded::dispatchEncoded(
+				                    nucleo_demo::model.view(), boardWorkspace_,
+				                    parsed.header.session, input(body), response_)
+				                    .written
 				          : profile_ == Profile::Paced
 				              ? telemetry::integration::encoded::dispatchEncoded(
 				                    paced_fixture::model.view(), pacedWorkspace_,
@@ -405,16 +414,18 @@ public:
 	}
 };
 
-QModelIndex endpoint(ui::EndpointModel& model, quint32 id)
+// The Field with this ID anywhere in the Device tree (a group tree nests).
+QModelIndex endpoint(ui::EndpointModel& model, quint32 id, const QModelIndex& parent = {})
 {
-	const auto fields = model.index(0, 0);
-	for (int c = 0; c < model.rowCount(fields); ++c) {
-		const auto group = model.index(c, 0, fields);
-		for (int r = 0; r < model.rowCount(group); ++r) {
-			const auto node = model.index(r, 0, group);
-			if (model.endpoint(node).value("id").toUInt() == id)
-				return node;
-		}
+	for (int row = 0; row < model.rowCount(parent); ++row) {
+		const auto index = model.index(row, 0, parent);
+		if (model.data(index, ui::EndpointModel::IsEndpointRole).toBool() &&
+		    model.data(index, ui::EndpointModel::CategoryRole).toInt() == 1 &&
+		    model.data(index, ui::EndpointModel::EndpointIdRole).toUInt() == id)
+			return index;
+		const auto child = endpoint(model, id, index);
+		if (child.isValid())
+			return child;
 	}
 	return {};
 }
