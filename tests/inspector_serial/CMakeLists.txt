@@ -15,13 +15,14 @@ set(BUILD_TESTING OFF CACHE BOOL "Build only maintained serial checks" FORCE)
 set(INSPECTOR_ENABLE_SERIAL ON CACHE BOOL "Exercise the actual serial port" FORCE)
 # Resolve imported targets in this parent scope before Qt's deferred finalization.
 find_package(Telemetry 0.1.0 EXACT CONFIG REQUIRED COMPONENTS inspector workbench
-    read_many_workbench encoded_backend encoded_server core tcp_server resource_adapter qt_serial_transport)
+    read_many_workbench encoded_backend encoded_server core tcp_server resource_adapter qt_serial_transport
+    device_server)
 add_subdirectory("${TELEMETRY_UX_ROOT}/examples/inspector" example)
 set_target_properties(telemetry-inspector-qml PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/example")
 qt_add_executable(telemetry_inspector_serial_check main.cpp)
 target_compile_features(telemetry_inspector_serial_check PRIVATE cxx_std_20)
-target_link_libraries(telemetry_inspector_serial_check PRIVATE inspector_qml_support Telemetry::resource_adapter Qt6::Gui Qt6::Test)
+target_link_libraries(telemetry_inspector_serial_check PRIVATE inspector_qml_support Telemetry::resource_adapter Telemetry::device_server Qt6::Gui Qt6::Test)
 target_include_directories(telemetry_inspector_serial_check PRIVATE "${COBS_ROOT}/src")
 get_target_property(_delegate_paths Telemetry::delegate INTERFACE_INCLUDE_DIRECTORIES)
 foreach(_delegate_path IN LISTS _delegate_paths)
@@ -37,7 +38,8 @@ endif()
 qt_add_executable(telemetry_inspector_serial_watchlist_check Watchlist.cpp)
 target_compile_features(telemetry_inspector_serial_watchlist_check PRIVATE cxx_std_20)
 target_compile_definitions(telemetry_inspector_serial_watchlist_check PRIVATE TELEMETRY_NUCLEO_READ_MANY=1)
-target_link_libraries(telemetry_inspector_serial_watchlist_check PRIVATE inspector_qml_support Telemetry::resource_adapter Qt6::Gui Qt6::Test)
+# The real board, its DeviceServer included.
+target_link_libraries(telemetry_inspector_serial_watchlist_check PRIVATE inspector_qml_support Telemetry::resource_adapter Telemetry::device_server Qt6::Gui Qt6::Test)
 target_include_directories(telemetry_inspector_serial_watchlist_check PRIVATE "${COBS_ROOT}/src")
 target_include_directories(telemetry_inspector_serial_watchlist_check PRIVATE ${_delegate_paths})
 foreach(_delegate_path IN LISTS _delegate_paths)

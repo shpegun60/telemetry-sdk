@@ -11,11 +11,13 @@ set(BOARD_SOURCES
   "${TELEMETRY_ROOT}/lib/telemetry/abi/StructuredAbi.cpp"
   "${TELEMETRY_ROOT}/lib/telemetry/model/Adapter.cpp"
   "${TELEMETRY_ROOT}/lib/resource/protocol/Protocol.cpp"
-  "${TELEMETRY_ROOT}/lib/integration/encoded/Dispatcher.cpp")
-add_executable(nucleo_h7s_host Host.cpp ${BOARD_SOURCES})
-add_executable(nucleo_h7s_read_many ReadMany.cpp ${BOARD_SOURCES}
+  "${TELEMETRY_ROOT}/lib/integration/encoded/Dispatcher.cpp"
   "${TELEMETRY_ROOT}/lib/telemetry/encoded/ReadMany.cpp"
-  "${TELEMETRY_ROOT}/lib/integration/encoded/ReadManyDispatcher.cpp")
+  "${TELEMETRY_ROOT}/lib/integration/encoded/ReadManyDispatcher.cpp"
+  "${TELEMETRY_ROOT}/lib/telemetry/encoded/Batch.cpp"
+  "${TELEMETRY_ROOT}/lib/integration/encoded/BatchDispatcher.cpp")
+add_executable(nucleo_h7s_host Host.cpp ${BOARD_SOURCES})
+add_executable(nucleo_h7s_read_many ReadMany.cpp ${BOARD_SOURCES})
 target_compile_definitions(nucleo_h7s_read_many PRIVATE TELEMETRY_NUCLEO_READ_MANY=1)
 foreach(target nucleo_h7s_host nucleo_h7s_read_many)
   target_compile_features(${target} PRIVATE cxx_std_20)

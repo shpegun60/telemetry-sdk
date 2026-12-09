@@ -1,4 +1,4 @@
-/* Actual board Protocol/ServerLoop and real COBS fixed pools, no HAL. MIT. */
+/* Actual board DeviceServer/ServerLoop and real COBS fixed pools, no HAL. MIT. */
 #include "ServerLoop.hpp"
 #include <resource/protocol/Packets.hpp>
 #include <telemetry/runtime/RuntimeSchema.hpp>
@@ -138,46 +138,78 @@ std::array<std::byte, 32> readRequest(std::uint32_t session, std::uint32_t id)
 	return frame;
 }
 
+// The host's discovery under session, as SerialTransport::connectToWithEncoded()
+// makes it: a LIST from cursor 0 starts the connection, session.bin takes the
+// session. (It reads the descriptor too; the board does not require it.)
+void open(Harness& h, std::uint32_t session)
+{
+	std::array<std::byte, 32> request{};
+	const auto list = rc::makeList(request, 0);
+	h.request(Input{request}.first(list.written));
+	{
+		const auto packet = h.reply();
+		CHECK(bool(rc::parseList(input(packet))));
+	}
+	const std::array<std::byte, 4> bytes{
+	    std::byte(session & 0xffu), std::byte((session >> 8) & 0xffu),
+	    std::byte((session >> 16) & 0xffu), std::byte((session >> 24) & 0xffu)};
+	const auto write = rc::makeWrite(request, 1, 0, bytes, true);
+	h.request(Input{request}.first(write.written));
+	{
+		const auto packet = h.reply();
+		const auto reply = rc::parseWrite(input(packet), 4);
+		CHECK(reply && reply.response.status == resource::Status::Ok);
+	}
+}
+
+void checkCounter(const Link::Packet& packet, std::uint32_t session, std::uint32_t id)
+{
+	const auto reply = ew::parse(input(packet));
+	CHECK(reply && reply.header.requestId == id && reply.header.session == session);
+	CHECK(reply.payload.size() == 8);
+	for (const auto byte : reply.payload)
+		CHECK(byte == std::byte{0xff});
+}
+
 void orderedBarrier()
 {
 	Harness h;
-	std::array<std::byte, 9> list{};
-	CHECK(rc::makeList(list, 0).status == rc::BuildStatus::Ok);
-	h.request(list);
+	open(h, 10);
+	h.request(readRequest(10, 1));
 	CHECK(h.loop.step(1) == nucleo_demo::Action::Dispatched);
 	CHECK(h.loop.step(2) == nucleo_demo::Action::Sent);
 	CHECK(h.uart.tx_busy() && h.board.tx_active());
-	const auto oldRead = readRequest(10, 1);
-	h.request(oldRead);
-	h.request(list); // fresh bootstrap must remain behind the old read and TX
+	h.request(readRequest(10, 2));
+	std::array<std::byte, 9> list{};
+	CHECK(rc::makeList(list, 0).status == rc::BuildStatus::Ok);
+	h.request(list); // a fresh discovery stays behind the queued read and the TX
 	const auto before = nucleo_demo::status.requests;
+	const auto reads = nucleo_demo::status.fieldReads;
 	for (unsigned i = 0; i < 100; ++i)
 		CHECK(h.loop.step(3) == nucleo_demo::Action::Busy);
-	CHECK(nucleo_demo::status.requests == before && nucleo_demo::status.fieldReads == 0);
+	CHECK(nucleo_demo::status.requests == before && nucleo_demo::status.fieldReads == reads);
 	h.uart.complete();
 	CHECK(!h.uart.tx_busy() && h.board.tx_active());
 	CHECK(h.loop.step(4) == nucleo_demo::Action::Busy); // COBS lease independently guards dequeue
 	{
 		const auto packet = h.host.pop_packet();
-		CHECK(bool(rc::parseList(input(packet))));
+		checkCounter(packet, 10, 1);
 	}
 	h.board.poll(5);
+	// The queued read goes first, still under the old connection's session.
 	CHECK(h.loop.step(6) == nucleo_demo::Action::Dispatched);
-	CHECK(nucleo_demo::status.fieldReads == 1 && nucleo_demo::status.requests == before + 1);
+	CHECK(nucleo_demo::status.fieldReads == reads + 1 &&
+	      nucleo_demo::status.requests == before + 1);
 	CHECK(h.loop.step(7) == nucleo_demo::Action::Sent);
 	CHECK(h.loop.step(8) == nucleo_demo::Action::Busy);
 	h.uart.complete();
 	{
 		const auto packet = h.host.pop_packet();
-		const auto reply = ew::parse(input(packet));
-		CHECK(reply && reply.header.requestId == 1 && reply.header.session == 10);
-		CHECK(reply.payload.size() == 8);
-		for (const auto byte : reply.payload)
-			CHECK(byte == std::byte{0xff});
+		checkCounter(packet, 10, 2);
 	}
 	CHECK(h.loop.step(9) == nucleo_demo::Action::Busy);
 	h.board.poll(10);
-	CHECK(h.loop.step(11) == nucleo_demo::Action::Dispatched); // only now LIST is allowed
+	CHECK(h.loop.step(11) == nucleo_demo::Action::Dispatched); // only now the LIST
 	CHECK(nucleo_demo::status.requests == before + 2);
 	CHECK(h.loop.step(12) == nucleo_demo::Action::Sent);
 	h.uart.complete();
@@ -187,12 +219,15 @@ void orderedBarrier()
 		CHECK(bool(rc::parseList(input(packet))));
 	}
 	CHECK(h.loop.step(14) == nucleo_demo::Action::Idle);
-	const auto newRead = readRequest(22, 1); // fresh host generation; no TCP-style pin
-	h.request(newRead);
+	// That LIST began a new connection: the old session reads nothing more.
+	h.request(readRequest(10, 3));
+	CHECK(h.loop.step(15) == nucleo_demo::Action::Refused);
+	CHECK(!h.uart.tx_busy() && !h.board.tx_active() && !h.host.has_packet());
+	open(h, 22);
+	h.request(readRequest(22, 1));
 	{
 		const auto packet = h.reply();
-		const auto reply = ew::parse(input(packet));
-		CHECK(reply && reply.header.session == 22);
+		checkCounter(packet, 22, 1);
 	}
 }
 
@@ -230,28 +265,31 @@ void typeNames(std::span<const std::byte> bytes)
 #endif
 }
 
-void descriptorAndReadOnly()
+void descriptorAndProfile()
 {
 	Harness h;
-	std::array<std::byte, 16> request{};
+	std::array<std::byte, 32> request{};
 	const auto list = rc::makeList(request, 0);
 	h.request(Input{request}.first(list.written));
 	{
 		const auto packet = h.reply();
 		const auto reply = rc::parseList(input(packet));
-		CHECK(reply && reply.response.paths.size() == 2 && reply.response.eof);
+		CHECK(reply && reply.response.paths.size() == 5 && reply.response.eof);
 		auto i = reply.response.paths.begin();
-		CHECK(*i++ == "/device/version.bin");
-		CHECK(*i == "/telemetry/descriptor.bin");
+		CHECK(*i++ == "/telemetry/descriptor.bin");
+		CHECK(*i++ == "/telemetry/session.bin");
+		CHECK(*i++ == "/telemetry/read-many.bin");
+		CHECK(*i++ == "/telemetry/batch.bin");
+		CHECK(*i == "/device/version.bin");
 	}
-	const auto stat = rc::makeStat(request, 1);
+	const auto stat = rc::makeStat(request, 0);
 	h.request(Input{request}.first(stat.written));
 	{
 		const auto packet = h.reply();
 		const auto reply = rc::parseStat(input(packet));
 		CHECK(reply && reply.response.size == nucleo_demo::packedDescriptor.size());
 	}
-	const auto read = rc::makeRead(request, 1, 0);
+	const auto read = rc::makeRead(request, 0, 0);
 	h.request(Input{request}.first(read.written));
 	{
 		const auto packet = h.reply();
@@ -262,45 +300,71 @@ void descriptorAndReadOnly()
 		                  reply.response.data.size()) == 0);
 		typeNames(reply.response.data);
 	}
+	// No Field is read before the host writes its session.
+	h.request(readRequest(1, 1));
+	CHECK(h.loop.step(40) == nucleo_demo::Action::Refused);
+	CHECK(!h.uart.tx_busy() && !h.board.tx_active() && !h.host.has_packet());
+	const std::array<std::byte, 4> one{std::byte{1}, std::byte{0}, std::byte{0}, std::byte{0}};
+	const auto write = rc::makeWrite(request, 1, 0, one, true);
+	h.request(Input{request}.first(write.written));
+	{
+		const auto packet = h.reply();
+		const auto reply = rc::parseWrite(input(packet), 4);
+		CHECK(reply && reply.response.status == resource::Status::Ok);
+	}
 	// Every family has a row per group; no group holds a Command or Service.
 	const auto view = nucleo_demo::model.view();
 	CHECK(view.commandCatalogCount == view.fieldCatalogCount &&
 	      view.commands.catalogs()[0].count == 0 && view.services.catalogs()[1].count == 0);
 	CHECK(view.commands.find(0) == nullptr && view.services.find(0) == nullptr);
-	const auto fieldReads = nucleo_demo::status.fieldReads;
+	// The Model is read-only: a Field write is answered ReadOnly, a Command or
+	// a Service NotFound (there is none), and nothing changes.
+	std::uint32_t id = 2;
 	for (const auto op :
 	     {ew::Operation::FieldWrite, ew::Operation::Command, ew::Operation::Service}) {
 		std::array<std::byte, 48> frame{};
 		ew::Header header{};
 		header.session = 1;
-		header.requestId = 1;
+		header.requestId = id++;
 		header.operation = op;
 		std::array<std::byte, 12> payload{};
 		const auto built =
 		    ew::write(frame, header, op == ew::Operation::FieldWrite ? Input{payload} : Input{});
 		CHECK(bool(built));
 		h.request(Input{frame}.first(built.written));
-		CHECK(h.loop.step(50) == nucleo_demo::Action::Refused);
-		CHECK(!h.uart.tx_busy() && !h.board.tx_active() && !h.host.has_packet());
+		const auto packet = h.reply();
+		const auto reply = ew::parse(input(packet));
+		CHECK(reply && reply.header.reply && reply.header.requestId == header.requestId &&
+		      reply.payload.empty());
+		if (op == ew::Operation::FieldWrite)
+			CHECK(reply.header.dispatch == 0 &&
+			      reply.header.endpointStatus == std::uint8_t(telemetry::WriteResult::ReadOnly));
+		else
+			CHECK(reply.header.dispatch == std::uint8_t(telemetry::DispatchStatus::NotFound));
 	}
-	request[0] = std::byte{4}; // ordinary Resource WRITE is refused before provider dispatch
-	h.request(request);
-	CHECK(h.loop.step(50) == nucleo_demo::Action::Refused);
-	CHECK(nucleo_demo::status.refused == 4 && nucleo_demo::status.fieldReads == fieldReads);
+	CHECK(nucleo_demo::voltage().Ua == 230.1f);
+	// A malformed Resource request gets no reply.
+	request.fill(std::byte{0});
+	request[0] = std::byte{4};
+	h.request(Input{request}.first(5));
+	CHECK(h.loop.step(60) == nucleo_demo::Action::Refused);
+	CHECK(!h.host.has_packet());
 	CHECK(nucleo_demo::counter() == UINT64_MAX && nucleo_demo::status.demonstration);
 }
 
 void damagedFramesAndSendFailure()
 {
 	Harness h;
+	open(h, 33);
+	const auto requests = nucleo_demo::status.requests;
 	const auto request = readRequest(33, 1);
 	h.source.mode = Feeder::Corrupt;
 	h.request(request);
-	CHECK(h.loop.step(0) == nucleo_demo::Action::Idle && nucleo_demo::status.requests == 0);
+	CHECK(h.loop.step(0) == nucleo_demo::Action::Idle && nucleo_demo::status.requests == requests);
 	CHECK(h.board.stats().rx.crc_errors == 1 && h.board.stats().rx.malformed == 0);
 	h.source.mode = Feeder::Truncated;
 	h.request(request);
-	CHECK(h.loop.step(0) == nucleo_demo::Action::Idle && nucleo_demo::status.requests == 0);
+	CHECK(h.loop.step(0) == nucleo_demo::Action::Idle && nucleo_demo::status.requests == requests);
 	h.board.notify_gap();
 	const std::uint8_t delimiter = 0;
 	h.board.consume({&delimiter, 1});
@@ -346,7 +410,7 @@ void operator delete[](void*, std::size_t) noexcept
 int main()
 {
 	orderedBarrier();
-	descriptorAndReadOnly();
+	descriptorAndProfile();
 	damagedFramesAndSendFailure();
 	std::printf("NUCLEO H7S host checks=%u passed, fixed pools, hardware=0\n", checks);
 }

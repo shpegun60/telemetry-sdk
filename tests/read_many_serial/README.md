@@ -10,14 +10,19 @@ compiler/runtime logs, binary hashes and before/after source hashes. It opens
 only host-created PTYs; it never opens a hardware serial port or a programmer.
 
 The real console executable exchanges fragmented COBS frames with the actual
-opt-in board Protocol, using Resource bootstrap and the production Encoded
-dispatcher. The successful run covers 32 individual reads, 8/12/16/32-field
+opt-in board Protocol - the SDK's `DeviceServer` fed whole frames - through
+`SerialTransport::connectToWithEncoded()`: Resource bootstrap writes the
+checker's session to `session.bin`, then the production Encoded dispatcher
+answers. The successful run covers 32 individual reads, 8/12/16/32-field
 batches, mixed per-item results, controlled deadlines, stale replies and a fresh
 session after reconnect. Negative peers send invalid TRM1 bytes and a malformed
 batch reply with a valid outer CRC; neither may report success. Bootstrap tests
 separately exercise pagination, opaque/nonmonotonic READ cursors, cursor-only
 progress and its finite budget, exact accumulated lengths at EOF, and malformed
 Resource transcripts. These cursor tests use the same bootstrap class as TCP.
+They also drive the serial profiles against a real `DeviceServer`: the host's
+session written to `session.bin`, the older epoch profile (a device that names
+its own session in `read-many.bin`), the descriptor alone, and broken profiles.
 
 The sustained-load controls run the same CLI for two seconds over a real PTY,
 check the bounded report, four batch-size aggregates, exact completion accounting

@@ -16,7 +16,8 @@ target_compile_definitions(read_many_bootstrap_check PRIVATE QT_NO_KEYWORDS)
 qt_add_executable(read_many_serial_check main.cpp)
 target_compile_definitions(read_many_serial_check PRIVATE TELEMETRY_NUCLEO_READ_MANY=1)
 target_link_libraries(read_many_serial_check PRIVATE Telemetry::qt_serial_transport Telemetry::read_many_client Telemetry::encoded_backend
-    Telemetry::core Telemetry::encoded_server Telemetry::resource_adapter Telemetry::resource_protocol)
+    Telemetry::core Telemetry::encoded_server Telemetry::resource_adapter Telemetry::resource_protocol
+    Telemetry::device_server)
 target_include_directories(read_many_serial_check PRIVATE "${COBS_ROOT}/src" "${TELEMETRY_ROOT}/lib" "${TELEMETRY_ROOT}/lib/delegate")
 if(UNIX)
     target_link_libraries(read_many_serial_check PRIVATE util)

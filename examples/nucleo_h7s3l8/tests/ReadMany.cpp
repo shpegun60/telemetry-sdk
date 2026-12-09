@@ -1,4 +1,4 @@
-/* Actual optional board Model, discovery epochs and COBS ownership. MIT. */
+/* Actual optional board Model, session.bin sessions and COBS ownership. MIT. */
 #include "ServerLoop.hpp"
 #include <resource/protocol/Packets.hpp>
 #include <telemetry/encoded/ReadMany.hpp>
@@ -47,9 +47,13 @@ std::uint64_t load(Input bytes)
 	return value;
 }
 
+// The server answers a request id once per session; every frame takes a new one.
+std::uint32_t requestIds = 0;
+
 struct Frame {
 	std::array<std::byte, 256> bytes{};
 	std::size_t size = 0;
+	std::uint32_t id = 0;
 
 	Input input() const noexcept
 	{
@@ -63,7 +67,7 @@ Frame rawBatch(Input body, std::uint32_t session = 1, std::uint32_t budget = rm:
 	ew::Header header{};
 	header.operation = ew::Operation::ReadMany;
 	header.session = session;
-	header.requestId = 17;
+	header.requestId = frame.id = ++requestIds;
 	header.expectedResponseBytes = budget;
 	const auto built = ew::write(frame.bytes, header, body);
 	CHECK(bool(built));
@@ -85,7 +89,7 @@ Frame field(std::uint32_t id, std::uint32_t session = 1)
 	Frame frame;
 	ew::Header header{};
 	header.session = session;
-	header.requestId = 18;
+	header.requestId = frame.id = ++requestIds;
 	header.endpoint = id;
 	header.expectedResponseBytes = demo::model.view().fields.find(id)->wireBytes;
 	CHECK(ew::writeHeader(frame.bytes, header) == ew::Status::Ok);
@@ -151,67 +155,76 @@ rm::Capability capability(demo::Protocol& protocol)
 	return cap.value;
 }
 
-void emptyCapability(demo::Protocol& protocol)
+// read-many.bin names no session until the host has written one.
+void unbound(demo::Protocol& protocol)
 {
-	std::array<std::byte, 16> request{}, response{};
-	const auto built = rc::makeStat(request, 2);
+	std::array<std::byte, 16> request{};
+	std::array<std::byte, 64> response{};
+	const auto built = rc::makeRead(request, 2, 0);
 	const auto written = protocol.dispatch(Input{request}.first(built.written), response, 0);
-	const auto stat = rc::parseStat(Input{response}.first(written));
-	CHECK(stat && stat.response.size == 0 && stat.response.flags == resource::FileFlag::Readable);
+	const auto read = rc::parseRead(Input{response}.first(written));
+	CHECK(read && read.response.status != resource::Status::Ok && read.response.data.empty());
 }
 
-void discover(demo::Protocol& protocol, std::uint32_t expectedSession)
+resource::Status writeSession(demo::Protocol& protocol, std::uint32_t session)
 {
-	std::array<std::byte, 128> response{};
+	std::array<std::byte, 32> request{};
+	std::array<std::byte, 64> response{};
+	const std::array<std::byte, 4> bytes{
+	    std::byte(session & 0xffu), std::byte((session >> 8) & 0xffu),
+	    std::byte((session >> 16) & 0xffu), std::byte((session >> 24) & 0xffu)};
+	const auto built = rc::makeWrite(request, 1, 0, bytes, true);
+	const auto written = protocol.dispatch(Input{request}.first(built.written), response, 0);
+	const auto reply = rc::parseWrite(Input{response}.first(written), 4);
+	CHECK(bool(reply));
+	return reply.response.status;
+}
+
+// The host's discovery: LIST from cursor 0 starts a connection, session.bin
+// takes the host's session, read-many.bin names it.
+void discover(demo::Protocol& protocol, std::uint32_t session)
+{
+	std::array<std::byte, 256> response{};
 	const auto written = protocol.dispatch(list(), response, 0);
 	const auto parsed = rc::parseList(Input{response}.first(written));
-	CHECK(parsed && parsed.response.eof && parsed.response.paths.size() == 3);
+	CHECK(parsed && parsed.response.eof && parsed.response.paths.size() == 5);
 	auto path = parsed.response.paths.begin();
-	CHECK(*path++ == "/device/version.bin");
 	CHECK(*path++ == "/telemetry/descriptor.bin");
-	CHECK(*path == "/telemetry/read-many.bin");
-	CHECK(capability(protocol).session == expectedSession);
+	CHECK(*path++ == "/telemetry/session.bin");
+	CHECK(*path++ == "/telemetry/read-many.bin");
+	CHECK(*path++ == "/telemetry/batch.bin");
+	CHECK(*path == "/device/version.bin");
+	unbound(protocol);
+	CHECK(writeSession(protocol, session) == resource::Status::Ok);
+	CHECK(capability(protocol).session == session);
 }
 
-void descriptorAndEpochs()
+void descriptorAndSessions()
 {
 	demo::Protocol protocol;
 	demo::scalarFixture.calls = 0;
-	emptyCapability(protocol);
+	unbound(protocol);
 	std::array<std::byte, 2048> response{};
 	const auto all = ids();
+	// Nothing is read before a session is written.
 	CHECK(protocol.dispatch(batch(all).input(), response, 0) == 0);
 	CHECK(protocol.dispatch(field(65536).input(), response, 0) == 0);
 	CHECK(demo::scalarFixture.calls == 0);
+	// A request cut short, or a reply that does not fit the caller's buffer, is no reply.
 	const auto initial = list();
-	CHECK(protocol.dispatch(Input{initial}.first(8), response, 0) == 1);
-	emptyCapability(protocol);
-	CHECK(protocol.dispatch(initial, {}, 0) == 0);
-	emptyCapability(protocol);
-	CHECK(protocol.dispatch(initial, Output{response}.first(12), 0) == 12);
-	emptyCapability(protocol);
-	CHECK(protocol.dispatch(initial, Output{response}.first(32), 0) == 12);
-	emptyCapability(protocol); // Capacity cannot hold even the first whole path.
-	CHECK(protocol.dispatch(list(4), response, 0) == 12);
-	emptyCapability(protocol);
-	// A first page with progress commits even if subsequent LIST pages remain.
-	const auto first = protocol.dispatch(initial, Output{response}.first(40), 0);
-	const auto firstPage = rc::parseList(Input{response}.first(first));
-	CHECK(firstPage && !firstPage.response.eof && firstPage.response.next == 1);
-	CHECK(capability(protocol).session == 1);
-	CHECK(protocol.dispatch(list(1), response, 0) > 12);
-	CHECK(capability(protocol).session == 1);
+	CHECK(protocol.dispatch(Input{initial}.first(8), response, 0) == 0);
+	CHECK(protocol.dispatch(initial, Output{response}.first(12), 0) == 0);
+	discover(protocol, 1);
 	std::array<std::byte, 16> request{};
-	auto built = rc::makeStat(request, 1);
+	auto built = rc::makeStat(request, 0);
 	auto written = protocol.dispatch(Input{request}.first(built.written), response, 0);
 	const auto stat = rc::parseStat(Input{response}.first(written));
 	CHECK(stat && stat.response.size == demo::packedDescriptor.size());
 	std::array<std::byte, demo::packedDescriptor.size()> received{};
 	resource::Cursor cursor = 0;
 	while (cursor < received.size()) {
-		built = rc::makeRead(request, 1, cursor);
-		written =
-		    protocol.dispatch(Input{request}.first(built.written), Output{response}.first(64), 0);
+		built = rc::makeRead(request, 0, cursor);
+		written = protocol.dispatch(Input{request}.first(built.written), response, 0);
 		const auto read = rc::parseRead(Input{response}.first(written));
 		CHECK(read && !read.response.data.empty());
 		CHECK(read.response.next == cursor + read.response.data.size());
@@ -235,23 +248,22 @@ void descriptorAndEpochs()
 	CHECK(std::strcmp(demo::model.view().fields.find(65536)->name, "Counter") == 0);
 	CHECK(std::strcmp(demo::model.view().fields.find(65537)->name, "Status") == 0);
 	CHECK(std::strcmp(demo::model.view().fields.find(65538)->name, "Probe") == 0);
+	CHECK(protocol.dispatch(field(65536, 1).input(), response, 0) == 40);
+	// session.bin is written once a connection: a second session is refused.
+	CHECK(writeSession(protocol, 9) == resource::Status::InvalidData);
+	CHECK(capability(protocol).session == 1);
+	// A new discovery ends the old session; the host's new one replaces it.
 	discover(protocol, 2);
+	const auto calls = demo::scalarFixture.calls;
 	CHECK(protocol.dispatch(field(65536, 1).input(), response, 0) == 0);
 	CHECK(protocol.dispatch(batch(all, 1).input(), response, 0) == 0);
-	CHECK(demo::scalarFixture.calls == 0);
+	CHECK(demo::scalarFixture.calls == calls);
 	CHECK(protocol.dispatch(field(65536, 2).input(), response, 0) == 40);
 	CHECK(capability(protocol).session == 2);
-
-	demo::Protocol exhausted{UINT32_MAX - 1};
-	emptyCapability(exhausted);
-	discover(exhausted, UINT32_MAX);
-	CHECK(exhausted.dispatch(field(65536, UINT32_MAX).input(), response, 0) == 40);
-	CHECK(exhausted.dispatch(initial, response, 0) > 12);
-	emptyCapability(exhausted);
-	CHECK(exhausted.dispatch(field(65536, UINT32_MAX).input(), response, 0) == 0);
-	CHECK(exhausted.dispatch(batch(all, UINT32_MAX).input(), response, 0) == 0);
-	CHECK(exhausted.dispatch(initial, response, 0) > 12);
-	emptyCapability(exhausted);
+	// A request id seen already in the session is not answered again.
+	const auto again = field(65536, 2);
+	CHECK(protocol.dispatch(again.input(), response, 0) == 40);
+	CHECK(protocol.dispatch(again.input(), response, 0) == 0);
 }
 
 void batchesAndPreflight()
@@ -263,10 +275,11 @@ void batchesAndPreflight()
 	for (std::size_t count : {8u, 12u, 16u, 32u}) {
 		const auto selected = std::span{all}.first(count);
 		demo::scalarFixture.calls = 0;
-		const auto written = protocol.dispatch(batch(selected).input(), response, 10);
+		const auto request = batch(selected);
+		const auto written = protocol.dispatch(request.input(), response, 10);
 		const auto reply = ew::parse(Input{response}.first(written));
 		CHECK(reply && reply.header.reply && reply.header.session == 1 &&
-		      reply.header.requestId == 17 && reply.header.dispatch == 0 &&
+		      reply.header.requestId == requestIds && reply.header.dispatch == 0 &&
 		      reply.header.operation == ew::Operation::ReadMany);
 		const auto parsed = rm::parseReply(reply.payload, selected);
 		CHECK(parsed && parsed.count == count);
@@ -328,22 +341,32 @@ void batchesAndPreflight()
 	trailing.bytes[16] = std::byte{1}; // Nonzero endpoint violates ReadMany envelope.
 	CHECK(protocol.dispatch(trailing.input(), response, 0) == 0);
 	CHECK(demo::scalarFixture.calls == before);
+	// The server builds a reply in its own frame-sized buffer; one that does not
+	// fit the caller's is not handed over. (The budget above is what stops a
+	// batch before its first getter.)
 	const auto valid = batch(all);
 	CHECK(protocol.dispatch(valid.input(), Output{response}.first(31), 0) == 0);
-	CHECK(demo::scalarFixture.calls == before);
+	const auto ran = demo::scalarFixture.calls;
+	// The descriptor cannot be written; the Model takes no write, Command or
+	// Service. Each is answered with its refusal and runs no getter.
 	const std::array<std::byte, 16> writeResource{std::byte{4}};
-	CHECK(protocol.dispatch(writeResource, response, 0) == 0);
+	const auto written2 = protocol.dispatch(writeResource, response, 0);
+	const auto write = rc::parseWrite(Input{response}.first(written2), 0);
+	CHECK(write && write.response.status != resource::Status::Ok);
 	for (auto op : {ew::Operation::FieldWrite, ew::Operation::Command, ew::Operation::Service}) {
 		Frame mutation;
 		ew::Header header{};
 		header.operation = op;
 		header.session = 1;
-		header.requestId = 1;
+		header.requestId = ++requestIds;
 		CHECK(ew::writeHeader(mutation.bytes, header) == ew::Status::Ok);
 		mutation.size = ew::headerBytes;
-		CHECK(protocol.dispatch(mutation.input(), response, 0) == 0);
+		const auto size = protocol.dispatch(mutation.input(), response, 0);
+		const auto refusal = ew::parse(Input{response}.first(size));
+		CHECK(refusal && refusal.payload.empty() &&
+		      (refusal.header.dispatch != 0 || refusal.header.endpointStatus != 0));
 	}
-	CHECK(demo::scalarFixture.calls == before);
+	CHECK(demo::scalarFixture.calls == ran);
 }
 
 void readErrorIsolated()
@@ -475,18 +498,34 @@ struct Harness {
 		return packet;
 	}
 
-	void discover()
+	void discover(std::uint32_t session)
 	{
 		request(list());
+		{
+			const auto packet = reply();
+			CHECK(bool(rc::parseList(input(packet))));
+		}
+		bindSession(session);
+	}
+
+	void bindSession(std::uint32_t session)
+	{
+		std::array<std::byte, 32> frame{};
+		const std::array<std::byte, 4> bytes{
+		    std::byte(session & 0xffu), std::byte((session >> 8) & 0xffu),
+		    std::byte((session >> 16) & 0xffu), std::byte((session >> 24) & 0xffu)};
+		const auto built = rc::makeWrite(frame, 1, 0, bytes, true);
+		request(Input{frame}.first(built.written));
 		const auto packet = reply();
-		CHECK(bool(rc::parseList(input(packet))));
+		const auto written = rc::parseWrite(input(packet), 4);
+		CHECK(written && written.response.status == resource::Status::Ok);
 	}
 };
 
 void transportOwnershipAndRecovery()
 {
 	Harness h;
-	h.discover();
+	h.discover(1);
 	const auto all = ids();
 	for (std::size_t count : {8u, 12u, 16u, 32u}) {
 		const auto selected = std::span{all}.first(count);
@@ -536,6 +575,7 @@ void transportOwnershipAndRecovery()
 	h.request(field(65536, 1).input());
 	CHECK(h.loop.step(13) == demo::Action::Refused);
 	CHECK(demo::scalarFixture.calls == getters);
+	h.bindSession(2);
 	h.request(batch(all, 2).input());
 	{
 		const auto packet = h.reply();
@@ -560,7 +600,7 @@ void transportOwnershipAndRecovery()
 	CHECK(h.loop.step(23) == demo::Action::TxFailed);
 	CHECK(h.loop.step(24) == demo::Action::Idle && !h.uart.tx_busy());
 	CHECK(demo::scalarFixture.calls == completed + 31); // Never replay failed TX.
-	h.discover(); // Recovery observes a complete ordered bootstrap boundary.
+	h.discover(3); // Recovery observes a complete ordered bootstrap boundary.
 	h.request(batch(all, 2).input());
 	CHECK(h.loop.step(25) == demo::Action::Refused);
 	h.request(batch(all, 3).input());
@@ -604,7 +644,7 @@ void operator delete[](void*, std::size_t) noexcept
 
 int main()
 {
-	descriptorAndEpochs();
+	descriptorAndSessions();
 	batchesAndPreflight();
 	readErrorIsolated();
 	transportOwnershipAndRecovery();
