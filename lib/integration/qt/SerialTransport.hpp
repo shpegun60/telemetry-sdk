@@ -19,6 +19,13 @@ public:
 	explicit SerialTransport(QObject* parent = nullptr);
 	~SerialTransport() override;
 	void connectTo(const QString& port, qint32 baud = 115200);
+	// The same, admitting the device's Encoded profile under requestedSession:
+	// written to session.bin when the device lists it (the profile TCP serves),
+	// else the session the device's read-many.bin names (the older epoch
+	// profile), else the Descriptor alone. A zero session is refused with
+	// transportError(). The session to use is the one readManyCapability()
+	// names; epochSession() says whether the device chose it.
+	void connectToWithEncoded(const QString& port, qint32 baud, quint32 requestedSession);
 	// Selected SDK serial framing limits and absolute airtime budget. The
 	// canonical COBS/CRC profile stays private to the implementation/firmware.
 	static std::size_t maxBodyBytes() noexcept;
@@ -30,6 +37,8 @@ public:
 	// remains Descriptor-only. The returned capability is owned and ready-gated.
 	void setReadManyDiscovery(bool enabled) noexcept;
 	QByteArray readManyCapability() const;
+	QByteArray batchCapability() const;
+	bool epochSession() const noexcept;
 	void close() override;
 	bool ready() const noexcept override;
 	bool canStage() const noexcept override;
@@ -43,6 +52,8 @@ public:
 	void setTimeout(int milliseconds) noexcept override;
 
 private:
+	void connectPort(const QString& port, qint32 baud, quint32 requestedSession);
+
 	struct Impl;
 	std::unique_ptr<Impl> impl_;
 };

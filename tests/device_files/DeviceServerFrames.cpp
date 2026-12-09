@@ -49,21 +49,21 @@ Served server{resource::file("/logs/events.csv", events)};
 
 using Frame = std::vector<std::byte>;
 
-Frame list(resource::Cursor cursor)
+Frame listFrame(resource::Cursor cursor)
 {
 	Frame frame(resource::protocol::wire::listRequestSize);
 	CHECK(rc::makeList(frame, cursor).status == rc::BuildStatus::Ok);
 	return frame;
 }
 
-Frame stat(resource::FileIndex index)
+Frame statFrame(resource::FileIndex index)
 {
 	Frame frame(resource::protocol::wire::statRequestSize);
 	CHECK(rc::makeStat(frame, index).status == rc::BuildStatus::Ok);
 	return frame;
 }
 
-Frame read(resource::FileIndex index)
+Frame readFrame(resource::FileIndex index)
 {
 	Frame frame(resource::protocol::wire::readRequestSize);
 	CHECK(rc::makeRead(frame, index, 0).status == rc::BuildStatus::Ok);
@@ -130,7 +130,7 @@ std::uint32_t readValue(std::uint32_t session, std::uint32_t requestId)
 // STAT and READ of the descriptor, session.bin written, read-many.bin read.
 void discover(std::uint32_t session)
 {
-	const auto names = answered(list(0));
+	const auto names = answered(listFrame(0));
 	const auto listed = rc::parseList(names);
 	CHECK(listed && listed.response.status == resource::Status::Ok);
 	std::vector<std::string_view> paths;
@@ -141,9 +141,9 @@ void discover(std::uint32_t session)
 	      paths[3] == "/telemetry/batch.bin" && paths[4] == "/logs/events.csv");
 	// A new connection: nothing bound yet.
 	CHECK(server.session() == 0);
-	const auto size = rc::parseStat(answered(stat(0)));
+	const auto size = rc::parseStat(answered(statFrame(0)));
 	CHECK(size && size.response.size == Served::packedDescriptor.size());
-	const auto descriptor = answered(read(0));
+	const auto descriptor = answered(readFrame(0));
 	const auto chunk = rc::parseRead(descriptor);
 	CHECK(chunk && chunk.response.data.size() != 0 &&
 	      std::memcmp(chunk.response.data.data(), Served::packedDescriptor.data(),
@@ -151,7 +151,7 @@ void discover(std::uint32_t session)
 	const auto written = rc::parseWrite(answered(writeSession(session)), 4);
 	CHECK(written && written.response.status == resource::Status::Ok);
 	CHECK(server.session() == session);
-	const auto capability = answered(read(2));
+	const auto capability = answered(readFrame(2));
 	const auto chunkOfCapability = rc::parseRead(capability);
 	CHECK(chunkOfCapability && chunkOfCapability.response.data.size() == rm::capabilityBytes);
 	const auto parsed = rm::parseCapability(chunkOfCapability.response.data);
@@ -176,8 +176,8 @@ int main()
 	auto cut = fieldRead(7, 2);                  // the last byte missing
 	cut.pop_back();
 	refused(cut);
-	auto two = stat(0); // two requests in one frame
-	const auto second = stat(1);
+	auto two = statFrame(0); // two requests in one frame
+	const auto second = statFrame(1);
 	two.insert(two.end(), second.begin(), second.end());
 	refused(two);
 	refused({std::byte{0xee}, std::byte{0}, std::byte{0}, std::byte{0}, std::byte{0}});
@@ -205,7 +205,7 @@ int main()
 
 	// A LIST from another cursor is a listing, not a new connection.
 	{
-		const auto fed = server.receiveFrame(list(1));
+		const auto fed = server.receiveFrame(listFrame(1));
 		CHECK(fed.consumed == resource::protocol::wire::listRequestSize);
 		if (fed.status == Status::Ready) {
 			CHECK(!server.outgoing(0).empty());
@@ -218,9 +218,9 @@ int main()
 	{
 		const auto fed = server.receiveFrame(fieldRead(7, 3));
 		CHECK(fed.status == Status::Ready);
-		CHECK(server.receiveFrame(list(0)).status == Status::Blocked);
-		CHECK(server.receiveFrame(list(0)).consumed == 0);
-		CHECK(server.receiveFrame(stat(0)).status == Status::Blocked);
+		CHECK(server.receiveFrame(listFrame(0)).status == Status::Blocked);
+		CHECK(server.receiveFrame(listFrame(0)).consumed == 0);
+		CHECK(server.receiveFrame(statFrame(0)).status == Status::Blocked);
 		CHECK(server.session() == 7);
 		const auto out = server.outgoing(0);
 		const auto parsed = ew::parse(out);

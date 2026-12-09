@@ -61,6 +61,26 @@ public:
 		optionalBatch_ = true;
 	}
 
+	// A serial link (COBS over a UART) opens whatever profile the device
+	// lists: the one TCP serves when it lists session.bin - requestedSession is
+	// written there, as resetOptionalEncoded() does - else the older epoch
+	// profile when it lists read-many.bin alone - the session is the one
+	// read-many.bin names (epochSession()) - else the Descriptor alone,
+	// refused as Capability when requireReadMany.
+	void resetSerial(std::uint32_t requestedSession, bool requireReadMany = false)
+	{
+		resetOptionalEncoded(requestedSession);
+		serial_ = true;
+		serialRequireReadMany_ = requireReadMany;
+	}
+
+	// Whether the device chose the session (the epoch profile on a serial
+	// link): read-many.bin names it. Meaningful once complete().
+	bool epochSession() const noexcept
+	{
+		return epochSession_;
+	}
+
 	resource::protocol::Op operation() const noexcept
 	{
 		return operation_;
@@ -162,6 +182,16 @@ public:
 				listed_ = true;
 				if (!index_)
 					return refuse(Refusal::NoDescriptor);
+				if (serial_ && serialRequireReadMany_ && !capabilityIndex_)
+					return refuse(Refusal::Capability);
+				if (serial_ && !sessionIndex_) {
+					// The epoch profile lists no batch.bin; one without
+					// session.bin is a broken profile.
+					if (batchIndex_)
+						return refuse(Refusal::Capability);
+					optionalReadMany_ = optionalBatch_ = false;
+					requireReadMany_ = epochSession_ = bool(capabilityIndex_);
+				}
 				if ((requireReadMany_ && !capabilityIndex_) ||
 				    (optionalReadMany_ &&
 				     (!requestedSession_ ||
@@ -353,6 +383,7 @@ private:
 	bool complete_ = false, requireReadMany_ = false, readingCapability_ = false;
 	bool optionalReadMany_ = false, checkingSession_ = false, writingSession_ = false;
 	bool optionalBatch_ = false, readingBatch_ = false;
+	bool serial_ = false, serialRequireReadMany_ = false, epochSession_ = false;
 	std::uint32_t requestedSession_ = 0;
 };
 } // namespace telemetry::integration::qt

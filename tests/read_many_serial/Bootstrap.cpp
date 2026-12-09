@@ -1,6 +1,8 @@
 /* Deterministic ordinary Resource bootstrap controls; no port or hardware. MIT. */
 #include <integration/qt/DescriptorBootstrap.hpp>
 #include <integration/qt/SerialTransport.hpp>
+#include <integration/tcp/DeviceServer.hpp>
+#include <telemetry/Telemetry.hpp>
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -315,6 +317,145 @@ void capabilityFailures()
 		CHECK(bootstrap.accept(chunk(24, true, cap)) && bootstrap.complete());
 	}
 }
+
+// The serial profiles, as SerialTransport::connectToWithEncoded() opens them.
+std::uint32_t served = 42;
+constexpr telemetry::Model model{telemetry::group("test", telemetry::field("Value", served))};
+using Device = telemetry::integration::tcp::DeviceServer<model>;
+
+// One bootstrap against a device that answers whole frames, as over COBS.
+bool drive(Bootstrap& bootstrap, Device& device)
+{
+	for (unsigned step = 0; step < 64 && !bootstrap.complete(); ++step) {
+		std::array<std::byte, 32> frame{};
+		const auto built = bootstrap.request(frame);
+		CHECK(built.status == rc::BuildStatus::Ok);
+		const auto fed = device.receiveFrame(Input{frame}.first(built.written));
+		CHECK(fed.status == telemetry::integration::tcp::Status::Ready);
+		const auto out = device.outgoing(0);
+		const Bytes reply(out.begin(), out.end());
+		device.sent();
+		if (!bootstrap.accept(reply))
+			return false;
+	}
+	return bootstrap.complete();
+}
+
+std::uint32_t sessionOf(const QByteArray& bytes, bool batch)
+{
+	const Input input{reinterpret_cast<const std::byte*>(bytes.constData()),
+	                  static_cast<std::size_t>(bytes.size())};
+	if (batch) {
+		const auto parsed = telemetry::protocol::encoded::batch::parseCapability(input);
+		CHECK(parsed && parsed.value.fingerprint == Device::descriptor.fingerprint());
+		return parsed.value.session;
+	}
+	const auto parsed = many::parseCapability(input);
+	CHECK(bool(parsed));
+	return parsed.value.session;
+}
+
+void serialProfiles()
+{
+	// A DeviceServer on a frame link: the profile TCP serves, the session the
+	// host asked for, and a Field read under it answered.
+	Device device;
+	for (const std::uint32_t session : {5u, 6u}) {
+		Bootstrap bootstrap;
+		bootstrap.resetSerial(session, session == 6);
+		CHECK(drive(bootstrap, device) && !bootstrap.epochSession());
+		CHECK(bootstrap.descriptor() ==
+		      QByteArray(reinterpret_cast<const char*>(Device::packedDescriptor.data()),
+		                 static_cast<qsizetype>(Device::packedDescriptor.size())));
+		CHECK(sessionOf(bootstrap.capability(), false) == session);
+		CHECK(sessionOf(bootstrap.batchCapability(), true) == session);
+		CHECK(device.session() == session);
+		std::array<std::byte, telemetry::protocol::encoded::headerBytes> read{};
+		telemetry::protocol::encoded::Header header{};
+		header.session = session;
+		header.requestId = 1;
+		header.endpoint = telemetry::idOf<model, "test/Value">();
+		header.expectedResponseBytes = 4;
+		CHECK(telemetry::protocol::encoded::writeHeader(read, header) ==
+		      telemetry::protocol::encoded::Status::Ok);
+		CHECK(device.receiveFrame(read).status == telemetry::integration::tcp::Status::Ready);
+		const auto reply = telemetry::protocol::encoded::parse(device.outgoing(0));
+		CHECK(reply && reply.header.session == session && reply.payload.size() == 4 &&
+		      reply.payload[0] == std::byte{42});
+		device.sent();
+	}
+	// A zero session never reaches the device: nothing to write to session.bin.
+	{
+		Bootstrap bootstrap;
+		bootstrap.resetSerial(0);
+		CHECK(!bootstrap.accept(list(4, true,
+		                             {"/telemetry/descriptor.bin", "/telemetry/session.bin",
+		                              "/telemetry/read-many.bin", "/telemetry/batch.bin"})));
+		CHECK(bootstrap.refusal() == Bootstrap::Refusal::Capability);
+	}
+
+	std::array<std::byte, 64> descriptor{};
+	descriptor.fill(std::byte{0x5a});
+	// The older epoch profile: read-many.bin alone names the session the
+	// device chose, whatever the host asked for.
+	{
+		Bootstrap bootstrap;
+		bootstrap.resetSerial(5, true);
+		CHECK(bootstrap.accept(list(
+		    3, true,
+		    {"/device/version.bin", "/telemetry/descriptor.bin", "/telemetry/read-many.bin"})));
+		request(bootstrap, Op::Stat, 1);
+		CHECK(bootstrap.accept(stat(64)));
+		request(bootstrap, Op::Read, 1);
+		CHECK(bootstrap.accept(chunk(64, true, descriptor)));
+		request(bootstrap, Op::Stat, 2);
+		CHECK(bootstrap.accept(stat(many::capabilityBytes)));
+		request(bootstrap, Op::Read, 2);
+		const auto cap = capability();
+		CHECK(bootstrap.accept(chunk(24, true, cap)));
+		CHECK(bootstrap.complete() && bootstrap.epochSession());
+		CHECK(sessionOf(bootstrap.capability(), false) == 7 &&
+		      bootstrap.batchCapability().isEmpty());
+	}
+	// The Descriptor alone: admitted without a capability, unless ReadMany is required.
+	{
+		Bootstrap bootstrap;
+		bootstrap.resetSerial(5);
+		CHECK(bootstrap.accept(list(1, true, {"/telemetry/descriptor.bin"})));
+		request(bootstrap, Op::Stat, 0);
+		CHECK(bootstrap.accept(stat(64)));
+		CHECK(bootstrap.accept(chunk(64, true, descriptor)));
+		CHECK(bootstrap.complete() && !bootstrap.epochSession() &&
+		      bootstrap.capability().isEmpty());
+		bootstrap.resetSerial(5, true);
+		CHECK(!bootstrap.accept(list(1, true, {"/telemetry/descriptor.bin"})));
+		CHECK(bootstrap.refusal() == Bootstrap::Refusal::Capability);
+	}
+	// Broken profiles: batch.bin without session.bin, session.bin with no
+	// capability beside it.
+	for (const auto& paths :
+	     {list(3, true,
+	           {"/telemetry/descriptor.bin", "/telemetry/read-many.bin", "/telemetry/batch.bin"}),
+	      list(2, true, {"/telemetry/descriptor.bin", "/telemetry/session.bin"})}) {
+		Bootstrap bootstrap;
+		bootstrap.resetSerial(5);
+		CHECK(!bootstrap.accept(paths) && bootstrap.refusal() == Bootstrap::Refusal::Capability);
+	}
+	// A session.bin the device will not let the host write.
+	{
+		Bootstrap bootstrap;
+		bootstrap.resetSerial(5);
+		CHECK(bootstrap.accept(list(
+		    3, true,
+		    {"/telemetry/descriptor.bin", "/telemetry/session.bin", "/telemetry/read-many.bin"})));
+		CHECK(bootstrap.accept(stat(64)));
+		CHECK(bootstrap.accept(chunk(64, true, descriptor)));
+		request(bootstrap, Op::Stat, 1);
+		CHECK(!bootstrap.accept(stat(4)) && bootstrap.refusal() == Bootstrap::Refusal::Capability);
+	}
+	telemetry::integration::qt::SerialTransport transport;
+	CHECK(!transport.epochSession() && transport.batchCapability().isEmpty());
+}
 } // namespace
 
 int main()
@@ -324,5 +465,6 @@ int main()
 	listFailures();
 	fileFailures();
 	capabilityFailures();
+	serialProfiles();
 	std::printf("ReadMany bootstrap checks=%u passed, hardware=0\n", checks);
 }
