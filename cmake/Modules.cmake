@@ -1,6 +1,6 @@
 # Module-specific include roots also apply to in-tree builds. MIT.
 set(_telemetry_modules delegate common reflection codec core runtime dynamic_client read_many_client read_many_static_client batch_client batch_static_client inspector workbench read_many_workbench resource resource_wire resource_protocol
-    client encoded_wire rpc_wire identity_wire values_wire values_reader resource_adapter encoded_server rpc_server rpc_sessions batch_workbench tcp_encoded_profile
+    client encoded_wire rpc_wire identity_wire values_wire values_reader resource_adapter encoded_server rpc_server rpc_sessions batch_workbench tcp_encoded_profile device_server
     encoded_backend rpc_client rpc_backend tcp_wire tcp_server batch_server files_client files_workbench link tcp_link qt_transport qt_serial_transport qt_tcp_transport qt_connection)
 set(_telemetry_selected ${TELEMETRY_COMPONENTS})
 set(_telemetry_deps_common delegate)
@@ -20,6 +20,7 @@ set(_telemetry_deps_workbench inspector)
 set(_telemetry_deps_read_many_workbench workbench read_many_client)
 set(_telemetry_deps_batch_workbench workbench batch_client)
 set(_telemetry_deps_tcp_encoded_profile tcp_server batch_server)
+set(_telemetry_deps_device_server tcp_encoded_profile resource_adapter)
 set(_telemetry_deps_resource_adapter core resource identity_wire values_wire encoded_wire)
 set(_telemetry_deps_values_reader runtime values_wire)
 set(_telemetry_deps_encoded_server core encoded_wire)
@@ -353,6 +354,8 @@ foreach(_module IN LISTS _telemetry_modules)
         telemetry_header(${_target} ${_module} lib/integration/tcp/ReadManyProfile.hpp integration/tcp/ReadManyProfile.hpp)
     elseif(_module STREQUAL "tcp_encoded_profile")
         telemetry_header(${_target} ${_module} lib/integration/tcp/EncodedProfile.hpp integration/tcp/EncodedProfile.hpp)
+    elseif(_module STREQUAL "device_server")
+        telemetry_header(${_target} ${_module} lib/integration/tcp/DeviceServer.hpp integration/tcp/DeviceServer.hpp)
     elseif(_module STREQUAL "tcp_wire")
         telemetry_header(${_target} ${_module} lib/integration/tcp/Framing.hpp integration/tcp/Framing.hpp)
     elseif(_module STREQUAL "files_client")

@@ -3,7 +3,7 @@
 cmake_minimum_required(VERSION 3.21)
 project(InstalledDeviceFiles LANGUAGES CXX)
 find_package(Telemetry 0.1.0 EXACT CONFIG REQUIRED COMPONENTS files_client resource_protocol qt_connection
-    tcp_server tcp_encoded_profile resource_adapter values_reader)
+    tcp_server tcp_encoded_profile resource_adapter values_reader device_server)
 add_executable(reader Reader.cpp)
 # Writing whole files in pieces and saving them, without a network.
 add_executable(writer Writer.cpp)
@@ -22,10 +22,13 @@ target_link_libraries(files_only PRIVATE Telemetry::qt_connection Telemetry::tcp
 add_executable(watch Watch.cpp)
 target_link_libraries(watch PRIVATE Telemetry::qt_connection Telemetry::tcp_server
     Telemetry::tcp_encoded_profile Telemetry::resource_adapter)
-foreach(target session files_only watch)
+# One DeviceServer made once, serving connection after connection.
+add_executable(device_server DeviceServer.cpp)
+target_link_libraries(device_server PRIVATE Telemetry::qt_connection Telemetry::device_server)
+foreach(target session files_only watch device_server)
     target_compile_definitions(${target} PRIVATE QT_NO_KEYWORDS)
 endforeach()
-foreach(target reader writer values session files_only watch)
+foreach(target reader writer values session files_only watch device_server)
     target_compile_options(${target} PRIVATE -Wall -Wextra -Werror)
 endforeach()
 # GCC 13 at -O3 reports the always-emplaced std::optional inside the ReadMany
@@ -37,4 +40,5 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     target_compile_options(session PRIVATE -Wno-error=maybe-uninitialized)
     target_compile_options(files_only PRIVATE -Wno-error=maybe-uninitialized)
     target_compile_options(watch PRIVATE -Wno-error=maybe-uninitialized)
+    target_compile_options(device_server PRIVATE -Wno-error=maybe-uninitialized)
 endif()

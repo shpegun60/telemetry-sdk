@@ -1,0 +1,272 @@
+/*
+ * @file DeviceServer.hpp
+ * @brief A Model served over a TCP connection, ready to use: one object, no heap.
+ * @author Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
+ *
+ * What a device needs to be opened by the SDK's hosts - the Qt
+ * ConnectionSession, the CLI, the client - over a TCP byte stream: the packed
+ * descriptor, a Workspace, the EncodedProfile (session.bin, read-many.bin,
+ * batch.bin), the application's own files, optional pushes (subscribe.bin)
+ * and the Server, built together and kept in the right order. It owns no
+ * socket and no task: the application feeds it bytes and sends what it gives.
+ *
+ *   tcp::DeviceServer<model, {.files = 1, .pushFields = 32}> server{
+ *       resource::file("/logs/events.csv", eventLog)};
+ *   server.accept();                                    // a connection was accepted
+ *   const auto fed = server.receive(chunk);             // fed.consumed bytes taken
+ *   while (const auto out = server.outgoing(nowMs)) {   // a reply first, else a push
+ *       socketSend(out);
+ *       server.sent();
+ *   }
+ *
+ * Every part stays reachable (profile(), server(), push()) for those who want
+ * them; nothing here is required to use the SDK.
+ */
+#ifndef TELEMETRY_INTEGRATION_TCP_DEVICE_SERVER_HPP
+#define TELEMETRY_INTEGRATION_TCP_DEVICE_SERVER_HPP
+#pragma once
+
+#include <integration/encoded/Subscription.hpp>
+#include <integration/tcp/EncodedProfile.hpp>
+#include <integration/tcp/Server.hpp>
+#include <resource/FileSystem.hpp>
+#include <telemetry/descriptor/Descriptor.hpp>
+#include <array>
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+
+namespace telemetry::integration::tcp {
+
+// What a DeviceServer holds, chosen at compile time.
+struct DeviceServerOptions {
+	// The largest request it takes and the largest reply it builds, in bytes.
+	std::size_t rxBytes = 512;
+	std::size_t txBytes = 2048;
+	// How many files of the application's own follow the telemetry's, in the
+	// order the constructor takes them.
+	std::size_t files = 0;
+	// How many Fields one subscription may push; 0 serves no subscribe.bin.
+	std::size_t pushFields = 0;
+	// The largest push frame, its header included.
+	std::size_t pushBytes = protocol::encoded::subscribe::defaultPushBytes;
+};
+
+// Why a DeviceServer answers nothing: a Server fault, or push limits that make
+// no capability. None for one built right.
+enum class DeviceServerFault : std::uint8_t {
+	None,
+	EmptyBuffer,
+	BuffersOverlap,
+	TableOrder,
+	ProfileInBuffer,
+	// pushFields or pushBytes make no subscribe.bin a host could use.
+	PushLimits
+};
+
+namespace detail {
+// The push part, present only when the device pushes.
+template<std::size_t Fields, std::size_t Bytes>
+struct DevicePushes {
+	DevicePushes(ModelView model, Workspace& workspace) noexcept
+	    : endpoint(model, buffer, workspace)
+	{}
+
+	std::array<std::byte, Bytes> buffer{};
+	encoded::BasicSubscriptionEndpoint<Fields> endpoint;
+};
+
+template<std::size_t Bytes>
+struct DevicePushes<0, Bytes> {
+	DevicePushes(ModelView, Workspace&) noexcept
+	{}
+};
+} // namespace detail
+
+// Public methods:
+// - DeviceServer(): Build every part for the Model; the application's files in order.
+// - accept(): Start over for a newly accepted connection.
+// - receive(): Take stream bytes; at most one request at a time.
+// - outgoing()/sent(): The next bytes to send - a reply first, else a due push - and their handoff.
+// - close()/closed(): End the connection's service.
+// - fault(): Why it answers nothing, if it was built wrong.
+// - session(): The connection's session, once the host has chosen it.
+// - profile()/server()/push(): The parts, for those who want them.
+template<const auto& model, DeviceServerOptions options = {}>
+class DeviceServer {
+	static constexpr bool pushes = options.pushFields != 0;
+	static constexpr std::size_t systemFiles = 4;
+	static constexpr std::size_t fileCount = systemFiles + (pushes ? 1 : 0) + options.files;
+	static_assert(options.rxBytes != 0 && options.txBytes != 0,
+	              "A DeviceServer needs both buffers");
+	static_assert(options.pushBytes > protocol::encoded::headerBytes,
+	              "A push frame must hold its header and a body");
+
+public:
+	// The descriptor the hosts read, packed once into constant storage.
+	static constexpr auto descriptor = ::telemetry::descriptor::Descriptor{model};
+	static constexpr auto packedDescriptor = ::telemetry::descriptor::packDescriptor<descriptor>();
+
+	// The application's own files, after descriptor.bin, session.bin,
+	// read-many.bin, batch.bin and - with pushes - subscribe.bin. Their
+	// providers are borrowed and stay alive at stable addresses.
+	template<class... Entry>
+	    requires(sizeof...(Entry) == options.files &&
+	             (std::same_as<Entry, resource::FileEntry> && ...))
+	explicit DeviceServer(Entry... files) noexcept
+	    : profile_(std::span<const std::byte>(packedDescriptor), descriptor.fingerprint()),
+	      pushes_(model.view(), workspace_), table_(table(files...)),
+	      server_(model.view(), workspace_, profile_, table_.view(), rx_, tx_)
+	{
+		fault_ = static_cast<DeviceServerFault>(server_.fault());
+		if constexpr (pushes) {
+			if (fault_ == DeviceServerFault::None && !pushes_.endpoint.valid()) {
+				fault_ = DeviceServerFault::PushLimits;
+				server_.close();
+			}
+		}
+	}
+
+	DeviceServer(const DeviceServer&) = delete;
+	DeviceServer& operator=(const DeviceServer&) = delete;
+	DeviceServer(DeviceServer&&) = delete;
+	DeviceServer& operator=(DeviceServer&&) = delete;
+
+	// A connection was accepted: everything starts over - no session, no
+	// subscription, nothing received or waiting to be sent. Call it before the
+	// connection's first bytes, once the transport has let go of what
+	// outgoing() last gave.
+	void accept() noexcept
+	{
+		out_ = {};
+		replying_ = false;
+		if constexpr (pushes)
+			pushes_.endpoint.end();
+		profile_.reset();
+		server_.reset();
+	}
+
+	// Bytes from the connection, a chunk of any size. It takes at most one
+	// request: consumed says how many bytes; with a reply still to send it
+	// takes none (Blocked). Feed the rest after sent().
+	[[nodiscard]] FeedResult receive(Input bytes) noexcept
+	{
+		// A subscription is written as a file of the session, so the push
+		// endpoint learns the session before the request that may write it.
+		if constexpr (pushes)
+			pushes_.endpoint.bind(server_.session());
+		return server_.receive(bytes);
+	}
+
+	// What to send next: the reply to the last request first, else a push that
+	// is due, else nothing. The bytes stay valid and unchanged until sent();
+	// until then the same bytes come back. writable false: the transport takes
+	// nothing now - no reply is lost, and a push falling due is skipped (it
+	// counts in the sequence, so the host sees it missed).
+	[[nodiscard]] Input outgoing(std::uint32_t nowMs, bool writable = true) noexcept
+	{
+		if (!out_.empty())
+			return writable ? out_ : Input{};
+		if (server_.closed())
+			return {};
+		if (const auto reply = server_.reply(); !reply.empty()) {
+			if (!writable)
+				return {};
+			out_ = reply;
+			replying_ = true;
+			return out_;
+		}
+		if constexpr (pushes) {
+			pushes_.endpoint.bind(server_.session());
+			const auto push = pushes_.endpoint.pump(nowMs, writable);
+			if (!push.empty()) {
+				out_ = push;
+				return out_;
+			}
+		}
+		return {};
+	}
+
+	// The transport has taken a copy of what outgoing() gave (or is done with it).
+	void sent() noexcept
+	{
+		if (replying_)
+			server_.releaseReply();
+		replying_ = false;
+		out_ = {};
+	}
+
+	// The connection is over: nothing more is taken or given until accept().
+	void close() noexcept
+	{
+		server_.close();
+		if constexpr (pushes)
+			pushes_.endpoint.end();
+		out_ = {};
+		replying_ = false;
+	}
+
+	[[nodiscard]] bool closed() const noexcept
+	{
+		return server_.closed();
+	}
+
+	[[nodiscard]] DeviceServerFault fault() const noexcept
+	{
+		return fault_;
+	}
+
+	[[nodiscard]] std::uint32_t session() const noexcept
+	{
+		return server_.session();
+	}
+
+	EncodedProfile& profile() noexcept
+	{
+		return profile_;
+	}
+
+	Server& server() noexcept
+	{
+		return server_;
+	}
+
+	// The push endpoint, when the device pushes.
+	auto& push() noexcept
+	    requires pushes
+	{
+		return pushes_.endpoint;
+	}
+
+	[[nodiscard]] resource::FileSystemView files() const noexcept
+	{
+		return table_.view();
+	}
+
+private:
+	template<class... Entry>
+	resource::FileSystem<fileCount> table(Entry... files) noexcept
+	{
+		if constexpr (pushes)
+			return resource::filesystem(profile_.systemFiles(), pushes_.endpoint.file(), files...);
+		else
+			return resource::filesystem(profile_.systemFiles(), files...);
+	}
+
+	// One Workspace for requests and pushes: a push is read between replies,
+	// never during one.
+	alignas(std::max_align_t) std::array<std::byte, model.maxScratch()> scratch_{};
+	Workspace workspace_{scratch_};
+	EncodedProfile profile_;
+	detail::DevicePushes<options.pushFields, options.pushBytes> pushes_;
+	resource::FileSystem<fileCount> table_;
+	std::array<std::byte, options.rxBytes> rx_{};
+	std::array<std::byte, options.txBytes> tx_{};
+	Server server_;
+	Input out_{};
+	bool replying_ = false;
+	DeviceServerFault fault_ = DeviceServerFault::None;
+};
+} // namespace telemetry::integration::tcp
+#endif // TELEMETRY_INTEGRATION_TCP_DEVICE_SERVER_HPP

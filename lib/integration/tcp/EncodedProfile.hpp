@@ -129,6 +129,17 @@ public:
 		return frozen_;
 	}
 
+	// A new connection: no session chosen, session.bin writable once more, the
+	// limits kept. The providers stay where they are, so a table built on
+	// systemFiles() remains valid. Call it with the Server's reset(), never
+	// while a reply is borrowed.
+	void reset() noexcept
+	{
+		readMany_.reset();
+		batch_.session = 0;
+		frozen_ = false;
+	}
+
 private:
 	friend class Server;
 

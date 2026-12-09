@@ -15,6 +15,65 @@ before any write; the reader's prior state and storage remain unchanged, so a
 disjoint continuation can still complete a partial frame. An already ready or
 failed reader keeps its existing status without consuming input.
 
+## The ready way: `DeviceServer`
+
+Component `device_server` puts a device's side together in one object: the
+packed descriptor, a Workspace, the `EncodedProfile` (`session.bin`,
+`read-many.bin`, `batch.bin`), the application's own files after them,
+optional pushes (`subscribe.bin`) and the `Server`, with the order rules
+below kept for you. No socket, task or heap; size everything at compile time.
+
+```cpp
+#include <integration/tcp/DeviceServer.hpp>
+namespace tcp = telemetry::integration::tcp;
+
+// Made once, for the device's whole run.
+tcp::DeviceServer<model, {.files = 1, .pushFields = 32}> server{
+    resource::file("/logs/events.csv", eventLog)};
+
+void accepted() { server.accept(); }        // each new connection, before its bytes
+
+void received(std::span<const std::byte> chunk) {
+    while (!chunk.empty()) {
+        const auto fed = server.receive(chunk);   // at most one request
+        chunk = chunk.subspan(fed.consumed);
+        flush();
+        if (fed.status != tcp::Status::Ready)
+            break;                               // NeedMore: wait for bytes; else closed
+    }
+}
+
+void flush() {                                    // also from the main loop, for pushes
+    while (const auto out = server.outgoing(nowMs(), socketWritable())) {
+        socketSend(out);                          // the transport takes a copy
+        server.sent();
+    }
+}
+```
+
+- `outgoing()` gives the reply to the last request first, else a push that is
+  due, else nothing; the same bytes come back until `sent()`. With
+  `writable` false nothing is lost: a reply waits, a push falling due is
+  skipped and the host counts it missed.
+- `receive()` takes one request at a time. While a reply waits it takes no
+  bytes (`Blocked`); keep the rest and feed it after `sent()`.
+- `accept()` starts a new connection on the same objects: no session, no
+  subscription, nothing pending. A firmware's static object therefore serves
+  every connection, not only the first.
+- `fault()` says why a DeviceServer answers nothing: a buffer empty or shared,
+  the file table out of order, the profile inside a buffer, or push limits
+  that make no `subscribe.bin` (`PushLimits`).
+- Options: `rxBytes` (512) and `txBytes` (2048), the largest request and
+  reply; `files`, how many files of the application's own the constructor
+  takes; `pushFields` (0 = no pushes) and `pushBytes`
+  (`subscribe::defaultPushBytes`).
+- The parts stay reachable - `profile()`, `server()`, `push()`, `files()` -
+  and are still usable on their own, as below. Nothing here is required.
+
+The parts learned the same: `Server::reset()`, `EncodedProfile::reset()` and
+`ReadManyProfile::reset()` begin a new connection in place, and
+`Server::fault()` tells why a Server closed itself when it was built.
+
 ## Boundaries and bootstrap
 
 Request first bytes 1–5 select Resource LIST/STAT/READ/WRITE/SAVE. Their sizes
@@ -51,7 +110,8 @@ driver before destruction. Reentrant ingress is refused; closure during a native
 callback prevents publishing a later reply.
 
 For the initial single-client profile the server finishes synchronous dispatch,
-closes the old socket and discards its parser state before admitting a new one.
+closes the old socket and discards its parser state before admitting a new one:
+`reset()` on the Server and its profile, or `DeviceServer::accept()`.
 Successful fresh descriptor bootstrap then establishes prior server context
 closure. Local socket disconnection alone is not evidence of remote quiescence.
 

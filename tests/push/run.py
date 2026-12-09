@@ -94,6 +94,22 @@ def main():
                 frames[optimization] = size
             report['arm_pump_frames'] = frames
             print(f'arm: pump() frames {frames}', flush=True)
+            # The ready device server, a static object as firmware builds it:
+            # no heap anywhere in it, and what it costs.
+            obj = out / 'device-server-Os.o'
+            run([arm, *common, '-mcpu=cortex-m7', '-mthumb', '-mfpu=fpv5-d16', '-mfloat-abi=hard',
+                 '-fno-exceptions', '-fno-rtti', '-Os', '-ffunction-sections', '-fdata-sections', '-c',
+                 HERE / 'DeviceServerArm.cpp', '-o', obj], 'arm-device-server')
+            tools = arm.parent
+            nm = tools / ('arm-none-eabi-nm' + arm.suffix)
+            undefined = run([nm, '-u', '-C', obj], 'arm-device-server-symbols')
+            heap = [line for line in undefined.splitlines()
+                    if re.search(r'operator new|operator delete|\bmalloc\b|\bcalloc\b|\brealloc\b|\bfree\b', line)]
+            if heap:
+                raise RuntimeError('DeviceServer reaches the heap on Cortex-M7:\n' + '\n'.join(heap))
+            sizes = run([tools / ('arm-none-eabi-size' + arm.suffix), obj], 'arm-device-server-size').splitlines()[-1].split()
+            report['arm_device_server'] = {'text': int(sizes[0]), 'data': int(sizes[1]), 'bss': int(sizes[2])}
+            print(f"arm: DeviceServer text {sizes[0]} B, data {sizes[1]} B, bss {sizes[2]} B, no heap", flush=True)
         report['completed'] = True
     except Exception as error:
         report['error'] = str(error)
