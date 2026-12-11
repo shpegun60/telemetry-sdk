@@ -319,8 +319,14 @@ public:
 
 	template<class Result, class... Explicit, class Position, class... Args>
 	    requires(sizeof...(Explicit) == 0 && telemetry::detail::isIdInput<Position> &&
-	             (detail::nativeServiceResult<Result> || detail::flatServiceResponse<Result>))
+	             detail::nativeServiceResult<Result>)
 	void callRaw(Position, Args&&...) const&& = delete;
+
+	// An rvalue table refuses the flat call too: its result would outlive nothing.
+	template<class Response, class... Explicit, class Position, class... Args>
+	    requires(sizeof...(Explicit) == 0 && telemetry::detail::isIdInput<Position> &&
+	             detail::flatServiceResponse<Response>)
+	void call(Position, Args&&...) const&& = delete;
 
 	template<auto Position, class... Args>
 	[[nodiscard]] decltype(auto) call(Args&&... args) const noexcept

@@ -369,9 +369,13 @@ public:
 	}
 
 	template<class Result, class... Explicit, std::integral Id, class... Args>
-	    requires(sizeof...(Explicit) == 0 &&
-	             (detail::nativeServiceResult<Result> || detail::flatServiceResponse<Result>))
+	    requires(sizeof...(Explicit) == 0 && detail::nativeServiceResult<Result>)
 	void callRaw(Id, Args&&...) const&& = delete;
+
+	// An rvalue catalog refuses the flat call too.
+	template<class Response, class... Explicit, std::integral Id, class... Args>
+	    requires(sizeof...(Explicit) == 0 && detail::flatServiceResponse<Response>)
+	void call(Id, Args&&...) const&& = delete;
 
 	// Static endpoint TypeId metadata against the complete Model registry.
 	template<class Registry>
