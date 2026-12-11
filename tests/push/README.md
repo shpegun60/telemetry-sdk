@@ -53,6 +53,27 @@ queue that refuses leaving the renewal due, and a write the device refuses
 ending the subscription on the host. It must report exactly its 21 checks
 with no failure.
 
+[`Watch.cpp`](Watch.cpp) is a watch by paths
+([read_many/Watch.hpp](../../lib/integration/read_many/Watch.hpp)): a
+`BasicWatchPaths` resolved against the `RuntimeSchema` of the device's own
+descriptor, with the `SubscriptionEndpoint` and a `Subscriber` back to back.
+It covers the following:
+- The paths a program cannot watch are refused by their position: a misspelt
+  path, a Command, a struct Field, a part of a Field, a member that does not
+  exist, a Field named twice, an empty list, more paths than the watch holds,
+  and no schema. Each refusal is worded by `describePath()`.
+- Every decodes into each Field's value (u64, enum name, f32, bool, u32) by
+  the position of its path, in the paths' order rather than the Model's, and
+  the next push carries a new value at its path.
+- Changed carries only what changed, still named by its path, including two
+  changes on either side of an unchanged Field.
+- A heartbeat holds no values.
+- With a host schema in which a Field is narrower than the one the device
+  pushes, that value is `InvalidPayload` and the rest of the push still
+  decodes.
+
+It must report exactly its 36 checks with no failure.
+
 With
 `--arm-cxx` the same file is compiled for Cortex-M7 at `-O2` and `-Os`, and
 `SubscriptionEndpoint::pump`'s frame (with the batched read, when it is not

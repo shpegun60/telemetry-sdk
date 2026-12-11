@@ -114,7 +114,24 @@ the relocated installed package. No board; only ephemeral localhost sockets.
   the old watch in the new callback; the stop ending it on the device with no
   callback after; a struct Field refused by the device, said in
   `watchProblem()`; a watch again after the refusal; the connection's end
-  `Off`; a device without `subscribe.bin` not `pushSupported()`.
+  `Off`; a device without `subscribe.bin` not `pushSupported()`. Each refusal
+  is also said in words through `watch(..., &problem)`.
+
+  The same watch by paths, `watch(paths, options, callback)`, with each push
+  decoded:
+  - Paths that cannot be watched are refused before anything is sent, and the
+    problem names the path. The cases are a misspelt path, a struct Field, a
+    part of a Field, a Field named twice, an empty list, no callback, and a
+    period the device does not take.
+  - With `WatchOptions::every()`, in the paths' order rather than the Model's,
+    each value is decoded at its path's position. Every push carries both
+    values in order and follows the device's value.
+  - A refused watch leaves the running one alone.
+  - `WatchOptions::changed()` replaces it. Everything comes first, then only
+    the Field that changed, still named by its path, then a heartbeat with no
+    values.
+  - After the stop and a disconnect, the problem reads "not connected to a
+    device". A device without `subscribe.bin` says that it does not push.
 - **DeviceServer** (`DeviceServer.cpp`). One `tcp::DeviceServer` made once,
   with an application file and pushes, serving three connections in a row
   through `accept()` - each one starting with no session and nothing to send -

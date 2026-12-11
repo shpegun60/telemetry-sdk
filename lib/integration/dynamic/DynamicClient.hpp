@@ -219,7 +219,10 @@ enum class PathStatus : std::uint8_t {
 	MemberOfCall, // a member path of a Command or Service
 	WrongKind,    // read/write on a Command or Service, call on a Field
 	ReadOnly,     // write on a read-only Field
-	MemberWrite   // write on a member: the wire writes whole Fields
+	MemberWrite,  // write on a member: the wire writes whole Fields
+	NotPushable,  // watch on a struct, an array or a part of a Field: a device pushes scalars
+	Repeated,     // watch naming a Field twice
+	TooMany       // watch naming more Fields than it holds
 };
 
 [[nodiscard]] constexpr std::string_view kindName(descriptor::Category category) noexcept
@@ -284,6 +287,17 @@ inline std::size_t describePath(PathStatus status, std::string_view path, std::s
 		case PathStatus::MemberWrite:
 			quoted();
 			put(" is a member: write() takes a whole Field");
+			break;
+		case PathStatus::NotPushable:
+			quoted();
+			put(" is not pushed: watch() takes a whole Field of a number, a bool or an enum");
+			break;
+		case PathStatus::Repeated:
+			quoted();
+			put(" names a Field the watch already holds");
+			break;
+		case PathStatus::TooMany:
+			put("Too many paths for one watch");
 			break;
 	}
 	return size;

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Device-pushed values: subscribe.bin, push frames and pushes beside replies on one connection.
 
-Builds and runs main.cpp (the endpoint and the wire) and Stream.cpp (the TCP
+Builds and runs main.cpp (the endpoint and the wire), Stream.cpp (the TCP
 Server, the push pump and the host's Subscriber on one connection) and
-requires each one's exact report; with --arm-cxx also
+Watch.cpp (a watch by paths, each push decoded) and requires each one's exact
+report; with --arm-cxx also
 compiles it for Cortex-M7 (the device side builds without a heap) and holds
 SubscriptionEndpoint::pump's frame to a ceiling. No board is used.
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
@@ -23,6 +24,7 @@ SOURCES = ['lib/telemetry/model/Adapter.cpp', 'lib/telemetry/abi/StructuredAbi.c
            'lib/telemetry/encoded/ReadMany.cpp']
 CHECKS = 47
 STREAM_CHECKS = 21
+WATCH_CHECKS = 36
 STREAM_SOURCES = SOURCES + ['lib/integration/encoded/Dispatcher.cpp', 'lib/resource/protocol/Protocol.cpp']
 PUMP_FRAME_CEILING = 320
 
@@ -74,6 +76,12 @@ def main():
         if f'Push stream: {STREAM_CHECKS} checks, 0 failures' not in text:
             raise RuntimeError('The stream program did not report its checks:\n' + text)
         report['stream_checks'] = STREAM_CHECKS
+        watch = out / ('push_watch' + ('.exe' if os.name == 'nt' else ''))
+        run([*flags, HERE / 'Watch.cpp', *SOURCES, '-o', watch], 'build-watch')
+        text = run([watch], 'execute-watch')
+        if f'Watch: {WATCH_CHECKS} checks, 0 failures' not in text:
+            raise RuntimeError('The watch program did not report its checks:\n' + text)
+        report['watch_checks'] = WATCH_CHECKS
         if args.arm_cxx:
             arm = Path(shutil.which(args.arm_cxx) or args.arm_cxx).absolute()
             frames = {}
@@ -116,7 +124,8 @@ def main():
         raise
     finally:
         (out / 'summary.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
-    print(f'Push: {CHECKS} checks, stream {STREAM_CHECKS} checks' + (', Cortex-M7 build' if args.arm_cxx else ''))
+    print(f'Push: {CHECKS} checks, stream {STREAM_CHECKS} checks, watch {WATCH_CHECKS} checks' +
+          (', Cortex-M7 build' if args.arm_cxx else ''))
 
 
 if __name__ == '__main__':

@@ -84,13 +84,50 @@ moment after `ready()`, with `admissionChanged()`, and `pushCapability()` holds
 it. A device without the file, or with one this side cannot read, is polled as
 before.
 
+Watch the Fields by their paths, and each push arrives decoded:
+
+```cpp
+using Options = qt::ConnectionSession::WatchOptions;
+const QStringList paths{"adc/Ua", "adc/Ub", "adc/Mode"};
+QString problem;
+if (!session.watch(paths, Options::every(100),
+                   [paths](const read_many::WatchValues& values, qint64 arrivalNs) {
+                       for (const auto& item : values) {
+                           if (!item.hasValue())
+                               continue; // the device could not read it
+                           // item.index is the position of the Field's path
+                           if (const auto volts = item.value.get<float>())
+                               show(paths[item.index], volts.value);
+                       }
+                   },
+                   &problem))
+    qWarning() << "Cannot watch:" << problem;
+```
+
+- Each path is a whole Field of a number, a bool or an enum, named once. A
+  misspelt path, a Command, a struct, an array or a part of a Field is refused
+  before anything is sent, and `problem` names the path: `No endpoint at path
+  "adc/Uc"`, `"adc/Config" is not pushed: watch() takes a whole Field of a
+  number, a bool or an enum`.
+- `values` holds every Field each period with `Options::every(ms)`, only those
+  that changed with `Options::changed(ms)` (and none on a heartbeat,
+  `values.heartbeat`), each with its path's position, the device's status
+  (`item.status`) and its value as a `DynamicValueView`: `get<float>()`,
+  `get<std::uint32_t>()`, `enumName()`. `values.missed` counts the pushes
+  lost since the last. The values borrow the push for the call.
+
+`watch(ids, options, callback)` is the same by the Fields' ids, with each push
+as ReadMany items, as the Watchlist uses it:
+
 ```cpp
 const std::array<std::uint32_t, 2> ids{voltageId, currentId};
-session.watch(ids, {.mode = sw::Mode::Every, .periodMs = 100},
+session.watch(ids, Options::every(100),
               [](const encoded::PushEvent& push, qint64 arrivalNs) {
                   for (const auto item : push.items) { /* id, status, payload */ }
               });
 ```
+
+Both work the same way:
 
 - The session writes `subscribe.bin`, renews it at half the lease (10 s by
   default, at least 3 s) and ends it with `stopWatching()`, another `watch()` or
@@ -100,9 +137,12 @@ session.watch(ids, {.mode = sw::Mode::Every, .periodMs = 100},
   items (borrowing the frame for the call), the pushes missed since the last,
   whether it was a heartbeat, and when its last byte arrived. Pushes never pass
   through the request queue, so they cannot complete, delay or reorder a request.
-- `watch()` returns false, with nothing sent, for a watch the capability does
-  not take: no id, more than its `maxItems` (or `maxWatchedItems`, 1024), an id
-  twice, a mode it does not offer, a period, heartbeat or lease outside it.
+- `watch()` returns false, with nothing sent and a watch already running left as
+  it is, for a watch the capability does not take: no Field, more than its
+  `maxItems` (or `maxWatchedItems`, 1024), a Field twice, a mode it does not
+  offer, a period, heartbeat or lease outside it. The optional last argument,
+  `QString* problem`, says which in English, as a clause that fits after a
+  colon: `a period of 5 ms: the device's shortest is 10 ms`.
 - `watchState()` is `Starting` until the device takes it, then `Running`;
   `Refused` with `watchProblem()` when the device refuses it (a Field that is not
   a scalar) or the write cannot be sent; `Off` after `stopWatching()` or the

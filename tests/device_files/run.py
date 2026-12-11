@@ -95,7 +95,7 @@ def main():
                                        ('values', r'Values reader: (\d+) checks, 0 failures', 50),
                                        ('session', r'Device files session: (\d+) checks, 0 failures', 15),
                                        ('files_only', r'Files-only connection: (\d+) checks, 0 failures', 30),
-                                       ('watch', r'Watch: (\d+) checks, 0 failures', 40),
+                                       ('watch', r'Watch: (\d+) checks, 0 failures', 140),
                                        ('device_server', r'DeviceServer: (\d+) checks, 0 failures', 60),
                                        ('device_server_frames', r'DeviceServer frames: (\d+) checks, 0 failures', 60)):
             executable = out / 'consumer-build' / (target + ('.exe' if os.name == 'nt' else ''))

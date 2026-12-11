@@ -7,6 +7,7 @@
 #define TELEMETRY_INTEGRATION_QT_CONNECTION_SESSION_HPP
 #pragma once
 
+#include <integration/read_many/Watch.hpp>
 #include <integration/encoded/Subscriber.hpp>
 #include <integration/qt/ConnectionStorage.hpp>
 #include <integration/read_many/Workbench.hpp>
@@ -129,6 +130,20 @@ public:
 		// The device ends a subscription not renewed within it; the session
 		// renews at half. At least 3 s, as the session renews on its heartbeat.
 		std::uint32_t leaseMs = 10000;
+
+		// Every Field each periodMs:  session.watch(paths, WatchOptions::every(100), ...)
+		[[nodiscard]] static constexpr WatchOptions every(std::uint32_t periodMs) noexcept
+		{
+			return {protocol::encoded::subscribe::Mode::Every, periodMs};
+		}
+
+		// Only the Fields that changed, looked at each periodMs, and a heartbeat
+		// after heartbeatMs with no change (0: ten periods, at least 1 s).
+		[[nodiscard]] static constexpr WatchOptions changed(std::uint32_t periodMs,
+		                                                    std::uint32_t heartbeatMs = 0) noexcept
+		{
+			return {protocol::encoded::subscribe::Mode::Changed, periodMs, heartbeatMs};
+		}
 	};
 
 	// One push of the watch, on the owner thread: its Fields as ReadMany items
@@ -136,6 +151,14 @@ public:
 	// whether it was a heartbeat, and when its last byte arrived
 	// (steadyNowNs()). It must not throw; it may call watch() or stopWatching().
 	using WatchCallback = std::function<void(const encoded::PushEvent&, qint64 arrivalNs)>;
+
+	// One push of a watch by paths, decoded, on the owner thread:
+	//   for (const auto& item : values) show(paths[item.index], item.value.get<float>());
+	// Each value carries the position of its path; Every holds them all,
+	// Changed those that changed, a heartbeat none. The values borrow the push
+	// for the call. It must not throw; it may call watch() or stopWatching().
+	using WatchValuesCallback =
+	    std::function<void(const read_many::WatchValues& values, qint64 arrivalNs)>;
 
 	using StorageFactory = std::function<std::shared_ptr<ConnectionStorage>(QByteArray)>;
 	explicit ConnectionSession(QObject* parent = nullptr);
@@ -165,13 +188,26 @@ public:
 	// the session writes subscribe.bin, renews it at half the lease, and ends it
 	// with stopWatching(), another watch() (which replaces it) or the
 	// connection. One watch at a time; callback runs for each of its pushes.
-	// False, with nothing sent, when push is not supported, callback is empty,
-	// or the watch is not one the device's capability takes: no id, more than
-	// its maxItems or maxWatchedItems, an id twice, a mode it does not offer,
-	// a period, heartbeat or lease outside it. The device may still refuse a
-	// Field it cannot push (one that is not a scalar): watchState() says so.
+	// False, with nothing sent and a watch already running left as it is, when
+	// push is not supported, callback is empty, or the watch is not one the
+	// device's capability takes: no id, more than its maxItems or
+	// maxWatchedItems, an id twice, a mode it does not offer, a period,
+	// heartbeat or lease outside it; problem, when given, says which in
+	// English, as a clause that fits after a colon. The device may still
+	// refuse a Field it cannot push (one that is not a scalar): watchState()
+	// says so.
 	bool watch(std::span<const std::uint32_t> ids, const WatchOptions& options,
-	           WatchCallback callback);
+	           WatchCallback callback, QString* problem = nullptr);
+	// The same by the Fields' paths, with each push decoded:
+	//   QString problem;
+	//   if (!session.watch({"adc/Ua", "adc/Ub"}, WatchOptions::every(100),
+	//                      [](const read_many::WatchValues& values, qint64) { ... }, &problem))
+	//       qWarning() << "Cannot watch:" << problem;
+	// Each path a whole Field of a number, a bool or an enum, none twice; a
+	// misspelt path, a Command, a struct or a part of a Field is refused here,
+	// before anything is sent, with problem naming the path.
+	bool watch(const QStringList& paths, const WatchOptions& options, WatchValuesCallback callback,
+	           QString* problem = nullptr);
 	// Ends the watch: the device is told to stop, and no callback runs after this.
 	void stopWatching();
 	WatchState watchState() const noexcept;

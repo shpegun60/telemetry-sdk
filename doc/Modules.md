@@ -136,7 +136,9 @@ choose a transport backend separately. See [Using DynamicClient](DynamicClientUs
 The optional `read_many_client` adds the Encoded scalar batch mapping over the
 same private FIFO, without changing the base target's include closure. It adds
 only `encoded_wire` to `dynamic_client`; select a concrete enabled Encoded backend
-separately. See [ReadMany](ReadManyEncoded.md).
+separately. See [ReadMany](ReadManyEncoded.md). Its `Watch.hpp` reads the
+Fields a device pushes - ReadMany items - by path: `BasicWatchPaths`
+([Device-pushed values](DevicePushedValues.md)).
 The optional `read_many_static_client` provides typed scalar ReadMany for generated
 or handwritten Codec policies. Its only direct dependencies are `client` and
 `encoded_wire`, with no RuntimeSchema, Model or UI headers. See

@@ -3,7 +3,8 @@
 // read as the connection becomes ready, a watch written before any read,
 // pushes beside Field reads, the renewal past the first lease, Changed with a
 // heartbeat, the stop, a Field the device refuses, the connection's end, and
-// a device without subscribe.bin. MIT.
+// a device without subscribe.bin; then the same by paths, each push decoded,
+// every refusal said in words. MIT.
 #include <integration/encoded/Subscription.hpp>
 #include <integration/qt/ConnectionSession.hpp>
 #include <integration/tcp/EncodedProfile.hpp>
@@ -228,6 +229,23 @@ void watching()
 	CHECK(!session.watch(twice, every, sink));                           // an id twice
 	CHECK(!session.watch(one, {sw::Mode::Changed, 20, 10, 4000}, sink)); // a heartbeat < period
 	CHECK(session.watchState() == State::Off && changes == 0 && !device.endpoint.active());
+	// Each said in words, as a clause that fits after a colon.
+	QString problem;
+	CHECK(!session.watch({}, every, sink, &problem) &&
+	      problem == QStringLiteral("no Field to watch"));
+	CHECK(!session.watch(one, every, {}, &problem) &&
+	      problem == QStringLiteral("no callback to give the values to"));
+	CHECK(!session.watch(one, {sw::Mode::Every, 5, 0, 4000}, sink, &problem) &&
+	      problem == QStringLiteral("a period of 5 ms: the device's shortest is 10 ms"));
+	CHECK(!session.watch(one, {sw::Mode::Every, 20, 0, 2000}, sink, &problem) &&
+	      problem == QStringLiteral("a lease of 2000 ms: it is 3000 to 60000 ms here"));
+	CHECK(!session.watch(many, every, sink, &problem) &&
+	      problem == QStringLiteral("33 Fields: the device pushes at most 32 in one watch"));
+	CHECK(!session.watch(twice, every, sink, &problem) &&
+	      problem == QStringLiteral("Field %1 is named twice").arg(valueId));
+	CHECK(!session.watch(one, {sw::Mode::Changed, 20, 10, 4000}, sink, &problem) &&
+	      problem == QStringLiteral("a heartbeat of 10 ms: it is at least the period, 20 ms"));
+	CHECK(session.watchState() == State::Off && changes == 0);
 
 	// Watched before any read: the profile's session is the device's at once.
 	unsigned taken = 0, stamped = 0;
@@ -350,6 +368,141 @@ void watching()
 	CHECK(!session.pushSupported() && !session.pushCapability());
 }
 
+using Options = qt::ConnectionSession::WatchOptions;
+using Values = telemetry::integration::read_many::WatchValues;
+
+// The same watch by the Fields' paths, each push decoded and its values named
+// by the position of their paths.
+void watchingByPath()
+{
+	Device<true> device;
+	qt::ConnectionSession session;
+	connectTo(session, device.listener.serverPort());
+	CHECK(await([&] {
+		return session.pushSupported();
+	}));
+	const auto ignore = [](const Values&, qint64) {
+	};
+
+	// Paths that cannot be watched are refused before anything is sent, the
+	// path named in the words every client uses.
+	QString problem;
+	CHECK(!session.watch(QStringList{QStringLiteral("test/Count"), QStringLiteral("test/Valu")},
+	                     Options::every(20), ignore, &problem));
+	CHECK(problem == QStringLiteral("No endpoint at path \"test/Valu\""));
+	CHECK(!session.watch(QStringList{QStringLiteral("test/Pair")}, Options::every(20), ignore,
+	                     &problem));
+	CHECK(problem == QStringLiteral("\"test/Pair\" is not pushed: watch() takes a whole Field "
+	                                "of a number, a bool or an enum"));
+	CHECK(!session.watch(QStringList{QStringLiteral("test/Pair.low")}, Options::every(20), ignore,
+	                     &problem));
+	CHECK(problem.startsWith(QStringLiteral("\"test/Pair.low\" is not pushed")));
+	CHECK(!session.watch(QStringList{QStringLiteral("test/Value"), QStringLiteral("test/Value")},
+	                     Options::every(20), ignore, &problem));
+	CHECK(problem == QStringLiteral("\"test/Value\" names a Field the watch already holds"));
+	CHECK(!session.watch(QStringList{}, Options::every(20), ignore, &problem) &&
+	      problem == QStringLiteral("no Field to watch"));
+	CHECK(!session.watch(QStringList{QStringLiteral("test/Value")}, Options::every(20), {},
+	                     &problem) &&
+	      problem == QStringLiteral("no callback to give the values to"));
+	// A path that resolves still meets the device's capability.
+	CHECK(!session.watch(QStringList{QStringLiteral("test/Value")}, Options::every(5), ignore,
+	                     &problem) &&
+	      problem == QStringLiteral("a period of 5 ms: the device's shortest is 10 ms"));
+	CHECK(session.watchState() == State::Off && !device.endpoint.active());
+
+	// Every, in the paths' order: each value decoded at the position of its path.
+	value = 42;
+	count = 5;
+	unsigned pushes = 0, inOrder = 0;
+	std::uint32_t seenValue = 0;
+	std::uint16_t seenCount = 0;
+	CHECK(session.watch(
+	    QStringList{QStringLiteral("test/Count"), QStringLiteral("test/Value")}, Options::every(20),
+	    [&](const Values& values, qint64 arrivalNs) {
+		    std::size_t expected = 0;
+		    bool ordered = values.size() == 2 && arrivalNs > 0;
+		    for (const auto& item : values) {
+			    ordered = ordered && item.index == expected++ && item.hasValue();
+			    if (item.index == 0)
+				    seenCount = item.value.get<std::uint16_t>().value;
+			    if (item.index == 1)
+				    seenValue = item.value.get<std::uint32_t>().value;
+		    }
+		    inOrder += ordered;
+		    ++pushes;
+	    },
+	    &problem));
+	CHECK(problem.isEmpty() && session.watchState() == State::Starting);
+	CHECK(await([&] {
+		return pushes >= 3;
+	}));
+	CHECK(inOrder == pushes && seenValue == 42 && seenCount == 5 &&
+	      session.watchState() == State::Running);
+	CHECK(device.endpoint.items().size() == 2 && device.endpoint.items()[0] == countId &&
+	      device.endpoint.items()[1] == valueId);
+	value = 44;
+	CHECK(await([&] {
+		return seenValue == 44;
+	}));
+
+	// A refused watch leaves the one running alone.
+	CHECK(!session.watch(QStringList{QStringLiteral("test/Nothing")}, Options::every(20), ignore,
+	                     &problem));
+	const auto before = pushes;
+	CHECK(await([&] {
+		return pushes > before;
+	}));
+	CHECK(session.watchState() == State::Running && device.endpoint.items().size() == 2);
+
+	// Changed replaces it: everything first, then only what changed, still
+	// named by its path.
+	std::vector<std::vector<std::size_t>> carried;
+	unsigned heartbeats = 0;
+	CHECK(session.watch(QStringList{QStringLiteral("test/Value"), QStringLiteral("test/Count")},
+	                    Options::changed(20, 300), [&](const Values& values, qint64) {
+		                    if (values.heartbeat) {
+			                    ++heartbeats;
+			                    return;
+		                    }
+		                    std::vector<std::size_t> indices;
+		                    for (const auto& item : values) {
+			                    indices.push_back(item.index);
+			                    if (item.index == 1)
+				                    seenCount = item.value.get<std::uint16_t>().value;
+		                    }
+		                    carried.push_back(indices);
+	                    }));
+	CHECK(await([&] {
+		return !carried.empty();
+	}));
+	CHECK((carried.front() == std::vector<std::size_t>{0, 1}));
+	count = 6;
+	CHECK(await([&] {
+		return carried.size() >= 2;
+	}));
+	CHECK((carried.back() == std::vector<std::size_t>{1}) && seenCount == 6);
+	CHECK(await([&] {
+		return heartbeats >= 1;
+	}));
+
+	// The stop ends it; once disconnected, a watch says why it cannot start.
+	session.stopWatching();
+	CHECK(session.watchState() == State::Off);
+	CHECK(await([&] {
+		return !device.endpoint.active();
+	}));
+	session.disconnect();
+	CHECK(await([&] {
+		return !session.ready();
+	}));
+	CHECK(!session.watch(QStringList{QStringLiteral("test/Value")}, Options::every(20), ignore,
+	                     &problem) &&
+	      problem == QStringLiteral("not connected to a device"));
+	value = 42;
+	count = 0;
+}
+
 void withoutPush()
 {
 	Device<false> device;
@@ -360,6 +513,13 @@ void withoutPush()
 	CHECK(!session.pushSupported() && !session.pushCapability());
 	CHECK(!session.watch(one, {}, [](const en::PushEvent&, qint64) {
 	}));
+	QString problem;
+	CHECK(!session.watch(
+	          QStringList{QStringLiteral("test/Value")}, Options::every(20),
+	          [](const Values&, qint64) {
+	          },
+	          &problem) &&
+	      problem == QStringLiteral("the device does not push values (it lists no subscribe.bin)"));
 	CHECK(session.watchState() == State::Off);
 	session.disconnect();
 }
@@ -369,6 +529,7 @@ int main(int argc, char** argv)
 {
 	QCoreApplication app(argc, argv);
 	watching();
+	watchingByPath();
 	withoutPush();
 	std::printf("Watch: %u checks, 0 failures\n", checks);
 	return 0;
