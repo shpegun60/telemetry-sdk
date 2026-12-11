@@ -1,62 +1,63 @@
-# Ресурсні файли та providers
+# Resource files and providers
 
-Автори: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
+Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
-[API Overview](APIOverview.md) · [Посібник](README.md) · [Resource API](../../lib/resource/README.md) ·
+[API Overview](APIOverview.md) · [Guide](README.md) · [Resource API](../../lib/resource/README.md) ·
 [Transport reference](TransportAndResources.md) · [Descriptor/Values](DescriptorAndValues.md)
 
-`resource` реєструє плоский список імен файлів і callbacks. Provider
-визначає, звідки bytes беруться та як записуються: RAM, Flash backend,
-serializer або інше application storage. Реєстрація path не створює
-файл у FatFs чи каталог на носії. Generic resource працює незалежно від
-telemetry. Повний runnable приклад —
+`resource` registers a flat list of file names and callbacks. A provider decides
+where the bytes come from and how they are written: RAM, a Flash backend, a
+serializer or other application storage. Registering a path creates no file in
+FatFs and no folder on a medium. The generic resource works independently of
+telemetry. The complete runnable example is
 [Resources.cpp](../../examples/user_guide/Resources.cpp).
 
-Для local file access достатньо `<resource/Resource.hpp>`: generic core є
-header-only і не потребує telemetry Model, Codec, Workspace чи endpoint tables.
-Packet protocol підключається окремо через
-`<resource/protocol/Protocol.hpp>` із compiled `Protocol.cpp`. Client builders
-та parsers містяться у `<resource/protocol/Packets.hpp>` і є header-only.
-Telemetry providers підключайте явно для публікації descriptor/values або
-optional RPC mailbox; generic resource core від них не залежить.
+For local file access `<resource/Resource.hpp>` is enough: the generic core is
+header-only and needs no telemetry Model, Codec, Workspace or endpoint tables.
+The packet protocol is added separately through `<resource/protocol/Protocol.hpp>`
+with the compiled `Protocol.cpp`. The client builders and parsers are in
+`<resource/protocol/Packets.hpp>` and are header-only. Add the telemetry providers
+explicitly to publish the descriptor and values or an optional RPC mailbox; the
+generic resource core does not depend on them.
 
-## Навігація
+## Navigation
 
-- [Публічні типи та headers](#публічні-типи-та-headers)
-- [Об'єкти й ownership](#обєкти-й-ownership)
-- [Зареєструвати read-only bytes](#зареєструвати-read-only-bytes)
+- [Public types and headers](#public-types-and-headers)
+- [Objects and ownership](#objects-and-ownership)
+- [Register read-only bytes](#register-read-only-bytes)
 - [Provider signatures](#provider-signatures)
-- [ChunkWriter для bounded output](#chunkwriter-для-bounded-output)
-- [Filesystem і FileView API](#filesystem-і-fileview-api)
-- [Read, cursor та EOF](#read-cursor-та-eof)
-- [Write, consumed та final](#write-consumed-та-final)
-- [Status і declared capability](#status-і-declared-capability)
-- [Шлях через packet protocol](#шлях-через-packet-protocol)
-- [RPC mailbox як read/write provider](#rpc-mailbox-як-readwrite-provider)
-- [Приклади й перевірки](#приклади-й-перевірки)
+- [ChunkWriter for bounded output](#chunkwriter-for-bounded-output)
+- [The Filesystem and FileView API](#the-filesystem-and-fileview-api)
+- [Read, the cursor and EOF](#read-the-cursor-and-eof)
+- [Write, consumed and final](#write-consumed-and-final)
+- [Save](#save)
+- [Status and declared capability](#status-and-declared-capability)
+- [The path through the packet protocol](#the-path-through-the-packet-protocol)
+- [An RPC mailbox as a read/write provider](#an-rpc-mailbox-as-a-readwrite-provider)
+- [Examples and checks](#examples-and-checks)
 
-## Публічні типи та headers
+## Public types and headers
 
-Фабрика `resource::file(path, provider)` повертає `FileEntry`. Для операцій
-користувач отримує `FileView` із filesystem; path не є адресою об'єкта на
-носії і не запускає automatic file creation.
+The factory `resource::file(path, provider)` returns a `FileEntry`. For
+operations a user gets a `FileView` from the filesystem; a path is not the
+address of an object on a medium and starts no automatic file creation.
 
-| Public object | Header / source | Роль |
+| Public object | Header / source | Role |
 | --- | --- | --- |
-| `file()`, `FileEntry`, provider concepts | [File.hpp](../../lib/resource/File.hpp) | Зв'язати path із зовнішнім provider; descriptor має private internals |
-| `FileView`, `FileIterator` | [FileView.hpp](../../lib/resource/FileView.hpp) | Позичений доступ до одного file та lazy enumeration |
-| `FileSystem<N>`, `FileSystemView`, `filesystem()` | [FileSystem.hpp](../../lib/resource/FileSystem.hpp) | Fixed descriptor array та runtime facade |
-| `BytesFile` | [BytesFile.hpp](../../lib/resource/BytesFile.hpp) | Read-only provider над зовнішніми bytes |
-| `ChunkWriter` | [ChunkWriter.hpp](../../lib/resource/ChunkWriter.hpp) | Bounded byte output для реалізації власного provider |
-| `Status`, transfer results, spans, indexes/cursor | [Types.hpp](../../lib/resource/Types.hpp) | Спільні типи resource operations |
-| `resource::protocol::process()` | [Protocol.hpp](../../lib/resource/protocol/Protocol.hpp), [Protocol.cpp](../../lib/resource/protocol/Protocol.cpp) | Один повний resource packet → filesystem operation → reply |
-| `resource::protocol::client` | [Packets.hpp](../../lib/resource/protocol/Packets.hpp) | Request builders і checked borrowed reply parsers |
+| `file()`, `FileEntry`, provider concepts | [File.hpp](../../lib/resource/File.hpp) | Bind a path to an outside provider; the descriptor has private internals |
+| `FileView`, `FileIterator` | [FileView.hpp](../../lib/resource/FileView.hpp) | Borrowed access to one file and lazy enumeration |
+| `FileSystem<N>`, `FileSystemView`, `filesystem()` | [FileSystem.hpp](../../lib/resource/FileSystem.hpp) | A fixed descriptor array and a runtime facade |
+| `BytesFile` | [BytesFile.hpp](../../lib/resource/BytesFile.hpp) | A read-only provider over outside bytes |
+| `ChunkWriter` | [ChunkWriter.hpp](../../lib/resource/ChunkWriter.hpp) | Bounded byte output for writing your own provider |
+| `Status`, transfer results, spans, indexes and the cursor | [Types.hpp](../../lib/resource/Types.hpp) | The shared types of resource operations |
+| `resource::protocol::process()` | [Protocol.hpp](../../lib/resource/protocol/Protocol.hpp), [Protocol.cpp](../../lib/resource/protocol/Protocol.cpp) | One whole resource packet → a filesystem operation → a reply |
+| `resource::protocol::client` | [Packets.hpp](../../lib/resource/protocol/Packets.hpp) | Request builders and checked borrowed reply parsers |
 
-`<resource/Resource.hpp>` збирає generic headers першої частини таблиці;
-protocol і `integration/telemetry/v3` залишаються окремими explicit includes.
-Спільний namespace не перетворює providers або ChunkWriter на transport.
+`<resource/Resource.hpp>` gathers the generic headers of the table's first part;
+the protocol and `integration/telemetry/v3` stay separate explicit includes. A
+shared namespace does not turn providers or the ChunkWriter into a transport.
 
-## Об'єкти й ownership
+## Objects and ownership
 
 ```mermaid
 flowchart LR
@@ -69,19 +70,20 @@ flowchart LR
     T[Application complete-frame receiver] --> R
 ```
 
-`FileSystem` володіє descriptor array, provider та path storage — зовнішні.
-Views/iterators позичають цей array; copying view не копіює provider.
-Зберігайте FileSystem, paths і providers на стабільних адресах до
-завершення всіх consumers. Existing views лишаються прив'язаними до
-початкового descriptor storage після copy/move filesystem.
+A `FileSystem` owns its descriptor array; the provider and path storage are
+outside. Views and iterators borrow that array; copying a view does not copy a
+provider. Keep the FileSystem, paths and providers at stable addresses until
+every consumer is done. Existing views stay bound to the original descriptor
+storage after a copy or move of the filesystem.
 
-Resource core не додає locks. Provider/application синхронізує mutable storage,
-паралельні reads/writes і власний continuation state; `const read()` саме по
-собі не гарантує coherent snapshot чи безпечне одночасне оновлення bytes.
+The resource core adds no locks. The provider or the application synchronizes
+mutable storage, parallel reads and writes and its own continuation state; a
+`const read()` alone guarantees no coherent snapshot and no safe concurrent
+update of the bytes.
 
-## Зареєструвати read-only bytes
+## Register read-only bytes
 
-Повні declarations і маленька функція local read:
+The complete declarations and a small local read function:
 
 ```cpp
 #include <resource/Resource.hpp>
@@ -102,124 +104,124 @@ inline bool readVersion(std::array<std::byte, 4>& output) noexcept {
 } // namespace file_demo
 ```
 
-`BytesFile` має read-only interface, але source може бути mutable. Він приймає
-`std::span<std::byte, N>` або `std::span<const std::byte, N>` (також dynamic
-extent), lvalue `std::array<std::byte, N>` і lvalue C array `std::byte[N]`,
-включно з const arrays. Копіюється тільки span; наступні зміни source видно
-на пізніших reads. Bytes storage живе довше за provider і кожний read;
-application синхронізує його зміни. `read()` використовує `memmove`, тому
-дозволяє перекриття source/output, але тоді запис може змінити mutable source.
+A `BytesFile` has a read-only interface, but its source may be mutable. It takes
+`std::span<std::byte, N>` or `std::span<const std::byte, N>` (a dynamic extent
+too), an lvalue `std::array<std::byte, N>` and an lvalue C array
+`std::byte[N]`, const arrays included. Only the span is copied; later changes of
+the source are seen on later reads. The byte storage outlives the provider and
+every read; the application synchronizes its changes. `read()` uses `memmove`,
+so it allows the source and output to overlap, but then a write may change a
+mutable source.
 
-Direct owning array temporaries та conversion proxies відхиляються. Explicit
-span уже є borrowed view, тому caller відповідає за storage навіть якщо сам
-span переданий як temporary. Size понад `FileSize`/u32 є definition error:
-constexpr construction не компілюється, runtime construction завершує виконання.
-Не передавайте temporary provider чи path із temporary string.
-Path починається з `/`, не закінчується `/`, не містить порожніх `//`,
-`.`/`..` components, backslash або control bytes. Paths у filesystem
-унікальні. Invalid constexpr definition не компілюється; invalid
-runtime definition порушує контракт і завершує виконання.
+Direct owning array temporaries and conversion proxies are rejected. An explicit
+span is already a borrowed view, so the caller is responsible for the storage
+even when the span itself is passed as a temporary. A size over `FileSize`/u32
+is a definition error: constexpr construction does not compile, and runtime
+construction ends execution. Do not pass a temporary provider or a path from a
+temporary string. A path starts with `/`, does not end with `/`, has no empty
+`//`, `.` or `..` components, backslash or control bytes. Paths in a filesystem
+are unique. An invalid constexpr definition does not compile; an invalid runtime
+definition breaks the contract and ends execution.
 
-Path validation відхиляє ASCII control bytes, зокрема DEL, але не перевіряє
-UTF-8 для решти bytes. Якщо UI чи ваш transport вимагає UTF-8 paths,
-забезпечте це у application. Names telemetry endpoints мають окремий
-UTF-8 contract; він не переноситься автоматично на resource paths.
+Path validation rejects ASCII control bytes, DEL among them, but does not check
+UTF-8 for the other bytes. If the UI or your transport needs UTF-8 paths, the
+application ensures it. Telemetry endpoint names have their own UTF-8 contract;
+it does not carry over to resource paths.
 
-FileIndex — u32 position в порядку declarations. Path не є tree traversal
-чи автоматичним path lookup backend. Для remote consumer LIST пов'язує
-paths із indexes; локальний consumer може закріпити named index constant.
+A FileIndex is a u32 position in declaration order. A path is not tree
+traversal or an automatic path lookup in a backend. For a remote consumer LIST
+ties paths to indexes; a local consumer may pin a named index constant.
 
 ## Provider signatures
 
-Provider має exact return types і `noexcept`. `size()` required;
-принаймні одна з read/write operations required.
+A provider has exact return types and `noexcept`. `size()` is required; at least
+one of the read and write operations is required.
 
-| Signature | Коли викликається | Контракт |
+| Signature | When it is called | Contract |
 | --- | --- | --- |
-| `resource::FileSize size() const noexcept` | Explicit STAT/size operation | Поточний file size, u32 |
-| `resource::ReadResult read(resource::Cursor, resource::Output) const noexcept` | READ | Записати bounded prefix, повернути `next`, `written`, `eof` |
-| `resource::WriteResult write(resource::Cursor, resource::Input, bool final) noexcept` | WRITE | Прийняти bounded prefix, повернути `next`, `consumed`, `complete` |
+| `resource::FileSize size() const noexcept` | An explicit STAT or size operation | The current file size, u32 |
+| `resource::ReadResult read(resource::Cursor, resource::Output) const noexcept` | READ | Write a bounded prefix; return `next`, `written`, `eof` |
+| `resource::WriteResult write(resource::Cursor, resource::Input, bool final) noexcept` | WRITE | Take a bounded prefix; return `next`, `consumed`, `complete` |
 | `resource::SaveResult save(resource::Cursor) noexcept` (optional) | SAVE | Persist what the file holds now, at once or in steps; return `next`, `complete` |
 
-`Cursor` — u64 opaque provider state; `Input` — `span<const byte>`,
-`Output` — `span<byte>`. Byte provider часто використовує offset;
-streaming serializer може використовувати свій state. Generic core
-не підмінює returned cursor арифметикою.
+`Cursor` is u64 opaque provider state; `Input` is `span<const byte>`, `Output`
+`span<byte>`. A byte provider often uses an offset; a streaming serializer may
+use its own state. The generic core does not substitute the returned cursor with
+arithmetic.
 
-Операції синхронні: provider використовує `Input`/`Output` під час виклику,
-а caller не звільняє та не змінює ці bytes до повернення. Якщо backend
-відкладає роботу, він сам копіює потрібні bytes у своє storage перед
-поверненням. `FileEntry`, FileView та filesystem не подовжують lifetime
-buffer і не додають asynchronous transfer state.
+The operations are synchronous: a provider uses `Input`/`Output` during the
+call, and the caller does not free or change these bytes until it returns. If a
+backend defers work, it copies the bytes it needs into its own storage before
+returning. A `FileEntry`, FileView and the filesystem do not extend a buffer's
+lifetime and add no asynchronous transfer state.
 
-Read-only provider може бути const. WRITE можливий лише якщо exact
-операція викликається з реальною constness provider. Файл, що має тільки
-write, також потребує `size()`. Відсутня operation callback визначає
-capability; окремий runtime flags registry не додається.
+A read-only provider may be const. WRITE is possible only when the exact
+operation can be called with the provider's real constness. A file that only
+writes needs `size()` too. A missing operation callback decides the capability;
+no separate runtime flags registry is added.
 
-Для compile-time перевірки custom provider є п'ять public predicates:
+To check a custom provider at compile time there are five public predicates:
 
-| Predicate | Умова |
+| Predicate | Condition |
 | --- | --- |
-| `resource::SizedProvider<T>` | Exact const/noexcept `size()` із наведеної таблиці |
-| `resource::ReadableProvider<T>` | Exact const/noexcept `read(cursor, output)` |
-| `resource::WritableProvider<T>` | Exact noexcept `write(cursor, input, final)`, callable на `T&` |
-| `resource::SavableProvider<T>` | Exact noexcept `save(cursor)` returning `SaveResult`, callable on `T&` |
-| `resource::Provider<T>` | `T` не volatile, має size і хоча б одну read/write operation |
+| `resource::SizedProvider<T>` | The exact const noexcept `size()` from the table above |
+| `resource::ReadableProvider<T>` | The exact const noexcept `read(cursor, output)` |
+| `resource::WritableProvider<T>` | The exact noexcept `write(cursor, input, final)`, callable on `T&` |
+| `resource::SavableProvider<T>` | The exact noexcept `save(cursor)` returning `SaveResult`, callable on `T&` |
+| `resource::Provider<T>` | `T` is not volatile, has a size and at least one read or write operation |
 
-Наприклад, `static_assert(resource::Provider<MyProvider>);` перевіряє
-declaration contract до реєстрації. `FileOps` — generated low-level record
-function pointers; opaque `FileEntry` зв'язується через `resource::file()`,
-без ручного складання callbacks чи descriptor internals.
+For example, `static_assert(resource::Provider<MyProvider>);` checks the
+declaration contract before registration. `FileOps` is a generated low-level
+record of function pointers; an opaque `FileEntry` is bound through
+`resource::file()`, with no hand-made callbacks or descriptor internals.
 
-## ChunkWriter для bounded output
+## ChunkWriter for bounded output
 
-`resource::ChunkWriter` допомагає provider компонувати bytes у borrowed output.
-Він рахує committed bytes, але не зберігає resource cursor: provider сам
-повертає continuation через `ReadResult::next` або `WriteResult::next`.
+`resource::ChunkWriter` helps a provider compose bytes into a borrowed output.
+It counts the committed bytes but keeps no resource cursor: the provider returns
+the continuation itself through `ReadResult::next` or `WriteResult::next`.
 
-| API | Контракт |
+| API | Contract |
 | --- | --- |
-| `explicit ChunkWriter(Output output) noexcept` | Позичає span; storage залишається доступним протягом використання writer |
-| `std::size_t written() const noexcept` | Загальне число committed bytes |
-| `std::size_t remaining() const noexcept` | Вільна capacity у output |
-| `bool empty() const noexcept` | `written()==0`, незалежно від повної capacity |
-| `bool writeAtomic(Input input) noexcept` | Копіює весь input і повертає true; якщо він не вміщається, false без змін bytes і count |
-| `std::size_t writePartial(Input input) noexcept` | Копіює prefix, що вміщається; повертає count саме цього input |
+| `explicit ChunkWriter(Output output) noexcept` | Borrows the span; its storage stays reachable while the writer is used |
+| `std::size_t written() const noexcept` | The total number of committed bytes |
+| `std::size_t remaining() const noexcept` | The free capacity in the output |
+| `bool empty() const noexcept` | `written()==0`, whatever the whole capacity |
+| `bool writeAtomic(Input input) noexcept` | Copies the whole input and returns true; if it does not fit, false with no change of bytes or count |
+| `std::size_t writePartial(Input input) noexcept` | Copies the prefix that fits; returns the count of that input |
 
-Обидві write operations використовують `memmove` і дозволяють overlap
-input/output. Atomic operation підходить для цілого token, partial — для
-byte-stream prefix. Writer не додає allocation, synchronization чи commit
-до storage backend.
+Both write operations use `memmove` and allow the input and output to overlap.
+The atomic operation suits a whole token, the partial one a byte-stream prefix.
+The writer adds no allocation, synchronization or commit to a storage backend.
 
-`writeAtomic` означає тільки «весь input або жодного byte» для цього output
-span. Це не CPU atomic operation, lock або filesystem transaction.
+`writeAtomic` means only "the whole input or no byte" for this output span. It
+is not a CPU atomic operation, a lock or a filesystem transaction.
 
-## Filesystem і FileView API
+## The Filesystem and FileView API
 
-`FileSystemView` — невеликий copyable facade; `FileView` — один file
-descriptor. Обидва borrow backing storage.
+A `FileSystemView` is a small copyable facade; a `FileView` one file
+descriptor. Both borrow the backing storage.
 
-| API | Результат / callback |
+| API | Result / callback |
 | --- | --- |
-| `resource::file(path, provider)` | Borrowed FileEntry; construction не читає storage |
-| `resource::filesystem(entries...)` | FileSystem із fixed descriptor array |
-| `files.view()` | FileSystemView, borrowing лише з lvalue filesystem |
-| `files.fileCount()` / `files.size()` / `files.empty()` | Число descriptors; без provider callback |
-| `files.path(index)` | String view; invalid index дає empty view |
-| `files[index]` | Lazy FileView; invalid index зберігається в invalid view |
-| `files.stat(index)` | FileStat; викликає provider `size()` тільки для valid file |
+| `resource::file(path, provider)` | A borrowed FileEntry; construction does not read storage |
+| `resource::filesystem(entries...)` | A FileSystem with a fixed descriptor array |
+| `files.view()` | A FileSystemView, borrowing only from an lvalue filesystem |
+| `files.fileCount()` / `files.size()` / `files.empty()` | The number of descriptors; no provider callback |
+| `files.path(index)` | A string view; an invalid index gives an empty view |
+| `files[index]` | A lazy FileView; an invalid index is kept in an invalid view |
+| `files.stat(index)` | A FileStat; calls the provider's `size()` only for a valid file |
 | `files.read(index, cursor, output)` | ReadResult |
 | `files.write(index, cursor, input, final=false)` | WriteResult |
-| `FileView::valid()` / explicit bool | Descriptor існує; без provider callback |
-| `FileView::index()` / `path()` | Metadata без provider callback |
-| `FileView::readable()` / `writable()` | Declared operation capability без provider callback |
-| `FileView::stat()` / `read(cursor, output)` / `write(cursor, input, final=false)` | Explicit provider operation |
-| range-for по files/view | Lazy FileViews у declaration order; без provider callback |
+| `FileView::valid()` / explicit bool | The descriptor exists; no provider callback |
+| `FileView::index()` / `path()` | Metadata without a provider callback |
+| `FileView::readable()` / `writable()` | The declared operation capability without a provider callback |
+| `FileView::stat()` / `read(cursor, output)` / `write(cursor, input, final=false)` | An explicit provider operation |
+| range-for over files or a view | Lazy FileViews in declaration order; no provider callback |
 
-У таблиці `files` може бути FileSystem або FileSystemView.
-Enumeration не викликає `size`, getter чи storage operation.
-Фрагмент із declarations `file_demo` вище:
+In the table `files` may be a FileSystem or a FileSystemView. Enumeration calls
+no `size`, getter or storage operation. A fragment with the `file_demo`
+declarations above:
 
 ```cpp
 void inspectFiles() {
@@ -238,16 +240,16 @@ void inspectFiles() {
 }
 ```
 
-## Read, cursor та EOF
+## Read, the cursor and EOF
 
-`ReadResult` поля: `status`, `next`, `written`, `eof`. Constructor order:
-`{status, nextCursor, byteCount, atEnd}` незалежно від in-memory layout.
-Успішний provider не може повернути written > output.size().
+`ReadResult` has the fields `status`, `next`, `written`, `eof`. The constructor's
+order is `{status, nextCursor, byteCount, atEnd}`, whatever the in-memory
+layout. A successful provider cannot return written > output.size().
 
-Почніть із cursor 0. Використайте рівно `written` bytes, потім продовжіть
-із `next`. EOF може прийти разом із останніми bytes; це не окремий
-порожній read. На EOF byte provider повертає Ok, written=0, eof=true.
-Перед cursor > size BytesFile дає InvalidCursor.
+Start with cursor 0. Use exactly `written` bytes, then continue from `next`. EOF
+may come with the last bytes; it is not a separate empty read. At EOF a byte
+provider returns Ok, written=0, eof=true. For a cursor > size a BytesFile gives
+InvalidCursor.
 
 ```cpp
 bool readVersionInParts() {
@@ -266,29 +268,30 @@ bool readVersionInParts() {
 }
 ```
 
-Це byte-provider recipe. Для Values tokens chunk має вміщати
-`maxTokenSize()`; header і цілий value token мають різні cursor rules.
-Докладніше — [Descriptor/Values](DescriptorAndValues.md).
+This is a byte-provider recipe. For Values tokens the chunk must hold
+`maxTokenSize()`; the header and a whole value token have different cursor
+rules. More in [Descriptor/Values](DescriptorAndValues.md).
 
-## Write, consumed та final
+## Write, consumed and final
 
-`WriteResult` поля: `status`, `next`, `consumed`, `complete`. Constructor:
-`{status, nextCursor, byteCount, finished}`. `final=true` повідомляє, що
-submitted input завершує transfer; provider вирішує, коли commit завершений.
-Generic core не додає transactions, persistence чи rollback.
+`WriteResult` has the fields `status`, `next`, `consumed`, `complete`. The
+constructor: `{status, nextCursor, byteCount, finished}`. `final=true` says the
+submitted input ends the transfer; the provider decides when the commit is done.
+The generic core adds no transactions, persistence or rollback.
 
-`final` та `complete` не є взаємозамінними: перше задає caller, друге повертає
-provider. `complete=true` не означає автоматично `next==size()`; cursor і
-завершення визначає конкретний provider. Його контракт також визначає, чи
-завершення можна подати окремим WRITE із порожнім input.
+`final` and `complete` are not interchangeable: the caller sets the first, the
+provider returns the second. `complete=true` does not by itself mean
+`next==size()`; the particular provider decides the cursor and the completion.
+Its contract also decides whether the end can be sent as a separate WRITE with
+an empty input.
 
-Provider може прийняти тільки prefix. Збережіть решту input й повторіть
-WRITE з returned `next`; знову подайте final=true, якщо suffix усе ще є
-останнім. Не відкидайте непоглинуті bytes і не робіть cursor += input.size().
+A provider may take only a prefix. Keep the rest of the input and repeat the
+WRITE from the returned `next`; send final=true again if the suffix is still the
+last. Do not drop unconsumed bytes and do not do cursor += input.size().
 
-Повний [SettingsFile](../../examples/user_guide/Resources.cpp) приймає не
-більш як два bytes за один WRITE. Excerpt його local consumer після
-declarations із того файла:
+The complete [SettingsFile](../../examples/user_guide/Resources.cpp) takes at
+most two bytes per WRITE. An excerpt of its local consumer after the
+declarations from that file:
 
 ```cpp
 resource::Cursor cursor = 0;
@@ -304,10 +307,11 @@ while (!remaining.empty()) {
 }
 ```
 
-Цей fragment демонструє progress; production consumer також повідомляє
-успіх лише коли всі bytes consumed і provider.complete=true. RAM storage
-прикладу не переживає reset. [Device NoteFile](../../examples/device_integration/Api.cpp)
-демонструє той самий contract за application facade.
+This fragment shows progress; a production consumer also reports success only
+when every byte was consumed and provider.complete=true. The example's RAM
+storage does not survive a reset.
+[Device NoteFile](../../examples/device_integration/Api.cpp) shows the same
+contract behind an application facade.
 
 ## Save
 
@@ -336,43 +340,44 @@ resource::SaveResult save(resource::Cursor cursor) noexcept
 }
 ```
 
-## Status і declared capability
+## Status and declared capability
 
-| Status | Значення |
+| Status | Meaning |
 | --- | --- |
-| `Ok` | Operation повернула нормальний result; перевірте count і eof/complete |
-| `InvalidFile` | Index не належить filesystem |
-| `NotReadable` / `NotWritable` | Operation callback відсутній |
-| `InvalidCursor` | Provider відхилив continuation position/state |
-| `CursorExpired` | Provider більше не має requested continuation state |
-| `BufferTooSmall` | Provider/protocol не може почати потрібний progress у span |
-| `InvalidData` | Provider/protocol відхилив input |
-| `InternalError` | Внутрішня/provider configuration помилка |
+| `Ok` | The operation returned a normal result; check the count and eof/complete |
+| `InvalidFile` | The index does not belong to the filesystem |
+| `NotReadable` / `NotWritable` | The operation callback is missing |
+| `InvalidCursor` | The provider rejected the continuation position or state |
+| `CursorExpired` | The provider no longer has the requested continuation state |
+| `BufferTooSmall` | The provider or protocol cannot start the progress needed in the span |
+| `InvalidData` | The provider or protocol rejected the input |
+| `InternalError` | An internal or provider configuration error |
 
-На core InvalidFile/NotReadable/NotWritable provider не викликається,
-cursor unchanged, byte count 0. Declared writable не означає, що кожний
-request буде прийнятий: provider може відмовити за своїми правилами.
-`resource::WriteResult` і `telemetry::WriteResult` — різні типи та domains.
+On a core InvalidFile, NotReadable or NotWritable the provider is not called, the
+cursor is unchanged and the byte count is 0. Declared writable does not mean
+every request is accepted: a provider may refuse by its own rules.
+`resource::WriteResult` and `telemetry::WriteResult` are different types and
+domains.
 
-`FileFlags` — alias `FileFlag`: `None=0`, `Readable=1`, `Writable=2`, `Savable=4`.
-`operator|` об'єднує capabilities; `resource::has(flags, bit)` перевіряє,
-що всі bits аргументу `bit` встановлені. Наприклад,
-`resource::has(file.stat().flags, resource::FileFlag::Readable)` перевіряє
-declared read capability. Для enumeration без provider `size()` callback
-використайте `FileView::readable()`/`writable()`/`savable()`.
+`FileFlags` is an alias of `FileFlag`: `None=0`, `Readable=1`, `Writable=2`,
+`Savable=4`. `operator|` joins capabilities; `resource::has(flags, bit)` checks
+that all the bits of the argument `bit` are set. For example,
+`resource::has(file.stat().flags, resource::FileFlag::Readable)` checks the
+declared read capability. For enumeration without a provider `size()` callback
+use `FileView::readable()`/`writable()`/`savable()`.
 
-## Шлях через packet protocol
+## The path through the packet protocol
 
 `resource::protocol::process(FileSystemView, Input request, Output response)`
-приймає **один повний packet** і повертає `Reply{status, written}`.
-Processor підтримує LIST/STAT/READ/WRITE/SAVE; transport збирає frames,
-визначає delivery/retries й надсилає рівно written bytes.
+takes **one whole packet** and returns `Reply{status, written}`. The processor
+supports LIST, STAT, READ, WRITE and SAVE; the transport assembles frames,
+decides delivery and retries and sends exactly the written bytes.
 
-READ request містить file index і cursor без requested byte count. Capacity
-response визначає доступне місце для provider output; protocol обмежує payload
-до 65535 B. Partial READ/WRITE тут означає частину file transfer у повному
-packet, а не передачу неповного network frame у processor. Жодний resource
-cursor не підміняє UART/TCP frame assembly.
+A READ request holds a file index and a cursor with no requested byte count. The
+response's capacity decides the room for the provider's output; the protocol
+limits the payload to 65535 B. A partial READ or WRITE here means part of a file
+transfer in a whole packet, not passing an incomplete network frame to the
+processor. No resource cursor replaces UART or TCP frame assembly.
 
 ```text
 Byte stream chunks → application framer → one resource packet
@@ -380,65 +385,69 @@ Byte stream chunks → application framer → one resource packet
     → committed reply prefix → application transport
 ```
 
-Перед WRITE processor перевіряє місце для повного reply, тому не виконує
-write, якщо відповідь не поміщається. Packet encoding, header lengths,
-flags і error envelopes належать
+Before a WRITE the processor checks there is room for the whole reply, so it
+does not write when the reply would not fit. Packet encoding, header lengths,
+flags and error envelopes belong to the
 [resource protocol reference](../../lib/resource/protocol/README.md).
-[TransportWalkthrough](TransportWalkthrough.md) проходить client-side
-LIST/path selection і порційний READ/WRITE. Неповний UART/TCP chunk
-не передається прямо у processor.
+[TransportWalkthrough](TransportWalkthrough.md) walks through client-side LIST,
+path selection and READ and WRITE in portions. An incomplete UART or TCP chunk is
+not passed straight to the processor. `tcp::DeviceServer` serves the device's
+files this way beside telemetry, the application's own files among them.
 
-## RPC mailbox як read/write provider
+## An RPC mailbox as a read/write provider
 
-Для автоматичного typed формування запитів і decode відповіді використовуйте
-[RpcClient](../RpcClientV1.md). Для кількох допущених клієнтів —
-[RpcSessionPool](../RpcSessionsV1.md): кожен slot має власний mailbox і
-FileSystemView, однаковий `/telemetry/rpc.bin` може вести до різних providers.
-Generic filesystem і Resource wire при цьому не змінюються.
+For automatic typed forming of requests and decoding of replies use the
+[RpcClient](../RpcClientV1.md). For several admitted clients, the
+[RpcSessionPool](../RpcSessionsV1.md): each slot has its own mailbox and
+FileSystemView, and the same `/telemetry/rpc.bin` may lead to different
+providers. The generic filesystem and the Resource wire do not change with it.
 
-Optional [`RpcMailbox`](../../lib/integration/telemetry/v3/RpcMailbox.hpp)
-публікує FieldWrite, Command, Service і FieldRead через звичайні Resource
-WRITE/READ. Оберіть CMake-компонент `rpc_server`, який підключає Telemetry і Resource dependencies.
-Він незалежний
-від Descriptor/Values `resource_adapter`; можна обрати обидва.
-Додайте provider до `resource::filesystem()` під application path,
-наприклад `/telemetry/rpc.bin`. На відміну від довільного RAM file,
-WRITE тут збирає цілий request і `final=true` запечатує його; лише наступний
-`process(nowMs)` виконує checked encoded Model operation. `complete=true`
-не доводить завершення callback або майбутнього виконання після disconnect.
+The optional [`RpcMailbox`](../../lib/integration/telemetry/v3/RpcMailbox.hpp)
+publishes FieldWrite, Command, Service and FieldRead through ordinary Resource
+WRITE and READ. Choose the CMake component `rpc_server`, which adds the Telemetry and Resource
+dependencies. It is independent of the Descriptor/Values
+`resource_adapter`; both can be chosen. Add the provider to
+`resource::filesystem()` under an application path, for example
+`/telemetry/rpc.bin`. Unlike an arbitrary RAM file, a WRITE here gathers a whole
+request and `final=true` seals it; only the next `process(nowMs)` runs the
+checked encoded Model operation. `complete=true` does not prove the callback
+finished, or that it will run after a disconnect.
 
-Mailbox позичає stable lvalue `ModelView`, mutable lvalue `Workspace` і два
-неперекривні caller-owned byte buffers. Request storage тримає весь request
-із 24-byte header; result storage — лише payload. `size()` означає поточний
-read record: 32 bytes status або 32 bytes плюс Ready payload, не request
-capacity. READ починається з cursor zero, і state перевіряється до statuses.
-EOF status snapshot у Pending не означає, що RPC завершився.
+The mailbox borrows a stable lvalue `ModelView`, a mutable lvalue `Workspace`
+and two non-overlapping caller-owned byte buffers. The request storage holds the
+whole request with its 24-byte header; the result storage only the payload.
+`size()` means the current read record: 32 bytes of status, or 32 bytes plus a
+Ready payload, not the request capacity. A READ starts at cursor zero, and the
+state is checked before the statuses. An EOF status snapshot in Pending does not
+mean the RPC finished.
 
-Одна application task володіє mailbox та admission одного сеансу. Перед
-`resource::protocol::process()` вона перевіряє peer та зовнішній
-`connectionGeneration` із queue metadata; generation не додається у wire.
-Вона віддає final WRITE ACK transport-у до виклику `process()` для Pending.
-На disconnect відключає старий ingress, змінює generation і серіалізовано
-викликає `resetSession()` поза активним callback. Queue clear без generation
-не відсікає кадр, який старий ingress поставить пізніше.
+One application task owns the mailbox and the admission of one session. Before
+`resource::protocol::process()` it checks the peer and the outside
+`connectionGeneration` from the queue's metadata; the generation is not added to
+the wire. It hands the final WRITE ACK to the transport before calling
+`process()` for Pending. On a disconnect it cuts off the old ingress, changes the
+generation and calls `resetSession()` serialized, outside an active callback. A
+queue clear without a generation does not cut off a frame the old ingress queues
+later.
 
-Повтори того самого збереженого request не викликають callback удруге в
-цьому сеансі. Після розриву результат операції може бути невідомим, а retry
-неідемпотентної дії в новому сеансі може повторити її ефект. Повні bytes,
-capacity/lifetime rules і межі deduplication — у
-[RPC v1.0 contract](../RpcMailboxV1.md). Compilable
-[host example](../../examples/rpc_mailbox/README.md) показує file array,
-bounded queue, owner steps, delayed old-generation rejection і client decode.
+Repeats of the same stored request do not run the callback a second time in this
+session. After a break the operation's result may be unknown, and a retry of a
+non-idempotent action in a new session may repeat its effect. The complete
+bytes, capacity and lifetime rules and the limits of deduplication are in the
+[RPC v1.0 contract](../RpcMailboxV1.md). The compilable
+[host example](../../examples/rpc_mailbox/README.md) shows the file array, a
+bounded queue, owner steps, delayed rejection of an old generation and the
+client's decode.
 
-## Приклади й перевірки
+## Examples and checks
 
-| Потрібно | Приклад / contract |
+| Need | Example / contract |
 | --- | --- |
-| Read-only bytes, RAM writable file, partial transfer та packet round trip | [Resources.cpp](../../examples/user_guide/Resources.cpp) |
+| Read-only bytes, a writable RAM file, partial transfer and a packet round trip | [Resources.cpp](../../examples/user_guide/Resources.cpp) |
 | Files behind a public application facade | [Device integration](../../examples/device_integration/README.md) |
-| Resource packets через реальний COBS endpoint | [COBS integration](COBSIntegration.md), [host example](../../examples/cobs_integration/README.md) |
-| Власні paths/providers без telemetry | [Custom resources](../../examples/resources/README.md) |
-| Read-only Model descriptor/live values | [Descriptor and Values](DescriptorAndValues.md) |
-| RPC через Resource WRITE/READ з однією owner task | [RPC mailbox example](../../examples/rpc_mailbox/README.md), [wire contract](../RpcMailboxV1.md) |
-| Exact local API/provider signatures | [Resource README](../../lib/resource/README.md) |
-| Run examples / independent resource suite | [Example checks](../../tests/docs/README.md), [resource checks](../../tests/resources/README.md) |
+| Resource packets through a real COBS endpoint | [COBS integration](COBSIntegration.md), [host example](../../examples/cobs_integration/README.md) |
+| Paths and providers of your own without telemetry | [Custom resources](../../examples/resources/README.md) |
+| A Model's read-only descriptor and live values | [Descriptor and Values](DescriptorAndValues.md) |
+| RPC through Resource WRITE and READ with one owner task | [RPC mailbox example](../../examples/rpc_mailbox/README.md), [wire contract](../RpcMailboxV1.md) |
+| The exact local API and provider signatures | [Resource README](../../lib/resource/README.md) |
+| Run the examples / the independent resource suite | [Example checks](../../tests/docs/README.md), [resource checks](../../tests/resources/README.md) |
