@@ -57,8 +57,8 @@
 | [Using only what you need](UsingOnlyWhatYouNeed.md) | The codec, a Service or the dispatch alone, beside the application's own code and transport | [YourOwnParts.cpp](../../examples/user_guide/YourOwnParts.cpp) |
 | [Value limits](ValueLimits.md) | Ranges, units and defaults of values in the descriptor: for a struct's members and for a Field, read in C++, JS and Python | [tests/value_limits](../../tests/value_limits/README.md) |
 | [Fields bound to variables](FieldsBoundToVariables.md) | Field прямо на змінній: read-only за constness, check і notification, live або snapshot під guard | [tests/field_variables](../../tests/field_variables/README.md) |
-| [Runtime native API та обхід](Ergonomics.md) | callAs, readBorrowed, readAsResult, flat traversal і caller buffer maxima | [Runnable example](../../examples/user_guide/Ergonomics.cpp) |
-| [Command/Service: один runtime result](FlatNative.md) | call, callAs<Reply>, callBorrowed<Reply>, один status/value і exact ownership | [Runnable example](../../examples/user_guide/FlatNative.cpp) |
+| [Runtime native API та обхід](Ergonomics.md) | callRaw, readBorrowed, readAsResult, flat traversal і caller buffer maxima | [Runnable example](../../examples/user_guide/Ergonomics.cpp) |
+| [Command/Service: один runtime result](FlatNative.md) | call, call<Reply>, callBorrowed<Reply>, один status/value і exact ownership | [Runnable example](../../examples/user_guide/FlatNative.cpp) |
 | [Commands](Commands.md) | Дії без response payload, Request, Executed/Accepted/refusal і повтори | [Tables and catalogs](TablesAndCatalogs.md) |
 | [Services](Services.md) | Request/Response, status, owning/borrowed результат і encoded reply | [Tables and catalogs](TablesAndCatalogs.md) |
 | [Tables and catalogs](TablesAndCatalogs.md) | Internal catalog engine під деревом: local Position, global PackedId, typed traversal і runtime indexes | [Model](Model.md) |

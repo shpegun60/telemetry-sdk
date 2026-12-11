@@ -148,13 +148,13 @@ const auto reply = services.call<0>(request);
 const auto converted = fields.readAs<std::uint32_t>(position);
 const auto applied = fields.writeAs(position, newValue);
 const auto called = commands.call(position, request);
-const auto response = services.callAs<Reply>(position, request);
+const auto response = services.call<Reply>(position, request);
 ```
 
 Зіставте request із реальною сигнатурою callback: Command/Service має нуль
 або один aggregate Request. Runtime Command використовує `call(position)`
-або `call(position, request)`. Runtime Service — `callAs<Reply>(position)`
-або `callAs<Reply>(position, request)`; для borrowed response є `callBorrowed`.
+або `call(position, request)`. Runtime Service — `call<Reply>(position)`
+або `call<Reply>(position, request)`; для borrowed response є `callBorrowed`.
 
 - Static positions/IDs зберігають exact definition та native result type.
 - Runtime Field `readAs`/`writeAs` підтримують визначені **checked conversions**;
@@ -385,7 +385,7 @@ toolchain modes, результати та межі доказу. Host execution
 | Згенеровані символи за сімействами: `api::device::fields::Config`, `device.motor.fields.Config` | `api::device::Config`, `device.read<"motor/Config">(cb)`, `api::client::endpoint<"motor/Config">(device)`, `device.motor.Config` |
 
 Runtime-ID доступ лишається: `model.fields().readAs<T>(id)`, `visit(id, ...)`,
-`model.commands().call(id)`, `model.services().callAs<R>(id, request)`. Catalog
+`model.commands().call(id)`, `model.services().callRaw<R>(id, request)`. Catalog
 engine під деревом внутрішній (`telemetry::detail`,
 [Tables and catalogs](TablesAndCatalogs.md)); PackedId лишається у wire та в descriptor:
 [WireV3: PackedId](../WireV3.md#packedid). Descriptor лише v3.1: hosts відхиляють

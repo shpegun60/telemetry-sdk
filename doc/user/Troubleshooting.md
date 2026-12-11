@@ -145,7 +145,7 @@ conversion; відмова не викликає setter.
 
 Command/Service потребує exact Request. Складіть його у своєму UI/application
 adapter і перевірте прикладні правила. Runtime Command `call(id, request)` та
-Service `callAs<Response>(id, request)` / `callBorrowed<Response>(id, request)`
+Service `call<Response>(id, request)` / `callBorrowed<Response>(id, request)`
 підтримуються, але не виконують numeric чи structural Request conversions.
 Їхній contract наведено у [Flat runtime API](FlatNative.md). Якщо дані вже
 прийшли у canonical wire form, використайте encoded operations.

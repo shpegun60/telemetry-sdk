@@ -156,7 +156,8 @@ namespace detail {
 // - forEachEntryWhile(): Visit erased entries until false.
 // - visit(): Select checked ID.
 // - call(): Invoke native service.
-// - callAs(): Select runtime owning response or exact result.
+// - call<Reply>(): Select runtime owning response.
+// - callRaw<Result>(): Select the exact result with its routing.
 // - callBorrowed(): Select runtime borrowed response.
 template<class... Groups>
 class ServiceCatalogTable {
@@ -293,20 +294,20 @@ public:
 	// Flat access reuses the checked packed-ID route and exact native result.
 	template<class Response, class... Explicit, std::integral Id>
 	    requires(sizeof...(Explicit) == 0 && detail::flatServiceResponse<Response>)
-	[[nodiscard]] ServiceCallResult<Response> callAs(Id id) const& noexcept
+	[[nodiscard]] ServiceCallResult<Response> call(Id id) const& noexcept
 	{
 		return ServiceCallResult<Response>::fromNative([&]() noexcept {
-			return this->template callAs<ServiceResult<Response>>(id);
+			return this->template callRaw<ServiceResult<Response>>(id);
 		});
 	}
 
 	template<class Response, class... Explicit, std::integral Id, class Argument>
 	    requires(sizeof...(Explicit) == 0 && detail::flatServiceResponse<Response> &&
 	             !std::is_volatile_v<Argument>)
-	[[nodiscard]] ServiceCallResult<Response> callAs(Id id, const Argument& request) const& noexcept
+	[[nodiscard]] ServiceCallResult<Response> call(Id id, const Argument& request) const& noexcept
 	{
 		return ServiceCallResult<Response>::fromNative([&]() noexcept {
-			return this->template callAs<ServiceResult<Response>>(id, request);
+			return this->template callRaw<ServiceResult<Response>>(id, request);
 		});
 	}
 
@@ -316,7 +317,7 @@ public:
 	[[nodiscard]] BorrowedServiceCallResult<Response> callBorrowed(Id id) const& noexcept
 	{
 		return BorrowedServiceCallResult<Response>::fromNative([&]() noexcept {
-			return this->template callAs<BorrowedServiceResult<Response>>(id);
+			return this->template callRaw<BorrowedServiceResult<Response>>(id);
 		});
 	}
 
@@ -327,7 +328,7 @@ public:
 	callBorrowed(Id id, const Argument& request) const& noexcept
 	{
 		return BorrowedServiceCallResult<Response>::fromNative([&]() noexcept {
-			return this->template callAs<BorrowedServiceResult<Response>>(id, request);
+			return this->template callRaw<BorrowedServiceResult<Response>>(id, request);
 		});
 	}
 
@@ -339,7 +340,7 @@ public:
 	// Keep packed-ID validation before narrowing, then index group and row.
 	template<class Result, class... Explicit, std::integral Id>
 	    requires(sizeof...(Explicit) == 0 && detail::nativeServiceResult<Result>)
-	[[nodiscard]] NativeCallResult<Result> callAs(Id id) const& noexcept
+	[[nodiscard]] NativeCallResult<Result> callRaw(Id id) const& noexcept
 	{
 		if (!telemetry::detail::indexFits<PackedId>(id))
 			return NativeCallResult<Result>::failure(NativeCallStatus::NotFound);
@@ -354,7 +355,7 @@ public:
 	template<class Result, class... Explicit, std::integral Id, class Argument>
 	    requires(sizeof...(Explicit) == 0 && detail::nativeServiceResult<Result> &&
 	             !std::is_volatile_v<Argument>)
-	[[nodiscard]] NativeCallResult<Result> callAs(Id id, const Argument& request) const& noexcept
+	[[nodiscard]] NativeCallResult<Result> callRaw(Id id, const Argument& request) const& noexcept
 	{
 		if (!telemetry::detail::indexFits<PackedId>(id))
 			return NativeCallResult<Result>::failure(NativeCallStatus::NotFound);
@@ -370,7 +371,7 @@ public:
 	template<class Result, class... Explicit, std::integral Id, class... Args>
 	    requires(sizeof...(Explicit) == 0 &&
 	             (detail::nativeServiceResult<Result> || detail::flatServiceResponse<Result>))
-	void callAs(Id, Args&&...) const&& = delete;
+	void callRaw(Id, Args&&...) const&& = delete;
 
 	// Static endpoint TypeId metadata against the complete Model registry.
 	template<class Registry>

@@ -113,7 +113,7 @@ extern "C" telemetry::CommandResult flat_manual_command(std::uint32_t id,
 extern "C" telemetry::CommandResult flat_native_command(std::uint32_t id,
                                                         const flat_scale::Request& request)
 {
-	auto result = flat_scale::commands.callAs(id, request);
+	auto result = flat_scale::commands.callRaw(id, request);
 	return result.hasValue() ? result.value() : telemetry::CommandResult::NotFound;
 }
 
@@ -133,13 +133,13 @@ extern "C" std::uint32_t flat_manual_service(std::uint32_t id, const flat_scale:
 extern "C" std::uint32_t flat_native_service(std::uint32_t id, const flat_scale::Request& request)
 {
 	auto result =
-	    flat_scale::services.callAs<telemetry::ServiceResult<flat_scale::Reply>>(id, request);
+	    flat_scale::services.callRaw<telemetry::ServiceResult<flat_scale::Reply>>(id, request);
 	return result.hasValue() && result.value().hasValue() ? result.value().value().value : 0;
 }
 
 extern "C" std::uint32_t flat_api_service(std::uint32_t id, const flat_scale::Request& request)
 {
-	auto result = flat_scale::services.callAs<flat_scale::Reply>(id, request);
+	auto result = flat_scale::services.call<flat_scale::Reply>(id, request);
 	return result.hasValue() ? result.value().value : 0;
 }
 
@@ -184,7 +184,7 @@ int main()
 	CHECK(flat_scale::serviceCalls == serviceBefore);
 	CHECK(flat_scale::commands.call(invalid, flat_scale::Request{}) ==
 	      telemetry::CommandCallStatus::NotFound);
-	CHECK(flat_scale::services.callAs<flat_scale::Reply>(invalid, flat_scale::Request{}).status() ==
+	CHECK(flat_scale::services.call<flat_scale::Reply>(invalid, flat_scale::Request{}).status() ==
 	      telemetry::ServiceCallStatus::NotFound);
 	CHECK(flat_scale::commandCalls == commandBefore);
 	CHECK(flat_scale::serviceCalls == serviceBefore);

@@ -9,7 +9,7 @@
 Модель із кількох файлів гілок показує [group_tree](../group_tree/README.md).
 Native, Encoded, Ergonomics і FlatNative теж будують `Model{...}` з груп:
 типізований доступ іде через шляхи й handles, а runtime-ID виклики (`readAs`,
-`visit`, `callAs`) — через `model.fields()`, `model.commands()` і
+`visit`, `callRaw`) — через `model.fields()`, `model.commands()` і
 `model.services()` з ID від `idOf<model, "path">()` або `handle.id`.
 
 | Програма | Що показує | Compiled sources |
@@ -19,8 +19,8 @@ Native, Encoded, Ergonomics і FlatNative теж будують `Model{...}` з 
 | [Native.cpp](Native.cpp) | Field/Command/Service; типи, всі slots, owning/borrowed outputs, typed та erased traversal | `StructuredAbi.cpp`, `Adapter.cpp` |
 | [Resources.cpp](Resources.cpp) | Flat filesystem, lazy FileView, custom R/W provider, порційний LIST/STAT/READ/WRITE | `Protocol.cpp` |
 | [Encoded.cpp](Encoded.cpp) | Власний complete-frame adapter без файлів, business validation, великі/borrowed responses | `StructuredAbi.cpp`, `Adapter.cpp` |
-| [Ergonomics.cpp](Ergonomics.cpp) | Runtime native callAs, borrowed Field, причини відмов та flat/While traversal | `StructuredAbi.cpp` |
-| [FlatNative.cpp](FlatNative.cpp) | Command call і Service callAs/callBorrowed з одним result/status; owning, borrowed, void | `StructuredAbi.cpp` |
+| [Ergonomics.cpp](Ergonomics.cpp) | Runtime native callRaw, borrowed Field, причини відмов та flat/While traversal | `StructuredAbi.cpp` |
+| [FlatNative.cpp](FlatNative.cpp) | Command call і Service call<Reply>/callBorrowed з одним result/status; owning, borrowed, void | `StructuredAbi.cpp` |
 | [ResourceClient.cpp](ResourceClient.cpp) | Checked resource request builders і borrowed reply parsers | `Protocol.cpp` |
 | [Codec.cpp](Codec.cpp) | Nested DTO і `std::array`; existing object, RAII Workspace result та low-level Lease decode | Header-only; compiled sources відсутні |
 | [YourOwnParts.cpp](YourOwnParts.cpp) | Only the parts you want beside your own code: the codec in your own frame, a Service as your own endpoint, settings through telemetry beside a hand-made stream, your transport calling the encoded dispatch ([Using only what you need](../../doc/user/UsingOnlyWhatYouNeed.md)) | `StructuredAbi.cpp`, `Adapter.cpp` |

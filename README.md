@@ -71,7 +71,7 @@ Qt 6 модуль: кешовані властивості, `NOTIFY` та аси
 [Перевірки](tests/README.md)
 
 Швидко згадати виклики: [API шпаргалка](doc/user/API-CHEATSHEET.md).
-Runtime native `callAs`, Field borrowing, докладні read statuses та плоский
+Runtime native `callRaw`, Field borrowing, докладні read statuses та плоский
 обхід з ID: [практичний посібник](doc/user/Ergonomics.md).
 Для Command/Service із одним result: [flat runtime API](doc/user/FlatNative.md)
 та [повна програма](examples/user_guide/FlatNative.cpp).

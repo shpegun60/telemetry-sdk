@@ -17,7 +17,7 @@
 для звичайного виклику не потрібні.
 
 ```cpp
-auto response = services.callAs<Reply>(id, request);
+auto response = services.call<Reply>(id, request);
 if (response)
     use(response.value());
 else
@@ -44,11 +44,11 @@ local declarations наведені в
 | --- | --- | --- | --- |
 | Command з Request | `call(position, request)` | `call(id, request)` | `CommandCallStatus` |
 | Command без Request | `call(position)` | `call(id)` | `CommandCallStatus` |
-| Owning Service | `callAs<Reply>(position, request)` | `callAs<Reply>(id, request)` | `ServiceCallResult<Reply>` |
-| Owning Service без Request | `callAs<Reply>(position)` | `callAs<Reply>(id)` | `ServiceCallResult<Reply>` |
+| Owning Service | `call<Reply>(position, request)` | `call<Reply>(id, request)` | `ServiceCallResult<Reply>` |
+| Owning Service без Request | `call<Reply>(position)` | `call<Reply>(id)` | `ServiceCallResult<Reply>` |
 | Borrowed Service | `callBorrowed<Reply>(position, request)` | `callBorrowed<Reply>(id, request)` | `BorrowedServiceCallResult<Reply>` |
 | Borrowed без Request | `callBorrowed<Reply>(position)` | `callBorrowed<Reply>(id)` | `BorrowedServiceCallResult<Reply>` |
-| Service без response payload | `callAs<void>(position[, request])` | `callAs<void>(id[, request])` | `ServiceCallResult<void>` |
+| Service без response payload | `call<void>(position[, request])` | `call<void>(id[, request])` | `ServiceCallResult<void>` |
 
 Service Response — exact unqualified aggregate struct або `void`, відповідно
 до [правил Service](Services.md). Request також exact: схожі structs не
@@ -102,7 +102,7 @@ success, але не створює об'єкта; `valueOrNull()` відсут�
 | `InvalidValue`, `Busy`, `Failed` | Відповідні application outcomes |
 
 Невизначений numeric `CommandResult` у новій flat формі дає `Failed`.
-Старий low-level `callAs` зберігає raw application code. `CommandResult`,
+Старий low-level `callRaw` зберігає raw application code. `CommandResult`,
 його numeric values та encoded statuses залишаються незмінними. Flat enum
 не серіалізується автоматично й не встановлює completion для `Accepted`.
 
@@ -121,13 +121,13 @@ Pointer із owning `ServiceCallResult<T>` можна отримати лише 
 використання pointer:
 
 ```cpp
-auto response = services.callAs<Reply>(id, request);
+auto response = services.call<Reply>(id, request);
 const Reply* reply = response.valueOrNull();
 if (reply)
     use(*reply); // response ще живий.
 ```
 
-`services.callAs<Reply>(id, request).valueOrNull()` не компілюється: `&&` та
+`services.call<Reply>(id, request).valueOrNull()` не компілюється: `&&` та
 `const&&` overloads явно видалені. Це стосується також immediate-use expression,
 який раніше міг укластись у lifetime temporary. Заборона є перевіркою source
 contract, без runtime checks та без зміни storage/layout. Вона не продовжує
@@ -151,14 +151,14 @@ wire v3 та старі static/encoded paths не змінюються.
 ## Детальний API лишається
 
 ```cpp
-auto detailed = services.callAs<telemetry::ServiceResult<Reply>>(id, request);
+auto detailed = services.callRaw<telemetry::ServiceResult<Reply>>(id, request);
 if (detailed.status() == telemetry::NativeCallStatus::Ok) {
     const auto applicationStatus = detailed.value().status();
     // Routing і application outcomes доступні окремо.
 }
 ```
 
-`callAs<BorrowedServiceResult<T>>()`, Command `callAs(id[, request])`, static
+`callRaw<BorrowedServiceResult<T>>()`, Command `callRaw(id[, request])`, static
 `call<Id>()`, `NativeCallResult`, `ServiceResult` і `BorrowedServiceResult`
 зберігають routing, application statuses та ownership. Flat overloads не
 конвертують Result у payload: exact wrapper і payload overload вибираються
@@ -173,7 +173,7 @@ storage/layout change. Для named result lifetime payload усе ще обов
 mutable rvalue move-out; reference із них не подовжує lifetime result.
 Outer `NativeCallResult<BorrowedServiceResult<T>>::valueOrNull()` вказує на
 owned inner wrapper, а не на external T. Два pointer levels та приклади
-описані у [Services](Services.md#low-level-exact-runtime-callas).
+описані у [Services](Services.md#low-level-exact-runtime-callraw).
 
 [Flat runner](../../tests/ergonomics/README.md) перевіряє status mapping,
 ownership, lifetime, великі response і old/new API compatibility. ARM

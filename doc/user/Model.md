@@ -188,7 +188,7 @@ TS/JS (`await device.read('adc/Config')`) і Dynamic клієнт
 | `ts::group(name, items...)` | Назву групи, definitions і підгрупи | Гілка дерева; шлях `group/.../endpoint` |
 | `Model{branches...}` | Розгорнуте дерево: tables кожної групи, три внутрішні catalogs і тип `Registry` | Зіставити всі endpoint types та runtime families; шляхи й handles |
 | `endpoint<model, "path">` | PackedId, family і тип значення в типі handle | Native `read()`, `write()`, `call()` без тексту шляху в image |
-| `model.fields()`, `commands()`, `services()` | Позичений доступ до catalogs моделі | Runtime-ID доступ (`visit`, `readAs<T>(id)`, `writeAs(id, v)`, `call(id)`, `callAs`) і traversal |
+| `model.fields()`, `commands()`, `services()` | Позичений доступ до catalogs моделі | Runtime-ID доступ (`visit`, `readAs<T>(id)`, `writeAs(id, v)`, `call(id)`, `call<Reply>(id)`, `callRaw`) і traversal |
 | Local table (`FieldTable`, ...) | Власні definitions і похідні runtime entries без Model | Typed position access та перевірений runtime selection |
 | `ModelView` | Позичені runtime indexes і паралельні TypeId catalogs | Передати повну модель до compiled adapter чи provider |
 | `TypeRegistry` | Статичні descriptors точних C++ типів | Призначити TypeIds і описати залежності типів |
@@ -278,7 +278,7 @@ catalogs і Model.
 | --- | --- |
 | `Model{branches...}` | Розгортає гілки `ts::group` під час компіляції й володіє їхніми tables; не копіюється й не переміщується |
 | `model.idOf<"path">()` | `consteval PackedId` endpoint за шляхом; хибний шлях дає compile error |
-| `model.fields()`, `model.commands()`, `model.services()` | Runtime-ID доступ і traversal: `visit(id, visitor)`, `readAs<T>(id)`, `writeAs(id, value)`, `call(id[, request])`, `callAs`, `forEach` |
+| `model.fields()`, `model.commands()`, `model.services()` | Runtime-ID доступ і traversal: `visit(id, visitor)`, `readAs<T>(id)`, `writeAs(id, value)`, `call(id[, request])`, `call<Reply>(id[, request])`, `callRaw`, `forEach` |
 | `Model::Registry` | Тип повного registry, виведений із roots трьох families |
 | `model.types()` | `TypeRegistryView` на immutable type metadata; метод також доступний статично |
 | `model.typeId<T>()` | `consteval TypeId` точного нормалізованого C++ типу; відсутній тип дає compile error |
@@ -311,7 +311,7 @@ padding і framing. Порожня family або лише no-request endpoints �
 | Handle або шлях | `gain1.read()`, `ts::read<model, "adc/Config.rateHz">()`, `ts::call<model, "adc/Reset">()` | Шлях, сімейство, тип значення й аргументи під час compilation |
 | Local typed Field | `localFields.read<0>()`, `localFields.write<0>(next)` | Position і точний native type під час compilation |
 | Runtime conversion | `model.fields().readAs<Config>(id)`, `model.fields().writeAs(id, next)` | Original integer width, bounds, exact structural type або checked numeric conversion |
-| Runtime Command і Service | `model.commands().call(id)`, `model.services().callAs<Response>(id, request)` | Bounds і request shape; flat outcome ([FlatNative](FlatNative.md)) |
+| Runtime Command і Service | `model.commands().call(id)`, `model.services().call<Response>(id, request)` | Bounds і request shape; flat outcome ([FlatNative](FlatNative.md)) |
 | Runtime typed selection | `model.fields().visit(id, visitor)` | Original integer width і catalog bounds перед borrowed definition callback |
 | Runtime erased operation | `model.fieldIndex().readEncoded(id, output, workspace)` | ID, wire capacity та scratch rules |
 | Compiled erased operation | `ts::readFieldEncoded(model.view(), id, output, workspace)` | Ті самі правила плюс exact ABI tag у linked symbol |

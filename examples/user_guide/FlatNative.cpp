@@ -88,34 +88,33 @@ int main()
 	CHECK(commands.call(0, Config{25}) == ts::CommandCallStatus::SignatureMismatch);
 	CHECK(commands.call(0xffff, SetPeriod{25}) == ts::CommandCallStatus::NotFound);
 
-	const auto response = services.callAs<Reply>(inspect, SetPeriod{1});
+	const auto response = services.call<Reply>(inspect, SetPeriod{1});
 	CHECK(response && response.hasValue());
 	CHECK(response.status() == ts::ServiceCallStatus::Ok);
 	CHECK(response.value().period == 25);
 	CHECK(response.valueOrNull() == &response.value());
-	const auto refused = services.callAs<Reply>(0, SetPeriod{0});
+	const auto refused = services.call<Reply>(0, SetPeriod{0});
 	CHECK(!refused && !refused.hasValue());
 	CHECK(refused.status() == ts::ServiceCallStatus::Busy && refused.valueOrNull() == nullptr);
-	CHECK(services.callAs<Reply>(0, Config{25}).status() ==
-	      ts::ServiceCallStatus::SignatureMismatch);
-	CHECK(services.callAs<Reply>(0xffff, SetPeriod{1}).status() == ts::ServiceCallStatus::NotFound);
+	CHECK(services.call<Reply>(0, Config{25}).status() == ts::ServiceCallStatus::SignatureMismatch);
+	CHECK(services.call<Reply>(0xffff, SetPeriod{1}).status() == ts::ServiceCallStatus::NotFound);
 
 	// Borrowed access neither copies the configuration nor extends its lifetime.
 	const auto config = services.callBorrowed<Config>(ts::idOf<model, "Device/Config">());
 	CHECK(config && config.valueOrNull() == &device.config());
 	CHECK(commands.call(configure, SetPeriod{50}) == ts::CommandCallStatus::Executed);
 	CHECK(config.value().period == 50 && response.value().period == 25);
-	CHECK(services.callAs<Config>(1).status() == ts::ServiceCallStatus::SignatureMismatch);
+	CHECK(services.call<Config>(1).status() == ts::ServiceCallStatus::SignatureMismatch);
 	CHECK(services.callBorrowed<Reply>(0, SetPeriod{1}).status() ==
 	      ts::ServiceCallStatus::SignatureMismatch);
 
-	const auto notified = services.callAs<void>(ts::idOf<model, "Device/Notify">());
+	const auto notified = services.call<void>(ts::idOf<model, "Device/Notify">());
 	CHECK(notified && notified.status() == ts::ServiceCallStatus::Ok);
 	notified.value(); // Successful void operation; no payload object.
 	CHECK(device.notifications == 1);
 
 	// The old detailed routing API remains available for explicit diagnostics.
-	const auto detailed = services.callAs<ts::ServiceResult<Reply>>(0, SetPeriod{0});
+	const auto detailed = services.callRaw<ts::ServiceResult<Reply>>(0, SetPeriod{0});
 	CHECK(detailed.status() == ts::NativeCallStatus::Ok);
 	CHECK(detailed.value().status() == ts::ServiceStatus::Busy);
 	CHECK((ts::call<model, "Device/Configure">(SetPeriod{75}) == ts::CommandResult::Executed));

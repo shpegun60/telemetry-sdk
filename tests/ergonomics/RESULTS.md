@@ -36,9 +36,9 @@ The named wrapper observations are identical at both target counts:
 | Wrapper | O2 code / individual frame, B | Os code / individual frame, B |
 | --- | ---: | ---: |
 | Manual Command visitor | 56 / 16 | 48 / 16 |
-| Command callAs | 56 / 16 | 56 / 16 |
+| Command callRaw | 56 / 16 | 56 / 16 |
 | Manual Service visitor | 56 / 16 | 48 / 16 |
-| Service callAs | 60 / 24 | 56 / 24 |
+| Service callRaw | 60 / 24 | 56 / 24 |
 
 Convenience selection has its own routing status, and is not universally the
 same code as a manual visitor. Native dispatch emits 256/512 entry thunks and
@@ -57,8 +57,8 @@ automatic result variable may itself use that much stack.
 | Wrapper | O2 frame, B | Os frame, B | Og frame, B |
 | --- | ---: | ---: | ---: |
 | Manual owning Service placement | 16 | 16 | 16 |
-| Local callAs placement | 16 | 16 | 8 |
-| Global callAs placement | 16 | 16 | 8 |
+| Local callRaw placement | 16 | 16 | 8 |
+| Global callRaw placement | 16 | 16 | 8 |
 | Borrowed Field read | 0 | 0 | 8 |
 
 The largest individual frame anywhere in that probe is 40/32/72 B for

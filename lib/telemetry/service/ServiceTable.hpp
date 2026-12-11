@@ -103,7 +103,8 @@ struct ServiceEntry {
 // - forEachWhile(): Visit until false.
 // - visit(): Select checked position.
 // - call(): Invoke native service.
-// - callAs(): Select runtime owning response or exact result.
+// - call<Reply>(): Select runtime owning response.
+// - callRaw<Result>(): Select the exact result with its routing.
 // - callBorrowed(): Select runtime borrowed response.
 template<class... Definitions>
 class ServiceTable {
@@ -238,21 +239,21 @@ public:
 	template<class Response, class... Explicit, class Position>
 	    requires(sizeof...(Explicit) == 0 && telemetry::detail::isIdInput<Position> &&
 	             detail::flatServiceResponse<Response>)
-	[[nodiscard]] ServiceCallResult<Response> callAs(Position position) const& noexcept
+	[[nodiscard]] ServiceCallResult<Response> call(Position position) const& noexcept
 	{
 		return ServiceCallResult<Response>::fromNative([&]() noexcept {
-			return this->template callAs<ServiceResult<Response>>(position);
+			return this->template callRaw<ServiceResult<Response>>(position);
 		});
 	}
 
 	template<class Response, class... Explicit, class Position, class Argument>
 	    requires(sizeof...(Explicit) == 0 && telemetry::detail::isIdInput<Position> &&
 	             detail::flatServiceResponse<Response> && !std::is_volatile_v<Argument>)
-	[[nodiscard]] ServiceCallResult<Response> callAs(Position position,
-	                                                 const Argument& request) const& noexcept
+	[[nodiscard]] ServiceCallResult<Response> call(Position position,
+	                                               const Argument& request) const& noexcept
 	{
 		return ServiceCallResult<Response>::fromNative([&]() noexcept {
-			return this->template callAs<ServiceResult<Response>>(position, request);
+			return this->template callRaw<ServiceResult<Response>>(position, request);
 		});
 	}
 
@@ -263,7 +264,7 @@ public:
 	callBorrowed(Position position) const& noexcept
 	{
 		return BorrowedServiceCallResult<Response>::fromNative([&]() noexcept {
-			return this->template callAs<BorrowedServiceResult<Response>>(position);
+			return this->template callRaw<BorrowedServiceResult<Response>>(position);
 		});
 	}
 
@@ -275,7 +276,7 @@ public:
 	callBorrowed(Position position, const Argument& request) const& noexcept
 	{
 		return BorrowedServiceCallResult<Response>::fromNative([&]() noexcept {
-			return this->template callAs<BorrowedServiceResult<Response>>(position, request);
+			return this->template callRaw<BorrowedServiceResult<Response>>(position, request);
 		});
 	}
 
@@ -289,7 +290,7 @@ public:
 	template<class Result, class... Explicit, class Position>
 	    requires(sizeof...(Explicit) == 0 && telemetry::detail::isIdInput<Position> &&
 	             detail::nativeServiceResult<Result>)
-	[[nodiscard]] NativeCallResult<Result> callAs(Position position) const& noexcept
+	[[nodiscard]] NativeCallResult<Result> callRaw(Position position) const& noexcept
 	{
 		if (!telemetry::detail::indexFits<std::uint32_t>(position))
 			return NativeCallResult<Result>::failure(NativeCallStatus::NotFound);
@@ -303,8 +304,8 @@ public:
 	template<class Result, class... Explicit, class Position, class Argument>
 	    requires(sizeof...(Explicit) == 0 && telemetry::detail::isIdInput<Position> &&
 	             detail::nativeServiceResult<Result> && !std::is_volatile_v<Argument>)
-	[[nodiscard]] NativeCallResult<Result> callAs(Position position,
-	                                              const Argument& request) const& noexcept
+	[[nodiscard]] NativeCallResult<Result> callRaw(Position position,
+	                                               const Argument& request) const& noexcept
 	{
 		if (!telemetry::detail::indexFits<std::uint32_t>(position))
 			return NativeCallResult<Result>::failure(NativeCallStatus::NotFound);
@@ -319,7 +320,7 @@ public:
 	template<class Result, class... Explicit, class Position, class... Args>
 	    requires(sizeof...(Explicit) == 0 && telemetry::detail::isIdInput<Position> &&
 	             (detail::nativeServiceResult<Result> || detail::flatServiceResponse<Result>))
-	void callAs(Position, Args&&...) const&& = delete;
+	void callRaw(Position, Args&&...) const&& = delete;
 
 	template<auto Position, class... Args>
 	[[nodiscard]] decltype(auto) call(Args&&... args) const noexcept

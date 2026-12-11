@@ -29,11 +29,11 @@ local tables — [NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp);
 | Отримати const view існуючого значення | `fields.readBorrowed<T>(id)` | `BorrowedValue<T>` |
 | Явно перетворити input і записати Field | `fields.writeAs(id, value)` | `WriteResult` |
 | Виконати Command із native Request | `commands.call(id, request)` | `CommandCallStatus` |
-| Викликати owning Service | `services.callAs<Reply>(id, request)` | `ServiceCallResult<Reply>` |
+| Викликати owning Service | `services.call<Reply>(id, request)` | `ServiceCallResult<Reply>` |
 | Позичити response Service | `services.callBorrowed<Reply>(id, request)` | `BorrowedServiceCallResult<Reply>` |
-| Service без response payload | `services.callAs<void>(id[, request])` | `ServiceCallResult<void>` |
-| Окремо прочитати Command routing та application status | Low-level `commands.callAs(id, request)` | `NativeCallResult<CommandResult>` |
-| Окремо прочитати Service routing та application result | Low-level `services.callAs<Result>(id, request)` | `NativeCallResult<Result>` |
+| Service без response payload | `services.call<void>(id[, request])` | `ServiceCallResult<void>` |
+| Окремо прочитати Command routing та application status | Low-level `commands.callRaw(id, request)` | `NativeCallResult<CommandResult>` |
+| Окремо прочитати Service routing та application result | Low-level `services.callRaw<Result>(id, request)` | `NativeCallResult<Result>` |
 | Обійти typed definitions до зупинки | `table.forEachWhile(visitor)` | `bool`: повний обхід |
 | Обійти плоскі erased rows із ID | `catalogs.forEachEntry(visitor)` | `void` |
 | Те саме до зупинки | `catalogs.forEachEntryWhile(visitor)` | `bool`: повний обхід |
@@ -51,7 +51,7 @@ generic система implicit conversions.
 
 ```cpp
 const auto status = commands.call(id, Configure{25});
-auto response = services.callAs<Reply>(queryId, request);
+auto response = services.call<Reply>(queryId, request);
 if (response)
     use(response.value());
 else
@@ -81,7 +81,7 @@ Borrowed `value()` дає `const T&` із попередніми lifetime/synchr
 application outcome. Для звичайного runtime виклику використовуйте flat API вище.
 
 ```cpp
-auto r = commands.callAs(id, Configure{25});
+auto r = commands.callRaw(id, Configure{25});
 if (r.status() == telemetry::NativeCallStatus::Ok) {
     const telemetry::CommandResult outcome = r.value();
     // outcome може бути Executed, Accepted, Busy, Unavailable тощо.
@@ -103,14 +103,14 @@ if (r.status() == telemetry::NativeCallStatus::Ok) {
 Для Service Result задається явно, включно з ownership:
 
 ```cpp
-auto owning = services.callAs<telemetry::ServiceResult<Reply>>(id, request);
-auto borrowed = services.callAs<telemetry::BorrowedServiceResult<Big>>(id, request);
-auto noPayload = services.callAs<telemetry::ServiceResult<void>>(notifyId);
+auto owning = services.callRaw<telemetry::ServiceResult<Reply>>(id, request);
+auto borrowed = services.callRaw<telemetry::BorrowedServiceResult<Big>>(id, request);
+auto noPayload = services.callRaw<telemetry::ServiceResult<void>>(notifyId);
 ```
 
 Це три окремі сценарії; потрібна row має відповідати exact Request та Result.
-Різні structs однакової форми не взаємозамінні; числових конверсій у callAs
-немає. Для Command без Request використайте `commands.callAs(id)`.
+Різні structs однакової форми не взаємозамінні; числових конверсій у call<Reply> і callRaw
+немає. Для Command без Request використайте `commands.callRaw(id)`.
 
 `NativeCallResult<Result>::successFrom(factory)` конструює Result безпосередньо
 у кінцевому union storage. Failure не конструює Result. Великий owning result
@@ -128,7 +128,7 @@ pointer чи використайте arrow. `value()` і Field `operator*()` з
 lifetime. Це source contract без додаткових runtime checks або storage.
 Borrowed wrappers не володіють зовнішнім T: їхній temporary pointer access
 лишається допустимим за lifetime contract backing object.
-Пояснення pointer levels — [Services](Services.md#low-level-exact-runtime-callas),
+Пояснення pointer levels — [Services](Services.md#low-level-exact-runtime-callraw),
 owning Field lifetime — [Fields](Fields.md#runtime-borrowed-read-та-причина-відмови).
 
 ## Borrowed Field та причина невдалого owning read

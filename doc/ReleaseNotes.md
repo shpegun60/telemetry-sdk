@@ -5,6 +5,23 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-11: one verb per kind at the runtime-ID layer
+
+API-2, finding (9), its breaking part, decided by the owner on 11 December
+2026. The result family now follows from the name, not from a template
+argument:
+
+| Call | Before | Now |
+| --- | --- | --- |
+| A Command | `commands.call(id[, request])` | the same |
+| A Service, owning reply | `services.callAs<Reply>(id[, request])` | `services.call<Reply>(id[, request])` |
+| A Service, borrowed reply | `services.callBorrowed<Reply>(...)` | the same |
+| The exact native result with its routing | `commands.callAs(...)`, `services.callAs<ServiceResult<Reply>>(...)` | `commands.callRaw(...)`, `services.callRaw<ServiceResult<Reply>>(...)` |
+
+`callAs` is gone; there is no alias. Fields keep `readAs<T>` and `writeAs`.
+Nothing changes on the wire or in size
+([tests/ergonomics](../tests/ergonomics/README.md)).
+
 ## 2026-12-11: if (reply) for a Service result
 
 API-2, finding (9), its additive part. `ServiceResult<T>` and

@@ -97,14 +97,14 @@ struct NativeGroupCallDispatch {
 		const auto& table = *std::get<I>(groups).table;
 		if constexpr (std::is_same_v<Result, CommandResult>) {
 			if constexpr (std::is_void_v<Request>)
-				return table.callAs(entry);
+				return table.callRaw(entry);
 			else
-				return table.callAs(entry, request);
+				return table.callRaw(entry, request);
 		} else {
 			if constexpr (std::is_void_v<Request>)
-				return table.template callAs<Result>(entry);
+				return table.template callRaw<Result>(entry);
 			else
-				return table.template callAs<Result>(entry, request);
+				return table.template callRaw<Result>(entry, request);
 		}
 	}
 

@@ -107,7 +107,7 @@ extern "C" telemetry::CommandResult manual_command(std::uint32_t id, const scale
 extern "C" telemetry::CommandResult convenience_command(std::uint32_t id,
                                                         const scale::Request& request)
 {
-	auto result = scale::commands.callAs(id, request);
+	auto result = scale::commands.callRaw(id, request);
 	return result.hasValue() ? result.value() : telemetry::CommandResult::NotFound;
 }
 
@@ -120,7 +120,7 @@ extern "C" std::uint32_t manual_service(std::uint32_t id, const scale::Request& 
 
 extern "C" std::uint32_t convenience_service(std::uint32_t id, const scale::Request& request)
 {
-	auto result = scale::services.callAs<telemetry::ServiceResult<scale::Reply>>(id, request);
+	auto result = scale::services.callRaw<telemetry::ServiceResult<scale::Reply>>(id, request);
 	return result.hasValue() ? result.value().value().value : 0;
 }
 

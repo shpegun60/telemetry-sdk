@@ -338,18 +338,18 @@ void checkStatuses()
 	for (std::uint32_t n = 0; n < serviceStatuses.size(); ++n) {
 		const Request request{n};
 		serviceStatus = static_cast<ts::ServiceStatus>(n);
-		auto local = services.callAs<Reply>(0, request);
-		auto global = serviceCatalog.callAs<Reply>(packed(0), request);
-		auto noRequest = services.callAs<Reply>(1);
-		auto noRequestGlobal = serviceCatalog.callAs<Reply>(packed(1));
+		auto local = services.call<Reply>(0, request);
+		auto global = serviceCatalog.call<Reply>(packed(0), request);
+		auto noRequest = services.call<Reply>(1);
+		auto noRequestGlobal = serviceCatalog.call<Reply>(packed(1));
 		auto borrowed = services.callBorrowed<Reply>(7, request);
 		auto borrowedGlobal = serviceCatalog.callBorrowed<Reply>(packed(7), request);
 		auto borrowedNoRequest = services.callBorrowed<Reply>(8);
 		auto borrowedNoRequestGlobal = serviceCatalog.callBorrowed<Reply>(packed(8));
-		auto nothing = services.callAs<void>(4, request);
-		auto nothingGlobal = serviceCatalog.callAs<void>(packed(4), request);
-		auto nothingNoRequest = services.callAs<void>(5);
-		auto nothingNoRequestGlobal = serviceCatalog.callAs<void>(packed(5));
+		auto nothing = services.call<void>(4, request);
+		auto nothingGlobal = serviceCatalog.call<void>(packed(4), request);
+		auto nothingNoRequest = services.call<void>(5);
+		auto nothingNoRequestGlobal = serviceCatalog.call<void>(packed(5));
 		checkReply(local, serviceStatuses[n]);
 		checkReply(global, serviceStatuses[n]);
 		checkReply(noRequest, serviceStatuses[n]);
@@ -379,9 +379,9 @@ void checkStatuses()
 	serviceStatus = ts::ServiceStatus::Ok;
 	commandStatus = ts::CommandResult::Executed;
 	CHECK(commands.call(2) == ts::CommandCallStatus::Executed);
-	auto plainResult = services.callAs<Reply>(2, Request{73});
-	auto plainNoRequestResult = serviceCatalog.callAs<Reply>(packed(3));
-	auto plainVoidResult = services.callAs<void>(6);
+	auto plainResult = services.call<Reply>(2, Request{73});
+	auto plainNoRequestResult = serviceCatalog.call<Reply>(packed(3));
+	auto plainVoidResult = services.call<void>(6);
 	auto plainBorrowResult = serviceCatalog.callBorrowed<Reply>(packed(9));
 	checkReply(plainResult, ts::ServiceCallStatus::Ok);
 	checkReply(plainNoRequestResult, ts::ServiceCallStatus::Ok);
@@ -399,31 +399,29 @@ void checkRouting()
 	CHECK(commands.call(1, Request{}) == ts::CommandCallStatus::SignatureMismatch);
 	CHECK(commandCatalog.call(packed(0), OtherRequest{}) ==
 	      ts::CommandCallStatus::SignatureMismatch);
-	CHECK(serviceCatalog.callAs<OtherReply>(packed(0), Request{}).status() ==
+	CHECK(serviceCatalog.call<OtherReply>(packed(0), Request{}).status() ==
 	      ts::ServiceCallStatus::SignatureMismatch);
-	CHECK(services.callAs<Reply>(0, OtherRequest{}).status() ==
+	CHECK(services.call<Reply>(0, OtherRequest{}).status() ==
 	      ts::ServiceCallStatus::SignatureMismatch);
-	CHECK(services.callAs<Reply>(0).status() == ts::ServiceCallStatus::SignatureMismatch);
-	CHECK(services.callAs<Reply>(1, Request{}).status() ==
-	      ts::ServiceCallStatus::SignatureMismatch);
+	CHECK(services.call<Reply>(0).status() == ts::ServiceCallStatus::SignatureMismatch);
+	CHECK(services.call<Reply>(1, Request{}).status() == ts::ServiceCallStatus::SignatureMismatch);
 	CHECK(services.callBorrowed<Reply>(0, Request{}).status() ==
 	      ts::ServiceCallStatus::SignatureMismatch);
-	CHECK(serviceCatalog.callAs<Reply>(packed(7), Request{}).status() ==
+	CHECK(serviceCatalog.call<Reply>(packed(7), Request{}).status() ==
 	      ts::ServiceCallStatus::SignatureMismatch);
 	CHECK(services.callBorrowed<OtherReply>(7, Request{}).status() ==
 	      ts::ServiceCallStatus::SignatureMismatch);
 	CHECK(services.callBorrowed<Reply>(7).status() == ts::ServiceCallStatus::SignatureMismatch);
 	CHECK(serviceCatalog.callBorrowed<Reply>(packed(8), Request{}).status() ==
 	      ts::ServiceCallStatus::SignatureMismatch);
-	CHECK(services.callAs<void>(0, Request{}).status() == ts::ServiceCallStatus::SignatureMismatch);
-	CHECK(services.callAs<Reply>(4, Request{}).status() ==
-	      ts::ServiceCallStatus::SignatureMismatch);
+	CHECK(services.call<void>(0, Request{}).status() == ts::ServiceCallStatus::SignatureMismatch);
+	CHECK(services.call<Reply>(4, Request{}).status() == ts::ServiceCallStatus::SignatureMismatch);
 	const Request request{};
-	CHECK(services.callAs<Reply>(0, &request).status() == ts::ServiceCallStatus::SignatureMismatch);
+	CHECK(services.call<Reply>(0, &request).status() == ts::ServiceCallStatus::SignatureMismatch);
 	CHECK(services.callBorrowed<Reply>(7, &request).status() ==
 	      ts::ServiceCallStatus::SignatureMismatch);
 	CHECK(commands.call(0, &request) == ts::CommandCallStatus::SignatureMismatch);
-	CHECK(services.callAs<Reply>(0, std::uint32_t{}).status() ==
+	CHECK(services.call<Reply>(0, std::uint32_t{}).status() ==
 	      ts::ServiceCallStatus::SignatureMismatch);
 	CHECK(calls == before);
 
@@ -431,8 +429,8 @@ void checkRouting()
 	     std::array<std::int64_t, 3>{-1, -65536, std::numeric_limits<std::int64_t>::min()}) {
 		CHECK(commands.call(id, Request{}) == ts::CommandCallStatus::NotFound);
 		CHECK(commandCatalog.call(id, Request{}) == ts::CommandCallStatus::NotFound);
-		CHECK(services.callAs<Reply>(id, Request{}).status() == ts::ServiceCallStatus::NotFound);
-		CHECK(serviceCatalog.callAs<Reply>(id, Request{}).status() ==
+		CHECK(services.call<Reply>(id, Request{}).status() == ts::ServiceCallStatus::NotFound);
+		CHECK(serviceCatalog.call<Reply>(id, Request{}).status() ==
 		      ts::ServiceCallStatus::NotFound);
 		CHECK(services.callBorrowed<Reply>(id, Request{}).status() ==
 		      ts::ServiceCallStatus::NotFound);
@@ -443,8 +441,8 @@ void checkRouting()
 	                               std::numeric_limits<std::uint64_t>::max()}) {
 		CHECK(commands.call(id, Request{}) == ts::CommandCallStatus::NotFound);
 		CHECK(commandCatalog.call(id, Request{}) == ts::CommandCallStatus::NotFound);
-		CHECK(services.callAs<Reply>(id, Request{}).status() == ts::ServiceCallStatus::NotFound);
-		CHECK(serviceCatalog.callAs<Reply>(id, Request{}).status() ==
+		CHECK(services.call<Reply>(id, Request{}).status() == ts::ServiceCallStatus::NotFound);
+		CHECK(serviceCatalog.call<Reply>(id, Request{}).status() ==
 		      ts::ServiceCallStatus::NotFound);
 		CHECK(services.callBorrowed<Reply>(id, Request{}).status() ==
 		      ts::ServiceCallStatus::NotFound);
@@ -453,17 +451,17 @@ void checkRouting()
 	}
 	for (const unsigned id : {0xffffu, 0x10000u}) {
 		CHECK(commands.call(id) == ts::CommandCallStatus::NotFound);
-		CHECK(services.callAs<Reply>(id).status() == ts::ServiceCallStatus::NotFound);
+		CHECK(services.call<Reply>(id).status() == ts::ServiceCallStatus::NotFound);
 		CHECK(services.callBorrowed<Reply>(id).status() == ts::ServiceCallStatus::NotFound);
 	}
 	for (const unsigned id : {0u, 0xffffu, 0x1ffffu, 0x30000u, 0xffffffffu}) {
 		CHECK(commandCatalog.call(id) == ts::CommandCallStatus::NotFound);
-		CHECK(serviceCatalog.callAs<Reply>(id).status() == ts::ServiceCallStatus::NotFound);
+		CHECK(serviceCatalog.call<Reply>(id).status() == ts::ServiceCallStatus::NotFound);
 		CHECK(serviceCatalog.callBorrowed<Reply>(id).status() == ts::ServiceCallStatus::NotFound);
 	}
 	CHECK(calls == before);
 	CHECK(commandCatalog.call(0x20000) == ts::CommandCallStatus::Executed);
-	auto otherGroup = serviceCatalog.callAs<Reply>(0x20000);
+	auto otherGroup = serviceCatalog.call<Reply>(0x20000);
 	checkReply(otherGroup, ts::ServiceCallStatus::Ok);
 
 	const ts::detail::CommandCatalogTable<> noCommandGroups{};
@@ -472,13 +470,13 @@ void checkRouting()
 	CHECK(emptyCommands.call(0, Request{}) == ts::CommandCallStatus::NotFound);
 	CHECK(noCommandGroups.call(0) == ts::CommandCallStatus::NotFound);
 	CHECK(noCommandGroups.call(0, Request{}) == ts::CommandCallStatus::NotFound);
-	CHECK(emptyServices.callAs<Reply>(0).status() == ts::ServiceCallStatus::NotFound);
-	CHECK(emptyServices.callAs<void>(0, Request{}).status() == ts::ServiceCallStatus::NotFound);
+	CHECK(emptyServices.call<Reply>(0).status() == ts::ServiceCallStatus::NotFound);
+	CHECK(emptyServices.call<void>(0, Request{}).status() == ts::ServiceCallStatus::NotFound);
 	CHECK(emptyServices.callBorrowed<Reply>(0).status() == ts::ServiceCallStatus::NotFound);
 	CHECK(emptyServices.callBorrowed<Reply>(0, Request{}).status() ==
 	      ts::ServiceCallStatus::NotFound);
-	CHECK(noServiceGroups.callAs<Reply>(0).status() == ts::ServiceCallStatus::NotFound);
-	CHECK(noServiceGroups.callAs<void>(0, Request{}).status() == ts::ServiceCallStatus::NotFound);
+	CHECK(noServiceGroups.call<Reply>(0).status() == ts::ServiceCallStatus::NotFound);
+	CHECK(noServiceGroups.call<void>(0, Request{}).status() == ts::ServiceCallStatus::NotFound);
 	CHECK(noServiceGroups.callBorrowed<Reply>(0).status() == ts::ServiceCallStatus::NotFound);
 	CHECK(noServiceGroups.callBorrowed<Reply>(0, Request{}).status() ==
 	      ts::ServiceCallStatus::NotFound);
@@ -497,9 +495,9 @@ void checkSlots()
 		CHECK(commandCatalog.call(packed(row)) == ts::CommandCallStatus::Unavailable);
 	}
 	for (unsigned row : {10u, 13u}) {
-		auto result = services.callAs<Reply>(row, Request{});
+		auto result = services.call<Reply>(row, Request{});
 		checkReply(result, ts::ServiceCallStatus::Unavailable);
-		CHECK(serviceCatalog.callAs<Reply>(packed(row), Request{}).status() ==
+		CHECK(serviceCatalog.call<Reply>(packed(row), Request{}).status() ==
 		      ts::ServiceCallStatus::Unavailable);
 		CHECK(services.callBorrowed<Reply>(row, Request{}).status() ==
 		      ts::ServiceCallStatus::SignatureMismatch);
@@ -509,13 +507,13 @@ void checkSlots()
 		checkReply(result, ts::ServiceCallStatus::Unavailable);
 		CHECK(serviceCatalog.callBorrowed<Reply>(packed(row), Request{}).status() ==
 		      ts::ServiceCallStatus::Unavailable);
-		CHECK(services.callAs<Reply>(row, Request{}).status() ==
+		CHECK(services.call<Reply>(row, Request{}).status() ==
 		      ts::ServiceCallStatus::SignatureMismatch);
 	}
 	for (unsigned row : {12u, 15u}) {
-		auto result = services.callAs<void>(row, Request{});
+		auto result = services.call<void>(row, Request{});
 		checkVoid(result, ts::ServiceCallStatus::Unavailable);
-		CHECK(serviceCatalog.callAs<void>(packed(row), Request{}).status() ==
+		CHECK(serviceCatalog.call<void>(packed(row), Request{}).status() ==
 		      ts::ServiceCallStatus::Unavailable);
 	}
 	CHECK(calls == before);
@@ -528,7 +526,7 @@ void checkSlots()
 	ownerSlot.bind(owner);
 	for (std::uint32_t n = 0; n < serviceStatuses.size(); ++n) {
 		for (unsigned row : {10u, 13u}) {
-			auto result = services.callAs<Reply>(row, Request{n});
+			auto result = services.call<Reply>(row, Request{n});
 			checkReply(result, serviceStatuses[n]);
 		}
 		for (unsigned row : {11u, 14u}) {
@@ -538,7 +536,7 @@ void checkSlots()
 				CHECK(result.valueOrNull() == &backing);
 		}
 		for (unsigned row : {12u, 15u}) {
-			auto result = serviceCatalog.callAs<void>(packed(row), Request{n});
+			auto result = serviceCatalog.call<void>(packed(row), Request{n});
 			checkVoid(result, serviceStatuses[n]);
 		}
 	}
@@ -558,10 +556,10 @@ void checkSlots()
 	commandStatus = ts::CommandResult::Executed;
 	CHECK(commands.call(3, Request{}) == ts::CommandCallStatus::Unavailable);
 	CHECK(commands.call(6) == ts::CommandCallStatus::Unavailable);
-	CHECK(services.callAs<Reply>(13, Request{}).status() == ts::ServiceCallStatus::Unavailable);
+	CHECK(services.call<Reply>(13, Request{}).status() == ts::ServiceCallStatus::Unavailable);
 	CHECK(services.callBorrowed<Reply>(11, Request{}).status() ==
 	      ts::ServiceCallStatus::Unavailable);
-	CHECK(services.callAs<void>(12, Request{}).status() == ts::ServiceCallStatus::Unavailable);
+	CHECK(services.call<void>(12, Request{}).status() == ts::ServiceCallStatus::Unavailable);
 }
 
 template<std::size_t Bytes>
@@ -573,24 +571,23 @@ void checkLarge(unsigned row)
 	static_assert(std::is_trivially_copyable_v<Response>);
 	alignas(Result) std::array<std::byte, sizeof(Result)> storage{};
 	Response::constructions = 0;
-	auto* result = ::new (storage.data()) Result(services.callAs<Response>(row, Request{91}));
+	auto* result = ::new (storage.data()) Result(services.call<Response>(row, Request{91}));
 	CHECK(result->status() == ts::ServiceCallStatus::Ok);
 	CHECK(result->value().address == reinterpret_cast<std::uintptr_t>(&result->value()));
 	CHECK(result->value().bytes.front() == 91 && result->value().bytes.back() == 0);
 	CHECK(Response::constructions == 1);
 	std::destroy_at(result);
 	Response::constructions = 0;
-	result =
-	    ::new (storage.data()) Result(serviceCatalog.callAs<Response>(packed(row), Request{53}));
+	result = ::new (storage.data()) Result(serviceCatalog.call<Response>(packed(row), Request{53}));
 	CHECK(result->value().address == reinterpret_cast<std::uintptr_t>(&result->value()));
 	CHECK(result->value().bytes.front() == 53 && result->value().bytes.back() == 0);
 	CHECK(Response::constructions == 1);
 	std::destroy_at(result);
 	Response::constructions = 0;
-	auto mismatch = services.callAs<Response>(row, OtherRequest{});
+	auto mismatch = services.call<Response>(row, OtherRequest{});
 	CHECK(mismatch.status() == ts::ServiceCallStatus::SignatureMismatch && !mismatch);
 	CHECK(Response::constructions == 0);
-	auto absent = serviceCatalog.callAs<Response>(std::uint64_t{1} << 32, Request{});
+	auto absent = serviceCatalog.call<Response>(std::uint64_t{1} << 32, Request{});
 	CHECK(absent.status() == ts::ServiceCallStatus::NotFound && absent.valueOrNull() == nullptr);
 	CHECK(Response::constructions == 0);
 }
@@ -776,10 +773,10 @@ void checkValuePointers()
 	static_assert(!HasValuePointer<Nothing&> && !HasValuePointer<const Nothing&>);
 	static_assert(!HasValuePointer<Nothing&&> && !HasValuePointer<const Nothing&&>);
 
-	auto local = services.callAs<Reply>(0, Request{});
-	auto global = serviceCatalog.callAs<Reply>(packed(0), Request{});
-	const auto constLocal = services.callAs<Reply>(0, Request{});
-	const auto constGlobal = serviceCatalog.callAs<Reply>(packed(0), Request{});
+	auto local = services.call<Reply>(0, Request{});
+	auto global = serviceCatalog.call<Reply>(packed(0), Request{});
+	const auto constLocal = services.call<Reply>(0, Request{});
+	const auto constGlobal = serviceCatalog.call<Reply>(packed(0), Request{});
 	CHECK(local.valueOrNull() == &local.value());
 	CHECK(global.valueOrNull() == &global.value());
 	CHECK(constLocal.valueOrNull() == &constLocal.value());
@@ -812,7 +809,7 @@ void checkValuePointers()
 	backing.value = 73;
 
 	// Moving the payload out uses value(), whose rvalue overload remains public.
-	Reply movedLocal = services.callAs<Reply>(0, Request{}).value();
+	Reply movedLocal = services.call<Reply>(0, Request{}).value();
 	Reply movedGlobal = std::move(global).value();
 	CHECK(movedLocal.value == 73);
 	CHECK(movedGlobal.value == 73);
@@ -824,8 +821,8 @@ void checkTypesAndCompatibility()
 	using Borrowed = ts::BorrowedServiceCallResult<Reply>;
 	static_assert(std::same_as<decltype(commands.call(0, Request{})), ts::CommandCallStatus>);
 	static_assert(std::same_as<decltype(commandCatalog.call(0)), ts::CommandCallStatus>);
-	static_assert(std::same_as<decltype(services.callAs<Reply>(0, Request{})), Owned>);
-	static_assert(std::same_as<decltype(serviceCatalog.callAs<Reply>(0)), Owned>);
+	static_assert(std::same_as<decltype(services.call<Reply>(0, Request{})), Owned>);
+	static_assert(std::same_as<decltype(serviceCatalog.call<Reply>(0)), Owned>);
 	static_assert(std::same_as<decltype(services.callBorrowed<Reply>(0, Request{})), Borrowed>);
 	static_assert(std::same_as<decltype(serviceCatalog.callBorrowed<Reply>(0)), Borrowed>);
 	static_assert(std::same_as<decltype(std::declval<Owned&>().value()), Reply&>);
@@ -841,8 +838,8 @@ void checkTypesAndCompatibility()
 	    std::same_as<decltype(std::declval<const ts::ServiceCallResult<void>&>().value()), void>);
 	static_assert(!std::is_convertible_v<Owned, bool> && !std::is_convertible_v<Borrowed, bool>);
 	static_assert(noexcept(commands.call(0, Request{})) && noexcept(commandCatalog.call(0)));
-	static_assert(noexcept(services.callAs<Reply>(0, Request{})) &&
-	              noexcept(serviceCatalog.callAs<void>(0)));
+	static_assert(noexcept(services.call<Reply>(0, Request{})) &&
+	              noexcept(serviceCatalog.call<void>(0)));
 	static_assert(noexcept(services.callBorrowed<Reply>(0, Request{})) &&
 	              noexcept(serviceCatalog.callBorrowed<Reply>(0)));
 	static_assert(noexcept(std::declval<Owned&>().value()) &&
@@ -880,26 +877,27 @@ void checkTypesAndCompatibility()
 	static_assert(static_cast<unsigned>(ts::CommandResult::InvalidValue) == 5);
 	static_assert(static_cast<unsigned>(ts::CommandResult::Busy) == 6);
 	static_assert(static_cast<unsigned>(ts::CommandResult::Failed) == 7);
-	static_assert(std::same_as<decltype(services.callAs<ts::ServiceResult<Reply>>(0, Request{})),
+	static_assert(std::same_as<decltype(services.callRaw<ts::ServiceResult<Reply>>(0, Request{})),
 	                           ts::NativeCallResult<ts::ServiceResult<Reply>>>);
-	static_assert(std::same_as<decltype(serviceCatalog.callAs<ts::BorrowedServiceResult<Reply>>(0)),
-	                           ts::NativeCallResult<ts::BorrowedServiceResult<Reply>>>);
+	static_assert(
+	    std::same_as<decltype(serviceCatalog.callRaw<ts::BorrowedServiceResult<Reply>>(0)),
+	                 ts::NativeCallResult<ts::BorrowedServiceResult<Reply>>>);
 	CHECK(commands.call<0>(Request{}) == ts::CommandResult::Executed);
 	CHECK(ts::detail::CatalogAccess::call<0x10000>(commandCatalog, Request{}) ==
 	      ts::CommandResult::Executed);
 	CHECK(services.call<0>(Request{}).value().value == 73);
 	CHECK(ts::detail::CatalogAccess::call<0x10000>(serviceCatalog, Request{}).value().value == 73);
-	auto oldOwned = services.callAs<ts::ServiceResult<Reply>>(0, Request{3});
+	auto oldOwned = services.callRaw<ts::ServiceResult<Reply>>(0, Request{3});
 	CHECK(oldOwned.hasValue() && !oldOwned.value().hasValue());
 	CHECK(oldOwned.status() == ts::NativeCallStatus::Ok &&
 	      oldOwned.value().status() == ts::ServiceStatus::Busy);
 	auto oldBorrowed =
-	    serviceCatalog.callAs<ts::BorrowedServiceResult<Reply>>(packed(7), Request{});
+	    serviceCatalog.callRaw<ts::BorrowedServiceResult<Reply>>(packed(7), Request{});
 	CHECK(oldBorrowed.value().valueOrNull() == &backing);
-	CHECK(commands.callAs(0, Request{6}).value() == ts::CommandResult::Busy);
-	CHECK(commandCatalog.callAs(packed(0), Request{7}).value() == ts::CommandResult::Failed);
+	CHECK(commands.callRaw(0, Request{6}).value() == ts::CommandResult::Busy);
+	CHECK(commandCatalog.callRaw(packed(0), Request{7}).value() == ts::CommandResult::Failed);
 	const Request constRequest{};
-	CHECK(services.callAs<Reply>(0, constRequest).status() == ts::ServiceCallStatus::Ok);
+	CHECK(services.call<Reply>(0, constRequest).status() == ts::ServiceCallStatus::Ok);
 	CHECK(services.callBorrowed<Reply>(7, constRequest).valueOrNull() == &backing);
 	CHECK(commands.call(0, constRequest) == ts::CommandCallStatus::Executed);
 	enum class Local : std::int64_t {
@@ -911,23 +909,24 @@ void checkTypesAndCompatibility()
 		TooWide = std::uint64_t{1} << 32
 	};
 	CHECK(commands.call(Local::Own, constRequest) == ts::CommandCallStatus::Executed);
-	CHECK(services.callAs<Reply>(Local::Own, constRequest).hasValue());
+	CHECK(services.call<Reply>(Local::Own, constRequest).hasValue());
 	CHECK(services.callBorrowed<Reply>(Local::Borrow, constRequest).valueOrNull() == &backing);
 	CHECK(commands.call(Local::Negative, constRequest) == ts::CommandCallStatus::NotFound);
-	CHECK(services.callAs<Reply>(Local::Negative, constRequest).status() ==
+	CHECK(services.call<Reply>(Local::Negative, constRequest).status() ==
 	      ts::ServiceCallStatus::NotFound);
 	CHECK(services.callBorrowed<Reply>(Local::Negative, constRequest).status() ==
 	      ts::ServiceCallStatus::NotFound);
 	CHECK(commands.call(WideLocal::TooWide, constRequest) == ts::CommandCallStatus::NotFound);
-	CHECK(services.callAs<Reply>(WideLocal::TooWide, constRequest).status() ==
+	CHECK(services.call<Reply>(WideLocal::TooWide, constRequest).status() ==
 	      ts::ServiceCallStatus::NotFound);
 	CHECK(services.callBorrowed<Reply>(WideLocal::TooWide, constRequest).status() ==
 	      ts::ServiceCallStatus::NotFound);
 	for (unsigned raw : {8u, 255u}) {
 		CHECK(commands.call(0, Request{raw}) == ts::CommandCallStatus::Failed);
 		CHECK(commandCatalog.call(packed(0), Request{raw}) == ts::CommandCallStatus::Failed);
-		CHECK(static_cast<unsigned>(commands.callAs(0, Request{raw}).value()) == raw);
-		CHECK(static_cast<unsigned>(commandCatalog.callAs(packed(0), Request{raw}).value()) == raw);
+		CHECK(static_cast<unsigned>(commands.callRaw(0, Request{raw}).value()) == raw);
+		CHECK(static_cast<unsigned>(commandCatalog.callRaw(packed(0), Request{raw}).value()) ==
+		      raw);
 	}
 }
 } // namespace

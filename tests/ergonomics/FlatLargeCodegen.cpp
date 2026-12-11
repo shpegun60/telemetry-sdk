@@ -99,28 +99,27 @@ extern "C" void flat_native_large_local(void* output, std::uint32_t id,
                                         const flat_large::Request& request)
 {
 	::new (output) flat_large::NativeOwned(
-	    flat_large::ownedTable.callAs<telemetry::ServiceResult<flat_large::Big>>(id, request));
+	    flat_large::ownedTable.callRaw<telemetry::ServiceResult<flat_large::Big>>(id, request));
 }
 
 extern "C" void flat_native_large_global(void* output, std::uint32_t id,
                                          const flat_large::Request& request)
 {
 	::new (output) flat_large::NativeOwned(
-	    flat_large::ownedCatalog.callAs<telemetry::ServiceResult<flat_large::Big>>(id, request));
+	    flat_large::ownedCatalog.callRaw<telemetry::ServiceResult<flat_large::Big>>(id, request));
 }
 
 extern "C" void flat_api_large_local(void* output, std::uint32_t id,
                                      const flat_large::Request& request)
 {
-	::new (output)
-	    flat_large::FlatOwned(flat_large::ownedTable.callAs<flat_large::Big>(id, request));
+	::new (output) flat_large::FlatOwned(flat_large::ownedTable.call<flat_large::Big>(id, request));
 }
 
 extern "C" void flat_api_large_global(void* output, std::uint32_t id,
                                       const flat_large::Request& request)
 {
 	::new (output)
-	    flat_large::FlatOwned(flat_large::ownedCatalog.callAs<flat_large::Big>(id, request));
+	    flat_large::FlatOwned(flat_large::ownedCatalog.call<flat_large::Big>(id, request));
 }
 
 extern "C" const flat_large::Big* flat_manual_borrowed_local(std::uint32_t id,
@@ -143,7 +142,7 @@ extern "C" const flat_large::Big* flat_native_borrowed_local(std::uint32_t id,
                                                              const flat_large::Request& request)
 {
 	auto result =
-	    flat_large::borrowedTable.callAs<telemetry::BorrowedServiceResult<flat_large::Big>>(
+	    flat_large::borrowedTable.callRaw<telemetry::BorrowedServiceResult<flat_large::Big>>(
 	        id, request);
 	return result.hasValue() ? result.value().valueOrNull() : nullptr;
 }
@@ -152,7 +151,7 @@ extern "C" const flat_large::Big* flat_native_borrowed_global(std::uint32_t id,
                                                               const flat_large::Request& request)
 {
 	auto result =
-	    flat_large::borrowedCatalog.callAs<telemetry::BorrowedServiceResult<flat_large::Big>>(
+	    flat_large::borrowedCatalog.callRaw<telemetry::BorrowedServiceResult<flat_large::Big>>(
 	        id, request);
 	return result.hasValue() ? result.value().valueOrNull() : nullptr;
 }
@@ -260,12 +259,12 @@ int main()
 		CHECK(borrowedCalls == before + 1);
 	}
 	CHECK(borrowedCalls == 6);
-	CHECK(!ownedTable.callAs<Big>(1, Request{}));
-	CHECK(ownedCatalog.callAs<Big>(1, Request{}).status() == ts::ServiceCallStatus::NotFound);
+	CHECK(!ownedTable.call<Big>(1, Request{}));
+	CHECK(ownedCatalog.call<Big>(1, Request{}).status() == ts::ServiceCallStatus::NotFound);
 	CHECK(ownedCalls == 6);
 	CHECK(ownedTable.callBorrowed<Big>(0, Request{}).status() ==
 	      ts::ServiceCallStatus::SignatureMismatch);
-	CHECK(borrowedTable.callAs<Big>(0, Request{}).status() ==
+	CHECK(borrowedTable.call<Big>(0, Request{}).status() ==
 	      ts::ServiceCallStatus::SignatureMismatch);
 	CHECK(ownedCalls == 6);
 	CHECK(borrowedCalls == 6);

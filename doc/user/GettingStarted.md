@@ -326,7 +326,7 @@ payload і scratch до виклику callback. [Encoded access](Model.md#encod
 frames, які несуть ці операції.
 
 Runtime selection без wire encoding (`readAs`, `writeAs`, `visit`,
-`callAs` за runtime ID) іде через `model.fields()`, `model.commands()` і
+`call`/`callRaw` за runtime ID) іде через `model.fields()`, `model.commands()` і
 `model.services()`; розділ [Runtime ID і local tables](#runtime-id-і-local-tables).
 
 ## Крок 9. Рознесіть application і metadata по своїх файлах
@@ -416,7 +416,7 @@ path, якщо копія не потрібна.
 
 Коли runtime ID та exact native Request/Response відомі, Command викликайте
 через `model.commands().call(id, request)`, а Service — через
-`model.services().callAs<Reply>(id, request)`. Для операцій без Request аргумент
+`model.services().call<Reply>(id, request)`. Для операцій без Request аргумент
 `request` не потрібний. [Flat runtime API](FlatNative.md) описує статуси,
 перевірку сигнатур та borrowed result. `visit` лишається для generic обходу,
 а encoded API — для wire payload. Публічного `makeId` і compile-time доступу
