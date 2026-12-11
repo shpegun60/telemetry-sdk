@@ -1535,6 +1535,9 @@ bool ConnectionSession::watch(const QStringList& paths, const WatchOptions& opti
 	const auto storage = d->current;
 	if (!ready() || !storage)
 		return refuse(QStringLiteral("not connected to a device"));
+	if (!pushCapability())
+		return refuse(
+		    QStringLiteral("the device does not push values (it lists no subscribe.bin)"));
 	if (!callback)
 		return refuse(QStringLiteral("no callback to give the values to"));
 	if (paths.isEmpty())
