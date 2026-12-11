@@ -1,108 +1,112 @@
-# Посібник користувача
+# User guide
 
-[Репозиторій](../../README.md) · [Індекс документів](../README.md) ·
-[API шпаргалка](API-CHEATSHEET.md) · [Архітектура](../Architecture.md)
+[Repository](../../README.md) · [Document index](../README.md) ·
+[API cheat sheet](API-CHEATSHEET.md) · [Architecture](../Architecture.md)
 
-**[API Map: оберіть Native / Encoded / Codec / Resource](APIOverview.md)**
-показує потрібні objects, headers, canonical reference та повну програму.
+**[API Map: choose Native / Encoded / Codec / Resource](APIOverview.md)**
+shows the objects, headers, canonical reference and complete program each needs.
 
-Це вхідна сторінка документації **поточного C++20 API**. Для першої інтеграції
-не потрібно читати звіти агентів або весь план реалізації.
+This is the entry page of the documentation for the **current C++20 API**. A
+first integration does not need the agents' reports or the whole
+implementation plan.
 
-**Одна форма всюди — дерево груп, шляхи й handles.** `ts::group(name, items...)`
-описує гілку, `Model{branches...}` монтує гілки, а endpoint адресують шляхом
-`adc/channel1/Gain` на пристрої, у Static C++ клієнті, у TS/JS і в Dynamic
-клієнті: [одна операція в чотирьох місцях](APIOverview.md#одна-операція-в-чотирьох-місцях),
-[приклад із файлів гілок](../../examples/group_tree/README.md). Клієнт без SDK
-читає Field за [покроковим прикладом із байтами](ReadingAFieldByHand.md).
-Плоскі каталоги та публічний `makeId` [прибрано](APIOverview.md#прибрано).
+**One form everywhere - a tree of groups, paths and handles.**
+`ts::group(name, items...)` describes a branch, `Model{branches...}` mounts the
+branches, and an endpoint is addressed by its path, `adc/channel1/Gain`, on the
+device, in the Static C++ client, in TS/JS and in the Dynamic client:
+[one operation in four places](APIOverview.md#одна-операція-в-чотирьох-місцях),
+[an example from branch files](../../examples/group_tree/README.md). A client
+without the SDK reads a Field by the
+[step-by-step example with its bytes](ReadingAFieldByHand.md). Flat catalogs
+and a public `makeId` are [gone](APIOverview.md#прибрано).
 
-Якщо ви пишете клієнт, а не firmware Model, оберіть
-[типізований DeviceClient](../AsyncClient.md) або
-[DynamicClient для runtime-схеми](../DynamicClientUsage.md).
-Для готового вікна починайте з [Qt/QML Inspector](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md),
-а для вибору build-проєкту — з [індексу прикладів](../../examples/README.md).
-Маршрут нижче присвячений інтеграції Model у власний застосунок.
+If you are writing a client rather than a firmware Model, choose the
+[typed DeviceClient](../AsyncClient.md) or the
+[DynamicClient for a runtime schema](../DynamicClientUsage.md). For a ready
+window, start with the [Qt/QML Inspector](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md),
+and to choose a build project, with the [example index](../../examples/README.md).
+The route below is about integrating a Model into your own application.
 
-Потрібно швидко згадати назви викликів — відкрийте
-[односторінкову API шпаргалку](API-CHEATSHEET.md).
+To recall the names of the calls quickly, open the
+[one-page API cheat sheet](API-CHEATSHEET.md).
 
-## Навігація
+## Navigation
 
-- [Маршрут від першого запуску до своєї прошивки](#маршрут-від-першого-запуску-до-своєї-прошивки)
-- [Окремі API за сімейством](#окремі-api-за-сімейством)
-- [Довідник за завданням](#довідник-за-завданням)
-- [Три незалежні способи користування](#три-незалежні-способи-користування)
-- [Правила, які потрібно пам'ятати](#правила-які-потрібно-памятати)
+- [The route from a first run to your own firmware](#the-route-from-a-first-run-to-your-own-firmware)
+- [Each API by family](#each-api-by-family)
+- [Reference by task](#reference-by-task)
+- [Three independent ways to use it](#three-independent-ways-to-use-it)
+- [Rules to remember](#rules-to-remember)
 
-## Маршрут від першого запуску до своєї прошивки
+## The route from a first run to your own firmware
 
-| Порядок | Практичний розділ | Що буде готове після нього |
+| Order | Practical page | What is ready after it |
 | --- | --- | --- |
-| 1 | [Перша інтеграція](GettingStarted.md) | Build settings, свій клас, група Model, handles і шляхи |
-| 2 | [Application integration](ApplicationIntegration.md) | Прикладні правила, lifetime, bindings/slots, task synchronization та status handling |
-| 3 | [Transport walkthrough](TransportWalkthrough.md) | Повний receive → framing → telemetry/resource operation → reply шлях |
-| 4 | [Device integration example](../../examples/device_integration/README.md) | Готовий проєкт із кількох файлів, CMake та host перевірками |
-| 5 | [Питання та діагностика](Troubleshooting.md) | Рішення типових build, signature, ID, Workspace і transport проблем |
+| 1 | [First integration](GettingStarted.md) | Build settings, your class, a Model group, handles and paths |
+| 2 | [Application integration](ApplicationIntegration.md) | Application rules, lifetime, bindings and slots, task synchronization, status handling |
+| 3 | [Transport walkthrough](TransportWalkthrough.md) | The whole path: receive, framing, telemetry or resource operation, reply |
+| 4 | [Device integration example](../../examples/device_integration/README.md) | A ready project of a few files, with CMake and host checks |
+| 5 | [Questions and diagnostics](Troubleshooting.md) | Answers to common build, signature, ID, Workspace and transport problems |
 
-`NativeApi` нижче — reference native викликів. Для першої інтеграції
-почніть з кроку 1; повні declarations і callbacks є у runnable programs.
+`NativeApi` below is the reference of native calls. For a first integration
+start at step 1; the complete declarations and callbacks are in the runnable
+programs.
 
-## Окремі API за сімейством
+## Each API by family
 
-| Розділ | Що пояснює | Наступний крок |
+| Page | What it explains | Next step |
 | --- | --- | --- |
-| [Model: дерево груп](Model.md#group-tree-модель-із-файлів-гілок) | Групи з файлів гілок, шлях `group/.../endpoint`, named handles, імена типів | [group_tree](../../examples/group_tree/README.md) |
-| [Fields](Fields.md) | Getter/setter forms, exact/As доступ, owning/borrowed results і callbacks | [Tables and catalogs](TablesAndCatalogs.md) |
+| [Model: the group tree](Model.md#group-tree-модель-із-файлів-гілок) | Groups from branch files, the path `group/.../endpoint`, named handles, type names | [group_tree](../../examples/group_tree/README.md) |
+| [Fields](Fields.md) | Getter and setter forms, exact and As access, owning and borrowed results, callbacks | [Tables and catalogs](TablesAndCatalogs.md) |
 | [Using only what you need](UsingOnlyWhatYouNeed.md) | The codec, a Service or the dispatch alone, beside the application's own code and transport | [YourOwnParts.cpp](../../examples/user_guide/YourOwnParts.cpp) |
 | [Value limits](ValueLimits.md) | Ranges, units and defaults of values in the descriptor: for a struct's members and for a Field, read in C++, JS and Python | [tests/value_limits](../../tests/value_limits/README.md) |
 | [Serving Modbus from the Model](ModbusServer.md) | A Modbus map declared beside the Model, served to SCADA and PLC masters over Modbus TCP and published as `/telemetry/modbus.bin` | [tests/modbus_server](../../tests/modbus_server/README.md) |
-| [Fields bound to variables](FieldsBoundToVariables.md) | Field прямо на змінній: read-only за constness, check і notification, live або snapshot під guard | [tests/field_variables](../../tests/field_variables/README.md) |
-| [Runtime native API та обхід](Ergonomics.md) | callRaw, readBorrowed, readAsResult, flat traversal і caller buffer maxima | [Runnable example](../../examples/user_guide/Ergonomics.cpp) |
-| [Command/Service: один runtime result](FlatNative.md) | call, call<Reply>, callBorrowed<Reply>, один status/value і exact ownership | [Runnable example](../../examples/user_guide/FlatNative.cpp) |
-| [Commands](Commands.md) | Дії без response payload, Request, Executed/Accepted/refusal і повтори | [Tables and catalogs](TablesAndCatalogs.md) |
-| [Services](Services.md) | Request/Response, status, owning/borrowed результат і encoded reply | [Tables and catalogs](TablesAndCatalogs.md) |
-| [Tables and catalogs](TablesAndCatalogs.md) | Internal catalog engine під деревом: local Position, global PackedId, typed traversal і runtime indexes | [Model](Model.md) |
-| [Model](Model.md) | Спільний structural registry, ModelView, TypeIds і encoded access | [Codec and Workspace](CodecAndWorkspace.md) |
-| [Codec and Workspace](CodecAndWorkspace.md) | Canonical bytes, Lease lifetime, storage budget, scratch і overlap | [Descriptor and Values](DescriptorAndValues.md) |
-| [Resource files](Resources.md) | Provider signatures, FileSystem/FileView, cursor, partial transfer і capability | [Descriptor and Values](DescriptorAndValues.md) |
-| [Descriptor and Values](DescriptorAndValues.md) | Model metadata, live Fields, fingerprint, buffers і token boundaries | [Wire v3.1](../WireV3.md) |
-| [Reading a Field without the SDK](ReadingAFieldByHand.md) | Один FieldRead через TCP байт за байтом: файли, descriptor, ID `1:0`, session, request і reply | [Request and reply frames](../WireV3.md#request-and-reply-frames-teq1-v1) |
-| [Resource packet protocol](../../lib/resource/protocol/README.md) | Exact LIST/STAT/READ/WRITE/SAVE envelopes і errors | [Transport walkthrough](TransportWalkthrough.md) |
-| [COBS integration](COBSIntegration.md) | Real `cobs::Endpoint`, pending TX ownership і повний resource round trip | [COBS example](../../examples/cobs_integration/README.md) |
-| [Native reference](NativeApi.md) | Native calls, bindings, slots, conversions, traversal і lifetime | [API Map](APIOverview.md) |
+| [Fields bound to variables](FieldsBoundToVariables.md) | A Field straight on a variable: read-only by constness, a check and a notification, live or a snapshot under a guard | [tests/field_variables](../../tests/field_variables/README.md) |
+| [Runtime native API and traversal](Ergonomics.md) | callRaw, readBorrowed, readAsResult, flat traversal and caller buffer maxima | [Runnable example](../../examples/user_guide/Ergonomics.cpp) |
+| [Command/Service: one runtime result](FlatNative.md) | call, call<Reply>, callBorrowed<Reply>, one status and value, exact ownership | [Runnable example](../../examples/user_guide/FlatNative.cpp) |
+| [Commands](Commands.md) | Actions without a response payload, the Request, Executed, Accepted, refusal and repeats | [Tables and catalogs](TablesAndCatalogs.md) |
+| [Services](Services.md) | Request and Response, status, owning and borrowed results, the encoded reply | [Tables and catalogs](TablesAndCatalogs.md) |
+| [Tables and catalogs](TablesAndCatalogs.md) | The internal catalog engine under the tree: local Position, global PackedId, typed traversal, runtime indexes | [Model](Model.md) |
+| [Model](Model.md) | The shared structural registry, ModelView, TypeIds and encoded access | [Codec and Workspace](CodecAndWorkspace.md) |
+| [Codec and Workspace](CodecAndWorkspace.md) | Canonical bytes, Lease lifetime, storage budget, scratch and overlap | [Descriptor and Values](DescriptorAndValues.md) |
+| [Resource files](Resources.md) | Provider signatures, FileSystem and FileView, the cursor, partial transfer, capability | [Descriptor and Values](DescriptorAndValues.md) |
+| [Descriptor and Values](DescriptorAndValues.md) | Model metadata, live Fields, the fingerprint, buffers and token boundaries | [Wire v3.1](../WireV3.md) |
+| [Reading a Field without the SDK](ReadingAFieldByHand.md) | One FieldRead over TCP byte by byte: files, descriptor, ID `1:0`, session, request and reply | [Request and reply frames](../WireV3.md#request-and-reply-frames-teq1-v1) |
+| [Resource packet protocol](../../lib/resource/protocol/README.md) | The exact LIST, STAT, READ, WRITE and SAVE envelopes and errors | [Transport walkthrough](TransportWalkthrough.md) |
+| [COBS integration](COBSIntegration.md) | A real `cobs::Endpoint`, pending TX ownership and a whole resource round trip | [COBS example](../../examples/cobs_integration/README.md) |
+| [Native reference](NativeApi.md) | Native calls, bindings, slots, conversions, traversal and lifetime | [API Map](APIOverview.md) |
 
-Окремі сторінки мають API tables, значення результатів і lifetime.
-Зразки statements позначені як fragments; готові translation units та
-project sources наведені у [прикладах](../../examples/user_guide/README.md).
+The pages have the API tables, the meaning of each result and the lifetimes.
+Sample statements are marked as fragments; complete translation units and
+project sources are in the [examples](../../examples/user_guide/README.md).
 
-## Довідник за завданням
+## Reference by task
 
-| Завдання | Де читати | Повна програма |
+| Task | Where to read | Complete program |
 | --- | --- | --- |
-| Модель із файлів гілок, шляхи, named handles, імена типів | [Model: group tree](Model.md#group-tree-модель-із-файлів-гілок), [Fields: імена типів](Fields.md#8-імена-типів-у-descriptor) | [group_tree](../../examples/group_tree/main.cpp), [QuickStart.cpp](../../examples/user_guide/QuickStart.cpp) |
-| Ту саму операцію на пристрої, у Static C++, TS/JS і Dynamic клієнті | [API Map](APIOverview.md#одна-операція-в-чотирьох-місцях) | [client_handles](../../tests/client_handles/README.md) |
-| Прочитати Field без SDK, будь-якою мовою | [Reading a Field without the SDK](ReadingAFieldByHand.md), [WireV3](../WireV3.md) | [field_by_hand](../../tests/field_by_hand/README.md) |
-| Перші native calls без Model/Workspace | [Native API](NativeApi.md) | [NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp) |
-| Самостійно перетворити struct/array ↔ bytes | [Codec and Workspace](CodecAndWorkspace.md) | [Codec.cpp](../../examples/user_guide/Codec.cpp) |
-| Оголосити Field, Command, Service; працювати з native типами | [Fields](Fields.md), [Commands](Commands.md), [Services](Services.md) | [Native.cpp](../../examples/user_guide/Native.cpp) |
-| Локальні/глобальні ID, iteration і indexes (internal engine) | [Tables and catalogs](TablesAndCatalogs.md) | [Native.cpp](../../examples/user_guide/Native.cpp) |
-| Model, TypeRegistry, runtime view та encoded buffers | [Model](Model.md), [Codec and Workspace](CodecAndWorkspace.md) | [Encoded.cpp](../../examples/user_guide/Encoded.cpp) |
-| Оголосити масив файлів і власний provider, вибрати шляхи | [Resource files](Resources.md) | [Resources.cpp](../../examples/user_guide/Resources.cpp) |
-| LIST/STAT/READ/WRITE/SAVE, порційний transfer і cursor | [Resource files](Resources.md), [protocol](../../lib/resource/protocol/README.md) | [Resources.cpp](../../examples/user_guide/Resources.cpp) |
-| Прийняти UART/TCP frame і звернутися до Model без файлів | [Транспорт і ресурси](TransportAndResources.md) | [Encoded.cpp](../../examples/user_guide/Encoded.cpp) |
-| Descriptor/Values та browser decoding | [Descriptor and Values](DescriptorAndValues.md) | [Клієнти](https://github.com/shpegun60/telemetry-ux/blob/a336b8c2984d5adf235b0791b545a37d3da3cc8b/examples/structured_client/README.md) |
-| Узгодити descriptor один раз на з'єднання | [Bind/Exchange example](../../examples/structured_protocol/README.md) | [Транспорт і ресурси](TransportAndResources.md) |
-| Типізовано викликати віддалений endpoint | [RpcClient](../RpcClientV1.md) | [Typed client](../../examples/rpc_client/README.md) |
-| Обслуговувати кілька незалежних RPC-сеансів | [RpcSessionPool](../RpcSessionsV1.md) | [Multi-session setup](../../examples/rpc_multi_session/README.md) |
-| Передати resource packets через чинний COBS endpoint | [COBS integration](COBSIntegration.md) | [Cobs example](../../examples/cobs_integration/README.md) |
-| Зібрати й виконати приклади | [Приклади посібника](../../examples/user_guide/README.md) | [Runner](../../tests/docs/README.md) |
+| A model from branch files, paths, named handles, type names | [Model: group tree](Model.md#group-tree-модель-із-файлів-гілок), [Fields: type names](Fields.md#8-імена-типів-у-descriptor) | [group_tree](../../examples/group_tree/main.cpp), [QuickStart.cpp](../../examples/user_guide/QuickStart.cpp) |
+| The same operation on the device, in Static C++, TS/JS and the Dynamic client | [API Map](APIOverview.md#одна-операція-в-чотирьох-місцях) | [client_handles](../../tests/client_handles/README.md) |
+| Read a Field without the SDK, in any language | [Reading a Field without the SDK](ReadingAFieldByHand.md), [WireV3](../WireV3.md) | [field_by_hand](../../tests/field_by_hand/README.md) |
+| First native calls without a Model or Workspace | [Native API](NativeApi.md) | [NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp) |
+| Convert a struct or array to bytes and back yourself | [Codec and Workspace](CodecAndWorkspace.md) | [Codec.cpp](../../examples/user_guide/Codec.cpp) |
+| Declare a Field, Command or Service; work with native types | [Fields](Fields.md), [Commands](Commands.md), [Services](Services.md) | [Native.cpp](../../examples/user_guide/Native.cpp) |
+| Local and global IDs, iteration and indexes (the internal engine) | [Tables and catalogs](TablesAndCatalogs.md) | [Native.cpp](../../examples/user_guide/Native.cpp) |
+| Model, TypeRegistry, runtime view and encoded buffers | [Model](Model.md), [Codec and Workspace](CodecAndWorkspace.md) | [Encoded.cpp](../../examples/user_guide/Encoded.cpp) |
+| Declare an array of files and your own provider, choose paths | [Resource files](Resources.md) | [Resources.cpp](../../examples/user_guide/Resources.cpp) |
+| LIST, STAT, READ, WRITE, SAVE, partial transfer and the cursor | [Resource files](Resources.md), [protocol](../../lib/resource/protocol/README.md) | [Resources.cpp](../../examples/user_guide/Resources.cpp) |
+| Take a UART or TCP frame and reach the Model without files | [Transport and resources](TransportAndResources.md) | [Encoded.cpp](../../examples/user_guide/Encoded.cpp) |
+| Descriptor and Values, decoding in a browser | [Descriptor and Values](DescriptorAndValues.md) | [Clients](https://github.com/shpegun60/telemetry-ux/blob/a336b8c2984d5adf235b0791b545a37d3da3cc8b/examples/structured_client/README.md) |
+| Agree on the descriptor once per connection | [Bind/Exchange example](../../examples/structured_protocol/README.md) | [Transport and resources](TransportAndResources.md) |
+| Call a remote endpoint with types | [RpcClient](../RpcClientV1.md) | [Typed client](../../examples/rpc_client/README.md) |
+| Serve several independent RPC sessions | [RpcSessionPool](../RpcSessionsV1.md) | [Multi-session setup](../../examples/rpc_multi_session/README.md) |
+| Carry resource packets through an existing COBS endpoint | [COBS integration](COBSIntegration.md) | [COBS example](../../examples/cobs_integration/README.md) |
+| Build and run the examples | [Guide examples](../../examples/user_guide/README.md) | [Runner](../../tests/docs/README.md) |
 
-## Три незалежні способи користування
+## Three independent ways to use it
 
-До Native, Encoded і Resource додається **самостійний Codec**. Він працює
-без endpoints. Старий заголовок залишено для сумісності посилань; усі чотири
-маршрути тепер зведено в [API Map](APIOverview.md).
+Beside Native, Encoded and Resource there is the **standalone Codec**. It works
+without endpoints. The old heading is kept so links to it keep working; all
+four routes are now summarized in the [API Map](APIOverview.md).
 
 ```mermaid
 flowchart TD
@@ -121,43 +125,47 @@ flowchart TD
     Y --> Z[Canonical bytes]
 ```
 
-**Локальна бізнес-логіка:** викликайте handles і функції шляху
-(`config.read()`, `ts::read<model, "device/Config">()`). Файли, протокол і
-Workspace для звичайних typed викликів не потрібні.
+**Local business logic:** call handles and path functions
+(`config.read()`, `ts::read<model, "device/Config">()`). Ordinary typed calls
+need no files, protocol or Workspace.
 
-**Власний транспорт без файлів:** після складання повного frame розберіть
-операцію/ID та передайте payload у ModelView adapter. Endpoint виконує callback;
-ваш transport відповідає за framing, connection state і delivery.
+**Your own transport without files:** once a whole frame is assembled, parse the
+operation and ID and pass the payload to the ModelView adapter. The endpoint runs
+its callback; your transport owns framing, connection state and delivery.
 
-**Самостійний Codec:** передайте object і byte span у `encode`/`decode`.
-Workspace потрібний лише для форми decode, яка створює object у caller scratch.
-Реальні сигнатури й lifetime є у [Codec довіднику](CodecAndWorkspace.md).
+**The standalone Codec:** pass an object and a byte span to `encode`/`decode`.
+A Workspace is needed only for the decode form that constructs an object in the
+caller's scratch. The real signatures and lifetimes are in the
+[Codec reference](CodecAndWorkspace.md).
 
-**Файловий інтерфейс:** додайте providers до `resource::filesystem(...)` і
-передайте повний packet у `resource::protocol::process(...)`. Provider може
-віддавати bytes з Flash/RAM, генерувати їх або звертатися до storage.
+**The file interface:** add providers to `resource::filesystem(...)` and pass a
+whole packet to `resource::protocol::process(...)`. A provider may serve bytes
+from Flash or RAM, generate them or reach storage.
 
-## Правила, які потрібно пам'ятати
+## Rules to remember
 
-- Назви й borrowed objects живуть довше за Model. Slots дозволяють
-  перев'язати target, але не керують зовнішньою синхронізацією.
-- Endpoint адресують шляхом `group/.../endpoint`. Його ID на wire — packed
-  u32 із позицій групи та entry; це позиція в одному descriptor, тож клієнт
-  зберігає ID разом із fingerprint. Runtime lookup індексує масиви.
-- Field повертає `T` або `const T&`. Setter повертає `WriteResult`; Command —
-  `CommandResult`. Callback має бути `noexcept`.
-- Діапазон, unit і default Field чи члена структури описують опції
-  `.range()`, `.unit()`, `.defaultValue()` і `TypeReflection<T>::limits`
-  ([Value limits](ValueLimits.md)). У descriptor вони лише підказка клієнту:
-  nothing on the device checks a value against them. A setter, or `.check()`
-  on a Field bound to a variable, refuses a value; a variable Field with no
-  check stores a value outside its range. Persistence реалізує застосунок.
-- Local storage budget 32 B задається при компіляції; більші encoded об'єкти
-  використовують caller-owned Workspace. Budget не змінює wire semantics.
-- UART/TCP callback може отримати лише частину packet або кілька packets
-  одразу. Збирайте frame до виклику library processor.
+- Names and borrowed objects outlive the Model. Slots let you rebind a target
+  but do not manage outside synchronization.
+- An endpoint is addressed by its path `group/.../endpoint`. Its ID on the wire
+  is a packed u32 of the group's and the entry's positions: a position in one
+  descriptor, so a client keeps the ID with the fingerprint. Runtime lookup
+  indexes arrays.
+- A Field returns `T` or `const T&`. A setter returns `WriteResult`, a Command
+  `CommandResult`. Callbacks must be `noexcept`.
+- The range, unit and default of a Field or a struct's member are described by
+  the options `.range()`, `.unit()`, `.defaultValue()` and
+  `TypeReflection<T>::limits` ([Value limits](ValueLimits.md)). In the
+  descriptor they are only a hint to the client: nothing on the device checks
+  a value against them. A setter, or `.check()` on a Field bound to a variable,
+  refuses a value; a variable Field with no check stores a value outside its
+  range. Persistence is the application's.
+- The local storage budget of 32 B is set at compile time; larger encoded
+  objects use a caller-owned Workspace. The budget does not change wire
+  semantics.
+- A UART or TCP callback may receive only part of a packet, or several packets
+  at once. Assemble the frame before calling the library's processor.
 
-API reference доступний у [telemetry](../../lib/telemetry/README.md),
-[resource](../../lib/resource/README.md) і [slot](../../lib/telemetry/slot/README.md).
-Інженерні рішення та історичні вимірювання мають окремий
-[індекс документів](../README.md).
+The API reference is in [telemetry](../../lib/telemetry/README.md),
+[resource](../../lib/resource/README.md) and [slot](../../lib/telemetry/slot/README.md).
+Engineering decisions and historical measurements have their own
+[document index](../README.md).
