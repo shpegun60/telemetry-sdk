@@ -17,7 +17,7 @@ and address endpoints by path, with owning `noexcept` callbacks:
 
 ```cpp
 device_api::client::DeviceClient<8, 4096> client{backend, clock};
-device_api::client::Device<decltype(client)> device{client};
+device_api::client::Device device{client}; // the client's type is deduced
 auto submitted = device.read<"device/Config">(
     [](const auto& result) noexcept {
         if (result.hasValue()) consume(result.value());

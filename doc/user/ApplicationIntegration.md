@@ -318,6 +318,29 @@ Callback із `const Request&` не повинен зберігати його �
 Response посилається на Request, сам Request має жити до кінця використання
 Response. Тимчасовий аргумент у `call(Query{0})` такого часу життя не надає.
 
+### Що можна викликати з переривання
+
+Нічого з того, що виконує getters, setters чи кодує відповідь. Переривання
+лише збирає bytes чи frame і кладе їх у чергу; owner loop (задача або головний
+цикл) викликає решту.
+
+| Виклик | З переривання | Чому |
+| --- | --- | --- |
+| `Server::receive()`, `receiveFrame()`, `DeviceServer::receive()`, `receiveFrame()` | ні | виконують getters, setters, Commands і кодують відповідь |
+| `SubscriptionEndpoint::pump()` | ні | читає Fields, які пушить |
+| handles, `ts::read/write/call`, `read/write/call` таблиць | ні | виконують callbacks застосунку; guard із mutex заблокує |
+| копіювання прийнятих bytes у власний ring buffer | так | лише пам'ять застосунку |
+| `outgoing()` / `sent()` після завершення DMA | ні, у owner loop | змінюють стан того самого server |
+
+`TELEMETRY_ASSERT_OWNER()` ([Config.hpp](../../lib/telemetry/Config.hpp))
+викликається на початку `receive()`, `receiveFrame()` і `pump()`. За
+замовчуванням він порожній і не дає жодного байта. Проєкт може визначити його в
+`telemetry_config.hpp`, щоб перевіряти, де ці виклики виконуються:
+
+```cpp
+#define TELEMETRY_ASSERT_OWNER() configASSERT(xPortIsInsideInterrupt() == pdFALSE)
+```
+
 ## 8. Обробіть результат перед використанням даних
 
 ```cpp

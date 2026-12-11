@@ -130,6 +130,16 @@ and stages transactional edits of those values.
 It has no dependency on reflection, Model, Codec, Resource, Client or Integration.
 Its public types share only the fixed wire kinds and limits used by native types.
 See [Runtime schema](RuntimeSchema.md) for workspace and borrowed-buffer lifetimes.
+Two components are sets rather than parts, for the two programs a newcomer
+writes. `device` brings `device_server` and its dependencies and installs
+`<telemetry/Device.hpp>`: the Model, its descriptor, `tcp::DeviceServer` and
+device-pushed values. `host` brings `encoded_backend`, `read_many_client`,
+`batch_client` and `files_client` and installs `<telemetry/Host.hpp>`: the async
+`DeviceClient`, the `DynamicClient` with ReadMany and Mixed Batch, the device's
+files, the `Subscriber` and a watch by paths, without Qt. A project without
+CMake compiles a device from one source, `lib/telemetry/DeviceSources.cpp`
+([tests/component_sets](../tests/component_sets/README.md)).
+
 The optional `dynamic_client` component binds `runtime` to `client`, privately
 using the existing FIFO. It includes no Model, wire parser, Resource or Qt;
 choose a transport backend separately. See [Using DynamicClient](DynamicClientUsage.md).

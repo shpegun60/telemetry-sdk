@@ -8,7 +8,7 @@ runner does this from the actual native model).
 The example addresses the device's Field by path, as every client does:
 
 ```cpp
-static api::client::Device<api::client::DeviceClient<4, 256>> device{client};
+static api::client::Device device{client}; // the client's type is deduced
 auto one = device.read<"device/Config">(callback, requestTimeoutMs);
 const auto deviceConfig = api::client::endpoint<"device/Config">(device); // a handle
 auto two = deviceConfig.write(config, callback, requestTimeoutMs);

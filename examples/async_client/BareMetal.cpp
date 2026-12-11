@@ -36,7 +36,7 @@ static ::telemetry::integration::encoded::EncodedBackend backend{tx, response, c
 #endif
 static api::client::DeviceClient<4, 256> client{backend, clientClock};
 // The device's endpoints by path: device.read<"device/Config">(...), or a handle.
-static api::client::Device<api::client::DeviceClient<4, 256>> device{client};
+static api::client::Device device{client}; // the client's type is deduced
 // Explicit cross-platform example profile; includes FIFO wait and every attempt.
 static constexpr std::uint32_t requestTimeoutMs = 30000;
 static unsigned completed = 0, failed = 0;

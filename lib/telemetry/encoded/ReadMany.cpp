@@ -11,7 +11,7 @@
 namespace telemetry {
 namespace {
 template<class T>
-void store(std::span<std::byte> output, std::size_t offset, T value) noexcept
+void storeLittle(std::span<std::byte> output, std::size_t offset, T value) noexcept
 {
 	for (std::size_t i = 0; i < sizeof(T); ++i)
 		output[offset + i] = std::byte((value >> (8 * i)) & 0xffu);
@@ -80,7 +80,7 @@ ReadManyEncodedResult readManyEncoded(ModelView model, std::span<const PackedId>
 	    scratch > workspace.storage().size() - workspace.used())
 		return {DispatchStatus::WorkspaceTooSmall};
 
-	store(output, 0, static_cast<std::uint16_t>(ids.size()));
+	storeLittle(output, 0, static_cast<std::uint16_t>(ids.size()));
 	std::size_t offset = 2;
 	for (std::size_t i = 0; i < ids.size(); ++i) {
 		std::array<std::byte, readManyMaxValueBytes> value{};
@@ -95,10 +95,10 @@ ReadManyEncodedResult readManyEncoded(ModelView model, std::span<const PackedId>
 				lengths[i] = 0;
 			}
 		}
-		store(output, offset, ids[i]);
+		storeLittle(output, offset, ids[i]);
 		output[offset + 4] = std::byte(static_cast<std::uint8_t>(statuses[i]));
 		output[offset + 5] = std::byte{0};
-		store(output, offset + 6, static_cast<std::uint16_t>(lengths[i]));
+		storeLittle(output, offset + 6, static_cast<std::uint16_t>(lengths[i]));
 		offset += 8;
 		if (lengths[i] != 0)
 			std::memcpy(output.data() + offset, value.data(), lengths[i]);

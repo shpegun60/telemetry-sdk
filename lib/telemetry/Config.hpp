@@ -43,6 +43,19 @@
 #define TELEMETRY_VALUE_LIMITS 1
 #endif
 
+// Run at the start of each call that belongs to the one owner loop and never
+// to an interrupt: a Server's receive() and receiveFrame() (and so a
+// DeviceServer's) and a SubscriptionEndpoint's pump(). They run getters and
+// encode replies - unbounded work, and a deadlock with a guard's mutex, in an
+// interrupt. Empty by default: no code and no bytes. A project may check
+// where it runs, for example with FreeRTOS:
+//   #define TELEMETRY_ASSERT_OWNER() configASSERT(xPortIsInsideInterrupt() == pdFALSE)
+// Define it in telemetry_config.hpp, so every translation unit sees the same
+// one. It is code at the call, not a setting of compiled data: no ABI tag.
+#ifndef TELEMETRY_ASSERT_OWNER
+#define TELEMETRY_ASSERT_OWNER() ((void)0)
+#endif
+
 #if TELEMETRY_TYPE_NAMES != 0 && TELEMETRY_TYPE_NAMES != 1
 #error "TELEMETRY_TYPE_NAMES must be 0 or 1"
 #endif
