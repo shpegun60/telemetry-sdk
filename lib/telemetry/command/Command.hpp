@@ -127,7 +127,8 @@ constexpr void command(const char*, First&&, Second&&, Rest&&...) noexcept
 {
 	static_assert(
 	    !std::is_same_v<First, First>,
-	    "Structured command accepts name and one binding only; semantic metadata is not supported");
+	    "Structured command accepts name and one binding only; a request takes its range, unit "
+	    "and default from TypeReflection<Request>::limits");
 }
 
 } // namespace telemetry

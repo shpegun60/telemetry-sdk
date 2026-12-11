@@ -73,7 +73,7 @@ inline constexpr auto gain1 = ts::endpoint<model, "adc/channel1/Gain">;
 
 | У вас є / потрібно | API | Необхідні об'єкти | Канонічний довідник | Повна програма |
 | --- | --- | --- | --- | --- |
-| C++ значення; читати Field, виконати Command або викликати Service | **Native** | Owner/binding + definitions; local tables за потреби, catalogs для global IDs | [Native API](NativeApi.md) | [NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp) |
+| C++ значення; читати Field, виконати Command або викликати Service | **Native** | Model із `ts::group` і шлях: `ts::read<model, "adc/Config">()`, `ts::call<model, "adc/Reset">()`. Local tables і позиції — нижчий рівень | [Model](Model.md#group-tree-модель-із-файлів-гілок), [Native API](NativeApi.md) | [QuickStart.cpp](../../examples/user_guide/QuickStart.cpp), [NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp) |
 | Runtime ID + canonical payload bytes | **Encoded** | Catalog index **або** ModelView; input/output buffers і Workspace | [Encoded access](Model.md#encoded-api-catalog-index-або-modelview) | [Encoded.cpp](../../examples/user_guide/Encoded.cpp) |
 | Самостійно перетворити DTO ↔ bytes, без endpoints | **Codec** | C++ object і byte span; Workspace лише для construction у scratch | [Codec and Workspace](CodecAndWorkspace.md) | [Codec.cpp](../../examples/user_guide/Codec.cpp) |
 | Названі файли, порційний READ/WRITE або LIST/STAT | **Resource** | Stable providers/paths + FileSystem; protocol за потреби | [Resource files](Resources.md) | [Resources.cpp](../../examples/user_guide/Resources.cpp) |
@@ -133,6 +133,11 @@ Local `FieldTable`, `CommandTable` і `ServiceTable` не мають `index()`;
 розділі. Повні declarations і `main()` є у linked runnable programs.
 
 ## Native: C++ значення без byte buffers
+
+Звичайна форма — шлях у Model: `ts::read<model, "adc/Config">()`,
+`ts::write<model, "adc/Config">(config)`, `ts::call<model, "adc/Reset">()`
+([одна операція в чотирьох місцях](#одна-операція-в-чотирьох-місцях)). Local
+tables і позиції нижче — нижчий рівень для коду без Model:
 
 ```cpp
 const auto value = fields.read<0>();             // Compile-time local position.
@@ -335,6 +340,9 @@ telemetry C++20 API. Generic Resource потребує лише `lib`.
 | Generic files/providers | `<resource/Resource.hpp>` | Header-only |
 | Resource packets | `<resource/protocol/Protocol.hpp>`; client `<resource/protocol/Packets.hpp>` | `lib/resource/protocol/Protocol.cpp` для `process()`; client helpers header-only |
 | Telemetry files | `<integration/telemetry/v3/DescriptorFile.hpp>`, `<integration/telemetry/v3/ValuesFile.hpp>` | `lib/integration/telemetry/v3/detail/Values.cpp` для Values; Descriptor header-only |
+| Device server на TCP stream або COBS frames (`tcp::DeviceServer`, component `device_server`) | `<integration/tcp/DeviceServer.hpp>` | `lib/integration/encoded/Dispatcher.cpp`, `lib/integration/encoded/ReadManyDispatcher.cpp`, `lib/telemetry/encoded/Batch.cpp`, `lib/integration/encoded/BatchDispatcher.cpp`, `lib/resource/protocol/Protocol.cpp`, `lib/integration/telemetry/v3/detail/Values.cpp` і core (`StructuredAbi.cpp`, `Adapter.cpp`, `ReadMany.cpp`) |
+| Device-pushed values на пристрої (`SubscriptionEndpoint`) | `<integration/encoded/Subscription.hpp>` | Header-only поверх server |
+| Device-pushed values на host (`Subscriber`, watch за шляхами `read_many::WatchPaths`) | `<integration/encoded/Subscriber.hpp>`, `<integration/read_many/Watch.hpp>` | Header-only |
 
 Header-only тут описує compiled-source requirement. Native headers можуть
 транзитивно включати codec/type/reflection headers; це не обіцянка автоматичного

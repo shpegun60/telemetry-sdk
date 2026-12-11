@@ -209,10 +209,14 @@ bytes. Повний список обмежень є у [Native API](NativeApi.m
 
 ## field() має unit/default/limits аргументи?
 
-Ні. Поточна declaration містить name + binding. Прикладну межу перевіряє
-setter/Command/Service, display unit та UI defaults зберігає application/UI,
-persistence реалізує application storage. Технічні `telemetry::Limits`
-обмежують складність/розмір type model, а не допустиму напругу чи струм.
+Не аргументи, а опції після binding:
+`ts::field("Rate", rate).range(100, 10000).unit("Hz").defaultValue(1000)`. Для
+членів структури й аргументів Command/Service їх задає
+`TypeReflection<T>::limits` ([Value limits](ValueLimits.md)). У descriptor вони
+лише підказка клієнту: прикладну межу однаково перевіряє
+setter/Command/Service. Persistence реалізує application storage. Технічні
+`telemetry::Limits` обмежують складність і розмір type model, а не допустиму
+напругу чи струм.
 
 ## Callback повернув Busy / InvalidValue, а dispatch — Ok
 

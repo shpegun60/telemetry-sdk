@@ -565,8 +565,10 @@ static_assert(descriptor.wireBytes == ts::wireSize<Config>);
 
 `EnumEntryDescriptor::codeBits` зберігає unsigned bit pattern underlying value
 у молодших `wireBytes` bytes, включно з negative signed codes.
-Descriptors не містять native field offsets, owner addresses, units, defaults
-чи допустимі application ranges. Їхня задача — structural interpretation bytes.
+Descriptors не містять native field offsets чи owner addresses. Їхня задача —
+structural interpretation bytes. Діапазон, unit і default з'являються лише там,
+де їх записано, як advisory атрибути descriptor v3.1
+([Value limits](ValueLimits.md)).
 
 ## Reflection та форма payload
 

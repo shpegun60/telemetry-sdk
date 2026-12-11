@@ -205,7 +205,8 @@ Name storage borrowed і immutable. Non-null, nonempty valid UTF-8 name має
 fit string ceiling. Invalid factory name — constexpr construction diagnostic
 або runtime `abort`, а не ServiceStatus. Descriptor перевіряє duplicate names
 у відповідних scopes; native/encoded endpoint lookup використовує positions.
-Units, limits, defaults та application metadata factory не додає.
+Factory не додає units, limits чи defaults: діапазон, unit і default request
+беруться з `TypeReflection<Request>::limits` ([Value limits](ValueLimits.md)).
 
 ### Slot форми для різних response contracts
 

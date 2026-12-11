@@ -196,8 +196,9 @@ aggregate struct або void. Field допускає bool, числа, enum, `st
 підтримуваний aggregate. Якщо потрібно передати кілька аргументів команді,
 складіть їх у `Request`, а не створюйте variadic callback.
 
-Типи задає сигнатура функції. Назви додає declaration. Unit, limits, defaults,
-step, persistence і member metadata не є параметрами цього API.
+Типи задає сигнатура функції. Назви додає declaration. Діапазон, unit і default
+додаються опціями після binding, `ts::field("Gain", gain).range(0, 10).unit("V/V")`
+([Value limits](ValueLimits.md)). Step і persistence не є параметрами цього API.
 Докладні [типи й форми binding](NativeApi.md) можна прочитати після першого
 працюючого прикладу.
 

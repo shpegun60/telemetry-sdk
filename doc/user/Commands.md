@@ -185,8 +185,9 @@ Overloaded method оберіть explicit member-pointer cast; generic/overloade
 functor обгорніть typed lambda або передайте через exact callable slot.
 Callback та pointer conversion повинні бути nothrow.
 
-Factory не приймає units, limits, default arguments або окрему request
-metadata list. Name — non-null, nonempty valid UTF-8 C-string із bounded
+Factory не приймає units, limits чи default arguments: діапазон, unit і
+default аргументів беруться з `TypeReflection<Request>::limits` request struct
+([Value limits](ValueLimits.md)). Name — non-null, nonempty valid UTF-8 C-string із bounded
 length. Name memory borrowed та immutable. Invalid factory name є
 definition contract violation: constexpr diagnostic або runtime `abort`.
 Duplicate names перевіряє descriptor у межах відповідного catalog, а

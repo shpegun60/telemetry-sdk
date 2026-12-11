@@ -145,8 +145,10 @@ Workspace потрібний лише для форми decode, яка ство�
   зберігає ID разом із fingerprint. Runtime lookup індексує масиви.
 - Field повертає `T` або `const T&`. Setter повертає `WriteResult`; Command —
   `CommandResult`. Callback має бути `noexcept`.
-- Межі прикладних значень, units, defaults і persistence не додаються до
-  descriptor: їх реалізує застосунок.
+- Діапазон, unit і default Field чи члена структури описують опції
+  `.range()`, `.unit()`, `.defaultValue()` і `TypeReflection<T>::limits`
+  ([Value limits](ValueLimits.md)). У descriptor вони лише підказка клієнту:
+  setter однаково перевіряє значення. Persistence реалізує застосунок.
 - Local storage budget 32 B задається при компіляції; більші encoded об'єкти
   використовують caller-owned Workspace. Budget не змінює wire semantics.
 - UART/TCP callback може отримати лише частину packet або кілька packets

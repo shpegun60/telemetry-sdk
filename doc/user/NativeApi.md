@@ -1124,14 +1124,16 @@ flowchart TD
     M --> P[Optional descriptor / values providers]
 ```
 
-Declaration не приймає units, min/max, scale, visibility, access rights,
-формулу перерахунку чи «тип приладу» як semantic metadata. Structural schema
-описує форму T, names, categories, IDs і declared write capability.
+Declaration не приймає scale, visibility, access rights, формулу перерахунку чи
+«тип приладу» як semantic metadata. Діапазон, unit і default описують опції
+Field і `TypeReflection<T>::limits` ([Value limits](ValueLimits.md)): advisory
+атрибути descriptor для клієнта. Structural schema описує форму T, names,
+categories, IDs і declared write capability.
 
 Library перевіряє wire форму, C++ type agreement, bounds storage/IDs та explicit
 numeric conversions. Setter вирішує, що voltage має бути finite й у діапазоні
 0..300 V, enum дозволений саме зараз, зміна вимагає Apply чи прилад Busy.
-Command/Service вирішують, що було виконано/прийнято/відхилено. Units, labels,
+Command/Service вирішують, що було виконано/прийнято/відхилено. Labels,
 permissions, persistence, queues і transaction lifecycle розміщуються у тому
 шарі застосунку, який володіє цими правилами.
 
