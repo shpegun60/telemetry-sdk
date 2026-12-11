@@ -78,11 +78,24 @@ SDK's files first. Other hosts have their own limits: the code generator's
 
 ### Over a serial link: `qt::SerialTransport`
 
-A serial link reads the descriptor and, with ReadMany discovery on
-(`SerialTransport::setReadManyDiscovery(true)`), requires `read-many.bin`. It
-never looks for `session.bin`, `batch.bin` or `identity.bin`. It has no files-only
-mode: a descriptor that is missing, unreadable or rejected, or a required
-`read-many.bin` that is missing or does not match, fails the connection.
+`SerialTransport::connectToWithEncoded(port, baud, session)` opens whatever
+profile the device lists:
+
+- `session.bin` listed: the profile TCP serves (a `DeviceServer` fed with
+  `receiveFrame()`). The session is written to `session.bin`, then
+  `read-many.bin` and `batch.bin` are read and must name it.
+- `read-many.bin` listed without `session.bin`: the older epoch profile. The
+  session is the one `read-many.bin` names, which the device chose;
+  `epochSession()` says so. A `batch.bin` without `session.bin` is a broken
+  profile.
+- Neither: the descriptor alone.
+
+`connectTo(port, baud)` keeps the epoch rules only. With ReadMany discovery on
+(`SerialTransport::setReadManyDiscovery(true)`) either entry requires
+`read-many.bin`. A serial link never looks for `identity.bin`. It has no
+files-only mode: a descriptor that is missing, unreadable or rejected, or a
+required capability file that is missing or does not match, fails the
+connection.
 
 ## Order
 

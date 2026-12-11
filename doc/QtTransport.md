@@ -39,7 +39,14 @@ target_link_libraries(application PRIVATE Telemetry::qt_serial_transport)
 
 telemetry::integration::qt::SerialTransport transport;
 transport.connectTo(portName, 115200);
+// Or admit the device's Encoded profile under a session of the host's:
+// session.bin when the device lists it, else the epoch profile's own session.
+transport.connectToWithEncoded(portName, 115200, nextSession);
 ```
+
+After `descriptorReceived()`, the session to send under is the one
+`readManyCapability()` names; `epochSession()` says whether the device chose it.
+See [DeviceFileConventions.md](DeviceFileConventions.md#over-a-serial-link-qtserialtransport).
 
 Use explicit `COMPONENTS` selection so the package can discover only the Qt
 modules the consumer needs. A client-only consumer of the same installed prefix

@@ -18,9 +18,14 @@ cmake --build /tmp/read-many-uart
 ```
 
 Resource LIST/STAT/READ first retrieves the Descriptor and the exact 24-byte
-`/telemetry/read-many.bin` TRM1 capability. Only after the full transcript and
-fingerprint validation does the client admit that schema/session. Ordinary
-Inspector discovery keeps its existing Descriptor-only behavior.
+`/telemetry/read-many.bin` TRM1 capability, through
+`SerialTransport::connectToWithEncoded()`: a board that lists
+`/telemetry/session.bin` (a `DeviceServer` fed with `receiveFrame()`) has the
+checker's next session written there first; a board of the older epoch profile
+names its own session in `read-many.bin`. Either way the session is newer than
+the last one admitted. Only after the full transcript and fingerprint
+validation does the client admit that schema/session. Ordinary Inspector
+discovery keeps its existing Descriptor-only behavior.
 
 The checker compares 8/12/16/32-field batches with 32 individual FieldReads,
 retains canonical reply bytes and hashes, and verifies per-item `Unavailable`.

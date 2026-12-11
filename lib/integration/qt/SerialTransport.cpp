@@ -180,7 +180,8 @@ struct SerialTransport::Impl {
 			fail(QStringLiteral("Unsolicited serial Resource reply"));
 			return;
 		}
-		std::array<std::byte, 16> bytes{};
+		// A WRITE of session.bin is the largest discovery request: 20 bytes.
+		std::array<std::byte, 32> bytes{};
 		const auto built = discovery.request(bytes);
 		if (built.status != resource::protocol::client::BuildStatus::Ok) {
 			fail(QStringLiteral("Cannot build serial Resource request"));
@@ -303,9 +304,32 @@ std::uint32_t SerialTransport::exchangeTimeoutMs(std::size_t requestBody, std::s
 
 void SerialTransport::connectTo(const QString& name, qint32 baud)
 {
+	connectPort(name, baud, 0);
+}
+
+void SerialTransport::connectToWithEncoded(const QString& name, qint32 baud,
+                                           quint32 requestedSession)
+{
+	if (!requestedSession) {
+		impl_->close();
+		auto* target = this;
+		impl_->later(0, [target] {
+			Q_EMIT target->transportError(
+			    QStringLiteral("Encoded serial discovery requires a nonzero session"));
+		});
+		return;
+	}
+	connectPort(name, baud, requestedSession);
+}
+
+void SerialTransport::connectPort(const QString& name, qint32 baud, quint32 requestedSession)
+{
 	impl_->close();
 	impl_->identity.clear();
-	impl_->discovery.reset(impl_->discoverReadMany);
+	if (requestedSession)
+		impl_->discovery.resetSerial(requestedSession, impl_->discoverReadMany);
+	else
+		impl_->discovery.reset(impl_->discoverReadMany);
 	impl_->port.setPortName(name);
 	if (name.trimmed().isEmpty() || baud < qint32(telemetry::integration::serial::minBaudRate) ||
 	    baud > qint32(telemetry::integration::serial::maxBaudRate) ||
@@ -370,6 +394,16 @@ void SerialTransport::setReadManyDiscovery(bool enabled) noexcept
 QByteArray SerialTransport::readManyCapability() const
 {
 	return ready() ? impl_->discovery.capability() : QByteArray{};
+}
+
+QByteArray SerialTransport::batchCapability() const
+{
+	return ready() ? impl_->discovery.batchCapability() : QByteArray{};
+}
+
+bool SerialTransport::epochSession() const noexcept
+{
+	return ready() && impl_->discovery.epochSession();
 }
 
 void SerialTransport::close()

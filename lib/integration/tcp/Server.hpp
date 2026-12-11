@@ -4,6 +4,8 @@
  * @author Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
  *
  * One application owner serializes ingress, model/workspace access and closure.
+ * A byte stream (TCP) feeds receive(); a link that delimits its own frames
+ * (COBS over a UART) feeds receiveFrame(), one request per frame.
  * The adapter creates no socket, task, heap allocation or execution queue.
  * Borrowed storage remains alive through all actual transport TX/RX completion.
  */
@@ -37,6 +39,7 @@ enum class ServerFault : std::uint8_t {
 // Public methods:
 // - Server(): Borrow one stable Model, Workspace, file table and disjoint RX/TX buffers.
 // - receive(): Assemble one request and dispatch only when a complete reply fits.
+// - receiveFrame(): Dispatch one request a frame link delivered whole; a refusal keeps it open.
 // - reply()/releaseReply(): Borrow and retire the single pending reply after transport handoff.
 // - close()/closed(): Revoke ingress without claiming physical buffer release.
 // - reset(): Serve a new connection on the same objects.
@@ -116,54 +119,38 @@ public:
 				close();
 			return result;
 		}
-		handling_ = true;
-		const auto request = reader_.frame();
-		std::size_t written = 0;
-		if (request[0] == std::byte{0x54}) {
-			const auto parsed = protocol::encoded::parse(request);
-			if (!parsed || parsed.header.reply ||
-			    (profile_ && (!profileOps_->bound(profile_) ||
-			                  parsed.header.session != profileOps_->session(profile_))) ||
-			    (session_ != 0 && parsed.header.session != session_) ||
-			    parsed.header.requestId <= lastRequestId_) {
-				result.status = Status::Invalid;
-			} else {
-				if (profile_)
-					profileOps_->freeze(profile_);
-				if (session_ == 0)
-					session_ = parsed.header.session;
-				lastRequestId_ = parsed.header.requestId;
-				const auto dispatched =
-				    profile_ ? profileOps_->dispatch(model_, workspace_, session_, request, tx_,
-				                                     profile_)
-				             : encoded::dispatchEncoded(model_, workspace_, session_, request, tx_);
-				if (dispatched)
-					written = dispatched.written;
-				else
-					result.status =
-					    dispatched.status == encoded::EncodedDispatchStatus::BufferTooSmall
-					        ? Status::TooLarge
-					        : Status::Invalid;
-			}
-		} else {
-			const auto dispatched = resource::protocol::process(files_, request, tx_);
-			written = dispatched.written;
-			// A short malformed-request reply has no unambiguous stream boundary.
-			if (written <= 1) {
-				written = 0;
-				result.status = Status::Invalid;
-			}
-		}
-		handling_ = false;
-		if (closed_)
-			return {Status::Closed, result.consumed};
-		if (written == 0) {
+		result.status = dispatch();
+		if (result.status != Status::Ready)
 			close();
-			return result;
-		}
-		txBytes_ = written;
-		reader_.release();
-		return {Status::Ready, result.consumed};
+		return result;
+	}
+
+	// One whole request in one frame, as a link that delimits its own frames
+	// (COBS over a UART) delivers it. A frame that is not exactly one
+	// well-formed request, or a request the dispatchers refuse, gets no reply
+	// and the Server stays open: there is no stream to lose its place in, so
+	// the next frame starts clean. consumed is the whole frame, or 0 when
+	// Closed, Reentrant or Blocked (a reply still waits: offer it again later).
+	[[nodiscard]] FeedResult receiveFrame(Input frame) noexcept
+	{
+		if (closed_)
+			return {Status::Closed, 0};
+		if (handling_)
+			return {Status::Reentrant, 0};
+		if (txBytes_ != 0)
+			return {Status::Blocked, 0};
+		reader_.reset();
+		const auto fed = reader_.feed(frame);
+		auto status = fed.status;
+		if (status == Status::NeedMore || (status == Status::Ready && fed.consumed != frame.size()))
+			status = Status::Invalid; // cut short, or more than one request
+		if (status == Status::Ready)
+			status = dispatch();
+		if (closed_)
+			return {Status::Closed, frame.size()};
+		if (status != Status::Ready)
+			reader_.reset();
+		return {status, frame.size()};
 	}
 
 	[[nodiscard]] Input reply() const noexcept
@@ -225,6 +212,61 @@ public:
 	}
 
 private:
+	// Dispatch the request the reader holds: Ready with the reply in tx_ and
+	// the reader released, or why there is no reply.
+	[[nodiscard]] Status dispatch() noexcept
+	{
+		handling_ = true;
+		const auto request = reader_.frame();
+		auto status = Status::Ready;
+		std::size_t written = 0;
+		if (request[0] == std::byte{0x54}) {
+			const auto parsed = protocol::encoded::parse(request);
+			if (!parsed || parsed.header.reply ||
+			    (profile_ && (!profileOps_->bound(profile_) ||
+			                  parsed.header.session != profileOps_->session(profile_))) ||
+			    (session_ != 0 && parsed.header.session != session_) ||
+			    parsed.header.requestId <= lastRequestId_) {
+				status = Status::Invalid;
+			} else {
+				if (profile_)
+					profileOps_->freeze(profile_);
+				if (session_ == 0)
+					session_ = parsed.header.session;
+				lastRequestId_ = parsed.header.requestId;
+				const auto dispatched =
+				    profile_ ? profileOps_->dispatch(model_, workspace_, session_, request, tx_,
+				                                     profile_)
+				             : encoded::dispatchEncoded(model_, workspace_, session_, request, tx_);
+				if (dispatched)
+					written = dispatched.written;
+				else
+					status = dispatched.status == encoded::EncodedDispatchStatus::BufferTooSmall
+					             ? Status::TooLarge
+					             : Status::Invalid;
+			}
+		} else {
+			const auto dispatched = resource::protocol::process(files_, request, tx_);
+			written = dispatched.written;
+			// A short malformed-request reply has no unambiguous stream boundary;
+			// a frame link keeps the same rule, so a host sees one behaviour.
+			if (written <= 1) {
+				written = 0;
+				status = Status::Invalid;
+			}
+		}
+		handling_ = false;
+		if (closed_)
+			return Status::Closed;
+		if (status == Status::Ready && written == 0)
+			status = Status::Invalid;
+		if (status != Status::Ready)
+			return status;
+		txBytes_ = written;
+		reader_.release();
+		return Status::Ready;
+	}
+
 	ModelView model_;
 	Workspace& workspace_;
 	resource::FileSystemView files_;

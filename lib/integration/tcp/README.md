@@ -67,6 +67,15 @@ void flush() {                                    // also from the main loop, fo
   reply; `files`, how many files of the application's own the constructor
   takes; `pushFields` (0 = no pushes) and `pushBytes`
   (`subscribe::defaultPushBytes`).
+- A link that delimits its own frames - COBS over a UART - feeds
+  `receiveFrame(frame)` instead, one decoded frame at a time, and sends what
+  `outgoing()` gives as one frame. There is no connection to accept: a
+  Resource LIST from cursor 0, where every host's discovery begins, starts
+  over as `accept()` does. A frame that is not exactly one acceptable request
+  gets no reply and the link stays open; while a reply waits, a frame is not
+  taken (`Blocked`, nothing consumed) - offer it again after `sent()`. The
+  profile is the same as over TCP, so `SerialTransport::connectToWithEncoded()`
+  opens it the way `ConnectionSession` opens a TCP device.
 - The parts stay reachable - `profile()`, `server()`, `push()`, `files()` -
   and are still usable on their own, as below. Nothing here is required.
 
