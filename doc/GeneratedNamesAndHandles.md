@@ -130,7 +130,7 @@ suffix; a root group named like a device method gets a suffix (`read_2`).
 #include <device_api/ClientBindings.hpp>
 using Client = device_api::client::DeviceClient<>;
 Client client{backend, clock};
-device_api::client::Device<Client> device{client};
+device_api::client::Device device{client}; // the client's type is deduced
 
 auto gain1 = device.adc.channel1.Gain;                         // a handle kept in a variable
 auto same = device.endpoint<"adc/channel1/Gain">();             // the same handle

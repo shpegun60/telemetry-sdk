@@ -29,6 +29,8 @@
 #include <cstdio>
 #include <cstring>
 #include <string_view>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -101,6 +103,10 @@ struct Harness {
 	en::EncodedBackend dynamicBackend{tx2, rx2, clock};
 	api::client::DeviceClient<> staticClient{staticBackend, clock};
 	api::client::Device<api::client::DeviceClient<>> device{staticClient};
+	// Outside a class the client's type is deduced: api::client::Device device{client};
+	static_assert(
+	    std::is_same_v<decltype(api::client::Device{std::declval<api::client::DeviceClient<>&>()}),
+	                   api::client::Device<api::client::DeviceClient<>>>);
 	std::array<rt::RuntimeType, 64> types{};
 	std::array<rt::RuntimeMember, 64> members{};
 	std::array<rt::RuntimeEnumEntry, 64> enums{};

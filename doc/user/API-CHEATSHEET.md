@@ -90,7 +90,7 @@ error; handle порожній і компілюється в той самий 
 
 ```cpp
 // Static C++: згенерований device над DeviceClient (ClientBindings.hpp).
-device_api::client::Device<Client> device{client};
+device_api::client::Device device{client}; // the client's type is deduced
 device.read<"adc/Config">(cb);                        // cb: noexcept, Result<T>
 device.write<"adc/Config">(config, cb);               // або write(config) без callback
 device.call<"adc/Reset">();
