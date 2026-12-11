@@ -5,6 +5,25 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-12: the device and host component sets; the interrupt contract
+
+API-2, findings (11), (12) and (13)(e).
+- Two component sets:
+  - `device` (`<telemetry/Device.hpp>`, `Telemetry::device`) and `host`
+    (`<telemetry/Host.hpp>`, `Telemetry::host`, no Qt), each bringing what it
+    needs.
+  - `lib/telemetry/DeviceSources.cpp` compiles a device from one source in a
+    project without CMake. Its two clashing private helpers no longer clash
+    ([tests/component_sets](../tests/component_sets/README.md)).
+- Which calls may run in an interrupt:
+  - None that runs getters or encodes a reply. A table in
+    ApplicationIntegration says which.
+  - `TELEMETRY_ASSERT_OWNER()`, empty by default, runs at the start of
+    `receive()`, `receiveFrame()` and `pump()`, so a project can check where
+    they run.
+- `api::client::Device device{client};` deduces the client's type; the
+  documents spell it so.
+
 ## 2026-12-11: one verb per kind at the runtime-ID layer
 
 API-2, finding (9), its breaking part, decided by the owner on 11 December

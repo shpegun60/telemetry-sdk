@@ -84,6 +84,18 @@ lib/telemetry/abi/StructuredAbi.cpp
 lib/telemetry/model/Adapter.cpp
 ```
 
+Пристрій, який обслуговує host через `tcp::DeviceServer` (TCP або COBS на
+UART), включає один header `<telemetry/Device.hpp>`. Без CMake, наприклад у
+проєкті STM32CubeIDE, замість переліку sources додайте один файл:
+
+```text
+lib/telemetry/DeviceSources.cpp
+```
+
+Він компілює всі потрібні sources. З `-ffunction-sections -fdata-sections
+-Wl,--gc-sections` у прошивку потрапляє лише те, що пристрій використовує.
+CMake-проєкт натомість бере компонент `device` і лінкує `Telemetry::device`.
+
 `Adapter.cpp` реалізує чотири compiled encoded операції. Native виклики
 через handles і шляхи залишаються template API. `StructuredAbi.cpp` потрібний для ABI
 boundary, коли він використовується. Не додавайте ті самі sources двічі

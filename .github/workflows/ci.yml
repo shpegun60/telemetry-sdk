@@ -1325,6 +1325,10 @@ jobs:
         run: |
           python3 -B tests/qt_batch/run.py --build-dir "$RUNNER_TEMP/qt-batch" \
             --qt-prefix "$QT_ROOT_DIR" --cxx /usr/bin/clang++-18 --sanitize --cmake cmake --ninja ninja
+      - name: Sanitized device and host component sets, installed and from one source
+        run: |
+          python3 -B tests/component_sets/run.py --build-dir "$RUNNER_TEMP/component-sets" \
+            --cxx /usr/bin/clang++-18 --sanitize --cmake cmake --ninja ninja
       - name: Sanitized installed device files over the session queue
         run: |
           python3 -B tests/device_files/run.py --build-dir "$RUNNER_TEMP/device-files" \
