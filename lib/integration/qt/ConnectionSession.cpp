@@ -13,7 +13,10 @@
 #include <QtCore/QTimer>
 #include <QtNetwork/QHostAddress>
 #include <algorithm>
+#include <array>
 #include <limits>
+#include <memory>
+#include <string_view>
 #include <vector>
 
 namespace telemetry::integration::qt {
@@ -1423,22 +1426,63 @@ ConnectionSession::pushCapability() const noexcept
 	return pushSupported() ? d->push.capability : std::nullopt;
 }
 
+namespace {
+// Why a watch cannot start, as a clause that fits after a colon; empty when it can.
+QString watchRefusal(const std::optional<protocol::encoded::subscribe::Capability>& capability,
+                     bool ready, std::span<const std::uint32_t> ids,
+                     const ConnectionSession::WatchOptions& options,
+                     const protocol::encoded::subscribe::Subscription& settings, bool callback)
+{
+	namespace sw = protocol::encoded::subscribe;
+	if (!ready)
+		return QStringLiteral("not connected to a device");
+	if (!capability)
+		return QStringLiteral("the device does not push values (it lists no subscribe.bin)");
+	if (!callback)
+		return QStringLiteral("no callback to give the values to");
+	if (ids.empty())
+		return QStringLiteral("no Field to watch");
+	const auto limit =
+	    std::min<std::size_t>(capability->maxItems, ConnectionSession::maxWatchedItems);
+	if (ids.size() > limit)
+		return QStringLiteral("%1 Fields: the device pushes at most %2 in one watch")
+		    .arg(ids.size())
+		    .arg(limit);
+	const bool every = options.mode == sw::Mode::Every;
+	if (!every && options.mode != sw::Mode::Changed)
+		return QStringLiteral("a watch pushes Every period or what Changed");
+	if ((capability->modes & (every ? sw::modeEvery : sw::modeChanged)) == 0)
+		return every ? QStringLiteral("the device does not push Every period")
+		             : QStringLiteral("the device does not push only what Changed");
+	if (options.periodMs < std::max<std::uint32_t>(1, capability->minPeriodMs))
+		return QStringLiteral("a period of %1 ms: the device's shortest is %2 ms")
+		    .arg(options.periodMs)
+		    .arg(std::max<std::uint32_t>(1, capability->minPeriodMs));
+	if (!every && settings.heartbeatMs < options.periodMs)
+		return QStringLiteral("a heartbeat of %1 ms: it is at least the period, %2 ms")
+		    .arg(settings.heartbeatMs)
+		    .arg(options.periodMs);
+	const auto shortest = std::max<std::uint32_t>(3000, capability->minLeaseMs);
+	if (options.leaseMs < shortest || options.leaseMs > capability->maxLeaseMs)
+		return QStringLiteral("a lease of %1 ms: it is %2 to %3 ms here")
+		    .arg(options.leaseMs)
+		    .arg(shortest)
+		    .arg(capability->maxLeaseMs);
+	for (std::size_t i = 0; i < ids.size(); ++i)
+		for (std::size_t j = 0; j < i; ++j)
+			if (ids[i] == ids[j])
+				return QStringLiteral("Field %1 is named twice").arg(ids[i]);
+	if (!sw::wellFormed(settings, ids))
+		return QStringLiteral("the device cannot take this watch");
+	return {};
+}
+} // namespace
+
 bool ConnectionSession::watch(std::span<const std::uint32_t> ids, const WatchOptions& options,
-                              WatchCallback callback)
+                              WatchCallback callback, QString* problem)
 {
 	namespace sw = protocol::encoded::subscribe;
 	auto& push = d->push;
-	const auto capability = pushCapability();
-	if (!capability || ids.empty() || !callback)
-		return false;
-	const auto limit = std::min<std::size_t>(capability->maxItems, maxWatchedItems);
-	const auto bit = options.mode == sw::Mode::Every     ? sw::modeEvery
-	                 : options.mode == sw::Mode::Changed ? sw::modeChanged
-	                                                     : std::uint8_t{0};
-	if (ids.size() > limit || (capability->modes & bit) == 0 ||
-	    options.periodMs < capability->minPeriodMs || options.leaseMs < 3000 ||
-	    options.leaseMs < capability->minLeaseMs || options.leaseMs > capability->maxLeaseMs)
-		return false;
 	auto heartbeat = std::uint32_t{0};
 	if (options.mode == sw::Mode::Changed)
 		heartbeat = options.heartbeatMs != 0
@@ -1447,7 +1491,11 @@ bool ConnectionSession::watch(std::span<const std::uint32_t> ids, const WatchOpt
 		                                                    ? 0xffffffffu
 		                                                    : options.periodMs * 10);
 	const sw::Subscription settings{options.mode, options.periodMs, heartbeat, options.leaseMs};
-	if (!sw::wellFormed(settings, ids))
+	const auto refusal =
+	    watchRefusal(pushCapability(), ready(), ids, options, settings, bool(callback));
+	if (problem)
+		*problem = refusal;
+	if (!refusal.isEmpty())
 		return false;
 	if (!push.subscriber)
 		push.subscriber = std::make_unique<encoded::BasicSubscriber<maxWatchedItems>>();
@@ -1461,8 +1509,11 @@ bool ConnectionSession::watch(std::span<const std::uint32_t> ids, const WatchOpt
 		push.callback = nullptr;
 		push.next = Impl::Push::Next{settings, {ids.begin(), ids.end()}, std::move(callback)};
 	} else {
-		if (!push.subscriber->start(settings, ids, d->lastSession, push.index))
+		if (!push.subscriber->start(settings, ids, d->lastSession, push.index)) {
+			if (problem)
+				*problem = QStringLiteral("the session has no device session to watch on");
 			return false;
+		}
 		push.callback = std::move(callback);
 		push.leaseMs = options.leaseMs;
 	}
@@ -1471,6 +1522,55 @@ bool ConnectionSession::watch(std::span<const std::uint32_t> ids, const WatchOpt
 	Q_EMIT watchChanged();
 	pumpSoon();
 	return true;
+}
+
+bool ConnectionSession::watch(const QStringList& paths, const WatchOptions& options,
+                              WatchValuesCallback callback, QString* problem)
+{
+	const auto refuse = [problem](QString why) {
+		if (problem)
+			*problem = std::move(why);
+		return false;
+	};
+	const auto storage = d->current;
+	if (!ready() || !storage)
+		return refuse(QStringLiteral("not connected to a device"));
+	if (!callback)
+		return refuse(QStringLiteral("no callback to give the values to"));
+	if (paths.isEmpty())
+		return refuse(QStringLiteral("no Field to watch"));
+	if (static_cast<std::size_t>(paths.size()) > maxWatchedItems)
+		return refuse(QStringLiteral("%1 paths: a watch holds at most %2")
+		                  .arg(paths.size())
+		                  .arg(maxWatchedItems));
+	std::vector<QByteArray> utf8;
+	utf8.reserve(static_cast<std::size_t>(paths.size()));
+	std::vector<std::string_view> views;
+	views.reserve(static_cast<std::size_t>(paths.size()));
+	for (const auto& path : paths) {
+		utf8.push_back(path.toUtf8());
+		views.emplace_back(utf8.back().constData(), static_cast<std::size_t>(utf8.back().size()));
+	}
+	auto resolved = std::make_shared<read_many::BasicWatchPaths<maxWatchedItems>>();
+	const auto found = resolved->resolve(storage->schema, views);
+	if (!found) {
+		const auto at = found.index < views.size() ? views[found.index] : std::string_view{};
+		const auto target = storage->schema.resolvePath(at);
+		const auto kind =
+		    target ? dynamic::kindName(target.value.endpoint->category) : std::string_view{"Field"};
+		std::array<char, 512> text{};
+		const auto size = dynamic::describePath(found.status, at, kind, "watch", text);
+		return refuse(
+		    QString::fromUtf8(text.data(), static_cast<qsizetype>(std::min(size, text.size()))));
+	}
+	return watch(
+	    resolved->ids(), options,
+	    [storage, resolved, callable = std::move(callback)](const encoded::PushEvent& event,
+	                                                        qint64 arrivalNs) {
+		    callable(resolved->values(storage->schema, event.items, event.missed, event.heartbeat),
+		             arrivalNs);
+	    },
+	    problem);
 }
 
 void ConnectionSession::stopWatching()

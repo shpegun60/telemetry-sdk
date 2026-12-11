@@ -121,6 +121,17 @@ renews, replaces and stops, with each push in the callback
 another stops it first and starts once the stop is answered: every push of the
 old subscription is before that answer on the stream.
 
+`watch(paths, options, callback)` is the same by the Fields' paths, with each
+push decoded. Under it,
+[read_many::BasicWatchPaths](../lib/integration/read_many/Watch.hpp)
+(`read_many_client`, no allocation) is the step between paths and the wire:
+- `resolve(schema, paths)` gives the ids to subscribe to, or refuses a path
+  by its position: misspelt, a Command, or a value the device cannot push.
+- `values(schema, items)` reads a push's items as decoded values, each with
+  the position of its path.
+
+A C++ host's own loop can use it beside a `Subscriber` in the same way.
+
 Every client the SDK has takes subscriptions the same way (the C++
 `Subscriber` is in component `files_client`, since it writes a device file
 through the client's queue):

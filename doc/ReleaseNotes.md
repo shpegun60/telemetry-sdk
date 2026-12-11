@@ -5,6 +5,27 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-11: watch() by paths, each push decoded
+
+API-2, finding (5). `qt::ConnectionSession::watch(paths, options, callback)`
+watches Fields by their paths:
+- Each push reaches the callback as `read_many::WatchValues`: per Field, the
+  position of its path, the device's status and its value as a
+  `DynamicValueView`.
+- A misspelt path, a Command, a struct, an array or a part of a Field is
+  refused before anything is sent.
+- `WatchOptions::every(ms)` and `changed(ms)` name the two modes.
+- Both `watch()` overloads take an optional `QString* problem` that says in
+  words why a watch cannot start.
+
+The decoding is portable and heap-free: `read_many::BasicWatchPaths<N>`
+(`read_many_client`) resolves paths against a `RuntimeSchema` and decodes a
+push's items. `dynamic::PathStatus` gains `NotPushable`, `Repeated` and
+`TooMany`, with their wording in `describePath()`.
+
+Checks: [tests/push](../tests/push/README.md) `Watch.cpp` and
+[tests/device_files](../tests/device_files/README.md) `Watch.cpp`.
+
 ## 2026-12-07: watch() on a ConnectionSession
 
 ROADMAP SUB-1, slice 3. `qt::ConnectionSession` reads `subscribe.bin` as the
