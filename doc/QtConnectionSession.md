@@ -75,6 +75,53 @@ condition of either.
   the same queue without this check. [Device file conventions](DeviceFileConventions.md)
   lists every file.
 
+### Endpoints by path: `endpoint()`
+
+`endpoint(path)` resolves a Field, a Command or a Service once against this
+connection: `group/.../name`, then `.member` and `[i]` for part of a Field.
+Its calls go through the session's own queue, so nothing waits for `wake()`.
+Values come and go in Qt's shapes ([qt/Values.hpp](../lib/integration/qt/Values.hpp)):
+
+| Device type | Read (`toVariant`) | Written from |
+| --- | --- | --- |
+| integer | `uint`, `int`, `qulonglong`, `qlonglong` | any whole number, or text: `"42"`, `"0x2A"` |
+| float | `float`, `double` | any number, or text: `"1.5"` |
+| bool | `bool` | `true`/`false`, `0`/`1`, or the same as text |
+| enum | its name, or its number when unnamed | its name, or its number |
+| struct | `QVariantMap` of every member | `QVariantMap` with every member, no other |
+| array | `QVariantList` | `QVariantList` of exactly its length |
+
+```cpp
+const auto rate = session.endpoint("adc/Rate");
+if (!rate)
+    return report(rate.problem());      // No endpoint at path "adc/Rate"
+QString problem;
+rate.write("1000", [](const dynamic::DynamicResult& result) noexcept { /* ... */ }, 30000, &problem);
+session.endpoint("adc/Config.Gain").read([](const dynamic::DynamicResult& result) noexcept {
+    show(qt::toVariant(result.value));  // a member's value
+});
+session.endpoint("adc/Mode").write("Run", done);
+session.endpoint("adc/Reset").call(done);                        // no request
+session.endpoint("adc/Scale").call(QVariantMap{{"factor", 2}}, done);
+```
+
+- `read()` reads the Field. A member's path gives the member's value, and
+  `toVariant(result.value)` turns it into Qt's shapes.
+- `write()` writes a whole Field. `call()` calls a Command or a Service with its
+  request; a Service's response is the result's value.
+- Each one is a mutation, as an accepted batch with a write is: the published
+  snapshot and drafts retire and `dataInvalidated()` follows.
+- Some writes and calls are refused before anything is sent. The status is
+  `InvalidArgument`, or `ReadOnly` for a read-only Field, and the optional
+  `QString* problem` says why in English:
+  - a Command written or a Field called;
+  - a member written;
+  - a value that does not fit, for example `200 is outside -128 to 127`,
+    `"Fly" is not one of Idle, Run`, `member mode is missing` or
+    `2 values for an array of 3`.
+- An `Endpoint` belongs to the connection it was resolved on. On the next
+  connection it is refused with `NotAdmitted` and asks to be resolved again.
+
 ### Device-pushed values: `watch()`
 
 When the device lists `/telemetry/subscribe.bin`

@@ -1576,6 +1576,111 @@ bool ConnectionSession::watch(const QStringList& paths, const WatchOptions& opti
 	    problem);
 }
 
+namespace {
+QString pathProblem(dynamic::PathStatus status, std::string_view path, std::string_view kind,
+                    std::string_view method)
+{
+	std::array<char, 512> text{};
+	const auto size = dynamic::describePath(status, path, kind, method, text);
+	return QString::fromUtf8(text.data(), static_cast<qsizetype>(std::min(size, text.size())));
+}
+} // namespace
+
+ConnectionSession::Endpoint ConnectionSession::endpoint(const QString& path) const
+{
+	Endpoint found;
+	found.session_ = const_cast<ConnectionSession*>(this);
+	found.path_ = path;
+	const auto storage = d->current;
+	if (!ready() || !storage) {
+		found.problem_ = QStringLiteral("not connected to a device");
+		return found;
+	}
+	found.storage_ = storage;
+	const auto utf8 = path.toUtf8();
+	const std::string_view view{utf8.constData(), static_cast<std::size_t>(utf8.size())};
+	const auto target = storage->schema.resolvePath(view);
+	if (!target) {
+		found.status_ = target.status == runtime::Status::MemberNotFound ||
+		                        target.status == runtime::Status::IndexOutOfRange
+		                    ? dynamic::PathStatus::NoMember
+		                    : dynamic::PathStatus::NoEndpoint;
+		found.problem_ = pathProblem(found.status_, view, "Field", "read");
+		return found;
+	}
+	const auto& endpoint = *target.value.endpoint;
+	const auto leaf = target.value.handle.leafType();
+	found.member_ = leaf != endpoint.typeId;
+	if (found.member_ && endpoint.category != descriptor::Category::Field) {
+		found.status_ = dynamic::PathStatus::MemberOfCall;
+		found.problem_ =
+		    pathProblem(found.status_, view, dynamic::kindName(endpoint.category), "call");
+		return found;
+	}
+	const auto* type = storage->schema.type(leaf);
+	found.id_ = endpoint.id;
+	found.category_ = endpoint.category;
+	found.capabilities_ = endpoint.capabilities;
+	found.type_ = endpoint.typeId;
+	found.leaf_ = leaf;
+	found.offset_ = target.value.handle.wireOffset();
+	found.size_ = type ? type->wireBytes : 0;
+	found.status_ = dynamic::PathStatus::Ok;
+	return found;
+}
+
+std::shared_ptr<ConnectionStorage>
+ConnectionSession::Endpoint::current(client::Status& status) const noexcept
+{
+	if (status_ != dynamic::PathStatus::Ok) {
+		status = client::Status::InvalidArgument;
+		return {};
+	}
+	if (!session_) {
+		status = client::Status::NotAdmitted;
+		return {};
+	}
+	auto owner = session_->operationStorage(status);
+	if (!owner)
+		return {};
+	if (owner != storage_.lock()) {
+		status = client::Status::NotAdmitted;
+		return {};
+	}
+	return owner;
+}
+
+client::Submission ConnectionSession::Endpoint::refused(client::Status status,
+                                                        QString* problem) const
+{
+	if (problem) {
+		if (status_ != dynamic::PathStatus::Ok)
+			*problem = problem_;
+		else if (status == client::Status::NotAdmitted)
+			*problem = QStringLiteral("\"%1\" was resolved on another connection: resolve it again")
+			               .arg(path_);
+		else if (status == client::Status::Busy)
+			*problem = QStringLiteral("the session is busy with another change");
+		else
+			*problem = QStringLiteral("not connected to a device");
+	}
+	return {status, {}};
+}
+
+client::Submission ConnectionSession::Endpoint::refusedPath(dynamic::PathStatus status,
+                                                            std::string_view method,
+                                                            QString* problem) const
+{
+	if (problem) {
+		const auto utf8 = path_.toUtf8();
+		*problem = pathProblem(status, {utf8.constData(), static_cast<std::size_t>(utf8.size())},
+		                       dynamic::kindName(category_), method);
+	}
+	return {status == dynamic::PathStatus::ReadOnly ? client::Status::ReadOnly
+	                                                : client::Status::InvalidArgument,
+	        {}};
+}
+
 void ConnectionSession::stopWatching()
 {
 	auto& push = d->push;

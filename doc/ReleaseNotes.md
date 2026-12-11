@@ -5,6 +5,27 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-11: endpoints by path, values as Qt holds them
+
+API-2, finding (6). `qt::ConnectionSession::endpoint(path)` resolves a Field, a
+Command or a Service once:
+- `read()`, `write(value)` and `call(request)` go through the session's queue,
+  so a write no longer waits up to a second for `wake()`.
+- A member's path reads the member.
+- Refusals come with a status and an optional `QString* problem`.
+
+Values travel as a `QVariant`. `qt::toVariant()` and `qt::encodeValue()`
+([qt/Values.hpp](../lib/integration/qt/Values.hpp)) handle a number, a bool, an
+enum's name, text for any of them, a `QVariantMap` for a struct and a
+`QVariantList` for an array, and say in words why a value does not fit.
+
+Under it, `workbench::submitOperation()`
+([Operations.hpp](../lib/integration/workbench/Operations.hpp)) submits one
+FieldWrite, Command or Service on the Workbench's FIFO beside its editors, as a
+mutation, and `runtime::DynamicValueView::schema()` names the schema a view
+reads with. Checks: [tests/device_files](../tests/device_files/README.md)
+`Endpoint.cpp`.
+
 ## 2026-12-11: watch() by paths, each push decoded
 
 API-2, finding (5). `qt::ConnectionSession::watch(paths, options, callback)`

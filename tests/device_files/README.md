@@ -132,6 +132,33 @@ the relocated installed package. No board; only ephemeral localhost sockets.
     values.
   - After the stop and a disconnect, the problem reads "not connected to a
     device". A device without `subscribe.bin` says that it does not push.
+- **Endpoint** (`Endpoint.cpp`). `ConnectionSession::endpoint(path)` against
+  the native server with its profile.
+  - A misspelt path, a missing member and a member of a Command's request are
+    refused, each in words.
+  - Reads: a whole Field, a member, a struct as a map, an array as a list, a
+    read-only Field.
+  - Writes:
+    - from a number, hex text and padded float text;
+    - an enum by name;
+    - a negative signed value;
+    - a struct from a map whose bool is text;
+    - an array from mixed numbers and text.
+
+    Each completes well under the idle heartbeat with no `wake()`, and
+    `dataInvalidated()` follows.
+  - Refusals with their words: out of range, not a whole number, an unknown
+    enum name, a struct member missing or unknown, a nested member out of
+    range, an array of the wrong length, a member written, a read-only Field,
+    a Command written, a Field called, a struct request given nothing.
+  - A Command with no request and one with a struct request, and a Service's
+    response as a map.
+  - An Endpoint of the previous connection refused (`NotAdmitted`) and said
+    so, and "not connected" once disconnected.
+  - Then `qt/Values.hpp` on its own against the same schema: a struct's round
+    trip, refusals that leave the output alone, enums by number and text, a
+    negative number for an unsigned type, an f32 overflow, a u32's upper
+    bound, and no schema.
 - **DeviceServer** (`DeviceServer.cpp`). One `tcp::DeviceServer` made once,
   with an application file and pushes, serving three connections in a row
   through `accept()` - each one starting with no session and nothing to send -

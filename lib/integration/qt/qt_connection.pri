@@ -7,8 +7,8 @@ isEmpty(TELEMETRY_QT_CONNECTION_PRI_INCLUDED) {
     include($$PWD/../files/files_workbench.pri)
     CONFIG += telemetry_encoded_backend
     include($$PWD/../integration.pri)
-    HEADERS *= $$PWD/ConnectionStorage.hpp $$PWD/ConnectionSession.hpp
+    HEADERS *= $$PWD/ConnectionStorage.hpp $$PWD/ConnectionSession.hpp $$PWD/Values.hpp
     # values_reader: a values.bin read against its descriptor.
     HEADERS *= $$PWD/../telemetry/v3/ValuesFormat.hpp $$PWD/../telemetry/v3/ValuesReader.hpp
-    SOURCES *= $$PWD/ConnectionStorage.cpp $$PWD/ConnectionSession.cpp
+    SOURCES *= $$PWD/ConnectionStorage.cpp $$PWD/ConnectionSession.cpp $$PWD/Values.cpp
 }
