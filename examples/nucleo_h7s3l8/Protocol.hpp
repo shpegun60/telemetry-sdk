@@ -1,21 +1,19 @@
 /**
  * @file Protocol.hpp
- * @brief Read-only synchronous demonstration Model and native protocol dispatch.
+ * @brief Read-only demonstration Model served by the SDK DeviceServer, one frame at a time.
  * @author Ruslan Kovtun (shpegun60), codexAi
  * SPDX-License-Identifier: MIT
  */
 #ifndef TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_PROTOCOL_HPP
 #define TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_PROTOCOL_HPP
 #pragma once
-#include <integration/encoded/Dispatcher.hpp>
-#include <integration/telemetry/v3/DescriptorFile.hpp>
+#include <integration/tcp/DeviceServer.hpp>
 #include <resource/BytesFile.hpp>
-#include <resource/FileSystem.hpp>
-#include <resource/protocol/Protocol.hpp>
 #include <telemetry/Telemetry.hpp>
 #include <telemetry/descriptor/Descriptor.hpp>
 #include <array>
 #include <cstdint>
+#include <cstring>
 
 #ifndef TELEMETRY_NUCLEO_READ_MANY
 #define TELEMETRY_NUCLEO_READ_MANY 0
@@ -164,118 +162,66 @@ static_assert(telemetry::idOf<model, "device/Counter">() == 0x00010000u);
 static_assert(telemetry::idOf<model, "device/Probe">() == 0x00010002u);
 inline constexpr telemetry::descriptor::Descriptor descriptor{model};
 inline constexpr auto packedDescriptor = telemetry::descriptor::packDescriptor<descriptor>();
-inline constexpr resource::telemetry::v3::DescriptorFile descriptorFile{packedDescriptor};
 inline constexpr std::array<std::byte, 4> versionBytes{std::byte{1}, std::byte{0}, std::byte{0},
                                                        std::byte{0}};
 inline constexpr resource::BytesFile versionFile{versionBytes};
-inline constexpr auto files =
-    resource::filesystem(resource::file("/device/version.bin", versionFile),
-                         resource::file("/telemetry/descriptor.bin", descriptorFile));
 
+// The largest frame body of the serial profile (integration/serial/Profile.hpp):
+// every request and reply fits one.
+inline constexpr std::size_t frameBodyBytes = 2048;
+
+// The SDK's DeviceServer fed whole frames: the profile every SDK host opens -
+// /telemetry/descriptor.bin, session.bin, read-many.bin, batch.bin - then the
+// demo's /device/version.bin. A host writes its session to session.bin; a
+// LIST from cursor 0 starts a new connection.
+using Server = telemetry::integration::tcp::DeviceServer<
+    model, {.rxBytes = frameBodyBytes, .txBytes = frameBodyBytes, .files = 1}>;
+
+// One frame in, its reply (or none) out, counting what the demo publishes in
+// device/Status. The server lives at a stable address for the whole run.
 class Protocol {
 public:
-#if TELEMETRY_NUCLEO_READ_MANY
-	// A restored last epoch can be supplied by an application. The demo owns
-	// one Protocol for its whole run and starts at zero (not yet admitted).
-	explicit Protocol(std::uint32_t retiredEpoch = 0) noexcept : epoch_(retiredEpoch)
-	{}
-#else
 	Protocol() noexcept = default;
-#endif
 	Protocol(const Protocol&) = delete;
 	Protocol& operator=(const Protocol&) = delete;
 	Protocol(Protocol&&) = delete;
 	Protocol& operator=(Protocol&&) = delete;
 
+	// The reply's length in output, or 0 when the frame is refused (no reply).
 	[[nodiscard]] std::size_t dispatch(resource::Input input, resource::Output output,
 	                                   std::uint32_t now) noexcept
 	{
 		status.uptimeMs = now;
 		++status.requests;
-		if (input.empty())
+		const auto fed = server_.receiveFrame(input);
+		if (fed.status != telemetry::integration::tcp::Status::Ready)
 			return refuse();
-		const auto code = std::to_integer<unsigned>(input[0]);
-		if (code >= 1 && code <= 3) {
-#if TELEMETRY_NUCLEO_READ_MANY
-			bool initial = code == 1 && input.size() == resource::protocol::wire::listRequestSize;
-			for (std::size_t i = 1; initial && i < input.size(); ++i)
-				initial = input[i] == std::byte{0};
-			const auto result = resource::protocol::process(files_.view(), input, output);
-			// Resource validates the complete request and output capacity first.
-			// LIST cursor 0 commits a discovery boundary only after a successful
-			// reply containing at least one whole path. STAT/READ never rotate it.
-			if (initial && result.status == resource::Status::Ok &&
-			    result.written > resource::protocol::wire::chunkReplyHeaderSize)
-				advanceEpoch();
-#else
-			const auto result = resource::protocol::process(files.view(), input, output);
-#endif
-			return result.written;
+		const auto reply = server_.outgoing(now);
+		const auto written = reply.size();
+		if (written == 0 || written > output.size()) {
+			server_.sent();
+			return refuse();
 		}
-		const auto request = telemetry::protocol::encoded::parse(input);
-		if (!request || request.header.reply ||
-		    (request.header.operation != telemetry::protocol::encoded::Operation::FieldRead
-#if TELEMETRY_NUCLEO_READ_MANY
-		     && request.header.operation != telemetry::protocol::encoded::Operation::ReadMany
-#endif
-		     ))
-			return refuse();
-#if TELEMETRY_NUCLEO_READ_MANY
-		if (capability_.session == 0 || request.header.session != capability_.session)
-			return refuse();
-#endif
-		++status.fieldReads;
-#if TELEMETRY_NUCLEO_READ_MANY
-		// Both read operations belong to the last committed discovery epoch.
-		// Calls remain synchronous, sequential and do not promise a snapshot.
-		const auto result = telemetry::integration::encoded::dispatchEncoded(
-		    model.view(), workspace_, capability_.session, input, output, capability_);
-#else
-		// No remote session state or mailbox: every read is synchronous. The
-		// exclusive host supplies and correlates a fresh nonzero TEQ1 session.
-		const auto result = telemetry::integration::encoded::dispatchEncoded(
-		    model.view(), workspace_, request.header.session, input, output);
-#endif
-		return result ? result.written : refuse();
+		std::memcpy(output.data(), reply.data(), written);
+		server_.sent();
+		if (input[0] == std::byte{0x54})
+			++status.fieldReads;
+		return written;
+	}
+
+	[[nodiscard]] Server& server() noexcept
+	{
+		return server_;
 	}
 
 private:
-#if TELEMETRY_NUCLEO_READ_MANY
-	void advanceEpoch() noexcept
-	{
-		if (epoch_ == UINT32_MAX) {
-			capability_ = {};
-			capabilityBytes_.fill(std::byte{0});
-			capabilityFile_ = resource::BytesFile{resource::Input{}};
-			return; // Never wrap or reuse an exhausted session.
-		}
-		++epoch_;
-		capability_ = {epoch_, descriptor.fingerprint()};
-		(void)telemetry::protocol::encoded::read_many::writeCapability(capabilityBytes_,
-		                                                               capability_);
-		capabilityFile_ = resource::BytesFile{capabilityBytes_};
-	}
-
-	std::uint32_t epoch_ = 0;
-	telemetry::protocol::encoded::read_many::Capability capability_{};
-	std::array<std::byte, telemetry::protocol::encoded::read_many::capabilityBytes>
-	    capabilityBytes_{};
-	resource::BytesFile capabilityFile_{resource::Input{}};
-	// File descriptors borrow this Protocol's provider; copying/moving would
-	// leave dangling self-pointers, so its address stays fixed for its lifetime.
-	resource::FileSystem<3> files_{
-	    resource::filesystem(resource::file("/device/version.bin", versionFile),
-	                         resource::file("/telemetry/descriptor.bin", descriptorFile),
-	                         resource::file("/telemetry/read-many.bin", capabilityFile_))};
-#endif
 	std::size_t refuse() noexcept
 	{
 		++status.refused;
 		return 0;
 	}
 
-	alignas(std::max_align_t) std::array<std::byte, model.maxScratch()> scratch_{};
-	telemetry::Workspace workspace_{scratch_};
+	Server server_{resource::file("/device/version.bin", versionFile)};
 };
 } // namespace nucleo_demo
 #endif // TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_PROTOCOL_HPP

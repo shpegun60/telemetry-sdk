@@ -22,19 +22,27 @@ ordinary payload, existing CRC16 and COBS delimiter. Each decoded body is one
 unchanged Resource request/reply or TEQ1 request/reply. There is no route byte,
 TCP stream framing, RPC header, new wire operation or automatic resend.
 
+The board serves the SDK's [`DeviceServer`](../../lib/integration/tcp/README.md#the-ready-way-deviceserver)
+fed with `receiveFrame()`, one decoded frame at a time - the profile TCP devices
+serve, so `SerialTransport::connectToWithEncoded()` opens it as `ConnectionSession`
+opens a TCP device. A Resource LIST from cursor 0 begins a connection; the host
+writes its session to `/telemetry/session.bin` (once a connection); FieldRead,
+ReadMany and Batch then carry that session, each request id once. A frame that
+is not exactly one acceptable request gets no reply and the link stays.
+
 The supported profile is one exclusive, sequential host: one outstanding
 exchange and no later bytes from a retired producer after fresh bootstrap starts.
-The default profile accepts only Resource LIST/STAT/READ and TEQ1 FieldRead. Resource
-WRITE and TEQ1 FieldWrite/Command/Service are dropped before provider/Model dispatch.
-The Model itself has no Commands or Services and all Fields are read-only.
+The Model has no Commands or Services and all Fields are read-only: a Field write
+is answered `ReadOnly`, a Command or Service `NotFound`, and the descriptor and
+capability files cannot be written. The only writable file is `session.bin`.
 
 [ServerLoop.hpp](ServerLoop.hpp) pops at most one complete COBS packet per step.
 It does not dispatch while any of these remain: the UART's physical TX borrow,
 the COBS endpoint's unreclaimed TX lease, or its single pending reply. A fresh
 LIST therefore cannot overtake old published RX work or old UART transmission.
 Providers execute synchronously; there is no deferred work or execution queue.
-The default profile has no pinned TCP-style session: a valid read uses the current
-request's nonzero TEQ1 session, and the host correlates its response.
+A read still in the queue when the next discovery arrives is answered under the
+old session first; after that LIST the old session reads nothing.
 
 A fresh **validated bootstrap transcript**, including LIST, can establish an
 old-work drain boundary only under that restricted host/server profile. Closing
@@ -53,9 +61,10 @@ parsing/dispatch; interrupt callbacks only drive the existing UART state machine
 
 ## Descriptor and demonstration fields
 
-LIST discovers `/telemetry/descriptor.bin` after a version-file decoy; Descriptor
-is deliberately file index 1. Clients must discover its index and read its full
-size using STAT and cursor READ. TEQ1 bytes are unchanged.
+LIST discovers `/telemetry/descriptor.bin`, `session.bin`, `read-many.bin` and
+`batch.bin` - the profile's files, in that order - then the demo's own
+`/device/version.bin`. Clients discover each index and read full sizes using
+STAT and cursor READ. TEQ1 bytes are unchanged.
 
 The model is a group tree, `Model{measure, device}`, of two Fields-only groups;
 [Protocol.hpp](Protocol.hpp) checks each ID against its path
@@ -87,7 +96,10 @@ with and without names is in the
 [ARM descriptor size report](../../tests/README.md#arm-descriptor-size-report);
 the tree costs the default image 676 bytes of text against the flat catalogs
 it had before (22984 to 23660 bytes, CubeIDE GCC 14.3, offline); its packed
-descriptor keeps its size.
+descriptor keeps its size. Serving the whole profile through `DeviceServer`
+(ReadMany and Batch always, session.bin) takes the default image from 23660 to
+33948 bytes of text and the `-ReadMany` image from 30368 to 37824, of the 64 KiB
+internal Flash (CubeIDE GCC 14.3, offline, 9 December 2026).
 
 The enum declares Idle=-7 and Active=12; -2 must display as an unknown signed code.
 Status is captured by the single owner at dispatch. Its counter values include
@@ -140,37 +152,25 @@ allocator symbol fails qualification. `.su` rows describe individual compiler
 frames, not measured maximum stack including nested interrupts.
 This script never opens a serial port, invokes ST-LINK or programs a board.
 
-## Optional scalar ReadMany profile
+## Optional scalar ReadMany fixture
 
-The default build preserves the four-Field Inspector demonstration above.
-Pass `Build.ps1 -ReadMany` (or CMake `-DNUCLEO_ENABLE_READ_MANY=ON`) to compile
-`TELEMETRY_NUCLEO_READ_MANY=1` and the two optional ReadMany server sources.
-The opt-in firmware also accepts read-only TEQ1 opcode 5; mutation operations
-remain refused. It uses the same UART, COBS endpoint, fixed pools and loop.
+The default build preserves the four-Field Inspector demonstration above; it
+already serves ReadMany and Batch, as every `DeviceServer` does. Pass
+`Build.ps1 -ReadMany` (or CMake `-DNUCLEO_ENABLE_READ_MANY=ON`) to compile
+`TELEMETRY_NUCLEO_READ_MANY=1`: the larger scalar fixture Model below, for the
+ReadMany checks. It uses the same UART, COBS endpoint, fixed pools and loop.
 
-This profile appends `/telemetry/read-many.bin` as ordinary Resource file index
-2; Descriptor remains index 1. Discover both paths with LIST and read their full
-STAT-reported sizes using cursor READ. The capability has canonical 24-byte TRM1
-bytes with the current Descriptor fingerprint, 32-item limit, 130-byte request
-payload limit and 514-byte reply payload limit. No new Resource tag is added.
+`/telemetry/read-many.bin` is file index 2. The capability has canonical 24-byte
+TRM1 bytes with the session the host wrote, the current Descriptor fingerprint,
+32-item limit, 130-byte request payload limit and 514-byte reply payload limit.
+Until the host writes `session.bin` it is not readable, and FieldRead and
+ReadMany are refused. Firmware before 9 December 2026 served an older profile
+instead - a discovery epoch advanced by each LIST from cursor 0, with no
+`session.bin`; `connectToWithEncoded()` still opens it.
 
-Before discovery the capability file is empty and both FieldRead and ReadMany
-are refused. A validated successful LIST at cursor 0 that returns at least one
-whole path advances the Protocol-owned discovery epoch and publishes it as the
-capability session. Malformed LIST, insufficient reply space and nonzero LIST
-cursors never advance it. STAT and READ freeze the advertised bytes. Both read
-operations must carry this session; another successful initial LIST retires the
-old one. Epoch UINT32_MAX is usable once; the next initial LIST empties the
-capability and permanently closes read admission for that Protocol instance.
-It never wraps or reuses a session within that instance.
-
-Protocol owns its capability bytes, BytesFile and file table at stable addresses
-and cannot be copied or moved. The optional `Protocol(retiredEpoch)` constructor
-can seed a restored last epoch; the demonstration starts at zero. This is an
-in-process discovery boundary, with no persistent boot identity promise. The
-same exclusive sequential host and validated bootstrap drain conditions above
-still apply. The UART borrow, unreclaimed COBS lease and pending-reply gate keep
-old published work ahead of the next initial LIST.
+`Protocol` owns the `DeviceServer` at a stable address and cannot be copied or
+moved. The UART borrow, unreclaimed COBS lease and pending-reply gate keep old
+published work ahead of the next initial LIST.
 
 The original four Field IDs remain unchanged. Catalogs 2 through 5 append:
 

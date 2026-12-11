@@ -12,6 +12,9 @@
 #include <cobs/Cobs.h>
 
 namespace nucleo_demo {
+static_assert(frameBodyBytes == telemetry::integration::serial::maxBodyBytes,
+              "The DeviceServer's buffers are one serial frame body");
+
 enum class Action {
 	Idle,
 	Busy,
