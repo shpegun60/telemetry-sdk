@@ -114,16 +114,16 @@ int main()
 	CHECK(fields.writeAs(1u, std::uint32_t{60}) == ts::WriteResult::NotFound);
 
 	// Runtime Command/Service calls require the exact request signature.
-	const auto flat = services.callAs<Reply>(position, Query{1});
+	const auto flat = services.call<Reply>(position, Query{1});
 	CHECK(flat && flat.status() == ts::ServiceCallStatus::Ok);
 	CHECK(flat.value().period == 50 && flat.value().channel == 1);
 	CHECK(flat.valueOrNull() == &flat.value());
-	const auto flatRefused = services.callAs<Reply>(position, Query{4});
+	const auto flatRefused = services.call<Reply>(position, Query{4});
 	CHECK(!flatRefused && flatRefused.status() == ts::ServiceCallStatus::InvalidArgument);
 	CHECK(flatRefused.valueOrNull() == nullptr);
-	CHECK(services.callAs<Reply>(position, OtherQuery{1}).status() ==
+	CHECK(services.call<Reply>(position, OtherQuery{1}).status() ==
 	      ts::ServiceCallStatus::SignatureMismatch);
-	CHECK(services.callAs<Reply>(1u, Query{1}).status() == ts::ServiceCallStatus::NotFound);
+	CHECK(services.call<Reply>(1u, Query{1}).status() == ts::ServiceCallStatus::NotFound);
 	CHECK(commands.call(position, Query{1}) == ts::CommandCallStatus::SignatureMismatch);
 	CHECK(commands.call(1u) == ts::CommandCallStatus::NotFound);
 	CHECK(commands.call(position) == ts::CommandCallStatus::Executed);

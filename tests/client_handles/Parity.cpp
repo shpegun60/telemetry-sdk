@@ -328,6 +328,21 @@ int main()
 	refused("adc/Config.nope", PathStatus::NoMember);
 	refused("adc/Status.raw[5]", PathStatus::NoMember);
 	refused("adc/Calibrate.volts", PathStatus::MemberOfCall, "Service");
+	// A chained call on a path that did not resolve says why, not NotAdmitted.
+	const auto noop = [](const dy::DynamicResult&) noexcept {
+	};
+	const auto misspelt = h.dynamicClient.endpoint("adc/Confg").handle;
+	check(misspelt.read(noop).status == cl::Status::InvalidArgument &&
+	          misspelt.accepts(cl::Operation::FieldRead) == PathStatus::NoEndpoint,
+	      "a chained read of a misspelt path is NoEndpoint, not NotAdmitted");
+	const auto noMember = h.dynamicClient.endpoint("adc/Config.nope").handle;
+	check(noMember.write({}, noop).status == cl::Status::InvalidArgument &&
+	          noMember.accepts(cl::Operation::FieldWrite) == PathStatus::NoMember,
+	      "a chained write of a missing member is NoMember");
+	const auto ofCall = h.dynamicClient.endpoint("adc/Calibrate.volts").handle;
+	check(ofCall.call(noop).status == cl::Status::InvalidArgument &&
+	          ofCall.accepts(cl::Operation::Command) == PathStatus::MemberOfCall,
+	      "a chained call of a request's member is MemberOfCall");
 	const auto operation = [&](std::string_view path, cl::Operation op, std::string_view method,
 	                           PathStatus expected) {
 		const auto handle = h.handle(path);
@@ -353,6 +368,11 @@ int main()
 	      "a dynamic handle refuses after its admission ends");
 	check(h.dynamicClient.endpoint("adc/Config").status == PathStatus::NotAdmitted,
 	      "endpoint(path) needs an admission");
+	const auto unadmitted = h.dynamicClient.endpoint("adc/Config").handle;
+	check(unadmitted.read([](const dy::DynamicResult&) noexcept {
+	                }).status == cl::Status::NotAdmitted &&
+	          unadmitted.accepts(cl::Operation::FieldRead) == PathStatus::NotAdmitted,
+	      "with no admission a chained read is NotAdmitted, as it was");
 	std::printf("handles parity checks=%d failures=%d\n", checks, failures);
 	return failures == 0 ? 0 : 1;
 }

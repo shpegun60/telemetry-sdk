@@ -522,7 +522,8 @@ constexpr void field(const char*, Getter&&, Setter&&) noexcept
 {
 	static_assert(
 	    detail::callable<Getter> && detail::callable<Setter>,
-	    "Structured field accepts name and bindings only; semantic metadata is not supported");
+	    "Structured field accepts name and bindings only; a range, a unit or a default is an "
+	    "option after it: ts::field(name, value).range(lo, hi).unit(\"V\").defaultValue(x)");
 }
 
 } // namespace telemetry

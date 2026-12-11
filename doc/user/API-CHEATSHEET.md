@@ -183,15 +183,16 @@ packet із UART/TCP chunks. [Encoded.cpp](../../examples/user_guide/Encoded.cpp
 | Service `const Response&` / `BorrowedServiceResult<Response>` | `BorrowedServiceResult<Response>` |
 | Service void | `ServiceResult<void>` |
 | Command runtime `call` | `CommandCallStatus` |
-| Owning Service runtime `callAs<Response>` | `ServiceCallResult<Response>` |
+| Owning Service runtime `call<Response>` | `ServiceCallResult<Response>` |
 | Borrowed Service runtime `callBorrowed<Response>` | `BorrowedServiceCallResult<Response>` |
-| Low-level Command runtime `callAs` | `NativeCallResult<CommandResult>` |
-| Low-level Service runtime `callAs<Result>` | `NativeCallResult<Result>` |
+| Low-level Command runtime `callRaw` | `NativeCallResult<CommandResult>` |
+| Low-level Service runtime `callRaw<Result>` | `NativeCallResult<Result>` |
 
 `readAs<T>` завжди owning copy. Borrowed result позичає existing const object;
 він має лишатися живим і стабільним. Callback/static owning `ServiceResult`
-перевіряйте через `hasValue()/status()`; цей wrapper не має optional-style
-`bool/*/->`. Flat `ServiceCallResult` підтримує explicit `bool` та один `value()`.
+перевіряйте через `if (reply)` (explicit `bool`, те саме, що `hasValue()`) і
+`status()`; `*` і `->` цей wrapper не має, payload — через `value()`. Flat
+`ServiceCallResult` так само підтримує explicit `bool` та один `value()`.
 
 У low-level API `NativeCallResult::hasValue()` означає доставку exact endpoint result.
 Для Service це не означає inner `hasValue()` чи application success:
@@ -299,13 +300,13 @@ fields.forEach([]<std::size_t G, std::size_t I>(
 ```cpp
 const auto configured = commands.call(ts::idOf<model, "device/Configure">(), Configure{device.settings});
 const auto reset = localCommands.call(0); // CommandCallStatus; no request.
-const auto snapshot = services.callAs<Snapshot>(ts::idOf<model, "device/Snapshot">(), Query{0});
+const auto snapshot = services.call<Snapshot>(ts::idOf<model, "device/Snapshot">(), Query{0});
 if (snapshot) {
     const Snapshot& response = snapshot.value();
     (void)response;
 }
 const auto settings = services.callBorrowed<Settings>(ts::idOf<model, "device/Settings">(), Query{0});
-const auto ping = services.callAs<void>(ts::idOf<model, "device/Ping">());
+const auto ping = services.call<void>(ts::idOf<model, "device/Ping">());
 ```
 
 `CommandCallStatus` охоплює application outcomes та runtime `NotFound` /
@@ -336,18 +337,18 @@ fields.writeAs(id, 240);
 localFields.readAs<double, Position::Voltage>();
 
 // Low-level Command: routing та CommandResult окремо.
-const auto configured = commands.callAs(ts::idOf<model, "device/Configure">(), Configure{device.settings});
-const auto reset = localCommands.callAs(0); // No request.
+const auto configured = commands.callRaw(ts::idOf<model, "device/Configure">(), Configure{device.settings});
+const auto reset = localCommands.callRaw(0); // No request.
 
 // Low-level Service: exact result wrapper та exact request type.
-const auto snapshot = services.callAs<ts::ServiceResult<Snapshot>>(ts::idOf<model, "device/Snapshot">(), Query{0});
-const auto settings = services.callAs<ts::BorrowedServiceResult<Settings>>(ts::idOf<model, "device/Settings">(), Query{0});
-const auto ping = services.callAs<ts::ServiceResult<void>>(ts::idOf<model, "device/Ping">()); // No request/payload.
+const auto snapshot = services.callRaw<ts::ServiceResult<Snapshot>>(ts::idOf<model, "device/Snapshot">(), Query{0});
+const auto settings = services.callRaw<ts::BorrowedServiceResult<Settings>>(ts::idOf<model, "device/Settings">(), Query{0});
+const auto ping = services.callRaw<ts::ServiceResult<void>>(ts::idOf<model, "device/Ping">()); // No request/payload.
 ```
 
 Numeric `As` conversions checked; struct/array потребують exact C++ type.
-Low-level Command `callAs` повертає `NativeCallResult<CommandResult>`; Service
-`callAs<Result>` — `NativeCallResult<Result>`. Request і Service result wrapper
+Low-level Command `callRaw` повертає `NativeCallResult<CommandResult>`; Service
+`callRaw<Result>` — `NativeCallResult<Result>`. Request і Service result wrapper
 мають точно збігатися з declaration; conversions не виконуються. Input width
 перевіряється до narrowing, table/catalog має бути lvalue.
 `NativeCallStatus` — `Ok`, `NotFound`, `SignatureMismatch`. Останні дві відмови

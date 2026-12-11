@@ -82,15 +82,15 @@ int main()
 	CHECK(copy.status() == ts::FieldReadStatus::Ok && copy.value().period == 10);
 	CHECK(fields.readAsResult<double>(id).status() == ts::FieldReadStatus::TypeMismatch);
 	CHECK(fields.readAsResult<Config>(0xffff).status() == ts::FieldReadStatus::NotFound);
-	const auto command = commands.callAs(id, Request{25});
+	const auto command = commands.callRaw(id, Request{25});
 	CHECK(command.status() == ts::NativeCallStatus::Ok);
 	CHECK(command.value() == ts::CommandResult::Executed);
 	CHECK(config.value().period == 25 && copy.value().period == 10);
-	CHECK(commands.callAs(id, Config{25}).status() == ts::NativeCallStatus::SignatureMismatch);
-	const auto reply = services.callAs<ts::ServiceResult<Reply>>(id, Request{1});
+	CHECK(commands.callRaw(id, Config{25}).status() == ts::NativeCallStatus::SignatureMismatch);
+	const auto reply = services.callRaw<ts::ServiceResult<Reply>>(id, Request{1});
 	CHECK(reply.hasValue() && reply.value().hasValue());
 	CHECK(reply.value().value().period == 25);
-	const auto refused = services.callAs<ts::ServiceResult<Reply>>(id, Request{0});
+	const auto refused = services.callRaw<ts::ServiceResult<Reply>>(id, Request{0});
 	CHECK(refused.hasValue() && refused.value().status() == ts::ServiceStatus::Busy);
 	unsigned entries = 0;
 	fields.forEachEntry(

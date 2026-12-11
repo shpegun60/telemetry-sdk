@@ -10,6 +10,9 @@
 #include <integration/read_many/Watch.hpp>
 #include <integration/encoded/Subscriber.hpp>
 #include <integration/qt/ConnectionStorage.hpp>
+#include <integration/qt/Values.hpp>
+#include <integration/workbench/Operations.hpp>
+#include <QtCore/QPointer>
 #include <integration/read_many/Workbench.hpp>
 #include <integration/batch/Workbench.hpp>
 #include <integration/files/Workbench.hpp>
@@ -455,6 +458,189 @@ public:
 		    timeoutMs));
 	}
 
+	// A Field, a Command or a Service by its path, resolved once against this
+	// connection: group/.../name, then .member and [i] for part of a Field.
+	// Its calls go through the session, so nothing waits for wake():
+	//   const auto gain = session.endpoint("adc/Config.Gain");   // reads a member
+	//   session.endpoint("adc/Rate").write(1000, done);           // a number, or "1000"
+	//   session.endpoint("adc/Mode").write("Run", done);          // an enum by name
+	//   session.endpoint("adc/Reset").call(done);                 // a Command without a request
+	// Values take the shapes of toVariant() (qt/Values.hpp): a number, a bool,
+	// an enum's name, text for any of them, a QVariantMap for a struct and a
+	// QVariantList for an array. An Endpoint resolved on one connection is
+	// refused (NotAdmitted) on the next; resolve it again.
+	class Endpoint {
+	public:
+		Endpoint() noexcept = default;
+
+		// Resolved: problem() is empty.
+		[[nodiscard]] bool valid() const noexcept
+		{
+			return status_ == dynamic::PathStatus::Ok;
+		}
+
+		[[nodiscard]] explicit operator bool() const noexcept
+		{
+			return valid();
+		}
+
+		[[nodiscard]] dynamic::PathStatus status() const noexcept
+		{
+			return status_;
+		}
+
+		// Why the path did not resolve, in English, naming the path; empty when
+		// it did. A write or a call says why it is refused through its own
+		// problem argument.
+		[[nodiscard]] QString problem() const
+		{
+			return problem_;
+		}
+
+		[[nodiscard]] QString path() const
+		{
+			return path_;
+		}
+
+		[[nodiscard]] std::uint32_t id() const noexcept
+		{
+			return id_;
+		}
+
+		[[nodiscard]] descriptor::Category category() const noexcept
+		{
+			return category_;
+		}
+
+		// Part of a Field (.member or [i]): readable, not writable on its own.
+		[[nodiscard]] bool member() const noexcept
+		{
+			return member_;
+		}
+
+		// A whole Field the device lets a host write.
+		[[nodiscard]] bool writable() const noexcept
+		{
+			return valid() && category_ == descriptor::Category::Field && !member_ &&
+			       (capabilities_ & static_cast<std::uint8_t>(descriptor::Capability::Writable));
+		}
+
+		// Reads the Field; a member's path gives the member's value. The
+		// callback gets a DynamicResult; toVariant(result.value) is the value
+		// in Qt's shapes.
+		template<class F>
+		client::Submission read(F&& callback, std::uint32_t timeoutMs = 30000) const noexcept
+		{
+			client::Status status;
+			auto owner = current(status);
+			if (!owner)
+				return {status, {}};
+			if (category_ != descriptor::Category::Field)
+				return {client::Status::InvalidArgument, {}};
+			if (!member_)
+				return session_->readFieldValue(id_, std::forward<F>(callback), timeoutMs);
+			return session_->readFieldValue(
+			    id_,
+			    [owner, leaf = leaf_, offset = offset_, size = size_,
+			     fn = std::forward<F>(callback)](
+			        const dynamic::DynamicResult& whole) mutable noexcept {
+				    dynamic::DynamicResult part{whole.operation, whole.valueStatus, {}};
+				    if (whole.hasValue()) {
+					    const auto bytes = whole.value.bytes();
+					    const auto view =
+					        bytes && offset + size <= bytes.value.size()
+					            ? owner->schema.view(leaf, bytes.value.subspan(offset, size))
+					            : runtime::Result<runtime::DynamicValueView>{
+					                  runtime::Status::InvalidPayload, {}};
+					    part.valueStatus =
+					        view ? dynamic::ValueStatus::Ok : dynamic::ValueStatus::InvalidPayload;
+					    if (view)
+						    part.value = view.value;
+				    }
+				    fn(part);
+			    },
+			    timeoutMs);
+		}
+
+		// Writes the whole Field from value. Refused before anything is sent -
+		// InvalidArgument, or ReadOnly for a Field the device does not let a
+		// host write - with problem saying why: a Command, a member, a value
+		// that does not fit the Field's type.
+		template<class F>
+		client::Submission write(const QVariant& value, F&& callback,
+		                         std::uint32_t timeoutMs = 30000, QString* problem = nullptr) const
+		{
+			client::Status status;
+			auto owner = current(status);
+			if (!owner)
+				return refused(status, problem);
+			const auto kind = category_ != descriptor::Category::Field
+			                      ? dynamic::PathStatus::WrongKind
+			                  : member_     ? dynamic::PathStatus::MemberWrite
+			                  : !writable() ? dynamic::PathStatus::ReadOnly
+			                                : dynamic::PathStatus::Ok;
+			if (kind != dynamic::PathStatus::Ok)
+				return refusedPath(kind, "write", problem);
+			QByteArray bytes;
+			if (!encodeValue(owner->schema, type_, value, bytes, problem))
+				return {client::Status::InvalidArgument, {}};
+			return session_->submitOperation(owner, client::Operation::FieldWrite, id_, bytes,
+			                                 std::forward<F>(callback), timeoutMs);
+		}
+
+		// Calls the Command or the Service with request (nothing for one that
+		// takes none); a Service's callback gets its response as the result's value.
+		template<class F>
+		client::Submission call(const QVariant& request, F&& callback,
+		                        std::uint32_t timeoutMs = 30000, QString* problem = nullptr) const
+		{
+			client::Status status;
+			auto owner = current(status);
+			if (!owner)
+				return refused(status, problem);
+			if (category_ == descriptor::Category::Field)
+				return refusedPath(dynamic::PathStatus::WrongKind, "call", problem);
+			QByteArray bytes;
+			if (!encodeValue(owner->schema, type_, request, bytes, problem))
+				return {client::Status::InvalidArgument, {}};
+			return session_->submitOperation(owner,
+			                                 category_ == descriptor::Category::Command
+			                                     ? client::Operation::Command
+			                                     : client::Operation::Service,
+			                                 id_, bytes, std::forward<F>(callback), timeoutMs);
+		}
+
+		template<class F>
+		client::Submission call(F&& callback, std::uint32_t timeoutMs = 30000,
+		                        QString* problem = nullptr) const
+		{
+			return call(QVariant{}, std::forward<F>(callback), timeoutMs, problem);
+		}
+
+	private:
+		friend class ConnectionSession;
+
+		// The connection's storage while it is the one this was resolved on.
+		std::shared_ptr<ConnectionStorage> current(client::Status& status) const noexcept;
+		client::Submission refused(client::Status status, QString* problem) const;
+		client::Submission refusedPath(dynamic::PathStatus status, std::string_view method,
+		                               QString* problem) const;
+
+		QPointer<ConnectionSession> session_;
+		std::weak_ptr<ConnectionStorage> storage_;
+		QString path_, problem_;
+		dynamic::PathStatus status_ = dynamic::PathStatus::NotAdmitted;
+		std::uint32_t id_ = 0, offset_ = 0, size_ = 0;
+		TypeId type_ = 0, leaf_ = 0;
+		descriptor::Category category_ = descriptor::Category::Field;
+		std::uint8_t capabilities_ = 0;
+		bool member_ = false;
+	};
+
+	// The endpoint at path on this connection; when it does not resolve,
+	// valid() is false and problem() says why, naming the path.
+	Endpoint endpoint(const QString& path) const;
+
 	// The session's own storage and Workbench, for hosts that submit to the
 	// Workbench directly (a Configurator's refresh or apply). The session runs
 	// only when it has work and cannot see a request submitted past it: call
@@ -520,6 +706,42 @@ private:
 		if (submitted)
 			pumpSoon();
 		return submitted;
+	}
+
+	// One FieldWrite, Command or Service with payload on the session's FIFO,
+	// as a mutation: dataInvalidated() follows an accepted one.
+	template<class F>
+	client::Submission submitOperation(const std::shared_ptr<ConnectionStorage>& owner,
+	                                   client::Operation operation, std::uint32_t id,
+	                                   const QByteArray& payload, F&& callback,
+	                                   std::uint32_t timeoutMs) noexcept
+	{
+		static_assert(
+		    std::is_nothrow_invocable_v<std::decay_t<F>&, const dynamic::DynamicResult&>,
+		    "The callback must be noexcept: add noexcept to the lambda, [&](const auto& result) noexcept { ... }");
+		static_assert(
+		    std::is_nothrow_constructible_v<std::decay_t<F>, F&&>,
+		    "The callback must be moved in without throwing: capture what it needs by reference or by noexcept-movable values");
+		if (!timeoutMs || timeoutMs > client::maxTimeoutMs)
+			return {client::Status::InvalidArgument, {}};
+		if constexpr (std::is_pointer_v<std::remove_reference_t<F>>)
+			if (!callback)
+				return {client::Status::InvalidArgument, {}};
+		SubmissionScope scope{*this};
+		const auto binding = workbench::bindOperation(owner->inspector, operation, id);
+		if (!binding)
+			return {binding.status, {}};
+		const auto submitted = workbench::submitOperation(
+		    owner->inspector, binding.endpoint,
+		    client::Input{reinterpret_cast<const std::byte*>(payload.constData()),
+		                  static_cast<std::size_t>(payload.size())},
+		    [owner, callable = std::forward<F>(callback)](
+		        const dynamic::DynamicResult& result) mutable noexcept {
+			    callable(result);
+		    },
+		    timeoutMs);
+		scope.mutation = bool(submitted);
+		return pumpAfter(submitted);
 	}
 	struct Impl;
 

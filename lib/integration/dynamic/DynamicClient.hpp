@@ -509,7 +509,10 @@ public:
 	// works until another admission (then NotAdmitted). read() of a member path
 	// delivers the member's view; write() takes whole Fields; call() takes the
 	// request payload. A refused operation returns InvalidArgument (ReadOnly for a
-	// read-only write) and accepts() names the reason for describePath().
+	// read-only write) and accepts() names the reason for describePath(). The
+	// handle of a path that did not resolve refuses the same way, accepts() saying
+	// why (NoEndpoint, NoMember, MemberOfCall), so a chained
+	// endpoint(path).handle.read() with a misspelt path is not mistaken for NotAdmitted.
 	class PathHandle {
 	public:
 		PathHandle() noexcept = default;
@@ -535,9 +538,13 @@ public:
 			return leafType_;
 		}
 
-		// Ok, or why read (FieldRead), write (FieldWrite) or call (Command/Service) is refused.
+		// Ok, or why read (FieldRead), write (FieldWrite) or call (Command/Service) is
+		// refused - for a handle whose path did not resolve, why it did not: a
+		// chained endpoint(path).handle.read() with a misspelt path is NoEndpoint.
 		[[nodiscard]] PathStatus accepts(client::Operation operation) const noexcept
 		{
+			if (resolved_ != PathStatus::Ok)
+				return resolved_;
 			const bool field = category_ == descriptor::Category::Field;
 			if (operation == client::Operation::FieldRead)
 				return field ? PathStatus::Ok : PathStatus::WrongKind;
@@ -557,8 +564,8 @@ public:
 		[[nodiscard]] client::Submission read(F&& callback,
 		                                      std::uint32_t timeoutMs = 30000) const noexcept
 		{
-			if (accepts(client::Operation::FieldRead) != PathStatus::Ok)
-				return {client::Status::InvalidArgument, {}};
+			if (const auto status = accepts(client::Operation::FieldRead); status != PathStatus::Ok)
+				return {refusal(status), {}};
 			const auto bound = binding(client::Operation::FieldRead);
 			if (!bound)
 				return {bound.status, {}};
@@ -591,9 +598,7 @@ public:
 		{
 			const auto status = accepts(client::Operation::FieldWrite);
 			if (status != PathStatus::Ok)
-				return {status == PathStatus::ReadOnly ? client::Status::ReadOnly
-				                                       : client::Status::InvalidArgument,
-				        {}};
+				return {refusal(status), {}};
 			const auto bound = binding(client::Operation::FieldWrite);
 			if (!bound)
 				return {bound.status, {}};
@@ -605,8 +610,8 @@ public:
 		[[nodiscard]] client::Submission call(client::Input payload, F&& callback,
 		                                      std::uint32_t timeoutMs = 30000) const noexcept
 		{
-			if (accepts(client::Operation::Command) != PathStatus::Ok)
-				return {client::Status::InvalidArgument, {}};
+			if (const auto status = accepts(client::Operation::Command); status != PathStatus::Ok)
+				return {refusal(status), {}};
 			const auto operation = category_ == descriptor::Category::Command
 			                           ? client::Operation::Command
 			                           : client::Operation::Service;
@@ -635,6 +640,16 @@ public:
 			return client_->bind(operation, id_);
 		}
 
+		// The submission status for a refusal: no admission is NotAdmitted, a
+		// read-only write ReadOnly, anything else about the path InvalidArgument.
+		[[nodiscard]] static client::Status refusal(PathStatus status) noexcept
+		{
+			return status == PathStatus::NotAdmitted ? client::Status::NotAdmitted
+			       : status == PathStatus::ReadOnly  ? client::Status::ReadOnly
+			                                         : client::Status::InvalidArgument;
+		}
+
+		PathStatus resolved_ = PathStatus::NotAdmitted;
 		DynamicClient* client_ = nullptr;
 		std::uint64_t epoch_ = 0;
 		std::uint32_t id_ = 0, offset_ = 0, size_ = 0;
@@ -660,15 +675,19 @@ public:
 	// its reason; describePath(status, path, ...) gives the shared wording.
 	[[nodiscard]] PathResult endpoint(std::string_view path) noexcept
 	{
+		const auto refused = [](PathStatus status) noexcept {
+			PathHandle handle;
+			handle.resolved_ = status;
+			return PathResult{status, handle};
+		};
 		if (!isCurrent())
-			return {PathStatus::NotAdmitted, {}};
+			return refused(PathStatus::NotAdmitted);
 		const auto target = state_.schema.resolvePath(path);
 		if (!target)
-			return {target.status == runtime::Status::MemberNotFound ||
-			                target.status == runtime::Status::IndexOutOfRange
-			            ? PathStatus::NoMember
-			            : PathStatus::NoEndpoint,
-			        {}};
+			return refused(target.status == runtime::Status::MemberNotFound ||
+			                       target.status == runtime::Status::IndexOutOfRange
+			                   ? PathStatus::NoMember
+			                   : PathStatus::NoEndpoint);
 		const auto& found = *target.value.endpoint;
 		const auto leaf = target.value.handle.leafType();
 		PathHandle handle;
@@ -683,7 +702,8 @@ public:
 		const auto* type = state_.schema.type(leaf);
 		handle.size_ = type ? type->wireBytes : 0;
 		if (handle.member_ && found.category != descriptor::Category::Field)
-			return {PathStatus::MemberOfCall, {}};
+			return refused(PathStatus::MemberOfCall);
+		handle.resolved_ = PathStatus::Ok;
 		return {PathStatus::Ok, handle};
 	}
 

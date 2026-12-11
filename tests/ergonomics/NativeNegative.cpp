@@ -36,34 +36,34 @@ using Result = telemetry::ServiceResult<Reply>;
 void test()
 {
 #if CASE == 1
-	(void)commands.callAs<unsigned short>(65537, Request{});
+	(void)commands.call<unsigned short>(65537, Request{});
 #elif CASE == 2
-	(void)commandCatalog.callAs<unsigned short>(65537, Request{});
+	(void)commandCatalog.call<unsigned short>(65537, Request{});
 #elif CASE == 3
-	(void)services.callAs<Result, unsigned short>(65537, Request{});
+	(void)services.callRaw<Result, unsigned short>(65537, Request{});
 #elif CASE == 4
-	(void)serviceCatalog.callAs<Result, unsigned short>(65537, Request{});
+	(void)serviceCatalog.callRaw<Result, unsigned short>(65537, Request{});
 #elif CASE == 5
 	volatile Request request{};
-	(void)commands.callAs(0, request);
+	(void)commands.callRaw(0, request);
 #elif CASE == 6
 	volatile Request request{};
-	(void)services.callAs<Result>(0, request);
+	(void)services.callRaw<Result>(0, request);
 #elif CASE == 7
-	(void)std::move(commands).callAs(0, Request{});
+	(void)std::move(commands).callRaw(0, Request{});
 #elif CASE == 8
-	(void)std::move(services).callAs<Result>(0, Request{});
+	(void)std::move(services).callRaw<Result>(0, Request{});
 #elif CASE == 9
-	(void)std::move(commandCatalog).callAs(0, Request{});
+	(void)std::move(commandCatalog).callRaw(0, Request{});
 #elif CASE == 10
-	(void)std::move(serviceCatalog).callAs<Result>(0, Request{});
+	(void)std::move(serviceCatalog).callRaw<Result>(0, Request{});
 #elif CASE == 11
-	// The payload form callAs<Reply>() is valid; raw-pointer output stays invalid.
-	(void)services.callAs<Reply*>(0, Request{});
+	// The payload form call<Reply>() is valid; raw-pointer output stays invalid.
+	(void)services.call<Reply*>(0, Request{});
 #elif CASE == 12
-	(void)services.callAs<const Result>(0, Request{});
+	(void)services.call<const Result>(0, Request{});
 #elif CASE == 13
-	(void)services.callAs<Result&>(0, Request{});
+	(void)services.callRaw<Result&>(0, Request{});
 #elif CASE == 14
 	(void)telemetry::NativeCallResult<Result>::successFrom([] {
 		return Reply{};

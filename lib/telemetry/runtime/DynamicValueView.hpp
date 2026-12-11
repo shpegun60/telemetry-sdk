@@ -179,7 +179,7 @@ template<class T>
 // identity/type/extent checks; they perform no path lookup or value traversal.
 // Public methods:
 // - create()/valid(): Validate a borrowed root value and inspect schema liveness.
-// - typeId()/rootTypeId()/wireOffset(): Inspect stored identifiers and position.
+// - typeId()/rootTypeId()/wireOffset()/schema(): Inspect identifiers, position and schema.
 // - bytes()/member()/index(): Access checked borrowed bytes or navigate children.
 // - get()/enumUnderlying()/enumName(): Read exact scalars and open enum values.
 class DynamicValueView {
@@ -226,6 +226,12 @@ public:
 	[[nodiscard]] TypeId rootTypeId() const noexcept
 	{
 		return root_;
+	}
+
+	// The schema the view reads with: its types, members' and enum entries' names.
+	[[nodiscard]] const RuntimeSchema& schema() const noexcept
+	{
+		return schema_;
 	}
 
 	[[nodiscard]] std::uint32_t wireOffset() const noexcept

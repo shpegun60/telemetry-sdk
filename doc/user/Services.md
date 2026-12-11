@@ -19,7 +19,7 @@ aggregate struct; response також є aggregate struct або Void.
 
 Definition та static `call<Id>()` повертають owning `ServiceResult<Response>`
 або borrowed `BorrowedServiceResult<Response>`. Для runtime ID рекомендовано
-`callAs<Response>(id[, request])` чи `callBorrowed<Response>(id[, request])`:
+`call<Response>(id[, request])` чи `callBorrowed<Response>(id[, request])`:
 один result із спільним native status; [Flat runtime API](FlatNative.md).
 У callbacks та encoded API application status відділений від
 encoded routing/codec status. Один і той самий callback працює для direct
@@ -205,7 +205,8 @@ Name storage borrowed і immutable. Non-null, nonempty valid UTF-8 name має
 fit string ceiling. Invalid factory name — constexpr construction diagnostic
 або runtime `abort`, а не ServiceStatus. Descriptor перевіряє duplicate names
 у відповідних scopes; native/encoded endpoint lookup використовує positions.
-Units, limits, defaults та application metadata factory не додає.
+Factory не додає units, limits чи defaults: діапазон, unit і default request
+беруться з `TypeReflection<Request>::limits` ([Value limits](ValueLimits.md)).
 
 ### Slot форми для різних response contracts
 
@@ -379,12 +380,12 @@ declaration order. `model.services()` — catalogs моделі (internal engine
 | --- | --- | --- |
 | `local.get<Position>()` | `const ServiceDefinition&` | Exact declaration |
 | `local.call<Position>()`, `call<Position>(request)` | Definition `Result` | Static local typed call |
-| `local.callAs<Response>(position[, request])` | `ServiceCallResult<Response>` | Рекомендований owning runtime виклик; `Response` може бути `void` |
+| `local.call<Response>(position[, request])` | `ServiceCallResult<Response>` | Рекомендований owning runtime виклик; `Response` може бути `void` |
 | `local.callBorrowed<Response>(position[, request])` | `BorrowedServiceCallResult<Response>` | Рекомендований borrowed runtime виклик |
-| `local.callAs<Result>(position[, request])` | `NativeCallResult<Result>` | Low-level exact result wrapper та routing окремо |
-| `model.services().callAs<Response>(id[, request])` | `ServiceCallResult<Response>` | Рекомендований owning runtime packed-ID виклик |
+| `local.callRaw<Result>(position[, request])` | `NativeCallResult<Result>` | Low-level exact result wrapper та routing окремо |
+| `model.services().call<Response>(id[, request])` | `ServiceCallResult<Response>` | Рекомендований owning runtime packed-ID виклик |
 | `model.services().callBorrowed<Response>(id[, request])` | `BorrowedServiceCallResult<Response>` | Рекомендований borrowed runtime packed-ID виклик |
-| `model.services().callAs<Result>(id[, request])` | `NativeCallResult<Result>` | Low-level exact result wrapper та routing окремо |
+| `model.services().callRaw<Result>(id[, request])` | `NativeCallResult<Result>` | Low-level exact result wrapper та routing окремо |
 | `size()`, `empty()` | `size_t`, `bool` | Local entry count / catalog group count |
 | `data()`, `begin()`, `end()` | Borrowed row pointers | Erased rows/catalog iteration |
 | `operator[](i)` | `const ServiceEntry&` / `const ServiceCatalog&` | Unchecked, `i < size()` required |
@@ -431,13 +432,13 @@ metadata без response invocation. Приклади й усі traversal contra
 
 ```cpp
 const Query request{1};
-const auto result = services.callAs<Reply>(ts::idOf<model, "device/Query">(), request);
+const auto result = services.call<Reply>(ts::idOf<model, "device/Query">(), request);
 assert(result && result.status() == ts::ServiceCallStatus::Ok);
 assert(result.value().sequence == 7);
 
 const auto borrowed = localServices.callBorrowed<Reply>(2);
 assert(borrowed && borrowed.valueOrNull() == &device.cached);
-const auto ping = localServices.callAs<void>(3);
+const auto ping = localServices.call<void>(3);
 assert(ping);
 ping.value(); // Successful void operation; response object відсутній.
 ```
@@ -451,7 +452,7 @@ selection **та** application success. Спільний `ServiceCallStatus` м�
 
 Owning `ServiceCallResult<T>::valueOrNull()` доступний лише для `&` / `const&`;
 `&&` / `const&&` overloads видалені. Спочатку збережіть result у змінній:
-`const auto result = services.callAs<Reply>(id, request);`, а потім отримайте
+`const auto result = services.call<Reply>(id, request);`, а потім отримайте
 pointer через `result.valueOrNull()`. Pointer не продовжує lifetime result.
 Навіть immediate-use виклик accessor на owning temporary не компілюється.
 Це source contract без runtime checks чи зміни layout; owning `value() &&`
@@ -467,12 +468,12 @@ Binding unavailable чи application refusal дає false result без response
 response copy/move або heap. Existing borrowed lifetime/synchronization rules
 збережено. Повні signatures: [Flat runtime API](FlatNative.md).
 
-### Low-level exact runtime `callAs`
+### Low-level exact runtime `callRaw`
 
 Наступний API збережено без змін для caller, якому потрібні окремі routing
 і application statuses. Static `call<Position/Id>()` та encoded API теж незмінні.
 
-`callAs<Result>(position_or_id[, request])` повертає `NativeCallResult<Result>`.
+`callRaw<Result>(position_or_id[, request])` повертає `NativeCallResult<Result>`.
 `Result` має бути exact `ServiceResult<Response>`,
 `BorrowedServiceResult<Response>` або `ServiceResult<void>`, який повертає
 definition `call()`. Request теж exact після зняття cv/ref. Plain `Response`
@@ -496,19 +497,19 @@ const bool selected = services.visit(id, [&](const auto& definition) {
 });
 ```
 
-Для одного known Request/Result у low-level формі достатньо `callAs`:
+Для одного known Request/Result у low-level формі достатньо `callRaw`:
 
 ```cpp
 const Query request{1};
-const auto result = services.callAs<ts::ServiceResult<Reply>>(
+const auto result = services.callRaw<ts::ServiceResult<Reply>>(
     ts::idOf<model, "device/Query">(), request);
 assert(result.status() == ts::NativeCallStatus::Ok && result.hasValue());
 assert(result.value().status() == ts::ServiceStatus::Ok);
 assert(result.value().hasValue() && result.value().value().sequence == 7);
 
-const auto borrowed = localServices.callAs<ts::BorrowedServiceResult<Reply>>(2);
+const auto borrowed = localServices.callRaw<ts::BorrowedServiceResult<Reply>>(2);
 assert(borrowed.hasValue() && borrowed.value().valueOrNull() == &device.cached);
-const auto ping = localServices.callAs<ts::ServiceResult<void>>(3);
+const auto ping = localServices.callRaw<ts::ServiceResult<void>>(3);
 assert(ping.hasValue() && ping.value().hasValue());
 ```
 
@@ -547,7 +548,7 @@ response або Request, на який response може посилатися.
 wrapper у це сховище, без additional move, optional accumulator чи dummy
 response. Owning result займає bytes власного payload; caller обирає, де
 тримати wrapper, і budgets callback stack. Borrowed wrapper позичає response
-за тим самим lifetime contract; callAs не продовжує lifetime request/response.
+за тим самим lifetime contract; callRaw не продовжує lifetime request/response.
 Encoded Workspace та local-object policy лишаються своїм окремим contract.
 
 Runtime calls вимагають lvalue table/catalog і перевіряють input width до

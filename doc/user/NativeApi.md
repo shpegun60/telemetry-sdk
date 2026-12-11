@@ -85,15 +85,15 @@ Global access додає відповідні
 | --- | --- | --- |
 | A. Compile-time exact | `handle.read()`, `handle.write(value)`, `handle.call(request)`, `ts::read<model, "path">()`; local `read<Position>()` | Рекомендований application API, коли endpoint відомий компілятору |
 | B. Typed traversal | `forEach(visitor)` | Обійти всі concrete definitions із їхніми native типами |
-| C. Runtime ID, typed endpoint | `readAs<T>`, Command `call`, Service `callAs<Response>` / `callBorrowed<Response>`, `visit(id, visitor)` | Known native type або concrete definition у runtime |
+| C. Runtime ID, typed endpoint | `readAs<T>`, Command `call`, Service `call<Response>` / `callBorrowed<Response>`, `visit(id, visitor)` | Known native type або concrete definition у runtime |
 | D. Erased/encoded | `model.fieldIndex()` / `commandIndex()` / `serviceIndex()` або чотири ModelView encoded functions | Окремий byte API для transport/backend; [canonical reference](Model.md#encoded-api-catalog-index-або-modelview) |
 
 Local tables використовують Position замість global Id. Для Field також є
 прямий runtime `readAs<T>/writeAs`, коли caller знає потрібний native тип.
 Command має flat `call(id[, request])`; Service —
-`callAs<Response>(id[, request])` та `callBorrowed<Response>(id[, request])`.
+`call<Response>(id[, request])` та `callBorrowed<Response>(id[, request])`.
 Для окремого routing/application outcome лишаються unchanged low-level
-Command `callAs` і Service `callAs<Result>` із exact result wrapper.
+Command `callRaw` і Service `callRaw<Result>` із exact result wrapper.
 [Flat runtime API](FlatNative.md) показує один success check та один `value()`.
 **`forEach` і range-for не виконують getter, Command або Service автоматично.**
 `forEach/visit` викликають лише ваш visitor; сам visitor вирішує, чи потрібна
@@ -787,9 +787,9 @@ Command і Service підтримують runtime exact native calls без visi
 | Family | Local / catalog call | Result |
 | --- | --- | --- |
 | Command | `call(position_or_id[, request])` | `CommandCallStatus` |
-| Owning Service | `callAs<Response>(position_or_id[, request])` | `ServiceCallResult<Response>` |
+| Owning Service | `call<Response>(position_or_id[, request])` | `ServiceCallResult<Response>` |
 | Borrowed Service | `callBorrowed<Response>(position_or_id[, request])` | `BorrowedServiceCallResult<Response>` |
-| Void response Service | `callAs<void>(position_or_id[, request])` | `ServiceCallResult<void>` |
+| Void response Service | `call<void>(position_or_id[, request])` | `ServiceCallResult<void>` |
 
 Ці рекомендовані форми повертають один native outcome. Для Service один
 `hasValue()` / explicit `bool` означає successful routing та application
@@ -815,10 +815,10 @@ copy/move чи heap; borrowed lifetime rules ті самі. Повний опи�
 
 | Family | Local / catalog call | Low-level result |
 | --- | --- | --- |
-| Command | `callAs(position_or_id[, request])` | `NativeCallResult<CommandResult>` |
-| Service | `callAs<ServiceResult<Response>>(position_or_id[, request])` | `NativeCallResult<ServiceResult<Response>>` |
-| Borrowed Service | `callAs<BorrowedServiceResult<Response>>(position_or_id[, request])` | `NativeCallResult<BorrowedServiceResult<Response>>` |
-| Void response Service | `callAs<ServiceResult<void>>(position_or_id[, request])` | `NativeCallResult<ServiceResult<void>>` |
+| Command | `callRaw(position_or_id[, request])` | `NativeCallResult<CommandResult>` |
+| Service | `callRaw<ServiceResult<Response>>(position_or_id[, request])` | `NativeCallResult<ServiceResult<Response>>` |
+| Borrowed Service | `callRaw<BorrowedServiceResult<Response>>(position_or_id[, request])` | `NativeCallResult<BorrowedServiceResult<Response>>` |
+| Void response Service | `callRaw<ServiceResult<void>>(position_or_id[, request])` | `NativeCallResult<ServiceResult<void>>` |
 
 Request після зняття cv/ref має точно збігатися з declaration; request та
 response conversions не виконуються. Service Result — exact wrapper від
@@ -844,8 +844,8 @@ const telemetry::CommandTable commands{telemetry::command<&reset>("Reset")};
 const telemetry::ServiceTable services{telemetry::service<&snapshot>("Snapshot")};
 
 void run(std::uint64_t position) {
-    const auto action = commands.callAs(position);
-    const auto reply = services.callAs<telemetry::ServiceResult<Reply>>(position);
+    const auto action = commands.callRaw(position);
+    const auto reply = services.callRaw<telemetry::ServiceResult<Reply>>(position);
     if (action.hasValue())
         assert(action.value() == telemetry::CommandResult::Executed);
     if (reply.hasValue() && reply.value().hasValue())
@@ -978,7 +978,7 @@ Metadata views позичені; вони не є копією application state
 Flat status enums описують native runtime outcome і не є wire codes.
 `ServiceCallStatus::Ok` означає successful routing **та** application success;
 `CommandCallStatus::Accepted` не встановлює completion. Невизначений numeric
-Command callback code у flat API дає `Failed`, а low-level `callAs` зберігає raw code.
+Command callback code у flat API дає `Failed`, а low-level `callRaw` зберігає raw code.
 
 Застосунок повертає статус за своєю операцією. Library також повідомляє
 відсутній binding чи invalid native lookup/conversion через відповідні наявні
@@ -1124,14 +1124,16 @@ flowchart TD
     M --> P[Optional descriptor / values providers]
 ```
 
-Declaration не приймає units, min/max, scale, visibility, access rights,
-формулу перерахунку чи «тип приладу» як semantic metadata. Structural schema
-описує форму T, names, categories, IDs і declared write capability.
+Declaration не приймає scale, visibility, access rights, формулу перерахунку чи
+«тип приладу» як semantic metadata. Діапазон, unit і default описують опції
+Field і `TypeReflection<T>::limits` ([Value limits](ValueLimits.md)): advisory
+атрибути descriptor для клієнта. Structural schema описує форму T, names,
+categories, IDs і declared write capability.
 
 Library перевіряє wire форму, C++ type agreement, bounds storage/IDs та explicit
 numeric conversions. Setter вирішує, що voltage має бути finite й у діапазоні
 0..300 V, enum дозволений саме зараз, зміна вимагає Apply чи прилад Busy.
-Command/Service вирішують, що було виконано/прийнято/відхилено. Units, labels,
+Command/Service вирішують, що було виконано/прийнято/відхилено. Labels,
 permissions, persistence, queues і transaction lifecycle розміщуються у тому
 шарі застосунку, який володіє цими правилами.
 

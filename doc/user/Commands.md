@@ -39,7 +39,7 @@ Native declaration/local table не потребують Model або Workspace;
 
 Для runtime ID використовуйте `commands.call(id[, request])`: результат —
 один `CommandCallStatus`, що охоплює routing та application outcome.
-Static `call<Id>()`, callback `CommandResult` і low-level `callAs` збережено
+Static `call<Id>()`, callback `CommandResult` і low-level `callRaw` збережено
 без змін. Повний опис: [Flat runtime API](FlatNative.md).
 
 ## 1. Повний приклад
@@ -185,8 +185,9 @@ Overloaded method оберіть explicit member-pointer cast; generic/overloade
 functor обгорніть typed lambda або передайте через exact callable slot.
 Callback та pointer conversion повинні бути nothrow.
 
-Factory не приймає units, limits, default arguments або окрему request
-metadata list. Name — non-null, nonempty valid UTF-8 C-string із bounded
+Factory не приймає units, limits чи default arguments: діапазон, unit і
+default аргументів беруться з `TypeReflection<Request>::limits` request struct
+([Value limits](ValueLimits.md)). Name — non-null, nonempty valid UTF-8 C-string із bounded
 length. Name memory borrowed та immutable. Invalid factory name є
 definition contract violation: constexpr diagnostic або runtime `abort`.
 Duplicate names перевіряє descriptor у межах відповідного catalog, а
@@ -261,9 +262,9 @@ position — pre-order позиція групи дерева.
 | `local.call<Position>()` | `CommandResult` | No-request native action |
 | `local.call<Position>(request)` | `CommandResult` | Exact typed native request |
 | `local.call(position)`, `call(position, request)` | `CommandCallStatus` | Рекомендований runtime виклик з одним outcome |
-| `local.callAs(position)`, `callAs(position, request)` | `NativeCallResult<CommandResult>` | Low-level routing та application status окремо |
+| `local.callRaw(position)`, `callRaw(position, request)` | `NativeCallResult<CommandResult>` | Low-level routing та application status окремо |
 | `model.commands().call(id)`, `call(id, request)` | `CommandCallStatus` | Рекомендований runtime packed-ID виклик |
-| `model.commands().callAs(id)`, `callAs(id, request)` | `NativeCallResult<CommandResult>` | Low-level routing та application status окремо |
+| `model.commands().callRaw(id)`, `callRaw(id, request)` | `NativeCallResult<CommandResult>` | Low-level routing та application status окремо |
 | `size()`, `empty()` | `size_t`, `bool` | Local entry count / catalog group count |
 | `data()`, `begin()`, `end()` | Borrowed row pointers | Erased iteration без execution |
 | `operator[](i)` | `const CommandEntry&` / `const CommandCatalog&` | Unchecked; requires `i < size()` |
@@ -323,14 +324,14 @@ assert(localCommands.call(0) == ts::CommandCallStatus::Executed);
 або відсутній ID дає `NotFound`; wrong Request/no-request форма дає
 `SignatureMismatch` до callback. Empty compatible slot дає `Unavailable`.
 Невизначений numeric callback code відображається у `Failed`; low-level
-`callAs` нижче зберігає його raw value. Enum `CommandResult` і wire values
+`callRaw` нижче зберігає його raw value. Enum `CommandResult` і wire values
 не змінюються. `Accepted` означає прийняту роботу, без встановленого completion.
 Обидві runtime форми вимагають lvalue table/catalog та перевіряють width
 до narrowing. Детальні mapping rules: [Flat runtime API](FlatNative.md).
 
 ### Low-level routing та application status
 
-`callAs(position_or_id[, request])` обирає runtime Command і повертає
+`callRaw(position_or_id[, request])` обирає runtime Command і повертає
 `NativeCallResult<CommandResult>`. Request має точно збігатися з declared
 `Request` після зняття cv/ref; conversions між structs чи numeric members
 не виконуються. Форму без request можна застосувати тільки до `Request = void`.
@@ -357,17 +358,17 @@ const bool selected = commands.visit(id, [&](const auto& definition) {
 `selected == true` ще не означає `Executed`. Traversal visitors не повинні
 бути noexcept, але endpoint callback signatures — повинні.
 
-Та сама операція через збережений low-level `callAs`:
+Та сама операція через збережений low-level `callRaw`:
 
 ```cpp
 const Configure request{40, Mode::Measuring};
 const ts::PackedId id = ts::idOf<model, "control/Configure">();
-const auto result = commands.callAs(id, request);
+const auto result = commands.callRaw(id, request);
 assert(result.status() == ts::NativeCallStatus::Ok);
 assert(result.hasValue());
 assert(result.value() == ts::CommandResult::Executed);
 
-const auto reset = localCommands.callAs(0);
+const auto reset = localCommands.callRaw(0);
 assert(reset.hasValue() && reset.value() == ts::CommandResult::Executed);
 ```
 
@@ -393,7 +394,7 @@ enum через `auto outcome = result.value();`. Pointer guard є compile-time
 Local input приймає integer або scoped position enum; packed ID — integral.
 Negative/wide input перевіряється до narrowing. Методи вимагають lvalue
 table/catalog; names, slots та owners зберігають свої borrowed lifetimes.
-`callAs` виконується синхронно і не додає queue чи request ownership.
+`callRaw` виконується синхронно і не додає queue чи request ownership.
 
 Typed `visit` лишається варіантом для кількох request types, custom result
 handling або доступу до definition. Static `call<Position/Id>` не змінюється;
@@ -473,7 +474,7 @@ owned storage. Він не може зберегти reference на decoded requ
 і `written` у ньому відсутні. Спочатку перевірте dispatch. Тільки `Ok`
 дозволяє інтерпретувати endpointStatus. `Ok + Busy/InvalidValue/Failed`
 показує application refusal, а не codec failure. Definition/static calls та
-low-level `callAs` зберігають raw callback status; flat runtime `call` застосовує
+low-level `callRaw` зберігають raw callback status; flat runtime `call` застосовує
 mapping до `CommandCallStatus`. Encoded execution перевіряє,
 що callback status є одним із defined enumerators.
 

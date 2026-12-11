@@ -205,6 +205,14 @@ static_assert(std::same_as<decltype(*std::declval<Field&>()), Payload&>);
 static_assert(std::same_as<decltype(*std::declval<const Field&>()), const Payload&>);
 static_assert(std::same_as<decltype(*std::declval<Field&&>()), Payload&&>);
 static_assert(std::same_as<decltype(*std::declval<const Field&&>()), const Payload&>);
+// Every handle result but the two status enums reads if (result); none converts implicitly.
+static_assert(std::is_constructible_v<bool, const Service&> &&
+              !std::is_convertible_v<Service, bool>);
+static_assert(std::is_constructible_v<bool, const ts::ServiceResult<void>&> &&
+              !std::is_convertible_v<ts::ServiceResult<void>, bool>);
+static_assert(std::is_constructible_v<bool, const Borrowed&> &&
+              std::is_constructible_v<bool, const Field&>);
+static_assert(bool(ts::ServiceResult<void>::success()));
 static_assert(!HasPointer<ts::ServiceResult<void>&> && !HasPointer<const ts::ServiceResult<void>&>);
 static_assert(!HasPointer<ts::ServiceResult<void>&&> &&
               !HasPointer<const ts::ServiceResult<void>&&>);

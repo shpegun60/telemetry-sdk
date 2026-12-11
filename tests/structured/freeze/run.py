@@ -31,13 +31,13 @@ LIMIT_NAMES = (
     'maxExpandedValueNodes', 'maxGroupDepth', 'maxNameBytes', 'maxPathBytes',
 )
 DIAGNOSTICS = (
-    'Structured field accepts name and bindings only; semantic metadata is not supported',
+    'Structured field accepts name and bindings only; a range, a unit or a default is an option',
     'A Command returns telemetry::CommandResult, or void for always Executed',
     'Command request must be an aggregate struct or void',
     'Service response must be an aggregate struct or void',
     'Structured endpoints must be noexcept',
     'Request must be by value or const lvalue reference, never volatile or a pointer',
-    'Structured command accepts name and one binding only; semantic metadata is not supported',
+    'Structured command accepts name and one binding only; a request takes its range, unit',
     'Field readAs permits numeric conversion or the exact structural type',
     r'(?:no type named .Scalar.|.Scalar. .*does not name a type)',
     r'no matching function for call to .*service',

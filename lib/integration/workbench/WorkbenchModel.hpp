@@ -70,6 +70,8 @@ struct ServiceResult {
 // callback is executing returns Busy. Destruction requires close/process/drained
 // and actual transport release, and must wait until callbacks have returned.
 namespace detail {
+struct OperationAccess;
+
 template<std::size_t N, std::size_t PayloadBytes, std::size_t SnapshotBytes,
          std::size_t CallbackBytes, bool Borrowed>
 class WorkbenchState {
@@ -690,6 +692,7 @@ private:
 	friend struct ::telemetry::integration::read_many::detail::WorkbenchAccess;
 	friend struct ::telemetry::integration::batch::detail::WorkbenchAccess;
 	friend struct ::telemetry::integration::files::detail::WorkbenchAccess;
+	friend struct OperationAccess;
 	template<std::size_t, std::size_t, std::size_t, std::size_t, bool>
 	friend class WorkbenchState;
 

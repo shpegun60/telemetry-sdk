@@ -62,7 +62,7 @@ extern "C" void convenience_large(void* output, std::uint32_t id,
 {
 	using Result = telemetry::NativeCallResult<telemetry::ServiceResult<large_native::Big>>;
 	::new (output) Result(
-	    large_native::table.callAs<telemetry::ServiceResult<large_native::Big>>(id, request));
+	    large_native::table.callRaw<telemetry::ServiceResult<large_native::Big>>(id, request));
 }
 
 extern "C" void convenience_large_global(void* output, std::uint32_t id,
@@ -70,7 +70,7 @@ extern "C" void convenience_large_global(void* output, std::uint32_t id,
 {
 	using Result = telemetry::NativeCallResult<telemetry::ServiceResult<large_native::Big>>;
 	::new (output) Result(
-	    large_native::catalogs.callAs<telemetry::ServiceResult<large_native::Big>>(id, request));
+	    large_native::catalogs.callRaw<telemetry::ServiceResult<large_native::Big>>(id, request));
 }
 
 extern "C" telemetry::BorrowedValue<large_native::Big> borrowed_large(std::uint32_t id)

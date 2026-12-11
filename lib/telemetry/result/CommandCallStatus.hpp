@@ -19,9 +19,9 @@ namespace telemetry {
 
 // A separate native status preserves every CommandResult and its wire codes.
 // Accepted still means queued work, whose completion is application-owned.
-// NotFound covers either routing or application refusal; callAs() retains the
+// NotFound covers either routing or application refusal; callRaw() retains the
 // original distinction for callers that need both outcome layers.
-// An undefined application code maps to Failed; callAs() retains its raw code.
+// An undefined application code maps to Failed; callRaw() retains its raw code.
 enum class CommandCallStatus : std::uint8_t {
 	Executed,
 	Accepted,

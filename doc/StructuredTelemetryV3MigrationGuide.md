@@ -168,7 +168,7 @@ The same holds for descriptor v3.0, which hosts now refuse
 
 Runtime IDs stay: an ID from a packet goes through `model.fields()`,
 `model.commands()` and `model.services()` (`readAs<T>(id)`, `writeAs(id, v)`,
-`visit(id, visitor)`, `call(id[, request])`, `callAs<R>(id[, request])`) or the
+`visit(id, visitor)`, `call(id[, request])`, `callRaw<R>(id[, request])`) or the
 encoded functions over `model.view()`. Local tables (`FieldTable`,
 `CommandTable`, `ServiceTable`) stay for native access without a Model. The
 catalog engine under the tree is internal (`telemetry::detail`); only its own

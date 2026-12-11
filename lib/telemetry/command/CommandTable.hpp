@@ -72,7 +72,7 @@ struct CommandEntry {
 // - forEachWhile(): Visit until false.
 // - visit(): Select checked position.
 // - call(): Invoke native command.
-// - callAs(): Select runtime signature.
+// - callRaw(): Select runtime signature.
 template<class... Definitions>
 class CommandTable {
 	static_assert(sizeof...(Definitions) <= idComponentCapacity,
@@ -199,7 +199,7 @@ public:
 	template<class... Explicit, class Position>
 	    requires(sizeof...(Explicit) == 0 && telemetry::detail::isIdInput<Position>)
 	[[nodiscard]] NativeCallResult<telemetry::CommandResult>
-	callAs(Position position) const& noexcept
+	callRaw(Position position) const& noexcept
 	{
 		if (!telemetry::detail::indexFits<std::uint32_t>(position))
 			return NativeCallResult<telemetry::CommandResult>::failure(NativeCallStatus::NotFound);
@@ -215,7 +215,7 @@ public:
 	    requires(sizeof...(Explicit) == 0 && telemetry::detail::isIdInput<Position> &&
 	             !std::is_volatile_v<Argument>)
 	[[nodiscard]] NativeCallResult<telemetry::CommandResult>
-	callAs(Position position, const Argument& request) const& noexcept
+	callRaw(Position position, const Argument& request) const& noexcept
 	{
 		if (!telemetry::detail::indexFits<std::uint32_t>(position))
 			return NativeCallResult<telemetry::CommandResult>::failure(NativeCallStatus::NotFound);
@@ -230,14 +230,14 @@ public:
 
 	template<class... Explicit, class Position, class... Args>
 	    requires(sizeof...(Explicit) == 0 && telemetry::detail::isIdInput<Position>)
-	void callAs(Position, Args&&...) const&& = delete;
+	void callRaw(Position, Args&&...) const&& = delete;
 
-	// Runtime commands expose one outcome; callAs() keeps routing separately.
+	// Runtime commands expose one outcome; callRaw() keeps routing separately.
 	template<class... Explicit, class Position>
 	    requires(sizeof...(Explicit) == 0 && telemetry::detail::isIdInput<Position>)
 	[[nodiscard]] CommandCallStatus call(Position position) const& noexcept
 	{
-		return result_detail::commandCallStatus(callAs(position));
+		return result_detail::commandCallStatus(callRaw(position));
 	}
 
 	template<class... Explicit, class Position, class Argument>
@@ -245,7 +245,7 @@ public:
 	             !std::is_volatile_v<Argument>)
 	[[nodiscard]] CommandCallStatus call(Position position, const Argument& request) const& noexcept
 	{
-		return result_detail::commandCallStatus(callAs(position, request));
+		return result_detail::commandCallStatus(callRaw(position, request));
 	}
 
 	template<class... Explicit, class Position, class... Args>

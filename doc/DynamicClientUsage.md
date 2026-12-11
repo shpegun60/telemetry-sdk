@@ -44,7 +44,11 @@ auto submitted = config.handle.read(
 `endpoint(path)` resolves the path once against the admitted descriptor;
 the handle's `write(payload, callback)` and `call(request, callback)` take
 canonical bytes, and after another admission a kept handle refuses with
-`NotAdmitted` ([handles](GeneratedNamesAndHandles.md#the-dynamic-clients-endpointpath),
+`NotAdmitted`. A path that does not resolve still gives a handle, so a chained
+`client.endpoint("device/Confg").handle.read(cb)` is refused with
+`InvalidArgument`, and `handle.accepts(operation)` says why: `NoEndpoint`,
+`NoMember` or `MemberOfCall`. `describePath()` puts that into words
+([handles](GeneratedNamesAndHandles.md#the-dynamic-clients-endpointpath),
 [the same operation in four places](user/APIOverview.md#одна-операція-в-чотирьох-місцях)).
 Looking the Field up by group and name and binding its ID
 (`schema.findField("device", "Config")`, `client.bind(cl::Operation::FieldRead,

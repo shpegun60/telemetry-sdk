@@ -47,11 +47,11 @@ are the same at 128 and 256 targets:
 | Wrapper | O2 code / frame, B | Os code / frame, B | Og code / frame, B |
 | --- | ---: | ---: | ---: |
 | Manual Command | 56 / 16 | 48 / 16 | 40 / 16 |
-| Detailed Command `callAs` | 56 / 16 | 36 / 16 | 40 / 16 |
+| Detailed Command `callRaw` | 56 / 16 | 36 / 16 | 40 / 16 |
 | Flat Command `call` | 84 / 16 | 20 / 8 | 20 / 8 |
 | Manual Service | 56 / 16 | 48 / 16 | 32 / 16 |
-| Detailed Service `callAs<ServiceResult<T>>` | 68 / 24 | 40 / 24 | 48 / 24 |
-| Flat Service `callAs<T>` | 68 / 24 | 40 / 24 | 60 / 40 |
+| Detailed Service `callRaw<ServiceResult<T>>` | 68 / 24 | 40 / 24 | 48 / 24 |
+| Flat Service `call<T>` | 68 / 24 | 40 / 24 | 60 / 40 |
 
 Flat Command includes explicit routing/application status mapping. Its O2
 entrypoint is 28 bytes larger. At Os/Og the smaller entrypoint calls helpers;

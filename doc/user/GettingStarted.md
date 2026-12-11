@@ -196,8 +196,9 @@ aggregate struct або void. Field допускає bool, числа, enum, `st
 підтримуваний aggregate. Якщо потрібно передати кілька аргументів команді,
 складіть їх у `Request`, а не створюйте variadic callback.
 
-Типи задає сигнатура функції. Назви додає declaration. Unit, limits, defaults,
-step, persistence і member metadata не є параметрами цього API.
+Типи задає сигнатура функції. Назви додає declaration. Діапазон, unit і default
+додаються опціями після binding, `ts::field("Gain", gain).range(0, 10).unit("V/V")`
+([Value limits](ValueLimits.md)). Step і persistence не є параметрами цього API.
 Докладні [типи й форми binding](NativeApi.md) можна прочитати після першого
 працюючого прикладу.
 
@@ -267,7 +268,7 @@ Handle розв'язує шлях один раз, там, де його ого�
 всього Field, а запис члена був би прихованим read-modify-write.
 
 `read()` не повертає fake zero при unavailable getter. Перевіряйте optional
-або borrowed view. `ServiceResult` перевіряйте через `hasValue()` і `status()`;
+або borrowed view. `ServiceResult` перевіряйте через `if (reply)` (або `hasValue()`) і `status()`;
 він має інший інтерфейс, ніж `std::optional`. `Executed`, `Applied` та
 `ServiceStatus::Ok` — різні success statuses своїх сімейств.
 
@@ -325,7 +326,7 @@ payload і scratch до виклику callback. [Encoded access](Model.md#encod
 frames, які несуть ці операції.
 
 Runtime selection без wire encoding (`readAs`, `writeAs`, `visit`,
-`callAs` за runtime ID) іде через `model.fields()`, `model.commands()` і
+`call`/`callRaw` за runtime ID) іде через `model.fields()`, `model.commands()` і
 `model.services()`; розділ [Runtime ID і local tables](#runtime-id-і-local-tables).
 
 ## Крок 9. Рознесіть application і metadata по своїх файлах
@@ -415,7 +416,7 @@ path, якщо копія не потрібна.
 
 Коли runtime ID та exact native Request/Response відомі, Command викликайте
 через `model.commands().call(id, request)`, а Service — через
-`model.services().callAs<Reply>(id, request)`. Для операцій без Request аргумент
+`model.services().call<Reply>(id, request)`. Для операцій без Request аргумент
 `request` не потрібний. [Flat runtime API](FlatNative.md) описує статуси,
 перевірку сигнатур та borrowed result. `visit` лишається для generic обходу,
 а encoded API — для wire payload. Публічного `makeId` і compile-time доступу

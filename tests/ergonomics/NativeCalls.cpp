@@ -145,93 +145,95 @@ int main()
 	using Borrowed = ts::BorrowedServiceResult<Reply>;
 	static_assert(std::is_trivially_copyable_v<ts::NativeCallResult<ts::CommandResult>>);
 	static_assert(sizeof(ts::NativeCallResult<ts::CommandResult>) <= 4);
-	static_assert(std::same_as<decltype(commands.callAs(0, Request{})),
+	static_assert(std::same_as<decltype(commands.callRaw(0, Request{})),
 	                           ts::NativeCallResult<ts::CommandResult>>);
 	static_assert(
-	    std::same_as<decltype(services.callAs<Owned>(0, Request{})), ts::NativeCallResult<Owned>>);
-	auto command = commands.callAs(0, Request{1});
+	    std::same_as<decltype(services.callRaw<Owned>(0, Request{})), ts::NativeCallResult<Owned>>);
+	auto command = commands.callRaw(0, Request{1});
 	CHECK(command.status() == ts::NativeCallStatus::Ok);
 	CHECK(command.hasValue() && command.value() == ts::CommandResult::Executed);
-	CHECK(commands.callAs(0, Request{0}).value() == ts::CommandResult::Busy);
-	CHECK(commands.callAs(1).value() == ts::CommandResult::Accepted);
+	CHECK(commands.callRaw(0, Request{0}).value() == ts::CommandResult::Busy);
+	CHECK(commands.callRaw(1).value() == ts::CommandResult::Accepted);
 	const auto before = calls;
-	CHECK(commands.callAs(0).status() == ts::NativeCallStatus::SignatureMismatch);
-	CHECK(commands.callAs(1, Request{1}).status() == ts::NativeCallStatus::SignatureMismatch);
-	CHECK(commands.callAs(0, Other{1}).status() == ts::NativeCallStatus::SignatureMismatch);
-	CHECK(commands.callAs(-1, Request{1}).status() == ts::NativeCallStatus::NotFound);
-	CHECK(commands.callAs(std::uint64_t{1} << 32, Request{1}).status() ==
+	CHECK(commands.callRaw(0).status() == ts::NativeCallStatus::SignatureMismatch);
+	CHECK(commands.callRaw(1, Request{1}).status() == ts::NativeCallStatus::SignatureMismatch);
+	CHECK(commands.callRaw(0, Other{1}).status() == ts::NativeCallStatus::SignatureMismatch);
+	CHECK(commands.callRaw(-1, Request{1}).status() == ts::NativeCallStatus::NotFound);
+	CHECK(commands.callRaw(std::uint64_t{1} << 32, Request{1}).status() ==
 	      ts::NativeCallStatus::NotFound);
 	CHECK(calls == before);
-	CHECK(commandCatalog.callAs(0, Request{3}).value() == ts::CommandResult::Executed);
-	CHECK(commandCatalog.callAs(1).value() == ts::CommandResult::Accepted);
-	CHECK(commandCatalog.callAs(0xffff, Request{}).status() == ts::NativeCallStatus::NotFound);
-	CHECK(commandCatalog.callAs(0x10000, Request{}).status() == ts::NativeCallStatus::NotFound);
-	CHECK(commandCatalog.callAs(std::uint64_t{1} << 32, Request{}).status() ==
+	CHECK(commandCatalog.callRaw(0, Request{3}).value() == ts::CommandResult::Executed);
+	CHECK(commandCatalog.callRaw(1).value() == ts::CommandResult::Accepted);
+	CHECK(commandCatalog.callRaw(0xffff, Request{}).status() == ts::NativeCallStatus::NotFound);
+	CHECK(commandCatalog.callRaw(0x10000, Request{}).status() == ts::NativeCallStatus::NotFound);
+	CHECK(commandCatalog.callRaw(std::uint64_t{1} << 32, Request{}).status() ==
 	      ts::NativeCallStatus::NotFound);
-	CHECK(commands.callAs(2, Request{}).value() == ts::CommandResult::Unavailable);
+	CHECK(commands.callRaw(2, Request{}).value() == ts::CommandResult::Unavailable);
 	commandSlot.bind(&configure);
-	CHECK(commands.callAs(2, Request{1}).value() == ts::CommandResult::Executed);
+	CHECK(commands.callRaw(2, Request{1}).value() == ts::CommandResult::Executed);
 	commandSlot.reset();
-	CHECK(commands.callAs(2, Request{}).value() == ts::CommandResult::Unavailable);
+	CHECK(commands.callRaw(2, Request{}).value() == ts::CommandResult::Unavailable);
 	// A void Command answers Executed once it ran, whatever it is bound to;
 	// one with nothing bound is Unavailable and runs nothing.
 	const auto beforeVoid = calls;
-	CHECK(voidCommands.callAs(0).value() == ts::CommandResult::Executed && calls == beforeVoid + 1);
-	CHECK(voidCommands.callAs(1, Request{5}).value() == ts::CommandResult::Executed &&
+	CHECK(voidCommands.callRaw(0).value() == ts::CommandResult::Executed &&
+	      calls == beforeVoid + 1);
+	CHECK(voidCommands.callRaw(1, Request{5}).value() == ts::CommandResult::Executed &&
 	      calls == beforeVoid + 6);
-	CHECK(voidCommands.callAs(2).value() == ts::CommandResult::Executed && counters.resets == 1);
-	CHECK(voidCommands.callAs(3).value() == ts::CommandResult::Unavailable &&
+	CHECK(voidCommands.callRaw(2).value() == ts::CommandResult::Executed && counters.resets == 1);
+	CHECK(voidCommands.callRaw(3).value() == ts::CommandResult::Unavailable &&
 	      calls == beforeVoid + 6);
 	voidSlot.bind(&clearLog);
-	CHECK(voidCommands.callAs(3).value() == ts::CommandResult::Executed && calls == beforeVoid + 7);
-	voidSlot.reset();
-	CHECK(voidCommands.callAs(1).status() == ts::NativeCallStatus::SignatureMismatch &&
+	CHECK(voidCommands.callRaw(3).value() == ts::CommandResult::Executed &&
 	      calls == beforeVoid + 7);
-	auto reply = services.callAs<Owned>(0, Request{29});
+	voidSlot.reset();
+	CHECK(voidCommands.callRaw(1).status() == ts::NativeCallStatus::SignatureMismatch &&
+	      calls == beforeVoid + 7);
+	auto reply = services.callRaw<Owned>(0, Request{29});
 	CHECK(reply.status() == ts::NativeCallStatus::Ok && reply.value().hasValue());
 	CHECK(reply.value().value().value == 29);
-	auto refused = services.callAs<Owned>(0, Request{});
+	auto refused = services.callRaw<Owned>(0, Request{});
 	CHECK(refused.hasValue() && !refused.value().hasValue());
 	CHECK(refused.value().status() == ts::ServiceStatus::Busy);
 	const auto serviceBefore = calls;
-	CHECK(services.callAs<Owned>(0).status() == ts::NativeCallStatus::SignatureMismatch);
-	CHECK(services.callAs<Borrowed>(0, Request{1}).status() ==
+	CHECK(services.callRaw<Owned>(0).status() == ts::NativeCallStatus::SignatureMismatch);
+	CHECK(services.callRaw<Borrowed>(0, Request{1}).status() ==
 	      ts::NativeCallStatus::SignatureMismatch);
-	CHECK(services.callAs<Owned>(1, Request{1}).status() ==
+	CHECK(services.callRaw<Owned>(1, Request{1}).status() ==
 	      ts::NativeCallStatus::SignatureMismatch);
-	CHECK(services.callAs<Owned>(0, Other{}).status() == ts::NativeCallStatus::SignatureMismatch);
-	CHECK(services.callAs<Owned>(-1, Request{}).status() == ts::NativeCallStatus::NotFound);
-	CHECK(services.callAs<Owned>(std::uint64_t{1} << 32, Request{}).status() ==
+	CHECK(services.callRaw<Owned>(0, Other{}).status() == ts::NativeCallStatus::SignatureMismatch);
+	CHECK(services.callRaw<Owned>(-1, Request{}).status() == ts::NativeCallStatus::NotFound);
+	CHECK(services.callRaw<Owned>(std::uint64_t{1} << 32, Request{}).status() ==
 	      ts::NativeCallStatus::NotFound);
 	CHECK(calls == serviceBefore);
-	auto view = serviceCatalog.callAs<Borrowed>(1, Request{});
+	auto view = serviceCatalog.callRaw<Borrowed>(1, Request{});
 	CHECK(view.hasValue() && view.value().valueOrNull() == &borrowed);
 	borrowed.value = 31;
 	CHECK(view.value().value().value == 31);
-	CHECK(services.callAs<ts::ServiceResult<void>>(2).value().hasValue());
-	auto big = serviceCatalog.callAs<ts::ServiceResult<Big>>(3, Request{91});
+	CHECK(services.callRaw<ts::ServiceResult<void>>(2).value().hasValue());
+	auto big = serviceCatalog.callRaw<ts::ServiceResult<Big>>(3, Request{91});
 	CHECK(big.hasValue() && big.value().value().values[0] == 91);
 	CHECK(big.value().value().values[1023] == 0);
-	CHECK(services.callAs<Owned>(4, Request{}).value().status() == ts::ServiceStatus::Unavailable);
+	CHECK(services.callRaw<Owned>(4, Request{}).value().status() == ts::ServiceStatus::Unavailable);
 	serviceSlot.bind(&query);
-	CHECK(serviceCatalog.callAs<Owned>(4, Request{53}).value().value().value == 53);
+	CHECK(serviceCatalog.callRaw<Owned>(4, Request{53}).value().value().value == 53);
 	serviceSlot.reset();
-	CHECK(serviceCatalog.callAs<Owned>(4, Request{}).value().status() ==
+	CHECK(serviceCatalog.callRaw<Owned>(4, Request{}).value().status() ==
 	      ts::ServiceStatus::Unavailable);
-	CHECK(serviceCatalog.callAs<Owned>(0xffff, Request{}).status() ==
+	CHECK(serviceCatalog.callRaw<Owned>(0xffff, Request{}).status() ==
 	      ts::NativeCallStatus::NotFound);
-	CHECK(serviceCatalog.callAs<Owned>(0x10000, Request{}).status() ==
+	CHECK(serviceCatalog.callRaw<Owned>(0x10000, Request{}).status() ==
 	      ts::NativeCallStatus::NotFound);
-	CHECK(serviceCatalog.callAs<Owned>(std::uint64_t{1} << 32, Request{}).status() ==
+	CHECK(serviceCatalog.callRaw<Owned>(std::uint64_t{1} << 32, Request{}).status() ==
 	      ts::NativeCallStatus::NotFound);
 	const ts::CommandTable<> emptyCommands{};
 	const ts::ServiceTable<> emptyServices{};
 	const ts::detail::CommandCatalogTable<> emptyCommandCatalog{};
 	const ts::detail::ServiceCatalogTable<> emptyServiceCatalog{};
-	CHECK(emptyCommands.callAs(0).status() == ts::NativeCallStatus::NotFound);
-	CHECK(emptyServices.callAs<Owned>(0).status() == ts::NativeCallStatus::NotFound);
-	CHECK(emptyCommandCatalog.callAs(0).status() == ts::NativeCallStatus::NotFound);
-	CHECK(emptyServiceCatalog.callAs<Owned>(0).status() == ts::NativeCallStatus::NotFound);
+	CHECK(emptyCommands.callRaw(0).status() == ts::NativeCallStatus::NotFound);
+	CHECK(emptyServices.callRaw<Owned>(0).status() == ts::NativeCallStatus::NotFound);
+	CHECK(emptyCommandCatalog.callRaw(0).status() == ts::NativeCallStatus::NotFound);
+	CHECK(emptyServiceCatalog.callRaw<Owned>(0).status() == ts::NativeCallStatus::NotFound);
 	{
 		auto final = ts::NativeCallResult<Immobile>::successFrom([]() noexcept {
 			return Immobile{};

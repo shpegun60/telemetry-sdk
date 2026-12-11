@@ -11,18 +11,18 @@ the canonical descriptor and values files; the [JavaScript codec](../../web/tele
 decodes those wire types. Applications own transport framing, connection
 state, synchronization and request correlation.
 
-For runtime native IDs use Command `callAs` and Service `callAs<Result>`.
+For runtime native IDs use Command `callRaw` and Service `callRaw<Result>`.
 Field `readBorrowed<T>` returns an exact const view; `readAsResult<T>` retains
 failure reasons. Flat `forEachEntry` includes IDs and catalog names, while
 typed/erased `While` traversal stops on false. See the
 [practical guide](../../doc/user/Ergonomics.md) and
 [complete example](../../examples/user_guide/Ergonomics.cpp).
 
-Runtime Command `call(id[, request])` and Service `callAs<Response>` /
+Runtime Command `call(id[, request])` and Service `call<Response>` /
 `callBorrowed<Response>` expose one outcome without nested access. See the
 [flat native guide](../../doc/user/FlatNative.md) and
 [runnable example](../../examples/user_guide/FlatNative.cpp). Existing detailed
-`callAs<ServiceResult<Response>>` and static calls remain available.
+`callRaw<ServiceResult<Response>>` and static calls remain available.
 
 ## Group trees, paths and named handles
 

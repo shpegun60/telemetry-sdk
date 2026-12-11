@@ -25,8 +25,9 @@ setter. Це може бути напруга, лічильник, режим, �
 Цей довідник описує поточний C++20 API. У прикладах `ts` — локальний alias
 `namespace ts = telemetry;`. Загальний include —
 [`<telemetry/Telemetry.hpp>`](../../lib/telemetry/Telemetry.hpp).
-Назви та bindings є частиною declaration; units, допустимі межі, defaults,
-персистентність і synchronization визначає застосунок.
+Назви та bindings є частиною declaration. Діапазон, unit і default описують
+опції після binding (нижче, [Value limits](ValueLimits.md)). Персистентність і
+synchronization визначає застосунок.
 
 Native FieldDefinition або local `FieldTable` працюють без Model/Workspace;
 catalog потрібний лише для global IDs. Публічні family headers —

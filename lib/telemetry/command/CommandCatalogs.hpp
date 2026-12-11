@@ -132,7 +132,7 @@ namespace detail {
 // - forEachEntryWhile(): Visit erased entries until false.
 // - visit(): Select checked ID.
 // - call(): Invoke native command.
-// - callAs(): Select runtime signature.
+// - callRaw(): Select runtime signature.
 template<class... Groups>
 class CommandCatalogTable {
 	static_assert(sizeof...(Groups) <= idComponentCapacity,
@@ -268,7 +268,7 @@ public:
 	// Keep packed-ID validation before narrowing, then index group and row.
 	template<class... Explicit, std::integral Id>
 	    requires(sizeof...(Explicit) == 0)
-	[[nodiscard]] NativeCallResult<telemetry::CommandResult> callAs(Id id) const& noexcept
+	[[nodiscard]] NativeCallResult<telemetry::CommandResult> callRaw(Id id) const& noexcept
 	{
 		if (!telemetry::detail::indexFits<PackedId>(id))
 			return NativeCallResult<telemetry::CommandResult>::failure(NativeCallStatus::NotFound);
@@ -284,7 +284,7 @@ public:
 	template<class... Explicit, std::integral Id, class Argument>
 	    requires(sizeof...(Explicit) == 0 && !std::is_volatile_v<Argument>)
 	[[nodiscard]] NativeCallResult<telemetry::CommandResult>
-	callAs(Id id, const Argument& request) const& noexcept
+	callRaw(Id id, const Argument& request) const& noexcept
 	{
 		if (!telemetry::detail::indexFits<PackedId>(id))
 			return NativeCallResult<telemetry::CommandResult>::failure(NativeCallStatus::NotFound);
@@ -300,21 +300,21 @@ public:
 
 	template<class... Explicit, std::integral Id, class... Args>
 	    requires(sizeof...(Explicit) == 0)
-	void callAs(Id, Args&&...) const&& = delete;
+	void callRaw(Id, Args&&...) const&& = delete;
 
 	// Runtime commands flatten the existing exact native dispatch outcome.
 	template<class... Explicit, std::integral Id>
 	    requires(sizeof...(Explicit) == 0)
 	[[nodiscard]] CommandCallStatus call(Id id) const& noexcept
 	{
-		return result_detail::commandCallStatus(callAs(id));
+		return result_detail::commandCallStatus(callRaw(id));
 	}
 
 	template<class... Explicit, std::integral Id, class Argument>
 	    requires(sizeof...(Explicit) == 0 && !std::is_volatile_v<Argument>)
 	[[nodiscard]] CommandCallStatus call(Id id, const Argument& request) const& noexcept
 	{
-		return result_detail::commandCallStatus(callAs(id, request));
+		return result_detail::commandCallStatus(callRaw(id, request));
 	}
 
 	template<class... Explicit, std::integral Id, class... Args>
