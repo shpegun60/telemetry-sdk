@@ -742,10 +742,15 @@ void lowBaudDeadlines()
 	auto& values = *qobject_cast<ui::ValueModel*>(fieldClient.values());
 	CHECK(values.rowCount() == 1);
 	const auto root = values.index(0, 0);
-	CHECK(values.data(root, ui::ValueModel::ChildCountRole).toUInt() == 512);
+	// A long array shows ranges of 128, each fetched when opened.
+	CHECK(values.data(root, ui::ValueModel::ItemCountRole).toUInt() == 512);
+	CHECK(values.data(root, ui::ValueModel::ChildCountRole).toUInt() == 4);
 	values.fetchMore(root);
-	CHECK(values.rowCount(root) == 128);
-	CHECK(values.data(values.index(0, 0, root), ui::ValueModel::ValueRole).toString() == "90");
+	CHECK(values.rowCount(root) == 4);
+	const auto range = values.index(0, 0, root);
+	values.fetchMore(range);
+	CHECK(values.rowCount(range) == 128);
+	CHECK(values.data(values.index(0, 0, range), ui::ValueModel::ValueRole).toString() == "90");
 	CHECK(await(
 	    [&] {
 		    return bootstrapClient.connected();
