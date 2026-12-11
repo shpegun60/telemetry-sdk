@@ -5,6 +5,16 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-11: a misspelt path says so in a chained call
+
+API-2, finding (7). A handle from `DynamicClient::endpoint(path)` keeps why its
+path did not resolve. A chained `endpoint("adc/Confg").handle.read(cb)` is now
+refused with `InvalidArgument`, and `handle.accepts(operation)` returns
+`NoEndpoint`, `NoMember` or `MemberOfCall` for `describePath()`. Before, the
+empty handle looked like a lost admission (`NotAdmitted`). With no admission
+the status is still `NotAdmitted`
+([tests/client_handles](../tests/client_handles/README.md)).
+
 ## 2026-12-11: endpoints by path, values as Qt holds them
 
 API-2, finding (6). `qt::ConnectionSession::endpoint(path)` resolves a Field, a

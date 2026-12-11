@@ -13,8 +13,11 @@ whose descriptor is `tests/structured/descriptor/tree.hex` (the runner checks it
   client reads back through the other; Commands and Services answer the same; both
   refuse a read-only write with `ReadOnly`; the nested form, `device.endpoint<"...">()`
   and `tree_api::client::endpoint<"...">(device)` are one handle with the device's
-  PackedId; a kept Dynamic handle refuses after its admission ends. It prints the
-  Dynamic refusals in `describePath()` wording.
+  PackedId; a kept Dynamic handle refuses after its admission ends. The handle
+  of a path that did not resolve refuses a chained call with `InvalidArgument`,
+  and `accepts()` names why (`NoEndpoint`, `NoMember`, `MemberOfCall`). With no
+  admission the chained call is still `NotAdmitted`. It prints the Dynamic
+  refusals in `describePath()` wording.
 - [`Bridge.cpp`](Bridge.cpp) and [`Parity.mjs`](Parity.mjs): the same in JS, the generated
   `bindDevice(client)` against `DynamicClient.endpoint(path)`, run once with the published
   JS and once with the compiled TS handles. The refusals both JS clients throw are
