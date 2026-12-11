@@ -268,7 +268,7 @@ Handle розв'язує шлях один раз, там, де його ого�
 всього Field, а запис члена був би прихованим read-modify-write.
 
 `read()` не повертає fake zero при unavailable getter. Перевіряйте optional
-або borrowed view. `ServiceResult` перевіряйте через `hasValue()` і `status()`;
+або borrowed view. `ServiceResult` перевіряйте через `if (reply)` (або `hasValue()`) і `status()`;
 він має інший інтерфейс, ніж `std::optional`. `Executed`, `Applied` та
 `ServiceStatus::Ok` — різні success statuses своїх сімейств.
 

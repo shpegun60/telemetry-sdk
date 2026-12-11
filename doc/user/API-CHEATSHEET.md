@@ -190,8 +190,9 @@ packet із UART/TCP chunks. [Encoded.cpp](../../examples/user_guide/Encoded.cpp
 
 `readAs<T>` завжди owning copy. Borrowed result позичає existing const object;
 він має лишатися живим і стабільним. Callback/static owning `ServiceResult`
-перевіряйте через `hasValue()/status()`; цей wrapper не має optional-style
-`bool/*/->`. Flat `ServiceCallResult` підтримує explicit `bool` та один `value()`.
+перевіряйте через `if (reply)` (explicit `bool`, те саме, що `hasValue()`) і
+`status()`; `*` і `->` цей wrapper не має, payload — через `value()`. Flat
+`ServiceCallResult` так само підтримує explicit `bool` та один `value()`.
 
 У low-level API `NativeCallResult::hasValue()` означає доставку exact endpoint result.
 Для Service це не означає inner `hasValue()` чи application success:

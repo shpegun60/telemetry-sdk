@@ -63,7 +63,7 @@ inline void requireFailure(ServiceStatus status) noexcept
 // - operator=(): Replace result state.
 // - ~ServiceResult(): Destroy active response.
 // - status(): Read application status.
-// - hasValue(): Check response lifetime.
+// - hasValue(), operator bool(): Check response lifetime.
 // - value(): Access active response.
 // - valueOrNull(): Borrow lvalue pointer.
 template<class T>
@@ -168,6 +168,12 @@ public:
 		return status_ == ServiceStatus::Ok;
 	}
 
+	// if (result), as every other handle result reads.
+	[[nodiscard]] explicit operator bool() const noexcept
+	{
+		return hasValue();
+	}
+
 	// Precondition: hasValue() is true. The pointer form is safe on failures.
 	[[nodiscard]] T& value() & noexcept
 	{
@@ -241,7 +247,7 @@ private:
 // - success(): Report operation success.
 // - failure(): Store failure status.
 // - status(): Read application status.
-// - hasValue(): Check operation success.
+// - hasValue(), operator bool(): Check operation success.
 template<>
 class ServiceResult<void> {
 public:
@@ -266,6 +272,11 @@ public:
 	[[nodiscard]] constexpr bool hasValue() const noexcept
 	{
 		return status_ == ServiceStatus::Ok;
+	}
+
+	[[nodiscard]] constexpr explicit operator bool() const noexcept
+	{
+		return hasValue();
 	}
 
 private:

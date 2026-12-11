@@ -5,6 +5,15 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-11: if (reply) for a Service result
+
+API-2, finding (9), its additive part. `ServiceResult<T>` and
+`ServiceResult<void>` gain `explicit operator bool`, the same as `hasValue()`.
+Every handle result except the two status enums (`WriteResult`,
+`CommandResult`) now reads `if (result)`: a Field read, a borrowed result, a
+flat call result, and now a Service. Nothing converts implicitly
+([tests/ergonomics](../tests/ergonomics/README.md) `ResultAccessors.cpp`).
+
 ## 2026-12-11: a misspelt path says so in a chained call
 
 API-2, finding (7). A handle from `DynamicClient::endpoint(path)` keeps why its
