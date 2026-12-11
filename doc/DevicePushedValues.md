@@ -130,7 +130,33 @@ push decoded. Under it,
 - `values(schema, items)` reads a push's items as decoded values, each with
   the position of its path.
 
-A C++ host's own loop can use it beside a `Subscriber` in the same way.
+A C++ host's own loop uses it beside a `Subscriber`. The session id and
+`subscribe.bin`'s file index come from the host's own bootstrap, and
+tests/push `Watch.cpp` runs this sequence:
+
+```cpp
+read_many::WatchPaths paths;          // up to 32 Fields; BasicWatchPaths<N> for more
+encoded::Subscriber subscriber;       // BasicSubscriber<N> to match
+const std::array<std::string_view, 2> wanted{"adc/Ua", "adc/Ub"};
+if (const auto found = paths.resolve(schema, wanted); !found)
+    return refused(found);        // found.index: the path, or wanted.size() for the list
+subscriber.start({Mode::Every, 100, 0, 10000}, paths.ids(), session, subscribeFile);
+
+// The owner loop: the write due (first, renewal, stop) through the client's queue.
+encoded::submitDue(subscriber, client, nowMs);
+
+// Each frame from the transport, before the request client sees it.
+if (encoded::Subscriber::isPush(frame)) {
+    const auto push = subscriber.onPush(frame);
+    if (push.status == encoded::PushStatus::Ok)
+        for (const auto& item : paths.values(schema, push.items, push.missed, push.heartbeat))
+            if (item.hasValue())
+                use(wanted[item.index], item.value.get<float>().value);
+}
+```
+
+A driver that bundles these steps for a C++ host, and the static client's typed
+watch, wait for a host that needs them.
 
 Every client the SDK has takes subscriptions the same way (the C++
 `Subscriber` is in component `files_client`, since it writes a device file
