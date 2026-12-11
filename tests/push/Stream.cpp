@@ -19,6 +19,10 @@
  * It prints "Push stream: N checks, 0 failures".
  */
 
+// API-2 (12): every owner-only entry point runs the hook a project may define.
+static unsigned ownerChecks = 0;
+#define TELEMETRY_ASSERT_OWNER() (++ownerChecks)
+
 #include <integration/encoded/Subscriber.hpp>
 #include <integration/encoded/Subscription.hpp>
 #include <client/ClientResult.hpp>
@@ -311,6 +315,7 @@ int main()
 	          !through.running(),
 	      "a write the device refuses ends the subscription on the host");
 
+	check(ownerChecks > 0, "receive() and pump() run TELEMETRY_ASSERT_OWNER(), the project's hook");
 	std::printf("Push stream: %d checks, %d failures\n", checks, failures);
 	return failures == 0 ? 0 : 1;
 }

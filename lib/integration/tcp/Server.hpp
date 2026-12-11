@@ -4,6 +4,8 @@
  * @author Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
  *
  * One application owner serializes ingress, model/workspace access and closure.
+ * Never from an interrupt: an ISR queues the bytes, the owner loop calls
+ * receive() or receiveFrame() (TELEMETRY_ASSERT_OWNER() checks it if defined).
  * A byte stream (TCP) feeds receive(); a link that delimits its own frames
  * (COBS over a UART) feeds receiveFrame(), one request per frame.
  * The adapter creates no socket, task, heap allocation or execution queue.
@@ -17,6 +19,7 @@
 #include <integration/tcp/ReadManyProfile.hpp>
 #include <integration/encoded/Dispatcher.hpp>
 #include <resource/protocol/Protocol.hpp>
+#include <telemetry/Config.hpp>
 #include <type_traits>
 
 namespace telemetry::integration::tcp {
@@ -107,6 +110,7 @@ public:
 
 	[[nodiscard]] FeedResult receive(Input bytes) noexcept
 	{
+		TELEMETRY_ASSERT_OWNER();
 		if (closed_)
 			return {Status::Closed, 0};
 		if (handling_)
@@ -133,6 +137,7 @@ public:
 	// Closed, Reentrant or Blocked (a reply still waits: offer it again later).
 	[[nodiscard]] FeedResult receiveFrame(Input frame) noexcept
 	{
+		TELEMETRY_ASSERT_OWNER();
 		if (closed_)
 			return {Status::Closed, 0};
 		if (handling_)

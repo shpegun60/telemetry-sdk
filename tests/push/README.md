@@ -50,7 +50,8 @@ cut frame are refused; `stop()` and the connection's end end the pushes.
 them through the device's Resource path, as `DeviceClient::submitResource`
 presents it: the first write taken, nothing due before half the lease, a
 queue that refuses leaving the renewal due, and a write the device refuses
-ending the subscription on the host. It must report exactly its 21 checks
+ending the subscription on the host. The project's `TELEMETRY_ASSERT_OWNER()` hook is defined to count, and
+`receive()` and `pump()` must run it. It must report exactly its 22 checks
 with no failure.
 
 [`Watch.cpp`](Watch.cpp) is a watch by paths

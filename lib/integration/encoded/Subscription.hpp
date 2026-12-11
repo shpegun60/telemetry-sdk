@@ -24,6 +24,7 @@
 
 #include <resource/BytesFile.hpp>
 #include <resource/FileSystem.hpp>
+#include <telemetry/Config.hpp>
 #include <telemetry/encoded/ReadMany.hpp>
 #include <wire/SubscribeWire.hpp>
 
@@ -169,11 +170,13 @@ public:
 	}
 
 	// The push to send now, or nothing. Call it as often as the application
-	// likes with one u32 millisecond clock; transmitterFree false skips a push
+	// likes with one u32 millisecond clock, from the owner loop and never from
+	// an interrupt (it runs the getters); transmitterFree false skips a push
 	// that is due (the sequence still moves on). The frame lives in the push
 	// buffer until the next call.
 	[[nodiscard]] std::span<const std::byte> pump(std::uint32_t now, bool transmitterFree) noexcept
 	{
+		TELEMETRY_ASSERT_OWNER();
 		if (!active_)
 			return {};
 		if (restart_) {
