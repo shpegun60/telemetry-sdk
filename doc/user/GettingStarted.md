@@ -1,69 +1,73 @@
-# Перша інтеграція: від свого класу до працюючого API
+# First integration: from your class to a working API
 
 [User guide](README.md) · [Documentation index](../README.md) · [API cheatsheet](API-CHEATSHEET.md)
 
-[API Map](APIOverview.md) допоможе вибрати Native, Encoded, Codec або Resource
-до проходження інтеграції. Якщо потрібний лише DTO ↔ bytes, перейдіть одразу
-до [Codec](CodecAndWorkspace.md) та [Codec.cpp](../../examples/user_guide/Codec.cpp).
+The [API Map](APIOverview.md) helps you choose Native, Encoded, Codec or Resource
+before you go through the integration. If all you need is a DTO to bytes and
+back, go straight to the [Codec](CodecAndWorkspace.md) and
+[Codec.cpp](../../examples/user_guide/Codec.cpp).
 
-Цей маршрут розрахований на програміста, який уже має C++ клас пристрою й хоче
-підключити telemetry до прошивки або desktop-застосунку. Пройдіть його зверху
-донизу один раз; потім використовуйте [шпаргалку](API-CHEATSHEET.md).
+This route is for a programmer who already has a C++ device class and wants to
+connect telemetry to firmware or a desktop application. Go through it once from
+top to bottom; then use the [cheat sheet](API-CHEATSHEET.md).
 
-Для копіювання є повні програми:
+Complete programs to copy:
 
-- [NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp): один local Field,
-  Command і Service; без Model/Workspace, transport чи files.
-- [QuickStart.cpp](../../examples/user_guide/QuickStart.cpp): перші Field,
-  Command і Service в одній групі, named handles і шлях члена в одному файлі.
-- [group_tree](../../examples/group_tree/README.md): пристрій із файлів гілок,
-  вкладені групи, handles і descriptor, який отримує host.
-- [Device integration](../../examples/device_integration/README.md): клас,
-  простий facade, файли та приймання порцій даних у різних файлах; модель
-  на дереві груп.
+- [NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp): one local Field,
+  Command and Service; no Model or Workspace, no transport or files.
+- [QuickStart.cpp](../../examples/user_guide/QuickStart.cpp): a first Field,
+  Command and Service in one group, named handles and a member's path in one
+  file.
+- [group_tree](../../examples/group_tree/README.md): a device from branch files,
+  nested groups, handles and the descriptor a host receives.
+- [Device integration](../../examples/device_integration/README.md): the class,
+  a simple facade, files and taking data in portions, in separate files; the
+  model on the group tree.
 
-## Навігація
+## Navigation
 
-- [Крок 1. Оберіть, як застосунок звертатиметься до даних](#крок-1-оберіть-як-застосунок-звертатиметься-до-даних)
-- [Крок 2. Підключіть source та include paths](#крок-2-підключіть-source-та-include-paths)
-- [Крок 3. Спочатку зберіть готову програму на хості](#крок-3-спочатку-зберіть-готову-програму-на-хості)
-- [Крок 4. Напишіть application methods](#крок-4-напишіть-application-methods)
-- [Крок 5. Покладіть endpoints у групу](#крок-5-покладіть-endpoints-у-групу)
-- [Крок 6. Оголосіть handles і перевірте результат](#крок-6-оголосіть-handles-і-перевірте-результат)
-- [Крок 7. Розкладіть великий пристрій на гілки](#крок-7-розкладіть-великий-пристрій-на-гілки)
-- [Крок 8. Виберіть доступ залежно від наявної інформації](#крок-8-виберіть-доступ-залежно-від-наявної-інформації)
-- [Крок 9. Рознесіть application і metadata по своїх файлах](#крок-9-рознесіть-application-і-metadata-по-своїх-файлах)
-- [Крок 10. Підключіть transport або files](#крок-10-підключіть-transport-або-files)
-- [Контрольний список першої інтеграції](#контрольний-список-першої-інтеграції)
-- [Runtime ID і local tables](#runtime-id-і-local-tables)
+- [Step 1. Choose how the application reaches its data](#step-1-choose-how-the-application-reaches-its-data)
+- [Step 2. Add the sources and include paths](#step-2-add-the-sources-and-include-paths)
+- [Step 3. First build the ready program on the host](#step-3-first-build-the-ready-program-on-the-host)
+- [Step 4. Write the application methods](#step-4-write-the-application-methods)
+- [Step 5. Put the endpoints in a group](#step-5-put-the-endpoints-in-a-group)
+- [Step 6. Declare handles and check the result](#step-6-declare-handles-and-check-the-result)
+- [Step 7. Split a large device into branches](#step-7-split-a-large-device-into-branches)
+- [Step 8. Choose the access by what the code knows](#step-8-choose-the-access-by-what-the-code-knows)
+- [Step 9. Put the application and the metadata in their own files](#step-9-put-the-application-and-the-metadata-in-their-own-files)
+- [Step 10. Connect a transport or files](#step-10-connect-a-transport-or-files)
+- [First integration checklist](#first-integration-checklist)
+- [Runtime ID and local tables](#runtime-id-and-local-tables)
 
-## Крок 1. Оберіть, як застосунок звертатиметься до даних
+## Step 1. Choose how the application reaches its data
 
-| Ваш сценарій | Що підключити | Перший виклик |
+| Your case | What to include | First call |
 | --- | --- | --- |
-| Бізнес-логіка у цій самій програмі | Model із групи; named handles або шляхи | `config.read()`, `ts::read<model, "device/Config">()` |
-| Власний UART/TCP протокол передає ID та bytes | Model + `ModelView` adapter; buffers і Workspace | `ts::readFieldEncoded(model.view(), id, output, workspace)` |
-| Треба encode/decode DTO без endpoint-ів | `<telemetry/codec/Codec.hpp>`, object і bytes | `telemetry::decode(bytes, existingObject)` |
-| Клієнт читає файли або ви додаєте settings/log/calibration provider | `resource::FileSystem`; за потреби generic file protocol | `fs[0].read(cursor, output)` |
-| Клієнт має сам дізнатися структуру telemetry | `Model` + Descriptor provider; live доступ через Encoded/RPC або окремий Values provider | Отримати Descriptor; далі `client.endpoint("device/Config")` або READ `/telemetry/values.bin` |
-| Клієнт без SDK, будь-якою мовою | TCP server пристрою; descriptor дає IDs і розміри | [Reading a Field without the SDK](ReadingAFieldByHand.md) |
+| Business logic in the same program | A Model from a group; named handles or paths | `config.read()`, `ts::read<model, "device/Config">()` |
+| Your own UART or TCP protocol carries an ID and bytes | Model + `ModelView` adapter; buffers and a Workspace | `ts::readFieldEncoded(model.view(), id, output, workspace)` |
+| Encode or decode a DTO without endpoints | `<telemetry/codec/Codec.hpp>`, an object and bytes | `telemetry::decode(bytes, existingObject)` |
+| A client reads files, or you add a settings, log or calibration provider | `resource::FileSystem`; the generic file protocol when needed | `fs[0].read(cursor, output)` |
+| A client must learn the telemetry's structure itself | `Model` + a Descriptor provider; live access through Encoded or RPC, or a separate Values provider | Get the Descriptor; then `client.endpoint("device/Config")` or READ `/telemetry/values.bin` |
+| A client without the SDK, in any language | The device's TCP server; the descriptor gives IDs and sizes | [Reading a Field without the SDK](ReadingAFieldByHand.md) |
 
-Можна використовувати всі ці варіанти в одному застосунку. Поле лишається
-прив'язаним до того самого getter/setter; спосіб звернення до нього вибираєте
-у місці виклику. Для звичайного C++ виклику файли й transport не потрібні.
+All of these can be used in one application. A Field stays bound to the same
+getter and setter; how you reach it is chosen where you call it. An ordinary
+C++ call needs no files and no transport.
 
-`Model` об'єднує групи й формує опис їхніх типів. Він не володіє об'єктом
-пристрою, не зберігає всі live values і не запускає окрему задачу.
+A `Model` joins groups and describes their types. It does not own the device
+object, does not store all live values and does not start a task of its own.
 
-## Крок 2. Підключіть source та include paths
+<a id="крок-2-підключіть-source-та-include-paths"></a>
 
-Потрібен C++20. Qt, HAL, RTOS і мережева бібліотека не є залежностями core.
-Для CMake та встановленого пакета спочатку оберіть потрібні
-[Telemetry components](../Modules.md#cmake): targets додають свої include paths
-і залежності самі. Ручні source/include списки нижче призначені для CubeIDE
-та інших build-проєктів, де ви не використовуєте ці targets.
-Збережіть структуру vendor-папок і їхні ліцензії. Для повного telemetry API
-додайте include paths:
+## Step 2. Add the sources and include paths
+
+C++20 is required. Qt, a HAL, an RTOS and a network library are not
+dependencies of the core. With CMake and an installed package, first choose the
+[Telemetry components](../Modules.md#cmake) you need: the targets add their own
+include paths and dependencies. The hand-written source and include lists below
+are for CubeIDE and other build projects that do not use those targets.
+Keep the vendor folders' layout and their licences. For the whole telemetry API
+add the include paths:
 
 ```text
 <telemetry-root>/lib
@@ -71,71 +75,73 @@
 <telemetry-root>/lib/magic_enum
 ```
 
-Тоді public include виглядає так:
+The public include is then:
 
 ```cpp
 #include <telemetry/Telemetry.hpp>
 ```
 
-Compiled частини `core` (ModelView adapter, явний ABI guard, ReadMany) не
-перелічені тут вручну: перелік вичерпний лише в згенерованому файлі
-`share/telemetry/manual-integration/manual-integration.md` (поле `sources`
-компонента `core`; CMake будує його з тих самих викликів, що й сам компонент,
-див. [Manual integration](../ManualIntegration.md) і таблицю компонентів у
-[Modules](../Modules.md#components)).
+The compiled parts of `core` (the ModelView adapter, the explicit ABI guard,
+ReadMany) are not listed here by hand: the list is exhaustive only in the
+generated file `share/telemetry/manual-integration/manual-integration.md` (the
+`sources` field of the `core` component; CMake builds it from the same calls
+that build the component itself, see [Manual integration](../ManualIntegration.md)
+and the component table in [Modules](../Modules.md#components)).
 
-Пристрій, який обслуговує host через `tcp::DeviceServer` (TCP або COBS на
-UART), включає один header `<telemetry/Device.hpp>`. Без CMake, наприклад у
-проєкті STM32CubeIDE, замість переліку sources додайте один файл:
+A device that serves a host through `tcp::DeviceServer` (TCP, or COBS on a
+UART) includes one header, `<telemetry/Device.hpp>`. Without CMake, for example
+in an STM32CubeIDE project, add one file instead of a list of sources:
 
 ```text
 lib/telemetry/DeviceSources.cpp
 ```
 
-Він компілює всі потрібні sources. З `-ffunction-sections -fdata-sections
--Wl,--gc-sections` у прошивку потрапляє лише те, що пристрій використовує.
-CMake-проєкт натомість бере компонент `device` і лінкує `Telemetry::device`.
+It compiles every source needed. With `-ffunction-sections -fdata-sections
+-Wl,--gc-sections` only what the device uses reaches the firmware. A CMake
+project takes the component `device` instead and links `Telemetry::device`.
 
-`Adapter.cpp` реалізує чотири compiled encoded операції. Native виклики
-через handles і шляхи залишаються template API. `StructuredAbi.cpp` потрібний для ABI
-boundary, коли він використовується. Не додавайте ті самі sources двічі
-через власний список і згенерований список одночасно.
+`Adapter.cpp` implements the four compiled encoded operations. Native calls
+through handles and paths stay a template API. `StructuredAbi.cpp` is needed for
+the ABI boundary when it is used. Do not add the same sources twice, through
+your own list and the generated list at once.
 
-Local Native та direct catalog index calls не потребують цих `.cpp` самі
-по собі. [NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp) лінкується
-без compiled sources. Explicit `requireStructuredAbi()` — окрема залежність
-від `StructuredAbi.cpp`; компонент `core` вже включає його. Header-only calls
-все одно мають compile-time type/reflection dependencies; це не Flash-size обіцянка.
+Local Native and direct catalog index calls do not need these `.cpp` files by
+themselves. [NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp) links
+without compiled sources. An explicit `requireStructuredAbi()` is a separate
+dependency on `StructuredAbi.cpp`; the `core` component already includes it.
+Header-only calls still have compile-time type and reflection dependencies;
+this is not a promise about Flash size.
 
-Додаткові модулі підключаються за потреби:
+More modules are added when needed:
 
-| Модуль | Include / compiled source |
+| Module | Include / compiled source |
 | --- | --- |
 | Standalone DTO codec | `<telemetry/codec/Codec.hpp>`, header-only |
-| Generic filesystem і готові bytes | `<resource/Resource.hpp>`, core header-only |
+| Generic filesystem and ready bytes | `<resource/Resource.hpp>`, header-only core |
 | LIST/STAT/READ/WRITE/SAVE packets | `<resource/protocol/Protocol.hpp>`, `lib/resource/protocol/Protocol.cpp` |
-| Telemetry Descriptor/Values files | Headers у `integration/telemetry/v3`, `lib/integration/telemetry/v3/detail/Values.cpp` |
-| Optional RPC mailbox | `<integration/telemetry/v3/RpcMailbox.hpp>`, `lib/integration/telemetry/v3/RpcMailbox.cpp`, разом із telemetry sources |
-| Optional Bind/Exchange example | `examples/structured_protocol/Bind.cpp` та `Exchange.cpp`, разом з telemetry sources |
+| Telemetry Descriptor and Values files | Headers in `integration/telemetry/v3`, `lib/integration/telemetry/v3/detail/Values.cpp` |
+| Optional RPC mailbox | `<integration/telemetry/v3/RpcMailbox.hpp>`, `lib/integration/telemetry/v3/RpcMailbox.cpp`, with the telemetry sources |
+| Optional Bind/Exchange example | `examples/structured_protocol/Bind.cpp` and `Exchange.cpp`, with the telemetry sources |
 
-Для проєкту без CMake список sources, include directories і definitions для
-обраних компонентів генерує CMake (компоненти `core`, `resource_adapter`,
-`rpc_server` тощо); покрокова інструкція для STM32CubeIDE:
-[Adding the SDK to a project without CMake](../ManualIntegration.md).
-Descriptor/Values-only збірка (`resource_adapter`) не компілює RPC source.
-Для native telemetry без files достатньо компонента `core`.
-Є [готовий CMake example](../../examples/device_integration/CMakeLists.txt);
-це build прикладу, а не вимога переводити вашу прошивку на CMake.
+For a project without CMake, CMake generates the list of sources, include
+directories and definitions for the chosen components (the components `core`,
+`resource_adapter`, `rpc_server` and so on); the step-by-step instruction for
+STM32CubeIDE is [Adding the SDK to a project without CMake](../ManualIntegration.md).
+A Descriptor/Values-only build (`resource_adapter`) does not compile the RPC
+source. Native telemetry without files needs only the `core` component.
+There is a
+[ready CMake example](../../examples/device_integration/CMakeLists.txt); it is
+the example's build, not a requirement to move your firmware to CMake.
 
-## Крок 3. Спочатку зберіть готову програму на хості
+## Step 3. First build the ready program on the host
 
-Виконуйте команди з кореня `telemetry`, де лежить головний `README.md`:
+Run the commands from the root of `telemetry`, where the main `README.md` is:
 
 ```sh
 python tests/docs/run.py --cxx g++ --build-dir /tmp/telemetry-doc-examples
 ```
 
-На Windows передайте встановлений compiler:
+On Windows pass the installed compiler:
 
 ```powershell
 python tests/docs/run.py `
@@ -143,12 +149,13 @@ python tests/docs/run.py `
   --build-dir 'C:/Temp/telemetry-doc-examples'
 ```
 
-Шлях до compiler вище — приклад Qt MinGW kit; замініть його на свій. Runner
-збирає та виконує повні програми з asserts і друкує завершення кожної. Output
-directory може бути поза checkout. Наявність `.exe` сама не означає успішний
-запуск: команда має завершитися без помилки, і перевірки повинні пройти.
+The compiler path above is an example Qt MinGW kit; replace it with yours. The
+runner builds and runs complete programs with asserts and prints the end of
+each. The output directory may be outside the checkout. An `.exe` being there
+does not by itself mean a successful run: the command must end without an
+error, and the checks must pass.
 
-Для ручної збірки лише QuickStart на Linux:
+To build only QuickStart by hand on Linux:
 
 ```sh
 g++ -std=c++20 -O2 -UNDEBUG \
@@ -160,14 +167,14 @@ g++ -std=c++20 -O2 -UNDEBUG \
 /tmp/telemetry-quickstart
 ```
 
-Успішний QuickStart нічого не друкує. Він перевіряє write, read, Service і
-Command через assertions. Після цього міняйте application class, а build
-settings та library paths залиште ті самі.
+A successful QuickStart prints nothing. It checks a write, a read, a Service
+and a Command with assertions. After that, change the application class and
+keep the build settings and library paths as they are.
 
-## Крок 4. Напишіть application methods
+## Step 4. Write the application methods
 
-У [QuickStart](../../examples/user_guide/QuickStart.cpp) вже є `Device`,
-`Config`, `Snapshot` та `device`. Вони є звичайним application кодом:
+[QuickStart](../../examples/user_guide/QuickStart.cpp) already has `Device`,
+`Config`, `Snapshot` and `device`. They are ordinary application code:
 
 ```cpp
 Config read() const noexcept;
@@ -176,42 +183,44 @@ telemetry::CommandResult reset() noexcept;
 Snapshot sample() const noexcept;
 ```
 
-Це декларації методів усередині `Device`, а не окремі global functions.
-Getter читає state, setter застосовує новий state, Command виконує дію,
-Service повертає відповідь. У setter перевіряйте прикладні правила до
-зміни state; повертайте `InvalidValue`, якщо нове значення неприйнятне.
+These declare methods inside `Device`, not separate global functions. A getter
+reads state, a setter applies a new state, a Command performs an action, a
+Service returns a reply. In a setter, check the application's rules before
+changing state; return `InvalidValue` when the new value is not acceptable.
 
-| Хочете оголосити | Сигнатура callback | Що повертає native telemetry API |
+| To declare | Callback signature | What the native telemetry API returns |
 | --- | --- | --- |
-| Read-only Field | `T getter() noexcept` | `std::optional<T>` |
-| Read/write Field | Getter + `WriteResult setter(T)` або `setter(const T&)` | Optional value / `WriteResult` |
-| Великий Field без result copy | `const T& getter() noexcept` | `BorrowedValue<T>` |
-| Command без запиту | `CommandResult action() noexcept` | `CommandResult` |
-| Command із запитом | `CommandResult action(const Request&) noexcept` | `CommandResult` |
-| Service | `Response query(const Request&) noexcept` | `ServiceResult<Response>` |
-| Service, який може відмовити | `ServiceResult<Response> query(...) noexcept` | Той самий owning result |
-| Service з існуючим response object | `const Response& query(...) noexcept` | `BorrowedServiceResult<Response>` |
+| A read-only Field | `T getter() noexcept` | `std::optional<T>` |
+| A read/write Field | Getter + `WriteResult setter(T)` or `setter(const T&)` | Optional value / `WriteResult` |
+| A large Field without a result copy | `const T& getter() noexcept` | `BorrowedValue<T>` |
+| A Command without a request | `CommandResult action() noexcept`, or `void action() noexcept` for always Executed | `CommandResult` |
+| A Command with a request | `CommandResult action(const Request&) noexcept` | `CommandResult` |
+| A Service | `Response query(const Request&) noexcept` | `ServiceResult<Response>` |
+| A Service that may refuse | `ServiceResult<Response> query(...) noexcept` | The same owning result |
+| A Service with an existing response object | `const Response& query(...) noexcept` | `BorrowedServiceResult<Response>` |
 
-У таблиці скорочені setter signatures теж мають бути `noexcept`. Request у
-Command/Service — один aggregate struct або відсутній; Response Service —
-aggregate struct або void. Field допускає bool, числа, enum, `std::array` та
-підтримуваний aggregate. Якщо потрібно передати кілька аргументів команді,
-складіть їх у `Request`, а не створюйте variadic callback.
+The shortened setter signatures in the table must be `noexcept` too. The Request
+of a Command or a Service is one aggregate struct or none; a Service's Response
+is an aggregate struct or void. A Field takes bool, numbers, enums,
+`std::array` and supported aggregates. To pass a Command several arguments, put
+them in its `Request` rather than writing a variadic callback.
 
-Типи задає сигнатура функції. Назви додає declaration. Діапазон, unit і default
-додаються опціями після binding, `ts::field("Gain", gain).range(0, 10).unit("V/V")`
-([Value limits](ValueLimits.md)); `.step()` додає крок редактора. These are advisory metadata for
-clients: nothing on the device checks a value against them. A setter, or `.check()` on a Field bound
-to a variable, refuses a value; a variable Field with a `range()` and no check stores a value outside
-the range and answers `Applied`. Persistence не є параметром цього API.
-Докладні [типи й форми binding](NativeApi.md) можна прочитати після першого
-працюючого прикладу.
+The function's signature gives the types. The declaration adds the names. A
+range, a unit and a default are options after the binding,
+`ts::field("Gain", gain).range(0, 10).unit("V/V")` ([Value limits](ValueLimits.md));
+`.step()` adds an editor step. These are advisory metadata for clients: nothing
+on the device checks a value against them. A setter, or `.check()` on a Field
+bound to a variable, refuses a value; a variable Field with a `range()` and no
+check stores a value outside the range and answers `Applied`. Persistence is not
+a parameter of this API. The detailed
+[types and binding forms](NativeApi.md) can wait until after the first working
+example.
 
 <a id="крок-5-оголосіть-local-tables"></a>
 
-## Крок 5. Покладіть endpoints у групу
+## Step 5. Put the endpoints in a group
 
-Цей фрагмент використовує `device` і methods із QuickStart:
+This fragment uses `device` and the methods from QuickStart:
 
 ```cpp
 namespace ts = telemetry;
@@ -223,22 +232,23 @@ inline constexpr auto branch = ts::group("device",
 inline constexpr ts::Model model{branch};
 ```
 
-Не пишіть цей fragment вдруге поверх тих самих declarations у QuickStart.
-Він показує частину повної програми, яку треба замінити своїми methods.
+Do not write this fragment a second time over the same declarations in
+QuickStart. It shows the part of the complete program to replace with your own
+methods.
 
-Група тримає Fields, Commands і Services поруч, як папка — файли. Назва в
-групі унікальна серед усього, що група містить, і не має `/ . [ ] \`; тому
-кожен endpoint має один шлях: `device/Config`, `device/Reset`. Таблиць,
-позицій і IDs писати не треба: Model розгортає групи під час компіляції.
-Порушення правил назв — build error у тому `ts::group`, що його порушує.
+A group keeps Fields, Commands and Services together, as a folder keeps files. A
+name is unique among everything its group holds and has no `/ . [ ] \`, so
+every endpoint has one path: `device/Config`, `device/Reset`. No tables,
+positions or IDs are written: the Model unfolds the groups at compile time. A
+name that breaks the rules is a build error in the `ts::group` that holds it.
 
-Об'єкт `device` має існувати довше за Model і виклики. Model не копіюють і
-не переміщують. `inline constexpr` підходить для header; один named
-`constexpr` у `.cpp` підходить для прихованої реалізації.
+The `device` object must outlive the Model and the calls. A Model is not copied
+or moved. `inline constexpr` suits a header; one named `constexpr` in a `.cpp`
+suits a hidden implementation.
 
 <a id="крок-6-викличте-native-api-й-перевірте-результат"></a>
 
-## Крок 6. Оголосіть handles і перевірте результат
+## Step 6. Declare handles and check the result
 
 ```cpp
 inline constexpr auto config = ts::endpoint<model, "device/Config">;
@@ -250,43 +260,44 @@ if (changed == ts::WriteResult::Applied) {
     const auto value = config.read();
     if (value) {
         const float voltage = value->voltage;
-        // Використати voltage у application logic.
+        // Use voltage in the application logic.
         (void)voltage;
     }
 }
 
 const auto reply = sample.call();
-if (reply.hasValue()) {
+if (reply) {
     const Snapshot& snapshot = reply.value();
     (void)snapshot;
 }
 
 const auto resetStatus = reset.call();
-const auto voltage = ts::read<model, "device/Config.voltage">(); // член, без handle
+const auto voltage = ts::read<model, "device/Config.voltage">(); // a member, no handle
 ```
 
-Handle розв'язує шлях один раз, там, де його оголошено: шлях, що нічого не
-називає, — build error у цьому рядку. Handle — порожній object; виклик
-компілюється в той самий код, що typed доступ за позицією, і текст шляху не
-потрапляє в image. `ts::read`, `ts::write` і `ts::call` із шляхом дають
-разовий доступ без handle. Член Field лише читається: getter виконується для
-всього Field, а запис члена був би прихованим read-modify-write.
+A handle resolves its path once, where it is declared: a path that names
+nothing is a build error on that line. A handle is an empty object; a call
+compiles to the same code as typed access by position, and the path's text does
+not reach the image. `ts::read`, `ts::write` and `ts::call` with a path give
+one-off access without a handle. A member of a Field is read only: the getter
+runs for the whole Field, and writing a member would be a hidden
+read-modify-write.
 
-`read()` не повертає fake zero при unavailable getter. Перевіряйте optional
-або borrowed view. `ServiceResult` перевіряйте через `if (reply)` (або `hasValue()`) і `status()`;
-він має інший інтерфейс, ніж `std::optional`. `Executed`, `Applied` та
-`ServiceStatus::Ok` — різні success statuses своїх сімейств.
+`read()` returns no fake zero for an unavailable getter. Check the optional or
+the borrowed view. Check a `ServiceResult` with `if (reply)` (or `hasValue()`)
+and `status()`; its interface is not `std::optional`'s. `Executed`, `Applied`
+and `ServiceStatus::Ok` are the different success statuses of their families.
 
-Якщо ці операції виконуються у вашій application task, на цьому можна
-зупинитися. Немає потреби кодувати native виклик у wire bytes; синхронізація
-доступу між tasks залишається відповідальністю застосунку.
+If these operations run in your application task, you can stop here. There is
+no need to encode a native call into wire bytes; synchronizing access between
+tasks stays the application's responsibility.
 
 <a id="крок-7-додайте-каталоги-якщо-потрібні-global-ids"></a>
 
-## Крок 7. Розкладіть великий пристрій на гілки
+## Step 7. Split a large device into branches
 
-Кожна підсистема отримує свій файл гілки: один вираз `ts::group(...)`, у
-якому групи вкладаються. Один файл композиції монтує гілки й оголошує handles:
+Each subsystem gets its branch file: one `ts::group(...)` expression, in which
+groups nest. One composition file mounts the branches and declares handles:
 
 ```cpp
 // adc/AdcTelemetry.hpp
@@ -299,99 +310,106 @@ inline constexpr ts::Model model{adc::tlm::branch, metrology::tlm::branch};
 inline constexpr auto gain1 = ts::endpoint<model, "adc/channel1/Gain">;
 ```
 
-Повна програма — [group_tree](../../examples/group_tree/README.md).
+The complete program is [group_tree](../../examples/group_tree/README.md).
 
-Клієнт адресує endpoint тим самим шляхом. На wire endpoint має PackedId:
-позицію групи в дереві (pre-order) і позицію endpoint серед endpoints його
-сімейства в цій групі. Код пристрою бере ID зі шляху, а не пише його:
-`ts::idOf<model, "adc/channel1/Gain">()` або `gain1.id` (тут `1:0`,
-`0x00010000`). Command і Service мають окремі ID spaces: однаковий packed
-integer може позначати Field, Command і Service.
+A client addresses an endpoint by the same path. On the wire an endpoint has a
+PackedId: the group's position in the tree (pre-order) and the endpoint's
+position among the endpoints of its family in that group. Device code takes the
+ID from the path rather than writing it: `ts::idOf<model, "adc/channel1/Gain">()`
+or `gain1.id` (here `1:0`, `0x00010000`). Commands and Services have separate
+ID spaces: the same packed integer may name a Field, a Command and a Service.
 
-Додавання чи перестановка груп і endpoints змінює IDs після них. Клієнти
-порівнюють fingerprint descriptor перед операціями й знаходять endpoint за
-шляхом; [клієнт без SDK](ReadingAFieldByHand.md) зберігає ID разом із
-fingerprint. Файлові індекси — ще один незалежний простір, не telemetry IDs.
+Adding or reordering groups and endpoints changes the IDs after them. Clients
+compare the descriptor's fingerprint before operations and find an endpoint by
+its path; a [client without the SDK](ReadingAFieldByHand.md) keeps an ID with
+the fingerprint. File indexes are one more independent space, not telemetry IDs.
 
-## Крок 8. Виберіть доступ залежно від наявної інформації
+## Step 8. Choose the access by what the code knows
 
-| У цьому місці коду відомо | Приклад | Для чого |
+| Known at this point in the code | Example | For |
 | --- | --- | --- |
-| Шлях compile-time, endpoint потрібен часто | `config.read()`, `config.write(next)`, `reset.call()` | Internal firmware logic через named handle |
-| Шлях compile-time, разовий доступ | `ts::read<model, "device/Config">()`, `ts::call<model, "device/Reset">()` | Той самий виклик без оголошення handle |
-| Член або елемент Field | `ts::read<model, "device/Config.voltage">()` | Одне значення зі struct чи масиву |
-| ID відомого endpoint | `ts::idOf<model, "device/Config">()`, `config.id` | Власний протокол, лог або клієнт без SDK |
-| Runtime ID та wire payload | `writeFieldEncoded(model.view(), runtimeId, bytes, workspace)` | Transport callback після складання frame |
+| A compile-time path, an endpoint used often | `config.read()`, `config.write(next)`, `reset.call()` | Internal firmware logic through a named handle |
+| A compile-time path, one-off access | `ts::read<model, "device/Config">()`, `ts::call<model, "device/Reset">()` | The same call without declaring a handle |
+| A member or an element of a Field | `ts::read<model, "device/Config.voltage">()` | One value from a struct or an array |
+| The ID of a known endpoint | `ts::idOf<model, "device/Config">()`, `config.id` | Your own protocol, a log or a client without the SDK |
+| A runtime ID and a wire payload | `writeFieldEncoded(model.view(), runtimeId, bytes, workspace)` | A transport callback once a frame is assembled |
 
-Runtime ID приходить із пакета, тому його обробляє encoded API:
-`readFieldEncoded`, `writeFieldEncoded`, `executeCommandEncoded` і
-`callServiceEncoded` над `model.view()`. Вони перевіряють ID, точну довжину
-payload і scratch до виклику callback. [Encoded access](Model.md#encoded-api-catalog-index-або-modelview)
-описує результати; [WireV3](../WireV3.md#request-and-reply-frames-teq1-v1) —
-frames, які несуть ці операції.
+A runtime ID comes from a packet, so the encoded API handles it:
+`readFieldEncoded`, `writeFieldEncoded`, `executeCommandEncoded` and
+`callServiceEncoded` over `model.view()`. They check the ID, the payload's exact
+length and the scratch before running the callback.
+[Encoded access](Model.md#encoded-api-catalog-index-або-modelview) describes
+the results; [WireV3](../WireV3.md#request-and-reply-frames-teq1-v1) the frames
+that carry these operations.
 
-Runtime selection без wire encoding (`readAs`, `writeAs`, `visit`,
-`call`/`callRaw` за runtime ID) іде через `model.fields()`, `model.commands()` і
-`model.services()`; розділ [Runtime ID і local tables](#runtime-id-і-local-tables).
+Runtime selection without wire encoding (`readAs`, `writeAs`, `visit`,
+`call`/`callRaw` by runtime ID) goes through `model.fields()`,
+`model.commands()` and `model.services()`; see
+[Runtime ID and local tables](#runtime-id-and-local-tables).
 
-## Крок 9. Рознесіть application і metadata по своїх файлах
+## Step 9. Put the application and the metadata in their own files
 
-Практичний розподіл для невеликого пристрою:
+A practical split for a small device:
 
 ```text
-Device.hpp / Device.cpp   — state та methods, прикладні перевірки
-Api.hpp / Api.cpp         — stable Model (групи) і public facade
-main.cpp                 — host demonstration; у прошивці це ваші tasks
+Device.hpp / Device.cpp   - state and methods, the application's checks
+Api.hpp / Api.cpp         - the stable Model (groups) and a public facade
+main.cpp                  - a host demonstration; in firmware, your tasks
 ```
 
-У header facade можна віддати `ModelView`, `FileSystemView` або прості
-application functions. Таблиці та довгі template types лишаються у `.cpp`.
-Якщо інший модуль має викликати handles чи `ts::read<model, path>()`, йому
-потрібна declaration constexpr Model; приховування її за `ModelView` залишає
-runtime API. Це вибір межі модуля, не втрата доступу до тих самих endpoints.
+A header facade can expose a `ModelView`, a `FileSystemView` or plain
+application functions. Tables and long template types stay in the `.cpp`. If
+another module calls handles or `ts::read<model, path>()`, it needs the
+declaration of the constexpr Model; hiding it behind a `ModelView` leaves the
+runtime API. That is a choice of module boundary, not a loss of access to the
+same endpoints.
 
-Повний [multi-file example](../../examples/device_integration/README.md)
-показує цей розподіл і перевіряє виклики з `main.cpp`.
+The complete [multi-file example](../../examples/device_integration/README.md)
+shows this split and checks the calls from `main.cpp`.
 
-## Крок 10. Підключіть transport або files
+## Step 10. Connect a transport or files
 
-Для TCP є готовий сервер, який відкривають хости SDK (Qt `ConnectionSession`,
-CLI, клієнт): один об'єкт `tcp::DeviceServer` з компонента `device_server`
-збирає descriptor, `session.bin`, ReadMany, Batch, ваші файли й, за бажанням,
-push (`subscribe.bin`). Ви лише передаєте йому байти з сокета й надсилаєте те,
-що він повертає; `accept()` на кожне нове з'єднання. Див.
+For TCP there is a ready server the SDK's hosts open (the Qt
+`ConnectionSession`, the CLI, a client): one `tcp::DeviceServer` object from
+the component `device_server` (or the set `device`) assembles the descriptor,
+`session.bin`, ReadMany, Batch, your files and, if you like, pushes
+(`subscribe.bin`). You only hand it the socket's bytes and send what it
+returns; `accept()` on each new connection. Over a UART with COBS it takes
+whole frames instead. See
 [lib/integration/tcp/README.md](../../lib/integration/tcp/README.md#the-ready-way-deviceserver).
 
-Власний протокол для UART/TCP та optional files розбирає
-[transport walkthrough](TransportWalkthrough.md). Він проходить шлях
-receive chunk → complete frame → processor → reply і пояснює, як клієнт
-знаходить index файла та читає його порціями.
+Your own protocol for UART or TCP and optional files are taken apart in the
+[transport walkthrough](TransportWalkthrough.md). It follows the path from a
+received chunk to a complete frame, the processor and the reply, and explains
+how a client finds a file's index and reads it in portions.
 
-Для кількох tasks і реального device state читайте
-[application integration](ApplicationIntegration.md): там описані locks,
-snapshots, slots і application validation. Бібліотека не створює task або
-mutex за вас і не робить атомарним читання багатьох різних getters.
+For several tasks and real device state, read
+[application integration](ApplicationIntegration.md): locks, snapshots, slots,
+the application's validation and which calls may run in an interrupt. The
+library creates no task or mutex for you and does not make reading many
+different getters atomic.
 
-## Контрольний список першої інтеграції
+## First integration checklist
 
-1. Готовий QuickStart збирається вашим compiler і виконується без помилки.
-2. Клас пристрою й усі потрібні DTO звичайні C++ типи; callbacks `noexcept`.
-3. Getter і setter Field працюють з одним canonical `T`.
-4. Objects, names, Model і Workspace backing storage мають
-   достатній lifetime; реальний caller перевіряє результати.
-5. Native читання, запис і потрібні Commands/Services працюють до додавання
-   transport layer.
-6. Transport передає повний packet, має bounded buffers і не вважає один
-   TCP/UART chunk цілим packet.
-7. Після запуску на вашому MCU перевірені application callbacks, tasks,
-   stack і transport саме вашої прошивки. Host examples не виконують HAL.
+1. The ready QuickStart builds with your compiler and runs without an error.
+2. The device class and every DTO it needs are ordinary C++ types; callbacks
+   are `noexcept`.
+3. A Field's getter and setter work with one canonical `T`.
+4. Objects, names, the Model and the Workspace's backing storage live long
+   enough; the real caller checks results.
+5. Native reads, writes and the Commands and Services needed work before a
+   transport layer is added.
+6. The transport hands over a whole packet, has bounded buffers and does not
+   take one TCP or UART chunk for a whole packet.
+7. After running on your MCU, your firmware's application callbacks, tasks,
+   stack and transport have been checked. The host examples do not run a HAL.
 
-Розв'язання типових помилок: [питання та діагностика](Troubleshooting.md).
+Answers to common errors: [questions and diagnostics](Troubleshooting.md).
 
-## Runtime ID і local tables
+## Runtime ID and local tables
 
-**Local tables.** Без Model кожний елемент local table отримує позицію за
-порядком оголошення; це native доступ поруч із table:
+**Local tables.** Without a Model, each element of a local table gets a
+position by its declaration order; this is native access beside the table:
 
 ```cpp
 inline constexpr ts::FieldTable localFields{
@@ -402,27 +420,28 @@ auto value = localFields.read<LocalField::Config>();
 const auto changed = localFields.write<0>(Config{240.0f, true});
 ```
 
-Самі tables мають стабільні адреси: не переносіть їх у container, який
-переміщує elements.
+Tables keep stable addresses: do not move them into a container that moves its
+elements.
 
-**Runtime ID.** ID приходить із пакета або від handle (`config.id`); catalogs
-моделі вибирають endpoint і перевіряють ID до виклику:
+**Runtime ID.** An ID comes from a packet or from a handle (`config.id`); the
+model's catalogs choose the endpoint and check the ID before the call:
 
-| У цьому місці коду відомо | Приклад | Для чого |
+| Known at this point in the code | Example | For |
 | --- | --- | --- |
-| Runtime ID та exact C++ type | `model.fields().readAs<Config>(runtimeId)` | Runtime selection без wire encoding |
-| Runtime ID та numeric source value | `model.fields().writeAs(runtimeId, number)` | Checked numeric conversion до типу Field |
-| Runtime ID та конкретна definition | `model.fields().visit(runtimeId, visitor)` | Умовний typed branch з `if constexpr` |
+| A runtime ID and the exact C++ type | `model.fields().readAs<Config>(runtimeId)` | Runtime selection without wire encoding |
+| A runtime ID and a numeric source value | `model.fields().writeAs(runtimeId, number)` | A checked numeric conversion to the Field's type |
+| A runtime ID and the definition | `model.fields().visit(runtimeId, visitor)` | A conditional typed branch with `if constexpr` |
 
-Для Config `writeAs` приймає exact `Config`, а не окремий number. Numeric row
-у таблиці стосується numeric Field. `readAs<T>` повертає owning copy навіть
-для borrowed getter. Для великого payload використайте handle або encoded
-path, якщо копія не потрібна.
+For Config, `writeAs` takes an exact `Config`, not a single number. The numeric
+row of the table is about a numeric Field. `readAs<T>` returns an owning copy
+even for a borrowed getter. For a large payload use a handle or the encoded
+path when a copy is not needed.
 
-Коли runtime ID та exact native Request/Response відомі, Command викликайте
-через `model.commands().call(id, request)`, а Service — через
-`model.services().call<Reply>(id, request)`. Для операцій без Request аргумент
-`request` не потрібний. [Flat runtime API](FlatNative.md) описує статуси,
-перевірку сигнатур та borrowed result. `visit` лишається для generic обходу,
-а encoded API — для wire payload. Публічного `makeId` і compile-time доступу
-за ID немає: compile-time доступ — шлях і handle ([прибрано](APIOverview.md#прибрано)).
+When the runtime ID and the exact native Request and Response are known, call a
+Command with `model.commands().call(id, request)` and a Service with
+`model.services().call<Reply>(id, request)`. Without a Request the `request`
+argument is left out. The [flat runtime API](FlatNative.md) describes the
+statuses, the signature check and the borrowed result. `visit` stays for
+generic traversal, and the encoded API for wire payloads. There is no public
+`makeId` and no compile-time access by ID: compile-time access is a path and a
+handle ([gone](APIOverview.md#прибрано)).
