@@ -80,8 +80,7 @@ def main():
         run([*flags, HERE / 'Watch.cpp', *SOURCES, '-o', watch], 'build-watch')
         text = run([watch], 'execute-watch')
         if f'Watch: {WATCH_CHECKS} checks, 0 failures' not in text:
-            raise RuntimeError('The watch program did not report its checks:
-' + text)
+            raise RuntimeError('The watch program did not report its checks:\n' + text)
         report['watch_checks'] = WATCH_CHECKS
         if args.arm_cxx:
             arm = Path(shutil.which(args.arm_cxx) or args.arm_cxx).absolute()
