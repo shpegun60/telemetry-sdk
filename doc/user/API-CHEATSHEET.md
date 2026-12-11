@@ -1,4 +1,4 @@
-# API: швидка шпаргалка
+# API: a quick cheat sheet
 
 [User guide](README.md) · [Documentation index](../README.md) · [API cheatsheet](API-CHEATSHEET.md)
 
@@ -7,145 +7,153 @@
 [Codec and Workspace](CodecAndWorkspace.md) · [Resources](Resources.md) ·
 [Descriptor and Values](DescriptorAndValues.md) · [Flat runtime API](FlatNative.md)
 
-`namespace ts = telemetry;` далі лише скорочення. Фрагменти дерева груп
-використовують named objects із [group_tree](../../examples/group_tree/README.md);
-фрагменти розділу [Runtime ID](#runtime-id) беруть catalogs моделі;
-[Native.cpp](../../examples/user_guide/Native.cpp) побудований на дереві груп. Усі callbacks — `noexcept`;
-owners, names і slots живуть довше за Model.
+`namespace ts = telemetry;` is assumed below. The group-tree fragments use the
+named objects of [group_tree](../../examples/group_tree/README.md); the
+fragments of the [Runtime ID](#runtime-id) section take the model's catalogs;
+[Native.cpp](../../examples/user_guide/Native.cpp) is built on the group tree.
+Every callback is `noexcept`; owners, names and slots outlive the Model.
 
-Одна операція на пристрої, у Static C++, TS/JS і Dynamic клієнті зведена в
-[таблицю API Map](APIOverview.md#одна-операція-в-чотирьох-місцях).
+One operation on the device, in Static C++, in TS/JS and in the Dynamic client
+is summarized in [the API Map's table](APIOverview.md#one-operation-in-four-places).
 
-## Навігація
+## Navigation
 
-- [Створити: дерево груп](#створити-дерево-груп)
-- [Шляхи й handles на пристрої](#шляхи-й-handles-на-пристрої)
-- [Ті самі шляхи в клієнтах](#ті-самі-шляхи-в-клієнтах)
-- [Імена типів](#імена-типів)
-- [Runtime ID + bytes — transport/backend](#runtime-id--bytes--transportbackend)
-- [Який обхід](#який-обхід)
-- [Результати й пам'ять](#результати-й-память)
+- [Create: the group tree](#create-the-group-tree)
+- [Paths and handles on the device](#paths-and-handles-on-the-device)
+- [The same paths in the clients](#the-same-paths-in-the-clients)
+- [Type names](#type-names)
+- [Runtime ID + bytes - transport or backend](#runtime-id--bytes---transport-or-backend)
+- [Which traversal](#which-traversal)
+- [Results and memory](#results-and-memory)
 - [Standalone codec](#standalone-codec)
 - [Files](#files)
 - [Runtime ID: model.fields(), commands(), services()](#runtime-id)
 
 <a id="створити"></a>
 
-## Створити: дерево груп
+## Create: the group tree
 
 ```cpp
-// Definition: назва + binding; її кладуть прямо в ts::group.
+// A definition: a name + a binding; it goes straight into ts::group.
 ts::field<&Device::readVoltage, &Device::writeVoltage>("Voltage", device);
 ts::field<&Device::borrowSettings>("Settings", device); // const T& output
-ts::command<&Device::reset>("Reset", device);
+ts::field("Gain", gain).range(0, 10).unit("V/V");        // bound to a variable, with limits
+ts::command<&Device::reset>("Reset", device);            // void reset() means always Executed
 ts::service<&Device::query>("Query", device);
 
-// Файл гілки: один вираз, без tables і IDs; групи вкладаються.
+// A branch file: one expression, no tables or IDs; groups nest.
 inline constexpr auto branch = ts::group("adc",
     ts::group("channel1", ts::field<&gain<0>, &setGain<0>>("Gain")),
     ts::field<&config, &setConfig>("Config"),
     ts::command<&reset>("Reset"),
     ts::service<&calibrate>("Calibrate"));
 
-// Файл композиції: Model із гілок.
+// The composition file: the Model from branches.
 inline constexpr ts::Model model{adc::tlm::branch, metrology::tlm::branch};
 ```
 
-Field Value: bool / number / enum / `std::array` / supported aggregate.
-Command і Service Request: відсутній або один aggregate `T` / `const T&`.
-Service Response: aggregate або void. Business limits перевіряє callback.
-`ts::group(name, items...)` приймає підгрупи, Fields, Commands і Services у
-будь-якій суміші та може монтувати іншу гілку.
+A Field's Value: bool / number / enum / `std::array` / a supported aggregate.
+A Command's and a Service's Request: none, or one aggregate `T` / `const T&`.
+A Service's Response: an aggregate or void. The callback checks business
+limits. `ts::group(name, items...)` takes subgroups, Fields, Commands and
+Services in any mix and can mount another branch.
 
 <a id="group-tree-шляхи-й-handles"></a>
 
-## Шляхи й handles на пристрої
+## Paths and handles on the device
 
 ```cpp
-// Handles оголошують після Model, у файлі композиції; шлях перевіряється тут.
+// Handles are declared after the Model, in the composition file; the path is checked here.
 inline constexpr auto gain1 = ts::endpoint<model, "adc/channel1/Gain">;
-inline constexpr auto rate = ts::endpoint<model, "adc/Config.rateHz">; // член: лише read()
+inline constexpr auto rate = ts::endpoint<model, "adc/Config.rateHz">; // a member: read() only
 inline constexpr auto reset = ts::endpoint<model, "adc/Reset">;
 
 gain1.read();          // std::optional<float>
-gain1.write(2.5f);     // WriteResult; лише цілий Field
-rate.read();           // getter усього Field, повертає член
-reset.call();          // Command / Service з native arguments
-gain1.id;              // PackedId, те саме, що ts::idOf<model, "adc/channel1/Gain">()
+gain1.write(2.5f);     // WriteResult; whole Fields only
+rate.read();           // the whole Field's getter, returns the member
+reset.call();          // a Command / Service with native arguments
+gain1.id;              // PackedId, the same as ts::idOf<model, "adc/channel1/Gain">()
 
-ts::read<model, "adc/Status.raw[1]">();     // разовий доступ без handle
+ts::read<model, "adc/Status.raw[1]">();     // one-off access without a handle
 ts::write<model, "adc/Config">(newConfig);
 ts::call<model, "adc/Calibrate">(Reference{1.25f});
 model.idOf<"adc/channel1/Gain">();          // consteval PackedId
 ```
 
-Шлях: `group/.../endpoint`, далі `.member` і `[i]`. Імена в дереві без `/ . [ ] \`,
-унікальні в межах групи. Хибний шлях, write члена чи call на Field — build
-error; handle порожній і компілюється в той самий код, що внутрішній typed
-доступ за ID. Плоску `Model{fields, commands, services}` і публічний `makeId`
-[прибрано](APIOverview.md#прибрано).
+A path: `group/.../endpoint`, then `.member` and `[i]`. Names in the tree have no
+`/ . [ ] \` and are unique within their group. A wrong path, a member written or
+a call on a Field is a build error; a handle is empty and compiles to the same
+code as the internal typed access by ID. The flat
+`Model{fields, commands, services}` and a public `makeId` are
+[gone](APIOverview.md#gone).
 [Model: group tree](Model.md#group-tree-модель-із-файлів-гілок).
 
-## Ті самі шляхи в клієнтах
+## The same paths in the clients
 
 ```cpp
-// Static C++: згенерований device над DeviceClient (ClientBindings.hpp).
+// Static C++: the generated device over a DeviceClient (ClientBindings.hpp).
 device_api::client::Device device{client}; // the client's type is deduced
 device.read<"adc/Config">(cb);                        // cb: noexcept, Result<T>
-device.write<"adc/Config">(config, cb);               // або write(config) без callback
+device.write<"adc/Config">(config, cb);               // or write(config) without a callback
 device.call<"adc/Reset">();
 device.call<"adc/Calibrate">(device_api::types::adc::Reference{1.25f}, cb);
-auto gain1 = device.adc.channel1.Gain;                // handle; те саме, що
+auto gain1 = device.adc.channel1.Gain;                // a handle; the same as
 auto same = device_api::client::endpoint<"adc/channel1/Gain">(device);
-gain1.read(cb);                                       // gain1.id() — PackedId
+gain1.read(cb);                                       // gain1.id() - PackedId
 
-// Dynamic C++: шлях розв'язується за descriptor під час роботи.
+// Dynamic C++: the path is resolved against the descriptor at run time.
 auto gain = client.endpoint("adc/channel1/Gain").handle;
 gain.read(cb);                                        // cb: DynamicResult
-client.endpoint("adc/Config.rateHz").handle.read(cb); // член: читається цілий Field
+client.endpoint("adc/Config.rateHz").handle.read(cb); // a member: the whole Field is read
 client.endpoint("adc/Calibrate").handle.call(requestBytes, cb);
+
+// Qt: ConnectionSession, values as QVariant, through the session's queue.
+session.endpoint("adc/Config.rateHz").read(cb);       // toVariant(result.value)
+session.endpoint("adc/Rate").write("1000", cb);       // a number, text, an enum's name
+session.watch({"adc/Ua", "adc/Ub"}, Options::every(100), onValues); // pushed, decoded
 ```
 
 ```ts
-// TS/JS: згенерований bindDevice(client); TS перевіряє шлях і тип значення.
+// TS/JS: the generated bindDevice(client); TS checks the path and the value's type.
 const device = bindDevice(client);
 const config = (await device.read('adc/Config')).value;
 await device.write('adc/Config', {...config, rateHz: 2000});
 await device.call('adc/Reset');
-const gain1 = device.adc.channel1.Gain;               // те саме, що device.endpoint('adc/channel1/Gain')
-// Dynamic JS: ті самі імена.
+const gain1 = device.adc.channel1.Gain;               // the same as device.endpoint('adc/channel1/Gain')
+// Dynamic JS: the same names.
 await dynamicClient.endpoint('adc/Config.rateHz').read();
 ```
 
-Static клієнт не має шляху члена: прочитайте Field і візьміть член. Хибний
-шлях — build error (C++), помилка типу (TS) або відмова
-`No endpoint at path "..."` (JS, Dynamic).
-[Handles згенерованих і Dynamic клієнтів](../GeneratedNamesAndHandles.md),
-[клієнт без SDK](ReadingAFieldByHand.md).
+The Static client has no member path: read the Field and take the member. A
+wrong path is a build error (C++), a type error (TS) or the refusal
+`No endpoint at path "..."` (JS, Dynamic, Qt).
+[The generated and Dynamic clients' handles](../GeneratedNamesAndHandles.md),
+[QtConnectionSession](../QtConnectionSession.md),
+[a client without the SDK](ReadingAFieldByHand.md).
 
-## Імена типів
+## Type names
 
 ```cpp
-namespace adc { struct Config { /* ... */ }; }   // у descriptor: adc::Config
+namespace adc { struct Config { /* ... */ }; }   // in the descriptor: adc::Config
 
 template<>
 struct telemetry::reflection::TypeReflection<Spectrum<4>> {
     static constexpr auto name = telemetry::reflection::typeName("metrology::Spectrum4");
-    // або noTypeName(): прибрати ім'я
+    // or noTypeName(): remove the name
 };
 
-// telemetry_config.hpp проєкту: без імен; descriptor лишається v3.1, без імен.
+// The project's telemetry_config.hpp: no names; the descriptor stays v3.1, without names.
 #define TELEMETRY_TYPE_NAMES 0
 ```
 
-Ім'я — найближчий scope і ім'я типу; унікальне в descriptor.
-Hosts, старші за v3.1, відмовляють іменованому descriptor: перезберіть host,
-перегенеруйте static SDK або вимкніть імена.
-[Fields: імена типів](Fields.md#8-імена-типів-у-descriptor).
+A name is the nearest scope and the type's name; unique in the descriptor.
+Hosts older than v3.1 refuse a named descriptor: rebuild the host, regenerate
+the static SDK or turn the names off.
+[Fields: type names](Fields.md#8-імена-типів-у-descriptor).
 
 <a id="d-runtime-id--bytes--transportbackend"></a>
 
-## Runtime ID + bytes — transport/backend
+## Runtime ID + bytes - transport or backend
 
 ```cpp
 ts::readFieldEncoded(model.view(), id, output, workspace);
@@ -154,27 +162,28 @@ ts::executeCommandEncoded(model.view(), id, input, workspace);
 ts::callServiceEncoded(model.view(), id, input, output, workspace);
 ```
 
-ID приходить із пакета; ID відомого endpoint дає шлях:
-`ts::idOf<model, "adc/Config">()`. Альтернатива —
-`model.fieldIndex()/commandIndex()/serviceIndex()` та їхні
-`readEncoded/writeEncoded/executeEncoded/callEncoded`. Перевіряйте dispatch,
-endpoint status і committed byte count. Transport спочатку виділяє повний
-packet із UART/TCP chunks. [Encoded.cpp](../../examples/user_guide/Encoded.cpp)
-показує готовий adapter без файлів.
+The ID comes from a packet; the path gives a known endpoint's ID:
+`ts::idOf<model, "adc/Config">()`. The alternative is
+`model.fieldIndex()/commandIndex()/serviceIndex()` and their
+`readEncoded/writeEncoded/executeEncoded/callEncoded`. Check the dispatch, the
+endpoint's status and the committed byte count. The transport first separates a
+whole packet from UART or TCP chunks. [Encoded.cpp](../../examples/user_guide/Encoded.cpp)
+shows a ready adapter without files; `tcp::DeviceServer` does all of it for the
+SDK's hosts.
 
-## Який обхід
+## Which traversal
 
-| Потреба | API | Що отримуєте |
+| Need | API | What you get |
 | --- | --- | --- |
-| Runtime metadata усіх endpoints | range-for | `FieldEntry` / `CommandEntry` / `ServiceEntry` |
-| Concrete definitions усіх endpoints | `forEach` | Типізовану definition |
-| Одну concrete definition за runtime ID | `visit` | Typed callback, bool знайдено/не знайдено |
-| Одну concrete definition compile-time | `get` | Const reference на definition |
-| Файли | range-for | Lazy borrowed `FileView` |
+| Runtime metadata of every endpoint | range-for | `FieldEntry` / `CommandEntry` / `ServiceEntry` |
+| The concrete definitions of every endpoint | `forEach` | A typed definition |
+| One concrete definition by a runtime ID | `visit` | A typed callback, a bool found / not found |
+| One concrete definition at compile time | `get` | A const reference to the definition |
+| Files | range-for | A lazy borrowed `FileView` |
 
-## Результати й пам'ять
+## Results and memory
 
-| Getter / callback / call form | Native результат |
+| Getter / callback / call form | Native result |
 | --- | --- |
 | Field `T` | `optional<T>` |
 | Field `const T&` | `BorrowedValue<T>` |
@@ -188,27 +197,31 @@ packet із UART/TCP chunks. [Encoded.cpp](../../examples/user_guide/Encoded.cpp
 | Low-level Command runtime `callRaw` | `NativeCallResult<CommandResult>` |
 | Low-level Service runtime `callRaw<Result>` | `NativeCallResult<Result>` |
 
-`readAs<T>` завжди owning copy. Borrowed result позичає existing const object;
-він має лишатися живим і стабільним. Callback/static owning `ServiceResult`
-перевіряйте через `if (reply)` (explicit `bool`, те саме, що `hasValue()`) і
-`status()`; `*` і `->` цей wrapper не має, payload — через `value()`. Flat
-`ServiceCallResult` так само підтримує explicit `bool` та один `value()`.
+`readAs<T>` is always an owning copy. A borrowed result borrows an existing const
+object, which must stay alive and stable. Check a callback or static owning
+`ServiceResult` with `if (reply)` (an explicit `bool`, the same as
+`hasValue()`) and `status()`; this wrapper has no `*` or `->`, the payload is
+reached with `value()`. The flat `ServiceCallResult` supports an explicit
+`bool` and one `value()` too.
 
-У low-level API `NativeCallResult::hasValue()` означає доставку exact endpoint result.
-Для Service це не означає inner `hasValue()` чи application success:
-перевірте `result.value().status()` та `result.value().hasValue()` перед payload.
-`valueOrNull()` safe також на selection failure. Final-storage
-`successFrom(factory)` не додає move/copy wrapper/response; owning result
-містить payload bytes, storage обирає caller. Borrowed lifetime rules ті самі.
+In the low-level API, `NativeCallResult::hasValue()` means the exact endpoint
+result was delivered. For a Service it does not mean the inner `hasValue()` or
+application success: check `result.value().status()` and
+`result.value().hasValue()` before the payload. `valueOrNull()` is safe on a
+selection failure too. Final-storage `successFrom(factory)` adds no move or copy
+of the wrapper or response; an owning result holds the payload's bytes, and the
+caller chooses the storage. The borrowed lifetime rules are the same.
 
-Encoded default local budget — 32 B; larger objects використовують caller-owned
-`Workspace`. Достатній bound однієї операції — `model.maxScratch()`. Синхронізація
-і LIFO lifetime leases належать caller. Library core не виділяє heap.
+The encoded default local budget is 32 B; larger objects use a caller-owned
+`Workspace`. A sufficient bound for one operation is `model.maxScratch()`, and
+`ts::WorkspaceStorage<model.maxScratch()>` owns such bytes. Synchronization and
+the leases' LIFO lifetime are the caller's. The library core allocates no heap.
 
 ## Standalone codec
 
-Fragments нижче використовують вже declared supported `Config`, `bytes` та
-caller-owned `workspace`; повна програма — [Codec.cpp](../../examples/user_guide/Codec.cpp).
+The fragments below use an already declared supported `Config`, `bytes` and a
+caller-owned `workspace`; the complete program is
+[Codec.cpp](../../examples/user_guide/Codec.cpp).
 
 ```cpp
 Config existing{};
@@ -218,12 +231,12 @@ if (decoded)
     use(decoded.value()); // Reference valid only while decoded lives.
 ```
 
-Третя, low-level форма `decode(bytes, lease, pointer)` лишається без змін.
-Existing object змінюється тільки після всіх length/overlap/representation
-checks. `Decoded<T>` immobile, accessor на rvalue видалено; Workspace та bytes
-живуть довше за result. Усі results/leases на одному Workspace release LIFO,
-а failed result може утримувати reservation до destruction.
-[Усі signatures і statuses](CodecAndWorkspace.md).
+The third, low-level form `decode(bytes, lease, pointer)` is unchanged. An
+existing object changes only after every length, overlap and representation
+check. `Decoded<T>` is immobile, and its accessor on an rvalue is deleted; the
+Workspace and the bytes outlive the result. All results and leases on one
+Workspace release LIFO, and a failed result may hold its reservation until it
+is destroyed. [Every signature and status](CodecAndWorkspace.md).
 
 ## Files
 
@@ -231,71 +244,74 @@ checks. `Decoded<T>` immobile, accessor на rvalue видалено; Workspace 
 constinit const auto fs = resource::filesystem(
     resource::file("/settings.bin", settingsProvider));
 for (auto file : fs) {
-    const auto path = file.path(); // Немає provider call.
-    const bool readable = file.readable(); // Також без provider call.
-    const auto info = file.stat(); // Explicit size() call.
+    const auto path = file.path(); // No provider call.
+    const bool readable = file.readable(); // No provider call either.
+    const auto info = file.stat(); // An explicit size() call.
 }
 auto result = fs[0].read(cursor, output);
 auto reply = resource::protocol::process(fs.view(), packet, response);
 ```
 
-Provider: exact `size() const noexcept` та `read(cursor, Output) const noexcept`
-і/або `write(cursor, Input, final) noexcept`. Paths і providers позичені.
-`BytesFile` позичає stable byte array/span. Index — позиція в array; cursor —
-opaque u64 provider state. Filesystem не створює directories/storage автоматично.
+A provider: an exact `size() const noexcept` and `read(cursor, Output) const noexcept`
+and/or `write(cursor, Input, final) noexcept`. Paths and providers are borrowed.
+`BytesFile` borrows a stable byte array or span. The index is the position in
+the array; the cursor is opaque u64 provider state. The filesystem creates no
+directories or storage by itself.
 
-**Views позичають:** `FileSystemView` — descriptor array, `FileView` — один
-descriptor, `ModelView` — runtime catalogs/types, `BorrowedValue` — const T.
-`FileSystem` володіє тільки своїм descriptor array; `Model` позичає named
-catalogs і формує structural registry, а не зберігає всі live values.
+**Views borrow:** a `FileSystemView` the descriptor array, a `FileView` one
+descriptor, a `ModelView` the runtime catalogs and types, a `BorrowedValue` a
+const T. A `FileSystem` owns only its descriptor array; a `Model` borrows the
+named catalogs and builds a structural registry, and does not store all live
+values.
 
-Повний cookbook: [Native API](NativeApi.md) ·
-[Транспорт і ресурси](TransportAndResources.md) · [Всі приклади](../../examples/user_guide/README.md).
+The whole cookbook: [Native API](NativeApi.md) ·
+[Transport and resources](TransportAndResources.md) · [Every example](../../examples/user_guide/README.md).
 
 <a id="runtime-id"></a>
 
 ## Runtime ID: model.fields(), commands(), services()
 
-ID відомого endpoint дає `handle.id` або `ts::idOf<model, "path">()`; ID із
-пакета приходить числом. Runtime-ID доступ і traversal ідуть через catalogs
-моделі; compile-time доступ — шлях і handle вище:
+A handle's `handle.id` or `ts::idOf<model, "path">()` gives a known endpoint's
+ID; an ID from a packet arrives as a number. Runtime-ID access and traversal go
+through the model's catalogs; compile-time access is the path and the handle
+above:
 
 ```cpp
 const auto& fields = model.fields();
 const auto& commands = model.commands();
 const auto& services = model.services();
 
-localFields.read<Position::Voltage>();   // local table, без Model
+localFields.read<Position::Voltage>();   // a local table, without a Model
 localFields.write<Position::Voltage>(240.0f);
 ```
 
-Local Position — індекс у local table; global ID — packed u32 group/entry
-(16/16). Публічного `makeId` і typed доступу за compile-time ID
-(`fields.read<id>()`) немає ([прибрано](APIOverview.md#прибрано)).
+A local Position is an index in a local table; a global ID is a packed u32
+group/entry (16/16). There is no public `makeId` and no typed access by a
+compile-time ID (`fields.read<id>()`) ([gone](APIOverview.md#gone)).
 
 <a id="b-typed-traversal--усі-definitions"></a>
 
-### B. Typed traversal — усі definitions
+### B. Typed traversal - every definition
 
 ```cpp
 localFields.forEach([]<std::size_t I>(const auto& field) {
     using T = typename std::remove_cvref_t<decltype(field)>::Value;
-    // I і T відомі компілятору; field.read() викликайте явно.
+    // I and T are known to the compiler; call field.read() explicitly.
 });
 fields.forEach([]<std::size_t G, std::size_t I>(
                    std::string_view group, const auto& field) {
-    // Конкретна definition і group name; G і I — позиції групи та entry
-    // (PackedId = G << 16 | I).
+    // The concrete definition and the group's name; G and I are the group's and
+    // the entry's positions (PackedId = G << 16 | I).
 });
 ```
 
-**`forEach` сам не викликає getter, Command або Service.**
+**`forEach` itself runs no getter, Command or Service.**
 
 <a id="c-runtime-id-typed-definition"></a>
 
 ### C. Runtime ID, typed definition
 
-Рекомендовані runtime calls із одним outcome:
+The recommended runtime calls, each with one outcome:
 
 ```cpp
 const auto configured = commands.call(ts::idOf<model, "device/Configure">(), Configure{device.settings});
@@ -309,50 +325,52 @@ const auto settings = services.callBorrowed<Settings>(ts::idOf<model, "device/Se
 const auto ping = services.call<void>(ts::idOf<model, "device/Ping">());
 ```
 
-`CommandCallStatus` охоплює application outcomes та runtime `NotFound` /
-`SignatureMismatch`; `Accepted` не означає завершення. Service result має
-один `hasValue()` / explicit `bool`, true лише при routing та application
-success, і один `value()` для payload. `status()` — `ServiceCallStatus`;
-nonvoid `valueOrNull()` повертає null при будь-якій відмові. Borrowed response
-доступний лише як `const T&`; для `void` є success-only `value()` без payload,
-але немає `valueOrNull()`. [Повні mapping та lifetime rules](FlatNative.md).
+`CommandCallStatus` covers the application's outcomes and the runtime's
+`NotFound` / `SignatureMismatch`; `Accepted` does not mean completion. A Service
+result has one `hasValue()` / explicit `bool`, true only on routing and
+application success, and one `value()` for the payload. `status()` is a
+`ServiceCallStatus`; a nonvoid `valueOrNull()` returns null on any refusal. A
+borrowed response is reached only as `const T&`; `void` has a success-only
+`value()` without a payload and no `valueOrNull()`.
+[The whole mapping and the lifetime rules](FlatNative.md).
 
-Owning pointer отримуйте через іменований result: `snapshot.valueOrNull()`.
-Для `ServiceCallResult<T>` accessor дозволений лише на `&` / `const&`, а
-`&&` / `const&&` видалені, включно з immediate-use temporary. Pointer живе
-не довше result; `std::move(snapshot).value()` лишається доступним для move-out.
-Borrowed temporary pointer допустимий, якщо backing object ще живий.
-Захист не додає runtime checks і не змінює old low-level wrappers.
+Take an owning pointer through a named result: `snapshot.valueOrNull()`. For
+`ServiceCallResult<T>` the accessor is allowed only on `&` / `const&`, and
+`&&` / `const&&` are deleted, an immediate-use temporary included. The pointer
+lives no longer than the result; `std::move(snapshot).value()` stays available
+for a move-out. A borrowed temporary pointer is fine while the backing object
+is alive. The protection adds no runtime checks.
 
-Typed visitors, Field access та наступні low-level calls збережено без змін:
+Typed visitors, Field access and the low-level calls:
 
 ```cpp
 fields.visit(id, [](const auto& field) { /* concrete definition */ });
 commands.visit(id, [](const auto& command) { /* typed branch */ });
 services.visit(id, [](const auto& service) { /* typed branch */ });
 
-// Field: відомий To або exact structural type, без visitor.
+// Field: a known To or the exact structural type, without a visitor.
 fields.readAs<double>(id);
 fields.writeAs(id, 240);
 localFields.readAs<double, Position::Voltage>();
 
-// Low-level Command: routing та CommandResult окремо.
+// Low-level Command: routing and the CommandResult apart.
 const auto configured = commands.callRaw(ts::idOf<model, "device/Configure">(), Configure{device.settings});
 const auto reset = localCommands.callRaw(0); // No request.
 
-// Low-level Service: exact result wrapper та exact request type.
+// Low-level Service: the exact result wrapper and the exact request type.
 const auto snapshot = services.callRaw<ts::ServiceResult<Snapshot>>(ts::idOf<model, "device/Snapshot">(), Query{0});
 const auto settings = services.callRaw<ts::BorrowedServiceResult<Settings>>(ts::idOf<model, "device/Settings">(), Query{0});
 const auto ping = services.callRaw<ts::ServiceResult<void>>(ts::idOf<model, "device/Ping">()); // No request/payload.
 ```
 
-Numeric `As` conversions checked; struct/array потребують exact C++ type.
-Low-level Command `callRaw` повертає `NativeCallResult<CommandResult>`; Service
-`callRaw<Result>` — `NativeCallResult<Result>`. Request і Service result wrapper
-мають точно збігатися з declaration; conversions не виконуються. Input width
-перевіряється до narrowing, table/catalog має бути lvalue.
-`NativeCallStatus` — `Ok`, `NotFound`, `SignatureMismatch`. Останні дві відмови
-не викликають endpoint. `Ok` доставляє application result, включно з
-`Busy`/`Unavailable`. Typed `visit` із `if constexpr` лишається альтернативою
-для різних shapes; byte payload обробляє encoded API. Повне runnable coverage:
+Numeric `As` conversions are checked; structs and arrays need the exact C++
+type. The low-level Command `callRaw` returns `NativeCallResult<CommandResult>`;
+the Service `callRaw<Result>`, `NativeCallResult<Result>`. The Request and the
+Service result wrapper must match the declaration exactly; no conversions are
+made. The input's width is checked before narrowing, and the table or catalog
+must be an lvalue. `NativeCallStatus` is `Ok`, `NotFound` or
+`SignatureMismatch`. The last two refusals do not run the endpoint. `Ok`
+delivers the application's result, `Busy` and `Unavailable` included. A typed
+`visit` with `if constexpr` stays the alternative for different shapes; the
+encoded API handles byte payloads. The whole runnable coverage:
 [NativeCalls.cpp](../../tests/ergonomics/NativeCalls.cpp).
