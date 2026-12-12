@@ -93,8 +93,6 @@ def main():
     args = parser.parse_args()
     compiler = shutil.which(args.cxx) or args.cxx
     out = args.build_dir.resolve()
-    if out == ROOT or ROOT in out.parents:
-        parser.error('the build directory must be outside the source tree')
     out.mkdir(parents=True, exist_ok=True)
 
     program = out / ('producer.exe' if os.name == 'nt' else 'producer')
