@@ -5,6 +5,31 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-12: a Modbus map from the Model, decided at compile time
+
+ROADMAP MB-1, the first part of MB-1a ([the design](ModbusMap.md)).
+`telemetry::modbus::map<model>(options...)`
+([Map.hpp](../lib/telemetry/modbus/Map.hpp)) lays a Model out in the four
+Modbus tables at compile time:
+- a writable Field goes to holding registers, a read-only one to input
+  registers, and a scalar bool to coils or discrete inputs;
+- a struct or an array is one block, with a bool inside it taking one register;
+- every other Field follows in the Model's order after the highest pinned
+  address of its table.
+
+The options are `only`, `except`, `readOnly`, `readOnlyAsHolding`, `pin`,
+`scaled`, `wordOrder` and `unit`. A pin and a scale name a whole Field. The
+result is a sorted table of 24-byte runs, one per Field, found by binary
+search. Nothing reaches the descriptor, and a Model without a map pays
+nothing.
+
+The build refuses a path that names nothing, a member path in a pin or a
+scale, overlapping pins, a map past 65535, a scale on a non-number or one that
+is not positive, an option written twice, and a pin outside the scope
+([tests/modbus_layout](../tests/modbus_layout/README.md)). The server, which
+answers function codes 01-06, 15 and 16 over Modbus TCP, and `modbus.bin`
+come next.
+
 ## 2026-12-12: a step in the value limits
 
 ROADMAP VL-2. The SDK advisory tag `0x04` Step joins Range, Unit and Default
