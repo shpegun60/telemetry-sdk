@@ -209,6 +209,149 @@ struct Leaf {
 	ScalarCode code = ScalarCode::U16;
 	std::uint32_t registers = 1;
 	TypeId enumType = noEnum; // the enum whose code this is
+	// The innermost struct member holding the value, whose range (VL-1)
+	// applies to it; noEnum when the value is the Field's own.
+	TypeId owner = noEnum;
+	std::uint32_t member = 0;
+};
+
+// A range the device declares (VL-1), as the server holds a written value to
+// it: a struct member's (owner, member) or a Field's own (field), its bounds'
+// bits in the value's scalar.
+struct RangeEntry {
+	std::uint64_t low = 0, high = 0;
+	PackedId field = 0;
+	TypeId owner = noEnum;
+	std::uint32_t member = 0;
+	ScalarCode code = ScalarCode::U8;
+};
+
+constexpr std::uint32_t scalarSize(ScalarCode code) noexcept
+{
+	switch (code) {
+		case ScalarCode::U16:
+		case ScalarCode::S16:
+			return 2;
+		case ScalarCode::U32:
+		case ScalarCode::S32:
+		case ScalarCode::F32:
+			return 4;
+		case ScalarCode::U64:
+		case ScalarCode::S64:
+		case ScalarCode::F64:
+			return 8;
+		default:
+			return 1;
+	}
+}
+
+constexpr std::uint64_t areaBits(std::span<const std::byte> area, std::size_t at,
+                                 std::uint32_t size) noexcept
+{
+	std::uint64_t bits = 0;
+	for (std::uint32_t i = 0; i < size && at + i < area.size(); ++i)
+		bits |= std::uint64_t(std::to_integer<std::uint8_t>(area[at + i])) << (8 * i);
+	return bits;
+}
+
+// The value of the Range attribute in an attribute area, or an empty span.
+constexpr std::span<const std::byte> rangeValue(std::span<const std::byte> area) noexcept
+{
+	for (std::size_t at = 0; at + 5 <= area.size();) {
+		const auto tag = std::to_integer<std::uint8_t>(area[at]);
+		const auto length = static_cast<std::size_t>(areaBits(area, at + 1, 4));
+		if (at + 5 + length > area.size())
+			return {};
+		if (tag == telemetry::descriptor::rangeTag)
+			return area.subspan(at + 5, length);
+		at += 5 + length;
+	}
+	return {};
+}
+
+// The scalar a value of a type is held in: a number's own, an array's element's.
+constexpr ScalarCode numberOf(TypeRegistryView types, TypeId id) noexcept
+{
+	if (id >= types.count)
+		return ScalarCode::U8;
+	const auto& type = types.data[id];
+	if (type.kind == TypeKind::Array && type.relatedTypeId < types.count)
+		return types.data[type.relatedTypeId].scalarCode;
+	return type.scalarCode;
+}
+
+// Every range a Model declares, members' and Fields', at compile time.
+template<const auto& model>
+struct Ranges {
+	using M = std::remove_cvref_t<decltype(model)>;
+
+	template<class Visit>
+	static consteval void each(Visit&& visit)
+	{
+		if constexpr (TELEMETRY_VALUE_LIMITS != 0) {
+			constexpr ModelView view = model.view();
+			const auto areas = M::Registry::typeAttributes();
+			for (TypeId t = 0; t < view.types.count && t < areas.size(); ++t) {
+				const auto& type = view.types.data[t];
+				const auto value = rangeValue(areas[t]);
+				if (type.kind != TypeKind::Struct || value.empty())
+					continue;
+				const std::size_t bitmap = (type.memberCount + 7) / 8;
+				std::size_t at = bitmap;
+				for (std::uint32_t i = 0; i < type.memberCount; ++i) {
+					if (((std::to_integer<unsigned>(value[i / 8]) >> (i % 8)) & 1u) == 0)
+						continue;
+					const auto code = numberOf(view.types, type.memberData[i].typeId);
+					const auto size = scalarSize(code);
+					visit(RangeEntry{areaBits(value, at, size), areaBits(value, at + size, size), 0,
+					                 t, i, code});
+					at += 2 * size;
+				}
+			}
+			std::uint32_t ordinal = 0;
+			model.fields().forEach([&](std::string_view, const auto& definition) {
+				// The view made here, not captured: GCC checks a captured
+				// constant's initializer against the Model's private members.
+				const ModelView view = model.view();
+				std::uint32_t group = 0, entry = ordinal;
+				while (group < view.fields.count() && entry >= view.fields.catalogs()[group].count)
+					entry -= view.fields.catalogs()[group++].count;
+				++ordinal;
+				const auto value = rangeValue(definition.limitArea());
+				if (value.empty() || group >= view.fields.count())
+					return;
+				const auto code = numberOf(view.types, view.fieldTypes[group].entries[entry]);
+				const auto size = scalarSize(code);
+				visit(RangeEntry{areaBits(value, 0, size), areaBits(value, size, size),
+				                 telemetry::detail::makeId(static_cast<GroupId>(group),
+				                                           static_cast<EntryOffset>(entry)),
+				                 noEnum, 0, code});
+			});
+		}
+	}
+
+	static consteval std::size_t count()
+	{
+		std::size_t total = 0;
+		each([&](const RangeEntry&) {
+			++total;
+		});
+		return total;
+	}
+
+	static constexpr std::size_t size = count();
+
+	static consteval std::array<RangeEntry, size == 0 ? 1 : size> build()
+	{
+		std::array<RangeEntry, size == 0 ? 1 : size> out{};
+		std::size_t at = 0;
+		each([&](const RangeEntry& range) {
+			out[at++] = range;
+		});
+		return out;
+	}
+
+	static constexpr auto table = build();
 };
 
 // The value-th value of a type, by the Modbus order, from the per-type
@@ -249,6 +392,10 @@ constexpr Leaf leafAt(TypeRegistryView types, const Counts& registersOf, const C
 					    leafAt(types, registersOf, valuesOf, member, value - values, depth + 1);
 					leaf.byteOffset += bytes;
 					leaf.firstRegister += registers;
+					if (leaf.owner == noEnum) {
+						leaf.owner = id;
+						leaf.member = i;
+					}
 					return leaf;
 				}
 				values += valuesOf[member];
@@ -344,6 +491,9 @@ struct Map {
 	std::array<std::uint32_t, Types> valuesOfType{};
 	std::array<std::uint32_t, Capacity> firstValue{};
 	std::uint32_t values = 0;
+	// The ranges the Model declares (VL-1), every written value held to them.
+	const detail::RangeEntry* ranges = nullptr;
+	std::uint32_t rangeCount = 0;
 	// The descriptor this map belongs to, and the FNV-1a-64 of every entry
 	// byte but its origin.
 	std::uint64_t fingerprint = 0;
@@ -596,6 +746,13 @@ constexpr ModelView viewOf() noexcept
 	return model.view();
 }
 
+// The descriptor a DeviceServer serves for model, as one constant object: a
+// temporary would point into itself while a Field's limits are read.
+template<const auto& model>
+struct DescriptorOf {
+	static constexpr auto value = telemetry::descriptor::Descriptor{model};
+};
+
 template<class T>
 inline constexpr std::size_t optionCount = 1;
 template<std::size_t N>
@@ -677,6 +834,8 @@ template<const auto& model, class... Given>
 		Map<fields == 0 ? 1 : fields, types == 0 ? 1 : types> result{};
 		result.model = &detail::viewOf<model>;
 		result.scratch = model.maxFieldScratch();
+		result.ranges = detail::Ranges<model>::table.data();
+		result.rangeCount = static_cast<std::uint32_t>(detail::Ranges<model>::size);
 
 		constexpr std::size_t optionTotal = (std::size_t{0} + ... + detail::optionCount<Given>);
 		std::array<detail::Option, optionTotal == 0 ? 1 : optionTotal> options{};
@@ -880,7 +1039,7 @@ template<const auto& model, class... Given>
 			result.values += values;
 		}
 		result.hash = hash;
-		result.fingerprint = telemetry::descriptor::Descriptor{model}.fingerprint();
+		result.fingerprint = detail::DescriptorOf<model>::value.fingerprint();
 		return result;
 	}
 }

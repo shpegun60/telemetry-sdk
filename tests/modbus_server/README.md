@@ -16,7 +16,7 @@ No board is used. The behaviour checked is the one the
   - getters and setters that count their calls;
   - setters that answer Busy or InvalidValue;
   - a plain map, and one with two scaled Fields, the low word first and unit 7.
-- [`Check.cpp`](Check.cpp) is built and run. It makes 56 checks: requests whose
+- [`Check.cpp`](Check.cpp) is built and run. It makes 60 checks: requests whose
   replies are compared byte for byte, and `modbus.bin` read back in pieces of
   seven bytes. The requests cover:
   - every function code (01-06, 15, 16), and a read that starts inside a value
@@ -28,7 +28,8 @@ No board is used. The behaviour checked is the one the
   - scaled reads and writes, with saturation and NaN;
   - every exception of the design's table: 01, 02 (unmapped, past the end, half
     a value), 03 (quantity, byte count, a value its type or enum cannot hold,
-    a coil value, InvalidValue) and 06 (Busy);
+    a value outside the range a member or a Field declares - the setter not
+    called -, a coil value, InvalidValue) and 06 (Busy);
   - a write over two Fields that stops at the one that refuses;
   - `serve(false)`;
   - the MBAP header (transaction id echoed, a wrong protocol id or length

@@ -91,7 +91,7 @@ The application owns the socket or the UART, as it does for telemetry.
 | Code | When |
 | --- | --- |
 | 02 | An address that maps to nothing, half a value, or a write to a read-only value |
-| 03 | A value its type cannot hold (300 in a u8, a code its enum lacks), or a value the setter refuses |
+| 03 | A value its type cannot hold (300 in a u8, a code its enum lacks), a value outside the range its Field or member declares ([Value limits](ValueLimits.md)) - checked before the setter runs - or a value the setter refuses |
 | 06 | The setter answers Busy |
 | 04 | A failure |
 

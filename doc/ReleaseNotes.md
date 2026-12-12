@@ -5,6 +5,17 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-12: the Modbus server holds a written value to its range
+
+ROADMAP MB-1, the last part of MB-1a. A value a Modbus master writes outside
+the VL-1 range its Field or member declares is answered with exception 03
+before the setter runs. This is the device-side twin of the client's check,
+since a SCADA never sees the range. The ranges come at compile time from the
+attribute areas the descriptor carries, into a constant table of a few bytes
+per range. A scaled value is held to the range after its scale, and nothing
+is built when `TELEMETRY_VALUE_LIMITS` is 0
+([tests/modbus_server](../tests/modbus_server/README.md)).
+
 ## 2026-12-12: the Modbus server, modbus.bin and the switch
 
 ROADMAP MB-1, the rest of MB-1a but the device-side range check

@@ -477,6 +477,10 @@ private:
 						auto leaf = locateIn(model, member, offset - registers, depth + 1);
 						leaf.byteOffset += bytes;
 						leaf.firstRegister += registers;
+						if (leaf.owner == detail::noEnum) {
+							leaf.owner = id;
+							leaf.member = i;
+						}
 						return leaf;
 					}
 					registers += count;
@@ -523,7 +527,9 @@ private:
 		if (run.scaled()) {
 			const auto served = static_cast<ScalarCode>(run.served);
 			std::uint64_t result = 0;
-			if (!detail::numberBits(leaf.code, detail::numberOf(served, bits) * run.scale, result))
+			if (!detail::numberBits(leaf.code, detail::numberOf(served, bits) * run.scale,
+			                        result) ||
+			    !declared(run, leaf, result))
 				return false;
 			detail::storeLittle(value + leaf.byteOffset, result, bytes);
 			return true;
@@ -547,6 +553,8 @@ private:
 			default:
 				break;
 		}
+		if (!declared(run, leaf, bits))
+			return false;
 		// An enum takes only the codes of its dictionary.
 		if (leaf.enumType != detail::noEnum) {
 			const auto& type = model.types.data[leaf.enumType];
@@ -559,6 +567,41 @@ private:
 				return false;
 		}
 		detail::storeLittle(value + leaf.byteOffset, bits, bytes);
+		return true;
+	}
+
+	// Inside the range the device declares for the value (VL-1), or no range:
+	// the device-side twin of a host's check, before the setter runs.
+	static bool declared(const Run& run, const detail::Leaf& leaf, std::uint64_t bits) noexcept
+	{
+		for (std::uint32_t i = 0; i < map.rangeCount; ++i) {
+			const auto& range = map.ranges[i];
+			const bool mine = leaf.owner == detail::noEnum
+			                      ? range.owner == detail::noEnum && range.field == run.id
+			                      : range.owner == leaf.owner && range.member == leaf.member;
+			if (!mine)
+				continue;
+			const auto size = detail::scalarBytes(range.code);
+			switch (range.code) {
+				case ScalarCode::F32: {
+					const auto value = std::bit_cast<float>(static_cast<std::uint32_t>(bits));
+					return value >= std::bit_cast<float>(static_cast<std::uint32_t>(range.low)) &&
+					       value <= std::bit_cast<float>(static_cast<std::uint32_t>(range.high));
+				}
+				case ScalarCode::F64: {
+					const auto value = std::bit_cast<double>(bits);
+					return value >= std::bit_cast<double>(range.low) &&
+					       value <= std::bit_cast<double>(range.high);
+				}
+				default:
+					if (detail::signedCode(range.code)) {
+						const auto value = detail::signExtend(bits, size);
+						return value >= detail::signExtend(range.low, size) &&
+						       value <= detail::signExtend(range.high, size);
+					}
+					return bits >= range.low && bits <= range.high;
+			}
+		}
 		return true;
 	}
 

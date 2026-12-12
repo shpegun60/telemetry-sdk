@@ -147,6 +147,18 @@ int main()
 	      "FC16 whose byte count disagrees with its quantity: exception 03");
 	check(ask(server, {6, 0x00, 0x13, 0x01, 0x2c}) == bytes({0x86, 3}) && level == 3,
 	      "FC06 of 300 into a u8: exception 03");
+	// The device's own ranges (VL-1), held before the setter runs.
+	check(plain.rangeCount == 2, "the map holds the Model's two ranges, a member's and a Field's");
+	owner.writes = 0;
+	check(ask(server, {6, 0x00, 0x04, 0x00, 0xc8}) == bytes({0x86, 3}) && owner.config.mode == 7 &&
+	          owner.writes == 0,
+	      "FC06 of 200 into Config.mode, range 0 to 100: exception 03, the setter not called");
+	check(ask(server, {6, 0x00, 0x13, 0x00, 0x3c}) == bytes({0x86, 3}) && level == 3,
+	      "FC06 of 60 into Level, range 0 to 50: exception 03");
+	check(ask(server, {6, 0x00, 0x13, 0x00, 0x32}) == bytes({6, 0x00, 0x13, 0x00, 0x32}) &&
+	          level == 50,
+	      "FC06 of 50 into Level, its high bound, is written");
+	level = 3;
 	check(ask(server, {6, 0x00, 0x14, 0xff, 0x80}) == bytes({6, 0x00, 0x14, 0xff, 0x80}) &&
 	          trimByte == -128,
 	      "FC06 of 0xff80 into an s8 writes -128");
@@ -274,7 +286,7 @@ int main()
 	          file[3] == '1' && file[4] == 1 && file[5] == 0 && file[6] == 0 && file[7] == 0 &&
 	          u16(file, 8) == 502 && u16(file, 10) == 0 && u32(file, 12) == entries,
 	      "the header: TMB1, version 1, high word first, any unit, port 502, the entry count");
-	constexpr auto descriptor = ts::descriptor::Descriptor{model};
+	static constexpr auto descriptor = ts::descriptor::Descriptor{model};
 	check(file.size() >= 32 && u64(file, 16) == descriptor.fingerprint() &&
 	          plain.fingerprint == descriptor.fingerprint(),
 	      "the header names the fingerprint of the descriptor a DeviceServer serves");
