@@ -26,6 +26,8 @@ inline constexpr auto modbusMap = mb::map<model>();     // everything, automatic
 Writable Fields go to holding registers, read-only ones to input registers, and
 a scalar bool to coils or discrete inputs. A struct or an array is one block of
 registers, member after member, with a bool inside it taking one register.
+Commands and Services come after every Field
+([below](#commands-and-services)).
 
 | Value | Registers |
 | --- | --- |
@@ -34,7 +36,8 @@ registers, member after member, with a bool inside it taking one register.
 | 64-bit values | 4 |
 
 The map is computed at compile time and sits in flash as one 24-byte run per
-Field. It adds nothing to the descriptor.
+Field, and up to four per Command or Service. It adds nothing to the
+descriptor.
 
 Options narrow it or fix addresses; each is optional:
 
@@ -48,13 +51,16 @@ inline constexpr auto modbusMap = mb::map<model>(
     mb::unit(1));                                             // the default answers any unit id
 ```
 
-- `readOnly()` serves every value as an input, so no master can write.
+- `readOnly()` serves every value as an input, so no master can write, and
+  leaves every Command and Service out.
 - `readOnlyAsHolding()` serves read-only values as holding registers, for tools
   that read only with function code 03. Writes to them are refused.
 - A pin and a scale name a whole Field. A member path such as
   `adc/Config.gain` does not compile, and neither does a path that names
   nothing, overlapping pins, or a map past address 65535. The full list is in
   [the design](../ModbusMap.md#addresses).
+- `only`, `except` and `pin` also take a Command or a Service by its path; a
+  scale on one does not compile.
 
 ## Serve it
 
@@ -102,8 +108,56 @@ fails stay written.
 `setUnit(id)` changes the unit id and `setTcpPort(port)` the port the file
 names.
 
-**Cost:** no heap. On Cortex-M7 at `-Os` the server's code is about 5.2 KB for
-the check's Model; its RAM is one value buffer and the Model's Field scratch.
+**Cost:** no heap. On Cortex-M7 at `-Os` the object holding the check's server
+has about 6.2 KB of code; its RAM is one value buffer and the Model's Field
+scratch, and with Commands or Services 4 bytes per call plus the bytes of its
+request and response.
+
+## Commands and Services
+
+Modbus has no call, so each Command and Service is a few registers, and one
+write to them is one call. A Service `control/Scale` taking `{f32 value; u16
+factor}` and answering `{f32 result}` is served as:
+
+| Part | Table | Registers | Read | Written |
+| --- | --- | --- | --- | --- |
+| Request | holding | `value` (2), `factor` (1) | the request last called with | together with the call number |
+| Call number | holding, right after the request | 1 | the last number served | a new number runs the call |
+| Response | input | `result` (2) | the response to the last call; zeros after a refusal | - |
+| Status | input, right after the response | 2 | the last call number, then its code | - |
+
+A Command has no response; a call without a request is its call number alone,
+written with FC 06.
+
+To call it, a master writes the request and a new call number in one FC 16:
+
+- The call runs before the reply, in the owner loop, like a setter.
+- The reply is the call's outcome: the normal reply when it is done or
+  accepted, exception 03 for an invalid argument, 06 when the endpoint is
+  busy, 04 when it fails.
+- The same number again does not call a second time; it gets the first
+  answer again. So a master can repeat a request whose reply it lost, and
+  calls again with a new number.
+- A write over only part of the request, or without the call number, is
+  exception 02 and calls nothing. A value outside its type or its range is
+  exception 03 and calls nothing.
+
+The status lets a master check later:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | no call since the device started |
+| 1 | done |
+| 2 | accepted, to run later |
+| 3 | busy |
+| 4 | failed |
+| 5 | invalid argument |
+
+With `readOnlyAsHolding()` the response and the status are read-only holding
+registers right after the call number. `mb::pin("control/Scale", 0x4000)` puts
+the request and the call number at 0x4000 in holding, and the response and the
+status at 0x4000 in input. Request and call number arrive in one transaction,
+so two masters cannot mix one's arguments with the other's call.
 
 ## Publish the map
 
@@ -116,8 +170,9 @@ tcp::DeviceServer<model, {.files = 1, .modbus = true}> server{
 ```
 
 Without a `DeviceServer`, put `modbus.file()` in the application's own file
-table. The file (TMB1) has one entry per value: table, address, width, Field,
-byte offset, scalar, served scalar and scale. A host joins it to the descriptor
+table. The file (TMB1) has one entry per value: table, address, width,
+endpoint, byte offset, scalar, served scalar, scale, and for a Command or a
+Service the part. A host joins it to the descriptor
 for names, units and ranges, and the design describes
 [its layout](../ModbusMap.md#the-map-as-a-device-file-telemetrymodbusbin).
 
@@ -134,7 +189,9 @@ lock from the firmware it built: `telemetry_modbus_lock.hpp`, kept beside
 - a new value goes after the last address of its table;
 - a removed one leaves a hole that is never reused;
 - deleting the file starts a fresh layout;
-- pins still win over the lock.
+- pins still win over the lock;
+- each part of a Command or a Service is a line of its own, such as
+  `"control/Scale#request"` and `"control/Scale#call"`.
 
 - **CubeIDE**, Post-build steps:
   `python ../tools/modbus_map/modbus_map.py record ${ProjName}.elf --lock ../Core/Inc/telemetry_modbus_lock.hpp`
@@ -145,7 +202,8 @@ lock from the firmware it built: `telemetry_modbus_lock.hpp`, kept beside
   `mb::lock(otherLines)` for another lock.
 
 `modbus_map.py verify <host> <modbus.bin>` polls a running device by its map
-and names any entry that answers wrongly.
+and names any entry that answers wrongly. It reads the parts of Commands and
+Services but never writes them, so it calls nothing.
 
 ## Switch it off
 

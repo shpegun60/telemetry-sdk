@@ -351,6 +351,15 @@ int main(int argc, char** argv)
 	rehash(unknown);
 	ends(unknown, State::Unreadable, QStringLiteral("it names Field 0x7fff0000"));
 
+	// An entry is checked against the endpoints of its own category (MB-1d):
+	// Gain's id given as a Command's request, and this descriptor has no
+	// Command of that id.
+	auto asCommand = served;
+	asCommand[wire::headerBytes + 2 * wire::entryBytes + 24] = std::byte{2};
+	asCommand[wire::headerBytes + 2 * wire::entryBytes + 25] = std::byte{1};
+	rehash(asCommand);
+	ends(asCommand, State::Unreadable, QStringLiteral("it names Command 0x00000001"));
+
 	auto damaged = served;
 	damaged[wire::headerBytes + wire::entryBytes + 16] ^= std::byte{0x55};
 	const auto words = wire::words(wire::Problem::Hash);

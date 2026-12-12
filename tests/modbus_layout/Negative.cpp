@@ -26,12 +26,36 @@ inline float current = 0.0f;
 inline bool relay = false;
 inline std::array<std::int16_t, 4> taps{};
 
+struct ScaleRequest {
+	float value = 0.0f;
+};
+
+struct ScaleReply {
+	float result = 0.0f;
+};
+
+struct Calls {
+	ts::CommandResult reset() noexcept
+	{
+		return ts::CommandResult::Executed;
+	}
+
+	ts::ServiceResult<ScaleReply> scale(const ScaleRequest& request) noexcept
+	{
+		return ts::ServiceResult<ScaleReply>::success({request.value});
+	}
+};
+
+inline Calls calls{};
+
 inline constexpr ts::Model model{
     ts::group("power",
               ts::group("metrology", ts::field("Voltage", std::cref(voltage)),
                         ts::field("Current", current)),
               ts::field("Relay", relay)),
-    ts::group("adc", ts::field("Config", config), ts::field("Taps", taps))};
+    ts::group("adc", ts::field("Config", config), ts::field("Taps", taps)),
+    ts::group("control", ts::command<&Calls::reset>("Reset", calls),
+              ts::service<&Calls::scale>("Scale", calls))};
 } // namespace bench
 
 #ifndef CASE
@@ -53,6 +77,12 @@ inline constexpr mb::LockEntry lines[] = {{"adc/Config", mb::Holding, 0x0040, 4}
 inline constexpr auto lockedMap = mb::map<bench::model>(mb::lock(lines));
 inline constexpr auto noLockMap = mb::map<bench::model>(mb::noLock());
 static_assert(lockedMap.count == noLockMap.count);
+// The calls alone (MB-1d), one pinned, one left out by its path.
+inline constexpr auto callsMap =
+    mb::map<bench::model>(mb::only("control"), mb::pin("control/Scale", 0x0100));
+inline constexpr auto scaleOnly = mb::map<bench::model>(mb::only("control/Scale"));
+static_assert(callsMap.count == 6 && callsMap.callCount == 2 && scaleOnly.callCount == 1 &&
+              scaleOnly.count == 4);
 #elif CASE == 1
 inline constexpr auto refused = mb::map<bench::model>(mb::pin("power/metrology/Volts", 0x10));
 #elif CASE == 2
@@ -111,6 +141,22 @@ inline constexpr mb::LockEntry lines[] = {{"adc/Taps", mb::Holding, 0xfffe, 4}};
 inline constexpr auto refused = mb::map<bench::model>(mb::lock(lines));
 #elif CASE == 21
 inline constexpr auto refused = mb::map<bench::model>(mb::noLock(), mb::noLock());
+#elif CASE == 22
+// A call has no value to scale.
+inline constexpr auto refused = mb::map<bench::model>(mb::scaled("control/Scale", 0.1, mb::Int16));
+#elif CASE == 23
+// readOnly() leaves every call out, so a pin on one is outside the scope.
+inline constexpr auto refused =
+    mb::map<bench::model>(mb::readOnly(), mb::pin("control/Reset", 0x0010));
+#elif CASE == 24
+// Reset's call number fits at 0xffff, its status (two registers) does not.
+inline constexpr auto refused = mb::map<bench::model>(mb::pin("control/Reset", 0xffff));
+#elif CASE == 25
+// Reset's call number over a pinned Field.
+inline constexpr auto refused =
+    mb::map<bench::model>(mb::pin("control/Reset", 0x0011), mb::pin("adc/Taps", 0x0010));
+#elif CASE == 26
+inline constexpr auto refused = mb::map<bench::model>(mb::only("control/Nope"));
 #endif
 
 int main()

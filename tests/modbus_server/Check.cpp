@@ -281,27 +281,31 @@ int main()
 	server.setTcpPort(502);
 	const auto file = readAll(server.file());
 	const auto entries = plain.values;
-	check(file.size() == 32 + 24 * entries && server.file().size() == file.size() && entries == 31,
-	      "modbus.bin holds a 32-byte header and one 24-byte entry for each of the 31 values");
+	check(file.size() == 32 + 32 * entries && server.file().size() == file.size() && entries == 31,
+	      "modbus.bin holds a 32-byte header and one 32-byte entry for each of the 31 values");
 	check(file.size() >= 32 && file[0] == 'T' && file[1] == 'M' && file[2] == 'B' &&
-	          file[3] == '1' && file[4] == 1 && file[5] == 0 && file[6] == 0 && file[7] == 0 &&
+	          file[3] == '1' && file[4] == 2 && file[5] == 0 && file[6] == 0 && file[7] == 0 &&
 	          u16(file, 8) == 502 && u16(file, 10) == 0 && u32(file, 12) == entries,
-	      "the header: TMB1, version 1, high word first, any unit, port 502, the entry count");
+	      "the header: TMB1, version 2, high word first, any unit, port 502, the entry count");
 	static constexpr auto descriptor = ts::descriptor::Descriptor{model};
 	check(file.size() >= 32 && u64(file, 16) == descriptor.fingerprint() &&
 	          plain.fingerprint == descriptor.fingerprint(),
 	      "the header names the fingerprint of the descriptor a DeviceServer serves");
 	std::uint64_t hash = ts::descriptor::fingerprintBasis;
 	bool sorted = true;
-	for (std::size_t e = 0; e < entries && file.size() == 32 + 24 * entries; ++e) {
-		const auto at = 32 + 24 * e;
-		for (std::size_t b = 0; b < 24; ++b)
+	bool fields = true;
+	for (std::size_t e = 0; e < entries && file.size() == 32 + 32 * entries; ++e) {
+		const auto at = 32 + 32 * e;
+		for (std::size_t b = 0; b < 32; ++b)
 			if (b != 15) {
 				hash ^= file[at + b];
 				hash *= ts::descriptor::fingerprintPrime;
 			}
+		fields = fields && file[at + 24] == 1 && file[at + 25] == 0;
+		for (std::size_t b = 26; b < 32; ++b)
+			fields = fields && file[at + b] == 0;
 		if (e > 0) {
-			const auto before = at - 24;
+			const auto before = at - 32;
 			sorted = sorted && (file[before] < file[at] ||
 			                    (file[before] == file[at] &&
 			                     u16(file, before + 2) + file[before + 1] <= u16(file, at + 2)));
@@ -310,8 +314,9 @@ int main()
 	check(file.size() >= 32 && u64(file, 24) == hash && plain.hash == hash,
 	      "the map hash is the FNV-1a-64 of every entry byte but the origin");
 	check(sorted, "the entries are sorted by table, then address, and no two of one table overlap");
+	check(fields, "every entry of a map of Fields: category 1, part 0, six reserved zeros");
 	const auto entryAt = [&](std::size_t e) {
-		return Bytes(file.begin() + 32 + 24 * e, file.begin() + 32 + 24 * (e + 1));
+		return Bytes(file.begin() + 32 + 32 * e, file.begin() + 32 + 32 * (e + 1));
 	};
 	// coil Relay, discrete Alarm, input Voltage, Energy, then holding: Current, Config's six values...
 	const auto relayEntry = entryAt(0), gainEntry = entryAt(5), offsetEntry = entryAt(8),
@@ -333,9 +338,9 @@ int main()
 	low.setUnit(7);
 	const auto shapedFile = readAll(low.file());
 	bool scaledFound = false;
-	for (std::size_t e = 0; shapedFile.size() == 32 + 24 * shaped.values && e < shaped.values;
+	for (std::size_t e = 0; shapedFile.size() == 32 + 32 * shaped.values && e < shaped.values;
 	     ++e) {
-		const auto at = 32 + 24 * e;
+		const auto at = 32 + 32 * e;
 		double scale = 0;
 		std::uint64_t bits = 0;
 		for (int b = 0; b < 8; ++b)
@@ -384,7 +389,7 @@ int main()
 		        wire::Problem::Magic) &&
 		        refused(
 		            [](auto& b) {
-			            b[4] = std::byte{2};
+			            b[4] = std::byte{3};
 		            },
 		            wire::Problem::Version) &&
 		        refused(
@@ -399,26 +404,212 @@ int main()
 		            wire::Problem::Size) &&
 		        refused(
 		            [](auto& b) {
-			            b[32 + 24 * 6 + 16] = std::byte{0x55};
+			            b[32 + 32 * 6 + 16] = std::byte{0x55};
 		            },
 		            wire::Problem::Hash) &&
 		        refused(
 		            [](auto& b) {
-			            b[32 + 24 * 6 + 1] = std::byte{3};
+			            b[32 + 32 * 6 + 1] = std::byte{3};
 		            },
 		            wire::Problem::Entry) &&
 		        refused(
 		            [](auto& b) {
-			            std::swap_ranges(b.begin() + 32 + 24 * 5, b.begin() + 32 + 24 * 6,
-			                             b.begin() + 32 + 24 * 6);
+			            std::swap_ranges(b.begin() + 32 + 32 * 5, b.begin() + 32 + 32 * 6,
+			                             b.begin() + 32 + 32 * 6);
 		            },
 		            wire::Problem::Order) &&
 		        refused(
 		            [](auto& b) {
 			            b.clear();
 		            },
-		            wire::Problem::Empty),
-		    "ModbusMapWire refuses a wrong magic, version, reserved bit, size, hash, entry, order and an empty file");
+		            wire::Problem::Empty) &&
+		        refused(
+		            [](auto& b) {
+			            b[32 + 32 * 6 + 30] = std::byte{1};
+		            },
+		            wire::Problem::Reserved) &&
+		        refused(
+		            [](auto& b) {
+			            b[32 + 32 * 6 + 25] = std::byte{2};
+		            },
+		            wire::Problem::Entry),
+		    "ModbusMapWire refuses a wrong magic, version, reserved bit, size, hash, entry, order, an "
+		    "empty file, a reserved entry byte and a Field's entry naming a call's part");
+		// A version-1 map, as a device before MB-1d served it: 24-byte
+		// entries, every one a Field's value.
+		auto old = std::vector<std::byte>(bytesOf.begin(), bytesOf.begin() + 32);
+		old[4] = std::byte{1};
+		std::uint64_t oldHash = ts::descriptor::fingerprintBasis;
+		for (std::uint32_t e = 0; e < entries; ++e)
+			for (std::size_t b = 0; b < 24; ++b) {
+				const auto byte = bytesOf[32 + 32 * e + b];
+				old.push_back(byte);
+				if (b != 15) {
+					oldHash ^= std::to_integer<std::uint8_t>(byte);
+					oldHash *= ts::descriptor::fingerprintPrime;
+				}
+			}
+		for (int b = 0; b < 8; ++b)
+			old[24 + b] = std::byte(static_cast<std::uint8_t>(oldHash >> (8 * b)));
+		wire::Header oldHeader;
+		const auto oldGain = wire::entryAt(old, 5);
+		check(wire::parse(old, oldHeader) == wire::Problem::None && oldHeader.version == 1 &&
+		          oldHeader.entryCount == entries && oldGain.address == 2 &&
+		          oldGain.registers == 2 && oldGain.category == wire::Category::Field &&
+		          oldGain.part == wire::Part::Value,
+		      "ModbusMapWire reads a version-1 map: 24-byte entries, every one a Field's value");
+	}
+	// Commands and Services (MB-1d): one write of a request and its call
+	// number is one call; the status says how the last one ended.
+	{
+		mb::Server<callMap> calling;
+		check(ask(calling, {4, 0x00, 0x00, 0x00, 0x02}) == bytes({4, 4, 0, 0, 0, 0}),
+		      "Reset's status before any call: number 0, code 0 (none since start)");
+		check(ask(calling, {6, 0x00, 0x01, 0x00, 0x05}) == bytes({6, 0x00, 0x01, 0x00, 0x05}) &&
+		          calls.resets == 1 &&
+		          ask(calling, {4, 0x00, 0x00, 0x00, 0x02}) == bytes({4, 4, 0, 5, 0, 1}),
+		      "FC06 number 5 to Reset's call number runs it once: the normal reply, status 5 done");
+		check(ask(calling, {6, 0x00, 0x01, 0x00, 0x05}) == bytes({6, 0x00, 0x01, 0x00, 0x05}) &&
+		          calls.resets == 1,
+		      "the same number again is a retry, not a call: the same reply, Reset not run");
+		check(ask(calling, {6, 0x00, 0x01, 0x00, 0x06}).size() == 5 && calls.resets == 2 &&
+		          ask(calling, {3, 0x00, 0x01, 0x00, 0x01}) == bytes({3, 2, 0, 6}),
+		      "a new number runs Reset again; the call number reads back the last one served");
+		check(ask(calling, {6, 0x00, 0x04, 0x00, 0x01}) == bytes({0x86, 2}) && calls.moves == 0,
+		      "FC06 to Move's call number without its request: exception 02, nothing runs");
+		check(ask(calling, {16, 0x00, 0x02, 0x00, 0x02, 4, 0x01, 0x2c, 0xff, 0xf9}) ==
+		              bytes({0x90, 2}) &&
+		          ask(calling, {16, 0x00, 0x03, 0x00, 0x02, 4, 0xff, 0xf9, 0x00, 0x01}) ==
+		              bytes({0x90, 2}) &&
+		          calls.moves == 0,
+		      "FC16 over Move's request without its call number, or over part of the request: "
+		      "exception 02");
+		check(ask(calling, {16, 0x00, 0x02, 0x00, 0x03, 6, 0x01, 0x2c, 0xff, 0xf9, 0x00, 0x01}) ==
+		              bytes({16, 0x00, 0x02, 0x00, 0x03}) &&
+		          calls.moves == 1 && calls.lastMove.speed == 300 && calls.lastMove.steps == -7,
+		      "FC16 of Move's request and call number: one call, speed 300 and steps -7");
+		check(ask(calling, {3, 0x00, 0x02, 0x00, 0x03}) ==
+		              bytes({3, 6, 0x01, 0x2c, 0xff, 0xf9, 0x00, 0x01}) &&
+		          ask(calling, {4, 0x00, 0x02, 0x00, 0x02}) == bytes({4, 4, 0, 1, 0, 1}),
+		      "Move's request reads back as last called with, its status 1 done");
+		check(
+		    ask(calling, {16, 0x00, 0x02, 0x00, 0x03, 6, 0x07, 0xd0, 0x00, 0x00, 0x00, 0x02}) ==
+		            bytes({0x90, 3}) &&
+		        calls.moves == 1 &&
+		        ask(calling, {4, 0x00, 0x02, 0x00, 0x02}) == bytes({4, 4, 0, 1, 0, 1}) &&
+		        ask(calling, {3, 0x00, 0x02, 0x00, 0x02}) == bytes({3, 4, 0x01, 0x2c, 0xff, 0xf9}),
+		    "speed 2000, outside its range 0..1000: exception 03, nothing runs, the request and the "
+		    "status kept");
+		calls.moveAnswer = ts::CommandResult::Busy;
+		check(ask(calling, {16, 0x00, 0x02, 0x00, 0x03, 6, 0x00, 0x0a, 0x00, 0x01, 0x00, 0x03}) ==
+		              bytes({0x90, 6}) &&
+		          calls.moves == 2 &&
+		          ask(calling, {4, 0x00, 0x02, 0x00, 0x02}) == bytes({4, 4, 0, 3, 0, 3}),
+		      "Move answers Busy: exception 06, status 3 busy");
+		check(ask(calling, {16, 0x00, 0x02, 0x00, 0x03, 6, 0x00, 0x0a, 0x00, 0x01, 0x00, 0x03}) ==
+		              bytes({0x90, 6}) &&
+		          calls.moves == 2,
+		      "the same number again answers 06 as it did, without calling Move");
+		calls.moveAnswer = ts::CommandResult::Accepted;
+		check(ask(calling, {16, 0x00, 0x02, 0x00, 0x03, 6, 0x00, 0x0a, 0x00, 0x01, 0x00, 0x04})
+		                  .size() == 5 &&
+		          calls.moves == 3 &&
+		          ask(calling, {4, 0x00, 0x02, 0x00, 0x02}) == bytes({4, 4, 0, 4, 0, 2}),
+		      "Move accepted to run later: the normal reply, status 2 accepted");
+		calls.moveAnswer = ts::CommandResult::Executed;
+		check(ask(calling, {16, 0x00, 0x05, 0x00, 0x04, 8, 0xff, 0xff, 0xff, 0xfa, 0x00, 0x07, 0x00,
+		                    0x01}) == bytes({16, 0x00, 0x05, 0x00, 0x04}) &&
+		          calls.muls == 1 &&
+		          ask(calling, {4, 0x00, 0x04, 0x00, 0x05}) ==
+		              bytes({4, 10, 0xff, 0xff, 0xff, 0xd6, 0, 0, 0, 1, 0, 1}),
+		      "Mul -6 by 7: its response -42 without overflow and its status 1 done, in one read");
+		check(ask(calling, {16, 0x00, 0x05, 0x00, 0x04, 8, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00,
+		                    0x02}) == bytes({0x90, 3}) &&
+		          calls.muls == 2 &&
+		          ask(calling, {4, 0x00, 0x04, 0x00, 0x05}) ==
+		              bytes({4, 10, 0, 0, 0, 0, 0, 0, 0, 2, 0, 5}),
+		      "Mul refuses factor 0: exception 03, the response zeros, status 5 invalid argument");
+		check(ask(calling, {16, 0x00, 0x05, 0x00, 0x04, 8, 0x00, 0x00, 0x00, 0x05, 0x00, 0x63, 0x00,
+		                    0x03}) == bytes({0x90, 6}) &&
+		          ask(calling, {4, 0x00, 0x07, 0x00, 0x02}) == bytes({4, 4, 0, 3, 0, 3}) &&
+		          ask(calling, {16, 0x00, 0x05, 0x00, 0x04, 8, 0x00, 0x00, 0x00, 0x05, 0x00, 0x62,
+		                        0x00, 0x04}) == bytes({0x90, 4}) &&
+		          ask(calling, {4, 0x00, 0x07, 0x00, 0x02}) == bytes({4, 4, 0, 4, 0, 4}) &&
+		          calls.muls == 4,
+		      "Mul busy: exception 06, status 3; Mul failed: exception 04, status 4");
+		check(ask(calling, {16, 0x00, 0x00, 0x00, 0x02, 4, 0x00, 0x2a, 0x00, 0x07}) ==
+		              bytes({16, 0x00, 0x00, 0x00, 0x02}) &&
+		          limit == 42 && calls.resets == 3,
+		      "one FC16 over the Field Limit and Reset's call number writes Limit and runs Reset");
+		check(ask(calling, {3, 0x00, 0x09, 0x00, 0x01}) == bytes({0x83, 2}) &&
+		          ask(calling, {4, 0x00, 0x09, 0x00, 0x01}) == bytes({0x84, 2}),
+		      "past Mul's call number and past its status: exception 02");
+
+		const auto callFile = readAll(calling.file());
+		const auto callEntry = [&](unsigned table, unsigned address) {
+			for (std::size_t e = 0;
+			     e < callMap.values && callFile.size() == 32 + 32 * callMap.values; ++e) {
+				const auto at = 32 + 32 * e;
+				if (callFile[at] == table && u16(callFile, at + 2) == address)
+					return Bytes(callFile.begin() + at, callFile.begin() + at + 32);
+			}
+			return Bytes(32, 0);
+		};
+		const auto moveCall = callEntry(4, 4), overflow = callEntry(3, 6), code = callEntry(3, 8),
+		           speed = callEntry(4, 2);
+		check(callFile.size() == 32 + 32 * 16 && callMap.values == 16 && callMap.callCount == 3,
+		      "modbus.bin of the call map, an entry a value: Limit, Reset (call, status 2), Move "
+		      "(request 2, call, status 2), Mul (request 2, call, response 2, status 2) - 16");
+		check(moveCall[1] == 1 && u32(moveCall, 4) == 0x10001 && moveCall[12] == 4 &&
+		          moveCall[14] == 3 && moveCall[24] == 2 && moveCall[25] == 2 && speed[24] == 2 &&
+		          speed[25] == 1 && speed[12] == 4 && u32(speed, 8) == 0,
+		      "Move's call number: a writable u16, category 2 Command, part 2; its speed part 1 "
+		      "request at byte 0");
+		check(
+		    overflow[24] == 3 && overflow[25] == 3 && overflow[12] == 1 && u32(overflow, 8) == 4 &&
+		        overflow[14] == 1 && code[24] == 3 && code[25] == 4 && u32(code, 8) == 2,
+		    "Mul's response overflow: category 3 Service, part 3, a bool at byte 4, read-only; its "
+		    "status code: part 4 at byte 2");
+		namespace wire = telemetry::protocol::modbus_map;
+		std::vector<std::byte> wireBytes;
+		for (const auto b : callFile)
+			wireBytes.push_back(std::byte(b));
+		wire::Header header;
+		bool named = false;
+		const bool parsed = wire::parse(wireBytes, header) == wire::Problem::None;
+		for (std::uint32_t e = 0; parsed && e < header.entryCount; ++e) {
+			const auto entry = wire::entryAt(wireBytes, e);
+			if (entry.table == wire::Table::Holding && entry.address == 4)
+				named = entry.category == wire::Category::Command &&
+				        entry.part == wire::Part::Call && entry.writable();
+		}
+		check(named && header.version == 2 && header.mapHash == callMap.hash,
+		      "ModbusMapWire reads the call map: Move's call number a Command's part 2");
+		const auto& image = mb::Server<callMap>::image;
+		// Runs sorted: input Reset, Move, Mul response, Mul status; holding
+		// Limit, Reset, Move's request, Move's call number...
+		check(
+		    image[4] == 2 && image[32 + 24 * 7 + 22] == 2 && image[32 + 24 * 7 + 23] == 2 &&
+		        image[32 + 24 * 4 + 22] == 0 && image[32 + 24 * 4 + 23] == 1,
+		    "the TMBR image, version 2: Move's call number part 2 of a Command, Limit a Field's value");
+
+		mb::Server<callHolding> held;
+		check(ask(held, {16, 0x40, 0x00, 0x00, 0x04, 8, 0x00, 0x00, 0x00, 0x03, 0x00, 0x05, 0x00,
+		                 0x01}) == bytes({16, 0x40, 0x00, 0x00, 0x04}) &&
+		          ask(held, {3, 0x40, 0x00, 0x00, 0x09}) ==
+		              bytes({3, 18, 0, 0, 0, 3, 0, 5, 0, 1, 0, 0, 0, 15, 0, 0, 0, 1, 0, 1}),
+		      "Mul pinned at 0x4000, read-only values as holding: request, number, response 15 and "
+		      "status in one FC03");
+		check(ask(held, {6, 0x40, 0x04, 0x00, 0x01}) == bytes({0x86, 2}),
+		      "a write to the response, read-only in holding: exception 02");
+		const auto* lockedMul = callLocked.find(mb::Table::Holding, 0x0100);
+		const auto* lockedMove = callLocked.find(mb::Table::Holding, 0x0200);
+		check(
+		    callReadOnly.callCount == 0 && callReadOnly.count == 1 && callScoped.callCount == 2 &&
+		        lockedMul != nullptr && lockedMul->part == mb::Part::Request &&
+		        lockedMul->origin == mb::Origin::Lock && lockedMove == nullptr,
+		    "readOnly() leaves every call out, except() one; the lock keeps Mul and leaves Move's "
+		    "broken unit a hole");
 	}
 	server.serve(false);
 	check(server.file().size() == 0 && readAll(server.file()).empty(),

@@ -34,6 +34,8 @@ FNV_PRIME = 0x100000001B3
 TABLES = {1: 'coil', 2: 'discrete input', 3: 'input register', 4: 'holding register'}
 TABLE_NAMES = {1: 'Coil', 2: 'DiscreteInput', 3: 'Input', 4: 'Holding'}
 TABLE_CODES = {name: code for code, name in TABLE_NAMES.items()}
+# A part of a Command or a Service (MB-1d), as the lock names it after the path.
+PARTS = {1: 'request', 2: 'call', 3: 'response', 4: 'status'}
 HEADER = ('// Recorded by tools/modbus_map/modbus_map.py from the firmware it built; '
           'edit by hand only to retire a line.\n'
           '// Kept beside telemetry_config.hpp; telemetry/modbus/Map.hpp includes it (doc/ModbusMap.md).\n')
@@ -109,7 +111,8 @@ def find_run_table(blobs):
     for blob in blobs:
         at = blob.find(b'TMBR')
         while at >= 0:
-            if at + 32 <= len(blob) and blob[at + 4] == 1 and blob[at + 5] == 24:
+            # Version 2 (MB-1d) carries each run's part and category; version 1 had zeros there.
+            if at + 32 <= len(blob) and blob[at + 4] in (1, 2) and blob[at + 5] == 24:
                 count, = struct.unpack_from('<I', blob, at + 8)
                 end = at + 32 + 24 * count
                 if end <= len(blob):
@@ -154,14 +157,27 @@ def read_image(path):
     fingerprint, _, _, raw = find_run_table(blobs)
     parser = descriptor_parser()
     model = find_descriptor(blobs, fingerprint, parser)
-    paths = {item['id']: parser.endpoint_path(model, 0, item) for item in model['endpoints'][0]}
+    paths = endpoint_paths(parser, model)
     runs = []
     for at in range(0, len(raw), 24):
-        _, count, packed, address, table, _, origin, _ = struct.unpack_from('<dIIHBBBB', raw, at)
-        if packed not in paths:
-            raise InputError(f'the run table names Field {packed:#010x}, which the descriptor lacks')
-        runs.append(Run(paths[packed], table, address, count, origin))
+        _, count, packed, address, table, _, origin, _, part, category = \
+            struct.unpack_from('<dIIHBBBBBB', raw, at)
+        category = category or 1  # version 1: every run a Field's value
+        if (category, packed) not in paths or part > 4 or (category == 1) != (part == 0):
+            raise InputError(f'the run table names {KINDS.get(category, "endpoint")} {packed:#010x}, '
+                             'which the descriptor lacks')
+        path = paths[(category, packed)] + (f'#{PARTS[part]}' if part else '')
+        runs.append(Run(path, table, address, count, origin))
     return runs
+
+
+KINDS = {1: 'Field', 2: 'Command', 3: 'Service'}
+
+
+def endpoint_paths(parser, model):
+    """Every endpoint's path by (category, packed id): a Command and a Field may share an id."""
+    return {(category + 1, item['id']): parser.endpoint_path(model, category, item)
+            for category in range(3) for item in model['endpoints'][category]}
 
 
 # ---- the lock ------------------------------------------------------------------
@@ -293,10 +309,11 @@ class Entry:
 
 def map_from_bin(path):
     data = Path(path).read_bytes()
-    if len(data) < 32 or data[:4] != b'TMB1' or data[4] != 1:
+    if len(data) < 32 or data[:4] != b'TMB1' or data[4] not in (1, 2):
         raise InputError(f'{path} is not a TMB1 modbus.bin')
+    size = 32 if data[4] == 2 else 24  # version 1, before MB-1d: 24-byte entries, all Fields
     count, = struct.unpack_from('<I', data, 12)
-    if len(data) != 32 + 24 * count:
+    if len(data) != 32 + size * count:
         raise InputError(f'{path} has a size no map has')
     descriptor = Path(path).with_name('descriptor.bin')
     names = {}
@@ -304,15 +321,18 @@ def map_from_bin(path):
         parser = descriptor_parser()
         try:
             model = parser.parse(descriptor.read_bytes())
-            names = {item['id']: parser.endpoint_path(model, 0, item) for item in model['endpoints'][0]}
+            names = endpoint_paths(parser, model)
         except ValueError:
             names = {}
     entries = []
-    for at in range(32, len(data), 24):
+    for at in range(32, len(data), size):
         table, registers, address, packed, offset = struct.unpack_from('<BBHII', data, at)
         access = data[at + 14]
-        name = names.get(packed, f'Field {packed:#010x}') + (f' +{offset}' if offset else '')
-        entries.append(Entry(name, table, address, 1 if table <= 2 else registers, access == 3))
+        category, part = (data[at + 24], data[at + 25]) if size == 32 else (1, 0)
+        name = names.get((category, packed), f'{KINDS.get(category, "endpoint")} {packed:#010x}')
+        name += (f'#{PARTS.get(part, part)}' if part else '') + (f' +{offset}' if offset else '')
+        # A call's request and number are written only to call it: never written back.
+        entries.append(Entry(name, table, address, 1 if table <= 2 else registers, access == 3 and part == 0))
     return data[6], struct.unpack_from('<H', data, 8)[0], entries
 
 
@@ -324,8 +344,10 @@ def map_from_csv(path):
     for row in csv.DictReader(io.StringIO(text)):
         try:
             table = words[row['Table']]
+            # A call's part ("control/Mul#request.value") is written only to call it: never written back.
             entries.append(Entry(row['Path'], table, int(row['Address'], 16),
-                                 1 if table <= 2 else int(row['Registers']), row['Access'] == 'read and write'))
+                                 1 if table <= 2 else int(row['Registers']),
+                                 row['Access'] == 'read and write' and '#' not in row['Path']))
             unit = 0 if row.get('Unit id', 'any') == 'any' else int(row['Unit id'])
         except (KeyError, ValueError) as error:
             raise InputError(f'{path} is not the client\'s CSV export: {error}') from None

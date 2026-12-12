@@ -32,7 +32,7 @@ DEVICE_SOURCES = SOURCES + ['lib/telemetry/encoded/ReadMany.cpp', 'lib/integrati
                             'lib/integration/encoded/ReadManyDispatcher.cpp', 'lib/telemetry/encoded/Batch.cpp',
                             'lib/integration/encoded/BatchDispatcher.cpp', 'lib/resource/protocol/Protocol.cpp',
                             'lib/integration/telemetry/v3/detail/Values.cpp']
-SERVER_CHECKS = 63
+SERVER_CHECKS = 90
 FNV_BASIS, FNV_PRIME = 0xcbf29ce484222325, 0x100000001b3
 
 
@@ -193,7 +193,7 @@ def arm_object(compiler, out):
         if len(parts) < 2 or not parts[1].isdigit():
             continue
         name, size = parts[0], int(parts[1])
-        if name.startswith('.text') and ('modbus' in name or 'armServeTcp' in name or 'armReadMap' in name):
+        if name.startswith('.text') and ('modbus' in name or 'armServeTcp' in name or 'armServeCall' in name or 'armReadMap' in name):
             code += size
         elif name == '.rodata._ZN5bench5plainE':
             flash += size
@@ -208,18 +208,22 @@ def parse_map(data):
     """modbus.bin (TMB1) read on its own: the header, the entries, the checks a host makes."""
     magic, version, words, unit, map_flags, port, reserved, count, fingerprint, map_hash = \
         struct.unpack_from('<4sBBBBHHIQQ', data, 0)
-    if magic != b'TMB1' or version != 1 or map_flags != 0 or reserved != 0 or len(data) != 32 + 24 * count:
+    size = 32 if version == 2 else 24  # version 1, before MB-1d: 24-byte entries, all Fields
+    if magic != b'TMB1' or version not in (1, 2) or map_flags != 0 or reserved != 0 or \
+            len(data) != 32 + size * count:
         raise AssertionError(f'TMB1 header {data[:32].hex()} for {len(data)} bytes')
     entries, digest = [], FNV_BASIS
     for i in range(count):
-        raw = data[32 + 24 * i:56 + 24 * i]
+        raw = data[32 + size * i:32 + size * (i + 1)]
         for index, byte in enumerate(raw):
             if index != 15:
                 digest = ((digest ^ byte) * FNV_PRIME) & 0xffffffffffffffff
         table, registers, address, packed, offset, scalar, served, access, origin, scale = \
-            struct.unpack('<BBHIIBBBBd', raw)
+            struct.unpack_from('<BBHIIBBBBd', raw)
+        category, part = (raw[24], raw[25]) if size == 32 else (1, 0)
         entries.append(dict(table=table, registers=registers, address=address, id=packed, offset=offset,
-                            scalar=scalar, served=served, access=access, origin=origin, scale=scale))
+                            scalar=scalar, served=served, access=access, origin=origin, scale=scale,
+                            category=category, part=part))
     return dict(words=words, unit=unit, port=port, fingerprint=fingerprint, hash=map_hash, digest=digest,
                 entries=entries)
 
@@ -232,8 +236,9 @@ def check_map(parsed, results):
                   or a['table'] < b['table'] for a, b in zip(entries, entries[1:]))
     check(results, ordered, 'modbus.bin: sorted by table and address, no two entries of one table overlap')
     check(results, all(e['table'] in (1, 2, 3, 4) and e['registers'] in (1, 2, 4) and e['access'] in (1, 3) and
-                       e['origin'] in (0, 1, 2) and e['scale'] > 0 for e in entries),
-          'modbus.bin: every table, width, access, origin and scale is one the layout allows')
+                       e['origin'] in (0, 1, 2) and e['scale'] > 0 and e['category'] == 1 and e['part'] == 0
+                       for e in entries),
+          'modbus.bin: every table, width, access, origin and scale is one the layout allows, every entry a Field\'s')
 
 
 def verify_map(port, parsed, results):

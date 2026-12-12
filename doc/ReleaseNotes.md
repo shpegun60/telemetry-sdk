@@ -5,6 +5,35 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-12: Commands and Services on the Modbus map
+
+ROADMAP MB-1, MB-1d. A Modbus map now carries every Command and Service
+after its Fields. Each is a request and a call number in holding registers
+and a response and a status in input registers ([the user guide](user/ModbusServer.md#commands-and-services),
+[the design](ModbusMap.md#commands-and-services-mb-1d)):
+- one write of the whole request and a new call number is one call, run
+  before the reply; its outcome is the reply - normal, or exception 03, 06 or
+  04;
+- the same number again does not call a second time and gets the first
+  answer, so a master can repeat a lost request;
+- the status holds the last call number and its code (0 none, 1 done, 2
+  accepted, 3 busy, 4 failed, 5 invalid argument); the request reads back as
+  last called, a Service's response as last answered.
+
+`mb::only`, `mb::except` and `mb::pin` take a call by its path; `readOnly()`
+leaves calls out; a scale on a call does not compile. The lock names each part
+(`"control/Scale#request"`, `#call`, `#response`, `#status`).
+
+The formats move on: the run table behind `TMBR` and `modbus.bin` (TMB1) are
+version 2. A TMB1 entry is 32 bytes, adding the endpoint's category and the
+run's part; `wire/ModbusMapWire.hpp` and `modbus_map.py` still read version 1.
+`ConnectionSession` checks each entry against the descriptor's endpoints of
+its category. `modbus_map.py verify --write` never writes a call's part.
+
+A map without Commands or Services compiles no call code and keeps no call
+state: on Cortex-M7 its server's code grew by 104 bytes (6,200 against 6,096,
+the 32-byte entries) and its RAM stayed 48 bytes.
+
 ## 2026-12-12: the Modbus lock and modbus_map.py
 
 ROADMAP MB-1, MB-1b. An optional lock freezes the automatic layout of a

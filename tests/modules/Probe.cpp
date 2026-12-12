@@ -540,6 +540,6 @@ int main()
 	const std::array<std::byte, 5> request{std::byte{3}, std::byte{0}, std::byte{0}, std::byte{0},
 	                                       std::byte{2}};
 	std::array<std::byte, telemetry::modbus::maxPduBytes> reply{};
-	return server.serve(request, reply) == 6 && server.file().size() == 32 + 24 ? 0 : 1;
+	return server.serve(request, reply) == 6 && server.file().size() == 32 + 32 ? 0 : 1;
 }
 #endif

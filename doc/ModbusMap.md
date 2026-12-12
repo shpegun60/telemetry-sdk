@@ -36,6 +36,17 @@ MB-1c's SDK part is built: the host parser `wire/ModbusMapWire.hpp`
 `modbusMapProblem()` ([QtConnectionSession.md](QtConnectionSession.md#the-devices-modbus-map)),
 checked over TCP by tests/device_files (`ModbusMap.cpp`).
 
+MB-1d's SDK part is built, 12 December 2026: Commands and Services on the map
+([the design](#commands-and-services-mb-1d)) - their placement after the
+Fields, with pins, the scope and the lock; the server's calls, statuses and
+call storage; TMBR version 2 and TMB1 version 2; modbus_map.py naming each
+part in the lock and never writing one back. Checked by tests/modbus_layout
+(the calls in every map and 5 new build refusals), tests/modbus_server (27 new
+checks: every way a call can end, a retry, a partial write, the range of a
+request, the pinned and locked placements, both TMB1 versions), tests/modbus_map
+(the lock's call lines, and `verify --write` calling nothing) and
+tests/device_files (an entry checked against its own category).
+
 The owner, 25 November 2026: "a Modbus map generator - logic on the device that
 turns an address into a Field, a Command or a Service; then whoever wants Modbus
 gets it". On the automatic layout, the same day: "it should generate but not
@@ -374,24 +385,107 @@ The device's answers:
 ### Commands and Services (MB-1d)
 
 Modbus has no call, so a Command or Service is a block of registers and one
-write to it is one call:
+write to it is one call. Settled and built 12 December 2026; the parts below
+are what the map serves and what `modbus.bin` names.
 
-- **The request block**, holding registers: the request's values laid out as a
-  struct is, followed by one register, the call number.
-- **A call** is one FC16 that writes the whole block with a new call number; the
-  Command runs in the owner loop before the reply. A Command without a request
-  is one FC06 to its call-number register. A write that does not cover the
-  whole block, or repeats the last call number, runs nothing.
-- **The answer is the write's reply.** Success is the normal reply, and a
-  Service's response is then in its response block of input registers. A
-  refusal is an exception, by the table below: 03 for an invalid request, 06
-  for Busy, 04 for a failure.
-- **A status register**, an input register after the response block, holds the
-  last call number and its `CommandResult`, for a master that checks later.
+**The parts.** Every call has up to four, each a run of its own:
+
+| Part | Table | Width | What it holds |
+| --- | --- | --- | --- |
+| Request | Holding registers | the request type's registers, laid out as a struct is | a Command's arguments or a Service's request; absent for a call without one |
+| Call number | Holding register, right after the request | 1 register, u16 | the trigger: a write of a new number runs the call |
+| Response | Input registers | the response type's registers | a Service's response to its last call; absent for a Command or a `void` Service |
+| Status | Input registers, right after the response | 2 registers | the last call number (u16) and its result code (u16, below) |
+
+With `mb::readOnlyAsHolding()` the response and the status are read-only
+holding registers instead, right after the call number, so a tool that reads
+only FC 03 sees the whole call.
+
+**A call.** One FC16 that writes the request and the call number together, or
+one FC06 to the call number of a call without a request:
+
+- The call runs in the owner loop before the reply, as a write's setter does.
+- It runs only when the write covers the whole request and the call number. A
+  write that covers part of them is refused with exception 02 and runs
+  nothing. A write may also cover Fields before the request; they are written
+  first, as in any write over several Fields.
+- It runs only when the number differs from the last one served. The same
+  number again runs nothing and gets the answer the first one got - the normal
+  reply, or the same exception - so a master's retry is never a second call,
+  and a refused call is tried again with a new number.
+- The request is checked first, as a write is: a value outside its type or the
+  VL-1 range its member declares is exception 03, and nothing runs, nothing is
+  recorded.
+- The answer is the write's reply. A Command executed or accepted, or a
+  Service's success, is the normal reply, and a Service's response is then in
+  its response block. A refusal is an exception: 03 for an invalid argument
+  (`InvalidValue`, `ArgumentCountMismatch`, a Service's `InvalidArgument`), 06
+  for `Busy`, 04 for a failure or `Unavailable`.
+- The status holds the last call number and its result code, for a master that
+  checks later or lost the reply:
+
+  | Code | Meaning |
+  | --- | --- |
+  | 0 | no call served since the device started |
+  | 1 | done: a Command executed, a Service answered |
+  | 2 | accepted: a Command queued by its owner to run later |
+  | 3 | busy |
+  | 4 | failed, or the endpoint unavailable |
+  | 5 | invalid argument |
+
+- The request block reads back the request last called with - never a
+  getter's value: a call has no getter. The call number reads back the last
+  one served. After a refused Service call its response block reads zeros.
 
 Arguments and the trigger travel in one transaction, so two masters cannot mix
 one's arguments with the other's trigger, which a separate trigger coil would
 allow.
+
+The server keeps, per call, its last number and code (4 bytes) and the bytes
+of its request and response, in its own object; a map without Commands or
+Services compiles none of this. Measured on Cortex-M7 at `-Os` with CubeIDE's
+GCC 14.3: the object of tests/modbus_server's `Arm.cpp` with the server of
+Fields alone has 6,200 bytes of code (6,096 before MB-1d; the difference is
+mostly the 32-byte entries of `modbus.bin`), the same 48 bytes of RAM, and a
+map 16 bytes larger in flash; a second server beside it, over a map of one
+Field, two Commands and a Service, adds 4,106 bytes of code.
+
+**Placement.** Calls come after every Field, in the Model's canonical order:
+Commands, then Services, each table counting up after its highest Field, pin
+or lock address, so adding a call never moves a Field. A pin
+(`mb::pin("control/Reset", 0x4000)`) places a call's request and call number
+from the address given, and its response and status at the same address in the
+input table (after the call number under `readOnlyAsHolding()`). The lock
+records each part as a line of its own, the part after the path:
+`{"control/Scale#request", mb::Holding, 0x4000, 3}`,
+`{"control/Scale#call", ...}`, `{"control/Scale#response", mb::Input, ...}`,
+`{"control/Scale#status", ...}`. The request and the call number are one unit,
+and so are the response and the status: a unit keeps its locked addresses only
+when all its lines are there, of these widths and adjacent; otherwise it takes
+new ones and its old lines stay holes. Refused at compile time: a scale on a
+call (`scaleOnCall`), a pin on a call the scope leaves out, a call pinned past
+address 65535 or over a pinned Field.
+
+**Scope.** The default scope, everything Modbus can carry, takes Commands and
+Services; `mb::only` and `mb::except` name them by path, or by a group above
+them, as Fields; `mb::readOnly()` leaves every call out, since a call is a
+write. A request or response Modbus cannot carry leaves its call out, as a
+Field is left out.
+
+**The wire.** The server's run table (`Server::image`, TMBR) becomes version 2:
+each run's byte 22 is its part (0 a Field's value, 1 a request, 2 a call
+number, 3 a response, 4 a status) and byte 23 its category (1 Field, 2
+Command, 3 Service); version 1 had zeros there. `modbus.bin` becomes TMB1
+version 2, whose entry is 32 bytes - the 24 of version 1, then `u8 category`
+(a Command and a Field may share a packed id, so the id alone does not say
+which), `u8 part` and six reserved bytes. A call's entries are one per value,
+as a Field's: its request's and response's values at their byte offsets in
+those types' canonical wire values, its call number one u16, its status two
+(offsets 0 and 2). `wire/ModbusMapWire.hpp` and modbus_map.py read both
+versions; a version-1 file is all Fields. `ConnectionSession` checks every
+entry against the descriptor's endpoints of the entry's category.
+`modbus_map.py verify --write` reads every part and writes back only Fields'
+values: writing a request or a call number would call.
 
 A write that spans several Fields is not atomic. The Fields before the one that
 fails stay written, and the reply is that Field's exception. This is how Modbus
@@ -432,11 +526,11 @@ The layout, TMB1: read-only, little-endian, no strings.
 
 ```text
 header, 32 bytes
-  0 char[4] "TMB1"      4 u8 version = 1      5 u8 wordOrder (0 high word first, 1 low word first)
+  0 char[4] "TMB1"      4 u8 version = 2      5 u8 wordOrder (0 high word first, 1 low word first)
   6 u8 unitId (0 any)   7 u8 flags = 0        8 u16 tcpPort (0 not known)    10 u16 reserved = 0
  12 u32 entryCount     16 u64 descriptorFingerprint (the TDS3 it belongs to)
  24 u64 mapHash (FNV-1a-64, WireV3's basis and prime, over every entry byte except origin)
-entry, 24 bytes, sorted by table and then address
+entry, 32 bytes, sorted by table and then address
   0 u8 table (1 coil, 2 discrete input, 3 input register, 4 holding register)
   1 u8 registerCount (1, 2 or 4; 1 for a coil or a discrete input, meaning one bit)
   2 u16 address (0-based, as the protocol carries it)        4 u32 packedId (the Field's)
@@ -445,15 +539,21 @@ entry, 24 bytes, sorted by table and then address
  13 u8 servedCode (what the registers carry; equal to scalarCode unless scaled)
  14 u8 access (1 read, 3 read and write)                     15 u8 origin (0 automatic, 1 lock, 2 pin)
  16 f64 scale (1.0 unless scaled; value = registers x scale)
+ 24 u8 category (1 Field, 2 Command, 3 Service)
+ 25 u8 part (0 a Field's value, 1 request, 2 call number, 3 response, 4 status)
+ 26 u8[6] reserved = 0
 ```
+
+Version 1, before MB-1d, had 24-byte entries ending at the scale, every one a
+Field's value; a host reads both.
 
 - The provider expands the entries from the run table as the file is read;
   `unitId` and `tcpPort` come from the `modbus` object.
-- A host refuses a wrong size (not 32 + 24 x entryCount), an unknown version,
+- A host refuses a wrong size (not 32 + 32 x entryCount), an unknown version,
   overlaps, or a PackedId the descriptor lacks. It ignores a fingerprint that
   does not match, and says why, as for `values.bin`.
-- Size: about 7 KB for 300 scalar Fields (inferred, not measured), bounded at
-  4 MiB. An empty file is no map.
+- Size: a 32-byte header and 32 bytes per value, about 9.6 KB for 300 scalar
+  Fields (computed, not measured), bounded at 4 MiB. An empty file is no map.
 
 A host joins the entries to the descriptor it has already read, which gives
 paths, names, types, and VL-1's units, ranges and defaults; nothing is
@@ -511,7 +611,8 @@ project is open.
    Viewer codec, the export dialog), then the client (the menus, the project
    keeping both files).
 4. **MB-1d**: Commands and Services as triggers, requests, responses and
-   statuses.
+   statuses. The SDK part is built (12 December 2026); the client's lines and
+   export follow in UX and the client.
 5. **MB-1e**: RTU framing, and device identification (0x2B/0x0E) from
    `identity.bin`.
 6. Later, only when the owner says: the analyser's hand-written Acuvim mirror
@@ -536,7 +637,8 @@ Taken on 12 December 2026:
 Proposed and not contradicted, to be confirmed when MB-1a starts:
 
 7. **Word order:** high word first by default.
-8. **Commands and Services** in MB-1d, after the Fields.
+8. **Commands and Services** in MB-1d, after the Fields: built so on 12
+   December 2026.
 9. **Export formats first:** CSV and Excel; SCADA formats when a user names one.
 10. **Addresses in the export:** the 0-based hex address and the Modicon number
     side by side.

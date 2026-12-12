@@ -4,14 +4,16 @@
  * @author Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
  *
  * Built by run.py in variants of one Model (VARIANT: 1 the first, 2 a Field
- * added in the middle, 3 a Field removed) and, with -I to a folder holding
+ * added in the middle, 3 a Field removed, 4 the first with a Command and a
+ * Service - MB-1d) and, with -I to a folder holding
  * telemetry_modbus_lock.hpp, under that lock - as a firmware is built. The
  * executable is the image modbus_map.py reads. Run, it also stands in for the
  * device:
  *
  *   image files <dir>   writes <dir>/modbus.bin and <dir>/descriptor.bin
  *   image host          serves Modbus TCP ADUs on a pipe, as tests/modbus_server's Host.cpp
- *   image               prints its runs, one per line
+ *   image               prints its runs, one per line: table, address, count,
+ *                       packed id, origin, part, category
  *
  * WRONG_DESCRIPTOR embeds another Model's descriptor instead of its own, for
  * the refusal of an image whose descriptor is not the run table's; TWO_TABLES
@@ -55,6 +57,33 @@ inline std::uint8_t level = 3;
 inline State state = State::Run;
 inline std::int32_t extra = -7;
 
+struct MulRequest {
+	std::int32_t value = 0;
+	std::uint16_t factor = 1;
+};
+
+struct MulReply {
+	std::int32_t result = 0;
+};
+
+struct Calls {
+	unsigned resets = 0, muls = 0;
+
+	ts::CommandResult reset() noexcept
+	{
+		++resets;
+		return ts::CommandResult::Executed;
+	}
+
+	ts::ServiceResult<MulReply> mul(const MulRequest& request) noexcept
+	{
+		++muls;
+		return ts::ServiceResult<MulReply>::success({request.value * request.factor});
+	}
+};
+
+inline Calls calls{};
+
 inline constexpr auto metrology =
 #if VARIANT == 3
     ts::group("metrology", ts::field("Voltage", std::cref(voltage)), ts::field("Current", current));
@@ -67,9 +96,14 @@ inline constexpr ts::Model model{
 #if VARIANT == 2
     ts::group("adc", ts::field("Config", config), ts::field("Extra", extra),
               ts::field("Level", level), ts::field("State", state))
-#else
+#elif VARIANT == 4
     ts::group("adc", ts::field("Config", config), ts::field("Level", level),
-              ts::field("State", state))
+              ts::field("State", state)),
+    ts::group("control", ts::command<&Calls::reset>("Reset", calls),
+              ts::service<&Calls::mul>("Mul", calls))
+#else
+        ts::group("adc", ts::field("Config", config), ts::field("Level", level),
+                  ts::field("State", state))
 #endif
 };
 inline constexpr auto modbusMap = mb::map<model>();
@@ -160,7 +194,8 @@ int main(int argc, char** argv)
 	if (argc > 1 && std::strcmp(argv[1], "host") == 0)
 		return host();
 	for (const auto& run : bench::modbusMap.runs())
-		std::printf("%u 0x%04x %u %08x %u\n", unsigned(run.table), unsigned(run.address),
-		            unsigned(run.count), unsigned(run.id), unsigned(run.origin));
+		std::printf("%u 0x%04x %u %08x %u %u %u\n", unsigned(run.table), unsigned(run.address),
+		            unsigned(run.count), unsigned(run.id), unsigned(run.origin), unsigned(run.part),
+		            unsigned(run.category));
 	return 0;
 }
