@@ -374,24 +374,67 @@ The device's answers:
 ### Commands and Services (MB-1d)
 
 Modbus has no call, so a Command or Service is a block of registers and one
-write to it is one call:
+write to it is one call. Design settled 12 December 2026; the parts below are
+what the map serves and what `modbus.bin` names.
 
-- **The request block**, holding registers: the request's values laid out as a
-  struct is, followed by one register, the call number.
-- **A call** is one FC16 that writes the whole block with a new call number; the
-  Command runs in the owner loop before the reply. A Command without a request
-  is one FC06 to its call-number register. A write that does not cover the
-  whole block, or repeats the last call number, runs nothing.
-- **The answer is the write's reply.** Success is the normal reply, and a
-  Service's response is then in its response block of input registers. A
-  refusal is an exception, by the table below: 03 for an invalid request, 06
-  for Busy, 04 for a failure.
-- **A status register**, an input register after the response block, holds the
-  last call number and its `CommandResult`, for a master that checks later.
+**The parts.** Every call has up to four, each a run of its own:
+
+| Part | Table | Width | What it holds |
+| --- | --- | --- | --- |
+| Request | Holding registers | the request type's registers, laid out as a struct is | a Command's arguments or a Service's request; absent for a call without one |
+| Call number | Holding register, right after the request | 1 register, u16 | the trigger: a write of a new number runs the call |
+| Response | Input registers | the response type's registers | a Service's response after its last call; absent for a Command or a `void` Service |
+| Status | Input registers, right after the response | 2 registers | the last call number (u16) and its result code (u16, below) |
+
+**A call.** One FC16 that writes the request and the call number together, or
+one FC06 to the call number of a call without a request:
+
+- The call runs in the owner loop before the reply, as a write's setter does.
+- It runs only when the write covers the whole request and the call number,
+  and the number differs from the last one served; a write that covers part
+  of them is refused with exception 02 and runs nothing; the same number again
+  runs nothing and replies normally (a master's retry is not a second call).
+- The request is checked first, as a write is: a value outside its type or its
+  VL-1 range is exception 03 and runs nothing.
+- The answer is the write's reply. Success is the normal reply, and a Service's
+  response is then in its response block. A refusal is an exception: 03 for
+  `InvalidArgument` or a Command's `Rejected`, 06 for `Busy`, 04 for a failure
+  or `Unavailable`.
+- The status block holds the last call number and its result code - 0 done
+  (`Executed`, a Service's success), 1 accepted to run later (`Accepted`), 2
+  rejected, 3 busy, 4 failed, 5 invalid argument - for a master that checks
+  later, or that lost the reply.
+- Reading the request block returns what was last written there, never a
+  getter's value: a call has no getter. Reading the call number returns the
+  last one served.
 
 Arguments and the trigger travel in one transaction, so two masters cannot mix
 one's arguments with the other's trigger, which a separate trigger coil would
 allow.
+
+**Placement.** Calls come after every Field, in the Model's canonical order:
+Commands, then Services, each table counting up after its highest Field, pin
+or lock address, so adding a call never moves a Field. A pin
+(`mb::pin("control/Reset", 0x4000)`) places a call's request and call number
+from the address given, and its response and status at the same address in the
+input table; the lock records each part as a line of its own, the part after
+the path: `{"control/Scale#request", mb::Holding, 0x4000, 4}`,
+`{"control/Scale#call", ...}`, `{"control/Scale#response", mb::Input, ...}`,
+`{"control/Scale#status", ...}`.
+
+**Scope.** The default scope, everything Modbus can carry, takes Commands and
+Services; `mb::only` and `mb::except` name them by path as Fields;
+`mb::readOnly()` leaves every call out, since a call is a write. A request or
+response that holds what Modbus cannot carry (a type the layout refuses) leaves
+its call out, as a Field is left out.
+
+**The wire.** The server's run table (`Server::image`, TMBR) gains the part in
+its spare byte and becomes version 2: 0 a Field's value, 1 a request, 2 a call
+number, 3 a response, 4 a status. `modbus.bin` becomes TMB1 version 2, whose
+entry is 32 bytes - the 24 of version 1, then `u8 category` (1 Field, 2 Command,
+3 Service: a Command and a Field may share a packed id, so the id alone does
+not say which), `u8 part` (as above) and six reserved bytes. A host reads both
+versions; a version-1 file is all Fields.
 
 A write that spans several Fields is not atomic. The Fields before the one that
 fails stay written, and the reply is that Field's exception. This is how Modbus
