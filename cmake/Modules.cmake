@@ -367,6 +367,15 @@ foreach(_module IN LISTS _telemetry_modules)
         telemetry_header(${_target} ${_module} lib/integration/tcp/DeviceServer.hpp integration/tcp/DeviceServer.hpp)
     elseif(_module STREQUAL "modbus_server")
         telemetry_headers(${_target} ${_module} integration/modbus "${PROJECT_SOURCE_DIR}/lib/integration/modbus")
+        # The optional lock (MB-1b): telemetry_modbus_lock() and the one host
+        # tool it runs, with the descriptor parser the tool reads images with.
+        include("${CMAKE_CURRENT_LIST_DIR}/TelemetryModbusLock.cmake")
+        install(FILES "${CMAKE_CURRENT_LIST_DIR}/TelemetryModbusLock.cmake"
+            DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Telemetry)
+        install(FILES tools/modbus_map/modbus_map.py tools/modbus_map/README.md
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/telemetry/tools/modbus_map)
+        install(FILES tools/telemetry_codegen/parser.py
+            DESTINATION ${CMAKE_INSTALL_DATADIR}/telemetry/tools/telemetry_codegen)
     elseif(_module STREQUAL "tcp_wire")
         telemetry_header(${_target} ${_module} lib/integration/tcp/Framing.hpp integration/tcp/Framing.hpp)
     elseif(_module STREQUAL "files_client")

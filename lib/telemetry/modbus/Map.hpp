@@ -29,6 +29,15 @@
  * Refused at compile time: a path that names nothing, a pin or a scale on a
  * member rather than a whole Field, pins that overlap, a map past address
  * 65535, a scale on a value that is not a number, an option written twice.
+ *
+ * The optional lock (doc/ModbusMap.md, "The lock"): a project that keeps
+ * telemetry_modbus_lock.hpp on its include path, as it keeps
+ * telemetry_config.hpp, freezes its layout. A Field the lock names in the
+ * same table with the same width keeps the lock's address; every line of the
+ * lock, matched or not, retired or not, keeps its addresses from the
+ * automatic layout, so new values go after the last one and a removed path
+ * leaves a hole. Pins win over the lock. mb::lock(entries) gives a map its
+ * own lock, mb::noLock() none; tools/modbus_map/modbus_map.py records it.
  */
 #ifndef TELEMETRY_MODBUS_MAP_HPP
 #define TELEMETRY_MODBUS_MAP_HPP
@@ -91,6 +100,42 @@ enum class Origin : std::uint8_t {
 	Lock = 1,
 	Pin = 2
 };
+
+// One line of the lock, telemetry_modbus_lock.hpp: where a Field's values were
+// served when modbus_map.py recorded the build, its first address and its
+// width in registers (in bits in a coil or discrete-input table). A retired
+// line names a path no longer served; its addresses stay a hole.
+struct LockEntry {
+	std::string_view path{};
+	Table table = Table::Holding;
+	std::uint32_t address = 0;
+	std::uint32_t count = 0;
+	bool retired = false;
+};
+
+// The names a lock is written in: {"adc/Gain", mb::Holding, 0x0010, 2, mb::retired}.
+inline constexpr Table Coil = Table::Coil;
+inline constexpr Table DiscreteInput = Table::DiscreteInput;
+inline constexpr Table Input = Table::Input;
+inline constexpr Table Holding = Table::Holding;
+inline constexpr bool retired = true;
+} // namespace telemetry::modbus
+
+// The project's lock, when it keeps one beside telemetry_config.hpp:
+// `inline constexpr telemetry::modbus::LockEntry telemetryModbusLock[] = {...};`.
+#if __has_include(<telemetry_modbus_lock.hpp>)
+#include <telemetry_modbus_lock.hpp>
+#define TELEMETRY_MODBUS_PROJECT_LOCK 1
+#endif
+
+namespace telemetry::modbus {
+namespace detail {
+#if defined(TELEMETRY_MODBUS_PROJECT_LOCK)
+inline constexpr std::span<const LockEntry> projectLock{::telemetryModbusLock};
+#else
+inline constexpr std::span<const LockEntry> projectLock{};
+#endif
+} // namespace detail
 
 // One Field's values in one table at consecutive addresses, 24 bytes. count
 // is in registers, or in bits in a coil or discrete-input table. served is
@@ -591,6 +636,20 @@ optionOutsideScope() noexcept // pin() or scaled() on a Field only()/except() le
 	}
 }
 
+[[noreturn]] inline void
+lockOverlaps() noexcept // the lock: two lines, or a line and a pin, share an address
+{
+	while (true) {
+	}
+}
+
+[[noreturn]] inline void
+lockLineEmpty() noexcept // the lock: a line of no width, or past address 65535
+{
+	while (true) {
+	}
+}
+
 enum class OptionKind : std::uint8_t {
 	None,
 	Only,
@@ -600,7 +659,9 @@ enum class OptionKind : std::uint8_t {
 	Pin,
 	Scaled,
 	Words,
-	Unit
+	Unit,
+	Lock,
+	NoLock
 };
 
 struct Option {
@@ -611,6 +672,7 @@ struct Option {
 	Served served = Served::Int16;
 	WordOrder words = HighWordFirst;
 	std::uint8_t unit = 0;
+	std::span<const LockEntry> lock{};
 };
 
 template<std::size_t N>
@@ -816,6 +878,21 @@ template<class... Paths>
 	return {detail::OptionKind::Unit, {}, 0, 1.0, Served::Int16, HighWordFirst, id};
 }
 
+// This lock in place of the project's telemetry_modbus_lock.hpp: for a second
+// map in one firmware, or a check.
+[[nodiscard]] consteval detail::Option lock(std::span<const LockEntry> entries) noexcept
+{
+	detail::Option option{detail::OptionKind::Lock};
+	option.lock = entries;
+	return option;
+}
+
+// No lock, whatever the project keeps: the automatic layout alone.
+[[nodiscard]] consteval detail::Option noLock() noexcept
+{
+	return {detail::OptionKind::NoLock};
+}
+
 // The map of model with these options; see the file comment.
 template<const auto& model, class... Given>
 [[nodiscard]] consteval auto map(const Given&... given) noexcept
@@ -843,7 +920,8 @@ template<const auto& model, class... Given>
 		(detail::append(options.data(), written, given), ...);
 
 		bool readOnlyAll = false, readOnlyAsHolding = false, anyOnly = false;
-		bool wordsSet = false, unitSet = false;
+		bool wordsSet = false, unitSet = false, lockSet = false;
+		std::span<const LockEntry> lockLines = detail::projectLock;
 		for (std::size_t i = 0; i < written; ++i) {
 			const auto& option = options[i];
 			switch (option.kind) {
@@ -868,6 +946,15 @@ template<const auto& model, class... Given>
 						detail::optionWrittenTwice();
 					unitSet = true;
 					result.unitId = option.unit;
+					break;
+				case detail::OptionKind::Lock:
+				case detail::OptionKind::NoLock:
+					if (lockSet)
+						detail::optionWrittenTwice();
+					lockSet = true;
+					lockLines = option.kind == detail::OptionKind::Lock
+					                ? option.lock
+					                : std::span<const LockEntry>{};
 					break;
 				case detail::OptionKind::Only:
 				case detail::OptionKind::Except:
@@ -907,8 +994,14 @@ template<const auto& model, class... Given>
 			}
 		}
 
+		for (const auto& line : lockLines)
+			if (line.count == 0 || std::uint64_t{line.address} + line.count > 0x10000u ||
+			    static_cast<std::uint8_t>(line.table) < 1 ||
+			    static_cast<std::uint8_t>(line.table) > 4)
+				detail::lockLineEmpty();
 		std::array<std::uint32_t, 5> nextFree{};
 		std::array<bool, fields == 0 ? 1 : fields> pinned{};
+		std::array<bool, fields == 0 ? 1 : fields> locked{};
 		std::size_t count = 0;
 		for (std::uint32_t g = 0; g < view.fields.count(); ++g) {
 			const auto& catalog = view.fields.catalogs()[g];
@@ -987,6 +1080,19 @@ template<const auto& model, class... Given>
 					if (run.end() > free)
 						free = run.end();
 				}
+				// The lock, where no pin decides: the line of this path in this
+				// table with this width. A Field that changed table or width
+				// takes a new address; its old line stays a hole.
+				if (pin == nullptr)
+					for (const auto& line : lockLines) {
+						if (line.retired || line.table != run.table || line.count != run.count ||
+						    !detail::fieldPathIs<O>(view, g, e, line.path))
+							continue;
+						run.origin = Origin::Lock;
+						run.address = static_cast<std::uint16_t>(line.address);
+						locked[count] = true;
+						break;
+					}
 				if (entry.wireBytes > result.largestField)
 					result.largestField = entry.wireBytes;
 				result.table[count++] = run;
@@ -996,12 +1102,35 @@ template<const auto& model, class... Given>
 			for (std::size_t j = i + 1; j < count; ++j) {
 				const auto& a = result.table[i];
 				const auto& b = result.table[j];
-				if (pinned[i] && pinned[j] && a.table == b.table && a.address < b.end() &&
-				    b.address < a.end())
+				const bool overlap =
+				    a.table == b.table && a.address < b.end() && b.address < a.end();
+				if (pinned[i] && pinned[j] && overlap)
 					detail::pinsOverlap();
+				if ((pinned[i] || locked[i]) && (pinned[j] || locked[j]) && overlap)
+					detail::lockOverlaps();
+			}
+		// Every line of the lock keeps its addresses from the automatic layout:
+		// a removed or resized Field's become a hole, never reused.
+		for (std::size_t i = 0; i < lockLines.size(); ++i) {
+			const auto& line = lockLines[i];
+			auto& free = nextFree[static_cast<std::size_t>(line.table)];
+			if (line.address + line.count > free)
+				free = line.address + line.count;
+			for (std::size_t j = i + 1; j < lockLines.size(); ++j) {
+				const auto& other = lockLines[j];
+				if (other.table == line.table && other.address < line.address + line.count &&
+				    line.address < other.address + other.count)
+					detail::lockOverlaps();
+			}
+		}
+		for (std::size_t i = 0; i < count; ++i)
+			if (locked[i]) {
+				auto& free = nextFree[static_cast<std::size_t>(result.table[i].table)];
+				if (result.table[i].end() > free)
+					free = result.table[i].end();
 			}
 		for (std::size_t i = 0; i < count; ++i) {
-			if (pinned[i])
+			if (pinned[i] || locked[i])
 				continue;
 			auto& run = result.table[i];
 			auto& free = nextFree[static_cast<std::size_t>(run.table)];

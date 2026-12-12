@@ -5,6 +5,40 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-12: the Modbus lock and modbus_map.py
+
+ROADMAP MB-1, MB-1b. An optional lock freezes the automatic layout of a
+Modbus map, so a SCADA project's addresses never move. The lock is
+`telemetry_modbus_lock.hpp`, kept beside `telemetry_config.hpp` and picked up by
+`__has_include`. Under it:
+- a locked Field keeps its address;
+- new values go after the last address of their table;
+- a removed or resized Field leaves a hole that is never reused;
+- pins still win over the lock.
+
+`mb::lock(lines)` gives one map its own lock, and `mb::noLock()` gives it none.
+Build errors refuse lock lines that overlap, a locked Field over a pinned one,
+and a line of no width or past address 65535.
+
+`modbus::Server` keeps its run table in flash behind a `TMBR` marker (version,
+length, hash). [tools/modbus_map/modbus_map.py](../tools/modbus_map/README.md)
+is standard-library Python 3.10. It reads that table and the packed descriptor
+from an `.elf`, or from any image read whole, and has three commands:
+- `record` writes the lock;
+- `check` fails when the lock would change;
+- `verify` polls a running device by its `modbus.bin` or the client's CSV
+  export.
+
+`telemetry_modbus_lock(target [LOCK file] [CHECK])` adds the post-build step
+in CMake. The `modbus_server` component installs it, with the tool and the
+descriptor parser the tool reads images with. Checked by tests/modbus_layout
+(the locked layout and 5 new build refusals) and by tests/modbus_map:
+- built images in three variants: a fresh lock, an unchanged rebuild, an
+  append, a retirement, a line retired by hand;
+- the refusals;
+- `verify` against the host server;
+- `telemetry_modbus_lock()` from an installed, relocated SDK.
+
 ## 2026-12-12: the host reads the Modbus map
 
 ROADMAP MB-1, the SDK part of MB-1c. `wire/ModbusMapWire.hpp` (component

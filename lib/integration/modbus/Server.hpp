@@ -35,6 +35,18 @@
  * The getters and setters run in the owner loop, as for telemetry; it is
  * never called from an interrupt (TELEMETRY_ASSERT_OWNER()).
  *
+ * image is the run table as tools/modbus_map/modbus_map.py reads it from a
+ * built firmware to record or check the lock (doc/ModbusMap.md): a constant
+ * kept by the linker, behind a "TMBR" marker with its version, length and
+ * hash, beside the descriptor the image carries. 32 bytes of header, then 24
+ * bytes a run:
+ *
+ *    0 char[4] "TMBR"   4 u8 version = 1   5 u8 runBytes = 24   6 u16 0
+ *    8 u32 runCount    12 u8 unitId  13 u8 wordOrder  14 u16 0
+ *   16 u64 descriptorFingerprint   24 u64 FNV-1a-64 of the run bytes
+ *   run: 0 f64 scale  8 u32 count  12 u32 packedId  16 u16 address
+ *        18 u8 table  19 u8 access  20 u8 origin  21 u8 served  22 u16 0
+ *
  * file() is /telemetry/modbus.bin, the map as a host reads it (TMB1): a
  * DeviceServer built with .modbus = true lists it, or an application puts it
  * in its own file table. It is expanded from the runs as it is read, and is
@@ -216,12 +228,71 @@ inline bool numberBits(ScalarCode code, double value, std::uint64_t& bits) noexc
 // - setUnit()/unit(): The unit id answered over TCP; 0 answers any.
 // - setTcpPort(): The port modbus.bin names; 0 (the default) for not known.
 // - file(): /telemetry/modbus.bin, a resource provider.
+namespace detail {
+inline constexpr std::size_t imageHeaderBytes = 32;
+inline constexpr std::size_t imageRunBytes = 24;
+
+template<const auto& map>
+consteval auto runImage() noexcept
+{
+	constexpr std::size_t runs = map.count;
+	std::array<std::uint8_t, imageHeaderBytes + imageRunBytes*(runs == 0 ? 1 : runs)> out{};
+	const auto put = [&out](std::size_t at, std::uint64_t value, std::size_t size) {
+		for (std::size_t i = 0; i < size; ++i)
+			out[at + i] = static_cast<std::uint8_t>(value >> (8 * i));
+	};
+	out[0] = 'T';
+	out[1] = 'M';
+	out[2] = 'B';
+	out[3] = 'R';
+	out[4] = 1;
+	out[5] = static_cast<std::uint8_t>(imageRunBytes);
+	put(8, runs, 4);
+	out[12] = map.unitId;
+	out[13] = static_cast<std::uint8_t>(map.words);
+	put(16, map.fingerprint, 8);
+	std::uint64_t hash = telemetry::descriptor::fingerprintBasis;
+	for (std::size_t r = 0; r < runs; ++r) {
+		const auto& run = map.table[r];
+		const auto at = imageHeaderBytes + imageRunBytes * r;
+		put(at, std::bit_cast<std::uint64_t>(run.scale), 8);
+		put(at + 8, run.count, 4);
+		put(at + 12, run.id, 4);
+		put(at + 16, run.address, 2);
+		out[at + 18] = static_cast<std::uint8_t>(run.table);
+		out[at + 19] = run.access;
+		out[at + 20] = static_cast<std::uint8_t>(run.origin);
+		out[at + 21] = run.served;
+		for (std::size_t b = 0; b < imageRunBytes; ++b) {
+			hash ^= out[at + b];
+			hash *= telemetry::descriptor::fingerprintPrime;
+		}
+	}
+	put(24, hash, 8);
+	return out;
+}
+
+// Takes a constant's address where the compiler cannot see it go unused, so
+// the linker keeps it.
+inline void keep(const void* address) noexcept
+{
+#if defined(__GNUC__) || defined(__clang__)
+	asm volatile("" : : "r"(address) : "memory");
+#else
+	static_cast<void>(address);
+#endif
+}
+} // namespace detail
+
 template<const auto& map>
 class Server {
 	static constexpr std::size_t valueBytes = map.largestField == 0 ? 1 : map.largestField;
 	static constexpr std::size_t scratchBytes = map.scratch == 0 ? 1 : map.scratch;
 
 public:
+	// The run table behind its TMBR marker, as modbus_map.py reads it (above).
+	static constexpr auto image = detail::runImage<map>();
+
 	Server() noexcept = default;
 	Server(const Server&) = delete;
 	Server& operator=(const Server&) = delete;
@@ -363,6 +434,7 @@ public:
 		TELEMETRY_ASSERT_OWNER();
 		if constexpr (!enabled)
 			return 0;
+		detail::keep(image.data());
 		if (!serving_ || pdu.empty() || reply.size() < maxPduBytes)
 			return 0;
 		const auto function = std::to_integer<std::uint8_t>(pdu[0]);
