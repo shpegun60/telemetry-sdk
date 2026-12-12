@@ -83,6 +83,7 @@ template<>
 struct telemetry::reflection::TypeReflection<bench::Config> {
 	static constexpr auto limits = telemetry::memberLimits(
 	    telemetry::range("rateHz", 100, 10000u), telemetry::unit("rateHz", "Hz"),
+	    telemetry::step("rateHz", 100), telemetry::step("gains", 0.5),
 	    telemetry::range("gains", -1.5, 10), telemetry::unit("gains", "V/V"),
 	    telemetry::range("setpoint", 0, 1.0), telemetry::unit("setpoint", "°C"),
 	    telemetry::range("counter", 0u, std::numeric_limits<std::uint64_t>::max()),
@@ -105,11 +106,14 @@ struct telemetry::reflection::TypeReflection<bench::Request> {
 namespace bench {
 inline constexpr ts::Model model{ts::group(
     "bench", ts::field("Config", config), ts::field("Plain", plain),
-    ts::field("Gain", gain).range(0, 10).unit("V/V").defaultValue(1),
+    ts::field("Gain", gain).range(0, 10).unit("V/V").defaultValue(1).step(0.25),
     ts::field("Taps", taps).range(-512, 511).defaultValue(std::array<std::int16_t, 4>{1, 2, 3, 4}),
     ts::field("Mode", mode).defaultValue(Mode::Run),
     ts::field("Enabled", enabled).defaultValue(true),
-    ts::field("Big", big).range(1u, std::numeric_limits<std::uint64_t>::max()).unit("counts"),
+    ts::field("Big", big)
+        .range(1u, std::numeric_limits<std::uint64_t>::max())
+        .unit("counts")
+        .step(10u),
     ts::field("Tiny", std::cref(tiny)).unit("dB"), ts::command<&start>("Start"))};
 
 // The same Fields without one option: the descriptor's identity covers limits.
@@ -156,7 +160,7 @@ static std::string hex(std::span<const std::byte> bytes)
 	return text;
 }
 
-// One path's limits as a line: path, range bytes, unit, default bytes.
+// One path's limits as a line: path, range bytes, unit, default bytes, step.
 static std::string line(std::string_view path, const rt::ValueLimits& limits)
 {
 	std::string text{path};
@@ -166,6 +170,9 @@ static std::string line(std::string_view path, const rt::ValueLimits& limits)
 	text += " unit=" + (limits.unit.empty() ? std::string{"-"} : std::string{limits.unit});
 	text +=
 	    " default=" + (limits.defaultValue.empty() ? std::string{"-"} : hex(limits.defaultValue));
+	text += " step=" + (limits.hasStep() ? std::to_string(static_cast<int>(limits.number)) + ":" +
+	                                           hex(limits.step)
+	                                     : std::string{"-"});
 	return text;
 }
 
@@ -223,11 +230,12 @@ int main(int argc, char** argv)
 	const auto rate = at("bench/Config.rateHz").value;
 	check(rate.number == ts::ScalarCode::U32 && read<std::uint32_t>(rate.low) == 100 &&
 	          read<std::uint32_t>(rate.high) == 10000 && rate.unit == "Hz" &&
-	          read<std::uint32_t>(rate.defaultValue) == 1000,
-	      "a struct member: range, unit, default");
+	          read<std::uint32_t>(rate.defaultValue) == 1000 &&
+	          read<std::uint32_t>(rate.step) == 100,
+	      "a struct member: range, unit, default, step");
 	const auto mode = at("bench/Config.mode").value;
-	check(!mode.hasRange() && mode.unit.empty() && mode.defaultValue.size() == 1 &&
-	          std::to_integer<int>(mode.defaultValue[0]) == 1,
+	check(!mode.hasRange() && !mode.hasStep() && mode.unit.empty() &&
+	          mode.defaultValue.size() == 1 && std::to_integer<int>(mode.defaultValue[0]) == 1,
 	      "an enum member: a default only");
 	const auto enabled = at("bench/Config.enabled").value;
 	check(!enabled.hasRange() && enabled.defaultValue.size() == 1 &&
@@ -236,11 +244,12 @@ int main(int argc, char** argv)
 	const auto gains = at("bench/Config.gains").value;
 	check(gains.number == ts::ScalarCode::F32 && read<float>(gains.low) == -1.5f &&
 	          read<float>(gains.high) == 10.0f && gains.unit == "V/V" &&
-	          gains.defaultValue.size() == 12,
+	          gains.defaultValue.size() == 12 && read<float>(gains.step) == 0.5f,
 	      "an array member: the range and unit of every element, the whole default");
 	const auto gain2 = at("bench/Config.gains[2]").value;
-	check(gain2.hasRange() && gain2.unit == "V/V" && read<float>(gain2.defaultValue) == 3.0f,
-	      "an element: the member's range and unit, its part of the default");
+	check(gain2.hasRange() && gain2.unit == "V/V" && read<float>(gain2.defaultValue) == 3.0f &&
+	          read<float>(gain2.step) == 0.5f,
+	      "an element: the member's range, unit and step, its part of the default");
 	const auto setpoint = at("bench/Config.setpoint").value;
 	check(setpoint.number == ts::ScalarCode::F64 && read<double>(setpoint.high) == 1.0 &&
 	          setpoint.unit == "°C" && read<double>(setpoint.defaultValue) == 0.5,
@@ -265,8 +274,8 @@ int main(int argc, char** argv)
 	      "a struct without limits");
 	const auto gain = at("bench/Gain").value;
 	check(read<float>(gain.low) == 0.0f && read<float>(gain.high) == 10.0f && gain.unit == "V/V" &&
-	          read<float>(gain.defaultValue) == 1.0f,
-	      "a Field's own range, unit and default");
+	          read<float>(gain.defaultValue) == 1.0f && read<float>(gain.step) == 0.25f,
+	      "a Field's own range, unit, default and step");
 	const auto taps = at("bench/Taps").value;
 	check(taps.number == ts::ScalarCode::S16 && read<std::int16_t>(taps.low) == -512 &&
 	          taps.defaultValue.size() == 8,
@@ -277,8 +286,9 @@ int main(int argc, char** argv)
 	          at("bench/Enabled").value.defaultValue.size() == 1,
 	      "enum and bool Fields: defaults");
 	const auto big = at("bench/Big").value;
-	check(read<std::uint64_t>(big.low) == 1 && big.unit == "counts" && big.defaultValue.empty(),
-	      "a u64 Field's range");
+	check(read<std::uint64_t>(big.low) == 1 && big.unit == "counts" && big.defaultValue.empty() &&
+	          read<std::uint64_t>(big.step) == 10,
+	      "a u64 Field's range and step");
 	check(at("bench/Tiny").value.unit == "dB", "a read-only Field's unit");
 	const auto delay = at("bench/Start.delayMs").value;
 	check(read<std::uint16_t>(delay.high) == 5000 && delay.unit == "ms",

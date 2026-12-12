@@ -1,13 +1,14 @@
-# Value limits: ranges, units and defaults
+# Value limits: ranges, units, defaults and steps
 
 [Fields](Fields.md) · [Fields bound to variables](FieldsBoundToVariables.md) ·
-[WireV3: value limits](../WireV3.md#value-limits-range-unit-and-default) ·
+[WireV3: value limits](../WireV3.md#value-limits-range-unit-default-and-step) ·
 [the check](../../tests/value_limits/README.md)
 
 A device can say, in its descriptor, which values a Field or a member
-accepts, in which unit, and what its default is. A client then shows
-"Enter a number from 100 to 10000", puts "Hz" beside the value and offers
-Reset to default - before anything is sent. The limits are advisory: the
+accepts, in which unit, what its default is and by how much an editor
+steps it. A client then shows "Enter a number from 100 to 10000", puts "Hz"
+beside the value, offers Reset to default and moves the value by its step on
+the arrow keys - before anything is sent. The limits are advisory: the
 device's setter still checks what it receives.
 
 Nothing is invented. A limit exists only where it is written; with
@@ -33,8 +34,9 @@ template<>
 struct telemetry::reflection::TypeReflection<adc::Config> {
 	static constexpr auto limits = telemetry::memberLimits(
 	    telemetry::range("rateHz", 100, 10000), telemetry::unit("rateHz", "Hz"),
+	    telemetry::step("rateHz", 100),
 	    telemetry::range("gains", 0.0, 10.0), telemetry::unit("gains", "V/V"),
-	    telemetry::defaults());
+	    telemetry::step("gains", 0.5), telemetry::defaults());
 };
 ```
 
@@ -45,6 +47,11 @@ struct telemetry::reflection::TypeReflection<adc::Config> {
   build error, and so is `low` above `high`.
 - `unit(member, text)` - 1 to 32 bytes of UTF-8 without a control
   character, shown beside the value: `"Hz"`, `"°C"`, `"V/V"`.
+- `step(member, value)` - the increment an editor moves the value by, on
+  the same members as `range()`. It is exactly a value of the member's type
+  and greater than zero; `step("rateHz", 0.5)` on a `std::uint32_t` is a
+  build error. It is a convenience and no grid: a value between steps is
+  still accepted, and the step need not divide the range.
 - `defaults()` - the initialisers are the defaults: every member's value in
   `T{}`. `defaults("rateHz", "mode")` takes only the members named. Any
   member type has a default, structs and enums included; a default outside
@@ -54,7 +61,7 @@ Member names are checked against the struct's own: a misspelt name, a range
 on a `bool` or an enum, a limit written twice, all fail the build with the
 reason in the compiler's message (`limitNamesNoMember`, `limitOnNonNumber`,
 `boundDoesNotFitType`, `rangeLowAboveHigh`, `unitNotValid`,
-`defaultOutsideRange`, `limitWrittenTwice`). The same specialisation may
+`stepNotPositive`, `defaultOutsideRange`, `limitWrittenTwice`). The same specialisation may
 also set the struct's type name (`name = typeName("...")`).
 
 Every Field, Command or Service argument of that type carries these limits:
@@ -65,13 +72,13 @@ they belong to the type.
 A Field of a number takes options, after any binding form:
 
 ```cpp
-ts::field("Gain", gain).range(0, 10).unit("V/V").defaultValue(1)
+ts::field("Gain", gain).range(0, 10).unit("V/V").defaultValue(1).step(0.25)
 ts::field<&getTrim, &setTrim>("Trim").range(-100, 100)
 ts::field("Taps", taps).range(-512, 511).defaultValue(std::array<std::int16_t, 4>{1, 2, 3, 4})
 ts::field("Mode", mode).defaultValue(adc::Mode::Run)
 ```
 
-`range()` and `unit()` take a number or an array of numbers;
+`range()`, `unit()` and `step()` take a number or an array of numbers;
 `defaultValue()` takes any Field that is not a struct (a struct Field's
 defaults are its type's). A number default is converted exactly, like a
 bound; an enum, a `bool` or an array is given as the Field's own type.
@@ -84,7 +91,8 @@ bound; an enum, a `bool` or an array is given as the Field's own type.
 | Range | `low`, `high`: the bounds' bytes, `number`: their scalar code | `range: {low, high}` (BigInt for 64-bit) | `'range': (low, high)` |
 | Unit | `unit` | `unit` | `'unit'` |
 | Default | `defaultValue`: its wire bytes; `type` decodes them | `defaultValue`, decoded | `'default'`, decoded |
+| Step | `step`: its bytes, `number`: its scalar code; `hasStep()` | `step` (BigInt for 64-bit) | `'step'` |
 
 A path names a Field, a member or an element: `adc/Config.gains[2]` has the
-range and unit of `gains` and the third of its defaults. A value without
+range, unit and step of `gains` and the third of its defaults. A value without
 limits reads as empty limits.

@@ -148,7 +148,8 @@ def manifest_assertions(contract):
                   f'static_assert(telemetry::descriptor::{last} == 0x{tags[key][1]});']
     lines += [f'static_assert(telemetry::descriptor::rangeTag == 0x{tags["range"]});',
               f'static_assert(telemetry::descriptor::unitTag == 0x{tags["unit"]});',
-              f'static_assert(telemetry::descriptor::defaultTag == 0x{tags["default"]});']
+              f'static_assert(telemetry::descriptor::defaultTag == 0x{tags["default"]});',
+              f'static_assert(telemetry::descriptor::stepTag == 0x{tags["step"]});']
     for tag in ('00', '80', 'c0', 'ff'):
         lines.append(f'static_assert(telemetry::descriptor::attributeTagClass(0x{tag}) == '
                      'telemetry::descriptor::AttributeTagClass::Reserved);')

@@ -39,7 +39,8 @@ template<>
 struct telemetry::reflection::TypeReflection<negative::Config> {
 	static constexpr auto limits = telemetry::memberLimits(
 	    telemetry::range("level", 0, 255), telemetry::unit("level", "%"),
-	    telemetry::range("gains", -1, 2.5), telemetry::unit("gains", "µV"), telemetry::defaults());
+	    telemetry::step("level", 5), telemetry::range("gains", -1, 2.5),
+	    telemetry::unit("gains", "µV"), telemetry::step("gains", 0.5), telemetry::defaults());
 };
 #elif CASE == 1
 template<>
@@ -94,7 +95,7 @@ struct telemetry::reflection::TypeReflection<negative::Config> {
 #if CASE <= 9
 inline constexpr ts::Model model{
     ts::group("negative", ts::field("Config", negative::config),
-              ts::field("Gain", negative::gain).range(0, 10).unit("V").defaultValue(1.0f),
+              ts::field("Gain", negative::gain).range(0, 10).unit("V").defaultValue(1.0f).step(0.5),
               ts::field("Trim", negative::trim).range(-100, 100).defaultValue(0))};
 inline constexpr ts::descriptor::Descriptor descriptor{model};
 static_assert(descriptor.valid());
@@ -120,6 +121,12 @@ inline constexpr auto refused = ts::field("Gain", negative::gain).unit("");
 #elif CASE == 16
 // Low above high.
 inline constexpr auto refused = ts::field("Gain", negative::gain).range(10, 0);
+#elif CASE == 17
+// A step of zero (VL-2).
+inline constexpr auto refused = ts::field("Gain", negative::gain).step(0);
+#elif CASE == 18
+// A step on a bool Field.
+inline constexpr auto refused = ts::field("Flag", negative::flag).step(1);
 #else
 #error "Unknown CASE"
 #endif

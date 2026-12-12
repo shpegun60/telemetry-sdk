@@ -376,7 +376,7 @@ def positive_cases():
         dict(name='empty-value-application-tag', hex=fixture(
             'mixed', attributes={('type', 15): attribute(APPLICATION)}).hex(), equals='mixed'),
         dict(name='every-tag-class-but-critical', hex=fixture(
-            'mixed', attributes={('type', 15): attribute(0x04, b'r') + attribute(0x3F) + attribute(0x7F, b'z')}
+            'mixed', attributes={('type', 15): attribute(0x05, b'r') + attribute(0x3F) + attribute(0x7F, b'z')}
         ).hex(), equals='mixed'),
         # GroupTree: the tree, without type names (still minor 1), with an
         # advisory attribute on a group record, and an empty folder and a deep

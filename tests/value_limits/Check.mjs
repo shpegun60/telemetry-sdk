@@ -60,6 +60,12 @@ for (const line of readFileSync(join(folder, 'limits.txt'), 'utf8').split('\n').
 		assert.deepEqual(limits.defaultValue,
 		                 t.decodeValue(model, typeAt(path), bytes(expected.default)),
 		                 path + ' default');
+	if (expected.step === '-') {
+		assert.equal(limits.step, undefined, path + ' step');
+	} else {
+		const [code, value] = expected.step.split(':');
+		assert.equal(limits.step, scalar(Number(code), value), path + ' step');
+	}
 	++checks;
 }
 assert.equal(t.valueLimits(model, 'bench/Nothing'), undefined);

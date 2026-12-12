@@ -41,7 +41,7 @@ Bind/Exchange are described separately.
 - [Fingerprint](#fingerprint)
 - [IDs from the descriptor, and the fingerprint](#ids-from-the-descriptor-and-the-fingerprint)
 - [Descriptor v3.1: type names and attributes](#descriptor-v31-type-names-and-attributes)
-  - [Value limits: Range, Unit and Default](#value-limits-range-unit-and-default)
+  - [Value limits: Range, Unit, Default and Step](#value-limits-range-unit-default-and-step)
 - [Default technical ceilings](#default-technical-ceilings)
 - [Value encoding](#value-encoding)
 - [Values header and tokens](#values-header-and-tokens)
@@ -370,13 +370,13 @@ payload        unchanged
   presence bitmap of `ceil(memberCount / 8)` bytes (bit i is member i, at
   most 32 bytes), then one item per set bit, in member order. Command and
   Service arguments are structs, so an argument's attribute rides on its
-  request struct. Range, Unit and Default take this shape ([value limits](#value-limits-range-unit-and-default)).
+  request struct. Range, Unit, Default and Step take this shape ([value limits](#value-limits-range-unit-default-and-step)).
 - Void and Scalar Type records never carry an area: builtins keep fixed bytes.
 
 | Tag (u8) | Meaning | A host that does not know the tag |
 | --- | --- | --- |
 | `0x00`, `0x80`, `0xC0..0xFF` | reserved | refuses the descriptor |
-| `0x01..0x3F` | SDK advisory, registered here: `0x01` Range, `0x02` Unit and `0x03` Default ([value limits](#value-limits-range-unit-and-default)); the others are unassigned | skips it |
+| `0x01..0x3F` | SDK advisory, registered here: `0x01` Range, `0x02` Unit, `0x03` Default and `0x04` Step ([value limits](#value-limits-range-unit-default-and-step)); the others are unassigned | skips it |
 | `0x40..0x7F` | application advisory; the SDK never assigns them | skips it |
 | `0x81..0xBF` | SDK critical (must be understood); none is defined yet | refuses the descriptor |
 
@@ -385,27 +385,27 @@ value by its length. The fingerprint still covers it, so hosts of every age agre
 on the model's identity. An addition that hosts must not ignore takes a
 critical tag: it refuses only the descriptors that use it, where a minor bump
 would refuse them all. A tag enters the area only through its own reviewed
-contract; Range, Unit and Default are the ones defined. Decoders store
+contract; Range, Unit, Default and Step are the ones defined. Decoders store
 nothing for a skipped attribute: a descriptor decodes to the same model as the
-same bytes without its attributes, plus the limits of the three tags they read.
+same bytes without its attributes, plus the limits of the four tags they read.
 
-### Value limits: Range, Unit and Default
+### Value limits: Range, Unit, Default and Step
 
-The SDK advisory tags `0x01` Range, `0x02` Unit and `0x03` Default describe
-the values a client may offer and check: a value's range, its unit and its
-default. They are advisory: the device's setter still decides, and a host
+The SDK advisory tags `0x01` Range, `0x02` Unit, `0x03` Default and `0x04`
+Step describe the values a client may offer and check: a value's range, its
+unit, its default and the step an editor moves it by. They are advisory: the device's setter still decides, and a host
 that does not know them skips them like any advisory tag. A host that reads
 them checks every item and refuses the descriptor (`Record`) when one is
 malformed or does not fit the record that carries it.
 
-| Record | Range | Unit | Default |
-| --- | --- | --- | --- |
-| Field | the Field's type is a number or an array of numbers | as Range | the Field's type is not a struct |
-| Struct Type | member-shaped, on members that are numbers or arrays of numbers | as Range | member-shaped, on any member |
-| any other (Void, Scalar, Enum or Array Type, Catalog, group, Command, Service) | refused | refused | refused |
+| Record | Range | Unit | Default | Step |
+| --- | --- | --- | --- | --- |
+| Field | the Field's type is a number or an array of numbers | as Range | the Field's type is not a struct | as Range |
+| Struct Type | member-shaped, on members that are numbers or arrays of numbers | as Range | member-shaped, on any member | as Range |
+| any other (Void, Scalar, Enum or Array Type, Catalog, group, Command, Service) | refused | refused | refused | refused |
 
 A *number* is a scalar other than bool: `u8`..`u64`, `s8`..`s64`, `f32`,
-`f64`. A Range or Unit on an array applies to every element, and the
+`f64`. A Range, Unit or Step on an array applies to every element, and the
 element must be a number (an array of arrays takes none). A struct Field
 has no limits of its own; its members' are on its Struct Type record, as a
 Command's or Service's arguments' are on its request struct.
@@ -421,6 +421,13 @@ items fill the value exactly.
 | Range | `low`, then `high`, each in the number's own wire encoding (little-endian, the scalar's size); a float is finite; `low <= high` by the number's order |
 | Unit | `u32 length` (1..32), then that many bytes of UTF-8 without a control character (below `0x20`, or `0x7F`) |
 | Default | the value's canonical wire bytes (its type's `wireBytes`): a valid value - `bool` 0 or 1, an enum code of its dictionary, through arrays and structs - and, when the value also has a Range, every number of it inside the range |
+| Step | one number in the number's own wire encoding; a float is finite; greater than zero by the number's order |
+
+A Step is the increment a client's editor moves the value by, on an arrow key
+or the wheel. It is no grid: a value between two steps, or a step that does
+not divide the range, is still a value a client may send, and nothing ties
+the Step to the Range or the Default. A device that refuses values off a
+grid says so in its setter.
 
 The fingerprint covers these bytes like any other: a model with limits has
 another identity than the same model without them. Values (`TVL3`) are
@@ -429,7 +436,7 @@ unchanged.
 The C++ producer emits them when the project switch `TELEMETRY_VALUE_LIMITS`
 in [Config.hpp](../lib/telemetry/Config.hpp) is 1 (the default) and an
 application writes them: `TypeReflection<T>::limits` for a struct's members,
-`field(...).range()`, `.unit()` and `.defaultValue()` for a Field. 0 compiles
+`field(...).range()`, `.unit()`, `.defaultValue()` and `.step()` for a Field. 0 compiles
 none into the image ([Value limits](user/ValueLimits.md)). The C++ `RuntimeSchema::limits(path)`,
 the JS `valueLimits(model, path)` and the Python parser's `limits` read them;
 [tests/value_limits](../tests/value_limits/README.md) holds the three readers
@@ -472,7 +479,7 @@ compile time. A repeated name is `DescriptorError::DuplicateName`; one
 innermost scope used twice (`left::io::Status`, `right::io::Status`) is such
 a clash. `withoutTypeNames(model)` strips names
 from one descriptor for a program that must emit both forms. The producer
-emits the attributes of the [value limits](#value-limits-range-unit-and-default)
+emits the attributes of the [value limits](#value-limits-range-unit-default-and-step)
 an application writes, and no other.
 
 ### Group tree

@@ -23,7 +23,7 @@
     "header_flags": {"GroupTree": 1}, "group_category": 0,
     "attribute_tags": {"sdk_advisory": ["01", "3f"], "application": ["40", "7f"],
                        "critical": ["81", "bf"], "reserved": ["00", "80", "c0-ff"],
-                       "range": "01", "unit": "02", "default": "03"}
+                       "range": "01", "unit": "02", "default": "03", "step": "04"}
   },
   "default_type_names": 1,
   "structured_abi_revision": 6,
