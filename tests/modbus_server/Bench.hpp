@@ -5,7 +5,7 @@
  *
  * Every kind of Field Modbus carries, with getters and setters that count
  * their calls and setters that answer Busy or InvalidValue; a plain map and
- * one with two scaled Fields, the low word first and unit 7.
+ * one with two scaled Fields, the low word first, unit 7 and a vendor.
  */
 #ifndef TELEMETRY_TESTS_MODBUS_SERVER_BENCH_HPP
 #define TELEMETRY_TESTS_MODBUS_SERVER_BENCH_HPP
@@ -99,7 +99,7 @@ inline constexpr ts::Model model{
 inline constexpr auto plain = mb::map<model>();
 inline constexpr auto shaped = mb::map<model>(
     mb::scaled("power/metrology/Current", 0.01, mb::UInt16), mb::scaled("adc/Taps", 0.5, mb::Int16),
-    mb::wordOrder(mb::LowWordFirst), mb::unit(7));
+    mb::wordOrder(mb::LowWordFirst), mb::unit(7), mb::vendor("Bench Vendor"));
 
 // Commands and Services on the map (MB-1d): a Command without a request, one
 // whose request has a range, and a Service whose answer the request decides.

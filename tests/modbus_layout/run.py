@@ -131,7 +131,7 @@ REFUSALS = {
     13: 'addressOutOfRange', 14: 'pathNamesNothing', 15: 'pathNamesNothing', 16: 'optionWrittenTwice',
     17: 'lockOverlaps', 18: 'lockOverlaps', 19: 'lockLineEmpty', 20: 'lockLineEmpty', 21: 'optionWrittenTwice',
     22: 'scaleOnCall', 23: 'optionOutsideScope', 24: 'mapPastLastAddress', 25: 'pinsOverlap',
-    26: 'pathNamesNothing',
+    26: 'pathNamesNothing', 27: 'vendorNotAscii', 28: 'vendorNotAscii', 29: 'optionWrittenTwice',
 }
 
 

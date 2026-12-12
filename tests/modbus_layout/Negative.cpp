@@ -83,6 +83,10 @@ inline constexpr auto callsMap =
 inline constexpr auto scaleOnly = mb::map<bench::model>(mb::only("control/Scale"));
 static_assert(callsMap.count == 6 && callsMap.callCount == 2 && scaleOnly.callCount == 1 &&
               scaleOnly.count == 4);
+// The vendor function code 43/14 names (MB-1e): printable ASCII, up to 64 characters.
+inline constexpr auto vendorMap = mb::map<bench::model>(
+    mb::vendor("Triol Corp. ~ 01234567890123456789012345678901234567890123456789"));
+static_assert(vendorMap.vendor.size() == 64 && mb::map<bench::model>().vendor.empty());
 #elif CASE == 1
 inline constexpr auto refused = mb::map<bench::model>(mb::pin("power/metrology/Volts", 0x10));
 #elif CASE == 2
@@ -157,6 +161,15 @@ inline constexpr auto refused =
     mb::map<bench::model>(mb::pin("control/Reset", 0x0011), mb::pin("adc/Taps", 0x0010));
 #elif CASE == 26
 inline constexpr auto refused = mb::map<bench::model>(mb::only("control/Nope"));
+#elif CASE == 27
+// 65 characters.
+inline constexpr auto refused = mb::map<bench::model>(
+    mb::vendor("01234567890123456789012345678901234567890123456789012345678901234"));
+#elif CASE == 28
+// A tab is not printable.
+inline constexpr auto refused = mb::map<bench::model>(mb::vendor("Triol\tCorp."));
+#elif CASE == 29
+inline constexpr auto refused = mb::map<bench::model>(mb::vendor(""), mb::vendor("Triol"));
 #endif
 
 int main()

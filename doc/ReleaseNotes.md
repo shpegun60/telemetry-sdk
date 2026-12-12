@@ -5,6 +5,21 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-12: Modbus RTU and device identification
+
+ROADMAP MB-1, MB-1e. `modbus::Server::serveRtu(frame, reply)` serves one RTU
+frame - address, PDU, CRC-16 - and gives the reply frame; a bad CRC, a short
+frame or another device's address gets no reply, and a broadcast write runs
+unanswered. `rtuFrameSilenceMicroseconds()` and `rtuCharacterGapMicroseconds()`
+give the silences a UART finds frames by. Finding frames stays the
+application's, as the socket is for TCP.
+
+Function code 43/14, Read Device Identification, answers from
+`setIdentity(identity)` - the `IdentityFile` behind `identity.bin` - and from
+the map's new `mb::vendor("...")`: vendor, model, firmware, the user's name and
+the unit's id, at conformity level 0x83 ([the user guide](user/ModbusServer.md#serve-it),
+[the design](ModbusMap.md#rtu-and-device-identification-mb-1e)).
+
 ## 2026-12-12: Commands and Services on the Modbus map
 
 ROADMAP MB-1, MB-1d. A Modbus map now carries every Command and Service

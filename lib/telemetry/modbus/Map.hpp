@@ -48,6 +48,10 @@
  * automatic layout, so new values go after the last one and a removed path
  * leaves a hole. Pins win over the lock. mb::lock(entries) gives a map its
  * own lock, mb::noLock() none; tools/modbus_map/modbus_map.py records it.
+ *
+ * mb::vendor("Triol") names the vendor a master reads with function code 43/14
+ * (MB-1e): the device's identity (identity.bin) has none. Printable ASCII, at
+ * most 64 characters.
  */
 #ifndef TELEMETRY_MODBUS_MAP_HPP
 #define TELEMETRY_MODBUS_MAP_HPP
@@ -614,6 +618,8 @@ struct Map {
 	std::array<std::uint32_t, Types> registersOfType{};
 	WordOrder words = HighWordFirst;
 	std::uint8_t unitId = 0; // 0 answers any unit id
+	// The vendor a master reads as object 0 of function code 43/14 (MB-1e).
+	std::string_view vendor{};
 	// The largest canonical wire value of a mapped Field, in bytes.
 	std::uint32_t largestField = 0;
 	// The scratch a Field's read or write may need (Model::maxFieldScratch()).
@@ -771,6 +777,13 @@ scaleOnCall() noexcept // scaled(): a Command or a Service has no value to scale
 	}
 }
 
+[[noreturn]] inline void
+vendorNotAscii() noexcept // vendor(): more than 64 characters, or one outside printable ASCII
+{
+	while (true) {
+	}
+}
+
 enum class OptionKind : std::uint8_t {
 	None,
 	Only,
@@ -782,7 +795,8 @@ enum class OptionKind : std::uint8_t {
 	Words,
 	Unit,
 	Lock,
-	NoLock
+	NoLock,
+	Vendor
 };
 
 struct Option {
@@ -1121,6 +1135,18 @@ template<class... Paths>
 	return {detail::OptionKind::NoLock};
 }
 
+// The vendor a master reads with function code 43/14 (Read Device
+// Identification): printable ASCII, at most 64 characters.
+[[nodiscard]] consteval detail::Option vendor(std::string_view name) noexcept
+{
+	if (name.size() > 64)
+		detail::vendorNotAscii();
+	for (const char c : name)
+		if (c < 0x20 || c > 0x7e)
+			detail::vendorNotAscii();
+	return {detail::OptionKind::Vendor, name};
+}
+
 // The map of model with these options; see the file comment.
 template<const auto& model, class... Given>
 [[nodiscard]] consteval auto map(const Given&... given) noexcept
@@ -1153,7 +1179,7 @@ template<const auto& model, class... Given>
 		(detail::append(options.data(), written, given), ...);
 
 		bool readOnlyAll = false, readOnlyAsHolding = false, anyOnly = false;
-		bool wordsSet = false, unitSet = false, lockSet = false;
+		bool wordsSet = false, unitSet = false, lockSet = false, vendorSet = false;
 		std::span<const LockEntry> lockLines = detail::projectLock;
 		for (std::size_t i = 0; i < written; ++i) {
 			const auto& option = options[i];
@@ -1179,6 +1205,12 @@ template<const auto& model, class... Given>
 						detail::optionWrittenTwice();
 					unitSet = true;
 					result.unitId = option.unit;
+					break;
+				case detail::OptionKind::Vendor:
+					if (vendorSet)
+						detail::optionWrittenTwice();
+					vendorSet = true;
+					result.vendor = option.path;
 					break;
 				case detail::OptionKind::Lock:
 				case detail::OptionKind::NoLock:
