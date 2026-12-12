@@ -39,6 +39,15 @@ struct Config {
 	Inner inner{};
 };
 
+} // namespace bench
+
+// VL-1 ranges the server holds a written value to: a member's and a Field's.
+template<>
+struct telemetry::reflection::TypeReflection<bench::Config> {
+	static constexpr auto limits = telemetry::memberLimits(telemetry::range("mode", 0, 100));
+};
+
+namespace bench {
 struct Owner {
 	Config config{};
 	unsigned reads = 0, writes = 0;
@@ -80,7 +89,7 @@ inline constexpr ts::Model model{
               ts::field("Relay", relay), ts::field("Alarm", std::cref(alarm))),
     ts::group("adc", ts::field<&Owner::read, &Owner::write>("Config", owner),
               ts::field("Taps", taps), ts::field("Counter", counter), ts::field("State", state),
-              ts::field("Level", level), ts::field("Tiny", trimByte),
+              ts::field("Level", level).range(0, 50), ts::field("Tiny", trimByte),
               ts::field<&Owner::read, &Owner::write>("Busy", busy),
               ts::field<&Owner::read, &Owner::write>("Refuse", refusing))};
 

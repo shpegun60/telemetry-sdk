@@ -11,12 +11,13 @@ Status: decided 12 December 2026. Built ([how to use it](user/ModbusServer.md)):
 - `DeviceServer`'s `.modbus` and the `TELEMETRY_MODBUS` switch;
 
 all checked request by request, over TCP against pymodbus, and on Cortex-M7
-(no heap; about 4.6 KB of code at `-Os`) by
+(no heap; about 5.2 KB of code at `-Os`) by
 [tests/modbus_server](../tests/modbus_server/README.md).
 
-Left of MB-1a: the device-side range check below (a written value outside its
-Field's VL-1 range answered with exception 03). Until then the setter is the
-only check. ROADMAP MB-1 in the client's repository.
+The device-side range check is built too: a written value outside the VL-1
+range its Field or member declares is answered with exception 03 before the
+setter runs. MB-1a is complete; MB-1b (the lock) and MB-1c (the client's
+export) follow. ROADMAP MB-1 in the client's repository.
 
 The owner, 25 November 2026: "a Modbus map generator - logic on the device that
 turns an address into a Field, a Command or a Service; then whoever wants Modbus
@@ -327,8 +328,11 @@ when selected:
 - **Run-time controls:** `serve(bool)` and `setUnit(id)`.
 - **The same setter stays the authority for writes.** Before it, a value outside
   the Field's VL-1 range is refused with exception 03 - the device-side twin of
-  the client's own check, because a SCADA never sees the range. Absent when
-  `TELEMETRY_VALUE_LIMITS` is 0.
+  the client's own check, because a SCADA never sees the range. The ranges are
+  read at compile time from the same attribute areas the descriptor carries (a
+  struct member's from its type, a Field's from its own record) into a small
+  constant table, and a scaled value is held to the range after its scale.
+  Absent when `TELEMETRY_VALUE_LIMITS` is 0.
 - **A scaled value** (`mb::scaled(path, scale, mb::Int16|UInt16|Int32|UInt32)`)
   is served as `round(value / scale)` and written as `register x scale` through
   the setter. A written value outside the Field's type gets exception 03; a read

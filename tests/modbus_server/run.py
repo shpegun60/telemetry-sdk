@@ -32,7 +32,7 @@ DEVICE_SOURCES = SOURCES + ['lib/telemetry/encoded/ReadMany.cpp', 'lib/integrati
                             'lib/integration/encoded/ReadManyDispatcher.cpp', 'lib/telemetry/encoded/Batch.cpp',
                             'lib/integration/encoded/BatchDispatcher.cpp', 'lib/resource/protocol/Protocol.cpp',
                             'lib/integration/telemetry/v3/detail/Values.cpp']
-SERVER_CHECKS = 56
+SERVER_CHECKS = 60
 FNV_BASIS, FNV_PRIME = 0xcbf29ce484222325, 0x100000001b3
 
 

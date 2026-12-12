@@ -91,7 +91,7 @@ The application owns the socket or the UART, as it does for telemetry.
 | Code | When |
 | --- | --- |
 | 02 | An address that maps to nothing, half a value, or a write to a read-only value |
-| 03 | A value its type cannot hold (300 in a u8, a code its enum lacks), or a value the setter refuses |
+| 03 | A value its type cannot hold (300 in a u8, a code its enum lacks), a value outside the range its Field or member declares ([Value limits](ValueLimits.md)) - checked before the setter runs - or a value the setter refuses |
 | 06 | The setter answers Busy |
 | 04 | A failure |
 
@@ -102,7 +102,7 @@ fails stay written.
 `setUnit(id)` changes the unit id and `setTcpPort(port)` the port the file
 names.
 
-**Cost:** no heap. On Cortex-M7 at `-Os` the server's code is about 4.6 KB for
+**Cost:** no heap. On Cortex-M7 at `-Os` the server's code is about 5.2 KB for
 the check's Model; its RAM is one value buffer and the Model's Field scratch.
 
 ## Publish the map

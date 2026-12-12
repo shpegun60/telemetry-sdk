@@ -5,6 +5,17 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-12: the Modbus server holds a written value to its range
+
+ROADMAP MB-1, the last part of MB-1a. A value a Modbus master writes outside
+the VL-1 range its Field or member declares is answered with exception 03
+before the setter runs. This is the device-side twin of the client's check,
+since a SCADA never sees the range. The ranges come at compile time from the
+attribute areas the descriptor carries, into a constant table of a few bytes
+per range. A scaled value is held to the range after its scale, and nothing
+is built when `TELEMETRY_VALUE_LIMITS` is 0
+([tests/modbus_server](../tests/modbus_server/README.md)).
+
 ## 2026-12-12: the Modbus server, modbus.bin and the switch
 
 ROADMAP MB-1, the rest of MB-1a but the device-side range check
@@ -24,7 +35,7 @@ one Modbus TCP ADU.
   Busy gets 06. A write over several Fields stops at the one that refuses.
 - **Run time:** `serve(bool)` and `setUnit(id)`.
 - **Cost:** no heap; the only storage is one value buffer and the Model's
-  Field scratch. On Cortex-M7 at `-Os` the code is about 4.6 KB.
+  Field scratch. On Cortex-M7 at `-Os` the code is about 5.2 KB.
 - **The map as a file:** `file()` is `/telemetry/modbus.bin` (TMB1). It has
   one 24-byte entry per value, expanded from the runs as it is read, and its
   header carries the descriptor's fingerprint and the map's hash.
