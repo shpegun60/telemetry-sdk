@@ -9,19 +9,25 @@ board and no network are used.
   - a struct with a bool and a nested struct inside it;
   - an array.
 
-  It prints four maps of that Model run by run, and `run.py` compares them
+  It prints six maps of that Model run by run, and `run.py` compares them
   line by line with the expected layout:
   - **automatic**: no options;
   - **shaped**: `only` and `except`, two pins, a scaled Field, the low word
     first and unit 7;
   - **read-only**: `readOnly()`;
   - **as holding**: `readOnlyAsHolding()`.
+  - **locked** (MB-1b): `lock(...)` with a pin. Config and Energy keep their
+    locked addresses; Taps, grown from 2 to 4 registers, takes a new one and
+    its old line stays a hole; a retired line keeps its addresses free, so
+    the automatic values come after it; Voltage's pin wins over its line.
+  - **unlocked**: `noLock()`, the automatic layout.
 
   For each run the comparison checks the table, the first address, the
   register count, the access, the origin and the scale. Every address of
   every run must also find its run by the map's binary search.
 - [`Negative.cpp`](Negative.cpp) is compiled. `CASE=0` holds accepted forms
-  and must build. Each of 16 refused cases must fail with its own refusal:
+  and must build, a lock with a hole and a retired line among them. Each of
+  21 refused cases must fail with its own refusal:
   - a path that names nothing (in a pin, `only` or `except`);
   - a pin or a scale on a member instead of a whole Field;
   - pins that overlap;
@@ -31,7 +37,9 @@ board and no network are used.
   - a scale that is zero or negative;
   - a Field pinned twice;
   - an option written twice;
-  - a pin outside the scope.
+  - a pin outside the scope;
+  - two lock lines that overlap, a locked Field over a pinned one, a lock line
+    of no width or past 65535, `noLock()` twice.
 
 ```sh
 python3 tests/modbus_layout/run.py --cxx g++ --build-dir /tmp/modbus-layout

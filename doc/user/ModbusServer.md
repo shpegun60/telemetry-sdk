@@ -121,6 +121,32 @@ byte offset, scalar, served scalar and scale. A host joins it to the descriptor
 for names, units and ranges, and the design describes
 [its layout](../ModbusMap.md#the-map-as-a-device-file-telemetrymodbusbin).
 
+## Freeze the layout (optional)
+
+Without a lock, a Field added in the middle moves the automatic addresses
+after it. That is fine for one's own tools. For a SCADA project, pin the few
+addresses it uses, or freeze the whole layout with the lock.
+
+[tools/modbus_map/modbus_map.py](../../tools/modbus_map/README.md) records the
+lock from the firmware it built: `telemetry_modbus_lock.hpp`, kept beside
+`telemetry_config.hpp`. The map picks it up by itself. In the next build:
+- every locked value keeps its address;
+- a new value goes after the last address of its table;
+- a removed one leaves a hole that is never reused;
+- deleting the file starts a fresh layout;
+- pins still win over the lock.
+
+- **CubeIDE**, Post-build steps:
+  `python ../tools/modbus_map/modbus_map.py record ${ProjName}.elf --lock ../Core/Inc/telemetry_modbus_lock.hpp`
+- **CMake**: `telemetry_modbus_lock(firmware)`, or
+  `telemetry_modbus_lock(firmware CHECK)` in a Release build, which fails
+  when the lock would change.
+- **One map without the project's lock**: `mb::map<model>(mb::noLock())`, or
+  `mb::lock(otherLines)` for another lock.
+
+`modbus_map.py verify <host> <modbus.bin>` polls a running device by its map
+and names any entry that answers wrongly.
+
 ## Switch it off
 
 | How | Effect |

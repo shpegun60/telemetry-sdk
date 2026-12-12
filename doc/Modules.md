@@ -129,7 +129,10 @@ The header-only `modbus_server` component (`core` and `resource`) serves a
 Model's Modbus map: `telemetry::modbus::Server` and its `/telemetry/modbus.bin`;
 the map itself, `telemetry/modbus/Map.hpp`, is part of `core`. A
 `tcp::DeviceServer` built with `.modbus = true` lists that file; nothing in
-`device_server` depends on it ([Modbus map](ModbusMap.md)). A host reads that file
+`device_server` depends on it ([Modbus map](ModbusMap.md)). It also brings
+`telemetry_modbus_lock()` for CMake and installs
+[tools/modbus_map](../tools/modbus_map/README.md), the host tool that records
+the optional lock. A host reads that file
 with `wire/ModbusMapWire.hpp`, the header-only `modbus_wire` component that
 `qt_connection` brings.
 The header-only `runtime` component inspects Descriptor v3 and canonical payloads

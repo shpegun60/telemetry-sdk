@@ -61,4 +61,8 @@ if(_telemetry_need_qt_core)
         endforeach()
     endif()
 endif()
+# modbus_server brings the optional lock's telemetry_modbus_lock() (MB-1b).
+if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/TelemetryModbusLock.cmake")
+    include("${CMAKE_CURRENT_LIST_DIR}/TelemetryModbusLock.cmake")
+endif()
 check_required_components(Telemetry)

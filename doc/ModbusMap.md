@@ -16,8 +16,19 @@ all checked request by request, over TCP against pymodbus, and on Cortex-M7
 
 The device-side range check is built too: a written value outside the VL-1
 range its Field or member declares is answered with exception 03 before the
-setter runs. MB-1a is complete; MB-1b (the lock) and MB-1c (the client's
-export) follow. ROADMAP MB-1 in the client's repository.
+setter runs. MB-1a is complete. ROADMAP MB-1 in the client's repository.
+
+MB-1b is built, 12 December 2026:
+- the lock (`LockEntry`, `telemetry_modbus_lock.hpp` picked up by
+  `__has_include`, `mb::lock()` and `mb::noLock()`), checked by
+  tests/modbus_layout;
+- the run table behind its `TMBR` marker (`modbus::Server::image`);
+- the one host tool, [tools/modbus_map](../tools/modbus_map/README.md), with
+  `record`, `check` and `verify`;
+- `telemetry_modbus_lock()` for CMake.
+
+The tool is checked on built images, against the host server and from an
+installed SDK by [tests/modbus_map](../tests/modbus_map/README.md).
 
 MB-1c's SDK part is built: the host parser `wire/ModbusMapWire.hpp`
 (component `modbus_wire`, checked by tests/modbus_server) and

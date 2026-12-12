@@ -73,6 +73,20 @@ inline constexpr auto shaped = mb::map<model>(
     mb::unit(7));
 inline constexpr auto readOnly = mb::map<model>(mb::readOnly());
 inline constexpr auto asHolding = mb::map<model>(mb::readOnlyAsHolding());
+// The lock (MB-1b): Config and Energy keep their locked addresses; Taps grew
+// from 2 to 4 registers, so it takes a new address and its old line stays a
+// hole; a retired line keeps 0x0200-0x0202 free, so the automatic values come
+// after it; Voltage's pin wins over its line, which stays a hole too.
+inline constexpr mb::LockEntry lockLines[] = {
+    {"power/metrology/Energy", mb::Input, 0x0000, 4},
+    {"power/metrology/Voltage", mb::Input, 0x0010, 2},
+    {"adc/Taps", mb::Holding, 0x0008, 2},
+    {"adc/Config", mb::Holding, 0x0100, 8},
+    {"adc/Gone", mb::Holding, 0x0200, 3, mb::retired},
+};
+inline constexpr auto locked =
+    mb::map<model>(mb::lock(lockLines), mb::pin("power/metrology/Voltage", 0x3000));
+inline constexpr auto unlocked = mb::map<model>(mb::noLock());
 } // namespace bench
 
 namespace {
@@ -143,8 +157,11 @@ int main()
 	print("shaped", bench::shaped);
 	print("readOnly", bench::readOnly);
 	print("asHolding", bench::asHolding);
+	print("locked", bench::locked);
+	print("unlocked", bench::unlocked);
 	const bool found = lookups(bench::automatic) && lookups(bench::shaped) &&
-	                   lookups(bench::readOnly) && lookups(bench::asHolding);
+	                   lookups(bench::readOnly) && lookups(bench::asHolding) &&
+	                   lookups(bench::locked) && lookups(bench::unlocked);
 	std::printf("lookups %s\n", found ? "ok" : "FAILED");
 	return found ? 0 : 1;
 }

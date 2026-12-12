@@ -613,6 +613,20 @@ jobs:
           python3 -m venv build/modbus-venv
           build/modbus-venv/bin/python -m pip --disable-pip-version-check install -q pymodbus==3.16.3
           build/modbus-venv/bin/python -B tests/modbus_server/run.py --pymodbus --build-dir build/modbus-server "${flags[@]}"
+      - name: The Modbus lock and modbus_map.py on built images, a host server and an installed SDK
+        env:
+          CXX: ${{ matrix.cxx }}
+          MODE: ${{ matrix.mode }}
+        shell: bash
+        run: |
+          flags=()
+          if [ "$MODE" = sanitized ]; then
+            flags+=(--sanitize)
+          else
+            command -v ninja >/dev/null || sudo apt-get install -y --no-install-recommends ninja-build
+            flags+=(--cmake cmake --ninja ninja)
+          fi
+          python3 -B tests/modbus_map/run.py --build-dir build/modbus-map "${flags[@]}"
       - name: Fields bound to variables
         env:
           CXX: ${{ matrix.cxx }}

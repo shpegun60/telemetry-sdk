@@ -47,6 +47,12 @@ inline constexpr auto accepted =
 inline constexpr auto taps = mb::map<bench::model>(mb::scaled("adc/Taps", 0.1, mb::Int16),
                                                    mb::readOnly(), mb::readOnlyAsHolding());
 static_assert(accepted.count == 3 && taps.count == 5);
+// A lock with a hole and a retired line, and none at all.
+inline constexpr mb::LockEntry lines[] = {{"adc/Config", mb::Holding, 0x0040, 4},
+                                          {"adc/Old", mb::Input, 0x0000, 2, mb::retired}};
+inline constexpr auto lockedMap = mb::map<bench::model>(mb::lock(lines));
+inline constexpr auto noLockMap = mb::map<bench::model>(mb::noLock());
+static_assert(lockedMap.count == noLockMap.count);
 #elif CASE == 1
 inline constexpr auto refused = mb::map<bench::model>(mb::pin("power/metrology/Volts", 0x10));
 #elif CASE == 2
@@ -85,6 +91,26 @@ inline constexpr auto refused = mb::map<bench::model>(mb::only("power/metro"));
 inline constexpr auto refused = mb::map<bench::model>(mb::except("adc/Config.gain"));
 #elif CASE == 16
 inline constexpr auto refused = mb::map<bench::model>(mb::readOnly(), mb::readOnly());
+#elif CASE == 17
+// Two lines of the lock share an address.
+inline constexpr mb::LockEntry lines[] = {{"adc/Config", mb::Holding, 0x0010, 4},
+                                          {"adc/Taps", mb::Holding, 0x0012, 4}};
+inline constexpr auto refused = mb::map<bench::model>(mb::lock(lines));
+#elif CASE == 18
+// A locked Field over a pinned one.
+inline constexpr mb::LockEntry lines[] = {{"adc/Taps", mb::Holding, 0x0010, 4}};
+inline constexpr auto refused =
+    mb::map<bench::model>(mb::lock(lines), mb::pin("adc/Config", 0x0011));
+#elif CASE == 19
+// A line of no width.
+inline constexpr mb::LockEntry lines[] = {{"adc/Taps", mb::Holding, 0x0010, 0}};
+inline constexpr auto refused = mb::map<bench::model>(mb::lock(lines));
+#elif CASE == 20
+// A line past address 65535.
+inline constexpr mb::LockEntry lines[] = {{"adc/Taps", mb::Holding, 0xfffe, 4}};
+inline constexpr auto refused = mb::map<bench::model>(mb::lock(lines));
+#elif CASE == 21
+inline constexpr auto refused = mb::map<bench::model>(mb::noLock(), mb::noLock());
 #endif
 
 int main()
