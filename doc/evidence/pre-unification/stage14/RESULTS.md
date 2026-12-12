@@ -32,7 +32,7 @@ coverage, source-derived checksums, all descriptor bytes/FNV, captured input
 and artifact hashes, and 70 receipt mutations. Compiler frames were checked
 against the authenticated `.su` files separately.
 
-The test runner saved and restored all 65536 bytes of internal Flash.
+The test runner saved and restored all 65544 bytes of internal Flash.
 Fresh readback equals the backup byte for byte; both SHA-256 values are:
 
 ```text

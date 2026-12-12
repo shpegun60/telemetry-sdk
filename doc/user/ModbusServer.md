@@ -102,7 +102,7 @@ fails stay written.
 `setUnit(id)` changes the unit id and `setTcpPort(port)` the port the file
 names.
 
-**Cost:** no heap. On Cortex-M7 at `-Os` the server's code is about 4.6 KB for
+**Cost:** no heap. On Cortex-M7 at `-Os` the server's code is about 5.2 KB for
 the check's Model; its RAM is one value buffer and the Model's Field scratch.
 
 ## Publish the map

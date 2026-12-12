@@ -35,7 +35,7 @@ one Modbus TCP ADU.
   Busy gets 06. A write over several Fields stops at the one that refuses.
 - **Run time:** `serve(bool)` and `setUnit(id)`.
 - **Cost:** no heap; the only storage is one value buffer and the Model's
-  Field scratch. On Cortex-M7 at `-Os` the code is about 4.6 KB.
+  Field scratch. On Cortex-M7 at `-Os` the code is about 5.2 KB.
 - **The map as a file:** `file()` is `/telemetry/modbus.bin` (TMB1). It has
   one 24-byte entry per value, expanded from the runs as it is read, and its
   header carries the descriptor's fingerprint and the map's hash.

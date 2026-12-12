@@ -11,7 +11,7 @@ Status: decided 12 December 2026. Built ([how to use it](user/ModbusServer.md)):
 - `DeviceServer`'s `.modbus` and the `TELEMETRY_MODBUS` switch;
 
 all checked request by request, over TCP against pymodbus, and on Cortex-M7
-(no heap; about 4.6 KB of code at `-Os`) by
+(no heap; about 5.2 KB of code at `-Os`) by
 [tests/modbus_server](../tests/modbus_server/README.md).
 
 The device-side range check is built too: a written value outside the VL-1

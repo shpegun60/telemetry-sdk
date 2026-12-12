@@ -61,8 +61,8 @@ No board is used. The behaviour checked is the one the
 
 - [`Arm.cpp`](Arm.cpp), with `--arm-cxx`, is compiled at `-Os` for Cortex-M7.
   The object may not reference malloc, free or operator new. The sizes are
-  printed: the server's code and `modbus.bin`, about 4.6 KB with GCC 14.3; the
-  bench map, 536 bytes of flash; the server object, 48 bytes of RAM. CI runs
+  printed: the server's code and `modbus.bin`, about 5.2 KB with GCC 14.3; the
+  bench map, 544 bytes of flash; the server object, 48 bytes of RAM. CI runs
   this in the Cortex-M7 module job.
 
 ```sh
