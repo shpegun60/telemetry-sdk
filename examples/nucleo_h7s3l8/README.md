@@ -225,6 +225,11 @@ injected only into a host-side copied erased row; the firmware's native typed
 getters do not expose a partial-read failure API. These offline checks do not
 replace hardware measurements or alter the retained default-profile receipts.
 
+The [DeviceServer run of 12 December 2026](../../doc/evidence/read-many-uart-2026-12-12/README.md)
+qualified this firmware on the board: the session.bin profile, ReadMany batches
+of 8 to 32 Fields, reconnect with a newer session, and the original Flash
+restored byte for byte.
+
 Hardware qualification is separate: verify board identity and backup first,
 program only under explicit authorization, use the actual VCP device name,
 then check Descriptor/fields, reconnect, corrupted frames, DMA/cache diagnostics

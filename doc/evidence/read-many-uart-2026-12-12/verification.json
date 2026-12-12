@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "verified": true,
+  "profile": "nucleo-h7s3l8-read-many",
+  "counts": [
+    8,
+    12,
+    16,
+    32
+  ],
+  "session_count": 2,
+  "final_session": 2,
+  "mixed_ok": 2,
+  "mixed_unavailable": 1,
+  "lifecycle_flags": 11,
+  "hardware_access": false
+}

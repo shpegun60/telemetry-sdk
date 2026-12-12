@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "source_commit": "77096029c208921483090f2ba81d0fa50411edf6",
+  "firmware": "examples/nucleo_h7s3l8 Build.ps1 -ReadMany: Protocol over DeviceServer::receiveFrame, the session.bin profile over COBS",
+  "board": {
+    "serial": "002A001F3033510135393935",
+    "board": "NUCLEO-H7S3L8",
+    "device_id": "0x485",
+    "flash_bytes": 65536,
+    "port": "COM6"
+  },
+  "baud": 115200,
+  "started_utc": "2026-12-12T09:09:00.2248015Z",
+  "finished_utc": "2026-12-12T09:09:07.9204430Z",
+  "qualification_passed": true,
+  "test_passed": true,
+  "original_flash_bytes": 65536,
+  "original_flash_sha256": "a5903024dba85fab5121150ca8ad13482f97384aa450aab67413881991fb9456",
+  "restored_flash_sha256": "a5903024dba85fab5121150ca8ad13482f97384aa450aab67413881991fb9456",
+  "restored_and_verified": true,
+  "runner_receipt_sha256": "1bfcab3e10014a927562d95ddd34cc0456c8b10eaafba1ba82e01bf43f234e7a",
+  "report_sha256": "91e2ac6f052b3813e3614da88a7dbab46184a846190255ea0b24904df4b1d77f",
+  "elf_sha256": "d1d32ea30e3082ea4861fb1379bfd42a25800feeff6a63fa62cf689a52f79c53",
+  "firmware_binary_sha256": "9d2c608148a6bf5655f807251e8cc2b3bb30c764d26cbe62006f8f6869b151a8",
+  "read_many_cli_sha256": "b4355ac93a9b8b7231c9d9b96aaa797f0a64e2d4d48a75dd9e1cdaf6fd081f1e",
+  "cobs_head": "2e0abf260848fcb74e4a57b37532188047759643",
+  "source_inventories_unchanged": true,
+  "commands": [
+    {
+      "name": "python-verifier-preflight",
+      "exit": 0,
+      "timeout": false
+    },
+    {
+      "name": "cobs-head",
+      "exit": 0,
+      "timeout": false
+    },
+    {
+      "name": "programmer-version",
+      "exit": 0,
+      "timeout": false
+    },
+    {
+      "name": "compiler-version",
+      "exit": 0,
+      "timeout": false
+    },
+    {
+      "name": "elf-program-headers",
+      "exit": 0,
+      "timeout": false
+    },
+    {
+      "name": "image-binary",
+      "exit": 0,
+      "timeout": false
+    },
+    {
+      "name": "list-stlink-only",
+      "exit": 0,
+      "timeout": false
+    },
+    {
+      "name": "target-identity-hotplug",
+      "exit": 0,
+      "timeout": false
+    },
+    {
+      "name": "backup-internal-flash",
+      "exit": 0,
+      "timeout": false
+    },
+    {
+      "name": "flash-test-image",
+      "exit": 0,
+      "timeout": false
+    },
+    {
+      "name": "serial-read-many-check",
+      "exit": 0,
+      "timeout": false
+    },
+    {
+      "name": "verify-read-many-report",
+      "exit": 0,
+      "timeout": false
+    },
+    {
+      "name": "restore-original-1",
+      "exit": 0,
+      "timeout": false
+    },
+    {
+      "name": "verify-original-readback-1",
+      "exit": 0,
+      "timeout": false
+    },
+    {
+      "name": "cobs-head-after",
+      "exit": 0,
+      "timeout": false
+    }
+  ],
+  "full_private_evidence": "Original Flash backup, independent restored readback, ELF, binary, frozen CLI, logs and the complete runner receipt stay outside Git; their hashes are above.",
+  "limitations": [
+    "One observation per batch size, not an average or a worst-case bound.",
+    "Host timeout and close/reopen are exercised; a physical unplug, a reset mid-DMA and sustained load are not.",
+    "Batch reads are sequential samples, not an atomic snapshot."
+  ]
+}
