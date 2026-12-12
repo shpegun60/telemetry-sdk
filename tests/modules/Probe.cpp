@@ -524,4 +524,22 @@ int main()
 	return client.startSession(1) == telemetry::client::rpc::RpcClientStatus::Ok ? 0 : 1;
 #endif
 }
+#elif defined(MODULE_MODBUS_SERVER)
+#include <telemetry/Telemetry.hpp>
+#include <integration/modbus/Server.hpp>
+
+namespace probe {
+inline float gain = 1.5f;
+inline constexpr telemetry::Model model{telemetry::group("adc", telemetry::field("Gain", gain))};
+inline constexpr auto map = telemetry::modbus::map<model>();
+} // namespace probe
+
+int main()
+{
+	static telemetry::modbus::Server<probe::map> server;
+	const std::array<std::byte, 5> request{std::byte{3}, std::byte{0}, std::byte{0}, std::byte{0},
+	                                       std::byte{2}};
+	std::array<std::byte, telemetry::modbus::maxPduBytes> reply{};
+	return server.serve(request, reply) == 6 && server.file().size() == 32 + 24 ? 0 : 1;
+}
 #endif

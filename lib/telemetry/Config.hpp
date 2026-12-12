@@ -43,6 +43,15 @@
 #define TELEMETRY_VALUE_LIMITS 1
 #endif
 
+// 1 builds the Modbus map a project declares (telemetry::modbus::map, the
+// Server, /telemetry/modbus.bin); 0 makes every map empty and the Server a
+// stub that answers nothing, and DeviceServer lists no modbus.bin, so the
+// application can skip port 502 (telemetry::modbus::enabled). Nothing is
+// built unless a map is declared (doc/ModbusMap.md).
+#ifndef TELEMETRY_MODBUS
+#define TELEMETRY_MODBUS 1
+#endif
+
 // Run at the start of each call that belongs to the one owner loop and never
 // to an interrupt: a Server's receive() and receiveFrame() (and so a
 // DeviceServer's) and a SubscriptionEndpoint's pump(). They run getters and
@@ -62,6 +71,10 @@
 
 #if TELEMETRY_VALUE_LIMITS != 0 && TELEMETRY_VALUE_LIMITS != 1
 #error "TELEMETRY_VALUE_LIMITS must be 0 or 1"
+#endif
+
+#if TELEMETRY_MODBUS != 0 && TELEMETRY_MODBUS != 1
+#error "TELEMETRY_MODBUS must be 0 or 1"
 #endif
 
 #endif

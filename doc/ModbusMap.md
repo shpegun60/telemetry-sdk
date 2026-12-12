@@ -2,15 +2,21 @@
 
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
-Status: decided 12 December 2026. Built so far:
-- the constant map ([Map.hpp](../lib/telemetry/modbus/Map.hpp)), checked by
-  [tests/modbus_layout](../tests/modbus_layout/README.md);
-- the server ([Server.hpp](../lib/telemetry/modbus/Server.hpp)), checked request
-  by request and over TCP against pymodbus by
-  [tests/modbus_server](../tests/modbus_server/README.md).
+Status: decided 12 December 2026. Built ([how to use it](user/ModbusServer.md)):
+- the constant map ([Map.hpp](../lib/telemetry/modbus/Map.hpp), in `core`),
+  checked by [tests/modbus_layout](../tests/modbus_layout/README.md);
+- the server and `/telemetry/modbus.bin`
+  ([Server.hpp](../lib/integration/modbus/Server.hpp), component
+  `modbus_server`);
+- `DeviceServer`'s `.modbus` and the `TELEMETRY_MODBUS` switch;
 
-The `TELEMETRY_MODBUS` switch, `modbus.bin` and the device-side range check
-complete MB-1a. ROADMAP MB-1 in the client's repository.
+all checked request by request, over TCP against pymodbus, and on Cortex-M7
+(no heap; about 4.6 KB of code at `-Os`) by
+[tests/modbus_server](../tests/modbus_server/README.md).
+
+Left of MB-1a: the device-side range check below (a written value outside its
+Field's VL-1 range answered with exception 03). Until then the setter is the
+only check. ROADMAP MB-1 in the client's repository.
 
 The owner, 25 November 2026: "a Modbus map generator - logic on the device that
 turns an address into a Field, a Command or a Service; then whoever wants Modbus

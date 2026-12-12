@@ -5,11 +5,13 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
-## 2026-12-12: the Modbus server over a map
+## 2026-12-12: the Modbus server, modbus.bin and the switch
 
-ROADMAP MB-1, the second part of MB-1a. `telemetry::modbus::Server<map>`
-([Server.hpp](../lib/telemetry/modbus/Server.hpp)) takes one request PDU and
-writes its reply, and `serveTcp()` does the same for one Modbus TCP ADU.
+ROADMAP MB-1, the rest of MB-1a but the device-side range check
+([how to use it](user/ModbusServer.md)). `telemetry::modbus::Server<map>`, the
+new component `modbus_server` ([Server.hpp](../lib/integration/modbus/Server.hpp)),
+takes one request PDU and writes its reply, and `serveTcp()` does the same for
+one Modbus TCP ADU.
 
 - **Function codes:** 01, 02, 03, 04, 05, 06, 15 and 16.
 - **Calls:** one getter call per Field per request, and one setter call. A
@@ -22,11 +24,21 @@ writes its reply, and `serveTcp()` does the same for one Modbus TCP ADU.
   Busy gets 06. A write over several Fields stops at the one that refuses.
 - **Run time:** `serve(bool)` and `setUnit(id)`.
 - **Cost:** no heap; the only storage is one value buffer and the Model's
-  Field scratch.
+  Field scratch. On Cortex-M7 at `-Os` the code is about 4.6 KB.
+- **The map as a file:** `file()` is `/telemetry/modbus.bin` (TMB1). It has
+  one 24-byte entry per value, expanded from the runs as it is read, and its
+  header carries the descriptor's fingerprint and the map's hash.
+  `tcp::DeviceServer<model, {.modbus = true}>` takes the server first and
+  lists the file after the telemetry's.
+- **The switch:** `TELEMETRY_MODBUS` (Config.hpp, default 1, in the
+  structured ABI tag). At 0 every map is empty, the Server answers nothing and
+  `.modbus` lists nothing.
 
-[tests/modbus_server](../tests/modbus_server/README.md) checks 45 requests
-byte for byte. It then drives the server over a real TCP port with a master
-written on the Python standard library and with pymodbus 3.16.3.
+[tests/modbus_server](../tests/modbus_server/README.md) checks 56 requests and
+reads of the file. It reads `modbus.bin` from a `DeviceServer` and parses it on
+its own, then drives the server over a real TCP port with a master written on
+the Python standard library and with pymodbus 3.16.3. It also builds
+everything with the switch off and holds the Cortex-M7 object to no heap.
 
 ## 2026-12-12: a Modbus map from the Model, decided at compile time
 

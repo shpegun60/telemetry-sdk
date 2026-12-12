@@ -143,7 +143,7 @@ Fenced fragments пояснюють окремий крок; повну прог
 | Незалежний filesystem/providers | [Resource](../lib/resource/README.md) |
 | Packet processor | [Resource protocol](../lib/resource/protocol/README.md) |
 | Device files: every `/telemetry/` path, its order, what a host may write, names for a device's own files | [Device file conventions](DeviceFileConventions.md) |
-| A Modbus map from the Model (the map and the server built; `/telemetry/modbus.bin`, the optional lock and its tool to come) | [Modbus map](ModbusMap.md) |
+| A Modbus map from the Model (the map, the server and `/telemetry/modbus.bin` built; the device-side range check, the optional lock and its tool to come) | [Modbus map](ModbusMap.md) |
 | Optional RPC provider: wire v1.0, повтори, стани й сеанс | [RpcMailbox contract](RpcMailboxV1.md), [host example](../examples/rpc_mailbox/README.md) |
 | Optional typed caller і server session manager | [RpcClient](RpcClientV1.md), [RpcSessionPool](RpcSessionsV1.md) |
 | Descriptor/Values provider lifetime і storage | [V3 providers](../lib/integration/telemetry/v3/README.md) |

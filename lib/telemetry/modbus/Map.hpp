@@ -34,6 +34,7 @@
 #define TELEMETRY_MODBUS_MAP_HPP
 #pragma once
 
+#include <telemetry/Config.hpp>
 #include <telemetry/core/Id.hpp>
 #include <telemetry/descriptor/Descriptor.hpp>
 #include <telemetry/model/Model.hpp>
@@ -41,6 +42,7 @@
 #include <telemetry/type/Descriptor.hpp>
 #include <telemetry/type/WireTypes.hpp>
 #include <algorithm>
+#include <bit>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -50,6 +52,10 @@
 #include <type_traits>
 
 namespace telemetry::modbus {
+
+// TELEMETRY_MODBUS (Config.hpp): 0 makes every map empty, the Server a stub
+// and DeviceServer list no modbus.bin; an application skips port 502.
+inline constexpr bool enabled = TELEMETRY_MODBUS != 0;
 
 // The four tables of the Modbus data model, numbered as modbus.bin numbers them.
 enum class Table : std::uint8_t {
@@ -165,6 +171,154 @@ static_assert(sizeof(Run) <= 24, "A run stays 24 bytes in flash");
 	}
 }
 
+// Values a value of a type holds when laid out for Modbus: one per scalar or
+// enum; 0 for an unknown type or Void.
+[[nodiscard]] constexpr std::uint64_t typeValues(TypeRegistryView types, TypeId id,
+                                                 unsigned depth = 0) noexcept
+{
+	if (id >= types.count || depth > 64)
+		return 0;
+	const auto& type = types.data[id];
+	switch (type.kind) {
+		case TypeKind::Scalar:
+			return 1;
+		case TypeKind::Enum:
+			return typeValues(types, type.relatedTypeId, depth + 1);
+		case TypeKind::Array:
+			return std::uint64_t{type.elementCount} *
+			       typeValues(types, type.relatedTypeId, depth + 1);
+		case TypeKind::Struct: {
+			std::uint64_t sum = 0;
+			for (std::uint32_t i = 0; i < type.memberCount; ++i)
+				sum += typeValues(types, type.memberData[i].typeId, depth + 1);
+			return sum;
+		}
+		default:
+			return 0;
+	}
+}
+
+namespace detail {
+inline constexpr TypeId noEnum = 0xffffffffu;
+
+// One value inside a Field's canonical wire value: where its bytes start, its
+// scalar (an enum's underlying one), and its registers within the Field's run.
+struct Leaf {
+	std::uint32_t byteOffset = 0;
+	std::uint32_t firstRegister = 0;
+	ScalarCode code = ScalarCode::U16;
+	std::uint32_t registers = 1;
+	TypeId enumType = noEnum; // the enum whose code this is
+};
+
+// The value-th value of a type, by the Modbus order, from the per-type
+// register and value counts.
+template<class Counts>
+constexpr Leaf leafAt(TypeRegistryView types, const Counts& registersOf, const Counts& valuesOf,
+                      TypeId id, std::uint32_t value, unsigned depth = 0) noexcept
+{
+	if (id >= types.count || depth > 64)
+		return {};
+	const auto& type = types.data[id];
+	switch (type.kind) {
+		case TypeKind::Scalar:
+			return {0, 0, type.scalarCode, scalarRegisters(type.scalarCode)};
+		case TypeKind::Enum: {
+			auto leaf = leafAt(types, registersOf, valuesOf, type.relatedTypeId, value, depth + 1);
+			leaf.enumType = id;
+			return leaf;
+		}
+		case TypeKind::Array: {
+			const auto element = type.relatedTypeId;
+			const auto per = valuesOf[element];
+			if (per == 0)
+				return {};
+			const auto index = value / per;
+			auto leaf =
+			    leafAt(types, registersOf, valuesOf, element, value - index * per, depth + 1);
+			leaf.byteOffset += index * types.data[element].wireBytes;
+			leaf.firstRegister += index * registersOf[element];
+			return leaf;
+		}
+		case TypeKind::Struct: {
+			std::uint32_t values = 0, registers = 0, bytes = 0;
+			for (std::uint32_t i = 0; i < type.memberCount; ++i) {
+				const auto member = type.memberData[i].typeId;
+				if (value < values + valuesOf[member]) {
+					auto leaf =
+					    leafAt(types, registersOf, valuesOf, member, value - values, depth + 1);
+					leaf.byteOffset += bytes;
+					leaf.firstRegister += registers;
+					return leaf;
+				}
+				values += valuesOf[member];
+				registers += registersOf[member];
+				bytes += types.data[member].wireBytes;
+			}
+			return {};
+		}
+		default:
+			return {};
+	}
+}
+
+// The value-th value of a run: a bit, a scaled element, or a value of the
+// Field's type.
+template<class Counts>
+constexpr Leaf runLeaf(TypeRegistryView types, const Counts& registersOf, const Counts& valuesOf,
+                       const Run& run, TypeId field, std::uint32_t value) noexcept
+{
+	if (run.table == Table::Coil || run.table == Table::DiscreteInput)
+		return {0, 0, ScalarCode::Bool, 1};
+	if (run.scaled()) {
+		const auto& type = types.data[field];
+		const bool array = type.kind == TypeKind::Array;
+		const auto& element = array ? types.data[type.relatedTypeId] : type;
+		const auto per = scalarRegisters(static_cast<ScalarCode>(run.served));
+		return {value * element.wireBytes, value * per, element.scalarCode, per};
+	}
+	return leafAt(types, registersOf, valuesOf, field, value);
+}
+
+// Values a run holds: one bit, the scaled elements, or its type's values.
+template<class Counts>
+constexpr std::uint32_t runValues(TypeRegistryView types, const Counts& valuesOf, const Run& run,
+                                  TypeId field) noexcept
+{
+	if (run.table == Table::Coil || run.table == Table::DiscreteInput)
+		return 1;
+	if (run.scaled())
+		return types.data[field].kind == TypeKind::Array ? types.data[field].elementCount : 1;
+	return valuesOf[field];
+}
+
+// The 24 bytes of one modbus.bin entry (doc/ModbusMap.md, TMB1).
+inline constexpr std::size_t entryBytes = 24;
+
+constexpr std::array<std::uint8_t, entryBytes> entry(const Run& run, const Leaf& leaf) noexcept
+{
+	std::array<std::uint8_t, entryBytes> out{};
+	const auto served = run.scaled() ? run.served : static_cast<std::uint8_t>(leaf.code);
+	const std::uint32_t address = run.address + leaf.firstRegister;
+	const auto scale = std::bit_cast<std::uint64_t>(run.scale);
+	out[0] = static_cast<std::uint8_t>(run.table);
+	out[1] = static_cast<std::uint8_t>(leaf.registers);
+	out[2] = static_cast<std::uint8_t>(address);
+	out[3] = static_cast<std::uint8_t>(address >> 8);
+	for (int i = 0; i < 4; ++i) {
+		out[4 + i] = static_cast<std::uint8_t>(run.id >> (8 * i));
+		out[8 + i] = static_cast<std::uint8_t>(leaf.byteOffset >> (8 * i));
+	}
+	out[12] = static_cast<std::uint8_t>(leaf.code);
+	out[13] = served;
+	out[14] = run.access;
+	out[15] = static_cast<std::uint8_t>(run.origin);
+	for (int i = 0; i < 8; ++i)
+		out[16 + i] = static_cast<std::uint8_t>(scale >> (8 * i));
+	return out;
+}
+} // namespace detail
+
 // A map as Server and the modbus.bin provider read it. runs[0, count) is
 // sorted by table, then address, and no two runs of one table overlap.
 // Public methods:
@@ -185,6 +339,15 @@ struct Map {
 	std::uint32_t scratch = 0;
 	// The Model's runtime view, for the server's reads and writes.
 	ModelView (*model)() noexcept = nullptr;
+	// Values of every type, by TypeId, and the first value of every run:
+	// the entries of modbus.bin, one per value.
+	std::array<std::uint32_t, Types> valuesOfType{};
+	std::array<std::uint32_t, Capacity> firstValue{};
+	std::uint32_t values = 0;
+	// The descriptor this map belongs to, and the FNV-1a-64 of every entry
+	// byte but its origin.
+	std::uint64_t fingerprint = 0;
+	std::uint64_t hash = 0;
 
 	[[nodiscard]] constexpr std::span<const Run> runs() const noexcept
 	{
@@ -500,193 +663,226 @@ template<class... Paths>
 template<const auto& model, class... Given>
 [[nodiscard]] consteval auto map(const Given&... given) noexcept
 {
-	using O = detail::Outline<model>;
-	constexpr ModelView view = model.view();
-	constexpr std::size_t fields = detail::fieldTotal(view);
-	constexpr std::size_t types = view.types.count;
-	Map<fields == 0 ? 1 : fields, types == 0 ? 1 : types> result{};
-	result.model = &detail::viewOf<model>;
-	result.scratch = model.maxFieldScratch();
+	if constexpr (!enabled) {
+		// TELEMETRY_MODBUS is 0: an empty map, its options never looked at.
+		((void)given, ...);
+		Map<1, 1> empty{};
+		empty.model = &detail::viewOf<model>;
+		return empty;
+	} else {
+		using O = detail::Outline<model>;
+		constexpr ModelView view = model.view();
+		constexpr std::size_t fields = detail::fieldTotal(view);
+		constexpr std::size_t types = view.types.count;
+		Map<fields == 0 ? 1 : fields, types == 0 ? 1 : types> result{};
+		result.model = &detail::viewOf<model>;
+		result.scratch = model.maxFieldScratch();
 
-	constexpr std::size_t optionTotal = (std::size_t{0} + ... + detail::optionCount<Given>);
-	std::array<detail::Option, optionTotal == 0 ? 1 : optionTotal> options{};
-	std::size_t written = 0;
-	(detail::append(options.data(), written, given), ...);
+		constexpr std::size_t optionTotal = (std::size_t{0} + ... + detail::optionCount<Given>);
+		std::array<detail::Option, optionTotal == 0 ? 1 : optionTotal> options{};
+		std::size_t written = 0;
+		(detail::append(options.data(), written, given), ...);
 
-	bool readOnlyAll = false, readOnlyAsHolding = false, anyOnly = false;
-	bool wordsSet = false, unitSet = false;
-	for (std::size_t i = 0; i < written; ++i) {
-		const auto& option = options[i];
-		switch (option.kind) {
-			case detail::OptionKind::ReadOnly:
-				if (readOnlyAll)
-					detail::optionWrittenTwice();
-				readOnlyAll = true;
-				break;
-			case detail::OptionKind::ReadOnlyAsHolding:
-				if (readOnlyAsHolding)
-					detail::optionWrittenTwice();
-				readOnlyAsHolding = true;
-				break;
-			case detail::OptionKind::Words:
-				if (wordsSet)
-					detail::optionWrittenTwice();
-				wordsSet = true;
-				result.words = option.words;
-				break;
-			case detail::OptionKind::Unit:
-				if (unitSet)
-					detail::optionWrittenTwice();
-				unitSet = true;
-				result.unitId = option.unit;
-				break;
-			case detail::OptionKind::Only:
-			case detail::OptionKind::Except:
-				anyOnly = anyOnly || option.kind == detail::OptionKind::Only;
-				if (!detail::namesGroup<O>(view, option.path)) {
-					bool field = false;
-					for (std::uint32_t g = 0; g < view.fields.count() && !field; ++g)
-						for (std::uint32_t e = 0; e < view.fields.catalogs()[g].count && !field;
-						     ++e)
-							field = detail::fieldPathIs<O>(view, g, e, option.path);
+		bool readOnlyAll = false, readOnlyAsHolding = false, anyOnly = false;
+		bool wordsSet = false, unitSet = false;
+		for (std::size_t i = 0; i < written; ++i) {
+			const auto& option = options[i];
+			switch (option.kind) {
+				case detail::OptionKind::ReadOnly:
+					if (readOnlyAll)
+						detail::optionWrittenTwice();
+					readOnlyAll = true;
+					break;
+				case detail::OptionKind::ReadOnlyAsHolding:
+					if (readOnlyAsHolding)
+						detail::optionWrittenTwice();
+					readOnlyAsHolding = true;
+					break;
+				case detail::OptionKind::Words:
+					if (wordsSet)
+						detail::optionWrittenTwice();
+					wordsSet = true;
+					result.words = option.words;
+					break;
+				case detail::OptionKind::Unit:
+					if (unitSet)
+						detail::optionWrittenTwice();
+					unitSet = true;
+					result.unitId = option.unit;
+					break;
+				case detail::OptionKind::Only:
+				case detail::OptionKind::Except:
+					anyOnly = anyOnly || option.kind == detail::OptionKind::Only;
+					if (!detail::namesGroup<O>(view, option.path)) {
+						bool field = false;
+						for (std::uint32_t g = 0; g < view.fields.count() && !field; ++g)
+							for (std::uint32_t e = 0; e < view.fields.catalogs()[g].count && !field;
+							     ++e)
+								field = detail::fieldPathIs<O>(view, g, e, option.path);
+						if (!field)
+							detail::pathNamesNothing();
+					}
+					break;
+				case detail::OptionKind::Pin:
+				case detail::OptionKind::Scaled: {
+					bool field = false, member = false;
+					for (std::uint32_t g = 0; g < view.fields.count(); ++g)
+						for (std::uint32_t e = 0; e < view.fields.catalogs()[g].count; ++e) {
+							field = field || detail::fieldPathIs<O>(view, g, e, option.path);
+							member = member || detail::memberPathOf<O>(view, g, e, option.path);
+						}
+					if (!field && member) {
+						if (option.kind == detail::OptionKind::Pin)
+							detail::pinNamesMember();
+						detail::scaleNamesMember();
+					}
 					if (!field)
 						detail::pathNamesNothing();
+					for (std::size_t j = 0; j < i; ++j)
+						if (options[j].kind == option.kind && options[j].path == option.path)
+							detail::optionWrittenTwice();
+					break;
 				}
-				break;
-			case detail::OptionKind::Pin:
-			case detail::OptionKind::Scaled: {
-				bool field = false, member = false;
-				for (std::uint32_t g = 0; g < view.fields.count(); ++g)
-					for (std::uint32_t e = 0; e < view.fields.catalogs()[g].count; ++e) {
-						field = field || detail::fieldPathIs<O>(view, g, e, option.path);
-						member = member || detail::memberPathOf<O>(view, g, e, option.path);
-					}
-				if (!field && member) {
-					if (option.kind == detail::OptionKind::Pin)
-						detail::pinNamesMember();
-					detail::scaleNamesMember();
-				}
-				if (!field)
-					detail::pathNamesNothing();
-				for (std::size_t j = 0; j < i; ++j)
-					if (options[j].kind == option.kind && options[j].path == option.path)
-						detail::optionWrittenTwice();
-				break;
+				default:
+					break;
 			}
-			default:
-				break;
 		}
-	}
 
-	std::array<std::uint32_t, 5> nextFree{};
-	std::array<bool, fields == 0 ? 1 : fields> pinned{};
-	std::size_t count = 0;
-	for (std::uint32_t g = 0; g < view.fields.count(); ++g) {
-		const auto& catalog = view.fields.catalogs()[g];
-		for (std::uint32_t e = 0; e < catalog.count; ++e) {
-			bool inScope = !anyOnly;
-			for (std::size_t i = 0; i < written; ++i) {
-				const auto& option = options[i];
-				if (option.kind == detail::OptionKind::Only &&
-				    detail::within<O>(view, g, e, option.path))
-					inScope = true;
-			}
-			for (std::size_t i = 0; i < written; ++i) {
-				const auto& option = options[i];
-				if (option.kind == detail::OptionKind::Except &&
-				    detail::within<O>(view, g, e, option.path))
-					inScope = false;
-			}
-			const detail::Option* pin = nullptr;
-			const detail::Option* scale = nullptr;
-			for (std::size_t i = 0; i < written; ++i) {
-				const auto& option = options[i];
-				if (option.kind == detail::OptionKind::Pin &&
-				    detail::fieldPathIs<O>(view, g, e, option.path))
-					pin = &options[i];
-				if (option.kind == detail::OptionKind::Scaled &&
-				    detail::fieldPathIs<O>(view, g, e, option.path))
-					scale = &options[i];
-			}
-			if (!inScope) {
-				if (pin != nullptr || scale != nullptr)
-					detail::optionOutsideScope();
-				continue;
-			}
-			const auto& entry = catalog.entries[e];
-			const TypeId typeId = view.fieldTypes[g].entries[e];
-			if (typeId >= view.types.count)
-				continue; // no type: nothing to carry
-			const auto& type = view.types.data[typeId];
-			const bool writable = O::writable(g, e) && !readOnlyAll;
-			const bool bit = type.kind == TypeKind::Scalar && type.scalarCode == ScalarCode::Bool;
-			Run run{};
-			run.id =
-			    telemetry::detail::makeId(static_cast<GroupId>(g), static_cast<EntryOffset>(e));
-			run.access = writable ? 3 : 1;
-			run.table = bit ? (writable ? Table::Coil : Table::DiscreteInput)
-			                : (writable || readOnlyAsHolding ? Table::Holding : Table::Input);
-			std::uint64_t registers = bit ? 1 : typeRegisters(view.types, typeId);
-			if (scale != nullptr) {
-				std::uint64_t elements = 1;
-				TypeId elementId = typeId;
-				if (type.kind == TypeKind::Array) {
-					elements = type.elementCount;
-					elementId = type.relatedTypeId;
+		std::array<std::uint32_t, 5> nextFree{};
+		std::array<bool, fields == 0 ? 1 : fields> pinned{};
+		std::size_t count = 0;
+		for (std::uint32_t g = 0; g < view.fields.count(); ++g) {
+			const auto& catalog = view.fields.catalogs()[g];
+			for (std::uint32_t e = 0; e < catalog.count; ++e) {
+				bool inScope = !anyOnly;
+				for (std::size_t i = 0; i < written; ++i) {
+					const auto& option = options[i];
+					if (option.kind == detail::OptionKind::Only &&
+					    detail::within<O>(view, g, e, option.path))
+						inScope = true;
 				}
-				if (elementId >= view.types.count ||
-				    view.types.data[elementId].kind != TypeKind::Scalar ||
-				    view.types.data[elementId].scalarCode == ScalarCode::Bool)
-					detail::scaleOnNonNumber();
-				run.served = static_cast<std::uint8_t>(scale->served);
-				run.scale = scale->scale;
-				registers = elements * scalarRegisters(static_cast<ScalarCode>(run.served));
-			}
-			if (registers == 0)
-				continue; // nothing Modbus can carry
-			if (registers > 0x10000u)
-				detail::mapPastLastAddress();
-			run.count = static_cast<std::uint32_t>(registers);
-			if (pin != nullptr) {
-				if (pin->address + registers > 0x10000u)
+				for (std::size_t i = 0; i < written; ++i) {
+					const auto& option = options[i];
+					if (option.kind == detail::OptionKind::Except &&
+					    detail::within<O>(view, g, e, option.path))
+						inScope = false;
+				}
+				const detail::Option* pin = nullptr;
+				const detail::Option* scale = nullptr;
+				for (std::size_t i = 0; i < written; ++i) {
+					const auto& option = options[i];
+					if (option.kind == detail::OptionKind::Pin &&
+					    detail::fieldPathIs<O>(view, g, e, option.path))
+						pin = &options[i];
+					if (option.kind == detail::OptionKind::Scaled &&
+					    detail::fieldPathIs<O>(view, g, e, option.path))
+						scale = &options[i];
+				}
+				if (!inScope) {
+					if (pin != nullptr || scale != nullptr)
+						detail::optionOutsideScope();
+					continue;
+				}
+				const auto& entry = catalog.entries[e];
+				const TypeId typeId = view.fieldTypes[g].entries[e];
+				if (typeId >= view.types.count)
+					continue; // no type: nothing to carry
+				const auto& type = view.types.data[typeId];
+				const bool writable = O::writable(g, e) && !readOnlyAll;
+				const bool bit =
+				    type.kind == TypeKind::Scalar && type.scalarCode == ScalarCode::Bool;
+				Run run{};
+				run.id =
+				    telemetry::detail::makeId(static_cast<GroupId>(g), static_cast<EntryOffset>(e));
+				run.access = writable ? 3 : 1;
+				run.table = bit ? (writable ? Table::Coil : Table::DiscreteInput)
+				                : (writable || readOnlyAsHolding ? Table::Holding : Table::Input);
+				std::uint64_t registers = bit ? 1 : typeRegisters(view.types, typeId);
+				if (scale != nullptr) {
+					std::uint64_t elements = 1;
+					TypeId elementId = typeId;
+					if (type.kind == TypeKind::Array) {
+						elements = type.elementCount;
+						elementId = type.relatedTypeId;
+					}
+					if (elementId >= view.types.count ||
+					    view.types.data[elementId].kind != TypeKind::Scalar ||
+					    view.types.data[elementId].scalarCode == ScalarCode::Bool)
+						detail::scaleOnNonNumber();
+					run.served = static_cast<std::uint8_t>(scale->served);
+					run.scale = scale->scale;
+					registers = elements * scalarRegisters(static_cast<ScalarCode>(run.served));
+				}
+				if (registers == 0)
+					continue; // nothing Modbus can carry
+				if (registers > 0x10000u)
 					detail::mapPastLastAddress();
-				run.origin = Origin::Pin;
-				run.address = static_cast<std::uint16_t>(pin->address);
-				pinned[count] = true;
-				auto& free = nextFree[static_cast<std::size_t>(run.table)];
-				if (run.end() > free)
-					free = run.end();
+				run.count = static_cast<std::uint32_t>(registers);
+				if (pin != nullptr) {
+					if (pin->address + registers > 0x10000u)
+						detail::mapPastLastAddress();
+					run.origin = Origin::Pin;
+					run.address = static_cast<std::uint16_t>(pin->address);
+					pinned[count] = true;
+					auto& free = nextFree[static_cast<std::size_t>(run.table)];
+					if (run.end() > free)
+						free = run.end();
+				}
+				if (entry.wireBytes > result.largestField)
+					result.largestField = entry.wireBytes;
+				result.table[count++] = run;
 			}
-			if (entry.wireBytes > result.largestField)
-				result.largestField = entry.wireBytes;
-			result.table[count++] = run;
 		}
-	}
-	for (std::size_t i = 0; i < count; ++i)
-		for (std::size_t j = i + 1; j < count; ++j) {
-			const auto& a = result.table[i];
-			const auto& b = result.table[j];
-			if (pinned[i] && pinned[j] && a.table == b.table && a.address < b.end() &&
-			    b.address < a.end())
-				detail::pinsOverlap();
+		for (std::size_t i = 0; i < count; ++i)
+			for (std::size_t j = i + 1; j < count; ++j) {
+				const auto& a = result.table[i];
+				const auto& b = result.table[j];
+				if (pinned[i] && pinned[j] && a.table == b.table && a.address < b.end() &&
+				    b.address < a.end())
+					detail::pinsOverlap();
+			}
+		for (std::size_t i = 0; i < count; ++i) {
+			if (pinned[i])
+				continue;
+			auto& run = result.table[i];
+			auto& free = nextFree[static_cast<std::size_t>(run.table)];
+			if (std::uint64_t{free} + run.count > 0x10000u)
+				detail::mapPastLastAddress();
+			run.address = static_cast<std::uint16_t>(free);
+			free += run.count;
 		}
-	for (std::size_t i = 0; i < count; ++i) {
-		if (pinned[i])
-			continue;
-		auto& run = result.table[i];
-		auto& free = nextFree[static_cast<std::size_t>(run.table)];
-		if (std::uint64_t{free} + run.count > 0x10000u)
-			detail::mapPastLastAddress();
-		run.address = static_cast<std::uint16_t>(free);
-		free += run.count;
+		std::sort(result.table.begin(), result.table.begin() + count,
+		          [](const Run& a, const Run& b) {
+			          return a.table != b.table ? a.table < b.table : a.address < b.address;
+		          });
+		result.count = static_cast<std::uint32_t>(count);
+		for (std::uint32_t t = 0; t < types && t < view.types.count; ++t) {
+			result.registersOfType[t] = static_cast<std::uint32_t>(typeRegisters(view.types, t));
+			result.valuesOfType[t] = static_cast<std::uint32_t>(typeValues(view.types, t));
+		}
+		std::uint64_t hash = telemetry::descriptor::fingerprintBasis;
+		for (std::size_t i = 0; i < count; ++i) {
+			const auto& run = result.table[i];
+			const TypeId field = *view.fieldTypeId(run.id);
+			result.firstValue[i] = result.values;
+			const auto values = detail::runValues(view.types, result.valuesOfType, run, field);
+			for (std::uint32_t v = 0; v < values; ++v) {
+				const auto bytes =
+				    detail::entry(run, detail::runLeaf(view.types, result.registersOfType,
+				                                       result.valuesOfType, run, field, v));
+				for (std::size_t b = 0; b < bytes.size(); ++b) {
+					if (b == 15)
+						continue; // the origin: a pin and the lock agree on the map
+					hash ^= bytes[b];
+					hash *= telemetry::descriptor::fingerprintPrime;
+				}
+			}
+			result.values += values;
+		}
+		result.hash = hash;
+		result.fingerprint = telemetry::descriptor::Descriptor{model}.fingerprint();
+		return result;
 	}
-	std::sort(result.table.begin(), result.table.begin() + count, [](const Run& a, const Run& b) {
-		return a.table != b.table ? a.table < b.table : a.address < b.address;
-	});
-	result.count = static_cast<std::uint32_t>(count);
-	for (std::uint32_t t = 0; t < types && t < view.types.count; ++t)
-		result.registersOfType[t] = static_cast<std::uint32_t>(typeRegisters(view.types, t));
-	return result;
 }
 
 } // namespace telemetry::modbus

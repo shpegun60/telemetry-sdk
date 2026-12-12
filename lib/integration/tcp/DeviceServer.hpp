@@ -25,6 +25,14 @@
  *   if (const auto frame = cobsReceived())              // a UART: one decoded frame
  *       (void)server.receiveFrame(frame);               // then outgoing()/sent() as above
  *
+ * With a Modbus map (doc/ModbusMap.md), .modbus = true takes the Modbus
+ * server first and lists its /telemetry/modbus.bin after the telemetry's
+ * files; with TELEMETRY_MODBUS at 0 the option is accepted and lists nothing:
+ *
+ *   telemetry::modbus::Server<modbusMap> modbus;
+ *   tcp::DeviceServer<model, {.files = 1, .modbus = true}> server{
+ *       modbus, resource::file("/logs/events.csv", eventLog)};
+ *
  * Every part stays reachable (profile(), server(), push()) for those who want
  * them; nothing here is required to use the SDK.
  */
@@ -57,6 +65,8 @@ struct DeviceServerOptions {
 	std::size_t pushFields = 0;
 	// The largest push frame, its header included.
 	std::size_t pushBytes = protocol::encoded::subscribe::defaultPushBytes;
+	// The constructor takes a Modbus server first and lists its modbus.bin.
+	bool modbus = false;
 };
 
 // Why a DeviceServer answers nothing: a Server fault, or push limits that make
@@ -103,8 +113,10 @@ struct DevicePushes<0, Bytes> {
 template<const auto& model, DeviceServerOptions options = {}>
 class DeviceServer {
 	static constexpr bool pushes = options.pushFields != 0;
+	static constexpr bool modbusFile = options.modbus && TELEMETRY_MODBUS != 0;
 	static constexpr std::size_t systemFiles = 4;
-	static constexpr std::size_t fileCount = systemFiles + (pushes ? 1 : 0) + options.files;
+	static constexpr std::size_t fileCount =
+	    systemFiles + (pushes ? 1 : 0) + (modbusFile ? 1 : 0) + options.files;
 	static_assert(options.rxBytes != 0 && options.txBytes != 0,
 	              "A DeviceServer needs both buffers");
 	static_assert(options.pushBytes > protocol::encoded::headerBytes,
@@ -119,20 +131,29 @@ public:
 	// read-many.bin, batch.bin and - with pushes - subscribe.bin. Their
 	// providers are borrowed and stay alive at stable addresses.
 	template<class... Entry>
-	    requires(sizeof...(Entry) == options.files &&
+	    requires(!options.modbus && sizeof...(Entry) == options.files &&
 	             (std::same_as<Entry, resource::FileEntry> && ...))
 	explicit DeviceServer(Entry... files) noexcept
 	    : profile_(std::span<const std::byte>(packedDescriptor), descriptor.fingerprint()),
 	      pushes_(model.view(), workspace_), table_(table(files...)),
 	      server_(model.view(), workspace_, profile_, table_.view(), rx_, tx_)
 	{
-		fault_ = static_cast<DeviceServerFault>(server_.fault());
-		if constexpr (pushes) {
-			if (fault_ == DeviceServerFault::None && !pushes_.endpoint.valid()) {
-				fault_ = DeviceServerFault::PushLimits;
-				server_.close();
-			}
-		}
+		settle();
+	}
+
+	// .modbus = true: the Modbus server first (a telemetry::modbus::Server of
+	// a map of this Model), borrowed and alive at a stable address; its
+	// modbus.bin follows the telemetry's files, before the application's.
+	template<class Modbus, class... Entry>
+	    requires(options.modbus && sizeof...(Entry) == options.files &&
+	             (std::same_as<Entry, resource::FileEntry> && ...) &&
+	             requires(Modbus& server) { server.file(); })
+	explicit DeviceServer(Modbus& modbus, Entry... files) noexcept
+	    : profile_(std::span<const std::byte>(packedDescriptor), descriptor.fingerprint()),
+	      pushes_(model.view(), workspace_), table_(modbusTable(modbus, files...)),
+	      server_(model.view(), workspace_, profile_, table_.view(), rx_, tx_)
+	{
+		settle();
 	}
 
 	DeviceServer(const DeviceServer&) = delete;
@@ -280,6 +301,26 @@ private:
 			if (frame[i] != std::byte{0})
 				return false;
 		return true;
+	}
+
+	void settle() noexcept
+	{
+		fault_ = static_cast<DeviceServerFault>(server_.fault());
+		if constexpr (pushes) {
+			if (fault_ == DeviceServerFault::None && !pushes_.endpoint.valid()) {
+				fault_ = DeviceServerFault::PushLimits;
+				server_.close();
+			}
+		}
+	}
+
+	template<class Modbus, class... Entry>
+	resource::FileSystem<fileCount> modbusTable(Modbus& modbus, Entry... files) noexcept
+	{
+		if constexpr (modbusFile)
+			return table(resource::file("/telemetry/modbus.bin", modbus.file()), files...);
+		else
+			return table(files...);
 	}
 
 	template<class... Entry>

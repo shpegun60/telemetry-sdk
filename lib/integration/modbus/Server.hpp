@@ -34,15 +34,24 @@
  *
  * The getters and setters run in the owner loop, as for telemetry; it is
  * never called from an interrupt (TELEMETRY_ASSERT_OWNER()).
+ *
+ * file() is /telemetry/modbus.bin, the map as a host reads it (TMB1): a
+ * DeviceServer built with .modbus = true lists it, or an application puts it
+ * in its own file table. It is expanded from the runs as it is read, and is
+ * empty while serving is off. With TELEMETRY_MODBUS at 0 the Server is a stub
+ * that answers nothing and its file is empty.
+ *
+ * Component modbus_server (core and resource).
  */
-#ifndef TELEMETRY_MODBUS_SERVER_HPP
-#define TELEMETRY_MODBUS_SERVER_HPP
+#ifndef TELEMETRY_INTEGRATION_MODBUS_SERVER_HPP
+#define TELEMETRY_INTEGRATION_MODBUS_SERVER_HPP
 #pragma once
 
 #include <telemetry/Config.hpp>
 #include <telemetry/codec/Workspace.hpp>
 #include <telemetry/modbus/Map.hpp>
 #include <telemetry/result/EndpointResults.hpp>
+#include <resource/Types.hpp>
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -69,20 +78,10 @@ inline constexpr std::size_t maxPduBytes = 253;
 // A Modbus TCP ADU: the 7-byte MBAP header and a PDU.
 inline constexpr std::size_t mbapBytes = 7;
 inline constexpr std::size_t maxTcpBytes = mbapBytes + maxPduBytes;
+// modbus.bin (TMB1): a 32-byte header, then one 24-byte entry per value.
+inline constexpr std::size_t mapHeaderBytes = 32;
 
 namespace detail {
-// One value inside a Field's canonical wire value: where its bytes start,
-// its scalar, and its registers within the Field's run.
-struct Leaf {
-	std::uint32_t byteOffset = 0;
-	std::uint32_t firstRegister = 0;
-	ScalarCode code = ScalarCode::U16;
-	std::uint32_t registers = 1;
-	// The enum whose code this is; noEnum for a number or a bool.
-	TypeId enumType = 0xffffffffu;
-};
-
-inline constexpr TypeId noEnum = 0xffffffffu;
 
 constexpr std::uint32_t scalarBytes(ScalarCode code) noexcept
 {
@@ -215,6 +214,8 @@ inline bool numberBits(ScalarCode code, double value, std::uint64_t& bits) noexc
 // - serveTcp(): One Modbus TCP ADU in, its reply ADU out; empty for none.
 // - serve(bool)/serving(): Switch answering on and off at run time.
 // - setUnit()/unit(): The unit id answered over TCP; 0 answers any.
+// - setTcpPort(): The port modbus.bin names; 0 (the default) for not known.
+// - file(): /telemetry/modbus.bin, a resource provider.
 template<const auto& map>
 class Server {
 	static constexpr std::size_t valueBytes = map.largestField == 0 ? 1 : map.largestField;
@@ -245,6 +246,114 @@ public:
 		return unit_;
 	}
 
+	void setTcpPort(std::uint16_t port) noexcept
+	{
+		port_ = port;
+	}
+
+	// The map as a host reads it: a size and reads at any cursor.
+	class File {
+	public:
+		explicit File(const Server& server) noexcept : server_(server)
+		{}
+
+		[[nodiscard]] resource::FileSize size() const noexcept
+		{
+			if constexpr (!enabled)
+				return 0;
+			else
+				return server_.serving_ ? static_cast<resource::FileSize>(
+				                              mapHeaderBytes + detail::entryBytes * map.values)
+				                        : 0;
+		}
+
+		[[nodiscard]] resource::ReadResult read(resource::Cursor cursor,
+		                                        resource::Output output) const noexcept
+		{
+			const auto bytes = size();
+			if (cursor > bytes)
+				return {resource::Status::InvalidCursor, cursor};
+			if (cursor == bytes)
+				return {resource::Status::Ok, cursor, 0, true};
+			if (output.empty())
+				return {resource::Status::BufferTooSmall, cursor};
+			const auto count = static_cast<std::uint32_t>(
+			    std::min<resource::Cursor>(output.size(), bytes - cursor));
+			for (std::uint32_t i = 0; i < count;) {
+				const auto offset = static_cast<std::uint32_t>(cursor + i);
+				if (offset < mapHeaderBytes) {
+					output[i++] = std::byte(header(offset));
+					continue;
+				}
+				// One entry made once for all of its bytes the read asks for.
+				const auto within = (offset - mapHeaderBytes) % detail::entryBytes;
+				const auto made = entryAt((offset - mapHeaderBytes) / detail::entryBytes);
+				for (auto b = within; b < detail::entryBytes && i < count; ++b)
+					output[i++] = std::byte(made[b]);
+			}
+			return {resource::Status::Ok, cursor + count, count, cursor + count == bytes};
+		}
+
+	private:
+		std::array<std::uint8_t, detail::entryBytes> entryAt(std::uint32_t index) const noexcept
+		{
+			// The run holding entry index: the last whose first value is not past it.
+			std::uint32_t low = 0, high = map.count;
+			while (high - low > 1) {
+				const auto middle = low + (high - low) / 2;
+				if (map.firstValue[middle] <= index)
+					low = middle;
+				else
+					high = middle;
+			}
+			const auto& run = map.table[low];
+			const auto model = map.model();
+			const TypeId field = *model.fieldTypeId(run.id);
+			const auto leaf = detail::runLeaf(model.types, map.registersOfType, map.valuesOfType,
+			                                  run, field, index - map.firstValue[low]);
+			return detail::entry(run, leaf);
+		}
+
+		std::uint8_t header(std::uint32_t offset) const noexcept
+		{
+			const auto little = [&](std::uint64_t value, std::uint32_t at) {
+				return static_cast<std::uint8_t>(value >> (8 * (offset - at)));
+			};
+			if (offset < 4)
+				return static_cast<std::uint8_t>("TMB1"[offset]);
+			switch (offset) {
+				case 4:
+					return 1; // version
+				case 5:
+					return static_cast<std::uint8_t>(map.words);
+				case 6:
+					return server_.unit_;
+				case 7:
+					return 0; // flags
+				case 8:
+				case 9:
+					return little(server_.port_, 8);
+				case 10:
+				case 11:
+					return 0; // reserved
+				default:
+					break;
+			}
+			if (offset < 16)
+				return little(map.values, 12);
+			if (offset < 24)
+				return little(map.fingerprint, 16);
+			return little(map.hash, 24);
+		}
+
+		const Server& server_;
+	};
+
+	[[nodiscard]] File& file() noexcept
+	{
+		return file_;
+	}
+
 	// pdu is a function code and its data; reply holds maxPduBytes. Returns
 	// the reply's size, 0 for none (serving off, an empty request, a reply
 	// buffer too small).
@@ -252,6 +361,8 @@ public:
 	                                std::span<std::byte> reply) noexcept
 	{
 		TELEMETRY_ASSERT_OWNER();
+		if constexpr (!enabled)
+			return 0;
 		if (!serving_ || pdu.empty() || reply.size() < maxPduBytes)
 			return 0;
 		const auto function = std::to_integer<std::uint8_t>(pdu[0]);
@@ -683,8 +794,10 @@ private:
 	WorkspaceStorage<scratchBytes> workspace_{};
 	bool serving_ = true;
 	std::uint8_t unit_ = map.unitId;
+	std::uint16_t port_ = 0;
+	File file_{*this};
 };
 
 } // namespace telemetry::modbus
 
-#endif // TELEMETRY_MODBUS_SERVER_HPP
+#endif // TELEMETRY_INTEGRATION_MODBUS_SERVER_HPP

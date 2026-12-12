@@ -77,6 +77,7 @@ jobs:
           python3 -B tests/read_many_static/run.py --arm --cxx arm-none-eabi-g++ --build-dir "$RUNNER_TEMP/read-many-static-arm"
           python3 -B tests/batch/run.py --arm --cxx arm-none-eabi-g++ --build-dir "$RUNNER_TEMP/mixed-batch-arm"
           python3 -B tests/batch_static/run.py --arm --cxx arm-none-eabi-g++ --build-dir "$RUNNER_TEMP/mixed-batch-static-arm"
+          python3 -B tests/modbus_server/run.py --arm-cxx arm-none-eabi-g++ --build-dir "$RUNNER_TEMP/modbus-server-arm"
       - name: Retain module qualification evidence
         if: always()
         uses: actions/upload-artifact@v4

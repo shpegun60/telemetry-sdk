@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 MODULES = ('core', 'runtime', 'dynamic_client', 'read_many_client', 'read_many_static_client', 'batch_client', 'batch_static_client', 'inspector', 'workbench', 'read_many_workbench', 'resource', 'resource_protocol', 'client', 'resource_adapter',
            'encoded_server', 'batch_server', 'rpc_server', 'rpc_sessions', 'encoded_backend', 'rpc_client', 'rpc_backend', 'tcp_server',
-           'link', 'tcp_link', 'files_client', 'files_workbench', 'values_reader')
+           'link', 'tcp_link', 'files_client', 'files_workbench', 'values_reader', 'modbus_server')
 FORBIDDEN = {
     'batch_static_client': ('telemetry/runtime/RuntimeSchema.hpp',
                             'integration/dynamic/DynamicClient.hpp', 'telemetry/Telemetry.hpp',
@@ -90,6 +90,10 @@ FORBIDDEN = {
                      'integration/files/Workbench.hpp'),
     'files_workbench': ('telemetry/Telemetry.hpp', 'resource/protocol/Protocol.hpp',
                         'integration/qt/ConnectionSession.hpp'),
+    # The Modbus server needs the Model and the resource provider types only:
+    # no client, no telemetry server, no DeviceServer, no host schema.
+    'modbus_server': ('client/DeviceClient.hpp', 'wire/EncodedWire.hpp', 'integration/tcp/DeviceServer.hpp',
+                      'telemetry/runtime/RuntimeSchema.hpp', 'resource/protocol/Protocol.hpp'),
 }
 for _module in MODULES:
     FORBIDDEN[_module] += ('integration/qt/DeviceTransport.hpp',

@@ -12,7 +12,7 @@
 #pragma once
 
 #include <telemetry/Telemetry.hpp>
-#include <telemetry/modbus/Server.hpp>
+#include <integration/modbus/Server.hpp>
 #include <array>
 #include <cstdint>
 

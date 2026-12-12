@@ -31,7 +31,8 @@ remain under `lib/integration`.
 | `rpc_sessions` | `integration/telemetry/v3/RpcSessionPool.hpp` | `rpc_server`, `resource_protocol` | Independently owned mailboxes and Resource packet routing |
 | `tcp_server` | `integration/tcp/Server.hpp` | `encoded_server`, `resource_protocol` | Frame Resource/TEQ1 streams in caller-owned storage |
 | `tcp_encoded_profile` | `integration/tcp/EncodedProfile.hpp` | `tcp_server`, `batch_server` | Optional TRM1/TBM1 discovery with one write-once Resource session |
-| `device_server` | `integration/tcp/DeviceServer.hpp` | `tcp_encoded_profile`, `resource_adapter` | A Model served over TCP in one object: descriptor, profile, the application's files, optional pushes; a new connection on the same object |
+| `device_server` | `integration/tcp/DeviceServer.hpp` | `tcp_encoded_profile`, `resource_adapter` | A Model served over TCP in one object: descriptor, profile, the application's files, optional pushes, with `.modbus` a Modbus server's `modbus.bin`; a new connection on the same object |
+| `modbus_server` | `integration/modbus/Server.hpp` | `core`, `resource` | A Modbus server over a map of the Model (function codes 01-06, 15, 16; Modbus TCP framing) and its `/telemetry/modbus.bin`; no heap ([Modbus map](../../doc/ModbusMap.md)) |
 | `files_client` | `integration/files/Client.hpp` | `client`, `resource_wire` | The device's files over the client's one queue: list, stat, write, a FileReader that reads in pieces and a FileWriter that writes a whole file in pieces or saves one, both with progress and cancel |
 | `files_workbench` | `integration/files/Workbench.hpp` | `files_client`, `workbench` | The same over the Workbench's existing FIFO and its gate |
 | `link` | `integration/link/Framer.hpp` | `resource_wire` | Qt-free contract for where one medium's reply frames start and end |
