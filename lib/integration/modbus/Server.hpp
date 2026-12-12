@@ -1,0 +1,803 @@
+/*
+ * @file Server.hpp
+ * @brief A Modbus server over one map of a Model: a request in, its reply out, no heap.
+ * @author Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
+ *
+ *   inline constexpr auto modbusMap = telemetry::modbus::map<model>();
+ *   telemetry::modbus::Server<modbusMap> modbus;
+ *
+ *   // In the owner loop, for each Modbus TCP ADU the application took from port 502:
+ *   const auto reply = modbus.serveTcp(request, replyBuffer); // the bytes to send; empty for none
+ *
+ * It answers function codes 01 and 02 (read coils, discrete inputs), 03 and
+ * 04 (read holding, input registers), 05 and 06 (write one coil, one
+ * register), 15 and 16 (write many coils, many registers). It reads a Field
+ * through its getter once per request however many of its registers are
+ * asked for, and writes it through its setter once per request - after one
+ * read, when the request covers only some of a struct's or an array's values.
+ * The setter stays the authority for writes. A read may start or end inside
+ * a value of several registers; a write must cover whole values.
+ *
+ * The answers (doc/ModbusMap.md):
+ *   an address that maps to nothing, a write over part of a value,
+ *   a write to a read-only value ............................ exception 02
+ *   a quantity outside the standard's limits, a malformed request,
+ *   a value its type cannot hold or its setter refuses, a coil value
+ *   other than 0xFF00 or 0x0000 ............................. exception 03
+ *   the setter answers Busy .................................. exception 06
+ *   Unavailable, or a read or a write that fails ............. exception 04
+ *   a function code not served ............................... exception 01
+ *   serving switched off by serve(false) ..................... no reply
+ * A write over several Fields is not atomic: the Fields before the one that
+ * fails stay written, and the reply is that Field's exception. Every address
+ * is checked before anything is written.
+ *
+ * The getters and setters run in the owner loop, as for telemetry; it is
+ * never called from an interrupt (TELEMETRY_ASSERT_OWNER()).
+ *
+ * file() is /telemetry/modbus.bin, the map as a host reads it (TMB1): a
+ * DeviceServer built with .modbus = true lists it, or an application puts it
+ * in its own file table. It is expanded from the runs as it is read, and is
+ * empty while serving is off. With TELEMETRY_MODBUS at 0 the Server is a stub
+ * that answers nothing and its file is empty.
+ *
+ * Component modbus_server (core and resource).
+ */
+#ifndef TELEMETRY_INTEGRATION_MODBUS_SERVER_HPP
+#define TELEMETRY_INTEGRATION_MODBUS_SERVER_HPP
+#pragma once
+
+#include <telemetry/Config.hpp>
+#include <telemetry/codec/Workspace.hpp>
+#include <telemetry/modbus/Map.hpp>
+#include <telemetry/result/EndpointResults.hpp>
+#include <resource/Types.hpp>
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <span>
+
+namespace telemetry::modbus {
+
+// The Modbus exception codes this server answers.
+enum class Exception : std::uint8_t {
+	None = 0,
+	IllegalFunction = 1,
+	IllegalDataAddress = 2,
+	IllegalDataValue = 3,
+	ServerDeviceFailure = 4,
+	ServerDeviceBusy = 6
+};
+
+// The largest request or reply PDU the standard allows, in bytes.
+inline constexpr std::size_t maxPduBytes = 253;
+// A Modbus TCP ADU: the 7-byte MBAP header and a PDU.
+inline constexpr std::size_t mbapBytes = 7;
+inline constexpr std::size_t maxTcpBytes = mbapBytes + maxPduBytes;
+// modbus.bin (TMB1): a 32-byte header, then one 24-byte entry per value.
+inline constexpr std::size_t mapHeaderBytes = 32;
+
+namespace detail {
+
+constexpr std::uint32_t scalarBytes(ScalarCode code) noexcept
+{
+	switch (code) {
+		case ScalarCode::U16:
+		case ScalarCode::S16:
+			return 2;
+		case ScalarCode::U32:
+		case ScalarCode::S32:
+		case ScalarCode::F32:
+			return 4;
+		case ScalarCode::U64:
+		case ScalarCode::S64:
+		case ScalarCode::F64:
+			return 8;
+		default:
+			return 1;
+	}
+}
+
+constexpr bool signedCode(ScalarCode code) noexcept
+{
+	return code == ScalarCode::S8 || code == ScalarCode::S16 || code == ScalarCode::S32 ||
+	       code == ScalarCode::S64;
+}
+
+inline std::uint64_t loadLittle(const std::byte* bytes, std::uint32_t size) noexcept
+{
+	std::uint64_t bits = 0;
+	for (std::uint32_t i = 0; i < size; ++i)
+		bits |= std::uint64_t(std::to_integer<std::uint8_t>(bytes[i])) << (8 * i);
+	return bits;
+}
+
+inline void storeLittle(std::byte* bytes, std::uint64_t bits, std::uint32_t size) noexcept
+{
+	for (std::uint32_t i = 0; i < size; ++i)
+		bytes[i] = std::byte(static_cast<std::uint8_t>(bits >> (8 * i)));
+}
+
+inline std::int64_t signExtend(std::uint64_t bits, std::uint32_t bytes) noexcept
+{
+	const unsigned shift = 64u - 8u * bytes;
+	return shift == 0 ? std::int64_t(bits) : std::int64_t(bits << shift) >> shift;
+}
+
+inline std::uint16_t loadBig(const std::byte* bytes) noexcept
+{
+	return static_cast<std::uint16_t>((std::to_integer<unsigned>(bytes[0]) << 8) |
+	                                  std::to_integer<unsigned>(bytes[1]));
+}
+
+inline void storeBig(std::byte* bytes, std::uint16_t value) noexcept
+{
+	bytes[0] = std::byte(static_cast<std::uint8_t>(value >> 8));
+	bytes[1] = std::byte(static_cast<std::uint8_t>(value));
+}
+
+// A scalar's bits as a number, for scaling.
+inline double numberOf(ScalarCode code, std::uint64_t bits) noexcept
+{
+	switch (code) {
+		case ScalarCode::F32:
+			return double(std::bit_cast<float>(static_cast<std::uint32_t>(bits)));
+		case ScalarCode::F64:
+			return std::bit_cast<double>(bits);
+		default:
+			return signedCode(code) ? double(signExtend(bits, scalarBytes(code))) : double(bits);
+	}
+}
+
+// A number in served's bits: rounded, saturated, NaN the signed minimum or
+// the unsigned maximum.
+inline std::uint64_t servedBits(ScalarCode served, double value) noexcept
+{
+	const bool isSigned = signedCode(served);
+	const std::uint32_t bytes = scalarBytes(served);
+	const double high = isSigned ? double((std::uint64_t{1} << (8 * bytes - 1)) - 1)
+	                             : double((std::uint64_t{1} << (8 * bytes)) - 1);
+	const double low = isSigned ? -high - 1 : 0.0;
+	const std::uint64_t mask = (std::uint64_t{1} << (8 * bytes)) - 1;
+	if (std::isnan(value))
+		return isSigned ? std::uint64_t(std::int64_t(low)) & mask : mask;
+	const double rounded = std::round(value);
+	const double held = rounded < low ? low : rounded > high ? high : rounded;
+	return (isSigned ? std::uint64_t(std::int64_t(held)) : std::uint64_t(held)) & mask;
+}
+
+// A number written into a scalar's bits, or false when its type cannot
+// hold it exactly (an integer outside its range; a float is cast).
+inline bool numberBits(ScalarCode code, double value, std::uint64_t& bits) noexcept
+{
+	if (code == ScalarCode::F32) {
+		bits = std::bit_cast<std::uint32_t>(static_cast<float>(value));
+		return true;
+	}
+	if (code == ScalarCode::F64) {
+		bits = std::bit_cast<std::uint64_t>(value);
+		return true;
+	}
+	if (std::isnan(value))
+		return false;
+	const double rounded = std::round(value);
+	const std::uint32_t bytes = scalarBytes(code);
+	if (code == ScalarCode::Bool) {
+		if (rounded != 0 && rounded != 1)
+			return false;
+		bits = rounded != 0;
+		return true;
+	}
+	if (signedCode(code)) {
+		const double high = double((std::uint64_t{1} << (8 * bytes - 1)) - 1);
+		if (rounded < -high - 1 || rounded > high)
+			return false;
+		bits = std::uint64_t(std::int64_t(rounded)) &
+		       (bytes == 8 ? ~std::uint64_t{0} : (std::uint64_t{1} << (8 * bytes)) - 1);
+		return true;
+	}
+	const double high =
+	    bytes == 8 ? 18446744073709549568.0 : double((std::uint64_t{1} << (8 * bytes)) - 1);
+	if (rounded < 0 || rounded > high)
+		return false;
+	bits = std::uint64_t(rounded);
+	return true;
+}
+} // namespace detail
+
+// Public methods:
+// - serve(): One request PDU in, its reply PDU out; 0 bytes for no reply.
+// - serveTcp(): One Modbus TCP ADU in, its reply ADU out; empty for none.
+// - serve(bool)/serving(): Switch answering on and off at run time.
+// - setUnit()/unit(): The unit id answered over TCP; 0 answers any.
+// - setTcpPort(): The port modbus.bin names; 0 (the default) for not known.
+// - file(): /telemetry/modbus.bin, a resource provider.
+template<const auto& map>
+class Server {
+	static constexpr std::size_t valueBytes = map.largestField == 0 ? 1 : map.largestField;
+	static constexpr std::size_t scratchBytes = map.scratch == 0 ? 1 : map.scratch;
+
+public:
+	Server() noexcept = default;
+	Server(const Server&) = delete;
+	Server& operator=(const Server&) = delete;
+
+	void serve(bool on) noexcept
+	{
+		serving_ = on;
+	}
+
+	[[nodiscard]] bool serving() const noexcept
+	{
+		return serving_;
+	}
+
+	void setUnit(std::uint8_t id) noexcept
+	{
+		unit_ = id;
+	}
+
+	[[nodiscard]] std::uint8_t unit() const noexcept
+	{
+		return unit_;
+	}
+
+	void setTcpPort(std::uint16_t port) noexcept
+	{
+		port_ = port;
+	}
+
+	// The map as a host reads it: a size and reads at any cursor.
+	class File {
+	public:
+		explicit File(const Server& server) noexcept : server_(server)
+		{}
+
+		[[nodiscard]] resource::FileSize size() const noexcept
+		{
+			if constexpr (!enabled)
+				return 0;
+			else
+				return server_.serving_ ? static_cast<resource::FileSize>(
+				                              mapHeaderBytes + detail::entryBytes * map.values)
+				                        : 0;
+		}
+
+		[[nodiscard]] resource::ReadResult read(resource::Cursor cursor,
+		                                        resource::Output output) const noexcept
+		{
+			const auto bytes = size();
+			if (cursor > bytes)
+				return {resource::Status::InvalidCursor, cursor};
+			if (cursor == bytes)
+				return {resource::Status::Ok, cursor, 0, true};
+			if (output.empty())
+				return {resource::Status::BufferTooSmall, cursor};
+			const auto count = static_cast<std::uint32_t>(
+			    std::min<resource::Cursor>(output.size(), bytes - cursor));
+			for (std::uint32_t i = 0; i < count;) {
+				const auto offset = static_cast<std::uint32_t>(cursor + i);
+				if (offset < mapHeaderBytes) {
+					output[i++] = std::byte(header(offset));
+					continue;
+				}
+				// One entry made once for all of its bytes the read asks for.
+				const auto within = (offset - mapHeaderBytes) % detail::entryBytes;
+				const auto made = entryAt((offset - mapHeaderBytes) / detail::entryBytes);
+				for (auto b = within; b < detail::entryBytes && i < count; ++b)
+					output[i++] = std::byte(made[b]);
+			}
+			return {resource::Status::Ok, cursor + count, count, cursor + count == bytes};
+		}
+
+	private:
+		std::array<std::uint8_t, detail::entryBytes> entryAt(std::uint32_t index) const noexcept
+		{
+			// The run holding entry index: the last whose first value is not past it.
+			std::uint32_t low = 0, high = map.count;
+			while (high - low > 1) {
+				const auto middle = low + (high - low) / 2;
+				if (map.firstValue[middle] <= index)
+					low = middle;
+				else
+					high = middle;
+			}
+			const auto& run = map.table[low];
+			const auto model = map.model();
+			const TypeId field = *model.fieldTypeId(run.id);
+			const auto leaf = detail::runLeaf(model.types, map.registersOfType, map.valuesOfType,
+			                                  run, field, index - map.firstValue[low]);
+			return detail::entry(run, leaf);
+		}
+
+		std::uint8_t header(std::uint32_t offset) const noexcept
+		{
+			const auto little = [&](std::uint64_t value, std::uint32_t at) {
+				return static_cast<std::uint8_t>(value >> (8 * (offset - at)));
+			};
+			if (offset < 4)
+				return static_cast<std::uint8_t>("TMB1"[offset]);
+			switch (offset) {
+				case 4:
+					return 1; // version
+				case 5:
+					return static_cast<std::uint8_t>(map.words);
+				case 6:
+					return server_.unit_;
+				case 7:
+					return 0; // flags
+				case 8:
+				case 9:
+					return little(server_.port_, 8);
+				case 10:
+				case 11:
+					return 0; // reserved
+				default:
+					break;
+			}
+			if (offset < 16)
+				return little(map.values, 12);
+			if (offset < 24)
+				return little(map.fingerprint, 16);
+			return little(map.hash, 24);
+		}
+
+		const Server& server_;
+	};
+
+	[[nodiscard]] File& file() noexcept
+	{
+		return file_;
+	}
+
+	// pdu is a function code and its data; reply holds maxPduBytes. Returns
+	// the reply's size, 0 for none (serving off, an empty request, a reply
+	// buffer too small).
+	[[nodiscard]] std::size_t serve(std::span<const std::byte> pdu,
+	                                std::span<std::byte> reply) noexcept
+	{
+		TELEMETRY_ASSERT_OWNER();
+		if constexpr (!enabled)
+			return 0;
+		if (!serving_ || pdu.empty() || reply.size() < maxPduBytes)
+			return 0;
+		const auto function = std::to_integer<std::uint8_t>(pdu[0]);
+		switch (function) {
+			case 1:
+				return readBits(Table::Coil, pdu, reply);
+			case 2:
+				return readBits(Table::DiscreteInput, pdu, reply);
+			case 3:
+				return readRegisters(Table::Holding, pdu, reply);
+			case 4:
+				return readRegisters(Table::Input, pdu, reply);
+			case 5:
+				return writeCoil(pdu, reply);
+			case 6:
+				return writeRegister(pdu, reply);
+			case 15:
+				return writeCoils(pdu, reply);
+			case 16:
+				return writeRegisters(pdu, reply);
+			default:
+				return refuse(function, Exception::IllegalFunction, reply);
+		}
+	}
+
+	// adu is an MBAP header and a PDU; reply holds maxTcpBytes. A header with
+	// a protocol id other than 0, a length that does not match, or a unit id
+	// the server does not answer gets no reply.
+	[[nodiscard]] std::span<const std::byte> serveTcp(std::span<const std::byte> adu,
+	                                                  std::span<std::byte> reply) noexcept
+	{
+		if (adu.size() < mbapBytes + 1 || reply.size() < maxTcpBytes)
+			return {};
+		if (detail::loadBig(adu.data() + 2) != 0 ||
+		    detail::loadBig(adu.data() + 4) != adu.size() - 6)
+			return {};
+		const auto unitId = std::to_integer<std::uint8_t>(adu[6]);
+		if (unit_ != 0 && unitId != unit_)
+			return {};
+		const auto written = serve(adu.subspan(mbapBytes), reply.subspan(mbapBytes));
+		if (written == 0)
+			return {};
+		reply[0] = adu[0];
+		reply[1] = adu[1];
+		detail::storeBig(reply.data() + 2, 0);
+		detail::storeBig(reply.data() + 4, static_cast<std::uint16_t>(written + 1));
+		reply[6] = adu[6];
+		return reply.first(mbapBytes + written);
+	}
+
+private:
+	static ModelView view() noexcept
+	{
+		return map.model();
+	}
+
+	static std::uint32_t wireBytesOf(const ModelView& model, PackedId id) noexcept
+	{
+		const auto type = model.fieldTypeId(id);
+		return type && *type < model.types.count ? model.types.data[*type].wireBytes : 0;
+	}
+
+	// The value holding the register at offset within a run of a Field of type.
+	static detail::Leaf locate(const ModelView& model, const Run& run,
+	                           std::uint32_t offset) noexcept
+	{
+		const auto type = model.fieldTypeId(run.id);
+		if (!type)
+			return {};
+		if (run.scaled()) {
+			const auto served = static_cast<ScalarCode>(run.served);
+			const auto per = scalarRegisters(served);
+			const auto& field = model.types.data[*type];
+			const bool array = field.kind == TypeKind::Array;
+			const auto& element = array ? model.types.data[field.relatedTypeId] : field;
+			const auto index = offset / per;
+			return {index * element.wireBytes, index * per, element.scalarCode, per};
+		}
+		return locateIn(model, *type, offset, 0);
+	}
+
+	static detail::Leaf locateIn(const ModelView& model, TypeId id, std::uint32_t offset,
+	                             unsigned depth) noexcept
+	{
+		if (id >= model.types.count || depth > 64)
+			return {};
+		const auto& type = model.types.data[id];
+		switch (type.kind) {
+			case TypeKind::Scalar:
+				return {0, 0, type.scalarCode, scalarRegisters(type.scalarCode)};
+			case TypeKind::Enum: {
+				auto leaf = locateIn(model, type.relatedTypeId, offset, depth + 1);
+				leaf.enumType = id;
+				return leaf;
+			}
+			case TypeKind::Array: {
+				const auto per = map.registersOfType[type.relatedTypeId];
+				if (per == 0)
+					return {};
+				const auto index = offset / per;
+				auto leaf = locateIn(model, type.relatedTypeId, offset - index * per, depth + 1);
+				leaf.byteOffset += index * model.types.data[type.relatedTypeId].wireBytes;
+				leaf.firstRegister += index * per;
+				return leaf;
+			}
+			case TypeKind::Struct: {
+				std::uint32_t registers = 0, bytes = 0;
+				for (std::uint32_t i = 0; i < type.memberCount; ++i) {
+					const auto member = type.memberData[i].typeId;
+					const auto count = map.registersOfType[member];
+					if (offset < registers + count) {
+						auto leaf = locateIn(model, member, offset - registers, depth + 1);
+						leaf.byteOffset += bytes;
+						leaf.firstRegister += registers;
+						return leaf;
+					}
+					registers += count;
+					bytes += model.types.data[member].wireBytes;
+				}
+				return {};
+			}
+			default:
+				return {};
+		}
+	}
+
+	// The leaf's registers, k = 0 first on the wire.
+	static std::uint16_t registerOf(const Run& run, const detail::Leaf& leaf,
+	                                const std::byte* value, std::uint32_t k) noexcept
+	{
+		const auto bits =
+		    detail::loadLittle(value + leaf.byteOffset, detail::scalarBytes(leaf.code));
+		std::uint64_t served = bits;
+		if (run.scaled()) {
+			served = detail::servedBits(static_cast<ScalarCode>(run.served),
+			                            detail::numberOf(leaf.code, bits) / run.scale);
+		} else if (leaf.code == ScalarCode::S8) {
+			served = std::uint64_t(detail::signExtend(bits, 1)) & 0xffffu;
+		}
+		const auto words = leaf.registers;
+		const auto shift = map.words == WordOrder::HighWordFirst ? 16 * (words - 1 - k) : 16 * k;
+		return static_cast<std::uint16_t>(served >> shift);
+	}
+
+	// The registers of a leaf, written into its bytes; false when its type
+	// cannot hold the value.
+	static bool store(const ModelView& model, const Run& run, const detail::Leaf& leaf,
+	                  const std::byte* registers, std::byte* value) noexcept
+	{
+		std::uint64_t bits = 0;
+		for (std::uint32_t k = 0; k < leaf.registers; ++k) {
+			const std::uint64_t word = detail::loadBig(registers + 2 * k);
+			const auto shift =
+			    map.words == WordOrder::HighWordFirst ? 16 * (leaf.registers - 1 - k) : 16 * k;
+			bits |= word << shift;
+		}
+		const auto bytes = detail::scalarBytes(leaf.code);
+		if (run.scaled()) {
+			const auto served = static_cast<ScalarCode>(run.served);
+			std::uint64_t result = 0;
+			if (!detail::numberBits(leaf.code, detail::numberOf(served, bits) * run.scale, result))
+				return false;
+			detail::storeLittle(value + leaf.byteOffset, result, bytes);
+			return true;
+		}
+		switch (leaf.code) {
+			case ScalarCode::Bool:
+				if (bits > 1)
+					return false;
+				break;
+			case ScalarCode::U8:
+				if (bits > 0xff)
+					return false;
+				break;
+			case ScalarCode::S8: {
+				const auto wide = detail::signExtend(bits, 2);
+				if (wide < -128 || wide > 127)
+					return false;
+				bits = std::uint64_t(wide) & 0xffu;
+				break;
+			}
+			default:
+				break;
+		}
+		// An enum takes only the codes of its dictionary.
+		if (leaf.enumType != detail::noEnum) {
+			const auto& type = model.types.data[leaf.enumType];
+			const auto mask =
+			    bytes == 8 ? ~std::uint64_t{0} : (std::uint64_t{1} << (8 * bytes)) - 1;
+			bool known = false;
+			for (std::uint32_t i = 0; i < type.enumCount && !known; ++i)
+				known = (type.enumData[i].codeBits & mask) == (bits & mask);
+			if (!known)
+				return false;
+		}
+		detail::storeLittle(value + leaf.byteOffset, bits, bytes);
+		return true;
+	}
+
+	static std::size_t refuse(std::uint8_t function, Exception code,
+	                          std::span<std::byte> reply) noexcept
+	{
+		reply[0] = std::byte(static_cast<std::uint8_t>(function | 0x80u));
+		reply[1] = std::byte(static_cast<std::uint8_t>(code));
+		return 2;
+	}
+
+	static Exception fromWrite(const EncodedWriteResult& result) noexcept
+	{
+		if (result.dispatch == DispatchStatus::InvalidPayload)
+			return Exception::IllegalDataValue;
+		if (result.dispatch != DispatchStatus::Ok)
+			return Exception::ServerDeviceFailure;
+		switch (result.endpointStatus) {
+			case WriteResult::Applied:
+				return Exception::None;
+			case WriteResult::InvalidValue:
+				return Exception::IllegalDataValue;
+			case WriteResult::Busy:
+				return Exception::ServerDeviceBusy;
+			case WriteResult::ReadOnly:
+			case WriteResult::NotFound:
+				return Exception::IllegalDataAddress;
+			default:
+				return Exception::ServerDeviceFailure;
+		}
+	}
+
+	// Every address of [start, end) in table maps to a run; for a write, to a
+	// writable run, with whole values at both ends of each.
+	Exception covered(const ModelView& model, Table table, std::uint32_t start, std::uint32_t end,
+	                  bool writing) const noexcept
+	{
+		for (auto address = start; address < end;) {
+			const auto* run = map.find(table, address);
+			if (run == nullptr || (writing && !run->writable()))
+				return Exception::IllegalDataAddress;
+			const auto stop = std::min<std::uint32_t>(run->end(), end);
+			if (writing && table != Table::Coil) {
+				const auto first = address - run->address, last = stop - run->address;
+				if (locate(model, *run, first).firstRegister != first ||
+				    (last != run->count && locate(model, *run, last).firstRegister != last))
+					return Exception::IllegalDataAddress;
+			}
+			address = stop;
+		}
+		return Exception::None;
+	}
+
+	bool readField(const ModelView& model, PackedId id) noexcept
+	{
+		const auto result = model.fields.readEncoded(id, std::span<std::byte>(value_), workspace_);
+		return result.dispatch == DispatchStatus::Ok;
+	}
+
+	std::size_t readBits(Table table, std::span<const std::byte> pdu,
+	                     std::span<std::byte> reply) noexcept
+	{
+		const auto function = std::to_integer<std::uint8_t>(pdu[0]);
+		if (pdu.size() != 5)
+			return refuse(function, Exception::IllegalDataValue, reply);
+		const std::uint32_t start = detail::loadBig(pdu.data() + 1),
+		                    quantity = detail::loadBig(pdu.data() + 3);
+		if (quantity < 1 || quantity > 2000)
+			return refuse(function, Exception::IllegalDataValue, reply);
+		if (start + quantity > 0x10000u)
+			return refuse(function, Exception::IllegalDataAddress, reply);
+		const auto model = view();
+		if (const auto why = covered(model, table, start, start + quantity, false);
+		    why != Exception::None)
+			return refuse(function, why, reply);
+		const auto count = (quantity + 7) / 8;
+		std::fill(reply.begin() + 2, reply.begin() + 2 + count, std::byte{0});
+		for (std::uint32_t i = 0; i < quantity; ++i) {
+			const auto* run = map.find(table, start + i);
+			if (!readField(model, run->id))
+				return refuse(function, Exception::ServerDeviceFailure, reply);
+			if (value_[0] != std::byte{0})
+				reply[2 + i / 8] |= std::byte(static_cast<std::uint8_t>(1u << (i % 8)));
+		}
+		reply[0] = pdu[0];
+		reply[1] = std::byte(static_cast<std::uint8_t>(count));
+		return 2 + count;
+	}
+
+	std::size_t readRegisters(Table table, std::span<const std::byte> pdu,
+	                          std::span<std::byte> reply) noexcept
+	{
+		const auto function = std::to_integer<std::uint8_t>(pdu[0]);
+		if (pdu.size() != 5)
+			return refuse(function, Exception::IllegalDataValue, reply);
+		const std::uint32_t start = detail::loadBig(pdu.data() + 1),
+		                    quantity = detail::loadBig(pdu.data() + 3);
+		if (quantity < 1 || quantity > 125)
+			return refuse(function, Exception::IllegalDataValue, reply);
+		if (start + quantity > 0x10000u)
+			return refuse(function, Exception::IllegalDataAddress, reply);
+		const auto model = view();
+		if (const auto why = covered(model, table, start, start + quantity, false);
+		    why != Exception::None)
+			return refuse(function, why, reply);
+		std::byte* out = reply.data() + 2;
+		for (auto address = start; address < start + quantity;) {
+			const auto* run = map.find(table, address);
+			const auto stop = std::min<std::uint32_t>(run->end(), start + quantity);
+			// One getter call per Field, however many of its registers.
+			if (!readField(model, run->id))
+				return refuse(function, Exception::ServerDeviceFailure, reply);
+			for (; address < stop; ++address, out += 2) {
+				const auto offset = address - run->address;
+				const auto leaf = locate(model, *run, offset);
+				detail::storeBig(
+				    out, registerOf(*run, leaf, value_.data(), offset - leaf.firstRegister));
+			}
+		}
+		reply[0] = pdu[0];
+		reply[1] = std::byte(static_cast<std::uint8_t>(2 * quantity));
+		return 2 + 2 * quantity;
+	}
+
+	// Writes registers [start, start + quantity) of the holding table from data.
+	Exception putRegisters(std::uint32_t start, std::uint32_t quantity,
+	                       const std::byte* data) noexcept
+	{
+		const auto model = view();
+		if (const auto why = covered(model, Table::Holding, start, start + quantity, true);
+		    why != Exception::None)
+			return why;
+		for (auto address = start; address < start + quantity;) {
+			const auto* run = map.find(Table::Holding, address);
+			const auto stop = std::min<std::uint32_t>(run->end(), start + quantity);
+			const auto bytes = wireBytesOf(model, run->id);
+			// A write that covers the whole Field needs no read first.
+			if ((address != run->address || stop != run->end()) && !readField(model, run->id))
+				return Exception::ServerDeviceFailure;
+			while (address < stop) {
+				const auto offset = address - run->address;
+				const auto leaf = locate(model, *run, offset);
+				if (!store(model, *run, leaf, data + 2 * (address - start), value_.data()))
+					return Exception::IllegalDataValue;
+				address += leaf.registers;
+			}
+			const auto written = model.fields.writeEncoded(
+			    run->id, std::span<const std::byte>(value_.data(), bytes), workspace_);
+			if (const auto why = fromWrite(written); why != Exception::None)
+				return why;
+		}
+		return Exception::None;
+	}
+
+	Exception putCoil(std::uint32_t address, bool on) noexcept
+	{
+		const auto model = view();
+		const auto* run = map.find(Table::Coil, address);
+		if (run == nullptr || !run->writable())
+			return Exception::IllegalDataAddress;
+		value_[0] = on ? std::byte{1} : std::byte{0};
+		return fromWrite(model.fields.writeEncoded(
+		    run->id, std::span<const std::byte>(value_.data(), 1), workspace_));
+	}
+
+	std::size_t writeRegister(std::span<const std::byte> pdu, std::span<std::byte> reply) noexcept
+	{
+		if (pdu.size() != 5)
+			return refuse(6, Exception::IllegalDataValue, reply);
+		const auto why = putRegisters(detail::loadBig(pdu.data() + 1), 1, pdu.data() + 3);
+		if (why != Exception::None)
+			return refuse(6, why, reply);
+		std::copy(pdu.begin(), pdu.end(), reply.begin());
+		return 5;
+	}
+
+	std::size_t writeRegisters(std::span<const std::byte> pdu, std::span<std::byte> reply) noexcept
+	{
+		if (pdu.size() < 6)
+			return refuse(16, Exception::IllegalDataValue, reply);
+		const std::uint32_t start = detail::loadBig(pdu.data() + 1),
+		                    quantity = detail::loadBig(pdu.data() + 3);
+		const auto count = std::to_integer<std::uint32_t>(pdu[5]);
+		if (quantity < 1 || quantity > 123 || count != 2 * quantity || pdu.size() != 6 + count)
+			return refuse(16, Exception::IllegalDataValue, reply);
+		if (start + quantity > 0x10000u)
+			return refuse(16, Exception::IllegalDataAddress, reply);
+		if (const auto why = putRegisters(start, quantity, pdu.data() + 6); why != Exception::None)
+			return refuse(16, why, reply);
+		std::copy(pdu.begin(), pdu.begin() + 5, reply.begin());
+		return 5;
+	}
+
+	std::size_t writeCoil(std::span<const std::byte> pdu, std::span<std::byte> reply) noexcept
+	{
+		if (pdu.size() != 5)
+			return refuse(5, Exception::IllegalDataValue, reply);
+		const auto value = detail::loadBig(pdu.data() + 3);
+		if (value != 0xff00u && value != 0)
+			return refuse(5, Exception::IllegalDataValue, reply);
+		if (const auto why = putCoil(detail::loadBig(pdu.data() + 1), value != 0);
+		    why != Exception::None)
+			return refuse(5, why, reply);
+		std::copy(pdu.begin(), pdu.end(), reply.begin());
+		return 5;
+	}
+
+	std::size_t writeCoils(std::span<const std::byte> pdu, std::span<std::byte> reply) noexcept
+	{
+		if (pdu.size() < 6)
+			return refuse(15, Exception::IllegalDataValue, reply);
+		const std::uint32_t start = detail::loadBig(pdu.data() + 1),
+		                    quantity = detail::loadBig(pdu.data() + 3);
+		const auto count = std::to_integer<std::uint32_t>(pdu[5]);
+		if (quantity < 1 || quantity > 1968 || count != (quantity + 7) / 8 ||
+		    pdu.size() != 6 + count)
+			return refuse(15, Exception::IllegalDataValue, reply);
+		if (start + quantity > 0x10000u)
+			return refuse(15, Exception::IllegalDataAddress, reply);
+		if (const auto why = covered(view(), Table::Coil, start, start + quantity, true);
+		    why != Exception::None)
+			return refuse(15, why, reply);
+		for (std::uint32_t i = 0; i < quantity; ++i) {
+			const bool on = (std::to_integer<unsigned>(pdu[6 + i / 8]) >> (i % 8)) & 1u;
+			if (const auto why = putCoil(start + i, on); why != Exception::None)
+				return refuse(15, why, reply);
+		}
+		std::copy(pdu.begin(), pdu.begin() + 5, reply.begin());
+		return 5;
+	}
+
+	alignas(std::max_align_t) std::array<std::byte, valueBytes> value_{};
+	WorkspaceStorage<scratchBytes> workspace_{};
+	bool serving_ = true;
+	std::uint8_t unit_ = map.unitId;
+	std::uint16_t port_ = 0;
+	File file_{*this};
+};
+
+} // namespace telemetry::modbus
+
+#endif // TELEMETRY_INTEGRATION_MODBUS_SERVER_HPP

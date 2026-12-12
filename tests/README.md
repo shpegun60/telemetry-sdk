@@ -211,6 +211,12 @@ eighteen build refusals.
 The [Modbus layout check](modbus_layout/README.md) holds the Modbus maps
 `telemetry::modbus::map` computes at compile time to the layout of the
 [Modbus map design](../doc/ModbusMap.md), and to sixteen build refusals.
+The [Modbus server check](modbus_server/README.md) holds
+`telemetry::modbus::Server` to the design's answers request by request, reads
+`/telemetry/modbus.bin` from a `DeviceServer` and parses it on its own, checks
+every entry over a real TCP port with a master written on the standard library
+and with pymodbus, builds it with `TELEMETRY_MODBUS=0`, and with an ARM compiler
+holds the Cortex-M7 object to no heap.
 The [variable Fields check](field_variables/README.md) holds
 [Fields bound to variables](../doc/user/FieldsBoundToVariables.md) to the
 native API, the encoded dispatch, the descriptor bytes, ten build-time

@@ -151,7 +151,8 @@ static_assert(ExplicitRegistry::typeNames()[decltype(explicitModel)::typeId<Phas
               "PhaseSelector");
 
 // Every switch value is in the ABI tag, so the two builds name other symbols:
-// the type-names switch, then the value-limits switch, close the tag.
+// the type-names switch, the value-limits switch and the Modbus switch close
+// the tag.
 template<std::size_t FromEnd, std::uint64_t... Parts>
 consteval std::uint64_t abiPartFromEnd(ts::detail::StructuredAbiTag<Parts...>) noexcept
 {
@@ -159,8 +160,9 @@ consteval std::uint64_t abiPartFromEnd(ts::detail::StructuredAbiTag<Parts...>) n
 	return values[values.size() - 1 - FromEnd];
 }
 
-static_assert(abiPartFromEnd<1>(ts::detail::CurrentStructuredAbiTag{}) == TELEMETRY_TYPE_NAMES);
-static_assert(abiPartFromEnd<0>(ts::detail::CurrentStructuredAbiTag{}) == TELEMETRY_VALUE_LIMITS);
+static_assert(abiPartFromEnd<2>(ts::detail::CurrentStructuredAbiTag{}) == TELEMETRY_TYPE_NAMES);
+static_assert(abiPartFromEnd<1>(ts::detail::CurrentStructuredAbiTag{}) == TELEMETRY_VALUE_LIMITS);
+static_assert(abiPartFromEnd<0>(ts::detail::CurrentStructuredAbiTag{}) == TELEMETRY_MODBUS);
 
 } // namespace names_fixture
 
