@@ -1,0 +1,93 @@
+/*
+ * @file Negative.cpp
+ * @brief Modbus maps that must not build, one per CASE, each with its own message.
+ * @author Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
+ *
+ * CASE=0 holds accepted forms and must build. Every other CASE is one wrong
+ * map; run.py compiles it and expects the refusal named in its table.
+ */
+#include <telemetry/Telemetry.hpp>
+#include <telemetry/modbus/Map.hpp>
+#include <array>
+#include <cstdint>
+
+namespace ts = telemetry;
+namespace mb = telemetry::modbus;
+
+namespace bench {
+struct Config {
+	float gain = 1.0f;
+	bool enabled = true;
+};
+
+inline Config config{};
+inline float voltage = 0.0f;
+inline float current = 0.0f;
+inline bool relay = false;
+inline std::array<std::int16_t, 4> taps{};
+
+inline constexpr ts::Model model{
+    ts::group("power",
+              ts::group("metrology", ts::field("Voltage", std::cref(voltage)),
+                        ts::field("Current", current)),
+              ts::field("Relay", relay)),
+    ts::group("adc", ts::field("Config", config), ts::field("Taps", taps))};
+} // namespace bench
+
+#ifndef CASE
+#define CASE 0
+#endif
+
+#if CASE == 0
+inline constexpr auto accepted =
+    mb::map<bench::model>(mb::only("power", "adc/Config"), mb::except("power/Relay"),
+                          mb::pin("power/metrology/Voltage", 0xfffe),
+                          mb::scaled("power/metrology/Current", 0.5, mb::Int32),
+                          mb::wordOrder(mb::LowWordFirst), mb::unit(247));
+inline constexpr auto taps = mb::map<bench::model>(mb::scaled("adc/Taps", 0.1, mb::Int16),
+                                                   mb::readOnly(), mb::readOnlyAsHolding());
+static_assert(accepted.count == 3 && taps.count == 5);
+#elif CASE == 1
+inline constexpr auto refused = mb::map<bench::model>(mb::pin("power/metrology/Volts", 0x10));
+#elif CASE == 2
+inline constexpr auto refused = mb::map<bench::model>(mb::pin("adc/Config.gain", 0x10));
+#elif CASE == 3
+inline constexpr auto refused = mb::map<bench::model>(mb::scaled("adc/Taps[1]", 0.1, mb::Int16));
+#elif CASE == 4
+inline constexpr auto refused = mb::map<bench::model>(mb::pin("power/metrology/Voltage", 0x10),
+                                                      mb::pin("adc/Taps", 0x11), mb::readOnly());
+#elif CASE == 5
+inline constexpr auto refused = mb::map<bench::model>(mb::pin("adc/Taps", 0xfffd));
+#elif CASE == 6
+inline constexpr auto refused = mb::map<bench::model>(mb::scaled("adc/Config", 0.1, mb::Int16));
+#elif CASE == 7
+inline constexpr auto refused = mb::map<bench::model>(mb::scaled("power/Relay", 1.0, mb::UInt16));
+#elif CASE == 8
+inline constexpr auto refused =
+    mb::map<bench::model>(mb::scaled("power/metrology/Voltage", 0.0, mb::Int16));
+#elif CASE == 9
+inline constexpr auto refused =
+    mb::map<bench::model>(mb::scaled("power/metrology/Voltage", -0.1, mb::Int16));
+#elif CASE == 10
+inline constexpr auto refused = mb::map<bench::model>(mb::pin("power/metrology/Voltage", 0x10),
+                                                      mb::pin("power/metrology/Voltage", 0x20));
+#elif CASE == 11
+inline constexpr auto refused =
+    mb::map<bench::model>(mb::wordOrder(mb::LowWordFirst), mb::wordOrder(mb::HighWordFirst));
+#elif CASE == 12
+inline constexpr auto refused =
+    mb::map<bench::model>(mb::only("adc"), mb::pin("power/metrology/Voltage", 0x10));
+#elif CASE == 13
+inline constexpr auto refused = mb::map<bench::model>(mb::pin("power/metrology/Voltage", 0x10000));
+#elif CASE == 14
+inline constexpr auto refused = mb::map<bench::model>(mb::only("power/metro"));
+#elif CASE == 15
+inline constexpr auto refused = mb::map<bench::model>(mb::except("adc/Config.gain"));
+#elif CASE == 16
+inline constexpr auto refused = mb::map<bench::model>(mb::readOnly(), mb::readOnly());
+#endif
+
+int main()
+{
+	return 0;
+}

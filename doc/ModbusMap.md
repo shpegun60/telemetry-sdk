@@ -2,8 +2,10 @@
 
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
-Status: decided 12 December 2026; nothing here is built yet. ROADMAP MB-1 in the
-client's repository.
+Status: decided 12 December 2026. Built so far: the constant map
+([Map.hpp](../lib/telemetry/modbus/Map.hpp), the first part of MB-1a, checked by
+[tests/modbus_layout](../tests/modbus_layout/README.md)); the server and
+`modbus.bin` follow. ROADMAP MB-1 in the client's repository.
 
 The owner, 25 November 2026: "a Modbus map generator - logic on the device that
 turns an address into a Field, a Command or a Service; then whoever wants Modbus
@@ -150,7 +152,7 @@ namespace mb = telemetry::modbus;
 inline constexpr auto modbusMap = mb::map<model>(
     mb::only("power/metrology"),                           // scope; the default is everything
     mb::pin("power/metrology/Voltage", 0x3000),            // writable -> holding, read-only -> input
-    mb::pin("power/metrology/Current", 0x3010),            // a member path ("adc/Config.gain") works too
+    mb::pin("power/metrology/Current", 0x3010),            // a whole Field; a member path is refused
     mb::scaled("power/metrology/Voltage", 0.1, mb::Int16), // the registers carry round(value / 0.1)
     mb::wordOrder(mb::LowWordFirst),                       // the default is high word first
     mb::unit(1));                                          // the default is any; modbus.setUnit(n) at run time
@@ -163,6 +165,14 @@ inline constexpr auto modbusMap = mb::map<model>(
   that should not write configuration gets `mb::only` or `mb::readOnly()`.
 - **Pins** are for vendor and SCADA maps whose addresses must never move. A pin
   path is checked like `idOf<model, "path">`: a misspelt path does not compile.
+  A pin and a scale name a whole Field (built 12 December 2026). A member path
+  such as `adc/Config.gain` is refused with `pinNamesMember` or
+  `scaleNamesMember`: pinning a member would split its struct's block, and
+  scaling one would change, for one Field, the register count of a struct type
+  that other Fields share. Both can come later if a SCADA map needs them; a
+  struct Field pinned whole keeps its members at fixed offsets from the pin.
+- **A scale** applies to a Field of a number, or to every element of an array
+  of numbers.
 - **The application owns the transport**, as for telemetry: a second TCP
   listener on 502 beside the telemetry port, or a UART for RTU (MB-1e).
 
@@ -189,12 +199,17 @@ Refused at compile time, with the path named in the error:
 
 - two pins or lock entries that overlap;
 - a map that runs past 65535;
-- a pin, scope or scale path that names nothing in the Model;
-- a scale on a value that is not numeric.
+- a pin, scope or scale path that names nothing in the Model, and a pin or a
+  scale on a member rather than a whole Field;
+- a scale on a value that is not numeric, or a scale that is not positive;
+- a Field pinned or scaled twice, an option written twice, and a pin or a
+  scale on a Field the scope leaves out.
 
-The result is a sorted constant table of runs (one Field's consecutive values in
-one table, about 16 bytes each) plus one value table per struct type. The
-server finds an address by binary search, with no RAM and no heap.
+The result is a sorted constant table of runs, one per Field (its values at
+consecutive addresses in one table, 24 bytes each), plus the register count of
+every type of the registry; a value inside a struct or an array is found from
+those counts, so a 1024-element array is one run. The server finds an address
+by binary search, with no RAM and no heap.
 
 ## The lock (optional)
 

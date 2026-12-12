@@ -592,6 +592,15 @@ jobs:
           flags=()
           if [ "$MODE" = sanitized ]; then flags+=(--sanitize); fi
           python3 -B tests/value_limits/run.py --build-dir build/value-limits "${flags[@]}"
+      - name: Modbus maps decided at compile time
+        env:
+          CXX: ${{ matrix.cxx }}
+          MODE: ${{ matrix.mode }}
+        shell: bash
+        run: |
+          flags=()
+          if [ "$MODE" = sanitized ]; then flags+=(--sanitize); fi
+          python3 -B tests/modbus_layout/run.py --build-dir build/modbus-layout "${flags[@]}"
       - name: Fields bound to variables
         env:
           CXX: ${{ matrix.cxx }}
