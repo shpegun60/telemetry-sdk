@@ -5,6 +5,21 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-12: the host reads the Modbus map
+
+ROADMAP MB-1, the SDK part of MB-1c. `wire/ModbusMapWire.hpp` (component
+`modbus_wire`) checks the bytes of `/telemetry/modbus.bin` and reads its header
+and entries, without Qt or a heap. `ConnectionSession` reads the file once a
+connection is ready, after the identity, and offers it as `modbusMap()` only
+when its fingerprint is the descriptor's and every entry names one of its
+Fields; otherwise `modbusMapState()` is `Unreadable` and `modbusMapProblem()`
+says why ([QtConnectionSession.md](QtConnectionSession.md#the-devices-modbus-map)).
+`modbus.bin` joins the protocol files a host may not write. Checked by
+tests/modbus_server (the parser) and over TCP by tests/device_files
+(`ModbusMap.cpp`: a served map, none listed, empty, another descriptor's, a
+Field the descriptor lacks, a damaged entry, a cut file, a files-only
+connection, a reconnect).
+
 ## 2026-12-12: the Modbus server holds a written value to its range
 
 ROADMAP MB-1, the last part of MB-1a. A value a Modbus master writes outside

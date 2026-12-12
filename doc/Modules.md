@@ -110,7 +110,7 @@ Available components are `core`, `runtime`, `resource`, `resource_protocol`, `cl
 `encoded_backend`, `rpc_client`, `rpc_backend`, `dynamic_client`, `read_many_client`, `read_many_static_client`, `batch_client`, `batch_static_client`, `batch_server`, `inspector`, `workbench`, `read_many_workbench` and
 `tcp_server`, `tcp_encoded_profile`, `device_server`, `batch_workbench`, `files_client`, `files_workbench`, `link`, `tcp_link`, `values_reader`, `qt_connection`,
 `qt_tcp_transport`, `qt_transport`, `qt_serial_transport` and `modbus_server`. Shared header components
-`common`, `delegate`, `reflection`, `resource_wire`, `encoded_wire`, `rpc_wire`, `identity_wire` and `values_wire`
+`common`, `delegate`, `reflection`, `resource_wire`, `encoded_wire`, `rpc_wire`, `identity_wire`, `modbus_wire` and `values_wire`
 are selected automatically as needed. Multiple components use a semicolon list.
 The native RPC engine is `rpc_client`; its DeviceClient adapter is `rpc_backend`.
 The default root build includes the Inspector, Workbench and TCP components. Set
@@ -129,7 +129,9 @@ The header-only `modbus_server` component (`core` and `resource`) serves a
 Model's Modbus map: `telemetry::modbus::Server` and its `/telemetry/modbus.bin`;
 the map itself, `telemetry/modbus/Map.hpp`, is part of `core`. A
 `tcp::DeviceServer` built with `.modbus = true` lists that file; nothing in
-`device_server` depends on it ([Modbus map](ModbusMap.md)).
+`device_server` depends on it ([Modbus map](ModbusMap.md)). A host reads that file
+with `wire/ModbusMapWire.hpp`, the header-only `modbus_wire` component that
+`qt_connection` brings.
 The header-only `runtime` component inspects Descriptor v3 and canonical payloads
 and stages transactional edits of those values.
 It has no dependency on reflection, Model, Codec, Resource, Client or Integration.

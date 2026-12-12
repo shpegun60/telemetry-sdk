@@ -1,6 +1,6 @@
 # Module-specific include roots also apply to in-tree builds. MIT.
 set(_telemetry_modules delegate common reflection codec core runtime dynamic_client read_many_client read_many_static_client batch_client batch_static_client inspector workbench read_many_workbench resource resource_wire resource_protocol
-    client encoded_wire rpc_wire identity_wire values_wire values_reader resource_adapter encoded_server rpc_server rpc_sessions batch_workbench tcp_encoded_profile device_server
+    client encoded_wire rpc_wire identity_wire modbus_wire values_wire values_reader resource_adapter encoded_server rpc_server rpc_sessions batch_workbench tcp_encoded_profile device_server
     encoded_backend rpc_client rpc_backend tcp_wire tcp_server batch_server files_client files_workbench link tcp_link qt_transport qt_serial_transport qt_tcp_transport qt_connection device host
     modbus_server)
 set(_telemetry_selected ${TELEMETRY_COMPONENTS})
@@ -46,7 +46,7 @@ set(_telemetry_deps_qt_tcp_transport qt_transport tcp_link)
 set(_telemetry_deps_device device_server)
 set(_telemetry_deps_host encoded_backend read_many_client batch_client files_client)
 set(_telemetry_deps_qt_connection qt_tcp_transport read_many_workbench batch_workbench files_workbench encoded_backend
-    identity_wire values_reader)
+    identity_wire modbus_wire values_reader)
 foreach(_pass RANGE 1 8)
     foreach(_module IN LISTS _telemetry_selected)
         if(NOT _module IN_LIST _telemetry_modules)
@@ -419,6 +419,8 @@ foreach(_module IN LISTS _telemetry_modules)
         telemetry_header(${_target} ${_module} lib/wire/SubscribeWire.hpp wire/SubscribeWire.hpp)
     elseif(_module STREQUAL "identity_wire")
         telemetry_header(${_target} ${_module} lib/wire/IdentityWire.hpp wire/IdentityWire.hpp)
+    elseif(_module STREQUAL "modbus_wire")
+        telemetry_header(${_target} ${_module} lib/wire/ModbusMapWire.hpp wire/ModbusMapWire.hpp)
     elseif(_module STREQUAL "values_wire")
         telemetry_integration_header(${_target} ${_module} ValuesFormat.hpp)
     elseif(_module STREQUAL "values_reader")
