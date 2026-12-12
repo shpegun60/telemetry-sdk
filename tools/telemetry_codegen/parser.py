@@ -10,7 +10,7 @@ three family catalogs.
 Attributes are validated and kept raw beside the model, as (record, tag,
 bytes): a descriptor with attributes yields the model of the same bytes
 without them, plus its `attributes` list. The SDK tags Range (0x01), Unit
-(0x02) and Default (0x03) are checked against the record that carries them
+(0x02), Default (0x03) and Step (0x04) are checked against the record that carries them
 and decoded into `limits`: on a struct type, by member index; on a Field,
 for the Field's own value (WireV3, value limits).
 """
@@ -269,7 +269,7 @@ class Reader:
         self.items = tuple(items)
 
 
-RANGE_TAG, UNIT_TAG, DEFAULT_TAG = 0x01, 0x02, 0x03
+RANGE_TAG, UNIT_TAG, DEFAULT_TAG, STEP_TAG = 0x01, 0x02, 0x03, 0x04
 MAX_UNIT_BYTES = 32
 SCALAR_FORMATS = {1: '<?', 2: '<B', 3: '<b', 4: '<H', 5: '<h', 6: '<I', 7: '<i', 8: '<Q', 9: '<q',
                   10: '<f', 11: '<d'}
@@ -319,6 +319,16 @@ def limit_item(types, tag, type_id, data, offset, end):
                 'value limits: a bound that is not finite')
         require(low <= high, 'value limits: low above high')
         return 2 * width, (low, high)
+    if tag == STEP_TAG:
+        code = number_code(types, type_id)
+        require(code != 0, 'value limits: a step on a value that is not a number')
+        width = struct.calcsize(SCALAR_FORMATS[code])
+        require(offset + width <= end, 'value limits: item past its attribute')
+        step = struct.unpack_from(SCALAR_FORMATS[code], data, offset)[0]
+        require(code not in (10, 11) or (step == step and abs(step) != float('inf')),
+                'value limits: a step that is not finite')
+        require(step > 0, 'value limits: a step that is not above zero')
+        return width, step
     if tag == UNIT_TAG:
         require(number_code(types, type_id) != 0, 'value limits: a unit on a value that is not a number')
         require(offset + 4 <= end, 'value limits: item past its attribute')
@@ -340,7 +350,7 @@ def default_inside(value, bounds):
     return all(bounds[0] <= v <= bounds[1] for v in values)
 
 
-LIMIT_KEYS = {RANGE_TAG: 'range', UNIT_TAG: 'unit', DEFAULT_TAG: 'default'}
+LIMIT_KEYS = {RANGE_TAG: 'range', UNIT_TAG: 'unit', DEFAULT_TAG: 'default', STEP_TAG: 'step'}
 
 
 def field_limits(types, type_id, items):

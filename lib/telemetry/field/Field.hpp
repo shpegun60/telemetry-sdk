@@ -205,6 +205,24 @@ public:
 		}
 	}
 
+	// The Field's step, the increment a client's editor moves its value by on
+	// the arrow keys, for a number or an array of numbers (every element):
+	// positive and exactly a value of its type. Advisory: a value between steps
+	// inside the range is still accepted.
+	template<class Step>
+	    requires(std::is_arithmetic_v<Step> && !std::is_same_v<Step, bool>)
+	[[nodiscard]] constexpr auto step(Step value) const noexcept
+	{
+		static_assert(limits_detail::limitable<Value>,
+		              "step() takes a Field of a number or an array of numbers");
+		auto limits = startLimits();
+		using Element = typename limits_detail::Element<Value>::type;
+		limits.stepValue = limits_detail::convert<Element>(limits_detail::Bound{value});
+		limits.hasStep = true;
+		limits.encode();
+		return withLimits(limits);
+	}
+
 	// The Field's unit, shown beside its value: 1 to 32 bytes of UTF-8; the
 	// text is borrowed, so a literal.
 	[[nodiscard]] constexpr auto unit(std::string_view text) const noexcept

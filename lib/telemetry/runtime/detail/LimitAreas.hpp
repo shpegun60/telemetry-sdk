@@ -16,6 +16,7 @@
 
 #include "../RuntimeSchema.hpp"
 
+#include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -27,6 +28,7 @@ namespace telemetry::runtime::detail {
 inline constexpr std::uint8_t rangeTag = 0x01;
 inline constexpr std::uint8_t unitTag = 0x02;
 inline constexpr std::uint8_t defaultTag = 0x03;
+inline constexpr std::uint8_t stepTag = 0x04;
 inline constexpr std::size_t maxUnitBytes = 32;
 
 [[nodiscard]] inline std::uint64_t littleEndian(std::span<const std::byte> bytes) noexcept
@@ -216,6 +218,19 @@ inline constexpr std::size_t maxUnitBytes = 32;
 	}
 	if (tag == unitTag)
 		return numberCode(tables, id) == ScalarCode::Bool ? 0 : unitItem(bytes);
+	if (tag == stepTag) {
+		// One number of the value's type, finite and above zero.
+		const auto code = numberCode(tables, id);
+		const auto width = scalarBytes(code);
+		const std::array<std::byte, 8> zero{};
+		if (code == ScalarCode::Bool || bytes.size() < width)
+			return 0;
+		const auto step = bytes.first(width);
+		if (!finiteNumber(code, step) ||
+		    compareNumbers(code, step, std::span{zero}.first(width)) <= 0)
+			return 0;
+		return width;
+	}
 	const auto* type = tables.type(id);
 	if (!type || bytes.size() < type->wireBytes ||
 	    !validValue(tables, id, bytes.first(type->wireBytes)))
@@ -260,7 +275,7 @@ inline void forEachAttribute(std::span<const std::byte> area, Visit&& visit) noe
 	}
 }
 
-// The three tags of a Field record: each value is one item of the Field's type.
+// The four tags of a Field record: each value is one item of the Field's type.
 [[nodiscard]] inline bool validFieldArea(const LimitTypes& tables, TypeId id,
                                          std::span<const std::byte> area) noexcept
 {
@@ -268,7 +283,7 @@ inline void forEachAttribute(std::span<const std::byte> area, Visit&& visit) noe
 	std::span<const std::byte> range{}, value{};
 	const auto* type = tables.type(id);
 	forEachAttribute(area, [&](const Attribute& attribute) {
-		if (attribute.tag < rangeTag || attribute.tag > defaultTag)
+		if (attribute.tag < rangeTag || attribute.tag > stepTag)
 			return true; // another advisory or application tag: skipped
 		if (!type || (attribute.tag == defaultTag && type->kind == TypeKind::Struct) ||
 		    itemSize(tables, attribute.tag, id, attribute.value) != attribute.value.size()) {
@@ -331,7 +346,7 @@ memberItem(const LimitTypes& tables, const RuntimeType& type, std::uint8_t tag,
 	return own == 0 ? std::span<const std::byte>{} : rest.first(own);
 }
 
-// The three tags of a Struct Type record: a member bitmap, then one item per
+// The four tags of a Struct Type record: a member bitmap, then one item per
 // member set, each fitting that member's type; a member's default inside its range.
 [[nodiscard]] inline bool validStructArea(const LimitTypes& tables, const RuntimeType& type,
                                           std::span<const std::byte> area) noexcept
@@ -340,7 +355,7 @@ memberItem(const LimitTypes& tables, const RuntimeType& type, std::uint8_t tag,
 	std::span<const std::byte> ranges{}, defaults{};
 	const auto members = tables.members.subspan(type.firstMember, type.memberCount);
 	forEachAttribute(area, [&](const Attribute& attribute) {
-		if (attribute.tag < rangeTag || attribute.tag > defaultTag)
+		if (attribute.tag < rangeTag || attribute.tag > stepTag)
 			return true;
 		const auto size = bitmapSize(type.memberCount, attribute.value);
 		if (size == 0) {
@@ -380,13 +395,13 @@ memberItem(const LimitTypes& tables, const RuntimeType& type, std::uint8_t tag,
 	return true;
 }
 
-// Whether an area holds one of the three tags: a record that may not carry
+// Whether an area holds one of the four tags: a record that may not carry
 // them (an Enum or Array type, a Command or Service) is refused for it.
 [[nodiscard]] inline bool holdsLimitTags(std::span<const std::byte> area) noexcept
 {
 	bool found = false;
 	forEachAttribute(area, [&](const Attribute& attribute) {
-		found = found || (attribute.tag >= rangeTag && attribute.tag <= defaultTag);
+		found = found || (attribute.tag >= rangeTag && attribute.tag <= stepTag);
 		return !found;
 	});
 	return found;
@@ -483,7 +498,7 @@ inline Result<ValueLimits> RuntimeSchema::limits(std::string_view path) const no
 	    fieldLevel ? found->typeId : tables.members[holder->firstMember + member].typeId;
 	const auto area = owner_->bytes_.subspan(attributeOffset, attributeBytes);
 	detail::forEachAttribute(area, [&](const detail::Attribute& attribute) {
-		if (attribute.tag < detail::rangeTag || attribute.tag > detail::defaultTag)
+		if (attribute.tag < detail::rangeTag || attribute.tag > detail::stepTag)
 			return true;
 		const auto item = fieldLevel ? attribute.value
 		                             : detail::memberItem(tables, *holder, attribute.tag,
@@ -497,6 +512,9 @@ inline Result<ValueLimits> RuntimeSchema::limits(std::string_view path) const no
 			result.high = item.subspan(width, width);
 		} else if (attribute.tag == detail::unitTag) {
 			(void)detail::unitItem(item, &result.unit);
+		} else if (attribute.tag == detail::stepTag) {
+			result.number = detail::numberCode(tables, itemType);
+			result.step = item.first(detail::scalarBytes(result.number));
 		} else if (element) {
 			const auto* elementType = tables.type(current);
 			if (elementType && elementOffset + elementType->wireBytes <= item.size())

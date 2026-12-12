@@ -50,6 +50,8 @@ export interface ValueLimits {
 	readonly range?: ValueRange;
 	/** UTF-8, at most 32 bytes. */
 	readonly unit?: string;
+	/** The increment an editor moves the value by; above zero (VL-2). */
+	readonly step?: number|bigint;
 	/** Decoded as decodeValue decodes the value's type. */
 	readonly defaultValue?: unknown;
 }

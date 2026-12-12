@@ -5,6 +5,21 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-12: a step in the value limits
+
+ROADMAP VL-2. The SDK advisory tag `0x04` Step joins Range, Unit and Default
+([WireV3](WireV3.md#value-limits-range-unit-default-and-step)): one number in
+the value's own type, finite and greater than zero, on the same records as
+Range. A struct names it in `memberLimits` with `telemetry::step(member,
+value)`, a Field takes `.step(value)`; a step that is not exactly a value of
+the type, zero or negative is a build error. It is the increment a client's
+editor moves the value by and no grid: a value between steps is still
+accepted. The C++ `RuntimeSchema::limits(path).step` (`hasStep()`), the JS
+`valueLimits(...).step` and the Python parser's `'step'` read it; a host that
+predates it skips the tag like any advisory one. The descriptor suite's
+"every tag class" case moved its unassigned advisory tag from `0x04` to
+`0x05`.
+
 ## 2026-12-12: the device and host component sets; the interrupt contract
 
 API-2, findings (11), (12) and (13)(e).
@@ -203,7 +218,7 @@ own transport calling the encoded dispatch. Nothing in the SDK changes.
 ## 2026-12-06: value limits - ranges, units and defaults
 
 ROADMAP VL-1, the SDK part. The descriptor's SDK advisory tags `0x01` Range,
-`0x02` Unit and `0x03` Default have a contract ([WireV3](WireV3.md#value-limits-range-unit-and-default)):
+`0x02` Unit and `0x03` Default have a contract ([WireV3](WireV3.md#value-limits-range-unit-default-and-step)):
 on a Field record one item for the Field's value, on a Struct Type record one
 item per member in the member shape. A struct writes its members' limits in
 `TypeReflection<T>::limits = telemetry::memberLimits(range(...), unit(...),

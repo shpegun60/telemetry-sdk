@@ -61,6 +61,7 @@ const attributeHeaderBytes = 5; // attribute: u8 tag, u32 length
 const rangeTag = 0x01;          // SDK advisory tags with a contract (WireV3, value limits)
 const unitTag = 0x02;
 const defaultTag = 0x03;
+const stepTag = 0x04;
 const maxUnitBytes = 32;
 const headerGroupTree = 1; // descriptor header flags bit 0
 const groupCategory = 0;   // group record category
@@ -221,7 +222,7 @@ class Reader {
 			const tag = this.u8();
 			const length = this.u32();
 			require(length <= this.end - this.pos, 'Attribute value past the record');
-			if (tag >= rangeTag && tag <= defaultTag)
+			if (tag >= rangeTag && tag <= stepTag)
 				this.limits.push({tag, start : this.pos, length});
 			this.pos += length;
 			require(tag > previous, 'Attribute tag out of order or repeated');
@@ -291,6 +292,17 @@ function limitItem(types, tag, typeId, view, offset, end)
 		require(low <= high, 'Value limits: low above high');
 		return {size : 2 * width, range : {low, high}, code};
 	}
+	if (tag === stepTag) {
+		const code = numberCode(types, typeId);
+		require(code !== 0, 'Value limits: a step on a value that is not a number');
+		const width = scalarWidths[code];
+		require(offset + width <= end, 'Value limits: item past its attribute');
+		const step = readScalar(view, offset, code);
+		require(typeof step !== 'number' || Number.isFinite(step),
+		        'Value limits: a step that is not finite');
+		require(step > 0, 'Value limits: a step that is not above zero');
+		return {size : width, step};
+	}
 	if (tag === unitTag) {
 		require(numberCode(types, typeId) !== 0,
 		        'Value limits: a unit on a value that is not a number');
@@ -333,6 +345,8 @@ function fieldLimits(types, endpoint, row)
 			endpoint.range = item.range;
 		else if (item.unit !== undefined)
 			endpoint.unit = item.unit;
+		else if (item.step !== undefined)
+			endpoint.step = item.step;
 		else
 			endpoint.defaultValue = item.defaultValue;
 	}
@@ -362,6 +376,8 @@ function structLimits(types, type, row)
 				member.range = item.range;
 			else if (item.unit !== undefined)
 				member.unit = item.unit;
+			else if (item.step !== undefined)
+				member.step = item.step;
 			else
 				member.defaultValue = item.defaultValue;
 		});
@@ -822,8 +838,8 @@ export function findEndpoint(model, path)
 }
 
 // The range, unit and default a device declares for the value at a path - a
-// Field, or a member or an element of one: {range: {low, high}, unit,
-// defaultValue}, each absent when not declared (64-bit bounds are BigInt).
+// Field, or a member or an element of one: {range: {low, high}, unit, step,
+// defaultValue}, each absent when not declared (64-bit numbers are BigInt).
 // A range and a unit apply to every element of an array; an element's
 // default is its part of the whole. undefined for a path that names nothing.
 export function valueLimits(model, path)
@@ -861,6 +877,8 @@ export function valueLimits(model, path)
 		result.range = owner.range;
 	if (owner.unit !== undefined)
 		result.unit = owner.unit;
+	if (owner.step !== undefined)
+		result.step = owner.step;
 	if ('defaultValue' in owner)
 		result.defaultValue = elements.reduce((value, index) => value[index], owner.defaultValue);
 	return freezeShape(result);

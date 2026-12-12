@@ -96,6 +96,7 @@ inline constexpr std::uint8_t criticalTagLast = 0xbf;
 inline constexpr std::uint8_t rangeTag = 0x01;
 inline constexpr std::uint8_t unitTag = 0x02;
 inline constexpr std::uint8_t defaultTag = 0x03;
+inline constexpr std::uint8_t stepTag = 0x04;
 
 enum class AttributeTagClass : std::uint8_t {
 	Reserved,

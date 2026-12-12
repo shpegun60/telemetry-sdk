@@ -35,7 +35,7 @@ REFUSALS = {
     5: 'rangeLowAboveHigh', 6: 'unitNotValid', 7: 'unitNotValid', 8: 'defaultOutsideRange',
     9: 'limitWrittenTwice', 10: 'range\\(\\) takes a Field of a number', 11: 'unit\\(\\) takes a Field of a number',
     12: "A struct Field's defaults are its type's", 13: 'boundDoesNotFitType', 14: 'defaultOutsideRange',
-    15: 'unitNotValid', 16: 'rangeLowAboveHigh',
+    15: 'unitNotValid', 16: 'rangeLowAboveHigh', 17: 'stepNotPositive', 18: 'step\\(\\) takes a Field of a number',
 }
 
 
@@ -83,7 +83,7 @@ def cases(data):
     f32 = lambda *v: struct.pack('<' + 'f' * len(v), *v)  # noqa: E731
     unit = lambda raw: struct.pack('<I', len(raw)) + raw  # noqa: E731
     gain = fields['Gain']['offset']
-    good_gain = attribute(1, f32(0, 10)) + attribute(2, unit(b'V/V')) + attribute(3, f32(1))
+    good_gain = attribute(1, f32(0, 10)) + attribute(2, unit(b'V/V')) + attribute(3, f32(1)) + attribute(4, f32(0.25))
     inner = by_name['bench::Inner']['offset']
     result = {
         'refuse-range-reversed': (gain, attribute(1, f32(10, 0))),
@@ -110,8 +110,15 @@ def cases(data):
         'refuse-limits-on-enum-type': (by_name['bench::Mode']['offset'], attribute(3, b'\x01')),
         'refuse-limits-on-array-type': (float3['offset'], attribute(1, f32(0, 1))),
         'refuse-limits-on-command': (command['offset'], attribute(1, struct.pack('<2H', 1, 2))),
+        'refuse-step-zero': (gain, attribute(4, f32(0))),
+        'refuse-step-negative': (gain, attribute(4, f32(-0.5))),
+        'refuse-step-nan': (gain, attribute(4, f32(math.nan))),
+        'refuse-step-infinite': (gain, attribute(4, f32(math.inf))),
+        'refuse-step-short': (gain, attribute(4, f32(1)[:3])),
+        'refuse-step-on-bool': (fields['Enabled']['offset'], attribute(4, b'\x01')),
+        'refuse-step-on-bool-member': (inner, attribute(4, b'\x02' + b'\x01')),
         'accept-application-tag': (gain, good_gain + attribute(0x40, b'app')),
-        'accept-later-advisory-tag': (gain, good_gain + attribute(0x04, b'\x07')),
+        'accept-later-advisory-tag': (gain, good_gain + attribute(0x05, b'\x07')),
     }
     return {name: replace_area(data, offset, area) for name, (offset, area) in result.items()}
 
@@ -173,6 +180,11 @@ def check_python(folder):
             assert 'default' not in limits, path
         else:
             assert limits['default'] == decode_hex(model['types'], type_id, expected['default']), path
+        if expected['step'] == '-':
+            assert 'step' not in limits, path
+        else:
+            code, value = expected['step'].split(':')
+            assert limits['step'] == struct.unpack(formats[int(code)], bytes.fromhex(value))[0], path
         checks += 1
     for case in sorted((folder / 'cases').iterdir()):
         if case.name.startswith('accept-'):

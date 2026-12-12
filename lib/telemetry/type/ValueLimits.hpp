@@ -20,7 +20,10 @@
  * the struct's own; a bound must fit the member's type exactly; a default
  * outside its range, a range on a bool or an enum, and a unit longer than 32
  * bytes are build errors. A Field of a number type takes the same as options:
- * field(...).range(low, high).unit("V").defaultValue(1.5f).
+ * field(...).range(low, high).unit("V").defaultValue(1.5f).step(0.5f).
+ * step(member, value) and .step(value) give the increment a client's editor
+ * moves a number by (VL-2): positive, exactly a value of the type; advisory,
+ * any value inside the range is still accepted.
  *
  * Writing a limit is the opt-in: nothing is invented. The encoders here make
  * the attribute bytes the descriptor carries (WireV3 "Value limits"); with
@@ -48,10 +51,11 @@
 namespace telemetry {
 namespace limits_detail {
 
-// The three SDK advisory tags (WireV3, attribute area).
+// The four SDK advisory tags (WireV3, attribute area).
 inline constexpr std::uint8_t rangeTag = 0x01;
 inline constexpr std::uint8_t unitTag = 0x02;
 inline constexpr std::uint8_t defaultTag = 0x03;
+inline constexpr std::uint8_t stepTag = 0x04;
 inline constexpr std::size_t maxUnitBytes = 32;
 inline constexpr std::size_t attributeHeaderBytes = 5;
 
@@ -96,6 +100,11 @@ unitNotValid() noexcept // unit: 1 to 32 bytes of UTF-8 without control characte
 	std::abort();
 }
 
+[[noreturn]] inline void stepNotPositive() noexcept // step: the step is zero or negative
+{
+	std::abort();
+}
+
 // A bound as written: an integer or a floating value, converted exactly to
 // the member's type when the attribute is made.
 struct Bound {
@@ -129,7 +138,8 @@ struct Bound {
 enum class ItemKind : std::uint8_t {
 	Range,
 	Unit,
-	Defaults
+	Defaults,
+	Step
 };
 
 // One written limit; an empty member on Defaults means every member.
@@ -181,7 +191,7 @@ struct Element<std::array<E, N>> {
 	static constexpr std::size_t count = N;
 };
 
-// What range() and unit() apply to: a number, or a std::array of numbers.
+// What range(), unit() and step() apply to: a number, or a std::array of numbers.
 template<class T>
 inline constexpr bool limitable = number<typename Element<T>::type>;
 
@@ -346,6 +356,13 @@ constexpr void requireRangeOrder(S low, S high) noexcept
 		rangeLowAboveHigh();
 }
 
+template<class S>
+constexpr void requirePositive(S step) noexcept
+{
+	if (!(S{} < step))
+		stepNotPositive();
+}
+
 template<class T, class S>
 constexpr void requireInside(const T& value, S low, S high) noexcept
 {
@@ -374,15 +391,15 @@ inline constexpr std::size_t memberCountOf = Type<T>::memberCount;
 template<class T, std::size_t I>
 using MemberOf = typename Type<T>::template Member<I>::Native;
 
-// Upper bound of T's attribute bytes: three areas, each a bitmap and every
+// Upper bound of T's attribute bytes: four areas, each a bitmap and every
 // member's widest item.
 template<class T, std::size_t... I>
 consteval std::size_t maxStructAttributeBytes(std::index_sequence<I...>) noexcept
 {
 	constexpr std::size_t bitmap = (sizeof...(I) + 7) / 8;
-	return 3 * (attributeHeaderBytes + bitmap) +
+	return 4 * (attributeHeaderBytes + bitmap) +
 	       (std::size_t{0} + ... +
-	        (2 * sizeof(std::uint64_t) + 4 + maxUnitBytes + std::size_t{wireSize<MemberOf<T, I>>}));
+	        (3 * sizeof(std::uint64_t) + 4 + maxUnitBytes + std::size_t{wireSize<MemberOf<T, I>>}));
 }
 
 // One member's part of one tag: whether it has an item and the item's bytes.
@@ -413,6 +430,30 @@ struct MemberItems {
 					sink->integer(scalarBits(low), sizeof(S));
 					sink->integer(scalarBits(high), sizeof(S));
 				}
+			}
+		}
+		return found;
+	}
+
+	template<class Sink>
+	static consteval bool step(Sink* sink) noexcept
+	{
+		constexpr const auto& written = reflection::TypeReflection<T>::limits.items;
+		bool found = false;
+		for (const auto& item : written) {
+			if (item.kind != ItemKind::Step || item.member != name)
+				continue;
+			if (found)
+				limitWrittenTwice();
+			found = true;
+			if constexpr (!limitable<Member>) {
+				limitOnNonNumber();
+			} else {
+				using S = typename Element<Member>::type;
+				const S value = convert<S>(item.low);
+				requirePositive(value);
+				if (sink)
+					sink->integer(scalarBits(value), sizeof(S));
 			}
 		}
 		return found;
@@ -465,7 +506,7 @@ struct MemberItems {
 	}
 };
 
-// Every range, unit and defaults() name must be a member of T.
+// Every range, unit, step and defaults() name must be a member of T.
 template<class T, std::size_t... I>
 consteval void requireMemberNames(std::index_sequence<I...>) noexcept
 {
@@ -496,6 +537,8 @@ consteval void structArea(Sink& sink, std::index_sequence<I...>) noexcept
 		(present(I, MemberItems<T, I>::range(none)), ...);
 	else if constexpr (Tag == unitTag)
 		(present(I, MemberItems<T, I>::unit(none)), ...);
+	else if constexpr (Tag == stepTag)
+		(present(I, MemberItems<T, I>::step(none)), ...);
 	else
 		(present(I, MemberItems<T, I>::defaultValue(none)), ...);
 	bool any = false;
@@ -508,6 +551,8 @@ consteval void structArea(Sink& sink, std::index_sequence<I...>) noexcept
 		(MemberItems<T, I>::range(&items), ...);
 	else if constexpr (Tag == unitTag)
 		(MemberItems<T, I>::unit(&items), ...);
+	else if constexpr (Tag == stepTag)
+		(MemberItems<T, I>::step(&items), ...);
 	else
 		(MemberItems<T, I>::defaultValue(&items), ...);
 	sink.byte(static_cast<std::uint8_t>(Tag));
@@ -528,6 +573,7 @@ consteval auto encodeStructAttributes() noexcept
 	structArea<T, rangeTag, Bytes<bound>>(sink, members);
 	structArea<T, unitTag, Bytes<bound>>(sink, members);
 	structArea<T, defaultTag, Bytes<bound>>(sink, members);
+	structArea<T, stepTag, Bytes<bound>>(sink, members);
 	return sink;
 }
 
@@ -550,21 +596,23 @@ structDefaultIsTypes() noexcept // a struct Field's defaults are its type's: Typ
 }
 
 // The limits of one Field, written as options: field(...).range(0, 10)
-// .unit("V").defaultValue(1.5f). Holds the attribute area of the Field's
+// .unit("V").defaultValue(1.5f).step(0.5f). Holds the attribute area of the Field's
 // endpoint record (no bitmap: each value is the item), re-made after every
 // option so the definition can be copied into a Model as it is.
 template<class Value>
 struct FieldLimits {
 	using ElementType = typename Element<Value>::type;
 	static constexpr bool numbers = limitable<Value>;
-	static constexpr std::size_t bound = 3 * attributeHeaderBytes + 2 * sizeof(std::uint64_t) + 4 +
+	static constexpr std::size_t bound = 4 * attributeHeaderBytes + 3 * sizeof(std::uint64_t) + 4 +
 	                                     maxUnitBytes + std::size_t{wireSize<Value>};
 
 	bool hasRange = false;
 	bool hasUnit = false;
 	bool hasDefault = false;
+	bool hasStep = false;
 	ElementType low{};
 	ElementType high{};
+	ElementType stepValue{};
 	std::string_view unitText{};
 	Value defaultValue{};
 	Bytes<bound> encoded{};
@@ -576,6 +624,8 @@ struct FieldLimits {
 				requireRangeOrder(low, high);
 			if (hasRange && hasDefault)
 				requireInside(defaultValue, low, high);
+			if (hasStep)
+				requirePositive(stepValue);
 		}
 		encoded = {};
 		if constexpr (numbers) {
@@ -595,6 +645,13 @@ struct FieldLimits {
 			encoded.byte(defaultTag);
 			encoded.integer(wireSize<Value>, 4);
 			encodeValue(defaultValue, encoded);
+		}
+		if constexpr (numbers) {
+			if (hasStep) {
+				encoded.byte(stepTag);
+				encoded.integer(sizeof(ElementType), 4);
+				encoded.integer(scalarBits(stepValue), sizeof(ElementType));
+			}
 		}
 	}
 
@@ -627,6 +684,14 @@ consteval limits_detail::Item unit(std::string_view member, std::string_view tex
 {
 	return {limits_detail::ItemKind::Unit, member, limits_detail::Bound{0}, limits_detail::Bound{0},
 	        text};
+}
+
+// A member's step, the increment a client's editor moves it by: step("rateHz",
+// 100). Positive and exactly a value of the member's type; advisory - a value
+// between steps inside the range is still accepted.
+consteval limits_detail::Item step(std::string_view member, limits_detail::Bound value) noexcept
+{
+	return {limits_detail::ItemKind::Step, member, value, limits_detail::Bound{0}, {}};
 }
 
 // Every member's value in T{} is its default: the initialisers are the defaults.

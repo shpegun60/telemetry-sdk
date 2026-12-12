@@ -294,15 +294,21 @@ struct ValueLimits {
 	std::span<const std::byte> low{}, high{};  // the bounds, little-endian; both or neither
 	std::string_view unit{};                   // UTF-8, at most 32 bytes
 	std::span<const std::byte> defaultValue{}; // the default's canonical wire bytes
+	std::span<const std::byte> step{};         // the step, little-endian in `number`'s type (VL-2)
 
 	[[nodiscard]] bool hasRange() const noexcept
 	{
 		return !low.empty();
 	}
 
+	[[nodiscard]] bool hasStep() const noexcept
+	{
+		return !step.empty();
+	}
+
 	[[nodiscard]] bool empty() const noexcept
 	{
-		return low.empty() && unit.empty() && defaultValue.empty();
+		return low.empty() && unit.empty() && defaultValue.empty() && step.empty();
 	}
 };
 
