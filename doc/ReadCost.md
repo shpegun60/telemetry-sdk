@@ -157,7 +157,7 @@ unknown) one Batch of everything would win.
 6. **A device on TCP should send its replies without delay.** The SDK leaves
    socket options to the application. The demo device turns Nagle's algorithm
    off on its socket; firmware that keeps it on can hold the second segment
-   of a reply longer than one segment (544 bytes with lwIP's default) until
+   of a reply longer than one segment (536 bytes with lwIP's default) until
    the host's delayed acknowledgement, tens of milliseconds. A ReadMany of 32
    eight-byte values (546 bytes of reply) crosses that line. Inferred, not
    measured with TEQ1.

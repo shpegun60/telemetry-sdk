@@ -107,7 +107,7 @@ objects, `.su`, scaffold/linker inputs та чотири backup/readback пар�
 receipt mutation controls відхилено. Цей повторний аудит пристрою не торкався.
 
 Перед доступом усі loadable ELF sections перевірено в межах backup range.
-Після кожної suite всі 65544 bytes internal Flash відновлено та прочитано
+Після кожної suite всі 65536 bytes internal Flash відновлено та прочитано
 повторно. SHA-256 backup і readback збігається в усіх чотирьох receipts:
 
 `a5903024dba85fab5121150ca8ad13482f97384aa450aab67413881991fb9456`

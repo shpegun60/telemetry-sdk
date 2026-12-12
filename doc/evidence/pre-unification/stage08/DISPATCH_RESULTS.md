@@ -169,7 +169,7 @@ Stage 13 retains that separate obligation.
 - [Rejected inline receipt](dispatch-inline-rejected-receipt.json): 4 images,
   1,880 windows; its Boundary variant repeats the retained Context result.
 
-Both sessions restored and read-back verified all 65,544 bytes of original
+Both sessions restored and read-back verified all 65,536 bytes of original
 internal Flash. Before/after SHA-256:
 `a5903024dba85fab5121150ca8ad13482f97384aa450aab67413881991fb9456`.
 Receipts include compiler, source and binary hashes and raw timings. The Git

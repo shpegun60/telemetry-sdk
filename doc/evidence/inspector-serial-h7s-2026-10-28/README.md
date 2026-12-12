@@ -14,7 +14,7 @@ board. The [manifest](manifest.json) hashes every retained measurement file.
 | [Hardware receipt](hardware/summary.json) | NUCLEO-H7S3L8, device ID 0x485, COM6 at 115200; qualification passed |
 | [Device report](hardware/device-report.json) | Four Fields, seventeen scalars; Voltage, exact U64, demonstration flag and nested Probe passed |
 | [Actual QML screenshot](hardware/serial-inspector.png) | Native Windows Qt 6.10.1; eight endpoint rows and four value rows |
-| Original internal Flash restoration | All 65544 bytes restored, programmer verification and independent readback SHA-256 matched |
+| Original internal Flash restoration | All 65536 bytes restored, programmer verification and independent readback SHA-256 matched |
 | [Firmware build](firmware-build/summary.json) | CubeIDE GCC 14.3.1, ARM compile/link, 22164-byte Flash image; no linked allocator symbols |
 | [GUI build used on hardware](gui-hardware-build/summary.json) | Windows Qt 6.10.1; two unopened lifecycle checks, no PTY or hardware test in this build receipt |
 | [Final Windows serial build](serial-windows-final/summary.json) | Two unopened lifecycle checks; separate from the physical run |

@@ -97,7 +97,7 @@ application callback; a larger callback can need more. Default DynamicClient
 storage stays unchanged. Payload capacity must cover `2 + 4*N` request bytes;
 TX/RX must additionally cover the 32-byte TEQ1 header and response ceiling.
 This callback storage is a deliberate per-slot RAM cost, not a hidden heap.
-For the tested x86-64 ABI, `DynamicClient<4,130,192>` occupies 1544 bytes and
+For the tested x86-64 ABI, `DynamicClient<4,130,192>` occupies 1536 bytes and
 the explicit 640-byte callback variant occupies 3328 bytes (+1792, exactly
 4 times the callback-storage increase). Binding size is 464 bytes and the
 callback's bounded ReadManyResult is 1824 bytes. These are object sizes, not

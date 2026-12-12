@@ -44,10 +44,10 @@ port and programmer executable. There are no device defaults or enumeration.
 python tests/structured/mcu/h7s/run.py --cube build/stage13/h7s-protocol/scaffold --arm-cxx $armCompiler --output build/stage14/h7s-live --run --serial SELECTED_SERIAL --port SELECTED_COM --programmer C:/ST/STM32Cube/STM32CubeProgrammer/bin/STM32_Programmer_CLI.exe
 ```
 
-Before its first write, the runner uploads exactly 65544 bytes of internal
+Before its first write, the runner uploads exactly 65536 bytes of internal
 Flash, confirms the selected adapter serial, NUCLEO-H7S3L8 board and device
 ID `0x485`, and records the backup digest. Every programmed image is verified.
-The `finally` path restores the retained backup, uploads 65544 bytes again,
+The `finally` path restores the retained backup, uploads 65536 bytes again,
 compares its SHA-256 and resets the restored image so it runs. This path also
 runs after UART, correctness or parser failures. Option bytes and external
 memory are untouched. A terminated host process or loss of power requires

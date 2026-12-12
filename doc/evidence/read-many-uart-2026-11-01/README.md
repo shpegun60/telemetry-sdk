@@ -7,7 +7,7 @@ CubeIDE GCC 14.3 firmware. The optional board profile preserves the legacy
 default; it adds 32 readable scalar Field IDs across catalogs and one separate
 Unavailable scalar.
 
-The guarded runner backed up all 65,544 bytes of internal Flash, programmed the
+The guarded runner backed up all 65,536 bytes of internal Flash, programmed the
 test image, ran the real serial client, restored the original image, and compared
 a separate complete readback. Backup and restored readback both have SHA-256
 `a5903024dba85fab5121150ca8ad13482f97384aa450aab67413881991fb9456`.

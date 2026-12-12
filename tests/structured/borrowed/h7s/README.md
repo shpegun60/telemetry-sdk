@@ -76,7 +76,7 @@ python tests/structured/borrowed/h7s/verify.py --receipt build/borrowed/h7s-live
 Before programming, the runner confirms the selected serial, board and
 device ID `0x485` and retains exactly 65536 Flash bytes. Every programmed
 image is verified. Its `finally` path restores the complete backup, uploads
-65544 bytes again, compares hashes and resets the restored image to run.
+65536 bytes again, compares hashes and resets the restored image to run.
 This path also applies to UART/parser failures. A terminated host process
 or loss of power requires restoration from the retained `before.bin`.
 

@@ -148,7 +148,7 @@ the current session and schema; reacquire them after reconnect. Uncertain ReadMa
 retains a read failure status and requires recovery; uncertain Batch retains its
 existing conservative `OutcomeUnknown` behavior. Reconnect never replays either.
 
-The WebSocket carrier limits the **complete** frame to 65,544 bytes by default.
+The WebSocket carrier limits the **complete** frame to 65,536 bytes by default.
 A protocol-maximum 65,535-byte body plus its 32-byte Encoded header exceeds that
 limit. Choose request/reply budgets that fit the carrier; no fragmentation or
 unbounded growth is added by these Session helpers.

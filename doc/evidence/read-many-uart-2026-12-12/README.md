@@ -16,7 +16,7 @@ on Qt 6.12.0, opening the board through
 
 The guarded [hardware runner](../../../tests/nucleo_h7s3l8/README.md) (`-ReadManyExe`)
 did the following, all in one run:
-- backed up all 65,544 bytes of internal Flash;
+- backed up all 65,536 bytes of internal Flash;
 - programmed and verified the test image;
 - ran the checker;
 - restored the original image;

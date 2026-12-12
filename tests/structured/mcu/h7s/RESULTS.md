@@ -30,7 +30,7 @@ only the two legacy-only controls were retired. Each image completed its
 entire operation/profile/repetition plan. Raw UART bytes, independent
 checksums, descriptor structure/bytes/FNV and full restore are validated.
 
-All 65544 bytes of internal Flash were backed up, restored and freshly read
+All 65536 bytes of internal Flash were backed up, restored and freshly read
 back. Both SHA-256 values equal:
 
 `a5903024dba85fab5121150ca8ad13482f97384aa450aab67413881991fb9456`
