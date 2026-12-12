@@ -5,6 +5,29 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-12: the Modbus server over a map
+
+ROADMAP MB-1, the second part of MB-1a. `telemetry::modbus::Server<map>`
+([Server.hpp](../lib/telemetry/modbus/Server.hpp)) takes one request PDU and
+writes its reply, and `serveTcp()` does the same for one Modbus TCP ADU.
+
+- **Function codes:** 01, 02, 03, 04, 05, 06, 15 and 16.
+- **Calls:** one getter call per Field per request, and one setter call. A
+  write over only some of a struct's or an array's values reads the Field
+  first; a whole one does not.
+- **Values:** the word order is the map's; a scaled value is rounded and
+  saturated, and NaN reads as the signed minimum or the unsigned maximum.
+- **Exceptions:** the design's table. A write over part of a value, or to a
+  read-only value, gets 02. A value its type or enum cannot hold gets 03, and
+  Busy gets 06. A write over several Fields stops at the one that refuses.
+- **Run time:** `serve(bool)` and `setUnit(id)`.
+- **Cost:** no heap; the only storage is one value buffer and the Model's
+  Field scratch.
+
+[tests/modbus_server](../tests/modbus_server/README.md) checks 45 requests
+byte for byte. It then drives the server over a real TCP port with a master
+written on the Python standard library and with pymodbus 3.16.3.
+
 ## 2026-12-12: a Modbus map from the Model, decided at compile time
 
 ROADMAP MB-1, the first part of MB-1a ([the design](ModbusMap.md)).

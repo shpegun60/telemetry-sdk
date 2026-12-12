@@ -181,6 +181,8 @@ struct Map {
 	std::uint8_t unitId = 0; // 0 answers any unit id
 	// The largest canonical wire value of a mapped Field, in bytes.
 	std::uint32_t largestField = 0;
+	// The scratch a Field's read or write may need (Model::maxFieldScratch()).
+	std::uint32_t scratch = 0;
 	// The Model's runtime view, for the server's reads and writes.
 	ModelView (*model)() noexcept = nullptr;
 
@@ -504,6 +506,7 @@ template<const auto& model, class... Given>
 	constexpr std::size_t types = view.types.count;
 	Map<fields == 0 ? 1 : fields, types == 0 ? 1 : types> result{};
 	result.model = &detail::viewOf<model>;
+	result.scratch = model.maxFieldScratch();
 
 	constexpr std::size_t optionTotal = (std::size_t{0} + ... + detail::optionCount<Given>);
 	std::array<detail::Option, optionTotal == 0 ? 1 : optionTotal> options{};

@@ -601,6 +601,17 @@ jobs:
           flags=()
           if [ "$MODE" = sanitized ]; then flags+=(--sanitize); fi
           python3 -B tests/modbus_layout/run.py --build-dir build/modbus-layout "${flags[@]}"
+      - name: Modbus server, request by request and over TCP against pymodbus
+        env:
+          CXX: ${{ matrix.cxx }}
+          MODE: ${{ matrix.mode }}
+        shell: bash
+        run: |
+          flags=()
+          if [ "$MODE" = sanitized ]; then flags+=(--sanitize); fi
+          python3 -m venv build/modbus-venv
+          build/modbus-venv/bin/python -m pip --disable-pip-version-check install -q pymodbus==3.16.3
+          build/modbus-venv/bin/python -B tests/modbus_server/run.py --pymodbus --build-dir build/modbus-server "${flags[@]}"
       - name: Fields bound to variables
         env:
           CXX: ${{ matrix.cxx }}

@@ -2,10 +2,15 @@
 
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
-Status: decided 12 December 2026. Built so far: the constant map
-([Map.hpp](../lib/telemetry/modbus/Map.hpp), the first part of MB-1a, checked by
-[tests/modbus_layout](../tests/modbus_layout/README.md)); the server and
-`modbus.bin` follow. ROADMAP MB-1 in the client's repository.
+Status: decided 12 December 2026. Built so far:
+- the constant map ([Map.hpp](../lib/telemetry/modbus/Map.hpp)), checked by
+  [tests/modbus_layout](../tests/modbus_layout/README.md);
+- the server ([Server.hpp](../lib/telemetry/modbus/Server.hpp)), checked request
+  by request and over TCP against pymodbus by
+  [tests/modbus_server](../tests/modbus_server/README.md).
+
+The `TELEMETRY_MODBUS` switch, `modbus.bin` and the device-side range check
+complete MB-1a. ROADMAP MB-1 in the client's repository.
 
 The owner, 25 November 2026: "a Modbus map generator - logic on the device that
 turns an address into a Field, a Command or a Service; then whoever wants Modbus
@@ -331,11 +336,13 @@ The device's answers:
 | An address in the range that maps to nothing | Exception 02, illegal data address |
 | A write that covers part of a value | Exception 02 |
 | A quantity outside the standard's limits (125 registers, 2000 bits, ...) | Exception 03, illegal data value |
-| A value outside the VL-1 range, a value the setter refuses (`InvalidValue`), or a coil value other than 0xFF00 / 0x0000 | Exception 03 |
+| A value outside the VL-1 range, a value its type cannot hold (300 in a u8, 2 in a bool, a code its enum lacks), a value the setter refuses (`InvalidValue`), or a coil value other than 0xFF00 / 0x0000 | Exception 03 |
+| A write to a read-only value (served as holding by `readOnlyAsHolding()`) | Exception 02 |
 | The setter answers `Busy` | Exception 06, server device busy |
 | `Unavailable` or a dispatch failure | Exception 04, server device failure |
 | A function code not served | Exception 01, illegal function |
 | Serving switched off by `serve(false)` | No reply; the application closes port 502 |
+| Over TCP: a protocol id other than 0, a length that does not match, or a unit id other than the map's (when it names one) | No reply |
 
 ### Commands and Services (MB-1d)
 
