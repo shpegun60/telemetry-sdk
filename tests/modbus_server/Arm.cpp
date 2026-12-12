@@ -31,6 +31,15 @@ std::size_t armServeCall(const std::byte* request, std::size_t size, std::byte* 
 	                     std::span<std::byte>(reply, mb::maxPduBytes));
 }
 
+// One Modbus RTU frame in, its reply out: what an application's UART calls (MB-1e).
+std::size_t armServeRtu(const std::byte* frame, std::size_t size, std::byte* reply) noexcept
+{
+	return modbus
+	    .serveRtu(std::span<const std::byte>(frame, size),
+	              std::span<std::byte>(reply, mb::maxRtuBytes))
+	    .size();
+}
+
 // A read of modbus.bin, as DeviceServer's file table makes one.
 std::uint32_t armReadMap(std::uint64_t cursor, std::byte* output, std::size_t size) noexcept
 {

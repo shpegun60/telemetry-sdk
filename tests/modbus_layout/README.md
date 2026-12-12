@@ -33,8 +33,8 @@ board and no network are used.
   every run must also find its run by the map's binary search.
 - [`Negative.cpp`](Negative.cpp) is compiled. `CASE=0` holds accepted forms
   and must build, a lock with a hole and a retired line among them, and the
-  calls alone with one pinned. Each of 26 refused cases must fail with its own
-  refusal:
+  calls alone with one pinned, and a vendor of 64 characters. Each of 29
+  refused cases must fail with its own refusal:
   - a path that names nothing (in a pin, `only` or `except`);
   - a pin or a scale on a member instead of a whole Field;
   - pins that overlap;
@@ -49,7 +49,8 @@ board and no network are used.
     of no width or past 65535, `noLock()` twice;
   - a scale on a Service, a pin on a call `readOnly()` leaves out, a call
     pinned so that its status runs past 65535, a call's number over a pinned
-    Field, `only` naming a call that does not exist.
+    Field, `only` naming a call that does not exist;
+  - a vendor of 65 characters or with a tab, and a vendor given twice.
 
 ```sh
 python3 tests/modbus_layout/run.py --cxx g++ --build-dir /tmp/modbus-layout

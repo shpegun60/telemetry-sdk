@@ -12,7 +12,9 @@
  * the unit id. Prints one line per check and a count; no network.
  */
 #include "Bench.hpp"
+#include <integration/telemetry/v3/IdentityFile.hpp>
 #include <wire/ModbusMapWire.hpp>
+#include <string>
 #include <array>
 #include <bit>
 #include <cmath>
@@ -220,8 +222,8 @@ int main()
 	current = 1.5f;
 
 	// Other function codes, serving off.
-	check(ask(server, {0x2b, 0x0e, 0x01, 0x00}) == bytes({0xab, 1}),
-	      "an unserved function code: exception 01");
+	check(ask(server, {0x08, 0x00, 0x00, 0x00, 0x00}) == bytes({0x88, 1}),
+	      "an unserved function code (08, diagnostics): exception 01");
 	server.serve(false);
 	check(ask(server, {3, 0x00, 0x02, 0x00, 0x01}).empty() && !server.serving(),
 	      "serve(false) answers nothing");
@@ -610,6 +612,149 @@ int main()
 		        lockedMul->origin == mb::Origin::Lock && lockedMove == nullptr,
 		    "readOnly() leaves every call out, except() one; the lock keeps Mul and leaves Move's "
 		    "broken unit a hole");
+	}
+	// Modbus RTU (MB-1e): one frame - address, PDU, CRC-16 low byte first -
+	// in, its reply frame out.
+	{
+		const auto frame = [](int address, std::initializer_list<int> pdu, bool damaged = false) {
+			std::vector<std::byte> out{std::byte(static_cast<std::uint8_t>(address))};
+			for (const int b : pdu)
+				out.push_back(std::byte(static_cast<std::uint8_t>(b)));
+			auto crc = mb::detail::crc16(out);
+			if (damaged)
+				crc ^= 1u;
+			out.push_back(std::byte(static_cast<std::uint8_t>(crc)));
+			out.push_back(std::byte(static_cast<std::uint8_t>(crc >> 8)));
+			return out;
+		};
+		const auto rtu = [](auto& on, const std::vector<std::byte>& in) {
+			std::array<std::byte, mb::maxRtuBytes> reply{};
+			const auto out = on.serveRtu(in, reply);
+			Bytes bytes;
+			for (const auto b : out)
+				bytes.push_back(std::to_integer<std::uint8_t>(b));
+			return bytes;
+		};
+		const std::array<std::byte, 6> vector{std::byte{1}, std::byte{3}, std::byte{0},
+		                                      std::byte{0}, std::byte{0}, std::byte{10}};
+		check(mb::detail::crc16(vector) == 0xcdc5,
+		      "CRC-16 of the standard's example 01 03 00 00 00 0A is C5 CD");
+		check(mb::rtuFrameSilenceMicroseconds(9600) == 4011 &&
+		          mb::rtuFrameSilenceMicroseconds(19200) == 2006 &&
+		          mb::rtuFrameSilenceMicroseconds(115200) == 1750 &&
+		          mb::rtuCharacterGapMicroseconds(9600) == 1719 &&
+		          mb::rtuCharacterGapMicroseconds(115200) == 750,
+		      "the frame silence 3.5 characters and the gap 1.5, fixed above 19200 baud");
+		const auto pdu = ask(low, {3, 0x00, 0x00, 0x00, 0x01});
+		auto reply = rtu(low, frame(7, {3, 0x00, 0x00, 0x00, 0x01}));
+		const std::vector<std::byte> replyBody = [&] {
+			std::vector<std::byte> out;
+			for (std::size_t i = 0; i + 2 < reply.size(); ++i)
+				out.push_back(std::byte(reply[i]));
+			return out;
+		}();
+		const auto crc = mb::detail::crc16(replyBody);
+		check(reply.size() == pdu.size() + 3 && reply[0] == 7 &&
+		          Bytes(reply.begin() + 1, reply.end() - 2) == pdu &&
+		          reply[reply.size() - 2] == (crc & 0xff) && reply[reply.size() - 1] == (crc >> 8),
+		      "RTU: address 7 answered with its PDU's reply framed, the CRC low byte first");
+		check(
+		    rtu(low, frame(8, {3, 0x00, 0x00, 0x00, 0x01})).empty() &&
+		        rtu(low, frame(7, {3, 0x00, 0x00, 0x00, 0x01}, true)).empty() &&
+		        rtu(low, std::vector<std::byte>{std::byte{7}, std::byte{3}, std::byte{0}}).empty(),
+		    "RTU: another address, a damaged CRC or a frame too short get no reply");
+		const auto reads = owner.reads;
+		check(rtu(server, frame(0, {3, 0x00, 0x02, 0x00, 0x08})).empty() && owner.reads == reads,
+		      "RTU: a broadcast read is ignored, the getter not called");
+		check(rtu(server, frame(0, {6, 0x00, 0x13, 0x00, 0x07})).empty() && level == 7,
+		      "RTU: a broadcast write runs and is not answered");
+		reply = rtu(server, frame(17, {3, 0x00, 0x13, 0x00, 0x01}));
+		check(reply.size() == 7 && reply[0] == 17 && reply[3] == 0 && reply[4] == 7,
+		      "RTU: a map that answers any unit answers address 17 too");
+	}
+	// Function code 43/14, Read Device Identification (MB-1e), from the
+	// device's identity and the map's vendor.
+	{
+		resource::telemetry::v3::IdentityFile identity;
+		identity.set("bench-0001", "Bench A", "PA-3", "1.4.2");
+		const auto text = [](std::string_view s) {
+			Bytes out;
+			for (const char ch : s)
+				out.push_back(static_cast<std::uint8_t>(ch));
+			return out;
+		};
+		const auto object = [&](int id, std::string_view value) {
+			Bytes out{static_cast<std::uint8_t>(id), static_cast<std::uint8_t>(value.size())};
+			const auto bytes = text(value);
+			out.insert(out.end(), bytes.begin(), bytes.end());
+			return out;
+		};
+		const auto expect = [&](int code, int more, int next,
+		                        std::initializer_list<Bytes> objects) {
+			Bytes out{43,
+			          14,
+			          static_cast<std::uint8_t>(code),
+			          0x83,
+			          static_cast<std::uint8_t>(more),
+			          static_cast<std::uint8_t>(next),
+			          static_cast<std::uint8_t>(objects.size())};
+			for (const auto& o : objects)
+				out.insert(out.end(), o.begin(), o.end());
+			return out;
+		};
+		check(ask(server, {43, 14, 1, 0}) ==
+		          expect(1, 0, 0, {object(0, ""), object(1, ""), object(2, "")}),
+		      "43/14 without an identity or a vendor: the basic objects, empty");
+		low.setIdentity(identity);
+		check(
+		    ask(low, {43, 14, 1, 0}) ==
+		        expect(1, 0, 0, {object(0, "Bench Vendor"), object(1, "PA-3"), object(2, "1.4.2")}),
+		    "43/14 basic: the map's vendor, the identity's model and firmware");
+		check(ask(low, {43, 14, 2, 0}) == expect(2, 0, 0,
+		                                         {object(0, "Bench Vendor"), object(1, "PA-3"),
+		                                          object(2, "1.4.2"), object(6, "Bench A")}) &&
+		          ask(low, {43, 14, 3, 0}) ==
+		              expect(3, 0, 0,
+		                     {object(0, "Bench Vendor"), object(1, "PA-3"), object(2, "1.4.2"),
+		                      object(6, "Bench A"), object(0x80, "bench-0001")}),
+		      "43/14 regular adds the user's name, extended the unit's id (object 0x80)");
+		check(ask(low, {43, 14, 4, 6}) == expect(4, 0, 0, {object(6, "Bench A")}) &&
+		          ask(low, {43, 14, 4, 3}) == bytes({0xab, 2}),
+		      "43/14 one object: the name; an object the device lacks: exception 02");
+		check(
+		    ask(low, {43, 14, 2, 2}) ==
+		            expect(2, 0, 0, {object(2, "1.4.2"), object(6, "Bench A")}) &&
+		        ask(low, {43, 14, 1, 0x80}) ==
+		            expect(1, 0, 0,
+		                   {object(0, "Bench Vendor"), object(1, "PA-3"), object(2, "1.4.2")}),
+		    "43/14 a stream from an object goes on from it; from one its code lacks, from the first");
+		check(
+		    ask(low, {43, 14, 5, 0}) == bytes({0xab, 3}) &&
+		        ask(low, {43, 13, 1, 0}) == bytes({0xab, 1}) &&
+		        ask(low, {43, 14, 1}) == bytes({0xab, 3}),
+		    "43/14 read code 5: exception 03; MEI type 13: exception 01; cut short: exception 03");
+		const std::string long64(63, 'x');
+		resource::telemetry::v3::IdentityFile wide;
+		check(wide.set("u" + long64, "n" + long64, "m" + long64, "f" + long64),
+		      "an identity of four 64-byte texts");
+		low.setIdentity(wide);
+		const auto streamed = ask(low, {43, 14, 3, 0});
+		check(streamed.size() == 7 + 14 + 3 * 66 && streamed[4] == 0xff && streamed[5] == 0x80 &&
+		          streamed[6] == 4,
+		      "43/14 extended past one reply: four objects, more follows from 0x80");
+		check(ask(low, {43, 14, 3, 0x80}) == expect(3, 0, 0, {object(0x80, "u" + long64)}),
+		      "43/14 the stream goes on from 0x80");
+		low.setIdentity(identity);
+		const auto framed = [&] {
+			std::vector<std::byte> in{std::byte{7}, std::byte{43}, std::byte{14}, std::byte{1},
+			                          std::byte{0}};
+			const auto crc = mb::detail::crc16(in);
+			in.push_back(std::byte(static_cast<std::uint8_t>(crc)));
+			in.push_back(std::byte(static_cast<std::uint8_t>(crc >> 8)));
+			std::array<std::byte, mb::maxRtuBytes> reply{};
+			return low.serveRtu(in, reply).size();
+		}();
+		check(framed == 1 + ask(low, {43, 14, 1, 0}).size() + 2, "43/14 over RTU, framed");
 	}
 	server.serve(false);
 	check(server.file().size() == 0 && readAll(server.file()).empty(),

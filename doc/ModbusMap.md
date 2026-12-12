@@ -47,6 +47,14 @@ request, the pinned and locked placements, both TMB1 versions), tests/modbus_map
 (the lock's call lines, and `verify --write` calling nothing) and
 tests/device_files (an entry checked against its own category).
 
+MB-1e is built, 12 December 2026: Modbus RTU framing (`serveRtu()`, the CRC,
+the broadcast, the frame-silence helpers) and function code 43/14, Read Device
+Identification, from the device's identity and `mb::vendor()`
+([below](#rtu-and-device-identification-mb-1e)); checked by tests/modbus_server
+(17 new request checks, RTU frames whose CRC run.py computes on its own, and
+pymodbus reading the identification) and tests/modbus_layout (3 new build
+refusals).
+
 The owner, 25 November 2026: "a Modbus map generator - logic on the device that
 turns an address into a Field, a Command or a Service; then whoever wants Modbus
 gets it". On the automatic layout, the same day: "it should generate but not
@@ -347,12 +355,12 @@ when selected:
 - **`telemetry::modbus::map<model>(options...)`** - the constant map above.
 - **`telemetry::modbus::Server<map>`** takes one Modbus PDU and returns the reply
   PDU. It covers function codes 01, 02, 03, 04, 05, 06, 15 and 16 in MB-1a, and
-  later 0x2B/0x0E (device identification from `identity.bin`). It reads a Field
+  43/14 (device identification from `identity.bin`, MB-1e). It reads a Field
   through its getter once per request, however many of its registers are asked
   for, and writes a Field through its setter once per request, after a
   read-modify-write when the request covers only some of a struct's members.
 - **Framing:** `serveTcp()` for one Modbus TCP ADU (the MBAP header with its
-  transaction id), and an RTU helper (address, CRC-16) in MB-1e.
+  transaction id), and `serveRtu()` for one RTU frame (address, CRC-16), MB-1e.
 - **Run-time controls:** `serve(bool)` and `setUnit(id)`.
 - **The same setter stays the authority for writes.** Before it, a value outside
   the Field's VL-1 range is refused with exception 03 - the device-side twin of
@@ -487,6 +495,53 @@ entry against the descriptor's endpoints of the entry's category.
 `modbus_map.py verify --write` reads every part and writes back only Fields'
 values: writing a request or a call number would call.
 
+### RTU and device identification (MB-1e)
+
+Built 12 December 2026.
+
+**RTU.** `serveRtu(frame, reply)` takes one frame - the address, a PDU and its
+CRC-16 (polynomial 0xA001 reflected, starting at 0xFFFF, low byte first) - as
+the application's UART delivered it between two silences, and gives the reply
+frame:
+
+- A frame shorter than 4 bytes, a CRC that does not match, or another device's
+  address gets no reply; the master times out, as the standard says.
+- Address 0 is a broadcast. A write (05, 06, 15, 16) runs and is never
+  answered; any other broadcast is ignored, its getters never called.
+- The unit id is the RTU address. With unit 0 the server answers every address,
+  so unit 0 belongs on a point-to-point link only, never on a shared bus.
+- Finding frames is the application's: a frame is what arrives between two
+  silences of 3.5 characters. `rtuFrameSilenceMicroseconds(baud)` and
+  `rtuCharacterGapMicroseconds(baud)` give them for 11-bit characters, fixed at
+  1750 and 750 microseconds above 19200 baud, for a UART's idle-line or timer
+  set-up.
+
+**Device identification.** Function code 43, MEI type 14, answers from two
+sources: `setIdentity(identity)`, the object that serves `identity.bin` (any
+object with `id()`, `name()`, `model()` and `firmware()`), and `mb::vendor()`
+in the map, since the identity has no vendor:
+
+| Object | Category | Value |
+| --- | --- | --- |
+| 0x00 VendorName | basic | `mb::vendor("...")`: printable ASCII, at most 64 characters |
+| 0x01 ProductCode | basic | the identity's model |
+| 0x02 MajorMinorRevision | basic | the identity's firmware |
+| 0x06 UserApplicationName | regular | the identity's name, what the user calls the unit |
+| 0x80 (private) | extended | the identity's id, unique to the unit |
+
+- The conformity level is 0x83: basic, regular and extended, streamed (read
+  codes 1-3) or one object at a time (read code 4).
+- A stream starts at the object asked for, or at the first of its category when
+  the device lacks that object, and a reply that cannot hold the next object
+  says "more follows" and its id; the identity's texts are at most 64 bytes, so
+  only an extended stream of long texts needs a second request.
+- Without an identity the texts are empty, and so is the vendor without
+  `mb::vendor()`.
+- A read code other than 1-4 is exception 03, an object read alone that the
+  device lacks exception 02, a MEI type other than 14 exception 01.
+- The identity is borrowed. `IdentityFile` keeps a rename coherent; the
+  application calls `setIdentity()` once, beside its file table.
+
 A write that spans several Fields is not atomic. The Fields before the one that
 fails stay written, and the reply is that Field's exception. This is how Modbus
 devices behave, and the user documentation says so where it describes writes.
@@ -614,7 +669,7 @@ project is open.
    statuses. The SDK part is built (12 December 2026); the client's lines and
    export follow in UX and the client.
 5. **MB-1e**: RTU framing, and device identification (0x2B/0x0E) from
-   `identity.bin`.
+   `identity.bin`. Built 12 December 2026.
 6. Later, only when the owner says: the analyser's hand-written Acuvim mirror
    as a pinned map. That project is legacy and hands-off today.
 

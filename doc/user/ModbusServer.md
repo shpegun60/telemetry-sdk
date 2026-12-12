@@ -79,7 +79,22 @@ const auto out = modbus.serveTcp(request, reply);  // the bytes to send back; em
 `serve(pdu, reply)` handles a bare PDU, for a transport that frames its own.
 The application owns the socket or the UART, as it does for telemetry.
 
-**Function codes:** 01, 02, 03, 04, 05, 06, 15 and 16.
+Over RTU, the UART hands over one frame - what arrives between two silences -
+and sends back what `serveRtu()` gives:
+
+```cpp
+std::array<std::byte, telemetry::modbus::maxRtuBytes> answer;
+const auto out = modbus.serveRtu(frame, answer);   // empty: a bad CRC, another address, a broadcast
+// The silence that ends a frame, for the UART's idle timer:
+const auto silence = telemetry::modbus::rtuFrameSilenceMicroseconds(19200);   // 2006 us
+```
+
+The unit id is the RTU address; set one (`mb::unit(n)` or `setUnit(n)`) on a
+shared bus, because unit 0 answers every address. Address 0 is a broadcast: a
+write runs and nothing is answered.
+
+**Function codes:** 01, 02, 03, 04, 05, 06, 15, 16 and 43/14 (device
+identification).
 
 **Calls:**
 - A Field's getter runs once per request, however many of its registers are
@@ -103,6 +118,20 @@ The application owns the socket or the UART, as it does for telemetry.
 
 A write over several Fields is not atomic: the Fields before the one that
 fails stay written.
+
+**Device identification (43/14):** a master such as a SCADA's scan reads who
+the device is. Hand the server the object that serves `identity.bin`, and name
+the vendor in the map:
+
+```cpp
+inline constexpr auto modbusMap = mb::map<model>(mb::vendor("Triol"));
+// beside the file table:
+modbus.setIdentity(identity);   // the IdentityFile behind /telemetry/identity.bin
+```
+
+The master then reads the vendor, the model as the product code, the firmware
+as the revision, the user's name for the unit, and the unit's id (a private
+object, 0x80). Without an identity the texts are empty.
 
 **At run time:** `serve(false)` stops every reply and empties `modbus.bin`.
 `setUnit(id)` changes the unit id and `setTcpPort(port)` the port the file

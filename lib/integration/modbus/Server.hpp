@@ -8,10 +8,13 @@
  *
  *   // In the owner loop, for each Modbus TCP ADU the application took from port 502:
  *   const auto reply = modbus.serveTcp(request, replyBuffer); // the bytes to send; empty for none
+ *   // or, for each RTU frame the application's UART took between two silences:
+ *   const auto answer = modbus.serveRtu(frame, replyBuffer);  // empty for none
  *
  * It answers function codes 01 and 02 (read coils, discrete inputs), 03 and
  * 04 (read holding, input registers), 05 and 06 (write one coil, one
- * register), 15 and 16 (write many coils, many registers). It reads a Field
+ * register), 15 and 16 (write many coils, many registers), and 43/14 (read
+ * device identification, MB-1e). It reads a Field
  * through its getter once per request however many of its registers are
  * asked for, and writes it through its setter once per request - after one
  * read, when the request covers only some of a struct's or an array's values.
@@ -64,6 +67,30 @@
  *           4 status)  23 u8 category (1 Field, 2 Command, 3 Service)
  * Version 1, before MB-1d, had zeros in bytes 22 and 23: every run a Field's.
  *
+ * Modbus RTU (MB-1e): serveRtu() takes one frame - the address, the PDU and
+ * its CRC-16, low byte first - as the application's UART delivered it
+ * between two silences of 3.5 characters (rtuFrameSilenceMicroseconds()),
+ * and gives the reply frame. A frame shorter than 4 bytes, a CRC that does
+ * not match, or another device's address gets no reply. Address 0 is a
+ * broadcast: a write (05, 06, 15, 16) runs and nothing is replied; any other
+ * broadcast is ignored. With unit 0 the server answers every address: a
+ * point-to-point link only, never a shared bus.
+ *
+ * Function code 43/14, Read Device Identification (MB-1e), answers from the
+ * device's identity, setIdentity(identity) - any object with id(), name(),
+ * model() and firmware(), resource::telemetry::v3::IdentityFile among them -
+ * and from the map's vendor (mb::vendor):
+ *   0x00 VendorName          the map's vendor
+ *   0x01 ProductCode         the identity's model
+ *   0x02 MajorMinorRevision  the identity's firmware
+ *   0x06 UserApplicationName the identity's name, what the user calls it
+ *   0x80 (private)           the identity's id, the unit's own
+ * Conformity level 0x83: basic, regular and extended, streamed or one at a
+ * time. Without an identity the texts are empty. A stream that does not fit
+ * one reply says "more follows" and where to go on. A read code other than
+ * 1-4 is exception 03, an object read alone that the device lacks exception
+ * 02, a MEI type other than 14 exception 01.
+ *
  * file() is /telemetry/modbus.bin, the map as a host reads it (TMB1): a
  * DeviceServer built with .modbus = true lists it, or an application puts it
  * in its own file table. It is expanded from the runs as it is read, and is
@@ -89,6 +116,7 @@
 #include <cstdint>
 #include <limits>
 #include <span>
+#include <string_view>
 #include <type_traits>
 
 namespace telemetry::modbus {
@@ -108,6 +136,23 @@ inline constexpr std::size_t maxPduBytes = 253;
 // A Modbus TCP ADU: the 7-byte MBAP header and a PDU.
 inline constexpr std::size_t mbapBytes = 7;
 inline constexpr std::size_t maxTcpBytes = mbapBytes + maxPduBytes;
+// A Modbus RTU frame: the address, a PDU and the CRC-16 (MB-1e).
+inline constexpr std::size_t maxRtuBytes = 1 + maxPduBytes + 2;
+
+// The silence that ends an RTU frame, 3.5 characters of 11 bits, and the
+// longest gap allowed inside one, 1.5 characters; fixed at 1750 and 750
+// microseconds above 19200 baud, as the standard says. For the application's
+// UART: a frame is what arrives between two such silences.
+[[nodiscard]] constexpr std::uint32_t rtuFrameSilenceMicroseconds(std::uint32_t baud) noexcept
+{
+	return baud == 0 ? 0u : baud > 19200 ? 1750u : (38'500'000u + baud - 1) / baud;
+}
+
+[[nodiscard]] constexpr std::uint32_t rtuCharacterGapMicroseconds(std::uint32_t baud) noexcept
+{
+	return baud == 0 ? 0u : baud > 19200 ? 750u : (16'500'000u + baud - 1) / baud;
+}
+
 // modbus.bin (TMB1 version 2): a 32-byte header, then one 32-byte entry per value.
 inline constexpr std::size_t mapHeaderBytes = 32;
 
@@ -167,6 +212,20 @@ inline std::int64_t signExtend(std::uint64_t bits, std::uint32_t bytes) noexcept
 {
 	const unsigned shift = 64u - 8u * bytes;
 	return shift == 0 ? std::int64_t(bits) : std::int64_t(bits << shift) >> shift;
+}
+
+// The CRC-16 of a Modbus RTU frame: polynomial 0xA001 (reflected 0x8005),
+// starting at 0xFFFF; sent low byte first.
+constexpr std::uint16_t crc16(std::span<const std::byte> bytes) noexcept
+{
+	std::uint16_t crc = 0xffff;
+	for (const auto byte : bytes) {
+		crc ^= std::to_integer<std::uint16_t>(byte);
+		for (int bit = 0; bit < 8; ++bit)
+			crc = (crc & 1u) != 0 ? static_cast<std::uint16_t>((crc >> 1) ^ 0xa001u)
+			                      : static_cast<std::uint16_t>(crc >> 1);
+	}
+	return crc;
 }
 
 inline std::uint16_t loadBig(const std::byte* bytes) noexcept
@@ -256,6 +315,8 @@ inline bool numberBits(ScalarCode code, double value, std::uint64_t& bits) noexc
 // - serve(bool)/serving(): Switch answering on and off at run time.
 // - setUnit()/unit(): The unit id answered over TCP; 0 answers any.
 // - setTcpPort(): The port modbus.bin names; 0 (the default) for not known.
+// - serveRtu(): One Modbus RTU frame in, its reply frame out; empty for none.
+// - setIdentity(): The device's identity function code 43/14 reads.
 // - file(): /telemetry/modbus.bin, a resource provider.
 namespace detail {
 inline constexpr std::size_t imageHeaderBytes = 32;
@@ -357,6 +418,29 @@ public:
 	void setTcpPort(std::uint16_t port) noexcept
 	{
 		port_ = port;
+	}
+
+	// The identity function code 43/14 reads: any object with id(), name(),
+	// model() and firmware() giving std::string_view, borrowed for as long as
+	// the server answers - resource::telemetry::v3::IdentityFile, which keeps
+	// a rename coherent, among them.
+	template<class Identity>
+	void setIdentity(const Identity& identity) noexcept
+	{
+		identity_ = &identity;
+		identityText_ = [](const void* source, std::uint8_t object) noexcept -> std::string_view {
+			const auto& from = *static_cast<const Identity*>(source);
+			switch (object) {
+				case 0x01:
+					return from.model();
+				case 0x02:
+					return from.firmware();
+				case 0x06:
+					return from.name();
+				default:
+					return from.id();
+			}
+		};
 	}
 
 	// The map as a host reads it: a size and reads at any cursor.
@@ -498,9 +582,46 @@ public:
 				return writeCoils(pdu, reply);
 			case 16:
 				return writeRegisters(pdu, reply);
+			case 43:
+				return identify(pdu, reply);
 			default:
 				return refuse(function, Exception::IllegalFunction, reply);
 		}
+	}
+
+	// frame is an RTU address, a PDU and its CRC-16; reply holds maxRtuBytes.
+	// A frame too short, a CRC that does not match, another device's address
+	// or a broadcast gets no reply; a broadcast write runs.
+	[[nodiscard]] std::span<const std::byte> serveRtu(std::span<const std::byte> frame,
+	                                                  std::span<std::byte> reply) noexcept
+	{
+		if (frame.size() < 4 || reply.size() < maxRtuBytes)
+			return {};
+		const auto body = frame.first(frame.size() - 2);
+		const auto sent =
+		    static_cast<std::uint16_t>(detail::loadLittle(frame.data() + frame.size() - 2, 2));
+		if (detail::crc16(body) != sent)
+			return {};
+		const auto address = std::to_integer<std::uint8_t>(frame[0]);
+		if (address == 0) {
+			// A broadcast: only a write, and never a reply.
+			const auto function = std::to_integer<std::uint8_t>(frame[1]);
+			if (function == 5 || function == 6 || function == 15 || function == 16) {
+				std::array<std::byte, maxPduBytes> discarded{};
+				(void)serve(body.subspan(1), discarded);
+			}
+			return {};
+		}
+		if (unit_ != 0 && address != unit_)
+			return {};
+		const auto written = serve(body.subspan(1), reply.subspan(1, maxPduBytes));
+		if (written == 0)
+			return {};
+		reply[0] = frame[0];
+		const auto crc = detail::crc16(reply.first(1 + written));
+		reply[1 + written] = std::byte(static_cast<std::uint8_t>(crc));
+		reply[2 + written] = std::byte(static_cast<std::uint8_t>(crc >> 8));
+		return reply.first(3 + written);
 	}
 
 	// adu is an MBAP header and a PDU; reply holds maxTcpBytes. A header with
@@ -730,6 +851,70 @@ private:
 			}
 		}
 		return true;
+	}
+
+	// The text of a device identification object (function code 43/14).
+	std::string_view identityText(std::uint8_t object) const noexcept
+	{
+		if (object == 0x00)
+			return map.vendor;
+		return identity_ != nullptr ? identityText_(identity_, object) : std::string_view{};
+	}
+
+	// Function code 43/14, Read Device Identification: the objects of a read
+	// code from the one asked for, as many as one reply holds.
+	std::size_t identify(std::span<const std::byte> pdu, std::span<std::byte> reply) const noexcept
+	{
+		constexpr std::uint8_t objects[] = {0x00, 0x01, 0x02, 0x06, 0x80};
+		constexpr std::size_t inCode[] = {0, 3, 4, 5}; // objects each stream code reads
+		if (pdu.size() >= 2 && std::to_integer<std::uint8_t>(pdu[1]) != 0x0e)
+			return refuse(43, Exception::IllegalFunction, reply);
+		if (pdu.size() != 4)
+			return refuse(43, Exception::IllegalDataValue, reply);
+		const auto code = std::to_integer<std::uint8_t>(pdu[2]);
+		const auto asked = std::to_integer<std::uint8_t>(pdu[3]);
+		if (code < 1 || code > 4)
+			return refuse(43, Exception::IllegalDataValue, reply);
+		std::size_t first = 0, last = 0;
+		if (code == 4) {
+			while (first < std::size(objects) && objects[first] != asked)
+				++first;
+			if (first == std::size(objects))
+				return refuse(43, Exception::IllegalDataAddress, reply);
+			last = first + 1;
+		} else {
+			last = inCode[code];
+			// An object this read code lacks starts it from its first.
+			while (first < last && objects[first] != asked)
+				++first;
+			if (first == last)
+				first = 0;
+		}
+		reply[0] = std::byte{43};
+		reply[1] = std::byte{0x0e};
+		reply[2] = std::byte(code);
+		reply[3] = std::byte{0x83};
+		reply[4] = std::byte{0};
+		reply[5] = std::byte{0};
+		std::size_t at = 7, count = 0;
+		for (auto i = first; i < last; ++i) {
+			auto text = identityText(objects[i]);
+			if (text.size() > 0xff)
+				text = std::string_view(text.data(), 0xff);
+			if (at + 2 + text.size() > maxPduBytes) {
+				reply[4] = std::byte{0xff}; // more follows, from this object
+				reply[5] = std::byte(objects[i]);
+				break;
+			}
+			reply[at] = std::byte(objects[i]);
+			reply[at + 1] = std::byte(static_cast<std::uint8_t>(text.size()));
+			for (std::size_t k = 0; k < text.size(); ++k)
+				reply[at + 2 + k] = std::byte(static_cast<std::uint8_t>(text[k]));
+			at += 2 + text.size();
+			++count;
+		}
+		reply[6] = std::byte(static_cast<std::uint8_t>(count));
+		return at;
 	}
 
 	static std::size_t refuse(std::uint8_t function, Exception code,
@@ -1136,6 +1321,9 @@ private:
 	bool serving_ = true;
 	std::uint8_t unit_ = map.unitId;
 	std::uint16_t port_ = 0;
+	// The device's identity function code 43/14 reads; none until set.
+	const void* identity_ = nullptr;
+	std::string_view (*identityText_)(const void*, std::uint8_t) noexcept = nullptr;
 	File file_{*this};
 };
 

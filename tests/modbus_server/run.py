@@ -32,7 +32,7 @@ DEVICE_SOURCES = SOURCES + ['lib/telemetry/encoded/ReadMany.cpp', 'lib/integrati
                             'lib/integration/encoded/ReadManyDispatcher.cpp', 'lib/telemetry/encoded/Batch.cpp',
                             'lib/integration/encoded/BatchDispatcher.cpp', 'lib/resource/protocol/Protocol.cpp',
                             'lib/integration/telemetry/v3/detail/Values.cpp']
-SERVER_CHECKS = 90
+SERVER_CHECKS = 107
 FNV_BASIS, FNV_PRIME = 0xcbf29ce484222325, 0x100000001b3
 
 
@@ -185,7 +185,8 @@ def arm_object(compiler, out):
     tool = lambda name: str(Path(compiler).with_name(Path(compiler).name.replace('g++', name)))
     undefined = [name for name in subprocess.run([tool('nm'), '-u', str(obj)], capture_output=True,
                                                  text=True).stdout.split() if name != 'U']
-    heap = [name for name in undefined if name.startswith(HEAP)]
+    # The heap, and a library function that throws (a firmware has no exceptions).
+    heap = [name for name in undefined if name.startswith(HEAP) or '__throw_' in name]
     sections = subprocess.run([tool('size'), '-A', str(obj)], capture_output=True, text=True).stdout.splitlines()
     code = flash = ram = 0
     for line in sections:
@@ -295,6 +296,63 @@ def stdlib_master(plain_port, shaped_port, results):
     shaped.close()
 
 
+def crc16(data):
+    """The CRC-16 of a Modbus RTU frame, computed here apart from the SDK's."""
+    crc = 0xFFFF
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0xA001 if crc & 1 else crc >> 1
+    return crc
+
+
+def rtu_frame(address, pdu):
+    body = bytes([address]) + pdu
+    return body + struct.pack('<H', crc16(body))
+
+
+def identification(pdu):
+    """The objects of a 43/14 reply PDU, by id."""
+    objects, at = {}, 7
+    for _ in range(pdu[6]):
+        objects[pdu[at]] = pdu[at + 2:at + 2 + pdu[at + 1]]
+        at += 2 + pdu[at + 1]
+    return objects
+
+
+def rtu_checks(program, results):
+    """Host.cpp's shaped server taking RTU frames on its pipe (MB-1e), each CRC computed here."""
+    host = subprocess.Popen([str(program), 'shaped', 'rtu'], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+    def ask(frame):
+        host.stdin.write(struct.pack('>H', len(frame)) + frame)
+        host.stdin.flush()
+        size = struct.unpack('>H', host.stdout.read(2))[0]
+        return host.stdout.read(size) if size else b''
+
+    try:
+        read = struct.pack('>BHH', 3, 0, 1)
+        reply = ask(rtu_frame(7, read))
+        check(results, len(reply) == 7 and reply[:5] == bytes([7, 3, 2, 0, 150]) and
+              struct.unpack('<H', reply[5:])[0] == crc16(reply[:5]),
+              'RTU: Current x 0.01 reads 150 at address 7, the reply\'s CRC as computed here')
+        damaged = bytearray(rtu_frame(7, read))
+        damaged[-1] ^= 0xFF
+        check(results, ask(bytes(damaged)) == b'' and ask(rtu_frame(8, read)) == b'',
+              'RTU: a damaged CRC or another address gets no reply')
+        check(results, ask(rtu_frame(0, struct.pack('>BHH', 6, 0, 250))) == b'' and
+              ask(rtu_frame(7, read))[3:5] == bytes([0, 250]),
+              'RTU: a broadcast write runs, and is not answered')
+        reply = ask(rtu_frame(7, bytes([43, 14, 1, 0])))
+        check(results, len(reply) > 3 and struct.unpack('<H', reply[-2:])[0] == crc16(reply[:-2]) and
+              identification(reply[1:-2]) == {0: b'Bench Vendor', 1: b'PA-3', 2: b'1.4.2'},
+              'RTU: 43/14 basic identification - the vendor, the model, the firmware')
+    finally:
+        host.stdin.write(b'\x00\x00')
+        host.stdin.flush()
+        host.wait(timeout=10)
+
+
 def pymodbus_master(plain_port, shaped_port, results):
     import pymodbus
     from pymodbus.client import ModbusTcpClient
@@ -341,6 +399,11 @@ def pymodbus_master(plain_port, shaped_port, results):
 
     shaped = ModbusTcpClient('127.0.0.1', port=shaped_port, timeout=2, retries=0)
     shaped.connect()
+    info = shaped.read_device_information(read_code=3, object_id=0, device_id=7)
+    check(results, not info.isError() and info.information.get(0) == b'Bench Vendor' and
+          info.information.get(1) == b'PA-3' and info.information.get(2) == b'1.4.2' and
+          info.information.get(6) == b'Bench A' and info.information.get(0x80) == b'bench-0001',
+          'pymodbus: 43/14 extended - the vendor, the model, the firmware, the name and the unit\'s id')
     current = shaped.read_holding_registers(0x0000, count=1, device_id=7)
     taps = shaped.read_holding_registers(0x0009, count=4, device_id=7)
     signed = [v - 0x10000 if v & 0x8000 else v for v in taps.registers] if not taps.isError() else []
@@ -397,6 +460,7 @@ def main():
             have = True
         except ImportError:
             have = False
+        rtu_checks(host, results)
         if have:
             pymodbus_master(plain.port, shaped.port, results)
         elif args.pymodbus:
@@ -408,7 +472,7 @@ def main():
         shaped.close()
     if args.arm_cxx:
         ok, heap = arm_object(shutil.which(args.arm_cxx) or args.arm_cxx, out)
-        check(results, ok, 'Cortex-M7: no reference to the heap' + (': ' + ', '.join(heap) if heap else ''))
+        check(results, ok, 'Cortex-M7: no reference to the heap or to a throw' + (': ' + ', '.join(heap) if heap else ''))
     failed = [what for ok, what in results if not ok]
     if failed:
         sys.exit(f'{len(failed)} TCP checks failed')

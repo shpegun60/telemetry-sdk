@@ -20,7 +20,7 @@ No board is used. The behaviour checked is the one the
     request, one whose request has a range, and a Service whose answer its
     request decides; its maps automatic, pinned with read-only values as
     holding registers, read-only, scoped and locked.
-- [`Check.cpp`](Check.cpp) is built and run. It makes 90 checks: requests whose
+- [`Check.cpp`](Check.cpp) is built and run. It makes 107 checks: requests whose
   replies are compared byte for byte, and `modbus.bin` read back in pieces of
   seven bytes. The requests cover:
   - every function code (01-06, 15, 16), and a read that starts inside a value
@@ -45,7 +45,16 @@ No board is used. The behaviour checked is the one the
     with the response zeroed, 06, 04), a write over a Field and a call
     together, a call number written without its request or over part of it
     (02), the pinned map with read-only values as holding registers, and the
-    maps read-only, scoped and locked.
+    maps read-only, scoped and locked;
+  - RTU (MB-1e): the CRC of the standard's example, the frame silences, a
+    reply framed with its CRC, no reply to another address, a damaged CRC or a
+    short frame, a broadcast read ignored and a broadcast write run unanswered,
+    unit 0 answering any address;
+  - function code 43/14 (MB-1e): the basic, regular and extended objects from
+    an `IdentityFile` and the map's vendor, one object read alone, a stream
+    started from an object, an object the device lacks (02), a bad read code
+    (03), another MEI type (01), a stream of long texts split with "more
+    follows", empty texts without an identity, and 43/14 over RTU.
 
   For `modbus.bin` it checks the header (TMB1, the word order, the unit and
   port, the entry count, the descriptor's fingerprint, the hash), the order of
@@ -73,16 +82,21 @@ No board is used. The behaviour checked is the one the
     of the parsed `modbus.bin` at its address with its width, and expects
     exception 02 just past each table;
   - pymodbus, the reference master, on all eight function codes, the
-    exceptions and the scaled values. `--pymodbus` makes it required, as CI
+    exceptions, the scaled values and 43/14 (the extended identification).
+
+  `Host.cpp` also takes RTU frames (`host shaped rtu`): `run.py` sends frames
+  whose CRC it computes itself, and checks the replies' CRC, the silence to
+  another address and to a damaged CRC, a broadcast write, and 43/14 over RTU. `--pymodbus` makes it required, as CI
     does with pymodbus 3.16.3; without the flag it runs whenever pymodbus is
     installed.
 
 - [`Arm.cpp`](Arm.cpp), with `--arm-cxx`, is compiled at `-Os` for Cortex-M7.
-  The object may not reference malloc, free or operator new. The sizes are
-  printed: the code of both servers (the plain map's and the call map's) and
-  of `modbus.bin`, 9,024 bytes with GCC 14.3; the bench map, 560 bytes of
-  flash; the plain server object, 48 bytes of RAM. CI runs this in the
-  Cortex-M7 module job.
+  The object may not reference malloc, free, operator new or a library function
+  that throws (`__throw_*`: a firmware has no exceptions). The sizes are
+  printed: the code of both servers (the plain map's and the call map's), of
+  RTU and of `modbus.bin`, 9,884 bytes with GCC 14.3; the bench map, 568
+  bytes of flash; the plain server object, 56 bytes of RAM (its identity's two
+  pointers among them). CI runs this in the Cortex-M7 module job.
 
 ```sh
 python3 -m venv /tmp/mb && /tmp/mb/bin/pip install pymodbus==3.16.3
