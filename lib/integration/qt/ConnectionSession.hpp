@@ -51,6 +51,8 @@ class ConnectionSession final : public QObject {
 	Q_PROPERTY(bool renamable READ renamable NOTIFY identityChanged)
 	Q_PROPERTY(bool keepsName READ keepsName NOTIFY identityChanged)
 	Q_PROPERTY(int maxNameBytes READ maxNameBytes CONSTANT)
+	Q_PROPERTY(ModbusMapState modbusMapState READ modbusMapState NOTIFY modbusMapChanged)
+	Q_PROPERTY(QString modbusMapProblem READ modbusMapProblem NOTIFY modbusMapChanged)
 public:
 	// Why a connection carries the device's files only. The program words it;
 	// limitationText() holds an English description of the same. lastError()
@@ -84,6 +86,23 @@ public:
 		Unreadable
 	};
 	Q_ENUM(IdentityState)
+
+	// The device's Modbus map, /telemetry/modbus.bin (wire/ModbusMapWire.hpp,
+	// doc/ModbusMap.md): read once a connection is ready, after the identity,
+	// and never needed for it. Files-only connections have no descriptor to
+	// join it to, so they leave it Absent.
+	enum class ModbusMapState {
+		// Not connected, files only, or the device lists no map or serves it empty.
+		Absent,
+		// Listed and being read; already so when ready() turns true.
+		Reading,
+		// Read and checked: modbusMap() holds it.
+		Known,
+		// Listed, but not readable, not a map, made for another descriptor, or
+		// naming a value the descriptor lacks: modbusMapProblem() says why.
+		Unreadable
+	};
+	Q_ENUM(ModbusMapState)
 
 	// How a rename ended (renameFinished).
 	enum class RenameResult {
@@ -263,10 +282,19 @@ public:
 	// after a colon; empty when it can.
 	Q_INVOKABLE QString nameProblem(const QString& name) const;
 
+	ModbusMapState modbusMapState() const noexcept;
+	// The bytes of modbus.bin once Known, checked: modbus_map::parse() takes
+	// them, their fingerprint is this connection's descriptor's, and every entry
+	// names one of its Fields. Read entries with modbus_map::entryAt() and join
+	// them to the descriptor for paths, types and units. Empty unless Known.
+	QByteArray modbusMap() const;
+	// Why the map is Unreadable, in English; empty otherwise.
+	QString modbusMapProblem() const;
+
 	// Whether path names one of the SDK's own files (descriptor.bin, values.bin,
-	// identity.bin, session.bin, read-many.bin, batch.bin, subscribe.bin under
-	// /telemetry/): submitResource refuses a WRITE or SAVE to it, whatever its
-	// Stat says. A program uses it not to offer such a write.
+	// identity.bin, session.bin, read-many.bin, batch.bin, subscribe.bin,
+	// modbus.bin under /telemetry/): submitResource refuses a WRITE or SAVE to
+	// it, whatever its Stat says. A program uses it not to offer such a write.
 	Q_INVOKABLE bool protocolFile(const QString& path) const noexcept;
 
 	// Cancels a request of this session's queue that has not been sent yet; its
@@ -278,8 +306,8 @@ public:
 	// queue. This makes the session a files client: files::list, stat, read,
 	// write, save, FileReader and FileWriter take it directly. Here a WRITE or
 	// SAVE to one of the SDK's own files (descriptor.bin, values.bin,
-	// identity.bin, session.bin, read-many.bin, batch.bin, subscribe.bin under
-	// /telemetry/) is refused with ReadOnly - those are the protocol's; the
+	// identity.bin, session.bin, read-many.bin, batch.bin, subscribe.bin,
+	// modbus.bin under /telemetry/) is refused with ReadOnly - those are the protocol's; the
 	// identity changes only through rename(), a subscription only through
 	// watch(). An RPC mailbox such as /telemetry/rpc.bin is
 	// written through here by its client. doc/DeviceFileConventions.md lists
@@ -689,6 +717,8 @@ Q_SIGNALS:
 	void renameFinished(RenameResult result, const QString& problem);
 	// watchState() or watchProblem() changed.
 	void watchChanged();
+	// modbusMapState(), modbusMap() or modbusMapProblem() changed.
+	void modbusMapChanged();
 
 private:
 	// Whether request is a WRITE or SAVE to one of the SDK's own files from outside the session.

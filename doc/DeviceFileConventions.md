@@ -26,9 +26,10 @@ The byte layouts are defined elsewhere; each row links to its definition.
 | `/telemetry/read-many.bin` | What ReadMany admits: `TRM1`, [ReadManyEncoded.md](ReadManyEncoded.md) | `ReadManyProfile` and `EncodedProfile` | reads | No |
 | `/telemetry/batch.bin` | What Mixed Batch admits: `TBM1`, [MixedBatchEncoded.md](MixedBatchEncoded.md) | `EncodedProfile` | reads | No |
 | `/telemetry/subscribe.bin` | Device-pushed values: the capability on read, the host's subscription on write, both `TSB1`, [DevicePushedValues.md](DevicePushedValues.md) | The application places a `SubscriptionEndpoint` | reads, then writes to subscribe, renew and end | No |
+| `/telemetry/modbus.bin` | The device's Modbus map: `TMB1`, [ModbusMap.md](ModbusMap.md), [`ModbusMapWire.hpp`](../lib/wire/ModbusMapWire.hpp) | `DeviceServer` with `.modbus = true`, or the application places a `modbus::Server`'s `file()` | reads, to show and export the map | No |
 | `/telemetry/rpc.bin` | An RPC mailbox: `TRPC` requests, `TRPS` replies, [RpcMailboxV1.md](RpcMailboxV1.md) | The application places an `RpcMailbox`; this path is the convention, and an application may serve it under another path outside `/telemetry/` | an RPC client writes and reads it | No |
 
-The first seven are the protocol's own files; the mailbox is a channel a host
+The first eight are the protocol's own files; the mailbox is a channel a host
 writes to. Every path is exact: a host does not look for a file under another
 name or in another folder.
 
@@ -65,6 +66,8 @@ list:
 | lists `descriptor.bin`, `session.bin`, `read-many.bin` or `batch.bin` twice | fails: `lastError()` is "Invalid Descriptor discovery reply" |
 | lists no `identity.bin`, or serves it empty | connects; `identityState()` is `Absent` |
 | serves an `identity.bin` that is not an identity | connects; `identityState()` is `Unreadable`, and `identityProblem()` says why |
+| lists no `modbus.bin`, serves it empty, or connects files only | connects; `modbusMapState()` is `Absent` |
+| serves a `modbus.bin` that is not a map, was made for another descriptor, or names a Field the descriptor lacks | connects; `modbusMapState()` is `Unreadable`, and `modbusMapProblem()` says why |
 
 A web client reads the same bytes with `decodeIdentity` in
 [web/telemetry.js](../web/README.md), refusing them in the same words.
@@ -118,9 +121,9 @@ connection.
 
 ## What a host may change
 
-- **The seven protocol files.** `ConnectionSession::submitResource` refuses a
+- **The eight protocol files.** `ConnectionSession::submitResource` refuses a
   WRITE or a SAVE to `descriptor.bin`, `values.bin`, `identity.bin`,
-  `session.bin`, `read-many.bin`, `batch.bin` and `subscribe.bin` with
+  `session.bin`, `read-many.bin`, `batch.bin`, `subscribe.bin` and `modbus.bin` with
   `ReadOnly`, before the request leaves. `ConnectionSession::protocolFile(path)` says whether a path is
   one of them, so a program can avoid offering such a write.
   - The identity changes only through `ConnectionSession::rename()`.

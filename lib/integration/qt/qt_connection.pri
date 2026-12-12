@@ -8,6 +8,8 @@ isEmpty(TELEMETRY_QT_CONNECTION_PRI_INCLUDED) {
     CONFIG += telemetry_encoded_backend
     include($$PWD/../integration.pri)
     HEADERS *= $$PWD/ConnectionStorage.hpp $$PWD/ConnectionSession.hpp $$PWD/Values.hpp
+    # modbus_wire: the TMB1 map a device built with one serves.
+    HEADERS *= $$PWD/../../wire/ModbusMapWire.hpp
     # values_reader: a values.bin read against its descriptor.
     HEADERS *= $$PWD/../telemetry/v3/ValuesFormat.hpp $$PWD/../telemetry/v3/ValuesReader.hpp
     SOURCES *= $$PWD/ConnectionStorage.cpp $$PWD/ConnectionSession.cpp $$PWD/Values.cpp

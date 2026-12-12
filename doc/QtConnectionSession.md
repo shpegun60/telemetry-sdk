@@ -65,8 +65,8 @@ condition of either.
     `maxNameBytes` is the UTF-8 limit, for a counter. `rename()` also refuses
     the name the device already has.
 - The SDK's own files are the protocol's: `descriptor.bin`, `values.bin`,
-  `identity.bin`, `session.bin`, `read-many.bin` and `batch.bin` under
-  `/telemetry/`. A host's WRITE or SAVE to one through the session's file API
+  `identity.bin`, `session.bin`, `read-many.bin`, `batch.bin`, `subscribe.bin`
+  and `modbus.bin` under `/telemetry/`. A host's WRITE or SAVE to one through the session's file API
   (`submitResource`, which the `files::` requests and `FileWriter` use) is
   refused with `ReadOnly` before it leaves. The identity changes only through
   `rename()`. An RPC mailbox such as `/telemetry/rpc.bin` is written through the
@@ -74,6 +74,32 @@ condition of either.
   are, so it does not offer such a write. The advanced `workbench()` seam reaches
   the same queue without this check. [Device file conventions](DeviceFileConventions.md)
   lists every file.
+
+### The device's Modbus map
+
+When the device lists `/telemetry/modbus.bin` ([ModbusMap.md](ModbusMap.md),
+`wire/ModbusMapWire.hpp`), the session reads it once the connection is ready,
+after the identity: its requests wait while the identity's are due or in
+flight. A files-only connection has no descriptor to join the map to, so it
+does not read it. The map is never a condition of the connection.
+- `modbusMapState()` is:
+  - `Absent`: not connected, files only, or the device lists no map or serves
+    it empty;
+  - `Reading`: set before `ready()` turns true;
+  - `Known`: `modbusMap()` holds the file's bytes;
+  - `Unreadable`: `modbusMapProblem()` says why in English - the file could not
+    be read, `modbus_map::parse()` refused it (its size, magic, version,
+    reserved bits, an entry, the order, the hash), its fingerprint is not the
+    descriptor's, or an entry names a PackedId that is no Field of the
+    descriptor.
+- `modbusMap()` is empty unless Known. A program reads the header with
+  `modbus_map::parse()` and each entry with `modbus_map::entryAt()`, and joins
+  the entries to the descriptor for paths, types, units, ranges and defaults;
+  the map repeats none of them.
+- `modbusMapChanged()` announces each step, after the native work of the turn.
+- Disconnecting forgets the map; a later connection reads it again.
+- `modbus.bin` is a protocol file: a WRITE or SAVE to it is refused with
+  `ReadOnly`.
 
 ### Endpoints by path: `endpoint()`
 
@@ -261,7 +287,8 @@ on the owner loop's next turn, coalesced:
   the next turn;
 - `wake()`, for a request submitted past the session (below);
 - the transport handing a packet over, and a reply arriving;
-- the connection becoming ready or files only, which starts the identity read;
+- the connection becoming ready or files only, which starts the identity read
+  and, on a ready one, the Modbus map's;
 - a pass that settled a reply or completed a request. A request queued behind
   it is then sent on the next turn, and since `DeviceClient::process()`
   completes one request per call, a run of cancelled or timed-out requests
@@ -271,7 +298,8 @@ No call advances `process()` synchronously. A pass that moves nothing queues
 nothing, so a session waiting for a reply never spins.
 
 A backstop timer runs a pass every 100 ms while anything is pending - a request
-queued or on its way, an identity step due or in flight, a rename running -
+queued or on its way, an identity or Modbus map step due or in flight, a
+rename running -
 because request deadlines are checked only in a pass: a request that times out
 completes within about 100 ms of its deadline. Idle, the session keeps only a
 1 s heartbeat that checks whether a request was queued past it without

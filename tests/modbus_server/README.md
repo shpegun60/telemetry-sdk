@@ -38,7 +38,10 @@ No board is used. The behaviour checked is the one the
   For `modbus.bin` it checks the header (TMB1, the word order, the unit and
   port, the entry count, the descriptor's fingerprint, the hash), the order of
   the entries, the entries of a struct's members and of a scaled Field, and an
-  empty file while serving is off.
+  empty file while serving is off. Then it reads the same bytes as a host does,
+  with `wire/ModbusMapWire.hpp`: accepted with the header and an entry as
+  served, and refused, each for its own reason, with a wrong magic, version,
+  reserved bit, size, hash, entry or order, and when empty.
 - [`Device.cpp`](Device.cpp) builds the Model's `DeviceServer` with
   `.modbus = true` and without it. The first must list `/telemetry/modbus.bin`
   after the telemetry's four files, and the second none. The file is read

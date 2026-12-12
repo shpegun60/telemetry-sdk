@@ -159,6 +159,17 @@ the relocated installed package. No board; only ephemeral localhost sockets.
     trip, refusals that leave the output alone, enums by number and text, a
     negative number for an unsigned type, an f32 overflow, a u32's upper
     bound, and no schema.
+- **Modbus map** (`ModbusMap.cpp`). A `ConnectionSession` reads the
+  `modbus.bin` a `modbus::Server` serves as the connection becomes ready: it is
+  `Reading` when `ready()` turns true, then `Known` with the served bytes, which
+  parse with the descriptor's fingerprint (a coil, an input register pair for a
+  read-only Field, a holding pair). A WRITE or SAVE to it is refused with
+  `ReadOnly`. Disconnecting forgets it, announced once; the next connection
+  reads it again. Then every way it is not used: a device that lists none
+  (`Absent`, never announced), an empty file (`Absent`), another descriptor's
+  map, a PackedId the descriptor lacks, a damaged entry and a cut file
+  (`Unreadable`, each with its reason), and a files-only connection, which
+  lists the map but does not read it.
 - **DeviceServer** (`DeviceServer.cpp`). One `tcp::DeviceServer` made once,
   with an application file and pushes, serving three connections in a row
   through `accept()` - each one starting with no session and nothing to send -

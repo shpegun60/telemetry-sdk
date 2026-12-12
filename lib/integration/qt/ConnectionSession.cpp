@@ -6,6 +6,7 @@
 #include <integration/qt/ConnectionSession.hpp>
 #include <integration/qt/TcpTransport.hpp>
 #include <wire/IdentityWire.hpp>
+#include <wire/ModbusMapWire.hpp>
 #include <wire/SubscribeWire.hpp>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QPointer>
@@ -64,6 +65,29 @@ struct ConnectionSession::Impl {
 
 	ConnectionSession::IdentityState identityState = ConnectionSession::IdentityState::Absent;
 	QString identityId, identityName, identityModel, identityFirmware, identityProblem;
+
+	// The device's Modbus map, /telemetry/modbus.bin: Stat, then Read until its
+	// end like the identity, submitted only while the identity is not being
+	// read, then checked against the connection's descriptor.
+	struct MapRead {
+		enum class Step : std::uint8_t {
+			Idle,
+			Stat,
+			Read,
+			Done
+		};
+		Step step = Step::Idle;
+		quint64 epoch = 0; // the connection it belongs to
+		::resource::FileIndex index = 0;
+		::resource::Cursor cursor = 0;
+		unsigned idlePieces = 0;
+		QByteArray bytes;
+		bool due = false, inFlight = false, changed = false;
+	} mapRead;
+
+	ConnectionSession::ModbusMapState mapState = ConnectionSession::ModbusMapState::Absent;
+	QByteArray mapBytes;
+	QString mapProblem;
 
 	// While set, a WRITE or SAVE to one of the SDK's own files is let through:
 	// only the session's own requests (the rename) set it.
@@ -191,9 +215,9 @@ struct ConnectionSession::Impl {
 		if (filesOnly && (filesOnly->client.pending() != 0 || !filesOnly->replies.empty() ||
 		                  filesOnly->remoteAccepted))
 			return true;
-		return identityRead.due || identityRead.inFlight || identityRename.running() ||
-		       identityRename.step == IdentityRename::Step::Ended || push.due || push.inFlight ||
-		       push.writeInFlight || renewalNear();
+		return identityRead.due || identityRead.inFlight || mapRead.due || mapRead.inFlight ||
+		       identityRename.running() || identityRename.step == IdentityRename::Step::Ended ||
+		       push.due || push.inFlight || push.writeInFlight || renewalNear();
 	}
 
 	// The watch's renewal falls before the next heartbeat would look.
@@ -278,6 +302,8 @@ struct ConnectionSession::Impl {
 		// carries the old epoch and is ignored.
 		const bool hadIdentity = identityState != ConnectionSession::IdentityState::Absent;
 		forgetIdentity();
+		const bool hadMap = mapState != ConnectionSession::ModbusMapState::Absent;
+		forgetMap();
 		// The device ends a subscription with its session: nothing to send.
 		const bool hadWatch = push.state != ConnectionSession::WatchState::Off;
 		forgetPush();
@@ -289,6 +315,8 @@ struct ConnectionSession::Impl {
 			Q_EMIT owner->identityChanged();
 		if (hadWatch && owner)
 			Q_EMIT owner->watchChanged();
+		if (hadMap && owner)
+			Q_EMIT owner->modbusMapChanged();
 		// A rename the disconnect cut short ends now, not on a later connection.
 		if (identityRename.step == IdentityRename::Step::Ended)
 			endRename();
@@ -359,6 +387,176 @@ struct ConnectionSession::Impl {
 		identityRead.due = true;
 		identityState = ConnectionSession::IdentityState::Reading;
 		identityRead.changed = true;
+	}
+
+	void forgetMap()
+	{
+		mapRead = {};
+		mapState = ConnectionSession::ModbusMapState::Absent;
+		mapBytes.clear();
+		mapProblem.clear();
+	}
+
+	// Called as a connection becomes ready, before it says so: a listed map is
+	// then already Reading when a client looks. Files-only connections have no
+	// descriptor to check it against.
+	void beginMap()
+	{
+		forgetMap();
+		mapRead.epoch = generation;
+		mapRead.step = MapRead::Step::Done;
+		const auto at = discoveredPaths.indexOf(QString::fromLatin1(
+		    ::telemetry::protocol::modbus_map::path.data(),
+		    static_cast<qsizetype>(::telemetry::protocol::modbus_map::path.size())));
+		if (at < 0)
+			return;
+		mapRead.index = static_cast<::resource::FileIndex>(at);
+		mapRead.step = MapRead::Step::Stat;
+		mapRead.due = true;
+		mapState = ConnectionSession::ModbusMapState::Reading;
+		mapRead.changed = true;
+	}
+
+	void mapFailed(QString reason)
+	{
+		mapRead.step = MapRead::Step::Done;
+		mapRead.due = false;
+		mapRead.bytes.clear();
+		mapState = ConnectionSession::ModbusMapState::Unreadable;
+		mapProblem = std::move(reason);
+		mapRead.changed = true;
+	}
+
+	void mapStatted(quint64 epoch, const files::StatResult& result) noexcept
+	{
+		if (epoch != generation || mapRead.epoch != epoch || mapRead.step != MapRead::Step::Stat)
+			return;
+		mapRead.inFlight = false;
+		if (!result.succeeded())
+			return mapFailed(QStringLiteral("the device did not answer for it"));
+		if (!::resource::has(result.reply.flags, ::resource::FileFlag::Readable))
+			return mapFailed(QStringLiteral("the device does not let it be read"));
+		if (result.reply.size > ::telemetry::protocol::modbus_map::maxBytes)
+			return mapFailed(
+			    QStringLiteral("it is %1 bytes, more than a map has").arg(result.reply.size));
+		mapRead.cursor = 0;
+		mapRead.step = MapRead::Step::Read;
+		mapRead.due = true;
+	}
+
+	void mapPiece(quint64 epoch, const files::ReadResult& result) noexcept
+	{
+		if (epoch != generation || mapRead.epoch != epoch || mapRead.step != MapRead::Step::Read)
+			return;
+		mapRead.inFlight = false;
+		if (!result.succeeded())
+			return mapFailed(QStringLiteral("the device did not let it be read"));
+		const auto& piece = result.reply.data;
+		if (static_cast<std::size_t>(mapRead.bytes.size()) + piece.size() >
+		    ::telemetry::protocol::modbus_map::maxBytes)
+			return mapFailed(QStringLiteral("it is longer than a map can be"));
+		if (!piece.empty())
+			mapRead.bytes.append(reinterpret_cast<const char*>(piece.data()),
+			                     static_cast<qsizetype>(piece.size()));
+		if (!result.reply.eof) {
+			if (piece.empty() && (result.reply.next == mapRead.cursor || ++mapRead.idlePieces > 64))
+				return mapFailed(QStringLiteral("the device stopped sending it"));
+			mapRead.cursor = result.reply.next;
+			mapRead.due = true;
+			return;
+		}
+		mapRead.step = MapRead::Step::Done;
+		// Read whole and empty: no map, not a broken one (doc/ModbusMap.md).
+		if (mapRead.bytes.isEmpty()) {
+			mapState = ConnectionSession::ModbusMapState::Absent;
+			mapRead.changed = true;
+			return;
+		}
+		mapChecked();
+	}
+
+	// The bytes read whole: the map's own checks, then the descriptor's - its
+	// fingerprint, and a Field for every entry.
+	void mapChecked()
+	{
+		namespace map = ::telemetry::protocol::modbus_map;
+		const std::span<const std::byte> bytes{
+		    reinterpret_cast<const std::byte*>(mapRead.bytes.constData()),
+		    static_cast<std::size_t>(mapRead.bytes.size())};
+		map::Header header;
+		if (const auto problem = map::parse(bytes, header); problem != map::Problem::None) {
+			const auto words = map::words(problem);
+			return mapFailed(
+			    QString::fromLatin1(words.data(), static_cast<qsizetype>(words.size())));
+		}
+		if (!current || !current->schema.valid())
+			return mapFailed(
+			    QStringLiteral("the connection has no descriptor to check it against"));
+		const auto& schema = current->schema;
+		if (header.fingerprint != schema.fingerprint())
+			return mapFailed(
+			    QStringLiteral(
+			        "it was made for another descriptor (fingerprint %1, the descriptor's %2)")
+			        .arg(header.fingerprint, 16, 16, QLatin1Char('0'))
+			        .arg(schema.fingerprint(), 16, 16, QLatin1Char('0')));
+		std::vector<std::uint32_t> fields;
+		for (const auto& endpoint : schema.endpoints(descriptor::Category::Field))
+			fields.push_back(endpoint.id);
+		std::sort(fields.begin(), fields.end());
+		for (std::uint32_t i = 0; i < header.entryCount; ++i) {
+			const auto entry = map::entryAt(bytes, i);
+			if (!std::binary_search(fields.begin(), fields.end(), entry.packedId))
+				return mapFailed(QStringLiteral("it names Field 0x%1, which the descriptor lacks")
+				                     .arg(entry.packedId, 8, 16, QLatin1Char('0')));
+		}
+		mapBytes = std::move(mapRead.bytes);
+		mapRead.bytes = {};
+		mapState = ConnectionSession::ModbusMapState::Known;
+		mapProblem.clear();
+		mapRead.changed = true;
+	}
+
+	// Submits the map's next request when one is due, never beside the
+	// identity's, and says when it changed; from the owner loop only.
+	void advanceMap()
+	{
+		if (!owner || working || retiring || !connected)
+			return;
+		auto& read = mapRead;
+		if (read.due && !read.inFlight && read.epoch == generation && !identityRead.due &&
+		    !identityRead.inFlight) {
+			struct Step {
+				std::weak_ptr<Impl> state;
+				quint64 epoch;
+
+				void operator()(const files::StatResult& result) noexcept
+				{
+					if (const auto value = state.lock())
+						value->mapStatted(epoch, result);
+				}
+
+				void operator()(const files::ReadResult& result) noexcept
+				{
+					if (const auto value = state.lock())
+						value->mapPiece(epoch, result);
+				}
+			};
+
+			const Step step{owner->d, read.epoch};
+			const auto submitted = read.step == MapRead::Step::Stat
+			                           ? files::stat(*owner, read.index, step)
+			                           : files::read(*owner, read.index, read.cursor, step);
+			if (submitted) {
+				read.due = false;
+				read.inFlight = true;
+			} else if (!retryable(submitted.status)) {
+				mapFailed(QStringLiteral("the connection could not ask for it"));
+			}
+		}
+		if (read.changed && owner) {
+			read.changed = false;
+			Q_EMIT owner->modbusMapChanged();
+		}
 	}
 
 	// Called as a connection becomes ready: a listed subscribe.bin is read on
@@ -1079,6 +1277,7 @@ struct ConnectionSession::Impl {
 		error.clear();
 		beginIdentity();
 		beginPush();
+		beginMap();
 		// The identity's first request is submitted by a pass: queue one now.
 		rearm();
 		if (owner)
@@ -1169,6 +1368,7 @@ struct ConnectionSession::Impl {
 		} else {
 			advanceIdentity();
 			advancePush();
+			advanceMap();
 			if ((moved.settled || moved.completed) && owner)
 				owner->pumpSoon();
 		}
@@ -1906,6 +2106,21 @@ int ConnectionSession::maxNameBytes() const noexcept
 	return static_cast<int>(::telemetry::protocol::identity::maxText);
 }
 
+ConnectionSession::ModbusMapState ConnectionSession::modbusMapState() const noexcept
+{
+	return d->mapState;
+}
+
+QByteArray ConnectionSession::modbusMap() const
+{
+	return d->mapBytes;
+}
+
+QString ConnectionSession::modbusMapProblem() const
+{
+	return d->mapProblem;
+}
+
 bool ConnectionSession::writeRefused(client::Input request) const noexcept
 {
 	// Only a WRITE or a SAVE (operations 4 and 5: u8 op, u32 index, ...) names
@@ -1931,7 +2146,7 @@ bool ConnectionSession::protocolFile(const QString& path) const noexcept
 	    QStringLiteral("/telemetry/descriptor.bin"), QStringLiteral("/telemetry/values.bin"),
 	    QStringLiteral("/telemetry/identity.bin"),   QStringLiteral("/telemetry/session.bin"),
 	    QStringLiteral("/telemetry/read-many.bin"),  QStringLiteral("/telemetry/batch.bin"),
-	    QStringLiteral("/telemetry/subscribe.bin")};
+	    QStringLiteral("/telemetry/subscribe.bin"),  QStringLiteral("/telemetry/modbus.bin")};
 	return std::find(std::begin(protocolFiles), std::end(protocolFiles), path) !=
 	       std::end(protocolFiles);
 }

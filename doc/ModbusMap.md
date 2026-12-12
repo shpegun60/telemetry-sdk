@@ -19,6 +19,12 @@ range its Field or member declares is answered with exception 03 before the
 setter runs. MB-1a is complete; MB-1b (the lock) and MB-1c (the client's
 export) follow. ROADMAP MB-1 in the client's repository.
 
+MB-1c's SDK part is built: the host parser `wire/ModbusMapWire.hpp`
+(component `modbus_wire`, checked by tests/modbus_server) and
+`ConnectionSession`'s `modbusMapState()`, `modbusMap()` and
+`modbusMapProblem()` ([QtConnectionSession.md](QtConnectionSession.md#the-devices-modbus-map)),
+checked over TCP by tests/device_files (`ModbusMap.cpp`).
+
 The owner, 25 November 2026: "a Modbus map generator - logic on the device that
 turns an address into a Field, a Command or a Service; then whoever wants Modbus
 gets it". On the automatic layout, the same day: "it should generate but not

@@ -12,6 +12,7 @@
  * the unit id. Prints one line per check and a count; no network.
  */
 #include "Bench.hpp"
+#include <wire/ModbusMapWire.hpp>
 #include <array>
 #include <bit>
 #include <cmath>
@@ -346,6 +347,79 @@ int main()
 	}
 	check(shapedFile.size() >= 32 && shapedFile[5] == 1 && shapedFile[6] == 7 && scaledFound,
 	      "the shaped map's file: low word first, unit 7, Current an f32 served as u16 x 0.01");
+	// A host reads the same bytes with wire/ModbusMapWire.hpp: accepted, every
+	// entry as served, and each damage refused with its reason.
+	{
+		namespace wire = telemetry::protocol::modbus_map;
+		const auto asBytes = [](const Bytes& from) {
+			std::vector<std::byte> out;
+			for (const auto b : from)
+				out.push_back(std::byte(b));
+			return out;
+		};
+		const auto bytesOf = asBytes(file);
+		wire::Header header;
+		check(
+		    wire::parse(bytesOf, header) == wire::Problem::None && header.entryCount == entries &&
+		        header.tcpPort == 502 && header.fingerprint == descriptor.fingerprint() &&
+		        header.mapHash == plain.hash,
+		    "ModbusMapWire accepts modbus.bin: 31 entries, port 502, the fingerprint and the hash");
+		const auto gain = wire::entryAt(bytesOf, 5);
+		check(
+		    gain.table == wire::Table::Holding && gain.registers == 2 && gain.address == 2 &&
+		        gain.byteOffset == 0 && gain.scalarCode == 10 && gain.writable() &&
+		        gain.modicon() == 40003,
+		    "entry 5 read by the host: Config.gain, holding 0x0002, Modicon 40003, two registers");
+		const auto refused = [&](auto damage, wire::Problem want) {
+			auto damaged = bytesOf;
+			damage(damaged);
+			wire::Header ignored;
+			return wire::parse(damaged, ignored) == want;
+		};
+		check(
+		    refused(
+		        [](auto& b) {
+			        b[0] = std::byte{'X'};
+		        },
+		        wire::Problem::Magic) &&
+		        refused(
+		            [](auto& b) {
+			            b[4] = std::byte{2};
+		            },
+		            wire::Problem::Version) &&
+		        refused(
+		            [](auto& b) {
+			            b[7] = std::byte{1};
+		            },
+		            wire::Problem::Reserved) &&
+		        refused(
+		            [](auto& b) {
+			            b.pop_back();
+		            },
+		            wire::Problem::Size) &&
+		        refused(
+		            [](auto& b) {
+			            b[32 + 24 * 6 + 16] = std::byte{0x55};
+		            },
+		            wire::Problem::Hash) &&
+		        refused(
+		            [](auto& b) {
+			            b[32 + 24 * 6 + 1] = std::byte{3};
+		            },
+		            wire::Problem::Entry) &&
+		        refused(
+		            [](auto& b) {
+			            std::swap_ranges(b.begin() + 32 + 24 * 5, b.begin() + 32 + 24 * 6,
+			                             b.begin() + 32 + 24 * 6);
+		            },
+		            wire::Problem::Order) &&
+		        refused(
+		            [](auto& b) {
+			            b.clear();
+		            },
+		            wire::Problem::Empty),
+		    "ModbusMapWire refuses a wrong magic, version, reserved bit, size, hash, entry, order and an empty file");
+	}
 	server.serve(false);
 	check(server.file().size() == 0 && readAll(server.file()).empty(),
 	      "with serving off modbus.bin is empty");
