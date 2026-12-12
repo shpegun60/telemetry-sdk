@@ -5,11 +5,13 @@
  *
  * A group-tree Model with every kind of Field Modbus carries - numbers of each
  * width, an enum, a bool, a struct with a bool and a nested struct inside, an
- * array, read-only and writable - and four maps of it: automatic; with a scope,
- * pins, a scale, the word order and a unit; read-only; read-only values as
- * holding registers. Each map is computed at compile time; the program prints
- * its runs in table and address order with the Field's path, so run.py holds
- * the layout to the one doc/ModbusMap.md describes.
+ * array, read-only and writable - and a Command and a Service (MB-1d), and
+ * maps of it: automatic; with a scope, pins, a scale, the word order and a
+ * unit; read-only; read-only values as holding registers; locked; unlocked;
+ * the calls alone with the Service pinned. Each map is computed at compile
+ * time; the program prints its runs in table and address order with the
+ * endpoint's path, a call's part after it, so run.py holds the layout to the
+ * one doc/ModbusMap.md describes.
  */
 #include <telemetry/Telemetry.hpp>
 #include <telemetry/modbus/Map.hpp>
@@ -52,6 +54,29 @@ inline std::uint64_t counter = 0;
 inline State state = State::Idle;
 inline std::uint8_t level = 3;
 inline std::int8_t tiny = -1;
+
+struct ScaleRequest {
+	float value = 0.0f;
+	std::uint16_t factor = 1;
+};
+
+struct ScaleReply {
+	float result = 0.0f;
+};
+
+struct Calls {
+	ts::CommandResult reset() noexcept
+	{
+		return ts::CommandResult::Executed;
+	}
+
+	ts::ServiceResult<ScaleReply> scale(const ScaleRequest& request) noexcept
+	{
+		return ts::ServiceResult<ScaleReply>::success({request.value * request.factor});
+	}
+};
+
+inline Calls calls{};
 } // namespace bench
 
 namespace bench {
@@ -63,7 +88,9 @@ inline constexpr ts::Model model{
               ts::field("Relay", relay), ts::field("Alarm", std::cref(alarm))),
     ts::group("adc", ts::field("Config", config), ts::field("Taps", taps),
               ts::field("Counter", counter), ts::field("State", state), ts::field("Level", level),
-              ts::field("Tiny", std::cref(tiny)))};
+              ts::field("Tiny", std::cref(tiny))),
+    ts::group("control", ts::command<&Calls::reset>("Reset", calls),
+              ts::service<&Calls::scale>("Scale", calls))};
 
 inline constexpr auto automatic = mb::map<model>();
 inline constexpr auto shaped = mb::map<model>(
@@ -87,18 +114,27 @@ inline constexpr mb::LockEntry lockLines[] = {
 inline constexpr auto locked =
     mb::map<model>(mb::lock(lockLines), mb::pin("power/metrology/Voltage", 0x3000));
 inline constexpr auto unlocked = mb::map<model>(mb::noLock());
+// The calls alone, the Service pinned: its request and call number from
+// 0x4000 in holding, its response and status from 0x4000 in input.
+inline constexpr auto callsAlone =
+    mb::map<model>(mb::only("control"), mb::pin("control/Scale", 0x4000));
 } // namespace bench
 
 namespace {
-std::string pathOf(telemetry::PackedId id)
+std::string pathOf(const mb::Run& run)
 {
 	const auto view = bench::model.view();
-	const auto group = id >> 16, entry = id & 0xffffu;
-	std::string path = view.fields.catalogs()[entry < 0x10000 ? group : 0].entries[entry].name;
+	const auto group = run.id >> 16, entry = run.id & 0xffffu;
+	std::string path = run.category == mb::Category::Command
+	                       ? view.commands.catalogs()[group].entries[entry].name
+	                   : run.category == mb::Category::Service
+	                       ? view.services.catalogs()[group].entries[entry].name
+	                       : view.fields.catalogs()[group].entries[entry].name;
 	using M = std::remove_cvref_t<decltype(bench::model)>;
 	for (auto g = group; g != M::noParent; g = M::groupParents[g])
 		path = std::string(view.fields.catalogs()[g].name) + "/" + path;
-	return path;
+	constexpr const char* parts[] = {"", "#request", "#call", "#response", "#status"};
+	return path + parts[static_cast<unsigned>(run.part)];
 }
 
 const char* tableName(mb::Table table)
@@ -128,7 +164,7 @@ void print(const char* name, const Map& map)
 	            unsigned(map.unitId), unsigned(map.largestField), unsigned(map.count));
 	for (const auto& run : map.runs())
 		std::printf("  %s 0x%04x %u %s %s %s served=%u scale=%g\n", tableName(run.table),
-		            unsigned(run.address), unsigned(run.count), pathOf(run.id).c_str(),
+		            unsigned(run.address), unsigned(run.count), pathOf(run).c_str(),
 		            run.writable() ? "rw" : "r", originName(run.origin), unsigned(run.served),
 		            run.scale);
 }
@@ -159,9 +195,11 @@ int main()
 	print("asHolding", bench::asHolding);
 	print("locked", bench::locked);
 	print("unlocked", bench::unlocked);
+	print("calls", bench::callsAlone);
 	const bool found = lookups(bench::automatic) && lookups(bench::shaped) &&
 	                   lookups(bench::readOnly) && lookups(bench::asHolding) &&
-	                   lookups(bench::locked) && lookups(bench::unlocked);
+	                   lookups(bench::locked) && lookups(bench::unlocked) &&
+	                   lookups(bench::callsAlone);
 	std::printf("lookups %s\n", found ? "ok" : "FAILED");
 	return found ? 0 : 1;
 }

@@ -36,6 +36,12 @@ read section by section.
 - **`verify`** against the image in host mode, behind a localhost relay:
   - passes on the server that serves its map, `--write` included;
   - fails, naming the entries, when the map it is given has moved.
+- **Commands and Services** (MB-1d), on a variant with a Command and a Service:
+  - `record` names each part as a line of its own, the part after the path
+    (`control/Mul#request`, `#call`, `#response`, `#status`);
+  - the rebuild under that lock keeps every part at its address, locked;
+  - `verify --write` reads every part and writes back only the Fields'
+    values: both calls' statuses still read 0, so nothing was called.
 - **`--cmake` and `--ninja`**: `telemetry_modbus_lock()` from an installed and
   relocated SDK. A consumer's build records the lock after the image links.
 

@@ -2,9 +2,10 @@
 """Modbus maps decided at compile time: the layout, the lookups and the build refusals.
 
 Builds Producer.cpp, whose Model carries every kind of Field Modbus maps, and
-runs it: the four maps it prints - automatic; scoped, pinned, scaled, low word
-first and unit 7; read-only; read-only values as holding registers - must be
-exactly the layout below, which follows doc/ModbusMap.md, and every address of
+runs it: the maps it prints - automatic; scoped, pinned, scaled, low word first
+and unit 7; read-only; read-only values as holding registers; locked; unlocked;
+the Commands and Services alone - must be exactly the layout below, which
+follows doc/ModbusMap.md (calls after every Field), and every address of
 every run must find its run. Negative.cpp must build with CASE=0 and fail for
 each other CASE with its own refusal. No board, no network.
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
@@ -22,18 +23,24 @@ ROOT = HERE.parents[1]
 SOURCES = ['lib/telemetry/model/Adapter.cpp', 'lib/telemetry/abi/StructuredAbi.cpp']
 
 EXPECTED = """\
-map automatic words=0 unit=0 largest=14 runs=11
+map automatic words=0 unit=0 largest=14 runs=17
   coil 0x0000 1 power/Relay rw auto served=0 scale=1
   discrete 0x0000 1 power/Alarm r auto served=0 scale=1
   input 0x0000 2 power/metrology/Voltage r auto served=0 scale=1
   input 0x0002 2 power/metrology/Current r auto served=0 scale=1
   input 0x0004 4 power/metrology/Energy r auto served=0 scale=1
   input 0x0008 1 adc/Tiny r auto served=0 scale=1
+  input 0x0009 2 control/Reset#status r auto served=0 scale=1
+  input 0x000b 2 control/Scale#response r auto served=0 scale=1
+  input 0x000d 2 control/Scale#status r auto served=0 scale=1
   holding 0x0000 8 adc/Config rw auto served=0 scale=1
   holding 0x0008 4 adc/Taps rw auto served=0 scale=1
   holding 0x000c 4 adc/Counter rw auto served=0 scale=1
   holding 0x0010 1 adc/State rw auto served=0 scale=1
   holding 0x0011 1 adc/Level rw auto served=0 scale=1
+  holding 0x0012 1 control/Reset#call rw auto served=0 scale=1
+  holding 0x0013 3 control/Scale#request rw auto served=0 scale=1
+  holding 0x0016 1 control/Scale#call rw auto served=0 scale=1
 map shaped words=1 unit=7 largest=14 runs=6
   coil 0x0000 1 power/Relay rw auto served=0 scale=1
   discrete 0x0000 1 power/Alarm r auto served=0 scale=1
@@ -53,7 +60,7 @@ map readOnly words=0 unit=0 largest=14 runs=11
   input 0x0018 1 adc/State r auto served=0 scale=1
   input 0x0019 1 adc/Level r auto served=0 scale=1
   input 0x001a 1 adc/Tiny r auto served=0 scale=1
-map asHolding words=0 unit=0 largest=14 runs=11
+map asHolding words=0 unit=0 largest=14 runs=17
   coil 0x0000 1 power/Relay rw auto served=0 scale=1
   discrete 0x0000 1 power/Alarm r auto served=0 scale=1
   holding 0x0000 2 power/metrology/Voltage r auto served=0 scale=1
@@ -65,30 +72,55 @@ map asHolding words=0 unit=0 largest=14 runs=11
   holding 0x0018 1 adc/State rw auto served=0 scale=1
   holding 0x0019 1 adc/Level rw auto served=0 scale=1
   holding 0x001a 1 adc/Tiny r auto served=0 scale=1
-map locked words=0 unit=0 largest=14 runs=11
+  holding 0x001b 1 control/Reset#call rw auto served=0 scale=1
+  holding 0x001c 2 control/Reset#status r auto served=0 scale=1
+  holding 0x001e 3 control/Scale#request rw auto served=0 scale=1
+  holding 0x0021 1 control/Scale#call rw auto served=0 scale=1
+  holding 0x0022 2 control/Scale#response r auto served=0 scale=1
+  holding 0x0024 2 control/Scale#status r auto served=0 scale=1
+map locked words=0 unit=0 largest=14 runs=17
   coil 0x0000 1 power/Relay rw auto served=0 scale=1
   discrete 0x0000 1 power/Alarm r auto served=0 scale=1
   input 0x0000 4 power/metrology/Energy r lock served=0 scale=1
   input 0x3000 2 power/metrology/Voltage r pin served=0 scale=1
   input 0x3002 2 power/metrology/Current r auto served=0 scale=1
   input 0x3004 1 adc/Tiny r auto served=0 scale=1
+  input 0x3005 2 control/Reset#status r auto served=0 scale=1
+  input 0x3007 2 control/Scale#response r auto served=0 scale=1
+  input 0x3009 2 control/Scale#status r auto served=0 scale=1
   holding 0x0100 8 adc/Config rw lock served=0 scale=1
   holding 0x0203 4 adc/Taps rw auto served=0 scale=1
   holding 0x0207 4 adc/Counter rw auto served=0 scale=1
   holding 0x020b 1 adc/State rw auto served=0 scale=1
   holding 0x020c 1 adc/Level rw auto served=0 scale=1
-map unlocked words=0 unit=0 largest=14 runs=11
+  holding 0x020d 1 control/Reset#call rw auto served=0 scale=1
+  holding 0x020e 3 control/Scale#request rw auto served=0 scale=1
+  holding 0x0211 1 control/Scale#call rw auto served=0 scale=1
+map unlocked words=0 unit=0 largest=14 runs=17
   coil 0x0000 1 power/Relay rw auto served=0 scale=1
   discrete 0x0000 1 power/Alarm r auto served=0 scale=1
   input 0x0000 2 power/metrology/Voltage r auto served=0 scale=1
   input 0x0002 2 power/metrology/Current r auto served=0 scale=1
   input 0x0004 4 power/metrology/Energy r auto served=0 scale=1
   input 0x0008 1 adc/Tiny r auto served=0 scale=1
+  input 0x0009 2 control/Reset#status r auto served=0 scale=1
+  input 0x000b 2 control/Scale#response r auto served=0 scale=1
+  input 0x000d 2 control/Scale#status r auto served=0 scale=1
   holding 0x0000 8 adc/Config rw auto served=0 scale=1
   holding 0x0008 4 adc/Taps rw auto served=0 scale=1
   holding 0x000c 4 adc/Counter rw auto served=0 scale=1
   holding 0x0010 1 adc/State rw auto served=0 scale=1
   holding 0x0011 1 adc/Level rw auto served=0 scale=1
+  holding 0x0012 1 control/Reset#call rw auto served=0 scale=1
+  holding 0x0013 3 control/Scale#request rw auto served=0 scale=1
+  holding 0x0016 1 control/Scale#call rw auto served=0 scale=1
+map calls words=0 unit=0 largest=0 runs=6
+  input 0x4000 2 control/Scale#response r pin served=0 scale=1
+  input 0x4002 2 control/Scale#status r pin served=0 scale=1
+  input 0x4004 2 control/Reset#status r auto served=0 scale=1
+  holding 0x4000 3 control/Scale#request rw pin served=0 scale=1
+  holding 0x4003 1 control/Scale#call rw pin served=0 scale=1
+  holding 0x4004 1 control/Reset#call rw auto served=0 scale=1
 lookups ok
 """
 
@@ -98,6 +130,8 @@ REFUSALS = {
     9: 'scaleNotPositive', 10: 'optionWrittenTwice', 11: 'optionWrittenTwice', 12: 'optionOutsideScope',
     13: 'addressOutOfRange', 14: 'pathNamesNothing', 15: 'pathNamesNothing', 16: 'optionWrittenTwice',
     17: 'lockOverlaps', 18: 'lockOverlaps', 19: 'lockLineEmpty', 20: 'lockLineEmpty', 21: 'optionWrittenTwice',
+    22: 'scaleOnCall', 23: 'optionOutsideScope', 24: 'mapPastLastAddress', 25: 'pinsOverlap',
+    26: 'pathNamesNothing',
 }
 
 
@@ -137,7 +171,9 @@ def main():
                 print(f'line {i + 1}: expected {a!r}\n         got      {b!r}')
                 break
         sys.exit('the maps differ from the layout of doc/ModbusMap.md' + (ran.stderr and '\n' + ran.stderr))
-    print('layout: 6 maps, 61 runs as expected; every address finds its run')
+    maps = sum(line.startswith('map ') for line in EXPECTED.splitlines())
+    runs = sum(line.startswith('  ') for line in EXPECTED.splitlines())
+    print(f'layout: {maps} maps, {runs} runs as expected; every address finds its run')
 
     accepted = subprocess.run(flags(compiler, False) + ['-fsyntax-only', '-DCASE=0', str(HERE / 'Negative.cpp')],
                               capture_output=True, text=True)
@@ -151,7 +187,8 @@ def main():
         if not re.search(refusal, result.stderr):
             sys.exit(f'CASE={case} was refused without {refusal}:\n' + result.stderr[-3000:])
         print(f'refused-{case}: {refusal}')
-    print(f'Modbus layout: 6 maps as designed, {len(REFUSALS)} build refusals')
+    maps = sum(line.startswith('map ') for line in EXPECTED.splitlines())
+    print(f'Modbus layout: {maps} maps as designed, {len(REFUSALS)} build refusals')
 
 
 if __name__ == '__main__':

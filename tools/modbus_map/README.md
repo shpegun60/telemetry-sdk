@@ -17,7 +17,9 @@ beside it. An installed SDK puts both under `share/telemetry/tools/`.
   whole. The image must carry two things:
   - the run table behind the `TMBR` marker, which `modbus::Server` keeps in
     flash: version, length and hash (format in
-    [Server.hpp](../../lib/integration/modbus/Server.hpp));
+    [Server.hpp](../../lib/integration/modbus/Server.hpp)). Version 2 names
+    each run's part of a Command or a Service; version 1, before MB-1d, is
+    read too;
   - the packed descriptor of the same fingerprint, which names each run by
     its path.
 
@@ -38,7 +40,9 @@ python tools/modbus_map/modbus_map.py verify 10.0.0.7 devices/bench/telemetry/mo
 ```
 
 - **`record <image>`** writes the lock:
-  - every run, named by its path, at the address the image serves;
+  - every run, named by its path, at the address the image serves; a part of
+    a Command or a Service is named by its path and part, such as
+    `control/Scale#request`, `#call`, `#response` and `#status`;
   - every old line that no run serves as written, kept as `retired`, so its
     addresses stay a hole that the next build never reuses;
   - a line you retired by hand stays retired.
@@ -58,8 +62,10 @@ python tools/modbus_map/modbus_map.py verify 10.0.0.7 devices/bench/telemetry/mo
   - the unmapped addresses between entries must answer exception 02;
   - 126 registers in one read must answer exception 03.
 
-  `--write` also writes each writable value back with the value just read, then
-  reads it again. Nothing else is ever written. The port is the one the map
+  `--write` also writes each writable Field value back with the value just
+  read, then reads it again. Nothing else is ever written: the request and the
+  call number of a Command or a Service are read, never written, because a
+  write would call it. The port is the one the map
   names, else 502. The unit id is the map's, and 1 when the map answers any.
   It prints one line per entry and a summary.
 

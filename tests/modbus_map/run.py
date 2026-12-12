@@ -275,6 +275,41 @@ def main():
         check(code == 1 and 'FAIL' in said, 'verify names the entries a moved map answers wrongly')
     finally:
         relay.close()
+
+    # Commands and Services (MB-1d): each part a line of the lock, the part
+    # after the path; verify reads every part and calls nothing, --write too.
+    calls_dir = out / 'calls'
+    if calls_dir.exists():
+        shutil.rmtree(calls_dir)
+    calls_dir.mkdir()
+    calls_lock = calls_dir / 'telemetry_modbus_lock.hpp'
+    with_calls = builder.build(4)
+    code, said = tool('record', with_calls, '--lock', calls_lock)
+    text = calls_lock.read_text(encoding='utf-8') if calls_lock.exists() else ''
+    parts = ('Reset#call', 'Reset#status', 'Mul#request', 'Mul#call', 'Mul#response', 'Mul#status')
+    check(code == 0 and all(f'"control/{part}",' in text for part in parts) and
+          'Reset#request' not in text and 'Reset#response' not in text,
+          'record names each part of a Command and a Service: control/Mul#request, #call, #response, #status')
+    rebuilt = builder.build(4, calls_lock)
+    code, said = tool('check', rebuilt, '--lock', calls_lock)
+    check(code == 0 and [r[:3] for r in runs(rebuilt)] == [r[:3] for r in runs(with_calls)] and
+          all(r[4] == '1' for r in runs(rebuilt)),
+          'rebuilt under that lock every part keeps its address, locked; check passes')
+    folder = calls_dir / 'files'
+    folder.mkdir()
+    subprocess.run([str(rebuilt), 'files', str(folder)], check=True)
+    statuses = [int(r[1], 16) for r in runs(rebuilt) if r[5] == '4']
+    relay = Relay(rebuilt)
+    try:
+        code, said = tool('verify', f'127.0.0.1:{relay.port}', folder / 'modbus.bin', '--write')
+        written = said.count('written back and read again')
+        replies = [relay.ask(struct.pack('>HHHBBHH', 1, 0, 6, 1, 4, address, 2)) for address in statuses]
+        check(code == 0 and 'control/Mul#request' in said and 'control/Reset#call' in said and
+              written == 5 and len(statuses) == 2 and all(reply[7:] == bytes([4, 4, 0, 0, 0, 0]) for reply in replies),
+              'verify --write reads every part of the calls, writes back only the five writable Field values, '
+              'and calls nothing: both statuses still read 0, 0')
+    finally:
+        relay.close()
     if args.cmake:
         cmake_check(args, out)
     print(f'modbus_map: {checks} checks, 0 failures')

@@ -15,8 +15,12 @@ No board is used. The behaviour checked is the one the
   - every kind of Field Modbus carries;
   - getters and setters that count their calls;
   - setters that answer Busy or InvalidValue;
-  - a plain map, and one with two scaled Fields, the low word first and unit 7.
-- [`Check.cpp`](Check.cpp) is built and run. It makes 60 checks: requests whose
+  - a plain map, and one with two scaled Fields, the low word first and unit 7;
+  - a second Model with Commands and Services (MB-1d): a Command without a
+    request, one whose request has a range, and a Service whose answer its
+    request decides; its maps automatic, pinned with read-only values as
+    holding registers, read-only, scoped and locked.
+- [`Check.cpp`](Check.cpp) is built and run. It makes 90 checks: requests whose
   replies are compared byte for byte, and `modbus.bin` read back in pieces of
   seven bytes. The requests cover:
   - every function code (01-06, 15, 16), and a read that starts inside a value
@@ -33,7 +37,15 @@ No board is used. The behaviour checked is the one the
   - a write over two Fields that stops at the one that refuses;
   - `serve(false)`;
   - the MBAP header (transaction id echoed, a wrong protocol id or length
-    answered with nothing) and the unit id.
+    answered with nothing) and the unit id;
+  - calls: a Command by FC06 and its retry with the same number (not called
+    again), one by FC16 with its request read back, a request outside its
+    range (03, nothing called), Busy (06, answered the same on a retry),
+    Accepted, a Service's response and status in one read, its refusals (03
+    with the response zeroed, 06, 04), a write over a Field and a call
+    together, a call number written without its request or over part of it
+    (02), the pinned map with read-only values as holding registers, and the
+    maps read-only, scoped and locked.
 
   For `modbus.bin` it checks the header (TMB1, the word order, the unit and
   port, the entry count, the descriptor's fingerprint, the hash), the order of
@@ -41,7 +53,10 @@ No board is used. The behaviour checked is the one the
   empty file while serving is off. Then it reads the same bytes as a host does,
   with `wire/ModbusMapWire.hpp`: accepted with the header and an entry as
   served, and refused, each for its own reason, with a wrong magic, version,
-  reserved bit, size, hash, entry or order, and when empty.
+  reserved bit, size, hash, entry or order, when empty, with a reserved entry
+  byte set and with a Field's entry naming a call's part. A version-1 map
+  (24-byte entries) is still read. The call map's file names each part with
+  its category, and the TMBR image carries the part and category of each run.
 - [`Device.cpp`](Device.cpp) builds the Model's `DeviceServer` with
   `.modbus = true` and without it. The first must list `/telemetry/modbus.bin`
   after the telemetry's four files, and the second none. The file is read
@@ -64,9 +79,10 @@ No board is used. The behaviour checked is the one the
 
 - [`Arm.cpp`](Arm.cpp), with `--arm-cxx`, is compiled at `-Os` for Cortex-M7.
   The object may not reference malloc, free or operator new. The sizes are
-  printed: the server's code and `modbus.bin`, about 5.2 KB with GCC 14.3; the
-  bench map, 544 bytes of flash; the server object, 48 bytes of RAM. CI runs
-  this in the Cortex-M7 module job.
+  printed: the code of both servers (the plain map's and the call map's) and
+  of `modbus.bin`, 9,024 bytes with GCC 14.3; the bench map, 560 bytes of
+  flash; the plain server object, 48 bytes of RAM. CI runs this in the
+  Cortex-M7 module job.
 
 ```sh
 python3 -m venv /tmp/mb && /tmp/mb/bin/pip install pymodbus==3.16.3

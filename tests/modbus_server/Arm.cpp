@@ -13,6 +13,7 @@
 
 namespace {
 mb::Server<bench::plain> modbus;
+mb::Server<bench::callMap> calling; // Commands and Services (MB-1d)
 } // namespace
 
 // One Modbus TCP ADU in, its reply out: what an application's port 502 calls.
@@ -21,6 +22,13 @@ std::size_t armServeTcp(const std::byte* request, std::size_t size, std::byte* r
 	const auto out = modbus.serveTcp(std::span<const std::byte>(request, size),
 	                                 std::span<std::byte>(reply, mb::maxTcpBytes));
 	return out.size();
+}
+
+// One request PDU to the map of Commands and Services: a call runs in it.
+std::size_t armServeCall(const std::byte* request, std::size_t size, std::byte* reply) noexcept
+{
+	return calling.serve(std::span<const std::byte>(request, size),
+	                     std::span<std::byte>(reply, mb::maxPduBytes));
 }
 
 // A read of modbus.bin, as DeviceServer's file table makes one.

@@ -100,6 +100,89 @@ inline constexpr auto plain = mb::map<model>();
 inline constexpr auto shaped = mb::map<model>(
     mb::scaled("power/metrology/Current", 0.01, mb::UInt16), mb::scaled("adc/Taps", 0.5, mb::Int16),
     mb::wordOrder(mb::LowWordFirst), mb::unit(7));
+
+// Commands and Services on the map (MB-1d): a Command without a request, one
+// whose request has a range, and a Service whose answer the request decides.
+struct MoveRequest {
+	std::uint16_t speed = 0;
+	std::int16_t steps = 0;
+};
+
+struct MulRequest {
+	std::int32_t value = 0;
+	std::uint16_t factor = 1;
+};
+
+struct MulReply {
+	std::int32_t result = 0;
+	bool overflow = false;
+};
+} // namespace bench
+
+template<>
+struct telemetry::reflection::TypeReflection<bench::MoveRequest> {
+	static constexpr auto limits = telemetry::memberLimits(telemetry::range("speed", 0, 1000));
+};
+
+namespace bench {
+struct Calls {
+	unsigned resets = 0, moves = 0, muls = 0;
+	MoveRequest lastMove{};
+	ts::CommandResult moveAnswer = ts::CommandResult::Executed;
+
+	ts::CommandResult reset() noexcept
+	{
+		++resets;
+		return ts::CommandResult::Executed;
+	}
+
+	ts::CommandResult move(const MoveRequest& request) noexcept
+	{
+		++moves;
+		lastMove = request;
+		return moveAnswer;
+	}
+
+	// factor 0 is an invalid argument, 99 busy, 98 a failure.
+	ts::ServiceResult<MulReply> mul(const MulRequest& request) noexcept
+	{
+		++muls;
+		if (request.factor == 0)
+			return ts::ServiceResult<MulReply>::failure(ts::ServiceStatus::InvalidArgument);
+		if (request.factor == 99)
+			return ts::ServiceResult<MulReply>::failure(ts::ServiceStatus::Busy);
+		if (request.factor == 98)
+			return ts::ServiceResult<MulReply>::failure(ts::ServiceStatus::Failed);
+		return ts::ServiceResult<MulReply>::success({request.value * request.factor, false});
+	}
+};
+
+inline Calls calls{};
+inline std::uint16_t limit = 500;
+
+inline constexpr ts::Model callModel{
+    ts::group("drive", ts::field("Limit", limit)),
+    ts::group("control", ts::command<&Calls::reset>("Reset", calls),
+              ts::command<&Calls::move>("Move", calls), ts::service<&Calls::mul>("Mul", calls))};
+
+// holding: Limit 0x0000, Reset's call 0x0001, Move's request 0x0002 (2) and
+// call 0x0004, Mul's request 0x0005 (3) and call 0x0008; input: Reset's
+// status 0x0000 (2), Move's 0x0002 (2), Mul's response 0x0004 (3) and status 0x0007 (2).
+inline constexpr auto callMap = mb::map<callModel>();
+// Mul pinned at 0x4000 with read-only values as holding registers: its
+// request, call number, response and status one after another from the pin.
+inline constexpr auto callHolding =
+    mb::map<callModel>(mb::pin("control/Mul", 0x4000), mb::readOnlyAsHolding());
+inline constexpr auto callReadOnly = mb::map<callModel>(mb::readOnly());
+inline constexpr auto callScoped = mb::map<callModel>(mb::except("control/Move"));
+// The lock keeps Mul's four parts; Move's request and call number are not
+// adjacent in it, so Move takes new addresses and both its lines stay holes.
+inline constexpr mb::LockEntry callLock[] = {
+    {"control/Mul#request", mb::Holding, 0x0100, 3},  {"control/Mul#call", mb::Holding, 0x0103, 1},
+    {"control/Mul#response", mb::Input, 0x0100, 3},   {"control/Mul#status", mb::Input, 0x0103, 2},
+    {"control/Move#request", mb::Holding, 0x0200, 2}, {"control/Move#call", mb::Holding, 0x0210, 1},
+};
+inline constexpr auto callLocked = mb::map<callModel>(mb::lock(callLock));
 } // namespace bench
 
 #endif // TELEMETRY_TESTS_MODBUS_SERVER_BENCH_HPP

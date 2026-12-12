@@ -32,6 +32,20 @@
  * fails stay written, and the reply is that Field's exception. Every address
  * is checked before anything is written.
  *
+ * A Command or a Service (MB-1d) is a request block and a call number in
+ * holding registers, and a response block and a status in input registers.
+ * One write of the whole request and the call number is one call, when the
+ * number differs from the last one served: the request is checked as a
+ * write is, the call runs before the reply, and its outcome is the reply -
+ * the normal one for a call done or accepted, exception 03 for an invalid
+ * argument, 06 for busy, 04 for a failure. The same number again runs
+ * nothing and answers as the first time did, so a master's retry is never
+ * a second call. The status holds the last call number and its code
+ * (CallCode); the request block reads back the request last called with,
+ * the response block a Service's response to that call (zeros after a
+ * refusal). A write over part of a request and its call number is
+ * exception 02 and runs nothing.
+ *
  * The getters and setters run in the owner loop, as for telemetry; it is
  * never called from an interrupt (TELEMETRY_ASSERT_OWNER()).
  *
@@ -41,11 +55,14 @@
  * hash, beside the descriptor the image carries. 32 bytes of header, then 24
  * bytes a run:
  *
- *    0 char[4] "TMBR"   4 u8 version = 1   5 u8 runBytes = 24   6 u16 0
+ *    0 char[4] "TMBR"   4 u8 version = 2   5 u8 runBytes = 24   6 u16 0
  *    8 u32 runCount    12 u8 unitId  13 u8 wordOrder  14 u16 0
  *   16 u64 descriptorFingerprint   24 u64 FNV-1a-64 of the run bytes
  *   run: 0 f64 scale  8 u32 count  12 u32 packedId  16 u16 address
- *        18 u8 table  19 u8 access  20 u8 origin  21 u8 served  22 u16 0
+ *        18 u8 table  19 u8 access  20 u8 origin  21 u8 served
+ *        22 u8 part (0 a Field's value, 1 request, 2 call number, 3 response,
+ *           4 status)  23 u8 category (1 Field, 2 Command, 3 Service)
+ * Version 1, before MB-1d, had zeros in bytes 22 and 23: every run a Field's.
  *
  * file() is /telemetry/modbus.bin, the map as a host reads it (TMB1): a
  * DeviceServer built with .modbus = true lists it, or an application puts it
@@ -72,6 +89,7 @@
 #include <cstdint>
 #include <limits>
 #include <span>
+#include <type_traits>
 
 namespace telemetry::modbus {
 
@@ -90,8 +108,19 @@ inline constexpr std::size_t maxPduBytes = 253;
 // A Modbus TCP ADU: the 7-byte MBAP header and a PDU.
 inline constexpr std::size_t mbapBytes = 7;
 inline constexpr std::size_t maxTcpBytes = mbapBytes + maxPduBytes;
-// modbus.bin (TMB1): a 32-byte header, then one 24-byte entry per value.
+// modbus.bin (TMB1 version 2): a 32-byte header, then one 32-byte entry per value.
 inline constexpr std::size_t mapHeaderBytes = 32;
+
+// What the status block of a Command or a Service says of its last call
+// (MB-1d), the second of its two registers.
+enum class CallCode : std::uint16_t {
+	None = 0,           // no call served since the device started
+	Done = 1,           // a Command executed, a Service answered
+	Accepted = 2,       // a Command queued by its owner to run later
+	Busy = 3,           // refused for now: exception 06
+	Failed = 4,         // a failure, or the endpoint unavailable: exception 04
+	InvalidArgument = 5 // the endpoint refused the request: exception 03
+};
 
 namespace detail {
 
@@ -245,7 +274,7 @@ consteval auto runImage() noexcept
 	out[1] = 'M';
 	out[2] = 'B';
 	out[3] = 'R';
-	out[4] = 1;
+	out[4] = 2;
 	out[5] = static_cast<std::uint8_t>(imageRunBytes);
 	put(8, runs, 4);
 	out[12] = map.unitId;
@@ -263,6 +292,8 @@ consteval auto runImage() noexcept
 		out[at + 19] = run.access;
 		out[at + 20] = static_cast<std::uint8_t>(run.origin);
 		out[at + 21] = run.served;
+		out[at + 22] = static_cast<std::uint8_t>(run.part);
+		out[at + 23] = static_cast<std::uint8_t>(run.category);
 		for (std::size_t b = 0; b < imageRunBytes; ++b) {
 			hash ^= out[at + b];
 			hash *= telemetry::descriptor::fingerprintPrime;
@@ -286,8 +317,14 @@ inline void keep(const void* address) noexcept
 
 template<const auto& map>
 class Server {
-	static constexpr std::size_t valueBytes = map.largestField == 0 ? 1 : map.largestField;
+	// A Field's value read or written, or a request taken in before its call.
+	static constexpr std::size_t valueBytes = std::max<std::size_t>(
+	    {std::size_t{map.largestField}, std::size_t{map.largestRequest}, std::size_t{1}});
 	static constexpr std::size_t scratchBytes = map.scratch == 0 ? 1 : map.scratch;
+	static constexpr std::size_t callBytes = map.callBytes == 0 ? 1 : map.callBytes;
+	static constexpr std::size_t callSlots = map.callCount == 0 ? 1 : map.callCount;
+	// A map without Commands or Services compiles none of their paths.
+	static constexpr bool hasCalls = map.callCount != 0;
 
 public:
 	// The run table behind its TMBR marker, as modbus_map.py reads it (above).
@@ -379,7 +416,13 @@ public:
 			}
 			const auto& run = map.table[low];
 			const auto model = map.model();
-			const TypeId field = *model.fieldTypeId(run.id);
+			TypeId field = detail::noEnum;
+			if constexpr (map.callCount != 0) {
+				field = detail::runType(model, run);
+			} else {
+				const auto type = model.fieldTypeId(run.id);
+				field = type ? *type : detail::noEnum;
+			}
 			const auto leaf = detail::runLeaf(model.types, map.registersOfType, map.valuesOfType,
 			                                  run, field, index - map.firstValue[low]);
 			return detail::entry(run, leaf);
@@ -394,7 +437,7 @@ public:
 				return static_cast<std::uint8_t>("TMB1"[offset]);
 			switch (offset) {
 				case 4:
-					return 1; // version
+					return 2; // version
 				case 5:
 					return static_cast<std::uint8_t>(map.words);
 				case 6:
@@ -501,9 +544,18 @@ private:
 	static detail::Leaf locate(const ModelView& model, const Run& run,
 	                           std::uint32_t offset) noexcept
 	{
-		const auto type = model.fieldTypeId(run.id);
-		if (!type)
+		TypeId found = detail::noEnum;
+		if constexpr (hasCalls) {
+			if (run.part == Part::Call || run.part == Part::Status)
+				return {2 * offset, offset, ScalarCode::U16, 1};
+			found = detail::runType(model, run);
+		} else {
+			const auto field = model.fieldTypeId(run.id);
+			found = field ? *field : detail::noEnum;
+		}
+		if (found == detail::noEnum)
 			return {};
+		const auto type = &found;
 		if (run.scaled()) {
 			const auto served = static_cast<ScalarCode>(run.served);
 			const auto per = scalarRegisters(served);
@@ -646,6 +698,9 @@ private:
 	// the device-side twin of a host's check, before the setter runs.
 	static bool declared(const Run& run, const detail::Leaf& leaf, std::uint64_t bits) noexcept
 	{
+		// A request's ranges are its members'; a Field's own range is never a call's.
+		if (run.part != Part::Value && leaf.owner == detail::noEnum)
+			return true;
 		for (std::uint32_t i = 0; i < map.rangeCount; ++i) {
 			const auto& range = map.ranges[i];
 			const bool mine = leaf.owner == detail::noEnum
@@ -716,6 +771,18 @@ private:
 			if (run == nullptr || (writing && !run->writable()))
 				return Exception::IllegalDataAddress;
 			const auto stop = std::min<std::uint32_t>(run->end(), end);
+			// A call's request and its number are written together, whole.
+			if (hasCalls && writing && (run->part == Part::Request || run->part == Part::Call)) {
+				const auto* slot = map.call(*run);
+				if (slot == nullptr)
+					return Exception::IllegalDataAddress;
+				const auto request = requestRegisters(*slot);
+				const std::uint32_t first =
+				    run->part == Part::Request ? run->address : run->address - request;
+				const std::uint32_t last = run->part == Part::Request ? run->end() + 1 : run->end();
+				if (start > first || end < last)
+					return Exception::IllegalDataAddress;
+			}
 			if (writing && table != Table::Coil) {
 				const auto first = address - run->address, last = stop - run->address;
 				if (locate(model, *run, first).firstRegister != first ||
@@ -731,6 +798,125 @@ private:
 	{
 		const auto result = model.fields.readEncoded(id, std::span<std::byte>(value_), workspace_);
 		return result.dispatch == DispatchStatus::Ok;
+	}
+
+	static std::uint32_t requestRegisters(const CallSlot& slot) noexcept
+	{
+		return slot.request < map.registersOfType.size() ? map.registersOfType[slot.request] : 0;
+	}
+
+	std::uint32_t slotIndex(const CallSlot& slot) const noexcept
+	{
+		return static_cast<std::uint32_t>(&slot - map.calls.data());
+	}
+
+	// The bytes a run's registers are read from: a Field's value through its
+	// getter; a call's stored request or response; its number and its code,
+	// two u16 little-endian words. nullptr when the getter fails.
+	const std::byte* load(const ModelView& model, const Run& run) noexcept
+	{
+		if constexpr (hasCalls) {
+			if (run.part != Part::Value) {
+				const auto* slot = map.call(run);
+				if (slot == nullptr)
+					return nullptr;
+				auto& store = calls_;
+				const auto& state = store.states[slotIndex(*slot)];
+				switch (run.part) {
+					case Part::Request:
+						return store.data.data() + slot->requestAt;
+					case Part::Response:
+						return store.data.data() + slot->responseAt;
+					default:
+						detail::storeLittle(store.word.data(), state.number, 2);
+						detail::storeLittle(store.word.data() + 2,
+						                    static_cast<std::uint16_t>(state.code), 2);
+						return store.word.data();
+				}
+			}
+		}
+		return readField(model, run.id) ? value_.data() : nullptr;
+	}
+
+	static Exception fromCode(CallCode code) noexcept
+	{
+		switch (code) {
+			case CallCode::Busy:
+				return Exception::ServerDeviceBusy;
+			case CallCode::Failed:
+				return Exception::ServerDeviceFailure;
+			case CallCode::InvalidArgument:
+				return Exception::IllegalDataValue;
+			default:
+				return Exception::None;
+		}
+	}
+
+	static CallCode codeOf(const EncodedCommandResult& result) noexcept
+	{
+		if (result.dispatch == DispatchStatus::InvalidPayload)
+			return CallCode::InvalidArgument;
+		if (result.dispatch != DispatchStatus::Ok)
+			return CallCode::Failed;
+		switch (result.endpointStatus) {
+			case CommandResult::Executed:
+				return CallCode::Done;
+			case CommandResult::Accepted:
+				return CallCode::Accepted;
+			case CommandResult::ArgumentCountMismatch:
+			case CommandResult::InvalidValue:
+				return CallCode::InvalidArgument;
+			case CommandResult::Busy:
+				return CallCode::Busy;
+			default:
+				return CallCode::Failed;
+		}
+	}
+
+	static CallCode codeOf(const EncodedCallResult& result, std::uint32_t expected) noexcept
+	{
+		if (result.dispatch == DispatchStatus::InvalidPayload)
+			return CallCode::InvalidArgument;
+		if (result.dispatch != DispatchStatus::Ok)
+			return CallCode::Failed;
+		switch (result.endpointStatus) {
+			case ServiceStatus::Ok:
+				return result.written == expected ? CallCode::Done : CallCode::Failed;
+			case ServiceStatus::InvalidArgument:
+				return CallCode::InvalidArgument;
+			case ServiceStatus::Busy:
+				return CallCode::Busy;
+			default:
+				return CallCode::Failed;
+		}
+	}
+
+	// A write of a call number: the call runs with the request taken in,
+	// once per new number; the same number again answers as it did.
+	Exception call(const ModelView& model, const Run& run, std::uint16_t number) noexcept
+	{
+		const auto* slot = map.call(run);
+		if (slot == nullptr)
+			return Exception::IllegalDataAddress;
+		auto& state = calls_.states[slotIndex(*slot)];
+		if (state.code != CallCode::None && state.number == number)
+			return fromCode(state.code);
+		const std::span<const std::byte> request(value_.data(), slot->requestBytes);
+		std::copy(request.begin(), request.end(), calls_.data.begin() + slot->requestAt);
+		const std::span<std::byte> response(calls_.data.data() + slot->responseAt,
+		                                    slot->responseBytes);
+		CallCode code = CallCode::Failed;
+		if (slot->category == Category::Command) {
+			code = codeOf(model.commands.executeEncoded(slot->id, request, workspace_));
+		} else {
+			code = codeOf(model.services.callEncoded(slot->id, request, response, workspace_),
+			              slot->responseBytes);
+			if (code != CallCode::Done)
+				std::fill(response.begin(), response.end(), std::byte{0});
+		}
+		state.number = number;
+		state.code = code;
+		return fromCode(code);
 	}
 
 	std::size_t readBits(Table table, std::span<const std::byte> pdu,
@@ -784,13 +970,13 @@ private:
 			const auto* run = map.find(table, address);
 			const auto stop = std::min<std::uint32_t>(run->end(), start + quantity);
 			// One getter call per Field, however many of its registers.
-			if (!readField(model, run->id))
+			const std::byte* source = load(model, *run);
+			if (source == nullptr)
 				return refuse(function, Exception::ServerDeviceFailure, reply);
 			for (; address < stop; ++address, out += 2) {
 				const auto offset = address - run->address;
 				const auto leaf = locate(model, *run, offset);
-				detail::storeBig(
-				    out, registerOf(*run, leaf, value_.data(), offset - leaf.firstRegister));
+				detail::storeBig(out, registerOf(*run, leaf, source, offset - leaf.firstRegister));
 			}
 		}
 		reply[0] = pdu[0];
@@ -809,6 +995,29 @@ private:
 		for (auto address = start; address < start + quantity;) {
 			const auto* run = map.find(Table::Holding, address);
 			const auto stop = std::min<std::uint32_t>(run->end(), start + quantity);
+			if constexpr (hasCalls) {
+				if (run->part == Part::Call) {
+					if (const auto why =
+					        call(model, *run, detail::loadBig(data + 2 * (address - start)));
+					    why != Exception::None)
+						return why;
+					address = stop;
+					continue;
+				}
+				if (run->part == Part::Request) {
+					// The request taken in whole, checked as a write is; it
+					// runs with the call number that follows.
+					std::fill(value_.begin(), value_.end(), std::byte{0});
+					while (address < stop) {
+						const auto offset = address - run->address;
+						const auto leaf = locate(model, *run, offset);
+						if (!store(model, *run, leaf, data + 2 * (address - start), value_.data()))
+							return Exception::IllegalDataValue;
+						address += leaf.registers;
+					}
+					continue;
+				}
+			}
 			const auto bytes = wireBytesOf(model, run->id);
 			// A write that covers the whole Field needs no read first.
 			if ((address != run->address || stop != run->end()) && !readField(model, run->id))
@@ -907,6 +1116,23 @@ private:
 
 	alignas(std::max_align_t) std::array<std::byte, valueBytes> value_{};
 	WorkspaceStorage<scratchBytes> workspace_{};
+
+	// Every call's last number and code, and its request and response bytes;
+	// nothing for a map without Commands or Services.
+	struct CallState {
+		std::uint16_t number = 0;
+		CallCode code = CallCode::None;
+	};
+
+	struct CallStore {
+		std::array<CallState, callSlots> states{};
+		alignas(std::max_align_t) std::array<std::byte, callBytes> data{};
+		std::array<std::byte, 4> word{};
+	};
+
+	struct NoCalls {};
+
+	[[no_unique_address]] std::conditional_t<hasCalls, CallStore, NoCalls> calls_{};
 	bool serving_ = true;
 	std::uint8_t unit_ = map.unitId;
 	std::uint16_t port_ = 0;

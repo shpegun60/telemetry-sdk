@@ -499,15 +499,26 @@ struct ConnectionSession::Impl {
 			        "it was made for another descriptor (fingerprint %1, the descriptor's %2)")
 			        .arg(header.fingerprint, 16, 16, QLatin1Char('0'))
 			        .arg(schema.fingerprint(), 16, 16, QLatin1Char('0')));
-		std::vector<std::uint32_t> fields;
-		for (const auto& endpoint : schema.endpoints(descriptor::Category::Field))
-			fields.push_back(endpoint.id);
-		std::sort(fields.begin(), fields.end());
+		// Every entry names an endpoint of its own kind: a Field's value, or a
+		// part of a Command or a Service (MB-1d), whose ids may be a Field's too.
+		std::array<std::vector<std::uint32_t>, 3> ids;
+		const descriptor::Category kinds[3] = {descriptor::Category::Field,
+		                                       descriptor::Category::Command,
+		                                       descriptor::Category::Service};
+		for (std::size_t k = 0; k < 3; ++k) {
+			for (const auto& endpoint : schema.endpoints(kinds[k]))
+				ids[k].push_back(endpoint.id);
+			std::sort(ids[k].begin(), ids[k].end());
+		}
 		for (std::uint32_t i = 0; i < header.entryCount; ++i) {
 			const auto entry = map::entryAt(bytes, i);
-			if (!std::binary_search(fields.begin(), fields.end(), entry.packedId))
-				return mapFailed(QStringLiteral("it names Field 0x%1, which the descriptor lacks")
+			const auto k = static_cast<std::size_t>(entry.category) - 1;
+			if (!std::binary_search(ids[k].begin(), ids[k].end(), entry.packedId)) {
+				static const char* const names[3] = {"Field", "Command", "Service"};
+				return mapFailed(QStringLiteral("it names %1 0x%2, which the descriptor lacks")
+				                     .arg(QLatin1String(names[k]))
 				                     .arg(entry.packedId, 8, 16, QLatin1Char('0')));
+			}
 		}
 		mapBytes = std::move(mapRead.bytes);
 		mapRead.bytes = {};

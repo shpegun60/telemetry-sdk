@@ -285,8 +285,10 @@ public:
 	ModbusMapState modbusMapState() const noexcept;
 	// The bytes of modbus.bin once Known, checked: modbus_map::parse() takes
 	// them, their fingerprint is this connection's descriptor's, and every entry
-	// names one of its Fields. Read entries with modbus_map::entryAt() and join
-	// them to the descriptor for paths, types and units. Empty unless Known.
+	// names one of its endpoints of the entry's category - a Field, or a
+	// Command or Service whose part it is (MB-1d). Read entries with
+	// modbus_map::entryAt() and join them to the descriptor for paths, types
+	// and units. Empty unless Known.
 	QByteArray modbusMap() const;
 	// Why the map is Unreadable, in English; empty otherwise.
 	QString modbusMapProblem() const;

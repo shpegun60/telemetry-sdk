@@ -1,6 +1,6 @@
 /*
  * @file Map.hpp
- * @brief A Modbus map of a Model, decided at compile time: one run of addresses per Field.
+ * @brief A Modbus map of a Model, decided at compile time: a run of addresses per Field, up to four per call.
  * @author Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
  *
  * Declared in its own header beside the composition file; the branch files and
@@ -26,9 +26,19 @@
  * is a sorted constant table of runs in flash - one per Field - found by a
  * binary search, with no RAM and no heap. Nothing here is in the descriptor.
  *
+ * Commands and Services (MB-1d) come after every Field, Commands first, each
+ * a request and a call number in holding registers and a response and a
+ * status in input registers (or holding, read-only, under
+ * readOnlyAsHolding()); a pin places a call's request at its address in
+ * holding and its response at the same address in input; readOnly() leaves
+ * every call out. The lock names a call's parts "path#request", "#call",
+ * "#response" and "#status"; the request and the call number are one unit
+ * of it, and so are the response and the status.
+ *
  * Refused at compile time: a path that names nothing, a pin or a scale on a
  * member rather than a whole Field, pins that overlap, a map past address
- * 65535, a scale on a value that is not a number, an option written twice.
+ * 65535, a scale on a value that is not a number or on a call, an option
+ * written twice.
  *
  * The optional lock (doc/ModbusMap.md, "The lock"): a project that keeps
  * telemetry_modbus_lock.hpp on its include path, as it keeps
@@ -55,6 +65,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <limits>
 #include <span>
 #include <string_view>
@@ -101,10 +112,30 @@ enum class Origin : std::uint8_t {
 	Pin = 2
 };
 
+// What a run holds (MB-1d): a Field's value, or one part of a Command or a
+// Service - its request, its call number, its response, or its status.
+enum class Part : std::uint8_t {
+	Value = 0,
+	Request = 1,
+	Call = 2,
+	Response = 3,
+	Status = 4
+};
+
+// The kind of endpoint a run belongs to: a Command and a Field may share a
+// packed id, so the id alone does not say which.
+enum class Category : std::uint8_t {
+	Field = 1,
+	Command = 2,
+	Service = 3
+};
+
 // One line of the lock, telemetry_modbus_lock.hpp: where a Field's values were
 // served when modbus_map.py recorded the build, its first address and its
 // width in registers (in bits in a coil or discrete-input table). A retired
-// line names a path no longer served; its addresses stay a hole.
+// line names a path no longer served; its addresses stay a hole. A part of a
+// Command or a Service is a line of its own, the part after the path:
+// "control/Scale#request", "#call", "#response", "#status".
 struct LockEntry {
 	std::string_view path{};
 	Table table = Table::Holding;
@@ -141,7 +172,9 @@ inline constexpr std::span<const LockEntry> projectLock{};
 // is in registers, or in bits in a coil or discrete-input table. served is
 // the scalar the registers carry for a scaled Field, and 0 for one that is
 // not: then every value is served in its own scalar. The Field's type is the
-// Model's (ModelView::fieldTypeId(id)).
+// Model's (ModelView::fieldTypeId(id)). A part of a Command or a Service
+// (MB-1d) is a run too: its request or response type is the Model's, its call
+// number one u16 register, its status two.
 struct Run {
 	double scale = 1.0;
 	std::uint32_t count = 0;
@@ -151,6 +184,8 @@ struct Run {
 	std::uint8_t access = 1; // 1 read, 3 read and write
 	Origin origin = Origin::Automatic;
 	std::uint8_t served = 0;
+	Part part = Part::Value;
+	Category category = Category::Field;
 
 	[[nodiscard]] constexpr bool writable() const noexcept
 	{
@@ -169,6 +204,19 @@ struct Run {
 };
 
 static_assert(sizeof(Run) <= 24, "A run stays 24 bytes in flash");
+
+// A Command or a Service on the map (MB-1d): its types, the bytes of its
+// canonical request and response, and where the server keeps them - the
+// request last called with and the response of the last call - in its own
+// call storage, which callBytes sizes.
+struct CallSlot {
+	PackedId id = 0;
+	Category category = Category::Command;
+	TypeId request = 0xffffffffu;  // the request's type; Void for none
+	TypeId response = 0xffffffffu; // the response's type; Void for none or a Command
+	std::uint32_t requestBytes = 0, responseBytes = 0;
+	std::uint32_t requestAt = 0, responseAt = 0;
+};
 
 // Registers one served scalar takes: 1, 2 or 4.
 [[nodiscard]] constexpr std::uint32_t scalarRegisters(ScalarCode code) noexcept
@@ -454,12 +502,43 @@ constexpr Leaf leafAt(TypeRegistryView types, const Counts& registersOf, const C
 	}
 }
 
-// The value-th value of a run: a bit, a scaled element, or a value of the
-// Field's type.
+// The type whose values a run holds: the Field's, a Command's or a Service's
+// request, a Service's response; noEnum for a call number or a status, which
+// are u16 registers of their own.
+constexpr TypeId runType(const ModelView& view, const Run& run) noexcept
+{
+	switch (run.part) {
+		case Part::Value: {
+			const auto type = view.fieldTypeId(run.id);
+			return type ? *type : noEnum;
+		}
+		case Part::Request:
+			if (run.category == Category::Command) {
+				const auto type = view.commandTypeId(run.id);
+				return type ? *type : noEnum;
+			} else {
+				const auto pair = view.serviceTypeIds(run.id);
+				return pair ? pair->requestTypeId : noEnum;
+			}
+		case Part::Response: {
+			const auto pair = view.serviceTypeIds(run.id);
+			return pair ? pair->responseTypeId : noEnum;
+		}
+		default:
+			return noEnum;
+	}
+}
+
+// The value-th value of a run: a bit, a scaled element, a call number or a
+// status word, or a value of the run's type.
 template<class Counts>
 constexpr Leaf runLeaf(TypeRegistryView types, const Counts& registersOf, const Counts& valuesOf,
                        const Run& run, TypeId field, std::uint32_t value) noexcept
 {
+	if (run.part == Part::Call)
+		return {0, 0, ScalarCode::U16, 1};
+	if (run.part == Part::Status) // the last call number, then its result code
+		return {2 * value, value, ScalarCode::U16, 1};
 	if (run.table == Table::Coil || run.table == Table::DiscreteInput)
 		return {0, 0, ScalarCode::Bool, 1};
 	if (run.scaled()) {
@@ -472,11 +551,16 @@ constexpr Leaf runLeaf(TypeRegistryView types, const Counts& registersOf, const 
 	return leafAt(types, registersOf, valuesOf, field, value);
 }
 
-// Values a run holds: one bit, the scaled elements, or its type's values.
+// Values a run holds: one bit, the scaled elements, a call number, the two
+// words of a status, or its type's values.
 template<class Counts>
 constexpr std::uint32_t runValues(TypeRegistryView types, const Counts& valuesOf, const Run& run,
                                   TypeId field) noexcept
 {
+	if (run.part == Part::Call)
+		return 1;
+	if (run.part == Part::Status)
+		return 2;
 	if (run.table == Table::Coil || run.table == Table::DiscreteInput)
 		return 1;
 	if (run.scaled())
@@ -484,8 +568,10 @@ constexpr std::uint32_t runValues(TypeRegistryView types, const Counts& valuesOf
 	return valuesOf[field];
 }
 
-// The 24 bytes of one modbus.bin entry (doc/ModbusMap.md, TMB1).
-inline constexpr std::size_t entryBytes = 24;
+// The 32 bytes of one modbus.bin entry (doc/ModbusMap.md, TMB1 version 2):
+// version 1's 24, then the endpoint's category, the run's part and six
+// reserved bytes.
+inline constexpr std::size_t entryBytes = 32;
 
 constexpr std::array<std::uint8_t, entryBytes> entry(const Run& run, const Leaf& leaf) noexcept
 {
@@ -507,6 +593,8 @@ constexpr std::array<std::uint8_t, entryBytes> entry(const Run& run, const Leaf&
 	out[15] = static_cast<std::uint8_t>(run.origin);
 	for (int i = 0; i < 8; ++i)
 		out[16 + i] = static_cast<std::uint8_t>(scale >> (8 * i));
+	out[24] = static_cast<std::uint8_t>(run.category);
+	out[25] = static_cast<std::uint8_t>(run.part);
 	return out;
 }
 } // namespace detail
@@ -517,7 +605,8 @@ constexpr std::array<std::uint8_t, entryBytes> entry(const Run& run, const Leaf&
 // - runs(): The runs, sorted.
 // - find(): The run holding an address of a table, or nullptr.
 // - next(): The first run of a table at or after an address, or nullptr.
-template<std::size_t Capacity, std::size_t Types>
+// - call(): The Command or Service of a run's part, or nullptr.
+template<std::size_t Capacity, std::size_t Types, std::size_t Calls = 0>
 struct Map {
 	std::array<Run, Capacity> table{};
 	std::uint32_t count = 0;
@@ -543,10 +632,35 @@ struct Map {
 	// byte but its origin.
 	std::uint64_t fingerprint = 0;
 	std::uint64_t hash = 0;
+	// The Commands and Services on the map, Commands first, each by id
+	// (MB-1d); the bytes of every request and response the server keeps, and
+	// the largest request, which a write takes in before the call runs.
+	std::array<CallSlot, Calls> calls{};
+	std::uint32_t callCount = 0;
+	std::uint32_t callBytes = 0;
+	std::uint32_t largestRequest = 0;
 
 	[[nodiscard]] constexpr std::span<const Run> runs() const noexcept
 	{
 		return {table.data(), count};
+	}
+
+	[[nodiscard]] constexpr const CallSlot* call(const Run& run) const noexcept
+	{
+		if (run.part == Part::Value)
+			return nullptr;
+		std::uint32_t low = 0, high = callCount;
+		while (low < high) {
+			const auto middle = low + (high - low) / 2;
+			const auto& slot = calls[middle];
+			if (slot.category < run.category || (slot.category == run.category && slot.id < run.id))
+				low = middle + 1;
+			else
+				high = middle;
+		}
+		return low < callCount && calls[low].category == run.category && calls[low].id == run.id
+		           ? &calls[low]
+		           : nullptr;
 	}
 
 	[[nodiscard]] constexpr const Run* next(Table where, std::uint32_t address) const noexcept
@@ -650,6 +764,13 @@ lockLineEmpty() noexcept // the lock: a line of no width, or past address 65535
 	}
 }
 
+[[noreturn]] inline void
+scaleOnCall() noexcept // scaled(): a Command or a Service has no value to scale
+{
+	while (true) {
+	}
+}
+
 enum class OptionKind : std::uint8_t {
 	None,
 	Only,
@@ -707,18 +828,21 @@ struct Outline {
 	}
 };
 
-template<class O>
-consteval std::string_view groupName(const ModelView& view, std::uint32_t group) noexcept
+// A family's group name: its catalog's. In a group-tree Model every family
+// has one catalog per group, under the group's name; a flat Model's catalogs
+// are roots of their own family.
+template<class Catalog>
+consteval std::string_view groupName(const Catalog* catalogs, std::uint32_t group) noexcept
 {
-	return telemetry::detail::pathNameView(view.fields.catalogs()[group].name);
+	return telemetry::detail::pathNameView(catalogs[group].name);
 }
 
 // path is exactly the group's path, "power/metrology".
-template<class O>
-consteval bool groupPathIs(const ModelView& view, std::uint32_t group,
+template<class O, class Catalog>
+consteval bool groupPathIs(const Catalog* catalogs, std::uint32_t group,
                            std::string_view path) noexcept
 {
-	const auto name = groupName<O>(view, group);
+	const auto name = groupName(catalogs, group);
 	if (path.size() < name.size() || path.substr(path.size() - name.size()) != name)
 		return false;
 	const auto rest = path.substr(0, path.size() - name.size());
@@ -727,20 +851,26 @@ consteval bool groupPathIs(const ModelView& view, std::uint32_t group,
 		return rest.empty();
 	if (rest.empty() || rest.back() != '/')
 		return false;
-	return groupPathIs<O>(view, parent, rest.substr(0, rest.size() - 1));
+	return groupPathIs<O>(catalogs, parent, rest.substr(0, rest.size() - 1));
 }
 
-// path is exactly the Field's path, "power/metrology/Voltage".
+// path is exactly the endpoint's path, "power/metrology/Voltage", "control/Reset".
+template<class O, class Catalog>
+consteval bool entryPathIs(const Catalog* catalogs, std::uint32_t group, std::uint32_t entry,
+                           std::string_view path) noexcept
+{
+	const auto name = telemetry::detail::pathNameView(catalogs[group].entries[entry].name);
+	if (path.size() < name.size() + 2 || path.substr(path.size() - name.size()) != name ||
+	    path[path.size() - name.size() - 1] != '/')
+		return false;
+	return groupPathIs<O>(catalogs, group, path.substr(0, path.size() - name.size() - 1));
+}
+
 template<class O>
 consteval bool fieldPathIs(const ModelView& view, std::uint32_t group, std::uint32_t entry,
                            std::string_view path) noexcept
 {
-	const auto name =
-	    telemetry::detail::pathNameView(view.fields.catalogs()[group].entries[entry].name);
-	if (path.size() < name.size() + 2 || path.substr(path.size() - name.size()) != name ||
-	    path[path.size() - name.size() - 1] != '/')
-		return false;
-	return groupPathIs<O>(view, group, path.substr(0, path.size() - name.size() - 1));
+	return entryPathIs<O>(view.fields.catalogs(), group, entry, path);
 }
 
 // path names a member or an element inside the Field: "adc/Config.gain".
@@ -755,15 +885,32 @@ consteval bool memberPathOf(const ModelView& view, std::uint32_t group, std::uin
 	return false;
 }
 
-// The Field is path, or lies in the group path or under it.
+// The endpoint is path, or lies in the group path or under it.
+template<class O, class Catalog>
+consteval bool withinOf(const Catalog* catalogs, std::uint32_t group, std::uint32_t entry,
+                        std::string_view path) noexcept
+{
+	if (entryPathIs<O>(catalogs, group, entry, path))
+		return true;
+	for (auto g = group; g != noParent; g = O::parent(g))
+		if (groupPathIs<O>(catalogs, g, path))
+			return true;
+	return false;
+}
+
 template<class O>
 consteval bool within(const ModelView& view, std::uint32_t group, std::uint32_t entry,
                       std::string_view path) noexcept
 {
-	if (fieldPathIs<O>(view, group, entry, path))
-		return true;
-	for (auto g = group; g != noParent; g = O::parent(g))
-		if (groupPathIs<O>(view, g, path))
+	return withinOf<O>(view.fields.catalogs(), group, entry, path);
+}
+
+template<class O, class Catalog>
+consteval bool namesGroupIn(const Catalog* catalogs, std::uint32_t count,
+                            std::string_view path) noexcept
+{
+	for (std::uint32_t g = 0; g < count; ++g)
+		if (groupPathIs<O>(catalogs, g, path))
 			return true;
 	return false;
 }
@@ -771,10 +918,91 @@ consteval bool within(const ModelView& view, std::uint32_t group, std::uint32_t 
 template<class O>
 consteval bool namesGroup(const ModelView& view, std::string_view path) noexcept
 {
-	for (std::uint32_t g = 0; g < view.fields.count(); ++g)
-		if (groupPathIs<O>(view, g, path))
-			return true;
+	return namesGroupIn<O>(view.fields.catalogs(), view.fields.count(), path) ||
+	       namesGroupIn<O>(view.commands.catalogs(), view.commands.count(), path) ||
+	       namesGroupIn<O>(view.services.catalogs(), view.services.count(), path);
+}
+
+template<class O, class Catalog>
+consteval bool namesEntryIn(const Catalog* catalogs, std::uint32_t count,
+                            std::string_view path) noexcept
+{
+	for (std::uint32_t g = 0; g < count; ++g)
+		for (std::uint32_t e = 0; e < catalogs[g].count; ++e)
+			if (entryPathIs<O>(catalogs, g, e, path))
+				return true;
 	return false;
+}
+
+// path names a Command or a Service.
+template<class O>
+consteval bool namesCall(const ModelView& view, std::string_view path) noexcept
+{
+	return namesEntryIn<O>(view.commands.catalogs(), view.commands.count(), path) ||
+	       namesEntryIn<O>(view.services.catalogs(), view.services.count(), path);
+}
+
+// A lock line names this part of the call: "control/Scale#request".
+template<class O, class Catalog>
+consteval bool lockNamesPart(const Catalog* catalogs, std::uint32_t group, std::uint32_t entry,
+                             std::string_view line, std::string_view part) noexcept
+{
+	if (line.size() < part.size() + 2 || line.substr(line.size() - part.size()) != part ||
+	    line[line.size() - part.size() - 1] != '#')
+		return false;
+	return entryPathIs<O>(catalogs, group, entry, line.substr(0, line.size() - part.size() - 1));
+}
+
+template<class Catalog>
+consteval std::size_t entryTotal(const Catalog* catalogs, std::uint32_t count) noexcept
+{
+	std::size_t total = 0;
+	for (std::uint32_t g = 0; g < count; ++g)
+		total += catalogs[g].count;
+	return total;
+}
+
+// The family of a Command or a Service, by its category: its groups, the
+// entries of a group, whether an option's path names the entry or a group
+// above it, whether a lock line names one of its parts.
+consteval std::uint32_t callGroups(const ModelView& view, Category category) noexcept
+{
+	return category == Category::Command ? view.commands.count() : view.services.count();
+}
+
+consteval std::uint32_t callEntries(const ModelView& view, Category category,
+                                    std::uint32_t group) noexcept
+{
+	return category == Category::Command ? view.commands.catalogs()[group].count
+	                                     : view.services.catalogs()[group].count;
+}
+
+template<class O>
+consteval bool callPathIs(const ModelView& view, Category category, std::uint32_t group,
+                          std::uint32_t entry, std::string_view path) noexcept
+{
+	return category == Category::Command
+	           ? entryPathIs<O>(view.commands.catalogs(), group, entry, path)
+	           : entryPathIs<O>(view.services.catalogs(), group, entry, path);
+}
+
+template<class O>
+consteval bool callWithin(const ModelView& view, Category category, std::uint32_t group,
+                          std::uint32_t entry, std::string_view path) noexcept
+{
+	return category == Category::Command
+	           ? withinOf<O>(view.commands.catalogs(), group, entry, path)
+	           : withinOf<O>(view.services.catalogs(), group, entry, path);
+}
+
+template<class O>
+consteval bool callLockNames(const ModelView& view, Category category, std::uint32_t group,
+                             std::uint32_t entry, std::string_view line,
+                             std::string_view part) noexcept
+{
+	return category == Category::Command
+	           ? lockNamesPart<O>(view.commands.catalogs(), group, entry, line, part)
+	           : lockNamesPart<O>(view.services.catalogs(), group, entry, line, part);
 }
 
 consteval std::size_t fieldTotal(const ModelView& view) noexcept
@@ -907,8 +1135,13 @@ template<const auto& model, class... Given>
 		using O = detail::Outline<model>;
 		constexpr ModelView view = model.view();
 		constexpr std::size_t fields = detail::fieldTotal(view);
+		constexpr std::size_t calls =
+		    detail::entryTotal(view.commands.catalogs(), view.commands.count()) +
+		    detail::entryTotal(view.services.catalogs(), view.services.count());
+		// A Field is one run; a call up to four: request, call number, response, status.
+		constexpr std::size_t capacity = fields + 4 * calls;
 		constexpr std::size_t types = view.types.count;
-		Map<fields == 0 ? 1 : fields, types == 0 ? 1 : types> result{};
+		Map<capacity == 0 ? 1 : capacity, types == 0 ? 1 : types, calls> result{};
 		result.model = &detail::viewOf<model>;
 		result.scratch = model.maxFieldScratch();
 		result.ranges = detail::Ranges<model>::table.data();
@@ -965,7 +1198,7 @@ template<const auto& model, class... Given>
 							for (std::uint32_t e = 0; e < view.fields.catalogs()[g].count && !field;
 							     ++e)
 								field = detail::fieldPathIs<O>(view, g, e, option.path);
-						if (!field)
+						if (!field && !detail::namesCall<O>(view, option.path))
 							detail::pathNamesNothing();
 					}
 					break;
@@ -977,12 +1210,15 @@ template<const auto& model, class... Given>
 							field = field || detail::fieldPathIs<O>(view, g, e, option.path);
 							member = member || detail::memberPathOf<O>(view, g, e, option.path);
 						}
-					if (!field && member) {
+					const bool call = !field && detail::namesCall<O>(view, option.path);
+					if (call && option.kind == detail::OptionKind::Scaled)
+						detail::scaleOnCall();
+					if (!field && !call && member) {
 						if (option.kind == detail::OptionKind::Pin)
 							detail::pinNamesMember();
 						detail::scaleNamesMember();
 					}
-					if (!field)
+					if (!field && !call)
 						detail::pathNamesNothing();
 					for (std::size_t j = 0; j < i; ++j)
 						if (options[j].kind == option.kind && options[j].path == option.path)
@@ -1000,8 +1236,8 @@ template<const auto& model, class... Given>
 			    static_cast<std::uint8_t>(line.table) > 4)
 				detail::lockLineEmpty();
 		std::array<std::uint32_t, 5> nextFree{};
-		std::array<bool, fields == 0 ? 1 : fields> pinned{};
-		std::array<bool, fields == 0 ? 1 : fields> locked{};
+		std::array<bool, capacity == 0 ? 1 : capacity> pinned{};
+		std::array<bool, capacity == 0 ? 1 : capacity> locked{};
 		std::size_t count = 0;
 		for (std::uint32_t g = 0; g < view.fields.count(); ++g) {
 			const auto& catalog = view.fields.catalogs()[g];
@@ -1098,6 +1334,150 @@ template<const auto& model, class... Given>
 				result.table[count++] = run;
 			}
 		}
+		// Commands and Services (MB-1d), after every Field so that adding one
+		// never moves a Field: Commands, then Services, in the Model's order.
+		// Each is a request and a call number in holding registers, written
+		// together by one request, and a response and a status in input
+		// registers. readOnly() leaves every call out: a call is a write.
+		const Table responseTable = readOnlyAsHolding ? Table::Holding : Table::Input;
+		for (const auto category : {Category::Command, Category::Service}) {
+			const std::uint32_t groups = detail::callGroups(view, category);
+			for (std::uint32_t g = 0; g < groups; ++g) {
+				const std::uint32_t entries = detail::callEntries(view, category, g);
+				for (std::uint32_t e = 0; e < entries; ++e) {
+					bool inScope = !anyOnly;
+					const detail::Option* pin = nullptr;
+					for (std::size_t i = 0; i < written; ++i) {
+						const auto& option = options[i];
+						if (option.kind == detail::OptionKind::Only &&
+						    detail::callWithin<O>(view, category, g, e, option.path))
+							inScope = true;
+						if (option.kind == detail::OptionKind::Pin &&
+						    detail::callPathIs<O>(view, category, g, e, option.path))
+							pin = &options[i];
+					}
+					for (std::size_t i = 0; i < written; ++i) {
+						const auto& option = options[i];
+						if (option.kind == detail::OptionKind::Except &&
+						    detail::callWithin<O>(view, category, g, e, option.path))
+							inScope = false;
+					}
+					if (!inScope || readOnlyAll) {
+						if (pin != nullptr)
+							detail::optionOutsideScope();
+						continue;
+					}
+					CallSlot slot{};
+					slot.id = telemetry::detail::makeId(static_cast<GroupId>(g),
+					                                    static_cast<EntryOffset>(e));
+					slot.category = category;
+					if (category == Category::Command) {
+						const auto type = view.commandTypeId(slot.id);
+						slot.request = type ? *type : detail::noEnum;
+						slot.requestBytes = view.commands.catalogs()[g].entries[e].requestWireBytes;
+					} else {
+						const auto pair = view.serviceTypeIds(slot.id);
+						slot.request = pair ? pair->requestTypeId : detail::noEnum;
+						slot.response = pair ? pair->responseTypeId : detail::noEnum;
+						const auto& service = view.services.catalogs()[g].entries[e];
+						slot.requestBytes = service.requestWireBytes;
+						slot.responseBytes = service.responseWireBytes;
+					}
+					const auto requestRegisters = typeRegisters(view.types, slot.request);
+					const auto responseRegisters = typeRegisters(view.types, slot.response);
+					// A request or response Modbus cannot carry leaves the call out.
+					if ((slot.requestBytes != 0 && requestRegisters == 0) ||
+					    (slot.responseBytes != 0 && responseRegisters == 0))
+						continue;
+					if (requestRegisters + 1 > 0x10000u || responseRegisters + 2 > 0x10000u)
+						detail::mapPastLastAddress();
+					Run base{};
+					base.id = slot.id;
+					base.category = category;
+					Run parts[4] = {base, base, base, base};
+					parts[0].part = Part::Request;
+					parts[0].table = Table::Holding;
+					parts[0].access = 3;
+					parts[0].count = static_cast<std::uint32_t>(requestRegisters);
+					parts[1].part = Part::Call;
+					parts[1].table = Table::Holding;
+					parts[1].access = 3;
+					parts[1].count = 1;
+					parts[2].part = Part::Response;
+					parts[2].table = responseTable;
+					parts[2].count = static_cast<std::uint32_t>(responseRegisters);
+					parts[3].part = Part::Status;
+					parts[3].table = responseTable;
+					parts[3].count = 2;
+					bool fromPin = false, holdingLocked = false, inputLocked = false;
+					if (pin != nullptr) {
+						// The request and the call number from the pin; the
+						// response and the status at the same address in the
+						// input table, or after the call number when read-only
+						// values are holding registers.
+						std::uint32_t at[4] = {pin->address, pin->address + parts[0].count, 0, 0};
+						at[2] = responseTable == Table::Holding ? at[1] + 1 : pin->address;
+						at[3] = at[2] + parts[2].count;
+						if (at[1] + 1 > 0x10000u || at[3] + 2 > 0x10000u)
+							detail::mapPastLastAddress();
+						for (int k = 0; k < 4; ++k) {
+							parts[k].address = static_cast<std::uint16_t>(at[k]);
+							parts[k].origin = Origin::Pin;
+						}
+						fromPin = true;
+					} else {
+						// The lock: the request and the call number are one
+						// unit, and so are the response and the status; a unit
+						// whose lines are not all there, adjacent and of these
+						// widths takes new addresses, its old lines holes.
+						const LockEntry* line[4] = {nullptr, nullptr, nullptr, nullptr};
+						constexpr std::string_view names[4] = {"request", "call", "response",
+						                                       "status"};
+						for (const auto& entry : lockLines)
+							for (int k = 0; k < 4; ++k)
+								if (!entry.retired && entry.table == parts[k].table &&
+								    entry.count == parts[k].count &&
+								    detail::callLockNames<O>(view, category, g, e, entry.path,
+								                             names[k]))
+									line[k] = &entry;
+						holdingLocked = line[1] != nullptr &&
+						                (parts[0].count == 0 ||
+						                 (line[0] != nullptr &&
+						                  line[1]->address == line[0]->address + parts[0].count));
+						inputLocked = line[3] != nullptr &&
+						              (parts[2].count == 0 ||
+						               (line[2] != nullptr &&
+						                line[3]->address == line[2]->address + parts[2].count));
+						for (int k = 0; k < 4; ++k)
+							if (line[k] != nullptr && (k < 2 ? holdingLocked : inputLocked)) {
+								parts[k].address = static_cast<std::uint16_t>(line[k]->address);
+								parts[k].origin = Origin::Lock;
+							}
+					}
+					for (int k = 0; k < 4; ++k) {
+						if (parts[k].count == 0)
+							continue; // no request, or no response
+						pinned[count] = fromPin;
+						locked[count] = k < 2 ? holdingLocked : inputLocked;
+						if (fromPin) {
+							auto& free = nextFree[static_cast<std::size_t>(parts[k].table)];
+							if (parts[k].end() > free)
+								free = parts[k].end();
+						}
+						result.table[count++] = parts[k];
+					}
+					slot.requestAt = result.callBytes;
+					result.callBytes += slot.requestBytes;
+					slot.responseAt = result.callBytes;
+					result.callBytes += slot.responseBytes;
+					if (slot.requestBytes > result.largestRequest)
+						result.largestRequest = slot.requestBytes;
+					result.calls[result.callCount++] = slot;
+				}
+			}
+		}
+		if (result.callCount != 0 && model.maxScratch() > result.scratch)
+			result.scratch = model.maxScratch();
 		for (std::size_t i = 0; i < count; ++i)
 			for (std::size_t j = i + 1; j < count; ++j) {
 				const auto& a = result.table[i];
@@ -1151,7 +1531,7 @@ template<const auto& model, class... Given>
 		std::uint64_t hash = telemetry::descriptor::fingerprintBasis;
 		for (std::size_t i = 0; i < count; ++i) {
 			const auto& run = result.table[i];
-			const TypeId field = *view.fieldTypeId(run.id);
+			const TypeId field = detail::runType(view, run);
 			result.firstValue[i] = result.values;
 			const auto values = detail::runValues(view.types, result.valuesOfType, run, field);
 			for (std::uint32_t v = 0; v < values; ++v) {
