@@ -77,6 +77,35 @@ Void requests also have overloads without `payload`. All use the same FIFO via
 canonical scalar encodings; no numeric conversion or native DTO copy is implied.
 The wrapper exposes no raw `submitEncoded()`, static typed calls or core accessor.
 
+## On a PC
+
+A microcontroller sizes everything itself; a PC need not. Two names do it for a
+host with a heap:
+
+```cpp
+#include <telemetry/runtime/OwnedSchema.hpp>
+
+const telemetry::runtime::OwnedSchema owned{descriptorBytes};
+if (!owned)
+    return; // owned.result().status and .error say why, as parse() does
+
+auto client = std::make_unique<dyn::HostDynamicClient<>>(backend, clock);
+client->admit(owned.schema(), observedPeerHeader, session);
+```
+
+- `runtime::OwnedSchema` copies the descriptor, learns from its own counts the
+  tables it needs, allocates exactly those and parses; no array budget to guess.
+  It neither copies nor moves, and everything its schema hands out borrows it,
+  so it outlives the client's admission, as a workspace must. Another descriptor
+  is another `OwnedSchema`, made once the old admission is invalidated.
+- `HostDynamicClient<N = 16>` is `DynamicClient<N, 16384, 1536>`: room in each
+  callback slot for a ReadMany's or a Batch's completion (and a capture of about
+  1 KiB), which the default 192 bytes refuse at compile time. It keeps its pool
+  and slots inline, some 40 KiB, so make it a member or put it on the heap.
+
+`tests/dynamic_client/Owned.cpp` reads a Field by path through both over the
+Encoded wire, and holds that the default client refuses the same capture.
+
 ## Transport and completion
 
 Call `process(nowMs)` in the owner's event loop. All clocks use the backend's

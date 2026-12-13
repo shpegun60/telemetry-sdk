@@ -108,7 +108,8 @@ def main():
         if re.search(r'(?:^|[/\\])(?:resource|reflection|boost_pfr|magic_enum|wire)[/\\]', standalone):
             raise RuntimeError('DynamicClient has an unwanted Native, transport or Resource dependency')
         dependencies = [standalone, run('host-dependencies', native + ['-MM', HERE / 'Host.cpp']),
-                        run('gates-dependencies', native + ['-MM', HERE / 'Gates.cpp'])]
+                        run('gates-dependencies', native + ['-MM', HERE / 'Gates.cpp']),
+                        run('owned-dependencies', native + ['-MM', HERE / 'Owned.cpp'])]
         dependencies += [run('dependency-' + str(index), native + ['-MM', source])
                          for index, source in enumerate(implementation)]
         example = ROOT / 'examples/dynamic_client/Host.cpp'
@@ -126,6 +127,12 @@ def main():
         report['source_sha256_before'] = snapshot()
         gates = build('Gates', HERE / 'Gates.cpp', native_link=True)
         count('Gates', run('execute-Gates', [gates]), 122)
+        owned = build('Owned', HERE / 'Owned.cpp', native_link=True)
+        count('Owned', run('execute-Owned', [owned]), 20)
+        refused = run('negative-SMALL_CLIENT', native + ['-DDYNAMIC_OWNED_SMALL_CLIENT', '-fsyntax-only',
+                                                         HERE / 'Owned.cpp'], failure=True)
+        if 'exceeds its inline size' not in refused:
+            raise RuntimeError('The default client refused the 1 KiB capture for another reason')
         normal = build('Host', HERE / 'Host.cpp', native_link=True)
         count('Host', run('execute-Host', [normal]), 594)
         noheap = build('NoHeap', HERE / 'NoHeap.cpp', native_link=True)

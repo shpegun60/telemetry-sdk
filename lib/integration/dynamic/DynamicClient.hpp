@@ -65,6 +65,15 @@ struct Quiescence {
 template<std::size_t N = 8, std::size_t PayloadBytes = 4096, std::size_t CallbackBytes = 192>
 class DynamicClient;
 
+// A PC's profile: N requests in flight, a 16 KiB request pool, and callback
+// room for a ReadMany's or a Batch's completion, whose results are larger than
+// one read's (the defaults' 192 bytes fit only single operations). It holds
+// its pool and callback slots inline - some 40 KiB at N = 16 - so make it a
+// member or put it on the heap. Pair it with runtime::OwnedSchema, whose
+// tables are sized from the descriptor.
+template<std::size_t N = 16>
+using HostDynamicClient = DynamicClient<N, 16384, 1536>;
+
 // Only DynamicClient can issue a binding. All endpoint contracts are copied;
 // no name or pointer into a metadata row is retained.
 // Bindings borrow the issuing client's identity and must not outlive that object.

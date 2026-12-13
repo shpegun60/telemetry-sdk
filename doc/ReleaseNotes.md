@@ -5,6 +5,18 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-13: A Dynamic client for a PC without sizing anything
+
+ROADMAP A6 (the client's `doc/CLIENT_SYMMETRY.md`: D1 and D3). D1, an endpoint
+by path and `findCommand`/`findService`, was already there. D3:
+`runtime::OwnedSchema` (`<telemetry/runtime/OwnedSchema.hpp>`) copies a
+descriptor and parses it into tables sized from its own counts, so a PC program
+guesses no array budget; `dynamic::HostDynamicClient<N = 16>`
+(`DynamicClient<N, 16384, 1536>`) has callback room for a ReadMany's or a
+Batch's completion, which the default 192 bytes refuse
+([on a PC](DynamicClientUsage.md#on-a-pc)). Both allocate or are large: a
+microcontroller keeps the caller-sized workspace and the defaults.
+
 ## 2026-12-13: A push nobody asked for reaches the host
 
 ROADMAP SUB-2 (1). `ConnectionSession` no longer drops a push this session
