@@ -110,7 +110,7 @@ Available components are `core`, `runtime`, `resource`, `resource_protocol`, `cl
 `codec`, `resource_adapter`, `encoded_server`, `rpc_server`, `rpc_sessions`,
 `encoded_backend`, `rpc_client`, `rpc_backend`, `dynamic_client`, `read_many_client`, `read_many_static_client`, `batch_client`, `batch_static_client`, `batch_server`, `inspector`, `workbench`, `read_many_workbench` and
 `tcp_server`, `tcp_encoded_profile`, `device_server`, `batch_workbench`, `files_client`, `files_workbench`, `link`, `tcp_link`, `values_reader`, `qt_connection`,
-`qt_tcp_transport`, `qt_transport`, `qt_serial_transport` and `modbus_server`. Shared header components
+`qt_tcp_transport`, `qt_transport`, `qt_serial_transport`, `qt_device_server` and `modbus_server`. Shared header components
 `common`, `delegate`, `reflection`, `resource_wire`, `encoded_wire`, `rpc_wire`, `identity_wire`, `modbus_wire` and `values_wire`
 are selected automatically as needed. Multiple components use a semicolon list.
 The native RPC engine is `rpc_client`; its DeviceClient adapter is `rpc_backend`.
@@ -279,5 +279,10 @@ Qt-free `Framer` contract, `tcp_link` the TCP profile's framer, and
 `qt_transport` the `Link` channel and `LinkTransport`, which carries discovery
 and exchange for any medium. `TcpTransport` is that transport over a `TcpLink`;
 [tests/link_transport](../tests/link_transport/README.md) proves the split
-changed nothing it does. These components are explicit opt-ins and are absent from
+changed nothing it does. `qt_device_server` is the other side: a TCP port on a
+computer for a `tcp::DeviceServer`, for an emulator, a simulator or a test
+([DeviceListener](../lib/integration/tcp/README.md#from-a-computer-devicelistener)).
+It depends on `device_server`, never the reverse: a firmware's components find no
+Qt and no socket, and `tests/modules` refuses a portable component that installs
+its header. These components are explicit opt-ins and are absent from
 the portable default selection. QML/HTML presentation remains in Telemetry UX.

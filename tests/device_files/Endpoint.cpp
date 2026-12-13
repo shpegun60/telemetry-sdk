@@ -8,16 +8,13 @@
 // does not fit, an Endpoint of another connection. Then the value
 // conversions themselves (qt/Values.hpp) against the same schema. MIT.
 #include <integration/qt/ConnectionSession.hpp>
+#include <integration/qt/DeviceListener.hpp>
 #include <integration/qt/Values.hpp>
-#include <integration/tcp/EncodedProfile.hpp>
-#include <integration/tcp/Server.hpp>
+#include <integration/tcp/DeviceServer.hpp>
 #include <telemetry/Telemetry.hpp>
 #include <telemetry/descriptor/Descriptor.hpp>
 #include <QCoreApplication>
 #include <QElapsedTimer>
-#include <QPointer>
-#include <QTcpServer>
-#include <QTcpSocket>
 #include <QThread>
 #include <QVariantList>
 #include <QVariantMap>
@@ -114,65 +111,15 @@ constexpr telemetry::Model model{
     telemetry::group("act", telemetry::command<&reset>("Reset"),
                      telemetry::command<&setLevel>("SetLevel"),
                      telemetry::service<&twice>("Twice"))};
-constexpr telemetry::descriptor::Descriptor descriptor{model};
-constexpr auto packed = telemetry::descriptor::packDescriptor<descriptor>();
 
-// The device: the profile's files and the server, one connection at a time.
-class Device {
-public:
-	QTcpServer listener;
-	QPointer<QTcpSocket> socket;
-	alignas(32) std::array<std::byte, model.maxScratch()> scratch{};
-	telemetry::Workspace workspace{scratch};
-	tcp::EncodedProfile profile{std::span<const std::byte>(packed), descriptor.fingerprint()};
-	decltype(resource::filesystem(profile.systemFiles())) files =
-	    resource::filesystem(profile.systemFiles());
-	std::unique_ptr<tcp::Server> server;
-	std::array<std::byte, 8192> rx{}, tx{};
-	QByteArray pending;
+// The device, as an application on a computer serves it.
+struct Device {
+	tcp::DeviceServer<model, {.rxBytes = 8192, .txBytes = 8192}> server;
+	qt::DeviceListener listener{server};
 
 	Device()
 	{
-		CHECK(listener.listen(QHostAddress::LocalHost, 0));
-		QObject::connect(&listener, &QTcpServer::newConnection, &listener, [this] {
-			auto* candidate = listener.nextPendingConnection();
-			socket = candidate;
-			pending.clear();
-			// A new connection binds its own session.bin.
-			profile.reset();
-			server = std::make_unique<tcp::Server>(model.view(), workspace, profile, files.view(),
-			                                       rx, tx);
-			QObject::connect(candidate, &QTcpSocket::readyRead, &listener, [this, candidate] {
-				if (candidate == socket)
-					read();
-			});
-		});
-	}
-
-	~Device()
-	{
-		if (socket) {
-			QObject::disconnect(socket, nullptr, &listener, nullptr);
-			socket->abort();
-		}
-	}
-
-	void read()
-	{
-		pending += socket->readAll();
-		while (!pending.isEmpty()) {
-			const auto result =
-			    server->receive({reinterpret_cast<const std::byte*>(pending.constData()),
-			                     static_cast<std::size_t>(pending.size())});
-			pending.remove(0, static_cast<qsizetype>(result.consumed));
-			if (result.status == tcp::Status::NeedMore)
-				break;
-			CHECK(result.status == tcp::Status::Ready);
-			const auto bytes = server->reply();
-			socket->write(reinterpret_cast<const char*>(bytes.data()),
-			              static_cast<qint64>(bytes.size()));
-			server->releaseReply();
-		}
+		CHECK(listener.listen());
 	}
 };
 
@@ -217,7 +164,7 @@ void endpoints()
 {
 	Device device;
 	qt::ConnectionSession session;
-	connectTo(session, device.listener.serverPort());
+	connectTo(session, device.listener.port());
 	unsigned invalidated = 0;
 	QObject::connect(&session, &qt::ConnectionSession::dataInvalidated, &session, [&] {
 		++invalidated;
@@ -375,7 +322,7 @@ void endpoints()
 	CHECK(await([&] {
 		return !session.ready();
 	}));
-	connectTo(session, device.listener.serverPort());
+	connectTo(session, device.listener.port());
 	CHECK(countField.write(1, noop, 30000, &problem).status == cl::Status::NotAdmitted &&
 	      problem ==
 	          QStringLiteral("\"dev/Count\" was resolved on another connection: resolve it again"));
@@ -400,7 +347,8 @@ void conversions()
 	std::array<rt::RuntimeCatalog, 8> catalogs{};
 	std::array<rt::RuntimeEndpoint, 16> endpointsTable{};
 	rt::RuntimeSchemaWorkspace workspace{types, members, enums, catalogs, endpointsTable};
-	const auto parsed = rt::RuntimeSchema::parse(packed, workspace);
+	const auto parsed =
+	    rt::RuntimeSchema::parse(decltype(Device::server)::packedDescriptor, workspace);
 	CHECK(parsed);
 	const auto& schema = parsed.schema;
 	const auto typeOf = [&](const char* path) {

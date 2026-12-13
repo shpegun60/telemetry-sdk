@@ -11,6 +11,9 @@ contains(CONFIG, telemetry_qt_tcp_transport) {
 contains(CONFIG, telemetry_qt_connection) {
     include($$PWD/qt/qt_connection.pri)
 }
+contains(CONFIG, telemetry_qt_device_server) {
+    include($$PWD/qt/qt_device_server.pri)
+}
 contains(CONFIG, telemetry_batch_server) {
     include($$PWD/batch/batch_server.pri)
 }

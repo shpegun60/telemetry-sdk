@@ -5,16 +5,13 @@
 // with its connection - and why a Server or a DeviceServer built wrong
 // answers nothing (fault()). MIT.
 #include <integration/qt/ConnectionSession.hpp>
+#include <integration/qt/DeviceListener.hpp>
 #include <integration/tcp/DeviceServer.hpp>
 #include <resource/BytesFile.hpp>
 #include <telemetry/Telemetry.hpp>
 #include <QCoreApplication>
 #include <QElapsedTimer>
-#include <QPointer>
-#include <QTcpServer>
-#include <QTcpSocket>
 #include <QThread>
-#include <QTimer>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -66,94 +63,64 @@ const resource::BytesFile events{eventBytes};
 
 using Served = tcp::DeviceServer<model, {.files = 1, .pushFields = 32}>;
 
-// The device: one DeviceServer made once, a listener, and a loop that sends
-// what the server gives - a reply first, else a due push.
-struct Device {
-	QTcpServer listener;
-	QPointer<QTcpSocket> socket;
-	QTimer loop;
-	QElapsedTimer clock;
+// The device's DeviceServer, made once, with what the test wants to know: how
+// many clients it took and what it sent. DeviceListener serves any object with
+// these calls.
+struct Counted {
 	Served server{resource::file("/logs/events.csv", events)};
-	QByteArray pending;
 	unsigned accepted = 0, pushes = 0, replies = 0;
+
+	void accept() noexcept
+	{
+		server.accept();
+		// A new connection starts with no session and nothing to send.
+		CHECK(!server.closed() && server.session() == 0 && server.outgoing(0).empty());
+		++accepted;
+	}
+
+	tcp::FeedResult receive(std::span<const std::byte> bytes) noexcept
+	{
+		return server.receive(bytes);
+	}
+
+	std::span<const std::byte> outgoing(std::uint32_t nowMs, bool writable) noexcept
+	{
+		const auto out = server.outgoing(nowMs, writable);
+		// The same bytes come back until sent().
+		CHECK(out.empty() || server.outgoing(nowMs, writable).data() == out.data());
+		push = out.size() > 5 && out[5] == std::byte{sw::pushFlags} && out[0] == std::byte{0x54};
+		return out;
+	}
+
+	void sent() noexcept
+	{
+		server.sent();
+		push ? ++pushes : ++replies;
+	}
+
+	void close() noexcept
+	{
+		server.close();
+	}
+
+	bool closed() const noexcept
+	{
+		return server.closed();
+	}
+
+private:
+	bool push = false;
+};
+
+struct Device {
+	Counted counted;
+	Served& server = counted.server;
+	qt::DeviceListener listener{counted};
 
 	Device()
 	{
 		CHECK(server.fault() == tcp::DeviceServerFault::None);
-		CHECK(listener.listen(QHostAddress::LocalHost, 0));
-		QObject::connect(&listener, &QTcpServer::newConnection, &listener, [this] {
-			auto* candidate = listener.nextPendingConnection();
-			if (socket)
-				socket->abort();
-			socket = candidate;
-			pending.clear();
-			server.accept();
-			// A new connection starts with no session and nothing to send.
-			CHECK(!server.closed() && server.session() == 0 &&
-			      server.outgoing(static_cast<std::uint32_t>(clock.elapsed())).empty());
-			++accepted;
-			QObject::connect(candidate, &QTcpSocket::readyRead, &listener, [this] {
-				read();
-			});
-			QObject::connect(candidate, &QTcpSocket::disconnected, &listener, [this] {
-				server.close();
-			});
-		});
-		clock.start();
-		QObject::connect(&loop, &QTimer::timeout, &listener, [this] {
-			flush();
-		});
-		loop.start(5);
-	}
-
-	~Device()
-	{
-		loop.stop();
-		if (socket) {
-			QObject::disconnect(socket, nullptr, &listener, nullptr);
-			socket->abort();
-		}
-	}
-
-	bool live() const
-	{
-		return socket && socket->state() == QAbstractSocket::ConnectedState;
-	}
-
-	void flush()
-	{
-		while (live()) {
-			const auto out = server.outgoing(static_cast<std::uint32_t>(clock.elapsed()));
-			if (out.empty())
-				return;
-			// The same bytes come back until sent().
-			CHECK(server.outgoing(static_cast<std::uint32_t>(clock.elapsed())).data() ==
-			      out.data());
-			const bool push =
-			    out.size() > 5 && out[5] == std::byte{sw::pushFlags} && out[0] == std::byte{0x54};
-			socket->write(reinterpret_cast<const char*>(out.data()),
-			              static_cast<qint64>(out.size()));
-			server.sent();
-			push ? ++pushes : ++replies;
-		}
-	}
-
-	void read()
-	{
-		if (!live())
-			return;
-		pending += socket->readAll();
-		while (!pending.isEmpty()) {
-			flush();
-			const auto fed =
-			    server.receive({reinterpret_cast<const std::byte*>(pending.constData()),
-			                    static_cast<std::size_t>(pending.size())});
-			pending.remove(0, static_cast<qsizetype>(fed.consumed));
-			if (fed.status == tcp::Status::NeedMore)
-				break;
-			CHECK(fed.status == tcp::Status::Ready);
-		}
-		flush();
+		CHECK(listener.listen());
 	}
 };
 
@@ -170,8 +137,8 @@ void connectTo(qt::ConnectionSession& session, quint16 port)
 void serve(Device& device, unsigned round)
 {
 	qt::ConnectionSession session;
-	connectTo(session, device.listener.serverPort());
-	CHECK(device.accepted == round);
+	connectTo(session, device.listener.port());
+	CHECK(device.counted.accepted == round);
 	const auto paths = session.discoveredPaths();
 	CHECK(paths.size() == 6 && paths[0] == QStringLiteral("/telemetry/descriptor.bin") &&
 	      paths[1] == QStringLiteral("/telemetry/session.bin") &&
@@ -213,7 +180,7 @@ void serve(Device& device, unsigned round)
 
 	session.disconnect();
 	CHECK(await([&] {
-		return !device.live() && device.server.closed();
+		return !device.listener.connected() && device.server.closed();
 	}));
 	// The connection's end took its subscription with it.
 	CHECK(!device.server.push().active());
@@ -224,7 +191,7 @@ void connections()
 	Device device;
 	for (unsigned round = 1; round <= 3; ++round)
 		serve(device, round);
-	CHECK(device.pushes > 0 && device.replies > 0);
+	CHECK(device.counted.pushes > 0 && device.counted.replies > 0);
 }
 
 // Why a Server or a DeviceServer built wrong answers nothing.

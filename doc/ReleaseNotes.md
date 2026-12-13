@@ -5,6 +5,17 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-13: A device served from a computer
+
+`tcp::DeviceServer` owns no socket, so every emulator and test wrote its own
+around it. `qt::DeviceListener`, the optional component `qt_device_server` on Qt
+Network, is that part: it opens a TCP port, takes one client at a time, feeds the
+server what arrives and sends what it gives, the reply before a push and never
+more than one frame ahead of the network
+([how](../lib/integration/tcp/README.md#from-a-computer-devicelistener)).
+Nothing changes for a firmware: the portable components have no Qt, no socket and
+no new dependency.
+
 ## 2026-12-13: The limits of a Service's reply
 
 A path reads a Service's request, so the units and ranges its reply declares -

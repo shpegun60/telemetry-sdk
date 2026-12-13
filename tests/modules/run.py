@@ -102,6 +102,7 @@ for _module in MODULES:
                             'integration/qt/TcpLink.hpp',
                             'integration/qt/DescriptorBootstrap.hpp',
                             'integration/qt/SerialTransport.hpp',
+                            'integration/qt/DeviceListener.hpp',
                             'integration/serial/Profile.hpp')
     if _module != 'batch_static_client':
         FORBIDDEN[_module] += ('integration/batch/StaticClient.hpp',)

@@ -1,7 +1,7 @@
 # Module-specific include roots also apply to in-tree builds. MIT.
 set(_telemetry_modules delegate common reflection codec core runtime dynamic_client read_many_client read_many_static_client batch_client batch_static_client inspector workbench read_many_workbench resource resource_wire resource_protocol
     client encoded_wire rpc_wire identity_wire modbus_wire values_wire values_reader resource_adapter encoded_server rpc_server rpc_sessions batch_workbench tcp_encoded_profile device_server
-    encoded_backend rpc_client rpc_backend tcp_wire tcp_server batch_server files_client files_workbench link tcp_link qt_transport qt_serial_transport qt_tcp_transport qt_connection device host
+    encoded_backend rpc_client rpc_backend tcp_wire tcp_server batch_server files_client files_workbench link tcp_link qt_transport qt_serial_transport qt_tcp_transport qt_connection qt_device_server device host
     modbus_server)
 set(_telemetry_selected ${TELEMETRY_COMPONENTS})
 set(_telemetry_deps_common delegate)
@@ -41,6 +41,8 @@ set(_telemetry_deps_tcp_link link tcp_wire)
 set(_telemetry_deps_qt_transport client resource_wire encoded_wire link files_client)
 set(_telemetry_deps_qt_serial_transport qt_transport)
 set(_telemetry_deps_qt_tcp_transport qt_transport tcp_link)
+# A device served from a computer: DeviceServer and the TCP port in front of it.
+set(_telemetry_deps_qt_device_server device_server)
 # The two sets a newcomer asks for: a device on DeviceServer, and a portable
 # C++ host without Qt. Each brings everything it needs and one header.
 set(_telemetry_deps_device device_server)
@@ -62,7 +64,7 @@ endforeach()
 if(qt_transport IN_LIST _telemetry_selected)
     find_package(Qt6 6.12 REQUIRED COMPONENTS Core)
 endif()
-if(qt_tcp_transport IN_LIST _telemetry_selected)
+if(qt_tcp_transport IN_LIST _telemetry_selected OR qt_device_server IN_LIST _telemetry_selected)
     find_package(Qt6 6.12 REQUIRED COMPONENTS Network)
 endif()
 if(qt_serial_transport IN_LIST _telemetry_selected)
@@ -294,6 +296,10 @@ foreach(_module IN LISTS _telemetry_modules)
             lib/integration/qt/TcpTransport.hpp lib/integration/qt/TcpLink.cpp lib/integration/qt/TcpLink.hpp)
         set_target_properties(${_target} PROPERTIES AUTOMOC ON)
         target_link_libraries(${_target} PUBLIC Qt6::Network)
+    elseif(_module STREQUAL "qt_device_server")
+        add_library(${_target} STATIC lib/integration/qt/DeviceListener.cpp lib/integration/qt/DeviceListener.hpp)
+        set_target_properties(${_target} PROPERTIES AUTOMOC ON)
+        target_link_libraries(${_target} PUBLIC Qt6::Network)
     elseif(_module STREQUAL "qt_connection")
         add_library(${_target} STATIC lib/integration/qt/ConnectionStorage.cpp
             lib/integration/qt/ConnectionStorage.hpp lib/integration/qt/ConnectionSession.cpp
@@ -400,6 +406,8 @@ foreach(_module IN LISTS _telemetry_modules)
         foreach(_header TcpTransport.hpp TcpLink.hpp)
             telemetry_header(${_target} ${_module} lib/integration/qt/${_header} integration/qt/${_header})
         endforeach()
+    elseif(_module STREQUAL "qt_device_server")
+        telemetry_header(${_target} ${_module} lib/integration/qt/DeviceListener.hpp integration/qt/DeviceListener.hpp)
     elseif(_module STREQUAL "qt_connection")
         foreach(_header ConnectionStorage.hpp ConnectionSession.hpp Values.hpp)
             telemetry_header(${_target} ${_module} lib/integration/qt/${_header} integration/qt/${_header})

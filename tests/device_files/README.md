@@ -181,6 +181,34 @@ the relocated installed package. No board; only ephemeral localhost sockets.
   overlap, a table out of order, a profile inside a buffer and push limits that
   make no capability; a faulted Server staying closed through `reset()`; a good
   one serving again after `reset()`.
+  The port is `qt::DeviceListener`, with the server inside an object that
+  counts what it sends.
+- **Listener** (`Listener.cpp`). What a client's bytes, and a slow or leaving
+  client, may do to a device served through `qt::DeviceListener`. A scripted
+  server stands for the device and fails the test when it is asked wrongly:
+  - a request a byte at a time, five requests in one write, 200 KB of requests,
+    past what is held of a client's bytes: each answered once, in order;
+  - the reply before a push that came due with it;
+  - a client that does not read: after a few 4 MB frames no more go, the pushes
+    due are skipped, later requests wait, and everything sent comes whole once it
+    reads;
+  - a second client turned away with the first untouched; the next one starting
+    over, half a request of the one before forgotten;
+  - a client that leaves and comes back at once, fifty times: let in each time,
+    though the system may tell of the new connection before the old one's end
+    (on Linux it does);
+  - bytes that are no request, a connection the server, the application or the
+    client ends - also while a request runs, when the server is closed after it;
+  - a taken port, a port closed and opened again, the listener gone with a client
+    connected;
+  - and the `DeviceServer` itself: its discovery a byte at a time and twice in
+    one write, garbage after it.
+
+Session, FilesOnly, ModbusMap and Endpoint are served through the same
+`DeviceListener`: Endpoint by a `DeviceServer`, the others by a `tcp::Server`
+over a table of their own ([`Served.hpp`](Served.hpp)), since they list files a
+`DeviceServer` would not. Watch keeps its own loop: it writes frames of its own
+between the server's.
 
 ```sh
 python3 -B tests/device_files/run.py --build-dir /external/device-files \

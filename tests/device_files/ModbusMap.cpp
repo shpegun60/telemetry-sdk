@@ -6,18 +6,15 @@
 // forgotten on disconnect and read again on the next connection. MIT.
 #include <integration/modbus/Server.hpp>
 #include <integration/qt/ConnectionSession.hpp>
-#include <integration/tcp/Server.hpp>
 #include <resource/BytesFile.hpp>
 #include <resource/FileSystem.hpp>
 #include <telemetry/Telemetry.hpp>
 #include <telemetry/descriptor/Descriptor.hpp>
 #include <wire/ModbusMapWire.hpp>
+#include "Served.hpp"
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QEventLoop>
-#include <QPointer>
-#include <QTcpServer>
-#include <QTcpSocket>
 #include <QThread>
 #include <QTimer>
 #include <array>
@@ -89,57 +86,7 @@ void settle(int milliseconds = 100)
 	}
 }
 
-class Peer {
-public:
-	QTcpServer listener;
-	QPointer<QTcpSocket> socket;
-	std::unique_ptr<tcp::Server> server;
-	alignas(32) std::array<std::byte, model.maxScratch()> scratch{};
-	telemetry::Workspace workspace{scratch};
-	std::array<std::byte, 8192> rx{}, tx{};
-	QByteArray pending;
-
-	explicit Peer(resource::FileSystemView table)
-	{
-		CHECK(listener.listen(QHostAddress::LocalHost, 0));
-		QObject::connect(&listener, &QTcpServer::newConnection, &listener, [this, table] {
-			auto* candidate = listener.nextPendingConnection();
-			socket = candidate;
-			pending.clear();
-			server = std::make_unique<tcp::Server>(model.view(), workspace, table, rx, tx);
-			QObject::connect(candidate, &QTcpSocket::readyRead, &listener, [this, candidate] {
-				if (socket == candidate)
-					read();
-			});
-		});
-	}
-
-	~Peer()
-	{
-		if (socket) {
-			QObject::disconnect(socket, nullptr, &listener, nullptr);
-			socket->abort();
-		}
-	}
-
-	void read()
-	{
-		pending += socket->readAll();
-		while (!pending.isEmpty()) {
-			const auto result =
-			    server->receive({reinterpret_cast<const std::byte*>(pending.constData()),
-			                     static_cast<std::size_t>(pending.size())});
-			pending.remove(0, static_cast<qsizetype>(result.consumed));
-			if (result.status == tcp::Status::NeedMore)
-				break;
-			CHECK(result.status == tcp::Status::Ready);
-			const auto bytes = server->reply();
-			socket->write(reinterpret_cast<const char*>(bytes.data()),
-			              static_cast<qint64>(bytes.size()));
-			server->releaseReply();
-		}
-	}
-};
+using Peer = ServedPeer<model>;
 
 // The provider's bytes, read in pieces of 7 as a device serves them.
 template<class File>
@@ -203,7 +150,7 @@ void watch(qt::ConnectionSession& session, Watched& seen)
 
 bool connect(qt::ConnectionSession& session, Peer& peer)
 {
-	return session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.serverPort());
+	return session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.port());
 }
 
 // A map served, read whole and kept until the connection ends; read again on

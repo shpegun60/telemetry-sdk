@@ -4,15 +4,12 @@
 // A device that does not speak the protocol is a plain failure. MIT.
 #include <integration/qt/ConnectionSession.hpp>
 #include <integration/telemetry/v3/IdentityFile.hpp>
-#include <integration/tcp/Server.hpp>
 #include <resource/BytesFile.hpp>
 #include <telemetry/descriptor/Descriptor.hpp>
+#include "Served.hpp"
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QEventLoop>
-#include <QPointer>
-#include <QTcpServer>
-#include <QTcpSocket>
 #include <QThread>
 #include <QTimer>
 #include <algorithm>
@@ -160,64 +157,7 @@ struct RenamableIdentity : resource::telemetry::v3::IdentityFile {
 	}
 };
 
-class Peer {
-public:
-	QTcpServer listener;
-	QPointer<QTcpSocket> socket;
-	std::unique_ptr<tcp::Server> server;
-	alignas(32) std::array<std::byte, model.maxScratch()> scratch{};
-	telemetry::Workspace workspace{scratch};
-	std::array<std::byte, 8192> rx{}, tx{};
-	QByteArray pending;
-	bool garbage = false;
-
-	explicit Peer(resource::FileSystemView table, bool answerGarbage = false)
-	    : garbage(answerGarbage)
-	{
-		CHECK(listener.listen(QHostAddress::LocalHost, 0));
-		QObject::connect(&listener, &QTcpServer::newConnection, &listener, [this, table] {
-			auto* candidate = listener.nextPendingConnection();
-			socket = candidate;
-			pending.clear();
-			server = std::make_unique<tcp::Server>(model.view(), workspace, table, rx, tx);
-			QObject::connect(candidate, &QTcpSocket::readyRead, &listener, [this, candidate] {
-				if (socket == candidate)
-					read();
-			});
-		});
-	}
-
-	~Peer()
-	{
-		if (socket) {
-			QObject::disconnect(socket, nullptr, &listener, nullptr);
-			socket->abort();
-		}
-	}
-
-	void read()
-	{
-		pending += socket->readAll();
-		if (garbage) {
-			pending.clear();
-			socket->write(QByteArray(48, '\x5a'));
-			return;
-		}
-		while (!pending.isEmpty()) {
-			const auto result =
-			    server->receive({reinterpret_cast<const std::byte*>(pending.constData()),
-			                     static_cast<std::size_t>(pending.size())});
-			pending.remove(0, static_cast<qsizetype>(result.consumed));
-			if (result.status == tcp::Status::NeedMore)
-				break;
-			CHECK(result.status == tcp::Status::Ready);
-			const auto bytes = server->reply();
-			socket->write(reinterpret_cast<const char*>(bytes.data()),
-			              static_cast<qint64>(bytes.size()));
-			server->releaseReply();
-		}
-	}
-};
+using Peer = ServedPeer<model>;
 
 struct Sink {
 	std::vector<std::byte>* into;
@@ -233,7 +173,7 @@ using Reader = files::FileReader<qt::ConnectionSession, Sink>;
 
 bool connected(qt::ConnectionSession& session, Peer& peer)
 {
-	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.serverPort()));
+	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.port()));
 	return await([&] {
 		return session.ready() || session.filesOnly() ||
 		       (!session.connecting() && !session.lastError().isEmpty());
@@ -342,7 +282,8 @@ void descriptorUnreadable()
 
 void notTheProtocol()
 {
-	Peer peer{typo.view(), true};
+	Peer peer{typo.view()};
+	peer.device.garbage = true;
 	qt::ConnectionSession session;
 	CHECK(connected(session, peer));
 	CHECK(!session.ready() && !session.filesOnly() && !session.filesSupported());
@@ -375,7 +316,7 @@ void renamedFilesOnly()
 		    session.identityState() == qt::ConnectionSession::IdentityState::Known)
 			identityMs = sinceConnected.elapsed();
 	});
-	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.serverPort()));
+	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.port()));
 	CHECK(runUntil([&] {
 		return session.identityState() == qt::ConnectionSession::IdentityState::Known;
 	}));
