@@ -440,8 +440,9 @@ for (const mode of ['static', 'dynamic']) {
 		           const result = await request;
 		           equal(result.valueStatus, 'InvalidPayload');
 		           equal(result.value, undefined);
-		           // Dynamic separates validated envelope facts from runtime value decoding.
-		           equal(result.status, mode === 'static' ? Status.CodecError : Status.Ok);
+		           // Both modes keep the checked operation Ok and say on the value
+		           // that it could not be read (A2).
+		           equal(result.status, Status.Ok);
 		           facts(result);
 		           await session.close();
 	           });
