@@ -37,11 +37,15 @@ const auto submitted = rm::readMany(client, selected.binding,
         if (!result.operation.succeeded() ||
             result.valueStatus != rm::StaticValueStatus::Ok)
             return;
-        const auto& voltage = result.template get<0>();
-        const auto& current = result.template get<1>();
+        // get<I>(result) is result.template get<I>() without `.template`.
+        const auto& voltage = get<0>(result);
+        const auto& current = get<1>(result);
         if (voltage.hasValue() && current.hasValue()) {
             // Use voltage.value() and current.value() with their actual C++ types.
             // Each item also retains its independent id and wire status.
+        }
+        if (const auto* volts = voltage.valueIf()) {
+            // The value or nullptr, as a Batch item's valueIf() - no abort.
         }
     });
 if (!submitted)

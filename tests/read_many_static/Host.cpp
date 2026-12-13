@@ -110,6 +110,11 @@ static void sameFifo() noexcept
 		      result.template get<0>().value() == native::word(31));
 		CHECK(result.template get<1>().hasValue() &&
 		      result.template get<1>().value() == native::word(3));
+		// A1: get<I>(result) is result.get<I>(); valueIf is the value or none,
+		// as on a Batch item; one value status for ReadMany and Batch.
+		CHECK(&rm::get<0>(result) == &result.template get<0>());
+		CHECK(get<1>(result).valueIf() == &result.template get<1>().value());
+		static_assert(std::is_same_v<rm::StaticValueStatus, cl::StaticValueStatus>);
 		order[completed++] = 2;
 	}));
 	CHECK(h.client.read(api::ordinary::Value, [&](const auto& result) noexcept {
@@ -406,12 +411,14 @@ static void bindingOwnershipAndSessions() noexcept
 	      }).status == cl::Status::NotAdmitted);
 	CHECK(observed.calls == 1 && foreign.client.pending() == 0);
 	foreign.stop();
-	h.client.invalidateAdmission();
+	// A1: the Dynamic client's names - invalidate() and admit() - on the
+	// Static client too.
+	h.client.invalidate();
 	CHECK(h.client.submissionStatus() == cl::Status::NotAdmitted);
 	CHECK(rm::readMany(h.client, old.binding, [&observed](const auto& result) noexcept {
 		      observed.record(result);
 	      }).status == cl::Status::NotAdmitted);
-	CHECK(h.client.admitDescriptor(api::schema::descriptorHeader, 18) == cl::Status::Ok);
+	CHECK(h.client.admit(api::schema::descriptorHeader, 18) == cl::Status::Ok);
 	CHECK(rm::readMany(h.client, old.binding, [&observed](const auto& result) noexcept {
 		      observed.record(result);
 	      }).status == cl::Status::NotAdmitted);
