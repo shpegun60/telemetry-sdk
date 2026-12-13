@@ -45,7 +45,6 @@ provides metadata browsing, not live device values.
 | [Generated C++](codegen_cpp/README.md) | `codegen_cpp/CMakeLists.txt` generates the SDK and builds the standalone, Encoded and RPC programs |
 | [Generated Encoded](codegen_encoded/README.md) | Build the `codegen_encoded` target through the C++ project above |
 | [Generated RPC](codegen_rpc/README.md) | Build the `codegen_rpc` target through the C++ project above |
-| [Generated Qt/QML](https://github.com/shpegun60/telemetry-ux/blob/a336b8c2984d5adf235b0791b545a37d3da3cc8b/examples/codegen_qml/README.md) | Telemetry UX example over an installed SDK; a device-specific generated API, distinct from the Universal Inspector |
 | [Generated web](codegen_web/README.md) | Follow its SDK generation and Node/browser commands |
 | [Portable async client](async_client/README.md) | Bare-metal owner loop and FreeRTOS port examples; application supplies the backend and transport |
 | [JS/TS async client](client_web/README.md) | Shared runtime, typed callbacks and application transport |

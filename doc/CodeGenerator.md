@@ -31,11 +31,11 @@ python3 -m tools.telemetry_codegen generate descriptor.bin --targets cpp,ts,js -
 python3 -m tools.telemetry_codegen generate descriptor.bin --targets cpp,ts,js --namespace device_api --output /tmp/device-sdk --check
 ```
 
-`--targets` accepts a comma-separated selection of `cpp`, `ts`, `js`, `qml`.
-The optional [Qt/QML target](GeneratedQmlApi.md) requires the matching installed
-[`telemetry-ux-codegen` extension](UXGeneratorExtension.md). It uses the existing C++ DTOs and
-codecs and automatically includes the unchanged `cpp` output. Qt is needed only
-to build that module, not to run the generator. The default remains `cpp,ts,js`.
+`--targets` accepts a comma-separated selection of `cpp`, `ts`, `js`; the
+default is `cpp,ts,js`. The Qt/QML target and the UX starters left the generator
+with the Static GUI (the client's ROADMAP B5): the GUIs use the Dynamic client,
+which reads any device's descriptor at run time and needs nothing generated.
+`--targets qml` and `--ux-starter` are refused before anything is written.
 `--namespace` is a valid ASCII C++ namespace, optionally nested with `::`.
 It changes C++ namespaces and their directory paths. JS/TS expose named catalog
 exports from `device.js`/`device.ts` instead of an extra namespace wrapper.
@@ -52,11 +52,6 @@ scratch DTO is introduced. See the [C++ contract](GeneratedCppApi.md).
 
 JS/TS adds `encodePreserving(value, originalPayload)` to value codecs and writable
 bindings; it owns an original-payload copy before reading edited properties.
-The [UX browser starter](UXGeneratorExtension.md) automatically enables this
-JS/TS option. The optional `--ux-starter qml` instead requires an explicit `qml`
-target and `--structural-metadata`; its matching installed UX extension supplies
-the Configurator binding and it automatically enables the C++ preserving codec.
-A web starter alone keeps its previous C++ output when C++ is also selected.
 
 For the default namespace the outputs are:
 
@@ -131,8 +126,6 @@ and [schema admission](GeneratedSchemaCompatibility.md). Runnable examples:
 [Encoded](../examples/codegen_encoded/README.md),
 [RpcClient](../examples/codegen_rpc/README.md),
 [web](../examples/codegen_web/README.md).
-The [QML example](https://github.com/shpegun60/telemetry-ux/blob/a336b8c2984d5adf235b0791b545a37d3da3cc8b/examples/codegen_qml/README.md) runs the same Qt interface
-with a direct Encoded adapter or the existing `RpcClient` and Resource server.
 
 The [repeatable suite](../tests/codegen/README.md) executes native canonical
 fixtures, generated C++, generated JS and actual TS-compiled JS, direct Encoded

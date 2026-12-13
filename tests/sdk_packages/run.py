@@ -309,12 +309,10 @@ int main() { return 0; }
         run('installed-metadata-types', [args.node, args.tsc,
              out / 'generated-metadata/ts/device.metadata.ts', '--strict', '--target', 'ES2022',
              '--module', 'ES2022', '--noEmit'])
-        unavailable = run('python-installed-qml-extension-refusal', [cli, 'generate', descriptor,
+        refused = run('python-installed-qml-refusal', [cli, 'generate', descriptor,
              '--targets', 'qml', '--output', out / 'generated-qml'], success=False)
-        check('telemetry-ux-codegen' in unavailable,
-              'Absent optional QML extension gives its installation name')
-        check(not (out / 'generated-qml').exists(),
-              'Absent optional QML extension publishes no output')
+        check('selection of cpp,ts,js' in refused, 'QML is not a target (B5): the refusal names the targets')
+        check(not (out / 'generated-qml').exists(), 'A refused target publishes no output')
         run('python-module-compatibility', [python, '-m', 'tools.telemetry_codegen', 'inspect', descriptor])
         for folder, extension in (('js', 'js'), ('js', 'd.ts'), ('ts', 'ts')):
             canonical = out / 'unavailable-source/lib/client/web' / ('Client.' + extension)

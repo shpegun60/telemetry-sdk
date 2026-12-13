@@ -1,17 +1,15 @@
 """Public CLI capability errors occur before publishing any output.
 
-The fake UX module proves hook routing only; it is not a Qt-provider test.
+The C++ writer is an explicit choice, `--wire-editing`; the QML target and the UX
+starters left the generator with the Static GUI (B5), so asking for them is
+refused before anything is written.
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 """
 import contextlib
 import io
 import json
-from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import patch
 
 from tools.telemetry_codegen import cli
-from tools.telemetry_codegen.emitter_api import GeneratedTarget
 from tools.telemetry_codegen.schema import load_schema
 
 
@@ -24,51 +22,36 @@ def check_controls(descriptor, build):
         checks += 1
 
     schema = load_schema(descriptor, 'wire_edit')
-    calls = []
-    def qml_factory(actual):
-        check(actual is schema)
-        calls.append('qml')
-        return GeneratedTarget({'qml/Bindings.hpp': '// optional fixture\n'}, {'fixture': True})
-    candidate = SimpleNamespace(generate_qml_configurator=qml_factory)
-    with patch.object(cli, '_ux_extension', return_value=candidate):
-        result = cli.render(schema, 'qml', structural_metadata=True, ux_starter='qml')
-    check(calls == ['qml'])
-    check(b'encodePreserving' in result['cpp/wire_edit/Codec.hpp'])
-    receipt = json.loads(result['manifest.json'])
-    check(receipt['options']['ux_starter'] == 'qml')
-    check(receipt['options']['wire_editing'] is True)
-    check(receipt['generated_symbol_mapping']['qml'] == {'fixture': True})
-    with patch.object(cli, '_ux_extension', side_effect=AssertionError('Unexpected UX import')):
-        plain = cli.render(schema, 'cpp')
-        check(b'encodePreserving' not in plain['cpp/wire_edit/Codec.hpp'])
-        preserving = cli.render(schema, 'cpp', wire_editing=True)
-        check(b'encodePreserving' in preserving['cpp/wire_edit/Codec.hpp'])
-    # The established web starter does not change separately selected C++ bytes.
-    web = SimpleNamespace(generate_web_starter=lambda _: GeneratedTarget({'ui/Page.js': '// fixture\n'}, {}))
-    with patch.object(cli, '_ux_extension', return_value=web):
-        legacy_web = cli.render(schema, 'cpp,js', structural_metadata=True, ux_starter='web')
-    check(legacy_web['cpp/wire_edit/Codec.hpp'] == plain['cpp/wire_edit/Codec.hpp'])
-    with patch.object(cli, '_ux_extension', return_value=web):
-        explicit_web = cli.render(schema, 'cpp,js', structural_metadata=True, ux_starter='web', wire_editing=True)
-    check(explicit_web['cpp/wire_edit/Codec.hpp'] == preserving['cpp/wire_edit/Codec.hpp'])
+    plain = cli.render(schema, 'cpp')
+    check(b'encodePreserving' not in plain['cpp/wire_edit/Codec.hpp'])
+    check('wire_editing' not in json.loads(plain['manifest.json'])['options'])
+    preserving = cli.render(schema, 'cpp', wire_editing=True)
+    check(b'encodePreserving' in preserving['cpp/wire_edit/Codec.hpp'])
+    check(json.loads(preserving['manifest.json'])['options']['wire_editing'] is True)
+    # JS beside C++ changes no C++ byte; the choice is the caller's alone.
+    beside = cli.render(schema, 'cpp,js', structural_metadata=True)
+    check(beside['cpp/wire_edit/Codec.hpp'] == plain['cpp/wire_edit/Codec.hpp'])
+    both = cli.render(schema, 'cpp,js', structural_metadata=True, wire_editing=True)
+    check(both['cpp/wire_edit/Codec.hpp'] == preserving['cpp/wire_edit/Codec.hpp'])
     descriptor_path = build / 'descriptor.bin'
-    for index, (targets, metadata, extension, text) in enumerate((
-            ('cpp', True, candidate, 'requires an explicit qml target'),
-            ('qml', False, candidate, 'requires an explicit qml target'),
-            ('qml', True, SimpleNamespace(), 'generate_qml_configurator'),
-            ('qml', True, SimpleNamespace(generate_qml_configurator=lambda _: {}), 'GeneratedTarget'))):
+    for index, (extra, text) in enumerate((
+            (['--targets', 'qml'], 'selection of cpp,ts,js'),
+            (['--targets', 'cpp,qml'], 'selection of cpp,ts,js'),
+            (['--targets', 'cpp', '--ux-starter', 'qml'], 'unrecognized arguments: --ux-starter'),
+            (['--targets', 'cpp,js', '--ux-starter', 'web'], 'unrecognized arguments: --ux-starter'))):
         destination = build / ('refused-' + str(index))
         destination.mkdir()
         sentinel = destination / 'user.txt'
         sentinel.write_bytes(b'User-owned content\n')
-        arguments = ['generate', str(descriptor_path), '--targets', targets, '--namespace', 'wire_edit',
-                     '--ux-starter', 'qml', '--output', str(destination)]
-        if metadata:
-            arguments.append('--structural-metadata')
+        arguments = ['generate', str(descriptor_path), *extra, '--namespace', 'wire_edit',
+                     '--structural-metadata', '--output', str(destination)]
         output = io.StringIO()
-        with patch.object(cli, '_ux_extension', return_value=extension), contextlib.redirect_stderr(output):
-            status = cli.main(arguments)
-        check(status == 1)
+        with contextlib.redirect_stderr(output):
+            try:
+                status = cli.main(arguments)
+            except SystemExit as error:  # argparse refuses an unknown option
+                status = error.code
+        check(status in (1, 2))
         check(text in output.getvalue())
         check(sorted(path.name for path in destination.iterdir()) == ['user.txt'])
         check(sentinel.read_bytes() == b'User-owned content\n')
