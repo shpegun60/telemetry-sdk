@@ -8,7 +8,7 @@ Two optional CMake components keep their dependencies explicit:
 
 | Component | Public dependencies | Responsibility |
 | --- | --- | --- |
-| `qt_transport` | Qt Core, Client and Resource/Encoded wire contracts | `DeviceTransport` signals and sequential `DescriptorBootstrap` |
+| `qt_transport` | Qt Core, Client, `files_client` and Resource/Encoded wire contracts | `DeviceTransport` signals and sequential `DescriptorBootstrap` |
 | `qt_serial_transport` | `qt_transport`, Qt SerialPort | COBS framing, owned staged TX, serial discovery and absolute exchange deadlines |
 
 Both are excluded from the default SDK build. The portable modules never search
@@ -58,7 +58,11 @@ The owner must authorize `prepareHandoff()` before `sendStaged()` and route
 accepted/reply signals through its existing client loop. There is one existing
 FIFO; this adapter adds no request scheduler, automatic mutation retry or
 exactly-once promise. Discovery obtains owned Descriptor/capability bytes. The
-caller validates them and admits its session.
+caller validates them and admits its session. `DescriptorBootstrap` is the Qt
+face of `files::DescriptorDiscovery` (`<integration/files/Discovery.hpp>`),
+which runs the same discovery without Qt or heap: it keeps the descriptor in a
+`QByteArray` and the listed paths in a `QStringList`. It moves but does not
+copy.
 
 `close()` retires local staged TX, driver state and posted callbacks.
 `locallyQuiescent()` describes local transport ownership; it does not prove that

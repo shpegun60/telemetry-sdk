@@ -57,6 +57,8 @@ jobs:
             --build-dir "$RUNNER_TEMP/dynamic-client" "${options[@]}" "${dynamic_options[@]}"
           python3 -B tests/inspector/run.py --cxx '${{ matrix.cxx }}' \
             --build-dir "$RUNNER_TEMP/inspector" "${options[@]}" "${dynamic_options[@]}"
+          python3 -B tests/files_discovery/run.py --cxx '${{ matrix.cxx }}' \
+            --build-dir "$RUNNER_TEMP/files-discovery" "${options[@]}" "${dynamic_options[@]}"
           python3 -B tests/tcp_stream/run.py --cxx '${{ matrix.cxx }}' \
             --build-dir "$RUNNER_TEMP/tcp-stream" "${options[@]}" "${dynamic_options[@]}"
           python3 -B tests/client_module/run.py --cxx '${{ matrix.cxx }}' \

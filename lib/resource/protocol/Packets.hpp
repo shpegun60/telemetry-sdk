@@ -83,7 +83,9 @@ inline bool validPath(Input bytes) noexcept
 			}
 			continue;
 		}
-		const auto part = path.substr(start, i - start);
+		// Not substr(): start <= i always, and substr() would bring its
+		// out_of_range throw into a microcontroller client's image.
+		const std::string_view part{path.data() + start, i - start};
 		if (part.empty() || part == "." || part == "..") {
 			return false;
 		}

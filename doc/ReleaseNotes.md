@@ -5,6 +5,20 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-13: Descriptor discovery on a microcontroller
+
+ROADMAP A4 (the client's `doc/CLIENT_SYMMETRY.md`). `files::DescriptorDiscovery`
+(`<integration/files/Discovery.hpp>`, module `files_client`) is the discovery
+before admission - the file list, the descriptor, `session.bin`, `read-many.bin`
+and `batch.bin` - without Qt or heap, for a client on a microcontroller
+([how](DeviceFileConventions.md#on-a-microcontroller-filesdescriptordiscovery)).
+The Qt transports' `qt::DescriptorBootstrap` is now its Qt face, with the same
+profiles and refusals; `descriptor()`, `capability()` and `batchCapability()`
+return their bytes by value, and it moves but does not copy. `qt_transport`
+depends on `files_client`. A Resource path check (`validPath`) no longer reaches
+`std::string_view::substr()`, whose `out_of_range` throw a client built without
+exceptions would otherwise link.
+
 ## 2026-12-13: One rule for a reply that cannot be read (C++)
 
 ROADMAP A2 (the client's `doc/CLIENT_SYMMETRY.md`: G1-G3), the C++ clients;
@@ -22,6 +36,7 @@ JS/TS follow. The owner's choice, 13 December 2026:
   id or status, as the Dynamic one does
   ([one rule](AsyncClient.md#one-rule-for-a-reply-that-cannot-be-read)).
 
+## 2026-12-13: A value kept after its callback, and a Batch request that owns its bytes
 
 ROADMAP A8 (the client's `doc/CLIENT_SYMMETRY.md`: D4 and D5).
 `runtime::OwnedValue<Bytes>` (`<telemetry/runtime/OwnedValue.hpp>`) copies a
