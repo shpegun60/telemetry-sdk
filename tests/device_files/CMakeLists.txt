@@ -3,7 +3,7 @@
 cmake_minimum_required(VERSION 3.21)
 project(InstalledDeviceFiles LANGUAGES CXX)
 find_package(Telemetry 0.1.0 EXACT CONFIG REQUIRED COMPONENTS files_client resource_protocol qt_connection
-    tcp_server tcp_encoded_profile resource_adapter values_reader device_server modbus_server)
+    tcp_server tcp_encoded_profile resource_adapter values_reader device_server modbus_server qt_device_server)
 add_executable(reader Reader.cpp)
 # Writing whole files in pieces and saving them, without a network.
 add_executable(writer Writer.cpp)
@@ -13,33 +13,33 @@ target_link_libraries(values PRIVATE Telemetry::values_reader Telemetry::resourc
 target_link_libraries(reader PRIVATE Telemetry::files_client Telemetry::resource_protocol Telemetry::encoded_backend)
 target_link_libraries(writer PRIVATE Telemetry::files_client Telemetry::resource_protocol)
 add_executable(session Session.cpp)
-target_link_libraries(session PRIVATE Telemetry::qt_connection Telemetry::tcp_server Telemetry::tcp_encoded_profile
-    Telemetry::resource_adapter)
+target_link_libraries(session PRIVATE Telemetry::qt_connection Telemetry::qt_device_server)
 add_executable(files_only FilesOnly.cpp)
-target_link_libraries(files_only PRIVATE Telemetry::qt_connection Telemetry::tcp_server
-    Telemetry::resource_adapter)
+target_link_libraries(files_only PRIVATE Telemetry::qt_connection Telemetry::qt_device_server)
 # Device-pushed values through the session: subscribe.bin and watch().
 add_executable(watch Watch.cpp)
 target_link_libraries(watch PRIVATE Telemetry::qt_connection Telemetry::tcp_server
     Telemetry::tcp_encoded_profile Telemetry::resource_adapter)
 # Endpoints by path: read, write and call by value, through the session.
 add_executable(endpoint Endpoint.cpp)
-target_link_libraries(endpoint PRIVATE Telemetry::qt_connection Telemetry::tcp_server
-    Telemetry::tcp_encoded_profile Telemetry::resource_adapter)
+target_link_libraries(endpoint PRIVATE Telemetry::qt_connection Telemetry::qt_device_server)
 # The device's Modbus map read and checked by the session.
 add_executable(modbus_map ModbusMap.cpp)
-target_link_libraries(modbus_map PRIVATE Telemetry::qt_connection Telemetry::tcp_server
+target_link_libraries(modbus_map PRIVATE Telemetry::qt_connection Telemetry::qt_device_server
     Telemetry::modbus_server)
 # One DeviceServer made once, serving connection after connection.
 add_executable(device_server DeviceServer.cpp)
-target_link_libraries(device_server PRIVATE Telemetry::qt_connection Telemetry::device_server)
+target_link_libraries(device_server PRIVATE Telemetry::qt_connection Telemetry::qt_device_server)
+# The port in front of it on a computer, and what a client may do to it.
+add_executable(listener Listener.cpp)
+target_link_libraries(listener PRIVATE Telemetry::qt_device_server)
 # The same DeviceServer fed whole frames, as a COBS UART link delivers them.
 add_executable(device_server_frames DeviceServerFrames.cpp)
 target_link_libraries(device_server_frames PRIVATE Telemetry::device_server)
-foreach(target session files_only watch endpoint modbus_map device_server)
+foreach(target session files_only watch endpoint modbus_map device_server listener)
     target_compile_definitions(${target} PRIVATE QT_NO_KEYWORDS)
 endforeach()
-foreach(target reader writer values session files_only watch endpoint modbus_map device_server device_server_frames)
+foreach(target reader writer values session files_only watch endpoint modbus_map device_server device_server_frames listener)
     target_compile_options(${target} PRIVATE -Wall -Wextra -Werror)
 endforeach()
 # GCC 13 at -O3 reports the always-emplaced std::optional inside the ReadMany

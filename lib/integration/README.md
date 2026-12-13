@@ -38,6 +38,7 @@ remain under `lib/integration`.
 | `link` | `integration/link/Framer.hpp` | `resource_wire` | Qt-free contract for where one medium's reply frames start and end |
 | `tcp_link` | `integration/tcp/ProfileFramer.hpp` | `link`, `tcp_wire` | The TCP profile's client framer: no extra wire bytes, FrameReader in owned storage |
 | `qt_transport` | `integration/qt/DeviceTransport.hpp`, `DescriptorBootstrap.hpp`, `Link.hpp`, `LinkTransport.hpp` | `client`, `resource_wire`, `encoded_wire`, `link`, `files_client`, Qt Core | Optional host transport boundary; discovery (`DescriptorBootstrap`, the Qt face of `files::DescriptorDiscovery`) and exchange over any Link and Framer |
+| `qt_device_server` | `integration/qt/DeviceListener.hpp` | `device_server`, Qt Network | Optional, on a computer: a TCP port for a `DeviceServer`, one client at a time ([how](tcp/README.md#from-a-computer-devicelistener)) |
 | `qt_serial_transport` | `integration/qt/SerialTransport.hpp` | `qt_transport`, Qt SerialPort | Optional UART adapter with privately built COBS framing |
 
 Client adapters, the runtime client, Inspector and TCP integration use

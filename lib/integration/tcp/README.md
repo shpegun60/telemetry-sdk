@@ -79,6 +79,38 @@ void flush() {                                    // also from the main loop, fo
 - The parts stay reachable - `profile()`, `server()`, `push()`, `files()` -
   and are still usable on their own, as below. Nothing here is required.
 
+### From a computer: `DeviceListener`
+
+A firmware brings its own transport: lwIP, a UART. On a computer - an emulator,
+a simulator, a test - component `qt_device_server` is that part, on Qt Network:
+
+```cpp
+#include <integration/qt/DeviceListener.hpp>
+namespace qt = telemetry::integration::qt;
+
+tcp::DeviceServer<model, {.pushFields = 32}> server;
+qt::DeviceListener listener{server};
+if (!listener.listen(5577))                      // this computer only; port 0 takes a free one
+    qWarning() << listener.errorString();
+```
+
+- One client at a time, as the server has one session and one Workspace. A
+  second connection is closed at once (`clientRefused()`) and the first is not
+  touched; the next client after it starts over with `accept()`.
+- The reply goes before a push, and the socket gets a frame only when it has
+  written the last one whole. A client that reads slowly costs one frame of
+  memory: its pushes are skipped and its requests wait in the network.
+- Bytes that are no request end the connection; `clientDisconnected()` says why
+  in words. A connection ended while a request runs ends right after it.
+- It serves any object with `accept()`, `receive()`, `outgoing()`, `sent()`,
+  `close()` and `closed()` (`qt::ServesDevice`): put an object of your own
+  around a `DeviceServer` to count, to delay a reply or to write a trace.
+- `listen()` opens the port for this computer. `QHostAddress::Any` lets others
+  in; the protocol has no login, so that is the application's decision.
+
+The component is an opt-in. `device_server`, `tcp_server` and `core` neither
+include nor find Qt, sockets or the heap because of it.
+
 The parts learned the same: `Server::reset()`, `EncodedProfile::reset()` and
 `ReadManyProfile::reset()` begin a new connection in place, and
 `Server::fault()` tells why a Server closed itself when it was built.

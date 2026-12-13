@@ -72,14 +72,14 @@ def main():
     try:
         prefix = out / 'prefix'
         run('package-configure', [cmake, '-S', ROOT, '-B', out / 'package', *common,
-            '-DTELEMETRY_COMPONENTS=files_client;resource_protocol;qt_connection;tcp_server;tcp_encoded_profile;resource_adapter;values_reader;device_server;modbus_server',
+            '-DTELEMETRY_COMPONENTS=files_client;resource_protocol;qt_connection;tcp_server;tcp_encoded_profile;resource_adapter;values_reader;device_server;modbus_server;qt_device_server',
             '-DCMAKE_DISABLE_FIND_PACKAGE_Qt6SerialPort=ON', '-DCMAKE_INSTALL_PREFIX=' + str(prefix)])
         run('package-install', [cmake, '--build', out / 'package', '--target', 'install', '-j2'])
         relocated = out / 'relocated-prefix'
         prefix.rename(relocated)
         consumer = out / 'consumer'
         consumer.mkdir()
-        for name in ('Reader.cpp', 'Writer.cpp', 'Values.cpp', 'Session.cpp', 'FilesOnly.cpp', 'Watch.cpp', 'Endpoint.cpp', 'ModbusMap.cpp', 'DeviceServer.cpp', 'DeviceServerFrames.cpp',
+        for name in ('Reader.cpp', 'Writer.cpp', 'Values.cpp', 'Session.cpp', 'FilesOnly.cpp', 'Watch.cpp', 'Endpoint.cpp', 'ModbusMap.cpp', 'DeviceServer.cpp', 'DeviceServerFrames.cpp', 'Listener.cpp', 'Served.hpp',
                      'IdentityGolden.hpp',
                      'CMakeLists.txt'):
             shutil.copy2(HERE / name, consumer / name)
@@ -96,10 +96,11 @@ def main():
                                        ('session', r'Device files session: (\d+) checks, 0 failures', 15),
                                        ('files_only', r'Files-only connection: (\d+) checks, 0 failures', 30),
                                        ('watch', r'Watch: (\d+) checks, 0 failures', 140),
-                                       ('endpoint', r'Endpoint: (\d+) checks, 0 failures', 70),
-                                       ('modbus_map', r'Modbus map: (\d+) checks, 0 failures', 100),
+                                       ('endpoint', r'Endpoint: (\d+) checks, 0 failures', 58),
+                                       ('modbus_map', r'Modbus map: (\d+) checks, 0 failures', 62),
                                        ('device_server', r'DeviceServer: (\d+) checks, 0 failures', 60),
-                                       ('device_server_frames', r'DeviceServer frames: (\d+) checks, 0 failures', 60)):
+                                       ('device_server_frames', r'DeviceServer frames: (\d+) checks, 0 failures', 60),
+                                       ('listener', r'Listener: (\d+) checks, 0 failures', 500)):
             executable = out / 'consumer-build' / (target + ('.exe' if os.name == 'nt' else ''))
             found = re.findall(pattern, run(target + '-execute', [executable], 120))
             if len(found) != 1 or int(found[0]) < floor:

@@ -4,17 +4,15 @@
 #include "IdentityGolden.hpp"
 #include <integration/qt/ConnectionSession.hpp>
 #include <integration/tcp/EncodedProfile.hpp>
-#include <integration/tcp/Server.hpp>
 #include <integration/telemetry/v3/IdentityFile.hpp>
 #include <resource/BytesFile.hpp>
 #include <resource/FileSystem.hpp>
 #include <telemetry/descriptor/Descriptor.hpp>
+#include "Served.hpp"
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QPointer>
-#include <QTcpServer>
-#include <QTcpSocket>
 #include <QThread>
 #include <QTimer>
 #include <algorithm>
@@ -99,62 +97,8 @@ const resource::BytesFile largeFile{largeBytes};
 const auto table = resource::filesystem(resource::file("/telemetry/descriptor.bin", descriptorFile),
                                         resource::file("/logs/large.bin", largeFile));
 
-class Peer {
-public:
-	// Makes the server for a new connection; the plain table when not given.
-	using Make = std::function<std::unique_ptr<tcp::Server>(Peer&)>;
-	QTcpServer listener;
-	QPointer<QTcpSocket> socket;
-	std::unique_ptr<tcp::Server> server;
-	alignas(32) std::array<std::byte, model.maxScratch()> scratch{};
-	telemetry::Workspace workspace{scratch};
-	std::array<std::byte, 8192> rx{}, tx{};
-	QByteArray pending;
-	Make make;
-
-	explicit Peer(Make maker = {}) : make(std::move(maker))
-	{
-		CHECK(listener.listen(QHostAddress::LocalHost, 0));
-		QObject::connect(&listener, &QTcpServer::newConnection, &listener, [this] {
-			auto* candidate = listener.nextPendingConnection();
-			socket = candidate;
-			pending.clear();
-			server =
-			    make ? make(*this)
-			         : std::make_unique<tcp::Server>(model.view(), workspace, table.view(), rx, tx);
-			QObject::connect(candidate, &QTcpSocket::readyRead, &listener, [this, candidate] {
-				if (socket == candidate)
-					read();
-			});
-		});
-	}
-
-	~Peer()
-	{
-		if (socket) {
-			QObject::disconnect(socket, nullptr, &listener, nullptr);
-			socket->abort();
-		}
-	}
-
-	void read()
-	{
-		pending += socket->readAll();
-		while (!pending.isEmpty()) {
-			const auto result =
-			    server->receive({reinterpret_cast<const std::byte*>(pending.constData()),
-			                     static_cast<std::size_t>(pending.size())});
-			pending.remove(0, static_cast<qsizetype>(result.consumed));
-			if (result.status == tcp::Status::NeedMore)
-				break;
-			CHECK(result.status == tcp::Status::Ready);
-			const auto bytes = server->reply();
-			socket->write(reinterpret_cast<const char*>(bytes.data()),
-			              static_cast<qint64>(bytes.size()));
-			server->releaseReply();
-		}
-	}
-};
+using Held = Served<model>;
+using Peer = ServedPeer<model>;
 
 struct Sink {
 	std::vector<std::byte>* into;
@@ -192,7 +136,7 @@ void reading()
 {
 	for (std::size_t i = 0; i < largeBytes.size(); ++i)
 		largeBytes[i] = std::byte((i * 7) ^ (i >> 8));
-	Peer peer;
+	Peer peer{table.view()};
 	qt::ConnectionSession session;
 	unsigned progressSignals = 0;
 	QObject::connect(&session, &qt::ConnectionSession::discoveryProgressed, &session, [&] {
@@ -200,7 +144,7 @@ void reading()
 		CHECK(session.descriptorTotal() == packed.size() &&
 		      session.descriptorReceived() <= session.descriptorTotal());
 	});
-	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.serverPort()));
+	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.port()));
 	CHECK(await([&] {
 		return session.ready() || (!session.connecting() && !session.lastError().isEmpty());
 	}));
@@ -212,7 +156,7 @@ void reading()
 	      resource::protocol::client::BuildStatus::Ok);
 	void (*nullCompletion)(const cl::ResultView&) noexcept = nullptr;
 	const auto pending = session.workbench()->pending();
-	const auto lastRequest = peer.server->lastRequestId();
+	const auto lastRequest = peer.device.server->lastRequestId();
 	const auto noSessionCallback =
 	    session.submitResource(request, files::maxReplyBytes, nullCompletion);
 	CHECK(!noSessionCallback && noSessionCallback.status == cl::Status::InvalidArgument);
@@ -220,7 +164,7 @@ void reading()
 	    *session.workbench(), request, files::maxReplyBytes, nullCompletion, 30000);
 	CHECK(!noWorkbenchCallback && noWorkbenchCallback.status == cl::Status::InvalidArgument);
 	CHECK(session.workbench()->pending() == pending &&
-	      peer.server->lastRequestId() == lastRequest && !session.busy());
+	      peer.device.server->lastRequestId() == lastRequest && !session.busy());
 	// The descriptor's progress was reported while connecting, ending complete.
 	CHECK(progressSignals >= 1 && session.descriptorReceived() == packed.size());
 
@@ -284,8 +228,8 @@ void reading()
 	Reader cutReader{session, Sink{&cut}};
 	CHECK(cutReader.start(1) == cl::Status::Ok);
 	CHECK(run(cutReader, [&] {
-		if (cutReader.received() > 20000 && peer.socket)
-			peer.socket->abort();
+		if (cutReader.received() > 20000 && peer.listener.connected())
+			peer.listener.disconnectClient();
 	}));
 	// Closed, lost or cancelled by the retiring queue - never complete.
 	CHECK((cutReader.state() == files::ReadState::Failed ||
@@ -307,12 +251,12 @@ void profileWithApplicationFiles()
 	const auto withFiles =
 	    resource::filesystem(profile.systemFiles(), resource::file("/logs/large.bin", largeFile));
 	CHECK(withFiles.view().size() == 5 && withFiles.view().path(4) == "/logs/large.bin");
-	Peer peer([&](Peer& at) {
+	Peer peer([&](Held& at) {
 		return std::make_unique<tcp::Server>(model.view(), at.workspace, profile, withFiles.view(),
 		                                     at.rx, at.tx);
 	});
 	qt::ConnectionSession session;
-	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.serverPort()));
+	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.port()));
 	CHECK(await([&] {
 		return session.ready();
 	}));
@@ -637,7 +581,7 @@ void sessionIdentity()
 	KeptIdentity identity;
 	CHECK(identity.set("EMU-00A1", "Bench analyzer", "Demo", "0.1.0"));
 	const auto make = [](tcp::EncodedProfile& profile, const auto& files) {
-		return [&profile, &files](Peer& at) {
+		return [&profile, &files](Held& at) {
 			return std::make_unique<tcp::Server>(model.view(), at.workspace, profile, files.view(),
 			                                     at.rx, at.tx);
 		};
@@ -680,7 +624,7 @@ void sessionIdentity()
 			    identityMs = sinceReady.elapsed();
 	    });
 	CHECK(session.identityState() == qt::ConnectionSession::IdentityState::Absent);
-	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.serverPort()));
+	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.port()));
 	CHECK(runUntil([&] {
 		return session.identityState() == qt::ConnectionSession::IdentityState::Known;
 	}));
@@ -811,7 +755,7 @@ void sessionIdentity()
 	session.disconnect();
 	CHECK(finished && result == Result::NotRenamed && !why.isEmpty() && endings == 1 &&
 	      !session.renamable() && !session.rename(QStringLiteral("Not connected")));
-	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.serverPort()));
+	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.port()));
 	CHECK(await([&] {
 		return session.identityState() == qt::ConnectionSession::IdentityState::Known;
 	}));
@@ -827,7 +771,7 @@ void sessionIdentity()
 	identity.endless = false;
 	// Read back empty after the write: not confirmed, and the identity broken,
 	// not missing - the answer to a rename has to be a name.
-	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.serverPort()));
+	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.port()));
 	CHECK(await([&] {
 		return session.identityState() == qt::ConnectionSession::IdentityState::Known;
 	}));
@@ -852,8 +796,7 @@ void sessionIdentity()
 		const auto takenFiles = resource::filesystem(
 		    second.systemFiles(), resource::file(telemetry::protocol::identity::path, taken));
 		Peer temporary(make(second, takenFiles));
-		CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"),
-		                                  temporary.listener.serverPort()));
+		CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), temporary.listener.port()));
 		CHECK(await([&] {
 			return session.identityState() == qt::ConnectionSession::IdentityState::Known;
 		}));
@@ -869,8 +812,7 @@ void sessionIdentity()
 		const auto fixedFiles = resource::filesystem(
 		    third.systemFiles(), resource::file(telemetry::protocol::identity::path, fixed));
 		Peer readOnly(make(third, fixedFiles));
-		CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"),
-		                                  readOnly.listener.serverPort()));
+		CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), readOnly.listener.port()));
 		CHECK(await([&] {
 			return session.identityState() == qt::ConnectionSession::IdentityState::Known;
 		}));
@@ -882,7 +824,7 @@ void sessionIdentity()
 
 	// Renamed on the device: the next connection reads the new name.
 	CHECK(identity.rename("Стенд 2"));
-	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.serverPort()));
+	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.port()));
 	CHECK(await([&] {
 		return session.identityState() == qt::ConnectionSession::IdentityState::Known;
 	}));
@@ -895,7 +837,7 @@ void sessionIdentity()
 	const auto without =
 	    resource::filesystem(plain.systemFiles(), resource::file("/logs/large.bin", largeFile));
 	Peer bare(make(plain, without));
-	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), bare.listener.serverPort()));
+	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), bare.listener.port()));
 	CHECK(await([&] {
 		return session.ready();
 	}));
@@ -910,7 +852,7 @@ void sessionIdentity()
 	const auto broken = resource::filesystem(
 	    third.systemFiles(), resource::file(telemetry::protocol::identity::path, junkFile));
 	Peer odd(make(third, broken));
-	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), odd.listener.serverPort()));
+	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), odd.listener.port()));
 	CHECK(await([&] {
 		return session.identityState() == qt::ConnectionSession::IdentityState::Unreadable;
 	}));
@@ -924,7 +866,7 @@ void sessionIdentity()
 	const auto empty = resource::filesystem(
 	    fourth.systemFiles(), resource::file(telemetry::protocol::identity::path, unset));
 	Peer blank(make(fourth, empty));
-	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), blank.listener.serverPort()));
+	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), blank.listener.port()));
 	CHECK(await([&] {
 		return session.ready() &&
 		       session.identityState() != qt::ConnectionSession::IdentityState::Reading;
@@ -945,14 +887,13 @@ void renamePublicationDeletion()
 		tcp::EncodedProfile profile(std::span<const std::byte>(packed), descriptor.fingerprint());
 		const auto served = resource::filesystem(
 		    profile.systemFiles(), resource::file(telemetry::protocol::identity::path, identity));
-		Peer peer([&](Peer& at) {
+		Peer peer([&](Held& at) {
 			return std::make_unique<tcp::Server>(model.view(), at.workspace, profile, served.view(),
 			                                     at.rx, at.tx);
 		});
 		auto session = std::make_unique<qt::ConnectionSession>();
 		const QPointer<qt::ConnectionSession> guard(session.get());
-		CHECK(
-		    session->connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.serverPort()));
+		CHECK(session->connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.port()));
 		CHECK(await([&] {
 			return session->identityState() == qt::ConnectionSession::IdentityState::Known;
 		}));

@@ -24,7 +24,8 @@ if(qt_serial_transport IN_LIST Telemetry_FIND_COMPONENTS AND TARGET Telemetry::q
     set(_telemetry_need_qt_serial TRUE)
 endif()
 if((qt_tcp_transport IN_LIST Telemetry_FIND_COMPONENTS AND TARGET Telemetry::qt_tcp_transport) OR
-   (qt_connection IN_LIST Telemetry_FIND_COMPONENTS AND TARGET Telemetry::qt_connection))
+   (qt_connection IN_LIST Telemetry_FIND_COMPONENTS AND TARGET Telemetry::qt_connection) OR
+   (qt_device_server IN_LIST Telemetry_FIND_COMPONENTS AND TARGET Telemetry::qt_device_server))
     set(_telemetry_need_qt_core TRUE)
     set(_telemetry_need_qt_network TRUE)
 endif()
@@ -54,7 +55,7 @@ if(_telemetry_need_qt_core)
                 set(_telemetry_qt_network_found TRUE)
             endif()
         endif()
-        foreach(_component qt_tcp_transport qt_connection)
+        foreach(_component qt_tcp_transport qt_connection qt_device_server)
             if(_component IN_LIST Telemetry_FIND_COMPONENTS AND TARGET Telemetry::${_component})
                 set(Telemetry_${_component}_FOUND ${_telemetry_qt_network_found})
             endif()
