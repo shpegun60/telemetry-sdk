@@ -322,6 +322,12 @@ static void malformed() noexcept
 		CHECK(observed.calls == 1 && observed.status == cl::Status::Ok);
 		CHECK(observed.valueStatus == rm::StaticValueStatus::InvalidPayload);
 		CHECK(!observed.present[0] && !observed.present[1]);
+		// No item of a reply that cannot be read whole (A2, G3), not even
+		// its id and status - a noncanonical value (0) parses but decodes
+		// not: each item stays as made, id 0 and ReadError.
+		CHECK(observed.ids[0] == 0 && observed.ids[1] == 0 &&
+		      observed.statuses[0] == sw::ItemStatus::ReadError &&
+		      observed.statuses[1] == sw::ItemStatus::ReadError);
 		CHECK(h.client.pending() == 0 && !h.client.recoveryRequired());
 		h.stop();
 	}

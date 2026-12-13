@@ -273,8 +273,12 @@ struct StaticReadManyAccess {
 			result.valueStatus = StaticValueStatus::Stale;
 			return;
 		}
-		if (!valid)
+		// A reply that cannot be read whole publishes no item (A2, G3): an
+		// item's id and status from it are not facts either.
+		if (!valid) {
+			result.items_ = {};
 			return;
+		}
 		result.valueStatus = StaticValueStatus::Ok;
 		std::apply(
 		    [](auto&... item) noexcept {

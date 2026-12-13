@@ -212,8 +212,9 @@ struct BatchAccess {
 		result.valueStatus = admitted ? ValueStatus::NoValue : ValueStatus::Stale;
 		if (!operation.succeeded())
 			return result;
+		// A reply of another operation is not a Batch's (A2, G2).
 		if (operation.operation != client::Operation::Batch) {
-			result.valueStatus = ValueStatus::TypeMismatch;
+			result.valueStatus = ValueStatus::InvalidPayload;
 			return result;
 		}
 		std::array<wire::RequestItem, wire::maxItems> expected{};

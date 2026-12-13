@@ -88,9 +88,28 @@ struct ResultView {
 	}
 };
 
+inline constexpr std::uint32_t maxTimeoutMs = UINT32_C(0x7fffffff);
+// A Static result's value - a typed operation's, a ReadMany or Batch item's:
+// read and decoded (Ok), not read in this exchange (Stale), not there
+// (NoValue), or a reply that cannot be read as it (InvalidPayload). One enum
+// for all (A1, A2): read_many::StaticValueStatus and batch::StaticValueStatus
+// name it.
+enum class StaticValueStatus : std::uint8_t {
+	Ok,
+	Stale,
+	NoValue,
+	InvalidPayload
+};
+
 template<class T>
 struct Result : ResultView {
 	const T* object = nullptr;
+	// The response value's own status, apart from the operation's (A2, G1): a
+	// reply the device sent that cannot be read as the response - its length
+	// or its operation not the request's - leaves status Ok, for the device
+	// did it, and sets InvalidPayload here, with no value. Check hasValue()
+	// before value().
+	StaticValueStatus valueStatus = StaticValueStatus::NoValue;
 
 	[[nodiscard]] bool hasValue() const noexcept
 	{
@@ -152,18 +171,6 @@ inline constexpr bool expired(std::uint32_t now, std::uint32_t deadline) noexcep
 {
 	return (now - deadline) < UINT32_C(0x80000000);
 }
-
-inline constexpr std::uint32_t maxTimeoutMs = UINT32_C(0x7fffffff);
-// A Static ReadMany or Batch item's value: read and decoded (Ok), not read
-// in this exchange (Stale), not there (NoValue), or bytes that do not decode
-// (InvalidPayload). One enum for both (A1): read_many::StaticValueStatus and
-// batch::StaticValueStatus name it.
-enum class StaticValueStatus : std::uint8_t {
-	Ok,
-	Stale,
-	NoValue,
-	InvalidPayload
-};
 
 } // namespace telemetry::client
 #endif // TELEMETRY_LIB_TELEMETRY_CLIENT_CLIENTRESULT_HPP
