@@ -28,10 +28,13 @@ struct DeviceListener::Impl {
 	QTimer timer;
 	QElapsedTimer clock;
 	QByteArray pending;
-	bool pumping = false, again = false, receiving = false;
+	bool pumping = false, again = false;
+	// The server is running the Model's functions: a request's, or the getters
+	// of a push.
+	bool inside = false;
 	// The socket was still writing its last frame at the timer's last tick.
 	bool late = false;
-	// Why the connection ends, when that came while the server ran a request.
+	// Why the connection ends, when that came while it did.
 	QString ended;
 
 	Impl(DeviceListener& target, Port served) : owner(target), port(served)
@@ -90,14 +93,14 @@ struct DeviceListener::Impl {
 		}
 	}
 
-	// The connection is over; nothing of it stays. While the server runs a
-	// request - a Model's function may run an event loop or end the connection
+	// The connection is over; nothing of it stays. While the server is inside
+	// the Model's functions - one may run an event loop, or end the connection
 	// itself - it ends right after.
 	void retire(const QString& reason)
 	{
 		if (!socket)
 			return;
-		if (receiving) {
+		if (inside) {
 			if (ended.isEmpty())
 				ended = reason;
 			return;
@@ -114,16 +117,32 @@ struct DeviceListener::Impl {
 		Q_EMIT owner.clientDisconnected(reason);
 	}
 
+	// A call into the server that may run the Model's functions; false when
+	// the connection ended meanwhile.
+	template<class Call>
+	bool enter(Call&& call)
+	{
+		inside = true;
+		call();
+		inside = false;
+		if (ended.isEmpty())
+			return true;
+		retire(std::exchange(ended, {}));
+		return false;
+	}
+
 	// A frame not written in a whole interval is one the client does not keep
 	// up with: the server is told, and skips a push falling due. Not sooner: a
 	// push that merely met a reply on its way would be skipped for nothing.
 	void tick()
 	{
-		if (socket && !pumping && socket->bytesToWrite() != 0) {
-			if (late)
+		if (socket && !pumping && socket->bytesToWrite() != 0 && std::exchange(late, true)) {
+			pumping = true;
+			(void)enter([this] {
 				(void)port.outgoing(port.server, static_cast<std::uint32_t>(clock.elapsed()),
 				                    false);
-			late = true;
+			});
+			pumping = false;
 		}
 		pump();
 	}
@@ -135,8 +154,11 @@ struct DeviceListener::Impl {
 		if (socket->bytesToWrite() != 0)
 			return false;
 		late = false;
-		const auto out =
-		    port.outgoing(port.server, static_cast<std::uint32_t>(clock.elapsed()), true);
+		std::span<const std::byte> out;
+		if (!enter([&] {
+			    out = port.outgoing(port.server, static_cast<std::uint32_t>(clock.elapsed()), true);
+		    }))
+			return false;
 		if (out.empty())
 			return false;
 		// The socket takes a copy of the whole frame or fails.
@@ -181,15 +203,13 @@ struct DeviceListener::Impl {
 			pending += socket->read(heldBytes - pending.size());
 		if (pending.isEmpty())
 			return false;
-		receiving = true;
-		const auto fed =
-		    port.receive(port.server, {reinterpret_cast<const std::byte*>(pending.constData()),
-		                               static_cast<std::size_t>(pending.size())});
-		receiving = false;
-		if (!ended.isEmpty()) {
-			retire(std::exchange(ended, {}));
+		tcp::FeedResult fed;
+		if (!enter([&] {
+			    fed = port.receive(port.server,
+			                       {reinterpret_cast<const std::byte*>(pending.constData()),
+			                        static_cast<std::size_t>(pending.size())});
+		    }))
 			return false;
-		}
 		const auto taken = std::min(static_cast<qsizetype>(fed.consumed), pending.size());
 		pending.remove(0, taken);
 		switch (fed.status) {

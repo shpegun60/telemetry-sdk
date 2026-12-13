@@ -5,6 +5,12 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-13: A getter that ends the connection while a push is made
+
+`qt::DeviceListener` closed the server inside it when a Field's getter, run for a
+device-pushed value, ended the connection or ran an event loop in which the
+client left. It now ends right after, as it did for a request.
+
 ## 2026-12-13: A device served from a computer
 
 `tcp::DeviceServer` owns no socket, so every emulator and test wrote its own
