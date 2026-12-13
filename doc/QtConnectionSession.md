@@ -223,6 +223,20 @@ Both work the same way:
 - A `watch()` that replaces another first stops it and starts once the stop is
   answered: every push of the old subscription is before that answer on the
   stream, so none reaches the new callback.
+- A push this session did not ask for - another session's, or one a device
+  sends on its own with no watch behind it (SUB-2) - is not dropped: it goes to
+  `setUnsolicitedPushCallback(callback)` with its session, its sequence and its
+  Fields as ReadMany items with their ids, borrowing the frame for the call, and
+  `unsolicitedPushes()` counts it on this connection (`unsolicitedPushed()`
+  announces each). A push that is not well formed goes nowhere, and the last
+  pushes of a watch just stopped, sent before the device took the stop, are
+  still its own:
+
+```cpp
+session.setUnsolicitedPushCallback([](const ConnectionSession::UnsolicitedPush& push, qint64) {
+    for (const auto item : push.items) { /* item.id, item.status, item.payload */ }
+});
+```
 - `subscribe.bin` is one of the protocol's files: `submitResource` refuses a
   host's own WRITE to it.
 

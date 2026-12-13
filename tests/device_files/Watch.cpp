@@ -4,7 +4,8 @@
 // pushes beside Field reads, the renewal past the first lease, Changed with a
 // heartbeat, the stop, a Field the device refuses, the connection's end, and
 // a device without subscribe.bin; then the same by paths, each push decoded,
-// every refusal said in words. MIT.
+// every refusal said in words; and a push this session did not ask for,
+// handed on and counted (SUB-2). MIT.
 #include <integration/encoded/Subscription.hpp>
 #include <integration/qt/ConnectionSession.hpp>
 #include <integration/tcp/EncodedProfile.hpp>
@@ -22,6 +23,7 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
 #include <cstring>
 #include <functional>
 #include <memory>
@@ -523,6 +525,104 @@ void withoutPush()
 	CHECK(session.watchState() == State::Off);
 	session.disconnect();
 }
+
+// A push frame as another session's subscription would make it: one Field,
+// a four-byte value, little-endian as the wire is.
+std::vector<std::byte> foreignPush(std::uint32_t pushSession, std::uint32_t sequence,
+                                   std::uint32_t id, std::uint32_t value, std::uint16_t length = 4)
+{
+	std::vector<std::byte> frame(telemetry::protocol::encoded::headerBytes + 2 + 8 + length);
+	CHECK(sw::writePushHeader(frame, pushSession, sequence,
+	                          static_cast<std::uint32_t>(2 + 8 + length)));
+	auto* body = frame.data() + telemetry::protocol::encoded::headerBytes;
+	const auto put = [](std::byte* at, std::uint64_t number, std::size_t bytes) {
+		for (std::size_t i = 0; i < bytes; ++i)
+			at[i] = std::byte(static_cast<unsigned char>(number >> (8 * i)));
+	};
+	put(body, 1, 2);      // one item
+	put(body + 2, id, 4); // its id
+	body[6] = std::byte{0};
+	body[7] = std::byte{0};
+	put(body + 8, length, 2);
+	put(body + 10, value, length);
+	return frame;
+}
+
+// SUB-2: a push this session did not ask for - with no watch, and another
+// session's beside a running one - is counted and handed on with its items
+// and their ids; one that is not well formed is neither; a new connection
+// counts again from 0.
+void unsolicited()
+{
+	Device<true> device;
+	qt::ConnectionSession session;
+	unsigned said = 0;
+	QObject::connect(&session, &qt::ConnectionSession::unsolicitedPushed, &session, [&] {
+		++said;
+	});
+	std::vector<std::pair<std::uint32_t, std::uint32_t>> seen; // id, value
+	std::uint32_t lastSession = 0, lastSequence = 0;
+	session.setUnsolicitedPushCallback([&](const qt::ConnectionSession::UnsolicitedPush& push,
+	                                       qint64) {
+		lastSession = push.session;
+		lastSequence = push.sequence;
+		for (const auto item : push.items) {
+			std::uint32_t value = 0;
+			std::memcpy(&value, item.payload.data(), std::min(sizeof value, item.payload.size()));
+			seen.emplace_back(item.id, value);
+		}
+	});
+	connectTo(session, device.listener.serverPort());
+	CHECK(await([&] {
+		return session.pushSupported();
+	}));
+	CHECK(session.unsolicitedPushes() == 0);
+	const auto send = [&](const std::vector<std::byte>& frame) {
+		device.socket->write(reinterpret_cast<const char*>(frame.data()),
+		                     static_cast<qint64>(frame.size()));
+	};
+	// No watch: another session's push is handed on.
+	send(foreignPush(77, 5, valueId, 0x01020304u));
+	CHECK(await([&] {
+		return session.unsolicitedPushes() == 1 && seen.size() == 1;
+	}));
+	CHECK(said == 1 && lastSession == 77 && lastSequence == 5 && seen[0].first == valueId &&
+	      seen[0].second == 0x01020304u);
+	// Not well formed (a value of three bytes): neither counted nor handed on,
+	// and the connection stays.
+	send(foreignPush(77, 6, valueId, 7, 3));
+	settle(150);
+	CHECK(session.unsolicitedPushes() == 1 && seen.size() == 1 && session.ready());
+	// A running watch keeps its own pushes; another session's still goes on.
+	unsigned own = 0;
+	const std::array<std::uint32_t, 1> one{valueId};
+	CHECK(session.watch(one, {sw::Mode::Every, 20, 0, 4000}, [&](const en::PushEvent&, qint64) {
+		++own;
+	}));
+	CHECK(await([&] {
+		return session.watchState() == State::Running && own >= 2;
+	}));
+	CHECK(session.unsolicitedPushes() == 1);
+	send(foreignPush(78, 1, countId, 9));
+	CHECK(await([&] {
+		return session.unsolicitedPushes() == 2 && seen.size() == 2;
+	}));
+	CHECK(lastSession == 78 && seen[1].first == countId && seen[1].second == 9 && said == 2);
+	session.stopWatching();
+	// Without a callback the push is still counted.
+	session.setUnsolicitedPushCallback({});
+	send(foreignPush(79, 1, valueId, 1));
+	CHECK(await([&] {
+		return session.unsolicitedPushes() == 3;
+	}));
+	CHECK(seen.size() == 2);
+	// A new connection counts again from 0.
+	session.disconnect();
+	CHECK(await([&] {
+		return !session.ready();
+	}));
+	CHECK(session.unsolicitedPushes() == 0);
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -531,6 +631,7 @@ int main(int argc, char** argv)
 	watching();
 	watchingByPath();
 	withoutPush();
+	unsolicited();
 	std::printf("Watch: %u checks, 0 failures\n", checks);
 	return 0;
 }

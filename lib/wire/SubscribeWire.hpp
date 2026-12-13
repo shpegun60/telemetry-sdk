@@ -473,6 +473,37 @@ parseItems(Input body, std::span<const std::uint32_t> subscribed, Mode mode) noe
 	return cursor == body.size() ? result : ItemsResult{Status::InvalidLength};
 }
 
+// The Fields of a push this side did not subscribe to (SUB-2) - another
+// session's, or one a device sends on its own: ReadMany records with their
+// ids, each checked as parseItems() checks it, against no subscription. An id
+// twice is not refused here; whoever shows the values takes the last.
+[[nodiscard]] constexpr ItemsResult parseAnyItems(Input body) noexcept
+{
+	if (body.size() < 2)
+		return {Status::Truncated};
+	const auto count = detail::load<std::uint16_t>(body, 0);
+	if (count > wireMaxItems)
+		return {Status::InvalidField};
+	ItemsResult result{Status::Ok, count, body.subspan(2)};
+	std::size_t cursor = 2;
+	for (std::size_t i = 0; i < count; ++i) {
+		if (body.size() - cursor < 8)
+			return {Status::Truncated};
+		const auto status = std::to_integer<unsigned>(body[cursor + 4]);
+		const auto length = detail::load<std::uint16_t>(body, cursor + 6);
+		if (status > static_cast<unsigned>(read_many::ItemStatus::ReadError) ||
+		    body[cursor + 5] != std::byte{0} ||
+		    (status == 0 ? (length != 1 && length != 2 && length != 4 && length != 8)
+		                 : length != 0))
+			return {Status::InvalidField};
+		cursor += 8;
+		if (length > body.size() - cursor)
+			return {Status::Truncated};
+		cursor += length;
+	}
+	return cursor == body.size() ? result : ItemsResult{Status::InvalidLength};
+}
+
 } // namespace telemetry::protocol::encoded::subscribe
 
 #endif // TELEMETRY_PROTOCOL_SUBSCRIBE_WIRE_HPP
