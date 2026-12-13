@@ -6,7 +6,7 @@
  * own their bytes; operation outcomes survive revoked value interpretation.
  * Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
  */
-import {DeviceClient, Status, Batch} from '../lib/client/web/Client.js';
+import {DeviceClient, Status, Batch, ValueStatus} from '../lib/client/web/Client.js';
 import {
 	TypeKind,
 	findType,
@@ -17,8 +17,8 @@ import {
 	decodeValue
 } from './telemetry.js';
 
-export const ValueStatus = Object.freeze(
-    {Ok : 'Ok', Stale : 'Stale', NoValue : 'NoValue', InvalidPayload : 'InvalidPayload'});
+// One set of value statuses with the Static client's (A2).
+export {ValueStatus};
 const ownBytes = input =>
     new Uint8Array(input instanceof ArrayBuffer
                        ? new Uint8Array(input)
@@ -418,20 +418,13 @@ export class DynamicClient {
 		if (!entry || !this.#current(entry.token))
 			return this.#refused('ReadMany', Status.NotAdmitted);
 		return this.#map(this.#core.readMany(entry.binding, timeoutMs), result => {
-			// CodecError here means a checked envelope with unusable values. Keep its outcome.
-			const operation =
-			    result.requestId !== 0 && result.status === Status.CodecError
-			        ? Object.freeze({
-				          ...result,
-				          status : Status.Ok,
-				          succeeded : result.dispatch === 0 && result.endpointStatus === 0,
-				          value : undefined
-			          })
-			        : Object.freeze({...result, value : undefined});
-			if (!this.#current(entry.token))
+			// The Static client keeps a checked outcome Ok and says on the value
+			// whether the reply could be read (A2).
+			const operation = Object.freeze({...result, value : undefined});
+			if (!this.#current(entry.token) || result.valueStatus === ValueStatus.Stale)
 				return Object.freeze(
 				    {operation, valueStatus : ValueStatus.Stale, items : undefined});
-			if (result.status === Status.CodecError)
+			if (result.valueStatus === ValueStatus.InvalidPayload)
 				return Object.freeze(
 				    {operation, valueStatus : ValueStatus.InvalidPayload, items : undefined});
 			if (!result.succeeded || !result.value)

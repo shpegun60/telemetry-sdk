@@ -77,6 +77,18 @@ reply the same way (the client's ROADMAP A2):
 - A ReadMany or Batch reply that cannot be read whole publishes no item: no
   item's id, status or value comes from it.
 
+Every result carries the value's status - in C++ `Result<T>::valueStatus`, also
+on `Result<void>`, where it is always `NoValue`; in JS and TS `result.valueStatus`
+(`ValueStatus`: `Ok`, `NoValue`, `InvalidPayload`, `Stale`; `BatchValueStatus` is
+the same object). `Stale` means the session changed while the value was decoded.
+A Batch or ReadMany result whose value status is not `Ok` gives every item that
+status; a ReadMany item read whole is `Ok`, one the device refused `NoValue`. A
+reply of another operation never reaches the JS client as a result: the Encoded
+backend in either language takes a frame whose operation differs as another
+request's and waits on. `tests/sdk_conformance` holds the four surfaces - C++ and
+JS, Static and Dynamic - to the same value status at every step, a reply
+corrupted in transit and a write whose reply is lost included.
+
 ## Resource requests for the device's files
 
 `Operation::Resource` puts a raw Resource List, Stat, Read, Write or Save on the

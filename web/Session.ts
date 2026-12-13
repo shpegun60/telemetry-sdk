@@ -761,9 +761,7 @@ class SessionOwner {
 			const valueStatus: SessionValueStatus =
 			    !current                                                ? 'Stale'
 			    : dynamic                                               ? dynamic.valueStatus
-			    : rawResult.status === Status.CodecError                ? 'InvalidPayload'
-			    : rawResult.succeeded && Array.isArray(rawResult.value) ? 'Ok'
-			                                                            : 'NoValue';
+			                                                            : rawResult.valueStatus;
 			const rows = dynamic ? dynamic.items
 			                     : rawResult.value as readonly ReadManyItem<unknown>[] | undefined;
 			const items = Array.isArray(rows) ? Object.freeze(rows.map(row => {
@@ -852,7 +850,7 @@ class SessionOwner {
 		const rawResult: Result<unknown> = Object.freeze({status, operation,
 		    session : this.session, requestId : 0, dispatch : 0, endpointStatus : 0,
 		    succeeded : false, accepted : false, executed : false,
-		    payload : new Uint8Array(0), value : undefined});
+		    payload : new Uint8Array(0), value : undefined, valueStatus : 'NoValue' as const});
 		return Object.assign(Promise.resolve(Object.freeze({...rawResult,
 		    valueStatus : this.ready ? 'NoValue' as const : 'Stale' as const, rawResult})),
 		    {requestId : 0, session : rawResult.session, cancel : () => false});
@@ -917,8 +915,7 @@ class SessionOwner {
 			const rawResult = dynamic ? dynamic.operation : result as Result<unknown>;
 			const current = this.ready && revision === this.revision && rawResult.session === this.session;
 			const valueStatus: SessionValueStatus = !current ? 'Stale' : dynamic ? dynamic.valueStatus
-			    : rawResult.status === Status.CodecError ? 'InvalidPayload'
-			    : rawResult.succeeded && rawResult.value !== undefined ? 'Ok' : 'NoValue';
+			    : rawResult.valueStatus;
 			const projected = Object.freeze({...rawResult, rawResult, valueStatus,
 			    value : valueStatus === 'Ok' ? dynamic ? dynamic.value : rawResult.value : undefined});
 			return projected;

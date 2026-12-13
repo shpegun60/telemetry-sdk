@@ -5,6 +5,21 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-13: One rule for a reply that cannot be read (JS and TS)
+
+ROADMAP A2, the JS and TS clients, after the C++ ones. Every JS result carries
+`valueStatus` (`ValueStatus`: `Ok`, `NoValue`, `InvalidPayload`, `Stale`;
+`BatchValueStatus` is the same object): a decoder that throws, or a ReadMany body
+that is not canonical, now resolves with status `Ok` and `InvalidPayload` - it
+was `CodecError` - and a session replaced during decoding gives `Ok` and `Stale`.
+ReadMany items carry their own `Ok` or `NoValue`; a Batch whose values cannot be
+used gives every item its status, as C++ does. A Service whose response type is
+Void (`responseTypeId` 0) has `NoValue`. The Dynamic client and the Session read
+the Static result's status instead of inferring it from `CodecError`. C++
+`Result<void>` carries `valueStatus` too, always `NoValue`. The four-surface
+conformance suite now covers a reply corrupted in transit and a write whose reply
+is lost ([one rule](AsyncClient.md#one-rule-for-a-reply-that-cannot-be-read)).
+
 ## 2026-12-13: Descriptor discovery on a microcontroller
 
 ROADMAP A4 (the client's `doc/CLIENT_SYMMETRY.md`). `files::DescriptorDiscovery`

@@ -3,9 +3,9 @@ import type {
 	Backend, ByteInput, ClientStatus, Clock, Operation, Result} from '../lib/client/web/Client.js';
 import type {RuntimeSchema, RuntimeType} from './telemetry.js';
 
-export const ValueStatus:
-    Readonly<{Ok : 'Ok'; Stale : 'Stale'; NoValue : 'NoValue'; InvalidPayload : 'InvalidPayload'}>;
-export type DynamicValueStatus = typeof ValueStatus[keyof typeof ValueStatus];
+// One set of value statuses with the Static client's (A2).
+export {ValueStatus} from '../lib/client/web/Client.js';
+export type DynamicValueStatus = import('../lib/client/web/Client.js').ValueStatus;
 export type EndpointOperation = Exclude<Operation, 'ReadMany'|'Batch'>;
 declare const endpointBrand: unique symbol;
 declare const readManyBrand: unique symbol;

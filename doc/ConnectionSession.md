@@ -135,8 +135,8 @@ not perform preservation editing, hidden reads or automatic readback.
 Optional results expose aggregate `valueStatus` and frozen ordered `items`.
 Each item owns separate payload bytes. These bytes remain mutable arrays; freezing
 their containing object does not make their contents immutable. `rawResult`
-retains the actual checked operation facts, including Static ReadMany `CodecError`
-versus Dynamic checked-operation `Ok` plus `InvalidPayload`. A malformed item body
+retains the actual checked operation facts: a checked operation is `Ok` and an
+unreadable value `InvalidPayload`, in Static and Dynamic mode alike. A malformed item body
 does not invent partial results. A checked Batch mutation remains Accepted or
 Executed even if another value is invalid. Neither operation promises atomic or
 coherent sampling, transactional execution or exactly-once behavior.

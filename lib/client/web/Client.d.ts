@@ -66,11 +66,13 @@ export type ReadManyItem<T> = {
     readonly status: 0;
     readonly value: T;
     readonly payload: Uint8Array;
+    readonly valueStatus: 'Ok';
 } | {
     readonly id: number;
     readonly status: 1 | 2 | 3 | 4;
     readonly value?: never;
     readonly payload: Uint8Array;
+    readonly valueStatus: 'NoValue';
 };
 type ReadManyValue<F> = F extends {
     readonly read: ReadBinding<infer T>;
@@ -114,6 +116,7 @@ export interface ServiceBinding<Q, R> {
     readonly id: number;
     readonly requestBytes: number;
     readonly responseBytes: number;
+    readonly responseTypeId?: number;
     encode(value: Q): Uint8Array;
     decodeResponse(input: ByteInput): R;
 }
@@ -122,19 +125,26 @@ export interface Field<T> {
     readonly write?: WriteBinding<T>;
 }
 export type BatchOperation = 'FieldRead' | 'FieldWrite' | 'Command' | 'Service';
+export declare const ValueStatus: Readonly<{
+    readonly Ok: "Ok";
+    readonly NoValue: "NoValue";
+    readonly InvalidPayload: "InvalidPayload";
+    readonly Stale: "Stale";
+}>;
+export type ValueStatus = typeof ValueStatus[keyof typeof ValueStatus];
 export declare const BatchValueStatus: Readonly<{
     readonly Ok: "Ok";
     readonly NoValue: "NoValue";
     readonly InvalidPayload: "InvalidPayload";
     readonly Stale: "Stale";
 }>;
-export type BatchValueStatus = typeof BatchValueStatus[keyof typeof BatchValueStatus];
+export type BatchValueStatus = ValueStatus;
 declare const batchTypes: unique symbol;
 export interface BatchItem<T> {
     readonly operation: BatchOperation;
     readonly [batchTypes]: T;
 }
-export type BatchItemResult<T> = Omit<Result<T>, 'value'> & {
+export type BatchItemResult<T> = Omit<Result<T>, 'value' | 'valueStatus'> & {
     readonly id: number;
 } & ({
     readonly valueStatus: typeof BatchValueStatus.Ok;
@@ -184,6 +194,7 @@ export interface Result<T = undefined> {
     readonly executed: boolean;
     readonly payload: Uint8Array;
     readonly value: T | undefined;
+    readonly valueStatus: ValueStatus;
 }
 export interface RequestPromise<T> extends Promise<Result<T>> {
     readonly requestId: number;

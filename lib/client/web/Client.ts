@@ -78,13 +78,15 @@ export type ReadManyField<T> = ReadManyReadBinding<T>|{readonly read : ReadManyR
 export const ReadManyStatus = Object.freeze(
     {Ok : 0, NotFound : 1, UnsupportedType : 2, Unavailable : 3, ReadError : 4} as const);
 export type ReadManyItem<T> = {
-	readonly id: number; readonly status : 0; readonly value : T; readonly payload : Uint8Array
+	readonly id: number; readonly status : 0; readonly value : T; readonly payload : Uint8Array;
+	readonly valueStatus: 'Ok'
 }|
 {
 	readonly id: number;
 	readonly status: 1|2|3|4;
 	readonly value?: never;
-	readonly payload: Uint8Array
+	readonly payload: Uint8Array;
+	readonly valueStatus: 'NoValue'
 };
 type ReadManyValue<F> = F extends {readonly read : ReadBinding<infer T>}
                                       ? T
@@ -141,6 +143,8 @@ export interface ServiceBinding<Q, R> {
 	readonly id: number;
 	readonly requestBytes: number;
 	readonly responseBytes: number;
+	// 0 for a Service that answers nothing (Void): its result has NoValue.
+	readonly responseTypeId?: number;
 	encode(value: Q): Uint8Array;
 	decodeResponse(input: ByteInput): R;
 }
@@ -149,15 +153,21 @@ export interface Field<T> {
 	readonly write?: WriteBinding<T>;
 }
 export type BatchOperation = 'FieldRead'|'FieldWrite'|'Command'|'Service';
-export const BatchValueStatus = Object.freeze(
+// A result's value status, apart from its operation's (A2, the same rule as the
+// C++ clients): status says what the device did, valueStatus whether its reply
+// could be read as the value.
+export const ValueStatus = Object.freeze(
     {Ok : 'Ok', NoValue : 'NoValue', InvalidPayload : 'InvalidPayload', Stale : 'Stale'} as const);
-export type BatchValueStatus = typeof BatchValueStatus[keyof typeof BatchValueStatus];
+export type ValueStatus = typeof ValueStatus[keyof typeof ValueStatus];
+// The name Batch results had first: the same statuses.
+export const BatchValueStatus = ValueStatus;
+export type BatchValueStatus = ValueStatus;
 declare const batchTypes: unique symbol;
 export interface BatchItem<T> {
 	readonly operation: BatchOperation;
 	readonly[batchTypes]: T;
 }
-export type BatchItemResult<T> = Omit<Result<T>, 'value'>&{readonly id : number}&({
+export type BatchItemResult<T> = Omit<Result<T>, 'value'|'valueStatus'>&{readonly id : number}&({
 	readonly valueStatus: typeof BatchValueStatus.Ok;
 	readonly value: T
 }|{
@@ -259,6 +269,12 @@ export interface Result<T = undefined> {
 	readonly executed: boolean;
 	readonly payload: Uint8Array;
 	readonly value: T|undefined;
+	// Ok: value holds the decoded response. NoValue: the operation has no
+	// response value, or it did not succeed. InvalidPayload: the device answered
+	// and status is Ok, but its reply could not be read as the value - a decoder
+	// threw, or a ReadMany body was not canonical (it then publishes no items).
+	// Stale: the session changed while the value was decoded.
+	readonly valueStatus: ValueStatus;
 }
 // Normal refusals and operational failures resolve a Result; they do not reject.
 export interface RequestPromise<T> extends Promise<Result<T>> {
@@ -390,6 +406,9 @@ interface Pending {
 	batch?: BatchState;
 	done: boolean;
 }
+
+// Thrown by a decoder that finds its session replaced: the value is Stale.
+class StaleDecode extends Error {}
 
 export class DeviceClient {
 	private readonly backend: Backend;
@@ -569,7 +588,9 @@ export class DeviceClient {
 
 	service<Q, R>(binding: ServiceBinding<Q, R>, value: Q, timeoutMs?: number): RequestPromise<R>
 	{
-		return this.enqueue(binding, value, binding.decodeResponse, timeoutMs);
+		return this.enqueue(binding, value,
+		                    binding.responseTypeId === 0 ? undefined : binding.decodeResponse,
+		                    timeoutMs);
 	}
 
 	// Discover TRM1 outside this client, then cache this binding for the admitted session.
@@ -925,14 +946,13 @@ export class DeviceClient {
 		if (state?.checked &&
 		    (!this.ready || state.session !== this.epoch || state.fingerprint !== this.fingerprint))
 			valueStatus = BatchValueStatus.Stale;
+		// A Batch whose values cannot be used gives every item its status, as the
+		// C++ clients do (A2): Stale or InvalidPayload, never a value.
 		if (items && valueStatus !== BatchValueStatus.Ok) {
-			items = Object.freeze(items.map((row, i) => Object.freeze({
+			items = Object.freeze(items.map(row => Object.freeze({
 				...row,
 				value : undefined,
-				valueStatus :
-				    row.succeeded && state!.entries[i].decode && !state!.entries[i].voidResponse
-				        ? valueStatus
-				        : BatchValueStatus.NoValue
+				valueStatus
 			}))) as readonly BatchItemResult<unknown>[];
 		}
 		return Object.freeze({...operation, value : undefined, valueStatus, items});
@@ -1004,17 +1024,16 @@ export class DeviceClient {
 		const result: ReadManyItem<unknown>[] = [];
 		for (let i = 0; i < items.length; ++i) {
 			if (!current())
-				throw new BackendFailure(Status.CodecError,
-				                         'ReadMany session changed during decode');
+				throw new StaleDecode();
 			const item = items[i];
 			if (item.status === 0) {
 				const value = snapshot.entries[i].decode(item.payload.slice());
 				if (!current())
-					throw new BackendFailure(Status.CodecError,
-					                         'ReadMany session changed during decode');
-				result.push(Object.freeze({...item, status : 0, value}));
+					throw new StaleDecode();
+				result.push(Object.freeze({...item, status : 0, value, valueStatus : ValueStatus.Ok}));
 			} else {
-				result.push(Object.freeze({...item, status : item.status}));
+				result.push(
+				    Object.freeze({...item, status : item.status, valueStatus : ValueStatus.NoValue}));
 			}
 		}
 		return Object.freeze(result);
@@ -1124,7 +1143,8 @@ export class DeviceClient {
 	}
 
 	private makeResult(operation: Operation, session: number, requestId: number,
-	                   status: ClientStatus, wire?: WireResult, value?: unknown): Result<unknown>
+	                   status: ClientStatus, wire?: WireResult, value?: unknown,
+	                   valueStatus: ValueStatus = ValueStatus.NoValue): Result<unknown>
 	{
 		const dispatch = wire?.dispatch ?? 0, endpointStatus = wire?.endpointStatus ?? 0;
 		const succeeded =
@@ -1141,7 +1161,8 @@ export class DeviceClient {
 			accepted : succeeded && operation === 'Command' && endpointStatus === 1,
 			executed : succeeded && operation === 'Command' && endpointStatus === 0,
 			payload : wire ? new Uint8Array(wire.payload) : new Uint8Array(0),
-			value
+			value,
+			valueStatus
 		});
 	}
 
@@ -1264,19 +1285,25 @@ export class DeviceClient {
 							                ? BatchValueStatus.InvalidPayload
 							                : BatchValueStatus.NoValue;
 						        }
-						        let value: unknown;
+						        let value: unknown, valueStatus: ValueStatus = ValueStatus.NoValue;
 						        if (wire.dispatch === 0 && wire.endpointStatus === 0 &&
 						            pending.decode) {
 							        try {
 								        value = pending.decode(pending.batch?.checked?.payload ??
 								                               pending.checkedReadMany?.payload ??
 								                               wire.payload);
-							        } catch {
-								        this.finish(pending, Status.CodecError, wire);
+								        valueStatus = ValueStatus.Ok;
+							        } catch (error) {
+								        // One rule (A2): the device did answer - status Ok -
+								        // and its reply could not be read as the value.
+								        const stale = error instanceof StaleDecode || !this.ready ||
+								                      this.epoch !== pending.request.session;
+								        this.finish(pending, Status.Ok, wire, undefined,
+								                    stale ? ValueStatus.Stale : ValueStatus.InvalidPayload);
 								        return;
 							        }
 						        }
-						        this.finish(pending, Status.Ok, wire, value);
+						        this.finish(pending, Status.Ok, wire, value, valueStatus);
 					        } catch {
 						        this.finish(pending, Status.MalformedReply);
 					        }
@@ -1311,7 +1338,8 @@ export class DeviceClient {
 			this.finish(pending, pending === this.active ? reason : Status.Cancelled);
 	}
 
-	private finish(pending: Pending, status: ClientStatus, wire?: WireResult, value?: unknown): void
+	private finish(pending: Pending, status: ClientStatus, wire?: WireResult, value?: unknown,
+	               valueStatus: ValueStatus = ValueStatus.NoValue): void
 	{
 		if (pending.done)
 			return;
@@ -1319,8 +1347,9 @@ export class DeviceClient {
 			// Closing/resetting in a decoder invalidates values, not an already checked outcome.
 			wire = pending.checkedReadMany;
 			if (status !== Status.Ok) {
-				status = Status.CodecError;
+				status = Status.Ok;
 				value = undefined;
+				valueStatus = ValueStatus.Stale;
 			}
 		}
 		if (pending.batch?.checked) {
@@ -1331,7 +1360,7 @@ export class DeviceClient {
 		// A checked reply proves an endpoint outcome. A failed transaction after
 		// possible execution requires external session recovery, including reads.
 		const uncertain = pending === this.active && pending.possibleExecution &&
-		                  status !== Status.Ok && status !== Status.CodecError;
+		                  status !== Status.Ok;
 		if (uncertain) {
 			this.recoveryEpoch = pending.request.session;
 			this.admitted = false;
@@ -1348,7 +1377,7 @@ export class DeviceClient {
 		const abandoned = uncertain ? this.pending.slice() : [];
 		const request = pending.request;
 		const result = this.makeResult(request.operation, request.session, request.requestId,
-		                               status, wire, value);
+		                               status, wire, value, valueStatus);
 		pending.resolve(request.operation === 'Batch' ? this.makeBatchResult(result, pending.batch)
 		                                              : result);
 		pending.controller.abort();

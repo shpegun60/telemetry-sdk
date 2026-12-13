@@ -107,7 +107,7 @@ struct Record {
 
 struct Surface {
 	const char* name;
-	std::array<Record, 7> records{};
+	std::array<Record, 9> records{};
 	std::array<native::Event, 128> trace{};
 	unsigned count = 0, number = 0, reads = 0, writes = 0, commands = 0, services = 0;
 
@@ -152,6 +152,9 @@ struct Port {
 	en::EncodedBackend backend{tx, rx, clock, 30000, true, true};
 	rm::wire::Capability trm{17, native::descriptor.fingerprint()};
 	bt::wire::Capability tbm{17, native::descriptor.fingerprint(), 32, 8192, 8192};
+	// The next reply arrives with Config's Bool member (frame byte 36) set to 2:
+	// the envelope still checks, the value cannot be read.
+	bool corrupt = false;
 
 	template<class Client, class Retire>
 	void exchange(Client& client, Record& record, Retire retire)
@@ -171,6 +174,10 @@ struct Port {
 		                       : en::dispatchEncoded(native::model.view(), workspace, 17,
 		                                             offered.bytes, response, tbm);
 		CHECK(reply);
+		if (corrupt) {
+			response[36] = std::byte{2};
+			corrupt = false;
+		}
 		record.reply = hex(cl::Input{response}.first(reply.written));
 		retire();
 		CHECK(client.onReply(cl::Input{response}.first(reply.written), offered.session,
@@ -183,6 +190,24 @@ struct Port {
 	{
 		exchange(client, record, []() noexcept {
 		});
+	}
+
+	// The request reaches the device and runs there; its reply never comes
+	// back, and the request's time runs out.
+	template<class Client>
+	void lose(Client& client, Record& record)
+	{
+		auto offered = client.nextPacket();
+		CHECK(offered);
+		std::copy(offered.bytes.begin(), offered.bytes.end(), packet.begin());
+		offered.bytes = cl::Input{packet}.first(offered.bytes.size());
+		record.request = hex(offered.bytes);
+		CHECK(client.prepareHandoff(offered.session, offered.requestId));
+		CHECK(client.onSendAccepted(offered.session, offered.requestId));
+		CHECK(
+		    en::dispatchEncoded(native::model.view(), workspace, 17, offered.bytes, response, tbm));
+		now += 30001;
+		client.process(now);
 	}
 };
 
@@ -251,24 +276,24 @@ static Surface staticSequence()
 	const auto written = data(1111), configured = data(37), echoed = data(99),
 	           batchValue = data(888), final = data(55);
 	CHECK(client.write(api::control::Config, written, [&](const auto& result) noexcept {
-		surface.records[0].capture(result, false);
+		surface.records[0].capture(result, false, label(result.valueStatus));
 	}));
 	port.exchange(client, surface.records[0]);
 	CHECK(client.read(api::control::Config, [&](const auto& result) noexcept {
 		CHECK(result.hasValue());
 		exact(result.value(), 1000);
-		surface.records[1].capture(result, true);
+		surface.records[1].capture(result, true, label(result.valueStatus));
 	}));
 	port.exchange(client, surface.records[1]);
 	CHECK(client.command(api::control::Configure, configured, [&](const auto& result) noexcept {
 		CHECK(result.executed());
-		surface.records[2].capture(result, false);
+		surface.records[2].capture(result, false, label(result.valueStatus));
 	}));
 	port.exchange(client, surface.records[2]);
 	CHECK(client.service(api::control::Echo, echoed, [&](const auto& result) noexcept {
 		CHECK(result.hasValue());
 		exact(result.value(), 99);
-		surface.records[3].capture(result, true);
+		surface.records[3].capture(result, true, label(result.valueStatus));
 	}));
 	port.exchange(client, surface.records[3]);
 	const auto watch = rm::bindReadMany(client, port.backend, port.trm,
@@ -323,18 +348,41 @@ static Surface staticSequence()
 		exact(result.template get<4>()->value(), 55);
 	}));
 	port.exchange(client, surface.records[5]);
+	// A2: the device answered, so the read is Ok; its value could not be read.
+	CHECK(client.read(api::control::Config, [&](const auto& result) noexcept {
+		CHECK(result.status == cl::Status::Ok && result.succeeded() && !result.hasValue());
+		CHECK(result.valueStatus == cl::StaticValueStatus::InvalidPayload);
+		surface.records[6].capture(result, false, label(result.valueStatus));
+	}));
+	port.corrupt = true;
+	port.exchange(client, surface.records[6]);
 	CHECK(bt::batch(client, batch.binding, request, storage, [&](const auto& result) noexcept {
-		complete(surface.records[6], result);
+		complete(surface.records[7], result);
 		CHECK(result.valueStatus == bt::StaticValueStatus::Stale);
-		for (const auto& item : surface.records[6].items)
+		for (const auto& item : surface.records[7].items)
 			CHECK(!item.hasValue);
 	}));
-	port.exchange(client, surface.records[6], [&]() noexcept {
+	port.exchange(client, surface.records[7], [&]() noexcept {
 		client.invalidateAdmission();
 	});
 	client.close();
 	client.process(port.now);
 	CHECK(client.drained());
+	// A second connection: a write whose reply is lost after the device ran it.
+	{
+		Port lost;
+		cl::DeviceClient<api::client::CodecPolicy, 4, 4096, 256> second{lost.backend, lost.clock};
+		CHECK(second.admitDescriptor(api::client::CodecPolicy::descriptorHeader(), 17) ==
+		      cl::Status::Ok);
+		CHECK(second.write(api::control::Config, data(777), [&](const auto& result) noexcept {
+			CHECK(result.status == cl::Status::OutcomeUnknown);
+			surface.records[8].capture(result, false, label(result.valueStatus));
+		}));
+		lost.lose(second, surface.records[8]);
+		CHECK(second.recoveryRequired());
+		second.close();
+		second.process(lost.now);
+	}
 	surface.finish();
 	return surface;
 }
@@ -367,6 +415,9 @@ static Surface dynamicSequence()
 			                                   label(result.valueStatus));
 			    if (result.hasValue())
 				    CHECK(number(result.value) == (index == 1 ? 1000u : 99u));
+			    if (index == 6)
+				    CHECK(result.operation.status == cl::Status::Ok &&
+				          result.valueStatus == dy::ValueStatus::InvalidPayload);
 		    }));
 		port.exchange(client, surface.records[index]);
 	};
@@ -423,19 +474,40 @@ static Surface dynamicSequence()
 		    CHECK(number(result.items[1].value) == 888 && number(result.items[4].value) == 55);
 	    }));
 	port.exchange(client, surface.records[5]);
+	port.corrupt = true;
+	submit(6, read, {});
 	CHECK(bt::batch(client, batch.binding, payloads, request,
 	                [&](const bt::BatchResult& result) noexcept {
-		                complete(surface.records[6], result);
+		                complete(surface.records[7], result);
 		                CHECK(result.valueStatus == bt::ValueStatus::Stale);
-		                for (const auto& item : surface.records[6].items)
+		                for (const auto& item : surface.records[7].items)
 			                CHECK(!item.hasValue);
 	                }));
-	port.exchange(client, surface.records[6], [&]() noexcept {
+	port.exchange(client, surface.records[7], [&]() noexcept {
 		client.invalidate();
 	});
 	client.close();
 	client.process(port.now);
 	CHECK(client.drained());
+	// A second connection: a write whose reply is lost after the device ran it.
+	{
+		Port lost;
+		dy::DynamicClient<4, 4096, 2048> second{lost.backend, lost.clock};
+		CHECK(second.admit(metadata.schema, cl::Input{native::descriptorBytes}.first(64), 17) ==
+		      cl::Status::Ok);
+		const auto bound = second.bind(cl::Operation::FieldWrite, 65536);
+		CHECK(bound);
+		const auto value = runtimeData(metadata.schema, 777);
+		CHECK(second.submit(bound.endpoint, value, [&](const dy::DynamicResult& result) noexcept {
+			CHECK(result.operation.status == cl::Status::OutcomeUnknown);
+			surface.records[8].capture(result.operation, result.hasValue(),
+			                           label(result.valueStatus));
+		}));
+		lost.lose(second, surface.records[8]);
+		CHECK(second.recoveryRequired());
+		second.close();
+		second.process(lost.now);
+	}
 	surface.finish();
 	return surface;
 }
