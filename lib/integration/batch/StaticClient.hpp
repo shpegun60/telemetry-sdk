@@ -218,8 +218,30 @@ public:
 		return hasValue() ? std::addressof(value_->value) : nullptr;
 	}
 
+	// One shape for a ReadMany and a Batch item (A1, S1): get<I>() gives the
+	// item itself, used directly (item.hasValue()) or as an optional
+	// (item->hasValue(), *item, if (item)); true when the item came from a
+	// reply read whole. An item of a Batch whose reply was not read carries
+	// the Batch's outcome without its payload - never a success:
+	// MalformedReply when that outcome itself says Ok.
+	[[nodiscard]] explicit operator bool() const noexcept
+	{
+		return published_;
+	}
+
+	[[nodiscard]] const StaticBatchItemView* operator->() const noexcept
+	{
+		return this;
+	}
+
+	[[nodiscard]] const StaticBatchItemView& operator*() const noexcept
+	{
+		return *this;
+	}
+
 private:
 	const detail::StaticSlot<T>* value_ = nullptr;
+	bool published_ = false;
 	friend struct detail::StaticBatchAccess;
 };
 
@@ -640,6 +662,7 @@ struct StaticBatchAccess {
 		        : overall;
 		if (overall == StaticValueStatus::Ok && slot.available && !std::is_void_v<T>)
 			result.value_ = &slot;
+		result.published_ = true;
 		return result;
 	}
 };
@@ -651,10 +674,17 @@ auto StaticBatchResult<Codec, I...>::get() const noexcept
 {
 	using Item = std::tuple_element_t<Index, std::tuple<I...>>;
 	using View = StaticBatchItemView<typename Item::Response>;
-	if (!storage_ || !storage_->haveResults_)
-		return std::optional<View>{};
-	return std::optional<View>{
-	    detail::StaticBatchAccess::view(std::get<Index>(storage_->slots_), valueStatus)};
+	if (!storage_ || !storage_->haveResults_) {
+		View absent;
+		absent.operation = operation;
+		absent.operation.payload = {}; // The whole Batch's bytes, not this item's.
+		if (absent.operation.succeeded())
+			absent.operation.status = client::Status::MalformedReply;
+		absent.valueStatus =
+		    valueStatus == StaticValueStatus::Ok ? StaticValueStatus::NoValue : valueStatus;
+		return absent;
+	}
+	return detail::StaticBatchAccess::view(std::get<Index>(storage_->slots_), valueStatus);
 }
 
 template<class Codec, std::size_t N, std::size_t P, std::size_t C, std::size_t S, std::size_t A,

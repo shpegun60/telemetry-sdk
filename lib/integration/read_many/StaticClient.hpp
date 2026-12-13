@@ -114,8 +114,28 @@ public:
 		return hasValue() ? std::addressof(value_) : nullptr;
 	}
 
+	// One shape for a ReadMany and a Batch item (A1, S1): get<I>() gives the
+	// item itself, used directly (item.hasValue()) or as an optional
+	// (item->hasValue(), *item, if (item)); true when the item came from a
+	// reply read whole.
+	[[nodiscard]] explicit operator bool() const noexcept
+	{
+		return published_;
+	}
+
+	[[nodiscard]] const StaticReadManyItem* operator->() const noexcept
+	{
+		return this;
+	}
+
+	[[nodiscard]] const StaticReadManyItem& operator*() const noexcept
+	{
+		return *this;
+	}
+
 private:
 	T value_{};
+	bool published_ = false;
 	friend struct detail::StaticReadManyAccess;
 };
 
@@ -265,6 +285,7 @@ struct StaticReadManyAccess {
 				    const auto& item = parsed.items[I];
 				    destination.id = item.id;
 				    destination.status = item.status;
+				    destination.published_ = true;
 				    if (item.status == static_wire::ItemStatus::Ok &&
 				        (item.payload.size() != Codec::template wireSize<T> ||
 				         Codec::decode(item.payload, destination.value_) != 0))

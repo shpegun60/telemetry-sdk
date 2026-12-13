@@ -108,9 +108,13 @@ noncanonical item cannot publish an earlier typed value. Admission is checked
 again after encoding, callback ownership and decoding. Stale values never erase
 the actual outer or structurally validated per-item execution outcomes.
 
-`get<I>()` returns an optional typed item view. It is empty when no complete
-per-item result exists, including outer timeout or malformed framing. Its
-presence does not imply success: inspect `item.operation`. `hasValue()` is
+`get<I>()` returns the typed item view - the same shape as a ReadMany item:
+use it directly (`item.hasValue()`, `item.operation`) or as an optional
+(`item->hasValue()`, `*item`, `if (item)`). It is false when no complete
+per-item result exists, including outer timeout or malformed framing; such an
+item has no value and carries the Batch's outcome without its payload, never a
+success (`MalformedReply` when that outcome itself says Ok). Being true does not imply
+success: inspect `item.operation`. `hasValue()` is
 independent of operation success; Void has no value, while an empty Struct has
 a real zero-wire-byte value. `value()` requires `hasValue()`. Results, payloads,
 item views and typed references are borrowed only for the callback; copy needed

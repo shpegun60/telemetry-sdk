@@ -5,6 +5,24 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-13: One get<I>() shape for a ReadMany and a Batch item
+
+The last point of ROADMAP A1 (the client's `doc/CLIENT_SYMMETRY.md`, S1). A Static
+ReadMany result's `get<I>()` gave the item and a Static Batch result's an
+optional item; both now give the item, usable directly
+(`item.hasValue()`, `item.value()`, `item.operation`) or as an optional
+(`item->hasValue()`, `*item`, `if (item)`). An item is true when it came from a
+reply read whole. A Batch item no reply published - the Batch timed out, was
+cancelled, or its reply could not be read - is false, has no value and carries
+the Batch's outcome without its payload, never a success (`MalformedReply` when
+that outcome itself says Ok).
+
+A Batch item is no longer a `std::optional`, so two of its uses change:
+`has_value()` does not compile - write `if (item)` - and `value()` gives the
+typed value, where the optional's gave the item (now `*item`). Do not name the
+result `std::optional<StaticBatchItemView<T>>`: built from an item, such an
+optional is always engaged. `auto` is right.
+
 ## 2026-12-13: A Batch's outcomes kept when a value cannot be read (C++ Dynamic)
 
 The last step of ROADMAP A2. A Batch reply read whole with a successful item's

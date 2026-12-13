@@ -114,6 +114,10 @@ static void sameFifo() noexcept
 		// as on a Batch item; one value status for ReadMany and Batch.
 		CHECK(&rm::get<0>(result) == &result.template get<0>());
 		CHECK(get<1>(result).valueIf() == &result.template get<1>().value());
+		// A1 (S1): the shape of a Batch item too - used as an optional, the
+		// same item; true, for it came from the reply.
+		CHECK(get<0>(result) && get<0>(result)->hasValue() &&
+		      get<0>(result)->value() == native::word(31) && &*get<0>(result) == &get<0>(result));
 		static_assert(std::is_same_v<rm::StaticValueStatus, cl::StaticValueStatus>);
 		order[completed++] = 2;
 	}));
@@ -424,6 +428,11 @@ static void bindingOwnershipAndSessions() noexcept
 	CHECK(rm::readMany(h.client, old.binding, [&observed](const auto& result) noexcept {
 		      observed.record(result);
 	      }).status == cl::Status::NotAdmitted);
+	{
+		// An item no reply published is false and has no value, either shape.
+		const rm::StaticReadManyResult<std::uint32_t> none{};
+		CHECK(!get<0>(none) && !get<0>(none)->hasValue() && !get<0>(none).hasValue());
+	}
 	// A5 (G4): no admission again without the evidence that 17 is over.
 	CHECK(h.client.admit(api::schema::descriptorHeader, 18) == cl::Status::Busy);
 	CHECK(h.client.confirmQuiescence({17, true, true, true}));
