@@ -20,12 +20,7 @@
 namespace telemetry::integration::batch {
 namespace static_wire = ::telemetry::protocol::encoded::batch;
 
-enum class StaticValueStatus : std::uint8_t {
-	Ok,
-	Stale,
-	NoValue,
-	InvalidPayload
-};
+using StaticValueStatus = ::telemetry::client::StaticValueStatus;
 
 namespace detail {
 struct StaticBatchAccess;
@@ -283,6 +278,13 @@ private:
 	const StaticBatchStorage<Codec, StaticBatchItems<I...>>* storage_ = nullptr;
 	friend struct detail::StaticBatchAccess;
 };
+
+// result.get<Index>() without `.template` in generic code (A1): get<Index>(result).
+template<std::size_t Index, class Codec, class... I>
+[[nodiscard]] auto get(const StaticBatchResult<Codec, I...>& result) noexcept
+{
+	return result.template get<Index>();
+}
 
 namespace detail {
 struct StaticBatchAccess {

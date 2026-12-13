@@ -5,6 +5,9 @@ using namespace static_batch_test;
 using RepresentativeRequest = decltype(bt::items(
     bt::read(api::control::Config), bt::command(api::control::Configure, std::declval<Data&>())));
 using RepresentativeStore = bt::StaticBatchStorage<api::client::CodecPolicy, RepresentativeRequest>;
+// A1: the generated client names the storage with its codec.
+static_assert(
+    std::is_same_v<api::client::BatchStorage<RepresentativeRequest>, RepresentativeStore>);
 static_assert(std::is_trivially_destructible_v<RepresentativeStore>);
 constinit RepresentativeStore representativeStore;
 
@@ -38,6 +41,10 @@ static void ordered() noexcept
 		CHECK(write && write->operation.succeeded() && !write->hasValue());
 		CHECK(read && read->hasValue());
 		CHECK(read->valueIf() == std::addressof(read->value()));
+		// A1: get<I>(result) is result.get<I>(); one value status for both.
+		CHECK(get<1>(result) && get<1>(result)->valueIf() == read->valueIf());
+		static_assert(
+		    std::is_same_v<bt::StaticValueStatus, ::telemetry::client::StaticValueStatus>);
 		exact(read->value(), 1000);
 		CHECK(command && command->operation.executed() && !command->hasValue());
 		CHECK(counter && counter->hasValue() && counter->value() == (37u ^ 0x55u));

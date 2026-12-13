@@ -31,6 +31,16 @@ template<std::size_t N = 8, std::size_t PayloadBytes = 4096, std::size_t Callbac
 using DeviceClient = ::telemetry::client::DeviceClient<CodecPolicy, N, PayloadBytes, CallbackBytes,
                                                      CodecPolicy::scratchBytes, CodecPolicy::scratchAlign, Lock>;
 }} // namespace {schema.namespace}::client
+
+#if __has_include(<integration/batch/StaticClient.hpp>)
+#include <integration/batch/StaticClient.hpp>
+namespace {schema.namespace}::client {{
+// The Static Batch's storage for a request of this device, its codec chosen:
+// client::BatchStorage<decltype(request)> storage;
+template<class Selection>
+using BatchStorage = ::telemetry::integration::batch::StaticBatchStorage<CodecPolicy, Selection>;
+}} // namespace {schema.namespace}::client
+#endif
 '''
     # Endpoint handles of a bound device, nested by group and by path.
     from .handles import cpp_handles

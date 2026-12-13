@@ -203,6 +203,9 @@ void synchronousPriority() noexcept
 	CHECK(rig.client.submit(absent, {}, callback).status == cl::Status::RecoveryRequired);
 	CHECK(rig.client.readField(absent, callback).status == cl::Status::RecoveryRequired);
 	CHECK(rig.client.writeField(absent, {}, callback).status == cl::Status::RecoveryRequired);
+	// A1: read and write, the Static client's names, are the same calls.
+	CHECK(rig.client.read(absent, callback).status == cl::Status::RecoveryRequired);
+	CHECK(rig.client.write(absent, {}, callback).status == cl::Status::RecoveryRequired);
 	CHECK(rig.client.command(absent, callback).status == cl::Status::RecoveryRequired);
 	CHECK(rig.client.service(absent, callback).status == cl::Status::RecoveryRequired);
 	CHECK(rig.client.bind(cl::Operation::Command, 2).status == cl::Status::RecoveryRequired);

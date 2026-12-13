@@ -154,5 +154,16 @@ inline constexpr bool expired(std::uint32_t now, std::uint32_t deadline) noexcep
 }
 
 inline constexpr std::uint32_t maxTimeoutMs = UINT32_C(0x7fffffff);
+// A Static ReadMany or Batch item's value: read and decoded (Ok), not read
+// in this exchange (Stale), not there (NoValue), or bytes that do not decode
+// (InvalidPayload). One enum for both (A1): read_many::StaticValueStatus and
+// batch::StaticValueStatus name it.
+enum class StaticValueStatus : std::uint8_t {
+	Ok,
+	Stale,
+	NoValue,
+	InvalidPayload
+};
+
 } // namespace telemetry::client
 #endif // TELEMETRY_LIB_TELEMETRY_CLIENT_CLIENTRESULT_HPP

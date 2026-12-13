@@ -11,6 +11,7 @@
 #include <wire/ReadManyWire.hpp>
 #include <array>
 #include <concepts>
+#include <memory>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -18,12 +19,7 @@
 namespace telemetry::integration::read_many {
 namespace static_wire = ::telemetry::protocol::encoded::read_many;
 
-enum class StaticValueStatus : std::uint8_t {
-	Ok,
-	Stale,
-	NoValue,
-	InvalidPayload
-};
+using StaticValueStatus = ::telemetry::client::StaticValueStatus;
 
 namespace detail {
 struct StaticReadManyAccess;
@@ -110,6 +106,12 @@ public:
 		return value_;
 	}
 
+	// One checked access without the fail-fast path, as a Batch item has it.
+	[[nodiscard]] const T* valueIf() const noexcept
+	{
+		return hasValue() ? std::addressof(value_) : nullptr;
+	}
+
 private:
 	T value_{};
 	friend struct detail::StaticReadManyAccess;
@@ -132,6 +134,13 @@ private:
 	std::tuple<StaticReadManyItem<T>...> items_{};
 	friend struct detail::StaticReadManyAccess;
 };
+
+// result.get<I>() without `.template` in generic code (A1): get<I>(result).
+template<std::size_t I, class... T>
+[[nodiscard]] const auto& get(const StaticReadManyResult<T...>& result) noexcept
+{
+	return result.template get<I>();
+}
 
 namespace detail {
 struct StaticReadManyAccess {

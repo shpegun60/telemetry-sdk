@@ -56,6 +56,13 @@ public:
 	// callback/process. close() is an asynchronous request, not a destructor drain.
 	~DeviceClient() = default;
 
+	// Admits the device's descriptor header for this session generation; the
+	// Dynamic client's name (A1). admitDescriptor is the older name.
+	[[nodiscard]] Status admit(Input header, std::uint32_t generation) noexcept
+	{
+		return admitDescriptor(header, generation);
+	}
+
 	[[nodiscard]] Status admitDescriptor(Input header, std::uint32_t generation) noexcept
 	{
 		if (backend_.recoveryRequired())
@@ -83,6 +90,12 @@ public:
 	{
 		queue_.invalidate(backend_.recoveryRequired() ? Status::RecoveryRequired
 		                                              : Status::NotAdmitted);
+	}
+
+	// The Dynamic client's name for invalidateAdmission (A1).
+	void invalidate() noexcept
+	{
+		invalidateAdmission();
 	}
 
 	[[nodiscard]] std::size_t pending() const noexcept
