@@ -155,6 +155,24 @@ generated Codec or DynamicValueWriter produces inputs; Batch adds no serializer.
 For qmake select `telemetry_batch_client` or `telemetry_batch_server` through
 `lib/integration/integration.pri`.
 
+`batch::BatchRequest<Items, Bytes, Scratch>` keeps the payloads and the request
+scratch in one object, so neither needs caller storage: add each item's payload
+in the binding's order (an empty one for a Void request), then submit it. The
+payloads are copied in; the FIFO copies the request on submission, so the object
+may be cleared and filled again at once. No heap.
+
+```cpp
+batch::BatchRequest<8, 256> request;
+(void)request.add(gainBytes); // FieldWrite
+(void)request.add({});        // FieldRead
+const auto submitted = batch::batch(client, bound.binding, request, callback);
+```
+
+A value wanted after the callback is copied in it:
+`runtime::OwnedValue<Bytes>` (`<telemetry/runtime/OwnedValue.hpp>`) keeps a view's
+bytes - a whole value or a part of one - with its schema and type, and `view()`
+reads that copy later; it is `Stale` once that schema is replaced.
+
 Bindings belong to one live client, schema generation and session. They copy
 endpoint/type/size contracts, must not outlive that client, and cannot migrate to
 a new admission. A caller-owned request scratch span avoids a 64-KiB automatic

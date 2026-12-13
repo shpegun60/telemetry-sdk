@@ -91,6 +91,27 @@ Void requests also have overloads without `payload`. All use the same FIFO via
 canonical scalar encodings; no numeric conversion or native DTO copy is implied.
 The wrapper exposes no raw `submitEncoded()`, static typed calls or core accessor.
 
+## A value after its callback
+
+A result's `value` borrows the reply and ends with the callback. Copy what you
+keep: `runtime::OwnedValue<Bytes>` (`<telemetry/runtime/OwnedValue.hpp>`) holds a
+view's bytes - a whole value or a member, element or other part - inline, with the
+schema and type it reads with, and gives a view over that copy later:
+
+```cpp
+telemetry::runtime::OwnedValue<64> kept;
+(void)config.handle.read([&](const dyn::DynamicResult& result) noexcept {
+    if (result.hasValue())
+        (void)kept.assign(result.value); // Capacity when it does not fit
+});
+// ...after the callback:
+if (const auto view = kept.view())
+    use(view.value.member("baudRate"));
+```
+
+It needs no heap and copies with its bytes; a view of it borrows it. `view()` is
+`Stale` once the schema it came with is replaced, as every view of that schema is.
+
 ## On a PC
 
 A microcontroller sizes everything itself; a PC need not. Two names do it for a

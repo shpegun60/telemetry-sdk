@@ -5,6 +5,17 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-13: A value kept after its callback, and a Batch request that owns its bytes
+
+ROADMAP A8 (the client's `doc/CLIENT_SYMMETRY.md`: D4 and D5).
+`runtime::OwnedValue<Bytes>` (`<telemetry/runtime/OwnedValue.hpp>`) copies a
+view's bytes - a whole value or a part of one - with its schema and type, inline,
+and reads them later through `view()`, `Stale` once that schema is replaced
+([usage](DynamicClientUsage.md#a-value-after-its-callback)).
+`batch::BatchRequest<Items, Bytes, Scratch>` holds a Batch's payloads and its
+request scratch, and `batch::batch(client, binding, request, callback)` submits
+it ([Mixed Batch](MixedBatchEncoded.md)). Neither uses the heap.
+
 ## 2026-12-13: A Field written from a plain value
 
 ROADMAP A7 (the client's `doc/CLIENT_SYMMETRY.md`: D2). The Dynamic client's

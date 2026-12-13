@@ -19,6 +19,13 @@ allocation attempts must terminate with code `86`; separate negative compile
 controls prove private binding state and insufficient callback storage are
 rejected.
 
+`Client.cpp` also submits a `BatchRequest` that owns its payloads and scratch
+(ROADMAP A8): its payloads copied in, cleared and filled again while the FIFO
+holds the request, full by item count or by bytes; and keeps two values with
+`runtime::OwnedValue` - a whole one and a member - read after the callback,
+refused when they do not fit, copied with their bytes, Stale once the schema is
+reset.
+
 `CrossGroup.cpp` drives a real Model, Descriptor, RuntimeSchema, DynamicClient
 and Encoded dispatcher through twelve ordered operations over catalog groups
 1, 2 and 3 with nonconsecutive local indices. It checks complete wire IDs,
