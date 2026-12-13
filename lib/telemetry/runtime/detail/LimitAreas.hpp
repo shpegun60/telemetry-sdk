@@ -419,19 +419,35 @@ inline Result<ValueLimits> RuntimeSchema::limits(std::string_view path) const no
 	const auto* found = locate(path, end);
 	if (!found)
 		return {Status::InvalidPath, {}};
+	return limitsFrom(found->typeId, path.substr(end),
+	                  found->category == descriptor::Category::Field ? found : nullptr);
+}
+
+inline Result<ValueLimits> RuntimeSchema::limits(TypeId type,
+                                                 std::string_view member) const noexcept
+{
+	if (!valid())
+		return {Status::Stale, {}};
+	if (type >= owner_->counts_.types)
+		return {Status::InvalidPath, {}};
+	return limitsFrom(type, member, nullptr);
+}
+
+inline Result<ValueLimits> RuntimeSchema::limitsFrom(TypeId start, std::string_view rest,
+                                                     const RuntimeEndpoint* own) const noexcept
+{
 	const detail::LimitTypes tables{owner_->types_.first(owner_->counts_.types),
 	                                owner_->members_.first(owner_->counts_.members),
 	                                owner_->enums_.first(owner_->counts_.enumEntries)};
 	// Walk .member and [i]: the items belong to the last member named (in its
 	// struct's record) or, with no member, to the Field's own record.
-	TypeId current = found->typeId;
+	TypeId current = start;
 	const RuntimeType* holder = nullptr;
 	std::uint32_t member = 0;
 	// An element's default is its part of the member's: the offset adds up
 	// through nested arrays.
 	bool element = false;
 	std::uint64_t elementOffset = 0;
-	auto rest = path.substr(end);
 	while (!rest.empty()) {
 		const auto* type = tables.type(current);
 		if (!type)
@@ -486,16 +502,16 @@ inline Result<ValueLimits> RuntimeSchema::limits(std::string_view path) const no
 	ValueLimits result;
 	result.type = current;
 	const bool fieldLevel = holder == nullptr;
-	if (fieldLevel && found->category != descriptor::Category::Field)
+	if (fieldLevel && !own)
 		return {Status::Ok, result};
-	const auto attributeOffset = fieldLevel ? found->attributeOffset : holder->attributeOffset;
-	const auto attributeBytes = fieldLevel ? found->attributeBytes : holder->attributeBytes;
+	const auto attributeOffset = fieldLevel ? own->attributeOffset : holder->attributeOffset;
+	const auto attributeBytes = fieldLevel ? own->attributeBytes : holder->attributeBytes;
 	if (attributeBytes == 0)
 		return {Status::Ok, result};
 	// The type the items are written for: the Field's or the member's, an
 	// array's items applying to each element.
 	const auto itemType =
-	    fieldLevel ? found->typeId : tables.members[holder->firstMember + member].typeId;
+	    fieldLevel ? own->typeId : tables.members[holder->firstMember + member].typeId;
 	const auto area = owner_->bytes_.subspan(attributeOffset, attributeBytes);
 	detail::forEachAttribute(area, [&](const detail::Attribute& attribute) {
 		if (attribute.tag < detail::rangeTag || attribute.tag > detail::stepTag)

@@ -12,12 +12,14 @@ what the producer writes and what the three decoders read. No board is used.
   Fields take `range()`, `unit()`, `defaultValue()` and `step()` (a float,
   an array, an enum, a `bool`, a `u64`, a read-only variable). `RuntimeSchema::limits()` must read back every one by path -
   members, elements (the element's part of the default), nested members - and
-  refuse a path that names nothing; the same Model without limits must have
+  refuse a path that names nothing. A Service's reply is read by its type,
+  `limits(responseTypeId, member)`: a member, an element, a member inside an
+  element, and the names the reply does not have. The same Model without limits must have
   another fingerprint. Built again with `TELEMETRY_VALUE_LIMITS=0` the
   descriptor must be byte for byte the Model's without limits. It writes the
-  descriptor and its reading of 24 paths.
+  descriptor and its reading of 24 paths and of 6 values of the reply.
 - The Python parser and [`Check.mjs`](Check.mjs) (the JS decoder) must read
-  the same range, unit, default and step for every path.
+  the same range, unit, default and step for every path and reply value.
 - From those bytes `run.py` writes 32 damaged or varied descriptors - each attribute
   area replaced, the record, the header and the fingerprint made consistent
   again, so that the refusal is the limits' own: bounds reversed, NaN or

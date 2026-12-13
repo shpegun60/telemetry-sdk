@@ -438,7 +438,9 @@ in [Config.hpp](../lib/telemetry/Config.hpp) is 1 (the default) and an
 application writes them: `TypeReflection<T>::limits` for a struct's members,
 `field(...).range()`, `.unit()`, `.defaultValue()` and `.step()` for a Field. 0 compiles
 none into the image ([Value limits](user/ValueLimits.md)). The C++ `RuntimeSchema::limits(path)`,
-the JS `valueLimits(model, path)` and the Python parser's `limits` read them;
+the JS `valueLimits(model, path)` and the Python parser's `limits` read them,
+`limits(type, member)` and `typeLimits(model, typeId, member)` the same from a
+type, as a Service's reply needs;
 [tests/value_limits](../tests/value_limits/README.md) holds the three readers
 to the producer's bytes and to the same refusals.
 

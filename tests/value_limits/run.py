@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 from telemetry_codegen import parser  # noqa: E402
 
 SOURCES = ['lib/telemetry/model/Adapter.cpp', 'lib/telemetry/abi/StructuredAbi.cpp']
-PRODUCER_CHECKS = {'on': 27, 'off': 10}
+PRODUCER_CHECKS = {'on': 32, 'off': 13}
 REFUSALS = {
     1: 'limitNamesNoMember', 2: 'limitOnNonNumber', 3: 'limitOnNonNumber', 4: 'boundDoesNotFitType',
     5: 'rangeLowAboveHigh', 6: 'unitNotValid', 7: 'unitNotValid', 8: 'defaultOutsideRange',
@@ -135,8 +135,13 @@ def python_limits(model, path):
         for item in model['endpoints'][category]:
             if item['name'] == name:
                 endpoint, owner_category = item, category
-    type_id = endpoint['type']
-    owner = endpoint.get('limits', {}) if owner_category == 0 else {}
+    return type_limits(model, endpoint['type'], member, endpoint.get('limits', {}) if owner_category == 0 else {})
+
+
+def type_limits(model, type_id, member, owner=None):
+    """The same from a type: a member or an element of a Service's reply, which no path names."""
+    types = model['types']
+    owner = owner or {}
     elements = []
     for step in re.findall(r'\.[^.\[\]]+|\[\d+\]', member):
         item = types[type_id]
@@ -164,10 +169,15 @@ def check_python(folder):
     model = parser.parse(data)
     checks = 0
     formats = parser.SCALAR_FORMATS
-    for line in (folder / 'limits.txt').read_text(encoding='utf-8').splitlines():
+    reply = next(item['response'] for item in model['endpoints'][2] if item['name'] == 'Measure')
+    readings = [(line, lambda path: python_limits(model, path))
+                for line in (folder / 'limits.txt').read_text(encoding='utf-8').splitlines()]
+    readings += [(line, lambda member: type_limits(model, reply, '.' + member))
+                 for line in (folder / 'reply.txt').read_text(encoding='utf-8').splitlines()]
+    for line, limits_of in readings:
         path, *parts = line.split(' ')
         expected = dict(part.split('=', 1) for part in parts)
-        limits, type_id = python_limits(model, path)
+        limits, type_id = limits_of(path)
         if expected['range'] == '-':
             assert 'range' not in limits, path
         else:
@@ -265,8 +275,9 @@ def main():
         web = re.search(r'Value limits web reader: (\d+) checks, 0 failures', text)
         python = check_python(folder)
         print(f'python: {python} checks', flush=True)
-        lines = len((folder / 'limits.txt').read_text(encoding='utf-8').splitlines())
-        if not web or int(web[1]) != lines + 2 + len(written) or python != lines + len(written):
+        lines = sum(len((folder / name).read_text(encoding='utf-8').splitlines())
+                    for name in ('limits.txt', 'reply.txt'))
+        if not web or int(web[1]) != lines + 7 + len(written) or python != lines + len(written):
             raise RuntimeError('A decoder checked fewer paths or cases than written')
         run([compiler, *common, '-DCASE=0', '-fsyntax-only', HERE / 'Negative.cpp'], 'accepted')
         for case, message in REFUSALS.items():
@@ -281,7 +292,7 @@ def main():
         raise
     finally:
         (out / 'summary.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
-    print(f"Value limits: {report['paths']} paths read alike in C++, JS and Python, "
+    print(f"Value limits: {report['paths']} values read alike in C++, JS and Python, "
           f"{report['cases']} damaged or varied descriptors, {len(REFUSALS)} build refusals")
 
 

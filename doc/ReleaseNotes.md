@@ -5,6 +5,15 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-13: The limits of a Service's reply
+
+A path reads a Service's request, so the units and ranges its reply declares -
+already in the descriptor, with the reply's struct - had no reader. C++
+`RuntimeSchema::limits(service->responseTypeId, "voltage")` and JS
+`typeLimits(model, service.responseTypeId, 'voltage')` read them by type; the
+rules are those of a path ([Value limits](user/ValueLimits.md#what-a-client-reads)).
+Nothing changes on the wire or for a producer.
+
 ## 2026-12-13: One get<I>() shape for a ReadMany and a Batch item
 
 The last point of ROADMAP A1 (the client's `doc/CLIENT_SYMMETRY.md`, S1). A Static

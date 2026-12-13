@@ -847,11 +847,26 @@ export function valueLimits(model, path)
 	const found = findEndpoint(model, path);
 	if (found === undefined)
 		return undefined;
-	let typeId = found.category === 0 ? found.endpoint.typeId : found.endpoint.requestTypeId;
-	let owner = found.category === 0 ? found.endpoint : {};
+	const field = found.category === 0;
+	return limitsFrom(model, field ? found.endpoint.typeId : found.endpoint.requestTypeId,
+	                  field ? found.endpoint : {}, found.member);
+}
+
+// The same for a value no path names, from its type: a member or an element,
+// 'voltage' or 'phase[1].rms'. A path reads a Service's request; its reply is
+// typeLimits(model, service.responseTypeId, 'voltage'). A type on its own
+// declares nothing: an empty member gives empty limits.
+export function typeLimits(model, typeId, member = '')
+{
+	typeOf(model, typeId);
+	return limitsFrom(model, typeId, {}, /^[^.[]/.test(member) ? '.' + member : member);
+}
+
+function limitsFrom(model, typeId, owner, member)
+{
 	let elements = [];
-	const steps = found.member.match(/\.[^.[\]]+|\[\d+\]/g) ?? [];
-	if (steps.join('') !== found.member)
+	const steps = member.match(/\.[^.[\]]+|\[\d+\]/g) ?? [];
+	if (steps.join('') !== member)
 		return undefined;
 	for (const step of steps) {
 		const type = model.types[typeId];
@@ -862,13 +877,13 @@ export function valueLimits(model, path)
 			typeId = type.elementTypeId;
 			elements.push(index);
 		} else {
-			const member = type.kind === TypeKind.Struct
-			                   ? type.members.find(m => m.name === step.slice(1))
-			                   : undefined;
-			if (member === undefined)
+			const next = type.kind === TypeKind.Struct
+			                 ? type.members.find(m => m.name === step.slice(1))
+			                 : undefined;
+			if (next === undefined)
 				return undefined;
-			typeId = member.typeId;
-			owner = member;
+			typeId = next.typeId;
+			owner = next;
 			elements = [];
 		}
 	}
