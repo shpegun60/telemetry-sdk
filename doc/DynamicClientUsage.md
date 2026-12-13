@@ -68,8 +68,10 @@ binding from another live client or an earlier admission is rejected. Bindings
 must not outlive the issuing client; reconstruction at the same address does
 not extend a borrowed identity's lifetime.
 
-Use `readField(binding, callback)`, `writeField(binding, payload, callback)`,
-`command(binding, payload, callback)` or `service(binding, payload, callback)`.
+Use `read(binding, callback)`, `write(binding, payload, callback)`,
+`command(binding, payload, callback)` or `service(binding, payload, callback)`
+- `read` and `write` as the Static client names them; `readField` and
+`writeField` are the older names of the same calls.
 Void requests also have overloads without `payload`. All use the same FIFO via
 `submit(binding, payload, callback)`. Payloads have exact runtime wire sizes and
 canonical scalar encodings; no numeric conversion or native DTO copy is implied.

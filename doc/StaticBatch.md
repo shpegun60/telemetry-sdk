@@ -31,7 +31,9 @@ const auto request = bt::items(
     bt::command(startCommand, arguments),
     bt::service(statusService)); // This illustrative Service has a Void request.
 
-using Storage = bt::StaticBatchStorage<Codec, decltype(request)>;
+// The generated client names the storage with its codec:
+// bt::StaticBatchStorage<Codec, decltype(request)> is the same type.
+using Storage = device_api::client::BatchStorage<decltype(request)>;
 Storage storage; // Place it in the session owner; retain through completion/drain.
 const auto bound = bt::bindBatch(client, backend, observedCapability, request);
 if (!bound)
@@ -41,8 +43,9 @@ const auto submitted = bt::batch(client, bound.binding, request, storage,
     [](const auto& result) noexcept {
         if (!result.operation.succeeded())
             return; // This is the outer transport/batch result.
-        const auto written = result.template get<0>();
-        const auto readback = result.template get<1>();
+        // get<I>(result) is result.template get<I>() without `.template`.
+        const auto written = get<0>(result);
+        const auto readback = get<1>(result);
         if (written && written->operation.succeeded() && readback) {
             if (const auto* value = readback->valueIf()) {
                 // *value is the typed device value, including normalization.

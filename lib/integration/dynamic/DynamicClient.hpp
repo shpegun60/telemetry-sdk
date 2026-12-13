@@ -474,6 +474,21 @@ public:
 		                       std::forward<F>(callback), timeoutMs);
 	}
 
+	// The Static client's names (A1); readField and writeField are the older ones.
+	template<class F>
+	[[nodiscard]] client::Submission read(const EndpointBinding& endpoint, F&& callback,
+	                                      std::uint32_t timeoutMs = 30000) noexcept
+	{
+		return readField(endpoint, std::forward<F>(callback), timeoutMs);
+	}
+
+	template<class F>
+	[[nodiscard]] client::Submission write(const EndpointBinding& endpoint, client::Input payload,
+	                                       F&& callback, std::uint32_t timeoutMs = 30000) noexcept
+	{
+		return writeField(endpoint, payload, std::forward<F>(callback), timeoutMs);
+	}
+
 	template<class F>
 	[[nodiscard]] client::Submission command(const EndpointBinding& endpoint, client::Input payload,
 	                                         F&& callback, std::uint32_t timeoutMs = 30000) noexcept

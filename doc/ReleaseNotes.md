@@ -16,6 +16,28 @@ the connection ([the Qt session](QtConnectionSession.md#device-pushed-values-wat
 subscription; `BasicSubscriber::session()` names the session a subscription
 was made on, so a stopped watch's last pushes stay its own.
 
+## 2026-12-13: One name per idea in the Static and Dynamic clients
+
+ROADMAP A1 (the client's `doc/CLIENT_SYMMETRY.md`: N1, S1, S2, S3). Nothing
+is removed; the older names stay:
+- the Static client admits and invalidates as the Dynamic one does:
+  `admit(header, generation)` and `invalidate()` (`admitDescriptor`,
+  `invalidateAdmission`);
+- the Dynamic client reads and writes as the Static one does: `read(binding,
+  callback)`, `write(binding, payload, callback)` (`readField`, `writeField`);
+- one `client::StaticValueStatus` for a ReadMany and a Batch item -
+  `read_many::StaticValueStatus` and `batch::StaticValueStatus` name it;
+- a ReadMany item has `valueIf()`, the value or `nullptr`, as a Batch item has;
+- `get<I>(result)` for a ReadMany or a Batch result, without `.template` in a
+  generic callback ([ReadMany](StaticReadMany.md), [Batch](StaticBatch.md));
+- the generated client names the Batch's storage with its codec:
+  `device_api::client::BatchStorage<decltype(request)>`.
+
+A ReadMany result's `get<I>()` still gives the item and a Batch result's an
+item that may be missing; the confirmation of a closed session
+(`confirmSessionClosed`, `confirmQuiescence`) waits for one re-admission rule
+(N3).
+
 ## 2026-12-12: Modbus RTU and device identification
 
 ROADMAP MB-1, MB-1e. `modbus::Server::serveRtu(frame, reply)` serves one RTU
