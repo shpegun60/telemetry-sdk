@@ -30,6 +30,15 @@ auto config = device_api::client::endpoint<"device/Config">(device);
 client.process(board_millis());
 ```
 
+`result.status` says what became of the operation - whether the device did it;
+`result.valueStatus` whether its reply could be read as the response. A reply
+the device sent that cannot be read - its length not the response's, or another
+operation's reply - completes with status `Ok` and `valueStatus` `InvalidPayload`,
+with no value: the device did what was asked, so the operation must not be sent
+again as if it had failed. Check `hasValue()` before `value()`, which aborts
+without one. The Dynamic client says the same with `operation.status` and
+`valueStatus`; both follow one rule ([failures](#one-rule-for-a-reply-that-cannot-be-read)).
+
 The path is the descriptor's `group/.../endpoint`, checked at compile time
 against the generated table: a wrong path or value type is a build error that
 shows the path. A group tree also gives nested handles (`device.adc.Config`).
@@ -53,6 +62,20 @@ not register or invoke a callback. A callback may enqueue/cancel/close, but
 reentrant `process()` does not run another callback. The active closure stays
 alive until its invocation returns. Destruction of the client from a callback
 is outside the lifecycle contract.
+
+## One rule for a reply that cannot be read
+
+Every client - Static and Dynamic, single operations, ReadMany and Batch - sorts a
+reply the same way (the client's ROADMAP A2):
+
+- The operation's status is what became of the operation. A reply that arrived
+  and was checked is `Ok` even when its value cannot be read; the value's own
+  status then says `InvalidPayload`. The device did it.
+- A reply of another operation than the request's is `InvalidPayload`, not a
+  type mismatch: it is a broken reply. `TypeMismatch` (Dynamic) is kept for a
+  schema whose types no longer match a binding.
+- A ReadMany or Batch reply that cannot be read whole publishes no item: no
+  item's id, status or value comes from it.
 
 ## Resource requests for the device's files
 

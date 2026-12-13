@@ -370,8 +370,9 @@ void checkedOutcomeAndCallbackQuiescence() noexcept
 		CHECK(result.operation.status == cl::Status::Ok);
 		CHECK(result.operation.operation == cl::Operation::FieldRead);
 		// The declared Command response is Void. Operation mismatch must be
-		// classified BEFORE the normal successful-Void NoValue branch.
-		CHECK(result.valueStatus == dy::ValueStatus::TypeMismatch);
+		// classified BEFORE the normal successful-Void NoValue branch: a reply
+		// of another operation cannot be read as this one's (A2, G2).
+		CHECK(result.valueStatus == dy::ValueStatus::InvalidPayload);
 		CHECK(!result.hasValue());
 		rig.client.invalidate();
 		const auto closes = rig.backend.closes;

@@ -462,21 +462,29 @@ private:
 				return {Status::CodecError, {}};
 			}
 		}
-		record.callback.bind([fn = std::forward<F>(callback)](const ResultView& view,
-		                                                      Output scratch) mutable noexcept {
+		record.callback.bind([fn = std::forward<F>(callback),
+		                      operation](const ResultView& view, Output scratch) mutable noexcept {
 			Result<R> result{};
 			static_cast<ResultView&>(result) = view;
 			if constexpr (std::is_void_v<R>) {
+				(void)operation;
 				fn(result);
 			} else {
+				// One rule for every client (A2): the operation's status says
+				// what the device did, the value's whether its reply could be
+				// read - a reply of another operation (G2) or one the codec
+				// refuses (G1) is InvalidPayload, the operation still Ok.
 				R* object = nullptr;
 				if (result.succeeded()) {
-					object = ::new (static_cast<void*>(scratch.data())) R;
-					result.codec = Codec::decode(view.payload, *object);
-					if (result.codec != 0)
-						result.status = Status::CodecError;
-					else
-						result.object = object;
+					result.valueStatus = StaticValueStatus::InvalidPayload;
+					if (view.operation == operation) {
+						object = ::new (static_cast<void*>(scratch.data())) R;
+						result.codec = Codec::decode(view.payload, *object);
+						if (result.codec == 0) {
+							result.object = object;
+							result.valueStatus = StaticValueStatus::Ok;
+						}
+					}
 				}
 				fn(result);
 				if (object)

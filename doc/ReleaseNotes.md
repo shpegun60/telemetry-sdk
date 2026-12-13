@@ -5,7 +5,23 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
-## 2026-12-13: A value kept after its callback, and a Batch request that owns its bytes
+## 2026-12-13: One rule for a reply that cannot be read (C++)
+
+ROADMAP A2 (the client's `doc/CLIENT_SYMMETRY.md`: G1-G3), the C++ clients;
+JS/TS follow. The owner's choice, 13 December 2026:
+- **G1.** A Static typed operation whose reply cannot be read as its response
+  completes with status `Ok` and the new `Result<T>::valueStatus`
+  `InvalidPayload`, no value - it was `CodecError`. The device did it, so the
+  operation is not to be sent again as failed. Code that called `value()` after
+  `succeeded()` checks `hasValue()`: `value()` aborts without one.
+- **G2.** A reply of another operation than the request's is `InvalidPayload`
+  everywhere: the Static typed operation reads no value from it, and the Dynamic
+  single operation, ReadMany and Batch say `InvalidPayload` where they said
+  `TypeMismatch` (kept for a schema that no longer matches a binding).
+- **G3.** A Static ReadMany reply that cannot be read whole publishes no item's
+  id or status, as the Dynamic one does
+  ([one rule](AsyncClient.md#one-rule-for-a-reply-that-cannot-be-read)).
+
 
 ROADMAP A8 (the client's `doc/CLIENT_SYMMETRY.md`: D4 and D5).
 `runtime::OwnedValue<Bytes>` (`<telemetry/runtime/OwnedValue.hpp>`) copies a

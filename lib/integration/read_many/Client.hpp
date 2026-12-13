@@ -206,7 +206,12 @@ struct ReadManyAccess {
 		result.valueStatus = ValueStatus::NoValue;
 		if (!operation.succeeded())
 			return result;
-		if (operation.operation != client::Operation::ReadMany || !contractsMatch(owner, binding)) {
+		// A reply of another operation is not a ReadMany's (A2, G2).
+		if (operation.operation != client::Operation::ReadMany) {
+			result.valueStatus = ValueStatus::InvalidPayload;
+			return result;
+		}
+		if (!contractsMatch(owner, binding)) {
 			result.valueStatus = ValueStatus::TypeMismatch;
 			return result;
 		}

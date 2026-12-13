@@ -1057,7 +1057,13 @@ private:
 		result.valueStatus = ValueStatus::NoValue;
 		if (!operation.succeeded())
 			return result;
-		if (operation.operation != endpoint.operation_ || !contractsMatch(endpoint)) {
+		// A reply of another operation cannot be read as this one's (A2, G2);
+		// TypeMismatch is for a schema whose types no longer match the binding.
+		if (operation.operation != endpoint.operation_) {
+			result.valueStatus = ValueStatus::InvalidPayload;
+			return result;
+		}
+		if (!contractsMatch(endpoint)) {
 			result.valueStatus = ValueStatus::TypeMismatch;
 			return result;
 		}

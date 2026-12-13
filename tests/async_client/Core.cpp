@@ -183,6 +183,61 @@ static void lifecycle()
 	          .status == cl::Status::Closed);
 }
 
+// One failure rule (A2): the device answered, but its reply cannot be read as
+// the response - its length is not the DTO's (G1) or its operation is not the
+// request's (G2). The operation stays Ok, for the device did it; the value is
+// InvalidPayload and there is none to take. A reply that reads is Ok with its
+// value.
+static void unreadableReply()
+{
+	af::now = 0;
+	af::Backend backend;
+	Client client{backend, af::clock};
+	CHECK(client.admitDescriptor(af::Codec::header, 1) == cl::Status::Ok);
+	unsigned calls = 0;
+	const auto unreadable = [&](const auto& result) noexcept {
+		++calls;
+		CHECK(result.status == cl::Status::Ok && result.succeeded());
+		CHECK(result.valueStatus == cl::StaticValueStatus::InvalidPayload && !result.hasValue());
+	};
+	// Too short for the Service's response.
+	CHECK(client.service(af::Service{}, 5U, unreadable));
+	client.process(0);
+	backend.finish(7);
+	backend.outcome.payload = backend.outcome.payload.first(2);
+	client.process(0);
+	CHECK(calls == 1);
+	// Another operation's reply to a read.
+	CHECK(client.read(af::Field{}, unreadable));
+	client.process(0);
+	backend.finish(7);
+	backend.outcome.operation = cl::Operation::Service;
+	client.process(0);
+	CHECK(calls == 2);
+	// A reply that reads: Ok, its value.
+	CHECK(client.read(af::Field{}, [&](const auto& result) noexcept {
+		++calls;
+		CHECK(result.valueStatus == cl::StaticValueStatus::Ok && result.hasValue() &&
+		      result.value() == 99);
+	}));
+	client.process(0);
+	backend.finish(99);
+	client.process(0);
+	CHECK(calls == 3);
+	// A failed operation has no value to speak of.
+	CHECK(client.read(af::Field{}, [&](const auto& result) noexcept {
+		++calls;
+		CHECK(result.status == cl::Status::Timeout &&
+		      result.valueStatus == cl::StaticValueStatus::NoValue);
+	}));
+	client.process(0);
+	backend.finish(0, cl::Status::Timeout);
+	client.process(0);
+	CHECK(calls == 4);
+	client.close();
+	client.process(0);
+}
+
 static void cancellationAndTime()
 {
 	af::now = UINT32_MAX - 3;
@@ -564,6 +619,7 @@ int main()
 	functionReferences();
 	nullCallbacks();
 	lifecycle();
+	unreadableReply();
 	cancellationAndTime();
 	reentrant();
 	boundedPoolAndSchema();
