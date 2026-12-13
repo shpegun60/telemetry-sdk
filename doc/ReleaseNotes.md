@@ -5,6 +5,17 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-13: A push nobody asked for reaches the host
+
+ROADMAP SUB-2 (1). `ConnectionSession` no longer drops a push this session
+did not ask for - another session's, or one a device sends on its own: it goes
+to `setUnsolicitedPushCallback(callback)` with its session, sequence and
+Fields (ReadMany items with their ids), and `unsolicitedPushes()` counts it on
+the connection ([the Qt session](QtConnectionSession.md#device-pushed-values-watch)).
+`subscribe::parseAnyItems(body)` reads such a push's Fields against no
+subscription; `BasicSubscriber::session()` names the session a subscription
+was made on, so a stopped watch's last pushes stay its own.
+
 ## 2026-12-13: One name per idea in the Static and Dynamic clients
 
 ROADMAP A1 (the client's `doc/CLIENT_SYMMETRY.md`: N1, S1, S2, S3). Nothing

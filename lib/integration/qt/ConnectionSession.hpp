@@ -182,6 +182,19 @@ public:
 	using WatchValuesCallback =
 	    std::function<void(const read_many::WatchValues& values, qint64 arrivalNs)>;
 
+	// A push this session did not ask for (SUB-2): another session's, or one a
+	// device sends on its own - no watch of this session behind it. Its
+	// session and sequence as the frame says them, and its Fields as ReadMany
+	// items with their ids, borrowing the frame for the call:
+	//   for (const auto item : push.items) show(item.id, item.status, item.payload);
+	struct UnsolicitedPush {
+		std::uint32_t session = 0, sequence = 0;
+		protocol::encoded::subscribe::ItemsResult items{};
+	};
+
+	using UnsolicitedPushCallback =
+	    std::function<void(const UnsolicitedPush& push, qint64 arrivalNs)>;
+
 	using StorageFactory = std::function<std::shared_ptr<ConnectionStorage>(QByteArray)>;
 	explicit ConnectionSession(QObject* parent = nullptr);
 	// Advanced seam for an existing host's outcome slots. The factory supplies
@@ -232,6 +245,13 @@ public:
 	           QString* problem = nullptr);
 	// Ends the watch: the device is told to stop, and no callback runs after this.
 	void stopWatching();
+	// Runs for each push this session did not ask for, on the owner thread,
+	// from the next one on; empty stops it. A push that is not well formed is
+	// not handed on. It must not throw. The values were dropped before SUB-2.
+	void setUnsolicitedPushCallback(UnsolicitedPushCallback callback);
+	// How many such pushes came on this connection, well formed; a new
+	// connection starts at 0. unsolicitedPushed() says when it moves.
+	quint64 unsolicitedPushes() const noexcept;
 	WatchState watchState() const noexcept;
 	// Why the watch was Refused, in English, as a clause that fits after a
 	// colon; empty otherwise.
@@ -719,6 +739,8 @@ Q_SIGNALS:
 	void renameFinished(RenameResult result, const QString& problem);
 	// watchState() or watchProblem() changed.
 	void watchChanged();
+	// A push this session did not ask for came (unsolicitedPushes()).
+	void unsolicitedPushed();
 	// modbusMapState(), modbusMap() or modbusMapProblem() changed.
 	void modbusMapChanged();
 

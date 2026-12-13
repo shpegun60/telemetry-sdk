@@ -124,6 +124,13 @@ public:
 		return {ids_.data(), count_};
 	}
 
+	// The session it subscribed on (start()), kept after stop(): a push of
+	// that session still on its way when the device takes the stop is its own.
+	[[nodiscard]] std::uint32_t session() const noexcept
+	{
+		return session_;
+	}
+
 	// The resource WRITE packet to send now, or nothing: the first write, a
 	// renewal at half the lease, or the stop. One u32 millisecond clock; the
 	// packet lives here until the next call.

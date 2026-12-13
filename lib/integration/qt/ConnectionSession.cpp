@@ -174,6 +174,11 @@ struct ConnectionSession::Impl {
 		std::optional<Next> next;
 	} push;
 
+	// SUB-2: pushes this session did not ask for - handed on, and counted on
+	// this connection.
+	ConnectionSession::UnsolicitedPushCallback unsolicited;
+	quint64 unsolicitedCount = 0;
+
 	QElapsedTimer clock = [] {
 		QElapsedTimer started;
 		started.start();
@@ -589,6 +594,7 @@ struct ConnectionSession::Impl {
 	{
 		const auto watch = push.watch;
 		push = {};
+		unsolicitedCount = 0;
 		// Replies still drained for an old watch must not match a new one.
 		push.watch = watch + 1;
 	}
@@ -661,14 +667,30 @@ struct ConnectionSession::Impl {
 			setWatch(ConnectionSession::WatchState::Running);
 	}
 
-	// A push from the transport, on the owner thread outside every pass.
+	// A push from the transport, on the owner thread outside every pass. One
+	// of the watch goes to its callback; one this session did not ask for -
+	// with no watch, or another session's - is handed on (SUB-2).
 	void pushed(const QByteArray& bytes, qint64 arrivalNs)
 	{
-		if (!push.subscriber || !push.callback)
+		const std::span<const std::byte> frame{
+		    reinterpret_cast<const std::byte*>(bytes.constData()),
+		    static_cast<std::size_t>(bytes.size())};
+		if (!push.subscriber || !push.callback) {
+			// The stopped watch's last pushes, sent before the device took the
+			// stop: this session's own, not another's.
+			if (push.subscriber && push.stopping) {
+				const auto parsed = ::telemetry::protocol::encoded::subscribe::parsePush(frame);
+				if (parsed && parsed.push.session == push.subscriber->session())
+					return;
+			}
+			unsolicitedPush(frame, arrivalNs);
 			return;
-		const auto event =
-		    push.subscriber->onPush({reinterpret_cast<const std::byte*>(bytes.constData()),
-		                             static_cast<std::size_t>(bytes.size())});
+		}
+		const auto event = push.subscriber->onPush(frame);
+		if (event.status == encoded::PushStatus::NotOurs) {
+			unsolicitedPush(frame, arrivalNs);
+			return;
+		}
 		if (event.status != encoded::PushStatus::Ok)
 			return;
 		// A push proves the device took it, even before its write's reply is settled.
@@ -681,6 +703,30 @@ struct ConnectionSession::Impl {
 		// A copy: the callback may replace the watch, and with it this one.
 		const auto callback = push.callback;
 		callback(event, arrivalNs);
+	}
+
+	// A push this session did not ask for, well formed: counted, said, and
+	// given to the host's callback with its items and their ids.
+	void unsolicitedPush(std::span<const std::byte> frame, qint64 arrivalNs)
+	{
+		namespace sw = ::telemetry::protocol::encoded::subscribe;
+		const auto parsed = sw::parsePush(frame);
+		if (!parsed)
+			return;
+		const auto items = sw::parseAnyItems(parsed.push.body);
+		if (!items)
+			return;
+		++unsolicitedCount;
+		QPointer<ConnectionSession> alive(owner);
+		if (owner)
+			Q_EMIT owner->unsolicitedPushed();
+		if (!alive || !unsolicited)
+			return;
+		// A copy: the callback may set another, or none.
+		const auto callback = unsolicited;
+		callback(
+		    ConnectionSession::UnsolicitedPush{parsed.push.session, parsed.push.sequence, items},
+		    arrivalNs);
 	}
 
 	// Submits subscribe.bin's read, and the watch's write when one is due (the
@@ -1913,6 +1959,16 @@ void ConnectionSession::stopWatching()
 ConnectionSession::WatchState ConnectionSession::watchState() const noexcept
 {
 	return d->push.state;
+}
+
+void ConnectionSession::setUnsolicitedPushCallback(UnsolicitedPushCallback callback)
+{
+	d->unsolicited = std::move(callback);
+}
+
+quint64 ConnectionSession::unsolicitedPushes() const noexcept
+{
+	return d->unsolicitedCount;
 }
 
 QString ConnectionSession::watchProblem() const
