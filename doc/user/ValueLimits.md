@@ -88,6 +88,7 @@ bound; an enum, a `bool` or an array is given as the Field's own type.
 | | C++ | JS | Python |
 | --- | --- | --- | --- |
 | Reader | `schema.limits("adc/Config.rateHz")` | `valueLimits(model, "adc/Config.rateHz")` | `parse(data)`: `limits` on the struct type (by member index) and on the Field |
+| By type | `schema.limits(service->responseTypeId, "voltage")` | `typeLimits(model, service.responseTypeId, "voltage")` | the same `limits` on the struct type |
 | Range | `low`, `high`: the bounds' bytes, `number`: their scalar code | `range: {low, high}` (BigInt for 64-bit) | `'range': (low, high)` |
 | Unit | `unit` | `unit` | `'unit'` |
 | Default | `defaultValue`: its wire bytes; `type` decodes them | `defaultValue`, decoded | `'default'`, decoded |
@@ -96,3 +97,10 @@ bound; an enum, a `bool` or an array is given as the Field's own type.
 A path names a Field, a member or an element: `adc/Config.gains[2]` has the
 range, unit and step of `gains` and the third of its defaults. A value without
 limits reads as empty limits.
+
+A Service has two values and one path: the path reads its request. Its reply is
+read by type, since `TypeReflection<T>::limits` of the reply's struct travels
+with that struct: the member or element is named without the dot that would
+follow an endpoint (`voltage`, `phase[1].rms`). The same call reads any value
+known only by its type. A type alone declares nothing - the limits belong to the
+struct's member or to the Field - so an empty member gives empty limits.

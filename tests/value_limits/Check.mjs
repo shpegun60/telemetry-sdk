@@ -30,8 +30,13 @@ const scalar = (code, text) => {
 function typeAt(path)
 {
 	const found = t.findEndpoint(model, path);
-	let typeId = found.category === 0 ? found.endpoint.typeId : found.endpoint.requestTypeId;
-	for (const step of found.member.match(/\.[^.[\]]+|\[\d+\]/g) ?? []) {
+	return walk(found.category === 0 ? found.endpoint.typeId : found.endpoint.requestTypeId,
+	            found.member);
+}
+
+function walk(typeId, member)
+{
+	for (const step of member.match(/\.[^.[\]]+|\[\d+\]/g) ?? []) {
 		const type = model.types[typeId];
 		typeId = step.startsWith('[') ? type.elementTypeId
 		                              : type.members.find(m => m.name === step.slice(1)).typeId;
@@ -39,11 +44,21 @@ function typeAt(path)
 	return typeId;
 }
 
-for (const line of readFileSync(join(folder, 'limits.txt'), 'utf8').split('\n').filter(Boolean)) {
+// A Service's reply has no path: its members are read by the reply's type.
+const reply = t.findEndpoint(model, 'bench/Measure').endpoint.responseTypeId;
+const readings = [];
+const read = (name, limitsOf, typeOf) => {
+	for (const line of readFileSync(join(folder, name), 'utf8').split('\n').filter(Boolean))
+		readings.push({line, limitsOf, typeOf});
+};
+read('limits.txt', path => t.valueLimits(model, path), typeAt);
+read('reply.txt', member => t.typeLimits(model, reply, member),
+     member => walk(reply, '.' + member));
+for (const {line, limitsOf, typeOf} of readings) {
 	const [path, ...parts] = line.split(' ');
 	const expected = Object.fromEntries(
 	    parts.map(part => [part.slice(0, part.indexOf('=')), part.slice(part.indexOf('=') + 1)]));
-	const limits = t.valueLimits(model, path);
+	const limits = limitsOf(path);
 	assert(limits !== undefined, path);
 	if (expected.range === '-') {
 		assert.equal(limits.range, undefined, path + ' range');
@@ -58,7 +73,7 @@ for (const line of readFileSync(join(folder, 'limits.txt'), 'utf8').split('\n').
 		assert(!('defaultValue' in limits), path + ' default');
 	else
 		assert.deepEqual(limits.defaultValue,
-		                 t.decodeValue(model, typeAt(path), bytes(expected.default)),
+		                 t.decodeValue(model, typeOf(path), bytes(expected.default)),
 		                 path + ' default');
 	if (expected.step === '-') {
 		assert.equal(limits.step, undefined, path + ' step');
@@ -70,7 +85,12 @@ for (const line of readFileSync(join(folder, 'limits.txt'), 'utf8').split('\n').
 }
 assert.equal(t.valueLimits(model, 'bench/Nothing'), undefined);
 assert.equal(t.valueLimits(model, 'bench/Config.nope'), undefined);
-checks += 2;
+assert.equal(t.typeLimits(model, reply, 'nope'), undefined);
+assert.equal(t.typeLimits(model, reply, 'phase[2]'), undefined);
+assert.equal(t.typeLimits(model, reply, 'voltage.x'), undefined);
+assert.deepEqual(t.typeLimits(model, reply), {});
+assert.throws(() => t.typeLimits(model, 60000, 'voltage'), t.TelemetryFormatError);
+checks += 7;
 
 // Damaged descriptors: each refused; the accepted variants keep the same limits.
 for (const name of readdirSync(join(folder, 'cases')).sort()) {

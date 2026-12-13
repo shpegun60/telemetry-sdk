@@ -606,6 +606,12 @@ public:
 	// every element of an array, an element's default is its part of the whole.
 	[[nodiscard]] Result<ValueLimits> limits(std::string_view path) const noexcept;
 
+	// The same for a value no path names, from its type: a member or an element,
+	// "voltage" or "phase[1].rms". A path reads a Service's request; its reply is
+	// limits(service->responseTypeId, "voltage"). A type on its own declares
+	// nothing: an empty member gives empty limits.
+	[[nodiscard]] Result<ValueLimits> limits(TypeId type, std::string_view member) const noexcept;
+
 	[[nodiscard]] const RuntimeEndpoint* findField(std::string_view group,
 	                                               std::string_view name) const noexcept
 	{
@@ -719,6 +725,11 @@ private:
 				return &group;
 		return nullptr;
 	}
+
+	// limits() from a type on, rest naming a member or an element of it; own
+	// is the Field whose whole value it is, or nullptr.
+	Result<ValueLimits> limitsFrom(TypeId start, std::string_view rest,
+	                               const RuntimeEndpoint* own) const noexcept;
 
 	// The endpoint named by the segments of path; end stops after its name.
 	const RuntimeEndpoint* locate(std::string_view path, std::size_t& end) const noexcept

@@ -22,7 +22,9 @@ contract](../doc/DynamicJsClient.md) and [native parity tests](../tests/client_d
 It introduces no DOM/Qt dependency or second execution engine.
 
 `valueLimits(model, path)` gives the range, unit and default a device declares
-for a Field, a member or an element ([Value limits](../doc/user/ValueLimits.md));
+for a Field, a member or an element ([Value limits](../doc/user/ValueLimits.md)),
+`typeLimits(model, typeId, member)` the same from a type - a Service's reply has
+no path;
 `parseDescriptor` refuses a malformed one, as the C++ reader does, and puts
 them on each Field and struct member too.
 

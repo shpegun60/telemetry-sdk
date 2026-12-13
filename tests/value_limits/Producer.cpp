@@ -62,6 +62,12 @@ struct Request {
 	std::uint16_t delayMs = 10;
 };
 
+struct Reading {
+	float voltage = 0;
+	std::array<Inner, 2> phase{};
+	std::uint32_t samples = 0;
+};
+
 inline Config config{};
 inline Plain plain{};
 inline float gain = 1.5f;
@@ -76,6 +82,11 @@ inline ts::CommandResult start(const Request&) noexcept
 {
 	++started;
 	return ts::CommandResult::Executed;
+}
+
+inline Reading measure(const Request&) noexcept
+{
+	return {};
 }
 } // namespace bench
 
@@ -103,6 +114,12 @@ struct telemetry::reflection::TypeReflection<bench::Request> {
 	                                                       telemetry::unit("delayMs", "ms"));
 };
 
+template<>
+struct telemetry::reflection::TypeReflection<bench::Reading> {
+	static constexpr auto limits = telemetry::memberLimits(telemetry::range("voltage", 0, 300),
+	                                                       telemetry::unit("voltage", "V"));
+};
+
 namespace bench {
 inline constexpr ts::Model model{ts::group(
     "bench", ts::field("Config", config), ts::field("Plain", plain),
@@ -114,13 +131,15 @@ inline constexpr ts::Model model{ts::group(
         .range(1u, std::numeric_limits<std::uint64_t>::max())
         .unit("counts")
         .step(10u),
-    ts::field("Tiny", std::cref(tiny)).unit("dB"), ts::command<&start>("Start"))};
+    ts::field("Tiny", std::cref(tiny)).unit("dB"), ts::command<&start>("Start"),
+    ts::service<&measure>("Measure"))};
 
 // The same Fields without one option: the descriptor's identity covers limits.
 inline constexpr ts::Model plainModel{ts::group(
     "bench", ts::field("Config", config), ts::field("Plain", plain), ts::field("Gain", gain),
     ts::field("Taps", taps), ts::field("Mode", mode), ts::field("Enabled", enabled),
-    ts::field("Big", big), ts::field("Tiny", std::cref(tiny)), ts::command<&start>("Start"))};
+    ts::field("Big", big), ts::field("Tiny", std::cref(tiny)), ts::command<&start>("Start"),
+    ts::service<&measure>("Measure"))};
 
 inline constexpr ts::descriptor::Descriptor descriptor{model};
 inline constexpr ts::descriptor::Descriptor plainDescriptor{plainModel};
@@ -222,6 +241,11 @@ int main(int argc, char** argv)
 	const auto at = [&](std::string_view path) {
 		return schema.limits(path);
 	};
+	// A Service's reply: no path names it, its type does.
+	const auto* service = schema.findService("bench", "Measure");
+	const auto reply = [&](std::string_view member) {
+		return schema.limits(service ? service->responseTypeId : ts::TypeId{0xffff}, member);
+	};
 
 #if TELEMETRY_VALUE_LIMITS
 	check(bench::descriptor.fingerprint() != bench::plainDescriptor.fingerprint() &&
@@ -294,6 +318,18 @@ int main(int argc, char** argv)
 	check(read<std::uint16_t>(delay.high) == 5000 && delay.unit == "ms",
 	      "a Command's argument: its request struct");
 	check(at("bench/Start").value.empty(), "a Command has no limits of its own");
+	const auto voltage = reply("voltage").value;
+	check(service && voltage.number == ts::ScalarCode::F32 && read<float>(voltage.low) == 0.0f &&
+	          read<float>(voltage.high) == 300.0f && voltage.unit == "V" &&
+	          voltage.defaultValue.empty(),
+	      "a Service's reply: a member's range and unit, by the reply's type");
+	const auto phaseTrim = reply("phase[1].trim").value;
+	check(read<std::int16_t>(phaseTrim.low) == -100 &&
+	          read<std::int16_t>(phaseTrim.defaultValue) == -3,
+	      "a member of an element of the reply: its own type's limits");
+	check(at("bench/Measure.delayMs").value.unit == "ms" &&
+	          at("bench/Measure.voltage").status == rt::Status::MemberNotFound,
+	      "a path still reads the request");
 #else
 	check(bench::descriptor.fingerprint() == bench::plainDescriptor.fingerprint() &&
 	          bench::bytes.size() == bench::plainBytes.size() &&
@@ -302,7 +338,17 @@ int main(int argc, char** argv)
 	for (const auto* path :
 	     {"bench/Config.rateHz", "bench/Gain", "bench/Taps", "bench/Start.delayMs"})
 		check(at(path).value.empty(), "TELEMETRY_VALUE_LIMITS=0: nothing to read");
+	check(service && reply("voltage") && reply("voltage").value.empty(),
+	      "TELEMETRY_VALUE_LIMITS=0: nothing in a reply");
 #endif
+	check(reply("") && reply("").value.empty() && reply("samples") &&
+	          reply("samples").value.empty(),
+	      "a type on its own, and a member without limits: empty");
+	check(reply("nope").status == rt::Status::MemberNotFound &&
+	          reply("phase[2]").status == rt::Status::IndexOutOfRange &&
+	          reply("voltage.x").status == rt::Status::TypeMismatch &&
+	          schema.limits(ts::TypeId{60000}, "voltage").status == rt::Status::InvalidPath,
+	      "a reply's member, element and type that do not exist");
 	check(at("bench/Nothing").status == rt::Status::InvalidPath, "a path that names nothing");
 	check(at("bench/Config.nope").status == rt::Status::MemberNotFound,
 	      "a member that does not exist");
@@ -342,6 +388,12 @@ int main(int argc, char** argv)
 		                         "bench/Start",
 		                         "bench/Start.delayMs"})
 			std::fprintf(out, "%s\n", line(path, at(path).value).c_str());
+		std::fclose(out);
+	}
+	if (FILE* out = std::fopen((base + "reply.txt").c_str(), "wb")) {
+		for (const auto* member :
+		     {"voltage", "phase", "phase[1]", "phase[1].trim", "phase[0].armed", "samples"})
+			std::fprintf(out, "%s\n", line(member, reply(member).value).c_str());
 		std::fclose(out);
 	}
 	std::printf("Value limits producer: %d checks, %d failures\n", checks, failures);

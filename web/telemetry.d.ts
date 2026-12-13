@@ -160,6 +160,12 @@ export function findEndpoint(model: RuntimeSchema, path: string): EndpointMatch|
  * and unit and its part of the default.
  */
 export function valueLimits(model: RuntimeSchema, path: string): ValueLimits|undefined;
+/**
+ * The same for a value no path names, from its type: a member or an element, 'voltage' or
+ * 'phase[1].rms' - a Service's reply is typeLimits(model, service.responseTypeId, 'voltage').
+ */
+export function typeLimits(model: RuntimeSchema, typeId: number, member?: string):
+    ValueLimits|undefined;
 /** group/.../endpoint in a tree, escaped group/endpoint in a flat descriptor. */
 export function endpointPath(model: RuntimeSchema, category: 0|1|2,
                              endpoint: RuntimeField|RuntimeCommand|RuntimeService): string;
