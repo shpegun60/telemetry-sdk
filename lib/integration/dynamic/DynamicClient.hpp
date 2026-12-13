@@ -13,6 +13,8 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -217,6 +219,100 @@ struct RuntimeAdmission {
 	}
 };
 
+// A plain value as a Field's canonical bytes (D2): the Field's own scalar, or
+// an enum's underlying one, little-endian. 0 when the type is not a scalar or
+// an enum, or the value does not fit it.
+template<class I, class T>
+[[nodiscard]] constexpr bool plainInteger(T value, I& out) noexcept
+{
+	if constexpr (std::is_same_v<T, bool>) {
+		return false; // a bool is not a number
+	} else if constexpr (std::is_floating_point_v<T>) {
+		if (!std::isfinite(value) || std::trunc(value) != value)
+			return false;
+		// I holds [-2^D, 2^D) signed or [0, 2^D) unsigned, D its value bits;
+		// 2^D is exact as a double, so the bounds compare exactly.
+		constexpr double span =
+		    2.0 * static_cast<double>(I{1} << (std::numeric_limits<I>::digits - 1));
+		constexpr double low = std::is_signed_v<I> ? -span : 0.0;
+		constexpr double high = span;
+		if (static_cast<double>(value) < low || static_cast<double>(value) >= high)
+			return false;
+		out = static_cast<I>(value);
+		return true;
+	} else {
+		if (!std::in_range<I>(value))
+			return false;
+		out = static_cast<I>(value);
+		return true;
+	}
+}
+
+template<class U>
+constexpr void plainBytes(U bits, std::array<std::byte, 8>& out) noexcept
+{
+	for (std::size_t i = 0; i < sizeof(U); ++i)
+		out[i] = static_cast<std::byte>((static_cast<std::uint64_t>(bits) >> (8 * i)) & 0xffu);
+}
+
+template<class T>
+[[nodiscard]] inline std::size_t encodePlain(const runtime::RuntimeSchema& schema, TypeId id,
+                                             T value, std::array<std::byte, 8>& out) noexcept
+{
+	const auto* type = schema.type(id);
+	if (!type)
+		return 0;
+	const auto* scalar = type->kind == TypeKind::Enum ? schema.type(type->relatedTypeId) : type;
+	if (!scalar || scalar->kind != TypeKind::Scalar)
+		return 0;
+	const auto integer = [&]<class I>(I) -> std::size_t {
+		I number{};
+		if (!plainInteger(value, number))
+			return 0;
+		plainBytes(static_cast<std::make_unsigned_t<I>>(number), out);
+		return sizeof(I);
+	};
+	switch (scalar->scalarCode) {
+		case ScalarCode::Bool:
+			if constexpr (!std::is_same_v<T, bool>) {
+				return 0; // a number is not a bool
+			} else {
+				out[0] = value ? std::byte{1} : std::byte{0};
+				return 1;
+			}
+		case ScalarCode::U8:
+			return integer(std::uint8_t{});
+		case ScalarCode::S8:
+			return integer(std::int8_t{});
+		case ScalarCode::U16:
+			return integer(std::uint16_t{});
+		case ScalarCode::S16:
+			return integer(std::int16_t{});
+		case ScalarCode::U32:
+			return integer(std::uint32_t{});
+		case ScalarCode::S32:
+			return integer(std::int32_t{});
+		case ScalarCode::U64:
+			return integer(std::uint64_t{});
+		case ScalarCode::S64:
+			return integer(std::int64_t{});
+		case ScalarCode::F32:
+			if constexpr (std::is_same_v<T, bool>) {
+				return 0;
+			} else {
+				plainBytes(std::bit_cast<std::uint32_t>(static_cast<float>(value)), out);
+				return 4;
+			}
+		case ScalarCode::F64:
+			if constexpr (std::is_same_v<T, bool>) {
+				return 0;
+			} else {
+				plainBytes(std::bit_cast<std::uint64_t>(static_cast<double>(value)), out);
+				return 8;
+			}
+	}
+	return 0;
+}
 } // namespace detail
 
 // Why endpoint(path) refused a path, or why a path handle refuses an operation.
@@ -498,6 +594,35 @@ public:
 		return writeField(endpoint, payload, std::forward<F>(callback), timeoutMs);
 	}
 
+	// A whole scalar or enum Field written from a plain value (D2): a number,
+	// a bool or an enum's integer, encoded as the Field's own scalar - its
+	// canonical little-endian bytes - with no DynamicValueWriter:
+	//   client.write(gain, 1.5f, callback);
+	// Refused with InvalidArgument, nothing sent, when the Field is not a
+	// scalar or an enum, or the value does not fit it: an integer out of its
+	// range, a fraction or a non-finite number for an integer, a bool for a
+	// number or a number for a bool. A floating Field takes any number,
+	// rounded as C++ converts it. Other refusals are write()'s.
+	template<class T, class F>
+	    requires std::is_arithmetic_v<T>
+	[[nodiscard]] client::Submission write(const EndpointBinding& endpoint, T value, F&& callback,
+	                                       std::uint32_t timeoutMs = 30000) noexcept
+	{
+		const auto gate = submissionGate();
+		if (gate != client::Status::Ok)
+			return {gate, {}};
+		if (endpoint.operation_ != client::Operation::FieldWrite)
+			return {client::Status::InvalidArgument, {}};
+		if (!isCurrent(endpoint))
+			return {client::Status::NotAdmitted, {}};
+		std::array<std::byte, 8> bytes{};
+		const auto size = detail::encodePlain(state_.schema, endpoint.requestType_, value, bytes);
+		if (size == 0 || size != endpoint.requestBytes_)
+			return {client::Status::InvalidArgument, {}};
+		return writeField(endpoint, client::Input{bytes.data(), size}, std::forward<F>(callback),
+		                  timeoutMs);
+	}
+
 	template<class F>
 	[[nodiscard]] client::Submission command(const EndpointBinding& endpoint, client::Input payload,
 	                                         F&& callback, std::uint32_t timeoutMs = 30000) noexcept
@@ -628,6 +753,23 @@ public:
 				return {bound.status, {}};
 			return client_->writeField(bound.endpoint, payload, std::forward<F>(callback),
 			                           timeoutMs);
+		}
+
+		// The Field written from a plain value, as DynamicClient::write(binding,
+		// value, callback) encodes it (D2):
+		//   client.endpoint("adc/channel1/Gain").handle.write(1.5f, callback);
+		template<class T, class F>
+		    requires std::is_arithmetic_v<T>
+		[[nodiscard]] client::Submission write(T value, F&& callback,
+		                                       std::uint32_t timeoutMs = 30000) const noexcept
+		{
+			const auto status = accepts(client::Operation::FieldWrite);
+			if (status != PathStatus::Ok)
+				return {refusal(status), {}};
+			const auto bound = binding(client::Operation::FieldWrite);
+			if (!bound)
+				return {bound.status, {}};
+			return client_->write(bound.endpoint, value, std::forward<F>(callback), timeoutMs);
 		}
 
 		template<class F>

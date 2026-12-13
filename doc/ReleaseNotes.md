@@ -5,6 +5,17 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-13: A Field written from a plain value
+
+ROADMAP A7 (the client's `doc/CLIENT_SYMMETRY.md`: D2). The Dynamic client's
+`write(binding, value, callback)` and a path handle's `write(value, callback)`
+take a number, a bool or an enum's integer for a whole scalar or enum Field and
+encode it as the Field's own scalar - no `DynamicValueWriter`, original bytes or
+scratch ([usage](DynamicClientUsage.md#admission-and-calls)). A value that does
+not fit the Field - out of range, a fraction or a non-finite number for an
+integer, a bool for a number or the reverse - is refused with `InvalidArgument`
+and nothing is sent.
+
 ## 2026-12-13: A Dynamic client for a PC without sizing anything
 
 ROADMAP A6 (the client's `doc/CLIENT_SYMMETRY.md`: D1 and D3). D1, an endpoint

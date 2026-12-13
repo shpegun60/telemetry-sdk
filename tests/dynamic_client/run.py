@@ -109,7 +109,8 @@ def main():
             raise RuntimeError('DynamicClient has an unwanted Native, transport or Resource dependency')
         dependencies = [standalone, run('host-dependencies', native + ['-MM', HERE / 'Host.cpp']),
                         run('gates-dependencies', native + ['-MM', HERE / 'Gates.cpp']),
-                        run('owned-dependencies', native + ['-MM', HERE / 'Owned.cpp'])]
+                        run('owned-dependencies', native + ['-MM', HERE / 'Owned.cpp']),
+                        run('plain-dependencies', native + ['-MM', HERE / 'Plain.cpp'])]
         dependencies += [run('dependency-' + str(index), native + ['-MM', source])
                          for index, source in enumerate(implementation)]
         example = ROOT / 'examples/dynamic_client/Host.cpp'
@@ -129,6 +130,8 @@ def main():
         count('Gates', run('execute-Gates', [gates]), 122)
         owned = build('Owned', HERE / 'Owned.cpp', native_link=True)
         count('Owned', run('execute-Owned', [owned]), 20)
+        plain = build('Plain', HERE / 'Plain.cpp', native_link=True)
+        count('Plain', run('execute-Plain', [plain]), 40)
         refused = run('negative-SMALL_CLIENT', native + ['-DDYNAMIC_OWNED_SMALL_CLIENT', '-fsyntax-only',
                                                          HERE / 'Owned.cpp'], failure=True)
         if 'exceeds its inline size' not in refused:

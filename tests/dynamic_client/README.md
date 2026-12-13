@@ -29,6 +29,12 @@ over the Encoded wire with a 1 KiB capture. Built with
 `-DDYNAMIC_OWNED_SMALL_CLIENT`, the default client must refuse that capture at
 compile time ("exceeds its inline size").
 
+`Plain.cpp` writes Fields from plain values (ROADMAP A7): every scalar width, a
+bool and an enum, through `write(binding, value)` and the handle's `write(value)`,
+over the Encoded wire into a native Model that must hold exactly what was written;
+values that do not fit (out of range, a fraction or NaN for an integer, a bool for
+a number and the reverse) and a struct Field are refused with nothing queued.
+
 A second valid Native schema replaces U32 with F32 at the same endpoint and
 TypeId and the same five-byte DTO width. Reparse into the same workspace must
 cancel the old queued read without any Model invocation. Only quiescence proof

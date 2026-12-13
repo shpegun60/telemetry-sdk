@@ -44,7 +44,21 @@ auto submitted = config.handle.read(
 `endpoint(path)` resolves the path once against the admitted descriptor;
 the handle's `write(payload, callback)` and `call(request, callback)` take
 canonical bytes, and after another admission a kept handle refuses with
-`NotAdmitted`. A path that does not resolve still gives a handle, so a chained
+`NotAdmitted`.
+
+A whole scalar or enum Field also takes a plain value - a number, a bool or an
+enum's integer - encoded as the Field's own scalar, with no `DynamicValueWriter`:
+
+```cpp
+(void)client.endpoint("adc/channel1/Gain").handle.write(1.5f, callback);
+(void)client.write(modeBinding, 2, callback); // an enum's integer
+```
+
+It is refused with `InvalidArgument`, nothing sent, when the Field is not a
+scalar or an enum or the value does not fit it: an integer out of the Field's
+range, a fraction or a non-finite number for an integer Field, a bool for a
+number or a number for a bool. A floating Field takes any number, rounded as
+C++ converts it. A path that does not resolve still gives a handle, so a chained
 `client.endpoint("device/Confg").handle.read(cb)` is refused with
 `InvalidArgument`, and `handle.accepts(operation)` says why: `NoEndpoint`,
 `NoMember` or `MemberOfCall`. `describePath()` puts that into words
