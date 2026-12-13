@@ -186,7 +186,8 @@ for (const lateReject of [false, true]) {
 	equal(client.confirmSessionClosed(2), false);
 	equal(backend.confirmSessionClosed(2), false);
 	truth(client.confirmSessionClosed(1)); // test port has now closed/drained its old session
-	equal(client.openSession(1, header), false);
+	// A5 (G4): after the evidence the next session is any non-zero one; 2 here.
+	equal(client.openSession(0, header), false);
 	truth(client.openSession(2, header));
 	const current = client.command(ops[2], 22);
 	await flush();
@@ -303,7 +304,8 @@ for (const invalid of [() => 1, () => ({}), () => Promise.resolve(true),
 	equal(client.drained, false);
 }
 
-// A physically completed normal result permits immediate awaited re-admission.
+// A physically completed normal result permits immediate awaited re-admission -
+// after the evidence that the session is over (A5, G4); nothing else lingers.
 {
 	const backend = {
 		execute : async () => ({dispatch : 0, endpointStatus : 0, payload : u32Bytes(5)})
@@ -311,6 +313,10 @@ for (const invalid of [() => 1, () => ({}), () => Promise.resolve(true),
 	const client = new DeviceClient({backend, matchesHeader : () => true});
 	truth(client.openSession(1, header));
 	equal((await client.read(ops[4])).value, 5);
+	equal(client.openSession(2, header), false);
+	client.resetSession();
+	truth(client.confirmQuiescence(
+	    {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
 	truth(client.openSession(2, header));
 	client.close();
 	truth(client.drained);

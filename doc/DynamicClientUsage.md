@@ -195,7 +195,8 @@ bool confirmed = client.confirmQuiescence({
     .oldFramesExcluded = true,
     .remoteSessionClosed = true
 });
-// Only after confirmed: admit the newly parsed schema with a newer session ID.
+// Only after confirmed: admit the newly parsed schema. The session may repeat;
+// the client's epoch rises anyway, so old endpoint bindings stay invalid.
 ```
 
 These flags record application evidence; the library does not inspect a DMA

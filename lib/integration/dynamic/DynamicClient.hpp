@@ -54,15 +54,8 @@ struct DynamicResult {
 	}
 };
 
-// Application evidence, not a driver probe. The caller has actually released all
-// old TX/DMA borrows, excluded old frames and closed/reset the old peer session,
-// including a partially received RPC request. No method establishes those facts.
-struct Quiescence {
-	std::uint32_t session = 0;
-	bool txReleased = false;
-	bool oldFramesExcluded = false;
-	bool remoteSessionClosed = false;
-};
+// The evidence every client takes before admitting again (client::Quiescence).
+using Quiescence = client::Quiescence;
 
 template<std::size_t N = 8, std::size_t PayloadBytes = 4096, std::size_t CallbackBytes = 192>
 class DynamicClient;
@@ -421,7 +414,7 @@ class DynamicClient {
 public:
 	explicit DynamicClient(client::Backend& backend, client::Clock clock) noexcept
 	    : backend_(backend), state_{.backend = &backend},
-	      core_(backend, clock, detail::RuntimeAdmission{&state_}), lastSession_(backend.session()),
+	      core_(backend, clock, detail::RuntimeAdmission{&state_}),
 	      quiescent_(backend.session() == 0 && !backend.ready() && !backend.completed() &&
 	                 !backend.recoveryRequired())
 	{}
@@ -450,7 +443,9 @@ public:
 		    descriptorBytes.size() < state_.header.size() ||
 		    !std::equal(observedHeader.begin(), observedHeader.end(), descriptorBytes.begin()))
 			return client::Status::NotAdmitted;
-		if (session == 0 || session <= lastSession_)
+		// The wire session is the caller's and may repeat after the evidence; the
+		// epoch is this client's own and rises with every admission (A5, G4).
+		if (session == 0)
 			return client::Status::InvalidArgument;
 		if (epoch_ == std::numeric_limits<std::uint64_t>::max())
 			return client::Status::IdsExhausted;
@@ -466,7 +461,6 @@ public:
 			return result;
 		}
 		++epoch_;
-		lastSession_ = session;
 		quiescent_ = false;
 		return client::Status::Ok;
 	}
@@ -888,8 +882,7 @@ public:
 		    !proof.oldFramesExcluded || !proof.remoteSessionClosed ||
 		    proof.session != backend_.session() || (state_.active && state_.current()))
 			return false;
-		backend_.close();
-		if (backend_.recoveryRequired() && !core_.confirmSessionClosed(proof.session))
+		if (!core_.confirmQuiescence(proof))
 			return false;
 		state_.active = false;
 		quiescent_ = true;
@@ -1096,7 +1089,6 @@ private:
 	detail::AdmissionState state_;
 	Core core_;
 	std::uint64_t epoch_ = 0;
-	std::uint32_t lastSession_ = 0;
 	bool closed_ = false, callbackActive_ = false, quiescent_ = true;
 };
 

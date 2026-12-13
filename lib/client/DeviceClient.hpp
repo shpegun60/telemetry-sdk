@@ -4,6 +4,7 @@
 #pragma once
 #include "RequestQueue.hpp"
 #include <algorithm>
+#include <limits>
 #include <memory>
 #include <new>
 #include <type_traits>
@@ -44,7 +45,9 @@ public:
 	using LockPolicy = Lock;
 
 	explicit DeviceClient(Backend& backend, Clock clock, AdmissionPolicy admission = {}) noexcept
-	    : backend_(backend), clock_(clock), admission_(admission)
+	    : backend_(backend), clock_(clock), admission_(admission),
+	      quiescent_(backend.session() == 0 && !backend.ready() && !backend.completed() &&
+	                 !backend.recoveryRequired())
 	{
 		if (!clock_.read)
 			std::abort();
@@ -63,23 +66,60 @@ public:
 		return admitDescriptor(header, generation);
 	}
 
-	[[nodiscard]] Status admitDescriptor(Input header, std::uint32_t generation) noexcept
+	// One re-admission rule (A5, G4): session is the wire session, the caller's,
+	// non-zero, and free to repeat; every admission after the first needs
+	// confirmQuiescence() first (Busy otherwise). generation() is this client's
+	// own count of admissions.
+	[[nodiscard]] Status admitDescriptor(Input header, std::uint32_t session) noexcept
 	{
 		if (backend_.recoveryRequired())
 			return Status::RecoveryRequired;
+		if (!quiescent_)
+			return Status::Busy;
+		if (generation_ == std::numeric_limits<std::uint32_t>::max())
+			return Status::IdsExhausted;
 		const auto admission = queue_.beginAdmission();
 		if (admission != Status::Ok)
 			return admission;
 		if (!admission_.acceptsDescriptor(header))
 			return Status::NotAdmitted;
-		if (!backend_.openSession(generation))
+		if (!backend_.openSession(session))
 			return backend_.recoveryRequired() ? Status::RecoveryRequired : Status::InvalidArgument;
-		return queue_.admit(generation) ? Status::Ok : Status::Busy;
+		if (!queue_.admit(generation_ + 1))
+			return Status::Busy;
+		++generation_;
+		quiescent_ = false;
+		return Status::Ok;
 	}
 
-	[[nodiscard]] bool confirmSessionClosed(std::uint32_t generation) noexcept
+	// The caller's evidence that the admitted session is over: it ends the
+	// admission, clears a recovery and permits the next admit(). Refused from
+	// a callback's re-entry or while any request is still held.
+	[[nodiscard]] bool confirmQuiescence(Quiescence proof) noexcept
 	{
-		return queue_.empty() && backend_.confirmSessionClosed(generation);
+		if (processing_ || !queue_.empty() || active_ || !proof.txReleased ||
+		    !proof.oldFramesExcluded || !proof.remoteSessionClosed ||
+		    proof.session != backend_.session())
+			return false;
+		backend_.close();
+		if (backend_.recoveryRequired() && !backend_.confirmSessionClosed(proof.session))
+			return false;
+		queue_.invalidate();
+		quiescent_ = true;
+		return true;
+	}
+
+	// The older name, for a recovery: the old session is closed and drained.
+	[[nodiscard]] bool confirmSessionClosed(std::uint32_t session) noexcept
+	{
+		return confirmQuiescence({session, true, true, true});
+	}
+
+	// This client's own count of admissions, +1 on each (A5, G4): a binding of
+	// an earlier admission is refused by it even when the wire session repeats.
+	[[nodiscard]] std::uint32_t generation() const noexcept
+	{
+		return generation_;
 	}
 
 	// Owner-only revocation of enqueue, activation and new handoffs, independent
@@ -508,6 +548,8 @@ private:
 	alignas(ScratchAlign) std::array<std::byte, ScratchBytes> scratch_{};
 	Record* active_ = nullptr;
 	bool processing_ = false, backendClosed_ = false, activeMayExecute_ = false;
+	bool quiescent_ = true;
+	std::uint32_t generation_ = 0;
 };
 } // namespace telemetry::client
 #endif // TELEMETRY_LIB_TELEMETRY_CLIENT_DEVICECLIENT_HPP

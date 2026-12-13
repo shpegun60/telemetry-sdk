@@ -185,6 +185,14 @@ for (const operation of [1, 2, 3, 4]) {
 		encode : () => {
 		    ++called;
 		    client.resetSession();
+		    // A5 (G4): admitting again takes the evidence that session 1 is over.
+		    equal(client.openSession(2, header), false);
+		    truth(client.confirmQuiescence({
+			    session : 1,
+			    txReleased : true,
+			    oldFramesExcluded : true,
+			    remoteSessionClosed : true
+		    }));
 		    truth(client.openSession(2, header));
 		    return u32Bytes(55);
 		}
@@ -490,5 +498,29 @@ for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
 	client.close();
 	result = await client.read(operations[4]);
 	equal([ result.status, result.valueStatus ], [ Status.Closed, ValueStatus.NoValue ]);
+}
+// One rule for admitting again (A5, G4): no admission without the evidence, the
+// same wire session allowed after it, the client's own generation rising.
+{
+	const {client, starts, operations} = controlled();
+	truth(client.openSession(5, header));
+	equal(client.generation, 1);
+	client.resetSession();
+	equal(client.openSession(6, header), false);
+	const proof =
+	    {session : 5, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true};
+	equal(client.confirmQuiescence({...proof, session : 4}), false);
+	equal(client.confirmQuiescence({...proof, oldFramesExcluded : false}), false);
+	equal(client.confirmQuiescence(undefined), false);
+	truth(client.confirmQuiescence(proof));
+	equal(client.openSession(0, header), false);
+	truth(client.openSession(5, header));
+	equal([ client.session, client.generation ], [ 5, 2 ]);
+	const pending = client.read(operations[4]);
+	await flush();
+	equal(starts[0].request.session, 5);
+	reply(starts[0], u32Bytes(9));
+	equal((await pending).value, 9);
+	client.close();
 }
 console.log(`async web checks=${checks} failures=0`);

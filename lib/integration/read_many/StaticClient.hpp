@@ -73,6 +73,8 @@ private:
 	bool (*supported_)(const client::Backend&) noexcept = nullptr;
 	std::array<std::uint32_t, sizeof...(T)> ids_{};
 	std::uint32_t session_ = 0, responseBytes_ = 0;
+	// The client's admission the binding was made under (A5, G4).
+	std::uint32_t generation_ = 0;
 	friend struct detail::StaticReadManyAccess;
 };
 
@@ -151,7 +153,7 @@ struct StaticReadManyAccess {
 		return binding.owner_ == &owner && binding.backend_ &&
 		       owner.usesBackend(*binding.backend_) &&
 		       owner.submissionStatus() == client::Status::Ok &&
-		       owner.session() == binding.session_;
+		       owner.session() == binding.session_ && owner.generation() == binding.generation_;
 	}
 
 	template<class Codec, class Client, class B, class... E>
@@ -197,6 +199,7 @@ struct StaticReadManyAccess {
 			auto& binding = result.binding;
 			binding.backend_ = &backend;
 			binding.session_ = capability.session;
+			binding.generation_ = owner.generation();
 			binding.responseBytes_ = static_cast<std::uint32_t>(response);
 			binding.supported_ = +[](const client::Backend& value) noexcept {
 				return static_cast<const B&>(value).supportsReadMany();

@@ -182,6 +182,12 @@ export declare const Batch: Readonly<{
     command<const B extends CommandBinding<never>>(binding: B, ...value: BatchArguments<NoInfer<B>>): BatchItem<undefined>;
     service<const B extends ServiceBinding<never, unknown>>(binding: B, ...value: BatchArguments<NoInfer<B>>): BatchItem<ReturnType<B["decodeResponse"]>>;
 }>;
+export interface Quiescence {
+    readonly session: number;
+    readonly txReleased: boolean;
+    readonly oldFramesExcluded: boolean;
+    readonly remoteSessionClosed: boolean;
+}
 export interface Result<T = undefined> {
     readonly status: ClientStatus;
     readonly operation: Operation;
@@ -256,7 +262,8 @@ export declare class DeviceClient {
     private invocation?;
     private epoch;
     private fingerprint;
-    private lastEpoch;
+    private admissions;
+    private quiescent;
     private nextId;
     private payloadBytes;
     private recoveryEpoch;
@@ -270,14 +277,16 @@ export declare class DeviceClient {
     private readonly readManyBindings;
     constructor(options: ClientOptions);
     get session(): number;
+    get generation(): number;
     get ready(): boolean;
     get recoveryRequired(): boolean;
     get recoveryGeneration(): number;
     get pendingCount(): number;
     get snapshotBytes(): number;
     get drained(): boolean;
-    openSession(generation: number, header: ByteInput): boolean;
+    openSession(session: number, header: ByteInput): boolean;
     confirmSessionClosed(generation: number): boolean;
+    confirmQuiescence(proof: Quiescence): boolean;
     resetSession(): void;
     invalidateAdmission(): void;
     close(): void;

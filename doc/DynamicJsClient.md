@@ -105,8 +105,10 @@ Custom backends must honor `handoff()` before every physical send and the option
 release fence. A custom backend is not automatically qualified by this wrapper.
 
 After invalidation, new admission requires explicit
-`confirmQuiescence({session, txReleased, oldFramesExcluded, remoteSessionClosed})`
-and a strictly newer session. These booleans assert completed application cleanup;
+`confirmQuiescence({session, txReleased, oldFramesExcluded, remoteSessionClosed})`;
+the session may then repeat, since the evidence keeps old frames out and every
+admission gets a new token
+([one rule](AsyncClient.md#one-rule-for-admitting-again)). These booleans assert completed application cleanup;
 they do not stop DMA, close a socket or release a remote mailbox. Logical pending
 count alone is insufficient, including a partial RPC without final WRITE and
 without OutcomeUnknown. In-progress producer/property/encoder calls and pending

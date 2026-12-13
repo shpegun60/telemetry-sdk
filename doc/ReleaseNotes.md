@@ -5,6 +5,27 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-13: One rule for admitting again
+
+ROADMAP A5 (the client's `doc/CLIENT_SYMMETRY.md`, G4), the owner's rule of 13
+December 2026: every re-admission needs confirmed quiescence, and the client's
+own generation is kept apart from the wire session
+([one rule](AsyncClient.md#one-rule-for-admitting-again)).
+
+- The C++ Static client and the JS Static client now take
+  `confirmQuiescence({session, txReleased, oldFramesExcluded, remoteSessionClosed})`
+  before every admission after the first, as the Dynamic clients already did:
+  C++ `admit()` returns `Busy` without it, JS `openSession()` returns `false`.
+  `confirmSessionClosed(session)` stays as the older name for a recovery.
+  `client::Quiescence` is the evidence type for every C++ client
+  (`dynamic::Quiescence` is the same).
+- The wire session no longer has to rise: it is non-zero, and after the evidence
+  it may repeat (the Encoded backend's and both Static and Dynamic clients'
+  "newer session" checks are gone). Each client counts its own admissions -
+  C++ `generation()`, JS `generation`, the Dynamic clients' epoch and token - and
+  Static ReadMany and Batch bindings check it, so a binding of an earlier
+  admission is refused even when the wire session is the same.
+
 ## 2026-12-13: One rule for a reply that cannot be read (JS and TS)
 
 ROADMAP A2, the JS and TS clients, after the C++ ones. Every JS result carries
