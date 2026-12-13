@@ -100,6 +100,37 @@ files-only mode: a descriptor that is missing, unreadable or rejected, or a
 required capability file that is missing or does not match, fails the
 connection.
 
+### On a microcontroller: `files::DescriptorDiscovery`
+
+The discovery both Qt transports run is `files::DescriptorDiscovery`
+(`<integration/files/Discovery.hpp>`, module `files_client`), and a client with
+no Qt and no heap runs it as it is. It builds each raw Resource request and takes
+each reply; the link, its framing and its timing stay the application's. The
+descriptor goes into a buffer the application gives (`useBuffer()`) or into
+storage a hook hands out once the descriptor's size is known (`setStorage()`);
+the 24-byte capability records are kept in the object; a `Listed` hook sees
+every listed path.
+
+```cpp
+std::array<std::byte, 4096> descriptor{};
+telemetry::integration::files::DescriptorDiscovery discovery;
+discovery.useBuffer(descriptor);
+discovery.resetSerial(session);          // or resetOptionalEncoded() over TCP
+while (!discovery.complete()) {
+    const auto built = discovery.request(tx);
+    // send tx.first(built.written), receive one reply
+    if (!discovery.accept(reply))
+        return discovery.refusal();      // DescriptorSize: the buffer is too small
+}
+// discovery.descriptor(), capability(), batchCapability()
+```
+
+The profiles and refusals are the ones above. On a Cortex-M7 (GCC 13.2,
+`-fno-exceptions -fno-rtti`) the discovery is about 3.4 KB of code at `-O2` and
+3.2 KB at `-Os`, with a 200-216 byte frame, and it references no allocation or
+exception support; `tests/files_discovery` holds both to budgets and runs it
+against a real `DeviceServer` with the heap trapped.
+
 ## Order
 
 - **With a TCP profile and the application's own files,** the table must begin

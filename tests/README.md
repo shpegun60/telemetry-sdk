@@ -22,6 +22,10 @@ the existing FIFO and real Encoded/Retrying/RPC backends. Independent
 [policy and lifetime probes](dynamic_client_review/README.md) cover execution
 guards, passive completion and metadata deallocation after invalidation.
 
+The [descriptor discovery suite](files_discovery/README.md) runs the discovery
+before admission without Qt, against a real `DeviceServer` with the heap
+trapped, and holds its Cortex-M7 object to code and stack budgets.
+
 The [read comparison](read_comparison/README.md) checks existing individual,
 aggregate and ValuesFile paths against the same values, with actual COBS byte
 accounting and observation-only host timings.

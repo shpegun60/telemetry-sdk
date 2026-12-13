@@ -50,7 +50,9 @@ inline constexpr auto gain1 = ts::endpoint<model, "adc/channel1/Gain">;
   без callback ігнорують результат. TS/JS повертає `Promise`.
 - `config` — `adc::Config` на пристрої, `api::types::adc::Config` у Static C++
   (`namespace api = device_api;`) і звичайний object у TS/JS. Dynamic C++
-  передає canonical bytes (`bytes`), Dynamic JS — звичайне значення.
+  записує цілий скалярний або enum Field звичайним значенням
+  (`handle.write(2.5, cb)`), а struct чи масив — canonical bytes (`bytes`);
+  Dynamic JS — звичайне значення.
 - Член читає лише цілий Field: getter виконується для всього Field. Запису
   члена немає ніде, бо wire записує цілі Fields. Static клієнт не має шляху
   члена; Dynamic клієнт і пристрій мають.

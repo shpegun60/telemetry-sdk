@@ -5,5 +5,5 @@ isEmpty(TELEMETRY_FILES_CLIENT_PRI_INCLUDED) {
     include($$PWD/../../wire/wire.pri)
     HEADERS *= $$PWD/Client.hpp $$PWD/../../resource/Types.hpp \
         $$PWD/../../resource/protocol/Wire.hpp $$PWD/../../resource/protocol/Packets.hpp \
-        $$PWD/../encoded/Subscriber.hpp
+        $$PWD/../encoded/Subscriber.hpp $$PWD/Discovery.hpp $$PWD/../../telemetry/type/WireTypes.hpp
 }

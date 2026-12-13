@@ -66,6 +66,7 @@ They do not own a request FIFO; asynchronous JS/TS operations use `lib/client/we
 | FieldWrite, Command and Service Workbench | `integration/workbench/WorkbenchModel.hpp` | `telemetry::integration::workbench` |
 | Native TCP framing/server | `integration/tcp/Server.hpp` | `telemetry::integration::tcp` |
 | Optional combined TCP capabilities | `integration/tcp/EncodedProfile.hpp` | `telemetry::integration::tcp` |
+| Descriptor discovery, no Qt or heap | `integration/files/Discovery.hpp` | `telemetry::integration::files` |
 | Optional Qt transport/bootstrap | `integration/qt/DeviceTransport.hpp`, `DescriptorBootstrap.hpp` | `telemetry::integration::qt` |
 | Optional Qt UART transport | `integration/qt/SerialTransport.hpp` | `telemetry::integration::qt` |
 
