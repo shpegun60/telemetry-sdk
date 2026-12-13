@@ -31,8 +31,13 @@ int main()
 	unsigned calls = 0;
 	const auto submitted =
 	    bt::batch(client, binding.binding, request, storage, [&](const auto& result) noexcept {
+		    // An item no reply published (A1): false, no value, and the Batch's
+		    // outcome - Cancelled here - never a success.
 		    if (storage.busy() && result.operation.status == cl::Status::Cancelled &&
-		        !result.template get<0>() && !result.template get<1>())
+		        !result.template get<0>() && !result.template get<1>() &&
+		        !result.template get<0>()->hasValue() &&
+		        result.template get<1>().operation.status == cl::Status::Cancelled &&
+		        !result.template get<1>().operation.succeeded())
 			    ++calls;
 	    });
 	if (!submitted || !storage.busy() || client.pending() != 1)

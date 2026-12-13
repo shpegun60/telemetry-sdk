@@ -130,6 +130,9 @@ static void zeroWire() noexcept
 		CHECK(result.template get<6>() && result.template get<6>()->hasValue());
 		CHECK(result.template get<6>()->valueIf() != nullptr);
 		CHECK(result.template get<6>()->operation.payload.empty());
+		// A1 (S1): the shape of a ReadMany item too - the item used directly.
+		CHECK(bt::get<5>(result).hasValue() && bt::get<5>(result).valueIf() != nullptr &&
+		      bt::get<0>(result).operation.executed() && !bt::get<2>(result).hasValue());
 	}));
 	h.send(h.offered());
 	CHECK(calls == 1 && !storage.busy());
@@ -333,9 +336,18 @@ static void malformedLast() noexcept
 			    if (mutation == 0) {
 				    CHECK(earlier && later && earlier->operation.succeeded() &&
 				          later->operation.succeeded());
-			    } else
+			    } else {
 				    CHECK(!earlier &&
 				          !later); // No default Ok items after failed structural validation.
+				    // A1 (S1): used directly, it is no success either, and the
+				    // Batch's bytes are not given as the item's.
+				    CHECK(earlier.operation.status == cl::Status::MalformedReply &&
+				          !earlier.operation.succeeded() && earlier.operation.payload.empty() &&
+				          earlier.valueStatus == bt::StaticValueStatus::InvalidPayload);
+				    CHECK(later.operation.status == cl::Status::MalformedReply &&
+				          !later.operation.succeeded() && later.operation.payload.empty() &&
+				          later.valueStatus == bt::StaticValueStatus::InvalidPayload);
+			    }
 		    }));
 		const auto packet = h.offered();
 		h.handoff(packet);

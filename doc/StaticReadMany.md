@@ -47,6 +47,8 @@ const auto submitted = rm::readMany(client, selected.binding,
         if (const auto* volts = voltage.valueIf()) {
             // The value or nullptr, as a Batch item's valueIf() - no abort.
         }
+        // A Batch item's shape too: voltage->hasValue(), *voltage, and
+        // if (voltage) - true when the item came from a reply read whole.
     });
 if (!submitted)
     return; // Inspect submitted.status; a refused request has no callback.
