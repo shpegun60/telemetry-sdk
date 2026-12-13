@@ -86,6 +86,7 @@ struct Scripted {
 	qsizetype pushBytes = 1;
 	bool isClosed = true, inside = false;
 	std::function<void()> running; // what a Model's function does
+	std::function<void()> reading; // what a getter does while a push is made
 
 	void accept()
 	{
@@ -122,6 +123,10 @@ struct Scripted {
 		CHECK(!isClosed && !inside);
 		if (out.isEmpty() && replies.empty() && pushesDue > 0) {
 			--pushesDue;
+			inside = true;
+			if (reading)
+				reading();
+			inside = false;
 			if (!writable) {
 				++pushesSkipped;
 				return {};
@@ -453,6 +458,62 @@ void insideRequest()
 	CHECK(take(*client, 2) == "R3");
 }
 
+// The same while a push is made: its values are read by the Model's getters.
+// With a client that does not read, the listener also asks from its timer.
+void insidePush()
+{
+	journey = "insidePush";
+	for (const bool slow : {false, true}) {
+		Scripted server;
+		server.pushBytes = slow ? 16 * 1024 * 1024 : 1;
+		qt::DeviceListener listener{server};
+		const Heard heard{listener};
+		CHECK(listener.listen());
+		const auto start = [&] {
+			auto client = connectTo(listener);
+			if (slow) {
+				client->setReadBufferSize(4096);
+				server.reading = nullptr;
+				const auto skipped = server.pushesSkipped;
+				server.pushesDue = 50;
+				CHECK(await([&] {
+					return server.pushesSkipped > skipped;
+				}));
+			}
+			return client;
+		};
+		// The getter ends the connection.
+		auto client = start();
+		server.reading = [&] {
+			listener.disconnectClient();
+			CHECK(listener.connected());
+		};
+		server.pushesDue = 1;
+		CHECK(await([&] {
+			return !listener.connected();
+		}));
+		CHECK(server.closes == 1 && heard.reasons.size() == 1);
+		// The client leaves while the getter runs an event loop.
+		client = start();
+		server.reading = [&] {
+			client->abort();
+			pass(50);
+		};
+		server.pushesDue = 1;
+		CHECK(await([&] {
+			return !listener.connected();
+		}));
+		CHECK(server.closes == 2 && heard.reasons.size() == 2);
+		// And the device serves on.
+		server.reading = nullptr;
+		server.pushesDue = 0;
+		server.pushBytes = 1;
+		client = connectTo(listener);
+		client->write("r");
+		CHECK(take(*client, 2).startsWith("R"));
+	}
+}
+
 // Gone with a client connected: the client is let go, the server closed.
 void gone()
 {
@@ -520,6 +581,7 @@ int main(int argc, char** argv)
 	comesBack();
 	refusal();
 	insideRequest();
+	insidePush();
 	gone();
 	device();
 	std::printf("Listener: %u checks, 0 failures\n", checks);

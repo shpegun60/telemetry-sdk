@@ -198,7 +198,9 @@ the relocated installed package. No board; only ephemeral localhost sockets.
     though the system may tell of the new connection before the old one's end
     (on Linux it does);
   - bytes that are no request, a connection the server, the application or the
-    client ends - also while a request runs, when the server is closed after it;
+    client ends - also while a request runs or a push reads the Model's values,
+    when the server is closed after it, with a client that reads and one that
+    does not;
   - a taken port, a port closed and opened again, the listener gone with a client
     connected;
   - and the `DeviceServer` itself: its discovery a byte at a time and twice in
