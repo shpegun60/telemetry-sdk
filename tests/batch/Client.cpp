@@ -2,6 +2,7 @@
 #include <integration/batch/Client.hpp>
 #include <integration/encoded/BatchDispatcher.hpp>
 #include "../dynamic_client/Fixture.hpp"
+#include <telemetry/runtime/OwnedValue.hpp>
 
 namespace bt = telemetry::integration::batch;
 namespace ew = telemetry::protocol::encoded;
@@ -507,6 +508,54 @@ static void functionReferences() noexcept
 	CHECK(functionCalls == 1 && h.client.pending() == 0);
 }
 
+// D5 and D4 (ROADMAP A8): a BatchRequest owns its payloads and its scratch, and
+// an OwnedValue keeps an item's value - or a part of one - after the callback.
+static void ownedRequestAndValue() noexcept
+{
+	Harness h;
+	const std::array<bt::Endpoint, 3> endpoints{{{cl::Operation::FieldWrite, 0},
+	                                             {cl::Operation::FieldRead, 0},
+	                                             {cl::Operation::Service, 0}}};
+	const auto binding = h.bind(endpoints);
+	bt::BatchRequest<4, 64> request;
+	{
+		const auto first = config(73), echo = config(99); // copied in, then gone
+		CHECK(request.add(first) && request.add({}) && request.add(echo) && request.count() == 3);
+	}
+	rt::OwnedValue<16> read, echoed;
+	CHECK(read.empty() && read.view().status == rt::Status::TypeNotFound);
+	unsigned calls = 0;
+	CHECK(bt::batch(h.client, binding, request, [&](const bt::BatchResult& result) noexcept {
+		      ++calls;
+		      CHECK(result.operation.succeeded() && result.count == 3);
+		      CHECK(read.assign(result.items[1].value) == rt::Status::Ok);
+		      CHECK(echoed.assign(result.items[2].value.member("value").value) == rt::Status::Ok);
+		      rt::OwnedValue<4> small;
+		      CHECK(small.assign(result.items[1].value) == rt::Status::Capacity && small.empty());
+	      }).status == cl::Status::Ok);
+	// The FIFO holds its own copy: the request may be filled again at once.
+	request.clear();
+	CHECK(request.count() == 0 && request.add(config(1)) && request.payloads().size() == 1);
+	h.send(h.offered());
+	CHECK(calls == 1 && device.writes == 1 && device.reads == 1 && device.services == 1);
+	// After the callback, the kept values read through their own copies.
+	const auto value = read.view();
+	CHECK(value && value.value.member("value").value.get<std::uint32_t>().value == 73);
+	const auto part = echoed.view();
+	CHECK(part && part.value.get<std::uint32_t>().value == 99);
+	const auto copied = read; // it copies with its bytes
+	read.clear();
+	CHECK(read.empty() && copied.view() && copied.bytes().size() == 5);
+	// Full: Items or Bytes.
+	bt::BatchRequest<1, 8> one;
+	CHECK(one.add(config(1)) && !one.add({}) && one.count() == 1);
+	bt::BatchRequest<2, 4> narrow;
+	CHECK(!narrow.add(config(1)) && narrow.count() == 0);
+	// A replaced schema leaves the copies Stale, as every view of it.
+	CHECK(h.metadata.workspace.reset() == rt::Status::Ok);
+	CHECK(copied.view().status == rt::Status::Stale);
+}
+
 int main()
 {
 	functionReferences();
@@ -529,6 +578,7 @@ int main()
 	fifoAndIdentity();
 	retryAndRpc();
 	publicationAndPassiveGate();
+	ownedRequestAndValue();
 	std::printf("Batch sizes: dynamic192=%zu dynamic1536=%zu binding=%zu result=%zu backend=%zu\n",
 	            sizeof(dy::DynamicClient<4, 1024>), sizeof(dy::DynamicClient<4, 1024, 1536>),
 	            sizeof(bt::BatchBinding), sizeof(bt::BatchResult), sizeof(en::EncodedBackend));

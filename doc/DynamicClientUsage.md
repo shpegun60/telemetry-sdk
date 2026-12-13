@@ -44,7 +44,21 @@ auto submitted = config.handle.read(
 `endpoint(path)` resolves the path once against the admitted descriptor;
 the handle's `write(payload, callback)` and `call(request, callback)` take
 canonical bytes, and after another admission a kept handle refuses with
-`NotAdmitted`. A path that does not resolve still gives a handle, so a chained
+`NotAdmitted`.
+
+A whole scalar or enum Field also takes a plain value - a number, a bool or an
+enum's integer - encoded as the Field's own scalar, with no `DynamicValueWriter`:
+
+```cpp
+(void)client.endpoint("adc/channel1/Gain").handle.write(1.5f, callback);
+(void)client.write(modeBinding, 2, callback); // an enum's integer
+```
+
+It is refused with `InvalidArgument`, nothing sent, when the Field is not a
+scalar or an enum or the value does not fit it: an integer out of the Field's
+range, a fraction or a non-finite number for an integer Field, a bool for a
+number or a number for a bool. A floating Field takes any number, rounded as
+C++ converts it. A path that does not resolve still gives a handle, so a chained
 `client.endpoint("device/Confg").handle.read(cb)` is refused with
 `InvalidArgument`, and `handle.accepts(operation)` says why: `NoEndpoint`,
 `NoMember` or `MemberOfCall`. `describePath()` puts that into words
@@ -76,6 +90,56 @@ Void requests also have overloads without `payload`. All use the same FIFO via
 `submit(binding, payload, callback)`. Payloads have exact runtime wire sizes and
 canonical scalar encodings; no numeric conversion or native DTO copy is implied.
 The wrapper exposes no raw `submitEncoded()`, static typed calls or core accessor.
+
+## A value after its callback
+
+A result's `value` borrows the reply and ends with the callback. Copy what you
+keep: `runtime::OwnedValue<Bytes>` (`<telemetry/runtime/OwnedValue.hpp>`) holds a
+view's bytes - a whole value or a member, element or other part - inline, with the
+schema and type it reads with, and gives a view over that copy later:
+
+```cpp
+telemetry::runtime::OwnedValue<64> kept;
+(void)config.handle.read([&](const dyn::DynamicResult& result) noexcept {
+    if (result.hasValue())
+        (void)kept.assign(result.value); // Capacity when it does not fit
+});
+// ...after the callback:
+if (const auto view = kept.view())
+    use(view.value.member("baudRate"));
+```
+
+It needs no heap and copies with its bytes; a view of it borrows it. `view()` is
+`Stale` once the schema it came with is replaced, as every view of that schema is.
+
+## On a PC
+
+A microcontroller sizes everything itself; a PC need not. Two names do it for a
+host with a heap:
+
+```cpp
+#include <telemetry/runtime/OwnedSchema.hpp>
+
+const telemetry::runtime::OwnedSchema owned{descriptorBytes};
+if (!owned)
+    return; // owned.result().status and .error say why, as parse() does
+
+auto client = std::make_unique<dyn::HostDynamicClient<>>(backend, clock);
+client->admit(owned.schema(), observedPeerHeader, session);
+```
+
+- `runtime::OwnedSchema` copies the descriptor, learns from its own counts the
+  tables it needs, allocates exactly those and parses; no array budget to guess.
+  It neither copies nor moves, and everything its schema hands out borrows it,
+  so it outlives the client's admission, as a workspace must. Another descriptor
+  is another `OwnedSchema`, made once the old admission is invalidated.
+- `HostDynamicClient<N = 16>` is `DynamicClient<N, 16384, 1536>`: room in each
+  callback slot for a ReadMany's or a Batch's completion (and a capture of about
+  1 KiB), which the default 192 bytes refuse at compile time. It keeps its pool
+  and slots inline, some 40 KiB, so make it a member or put it on the heap.
+
+`tests/dynamic_client/Owned.cpp` reads a Field by path through both over the
+Encoded wire, and holds that the default client refuses the same capture.
 
 ## Transport and completion
 

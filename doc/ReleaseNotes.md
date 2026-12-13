@@ -5,6 +5,39 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-13: A value kept after its callback, and a Batch request that owns its bytes
+
+ROADMAP A8 (the client's `doc/CLIENT_SYMMETRY.md`: D4 and D5).
+`runtime::OwnedValue<Bytes>` (`<telemetry/runtime/OwnedValue.hpp>`) copies a
+view's bytes - a whole value or a part of one - with its schema and type, inline,
+and reads them later through `view()`, `Stale` once that schema is replaced
+([usage](DynamicClientUsage.md#a-value-after-its-callback)).
+`batch::BatchRequest<Items, Bytes, Scratch>` holds a Batch's payloads and its
+request scratch, and `batch::batch(client, binding, request, callback)` submits
+it ([Mixed Batch](MixedBatchEncoded.md)). Neither uses the heap.
+
+## 2026-12-13: A Field written from a plain value
+
+ROADMAP A7 (the client's `doc/CLIENT_SYMMETRY.md`: D2). The Dynamic client's
+`write(binding, value, callback)` and a path handle's `write(value, callback)`
+take a number, a bool or an enum's integer for a whole scalar or enum Field and
+encode it as the Field's own scalar - no `DynamicValueWriter`, original bytes or
+scratch ([usage](DynamicClientUsage.md#admission-and-calls)). A value that does
+not fit the Field - out of range, a fraction or a non-finite number for an
+integer, a bool for a number or the reverse - is refused with `InvalidArgument`
+and nothing is sent.
+
+## 2026-12-13: A Dynamic client for a PC without sizing anything
+
+ROADMAP A6 (the client's `doc/CLIENT_SYMMETRY.md`: D1 and D3). D1, an endpoint
+by path and `findCommand`/`findService`, was already there. D3:
+`runtime::OwnedSchema` (`<telemetry/runtime/OwnedSchema.hpp>`) copies a
+descriptor and parses it into tables sized from its own counts, so a PC program
+guesses no array budget; `dynamic::HostDynamicClient<N = 16>`
+(`DynamicClient<N, 16384, 1536>`) has callback room for a ReadMany's or a
+Batch's completion, which the default 192 bytes refuse
+([on a PC](DynamicClientUsage.md#on-a-pc)). Both allocate or are large: a
+microcontroller keeps the caller-sized workspace and the defaults.
 ## 2026-12-13: The generator emits C++, JS and TS only
 
 ROADMAP B5 (the client's `doc/CLIENT_SYMMETRY.md`). The GUIs use the Dynamic

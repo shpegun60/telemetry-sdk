@@ -375,5 +375,72 @@ batch(dynamic::DynamicClient<N, P, C>& owner, const BatchBinding& binding,
 	return detail::BatchAccess::submit(owner, binding, payloads, requestScratch,
 	                                   std::forward<F>(callback), timeoutMs);
 }
+
+// A Batch's payloads and its request scratch in one object (D5): add each
+// item's canonical payload in the binding's order - an empty one for a Void
+// request - then batch(owner, binding, request, callback). The payloads are
+// copied in, up to Items of them in Bytes; the request is written to the wire
+// in Scratch, which must hold the binding's request. No heap, and it copies
+// and moves with its bytes. The FIFO copies the whole request on submission,
+// so the object may be cleared and filled again at once.
+// Public methods: add, clear, count, payloads, scratch.
+template<std::size_t Items = wire::maxItems, std::size_t Bytes = 1024, std::size_t Scratch = 2048>
+class BatchRequest {
+public:
+	// False, nothing added, when Items payloads are held or Bytes is full.
+	[[nodiscard]] bool add(client::Input payload) noexcept
+	{
+		if (count_ == Items || payload.size() > Bytes - used_)
+			return false;
+		std::copy(payload.begin(), payload.end(),
+		          storage_.begin() + static_cast<std::ptrdiff_t>(used_));
+		offsets_[count_] = used_;
+		sizes_[count_] = payload.size();
+		used_ += payload.size();
+		++count_;
+		return true;
+	}
+
+	void clear() noexcept
+	{
+		count_ = used_ = 0;
+	}
+
+	[[nodiscard]] std::size_t count() const noexcept
+	{
+		return count_;
+	}
+
+	// The payloads added, as views of this object's own storage.
+	[[nodiscard]] std::span<const client::Input> payloads() const noexcept
+	{
+		for (std::size_t i = 0; i < count_; ++i)
+			views_[i] = client::Input{storage_}.subspan(offsets_[i], sizes_[i]);
+		return std::span<const client::Input>{views_}.first(count_);
+	}
+
+	[[nodiscard]] client::Output scratch() noexcept
+	{
+		return scratch_;
+	}
+
+private:
+	std::array<std::byte, Bytes> storage_{};
+	std::array<std::size_t, Items> offsets_{}, sizes_{};
+	mutable std::array<client::Input, Items> views_{};
+	std::size_t count_ = 0, used_ = 0;
+	std::array<std::byte, Scratch> scratch_{};
+};
+
+template<std::size_t N, std::size_t P, std::size_t C, std::size_t Items, std::size_t Bytes,
+         std::size_t Scratch, class F>
+[[nodiscard]] client::Submission batch(dynamic::DynamicClient<N, P, C>& owner,
+                                       const BatchBinding& binding,
+                                       BatchRequest<Items, Bytes, Scratch>& request, F&& callback,
+                                       std::uint32_t timeoutMs = 30000) noexcept
+{
+	return batch(owner, binding, request.payloads(), request.scratch(), std::forward<F>(callback),
+	             timeoutMs);
+}
 } // namespace telemetry::integration::batch
 #endif // TELEMETRY_INTEGRATION_BATCH_CLIENT_HPP

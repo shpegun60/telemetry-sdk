@@ -22,7 +22,10 @@ refusal: "Descriptor v3.0 is not supported: this SDK reads descriptor v3.1 only"
 
 Include `<telemetry/runtime/DynamicValueView.hpp>`. The schema-only header is
 `<telemetry/runtime/RuntimeSchema.hpp>`. Supply arrays sized for the application's
-schema budget; parsing never grows them or allocates hidden storage.
+schema budget; parsing never grows them or allocates hidden storage. On a host
+with a heap, `<telemetry/runtime/OwnedSchema.hpp>` does the sizing:
+`runtime::OwnedSchema owned{bytes}` keeps a copy of the descriptor and tables
+sized from its own counts ([on a PC](DynamicClientUsage.md#on-a-pc)).
 
 ```cpp
 namespace rt = telemetry::runtime;
