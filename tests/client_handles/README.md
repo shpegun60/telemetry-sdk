@@ -38,5 +38,30 @@ python3 -B tests/client_handles/run.py --build-dir /external/handles-asan \
   --cxx clang++-18 --sanitize --node node --tsc /path/to/typescript/bin/tsc
 ```
 
+## On a Cortex-M7
+
+A client on another microcontroller is what the generated client is for.
+[`arm.py`](arm.py) generates `tree_api` from `tree.hex` alone (no native Model, Node
+or TypeScript), compiles [`Arm.cpp`](Arm.cpp) - a read, a write, a Command and a
+Service by path, with their completions - for a Cortex-M7 at `-Os` and `-O2`, and
+links it with no start files. Each image must reference no allocation, keep no path
+text in its loaded bytes, and stay within its budgets for code (`.text` and
+`.rodata`) and the largest stack frame; `summary.json` keeps the sections and the
+five largest frames. The CI's Cortex-M7 job runs it with ARM GCC 13.2.
+
+| | code, 13.2 / 14.3 | largest frame | budget: code, frame |
+| --- | --- | --- | --- |
+| `-Os` | 6264 / 3540 bytes | 512 bytes | 8000, 640 |
+| `-O2` | 8444 / 5684 bytes | 384 / 376 bytes | 11000, 512 |
+
+The largest frame is the entry's, with the generated `Device` on its stack. These
+are offline object measurements of the typed paths, not of a firmware image or a
+backend's construction; nothing runs on a target.
+
+```sh
+python3 -B tests/client_handles/arm.py --build-dir /external/handles-arm \
+  --arm-cxx arm-none-eabi-g++
+```
+
 The build directory must be outside the checkout or under its ignored `build/`.
 No hardware is used.
