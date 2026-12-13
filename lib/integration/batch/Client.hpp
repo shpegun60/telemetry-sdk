@@ -249,17 +249,15 @@ struct BatchAccess {
 			return result;
 		}
 		// Check every successful DTO before publishing the first runtime view.
-		for (std::size_t i = 0; i < parsed.count; ++i) {
+		bool readable = true;
+		for (std::size_t i = 0; i < parsed.count && readable; ++i) {
 			const auto& source = parsed.items[i];
 			const auto& entry = binding.entries_[i];
 			const client::ResultView item{
 			    client::Status::Ok, entry.operation, source.dispatch, source.endpointStatus, 0,
 			    source.payload};
-			if (admitted && item.succeeded() && entry.responseType != 0 &&
-			    !owner.state_.schema.view(entry.responseType, source.payload)) {
-				result.valueStatus = ValueStatus::InvalidPayload;
-				return result;
-			}
+			readable = !(admitted && item.succeeded() && entry.responseType != 0 &&
+			             !owner.state_.schema.view(entry.responseType, source.payload));
 		}
 		result.count = parsed.count;
 		for (std::size_t i = 0; i < parsed.count; ++i) {
@@ -276,6 +274,15 @@ struct BatchAccess {
 		}
 		if (!admitted)
 			return result;
+		// The reply was read whole but a value in it cannot be: every item keeps
+		// its outcome - Accepted, Executed, refused - and carries the Batch's
+		// status, with no value, as the Static clients' items do (A2).
+		if (!readable) {
+			result.valueStatus = ValueStatus::InvalidPayload;
+			for (std::size_t i = 0; i < parsed.count; ++i)
+				result.items[i].valueStatus = ValueStatus::InvalidPayload;
+			return result;
+		}
 		result.valueStatus = ValueStatus::Ok;
 		for (std::size_t i = 0; i < parsed.count; ++i) {
 			auto& item = result.items[i];

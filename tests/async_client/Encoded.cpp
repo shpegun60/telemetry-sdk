@@ -437,7 +437,7 @@ static void uncertaintyAndClock() noexcept
 		h.backend.releaseResult();
 		CHECK(!h.backend.ready());
 		CHECK(h.backend.confirmSessionClosed(17));
-		CHECK(!h.backend.ready() && !h.backend.openSession(17));
+		CHECK(!h.backend.ready());
 		CHECK(h.backend.openSession(18) && h.backend.ready());
 		CHECK(!h.backend.onReply(packet.bytes, 17, packet.requestId));
 	}
@@ -520,7 +520,12 @@ static void cancellationAndCapacity() noexcept
 	h.backend.releaseResult();
 	CHECK(!h.backend.ready() && h.backend.openSession(UINT32_MAX));
 	h.backend.close();
-	CHECK(!h.backend.openSession(1) && !h.backend.openSession(UINT32_MAX));
+	// A5 (G4): the wire session need not rise - the client admits again only
+	// after the caller's quiescence evidence - so a lower one opens, and a zero
+	// one still never does.
+	CHECK(!h.backend.openSession(0));
+	CHECK(h.backend.openSession(1) && h.backend.ready());
+	h.backend.close();
 	// Overall deadline was t=102; activation at101 leaves only1ms, while
 	// this backend's ordinary transaction timeout is10ms. A delayed port
 	// must not hand off the copied packet using the longer backend timeout.

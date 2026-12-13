@@ -405,6 +405,9 @@ void directQueuedRevocation()
 	CHECK(h.backend.starts == 0 && h.backend.prepares == 0);
 	CHECK(h.completions[0] == 1 && h.completions[1] == 1);
 	CHECK(h.statuses[0] == cl::Status::Cancelled && h.statuses[1] == cl::Status::Cancelled);
+	// A5 (G4): admitting again takes the evidence that the old session is over.
+	CHECK(h.core.admitDescriptor(af::Codec::header, 2) == cl::Status::Busy);
+	CHECK(h.core.confirmQuiescence({h.backend.session(), true, true, true}));
 	auto wrong = af::Codec::header;
 	wrong[63] = std::byte{1};
 	CHECK(h.core.admitDescriptor(wrong, 2) == cl::Status::NotAdmitted);

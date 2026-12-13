@@ -393,9 +393,9 @@ void checkedOutcomeAndCallbackQuiescence() noexcept
 	CHECK(rig.backend.closes == 0);
 	CHECK(rig.client.confirmQuiescence({1, true, true, true}));
 	CHECK(rig.backend.closes == 1 && rig.backend.confirmations == 1);
-	CHECK(rig.client.admit(rig.metadata.schema, cl::Input{bytes}.first(64), 1) ==
-	      cl::Status::InvalidArgument);
-	rig.admit(2);
+	// A5 (G4): after the evidence the wire session may repeat; the epoch rises
+	// anyway, so a binding of the first admission is not current.
+	rig.admit(1);
 	CHECK(!rig.client.isCurrent(endpoint));
 	rig.close();
 }

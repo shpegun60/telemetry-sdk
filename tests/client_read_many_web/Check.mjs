@@ -133,6 +133,29 @@ const complete = async (f, payload, prepare = true) => {
 
 equal(Status.Unsupported, 18);
 equal(ReadManyStatus.Unavailable, 3);
+// One rule for admitting again (A5, G4): the same wire session after the
+// evidence; a binding made under the first admission is refused by the
+// client's generation, one made now reads.
+{
+	const f = fixture();
+	const old = bound(f);
+	equal(f.client.generation, 1);
+	f.client.resetSession();
+	equal(f.client.openSession(1, header), false);
+	truth(f.client.confirmQuiescence(
+	    {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
+	truth(f.client.openSession(1, header));
+	equal([ f.client.session, f.client.generation ], [ 1, 2 ]);
+	equal((await f.client.readMany(old)).status, Status.NotAdmitted);
+	equal(f.started.length, 0);
+	const fresh = bound(f);
+	const p = f.client.readMany(fresh);
+	await complete(f, reply([ [ 7, 0, u32Bytes(5) ] ]));
+	const result = await p;
+	equal([ result.status, result.valueStatus, result.value[0].value ],
+	      [ Status.Ok, ValueStatus.Ok, 5 ]);
+	f.client.close();
+}
 {
 	const f = fixture(), fields = [ field() ];
 	let iterators = 0;

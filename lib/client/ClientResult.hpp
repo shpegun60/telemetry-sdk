@@ -132,6 +132,19 @@ struct Result<void> : ResultView {
 	StaticValueStatus valueStatus = StaticValueStatus::NoValue;
 };
 
+// Application evidence, not a driver probe, that an admitted session is over
+// (A5, G4): the caller has actually released all old TX/DMA borrows, excluded
+// old frames and closed/reset the old peer session, including a partially
+// received RPC request. No method establishes those facts. Every client
+// requires it before admitting again, so a wire session may repeat: the old
+// frames are kept out by this evidence, not by the session's number.
+struct Quiescence {
+	std::uint32_t session = 0;
+	bool txReleased = false;
+	bool oldFramesExcluded = false;
+	bool remoteSessionClosed = false;
+};
+
 // A handle is scoped to one live client instance, not only a reusable slot.
 struct RequestHandle {
 	const void* owner = nullptr;

@@ -89,6 +89,30 @@ request's and waits on. `tests/sdk_conformance` holds the four surfaces - C++ an
 JS, Static and Dynamic - to the same value status at every step, a reply
 corrupted in transit and a write whose reply is lost included.
 
+## One rule for admitting again
+
+Every client - C++ and JS, Static and Dynamic - admits a session again the same
+way (the client's ROADMAP A5, the owner's choice of 13 December 2026):
+
+- **Evidence first.** The first admission needs nothing. Every later one needs
+  `confirmQuiescence({session, txReleased, oldFramesExcluded, remoteSessionClosed})`
+  for the session that ended - the old TX released, the old frames kept out, the
+  peer's session closed - and is refused (`Busy` in C++, `false` from JS
+  `openSession`) without it. The evidence is the application's: the library
+  does not stop DMA or close a socket. It also clears a recovery;
+  `confirmSessionClosed(session)` is the older name for that case.
+- **Two numbers.** The session given to `admit()` (JS `openSession()`) is the
+  wire session - non-zero, written into every request, matched on every reply -
+  and it may repeat: after the evidence no old frame can arrive, so the number
+  need not rise (a device-chosen epoch, a host restart). The client keeps its own
+  generation (`generation()` in C++, `generation` in JS; the Dynamic client's
+  epoch), which rises with every admission; a ReadMany or Batch binding or an
+  endpoint handle of an earlier admission is refused by it even when the wire
+  session is the same.
+
+No request is replayed across admissions; a mutation whose outcome was unknown
+stays unknown.
+
 ## Resource requests for the device's files
 
 `Operation::Resource` puts a raw Resource List, Stat, Read, Write or Save on the
@@ -275,8 +299,10 @@ gate. In RPC even a read uses final WRITE and can leave a retained server slot.
 Unsent queued requests are cancelled when the session is invalidated.
 
 Recovery requires actual closure/drain of the old physical and remote session,
-then `confirmSessionClosed(oldGeneration)`, then Descriptor admission for a fresh
-generation. Calling reset or admitting the header does not prove remote closure.
+then `confirmQuiescence()` for the old session (`confirmSessionClosed()` is its
+older name), then Descriptor admission - the rule of
+[admitting again](#one-rule-for-admitting-again). Calling reset or admitting the
+header does not prove remote closure.
 Cancelling an active mutation does not undo a possible remote effect.
 
 Owner-only `invalidate()` - `invalidateAdmission()` is its older name - revokes

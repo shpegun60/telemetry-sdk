@@ -424,6 +424,9 @@ static void bindingOwnershipAndSessions() noexcept
 	CHECK(rm::readMany(h.client, old.binding, [&observed](const auto& result) noexcept {
 		      observed.record(result);
 	      }).status == cl::Status::NotAdmitted);
+	// A5 (G4): no admission again without the evidence that 17 is over.
+	CHECK(h.client.admit(api::schema::descriptorHeader, 18) == cl::Status::Busy);
+	CHECK(h.client.confirmQuiescence({17, true, true, true}));
 	CHECK(h.client.admit(api::schema::descriptorHeader, 18) == cl::Status::Ok);
 	CHECK(rm::readMany(h.client, old.binding, [&observed](const auto& result) noexcept {
 		      observed.record(result);
@@ -437,6 +440,27 @@ static void bindingOwnershipAndSessions() noexcept
 	}));
 	h.send(h.offered());
 	CHECK(observed.calls == 2 && observed.valueStatus == rm::StaticValueStatus::Ok);
+	// A5 (G4): the same wire session again, after the evidence. The client's
+	// own generation rises, so the binding made under the first 18 is refused,
+	// and one made now reads.
+	const auto generation = h.client.generation();
+	h.client.invalidate();
+	CHECK(!h.client.confirmQuiescence({17, true, true, true}));
+	CHECK(!h.client.confirmQuiescence({18, true, false, true}));
+	CHECK(h.client.confirmQuiescence({18, true, true, true}));
+	CHECK(h.client.admit(api::schema::descriptorHeader, 18) == cl::Status::Ok);
+	CHECK(h.client.generation() == generation + 1 && h.client.session() == 18);
+	CHECK(rm::readMany(h.client, current.binding, [&observed](const auto& result) noexcept {
+		      observed.record(result);
+	      }).status == cl::Status::NotAdmitted);
+	const auto again =
+	    rm::bindReadMany(h.client, h.backend, h.capability, rm::fields(api::left::F00));
+	CHECK(again);
+	CHECK(rm::readMany(h.client, again.binding, [&observed](const auto& result) noexcept {
+		observed.record(result);
+	}));
+	h.send(h.offered());
+	CHECK(observed.calls == 3 && observed.valueStatus == rm::StaticValueStatus::Ok);
 	h.stop();
 	CHECK(rm::readMany(h.client, current.binding, [&observed](const auto& result) noexcept {
 		      observed.record(result);

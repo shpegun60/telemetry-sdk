@@ -54,6 +54,8 @@ export async function run(client: DeviceClient, config: device.types.Config)
 	return results;
 }
 
-// For recoveryRequired: stop/drain the old transport and release its remote
-// retained session first. Then confirmSessionClosed(oldGeneration), establish a
-// fresh physical session, and openSession(newGeneration, itsHeader). No replay.
+// Before admitting again - after recoveryRequired or any ended session - stop and
+// drain the old transport and release its remote retained session, then
+// confirmQuiescence({session: old, txReleased: true, oldFramesExcluded: true,
+// remoteSessionClosed: true}), establish a fresh physical session and
+// openSession(session, itsHeader); the wire session may repeat. No replay.

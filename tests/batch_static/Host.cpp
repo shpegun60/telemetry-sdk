@@ -561,6 +561,7 @@ static void bindingRefusals() noexcept
 	      }).status == cl::Status::InvalidArgument);
 	CHECK(!storage.busy() && native::traceCount == 0 && h.client.pending() == 0);
 	h.client.invalidateAdmission();
+	CHECK(h.client.confirmQuiescence({17, true, true, true}));
 	CHECK(h.client.admitDescriptor(api::schema::descriptorHeader, 18) == cl::Status::Ok);
 	CHECK(bt::batch(h.client, bound.binding, request, storage, [](const auto&) noexcept {
 	      }).status == cl::Status::NotAdmitted);

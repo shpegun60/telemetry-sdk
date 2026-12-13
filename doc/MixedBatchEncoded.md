@@ -107,7 +107,11 @@ Each reply item contains:
 Reply count, order, operation and ID must match the request, including duplicates.
 Failed items and successful Writes/Commands carry no DTO bytes. Dispatch failure
 requires endpointStatus zero. The entire body, all statuses and all successful
-canonical DTOs are validated before any borrowed runtime value is published.
+canonical DTOs are validated before any borrowed runtime value is published. A
+body that breaks these rules publishes no item; a body read whole with a DTO that
+is not canonical publishes every item's outcome - Accepted, Executed, refused -
+with `InvalidPayload` and no value, in every client
+([one rule](AsyncClient.md#one-rule-for-a-reply-that-cannot-be-read)).
 Void Service success has no value; a zero-byte Struct has a real empty value.
 Trailing bytes, invalid reserved fields, unexpected records or lengths are errors.
 

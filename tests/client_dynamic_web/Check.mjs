@@ -112,6 +112,21 @@ const readManyReply = (id, payload) => {
 	equal(f.client.pendingCount, 0);
 	equal(f.client.admit(model, header, 18), Status.Ok);
 }
+// One rule for admitting again (A5, G4): after the evidence the same wire session
+// is admitted; an endpoint bound under the first admission is not current.
+{
+	const f = fixture();
+	const old = f.client.bind('FieldRead', 65536);
+	equal(old.status, Status.Ok);
+	f.client.invalidate();
+	equal(f.client.admit(model, header, 17), Status.Busy);
+	truth(f.client.confirmQuiescence(proof()));
+	equal(f.client.admit(model, header, 17), Status.Ok);
+	equal(f.client.session, 17);
+	equal((await f.client.readField(old.endpoint)).operation.status, Status.NotAdmitted);
+	equal(f.started.length, 0);
+	equal(f.client.bind('FieldRead', 65536).status, Status.Ok);
+}
 {
 	const source = Uint8Array.from(descriptor), schema = parseDescriptor(source);
 	source.fill(255);

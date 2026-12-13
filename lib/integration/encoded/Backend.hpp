@@ -172,9 +172,12 @@ public:
 		return generation_;
 	}
 
+	// The wire session, non-zero; it may repeat (A5, G4): the client admits
+	// again only after the caller's quiescence evidence, which keeps the old
+	// session's frames out, so the number need not rise.
 	[[nodiscard]] bool openSession(std::uint32_t generation) noexcept override
 	{
-		if (state_ != State::Idle || recovery_ || generation == 0 || generation <= generation_)
+		if (state_ != State::Idle || recovery_ || generation == 0)
 			return false;
 		generation_ = generation;
 		nextId_ = 0;

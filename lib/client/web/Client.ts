@@ -116,6 +116,7 @@ interface ReadManyEntry {
 }
 interface ReadManySnapshot {
 	readonly session: number;
+	readonly generation: number;
 	readonly fingerprint: bigint;
 	readonly payload: Uint8Array;
 	readonly responseBytes: number;
@@ -247,6 +248,7 @@ interface BatchMetadata {
 }
 interface BatchState {
 	readonly session: number;
+	readonly generation: number;
 	readonly fingerprint: bigint;
 	readonly startedAt: number;
 	readonly payload: Uint8Array;
@@ -256,6 +258,14 @@ interface BatchState {
 	checked?: WireResult;
 	items?: readonly BatchItemResult<unknown>[];
 	valueStatus: BatchValueStatus;
+}
+// Application evidence, not a driver probe, that an admitted session is over: old
+// TX released, old frames excluded, the peer's session closed (A5, G4).
+export interface Quiescence {
+	readonly session: number;
+	readonly txReleased: boolean;
+	readonly oldFramesExcluded: boolean;
+	readonly remoteSessionClosed: boolean;
 }
 export interface Result<T = undefined> {
 	readonly status: ClientStatus;
@@ -422,7 +432,10 @@ export class DeviceClient {
 	private invocation?: Pending;
 	private epoch = 0;
 	private fingerprint = 0n;
-	private lastEpoch = 0;
+	// This client's own count of admissions (A5, G4), apart from the wire session.
+	private admissions = 0;
+	// Whether the last admission was confirmed over; the first needs nothing.
+	private quiescent = true;
 	private nextId = 1;
 	private payloadBytes = 0;
 	private recoveryEpoch = 0;
@@ -452,6 +465,13 @@ export class DeviceClient {
 	get session(): number
 	{
 		return this.epoch;
+	}
+
+	// +1 on every admission: a ReadMany binding of an earlier admission is
+	// refused by it even when the wire session repeats.
+	get generation(): number
+	{
+		return this.admissions;
 	}
 
 	get ready(): boolean
@@ -485,10 +505,12 @@ export class DeviceClient {
 	}
 
 	// Caller opens a fresh physical session and supplies its admitted descriptor header.
-	openSession(generation: number, header: ByteInput): boolean
+	// One re-admission rule (A5, G4): session is the wire session, non-zero and free
+	// to repeat; every admission after the first needs confirmQuiescence() first.
+	openSession(session: number, header: ByteInput): boolean
 	{
 		if (this.stopped || this.confirming || this.recoveryRequired || this.pending.length ||
-		    this.invocation || !u32(generation) || generation === 0 || generation <= this.lastEpoch)
+		    this.invocation || !this.quiescent || !u32(session) || session === 0)
 			return false;
 		let matches = false;
 		let declared: Uint8Array;
@@ -500,10 +522,12 @@ export class DeviceClient {
 		}
 		// The identity callback may synchronously close, admit or enqueue on this client.
 		if (!matches || this.stopped || this.confirming || this.recoveryRequired ||
-		    this.pending.length || this.invocation || generation <= this.lastEpoch)
+		    this.pending.length || this.invocation || !this.quiescent)
 			return false;
 		this.fingerprint = new DataView(declared!.buffer).getBigUint64(16, true);
-		this.epoch = this.lastEpoch = generation;
+		this.epoch = session;
+		++this.admissions;
+		this.quiescent = false;
 		this.nextId = 1;
 		this.admitted = true;
 		this.revoked = false;
@@ -538,7 +562,23 @@ export class DeviceClient {
 		}
 		this.invocation = undefined;
 		this.recoveryEpoch = 0;
+		this.quiescent = true;
 		return true;
+	}
+
+	// The caller's evidence that the admitted session is over (A5, G4): every
+	// flag must be true and the admission already ended (resetSession() or
+	// invalidateAdmission()); it clears a recovery and permits the next openSession().
+	confirmQuiescence(proof: Quiescence): boolean
+	{
+		try {
+			if (!proof || proof.txReleased !== true || proof.oldFramesExcluded !== true ||
+			    proof.remoteSessionClosed !== true)
+				return false;
+			return this.confirmSessionClosed(proof.session);
+		} catch {
+			return false;
+		}
 	}
 
 	resetSession(): void
@@ -603,7 +643,7 @@ export class DeviceClient {
 		const gate = this.optionalGate();
 		if (gate !== Status.Ok)
 			return refused(gate);
-		const session = this.epoch, fingerprint = this.fingerprint;
+		const session = this.epoch, fingerprint = this.fingerprint, generation = this.admissions;
 		let entries: ReadManyEntry[], payload: Uint8Array, responseBytes = 2;
 		try {
 			const cap = inspectReadManyCapability(capability);
@@ -658,14 +698,19 @@ export class DeviceClient {
 		}
 		// Property getters and the backend support hook can re-enter. Never publish across admission.
 		const finalGate = this.optionalGate();
-		if (finalGate !== Status.Ok || this.epoch !== session || this.fingerprint !== fingerprint)
+		if (finalGate !== Status.Ok || this.epoch !== session || this.fingerprint !== fingerprint ||
+		    this.admissions !== generation)
 			return refused(finalGate === Status.Ok ? Status.NotAdmitted : finalGate);
 		const binding = Object.freeze({session, fingerprint, count : entries.length}) as
 		                ReadManyBinding<ReadManyValues<F>>;
-		this.readManyBindings.set(
-		    binding,
-		    Object.freeze(
-		        {session, fingerprint, payload, responseBytes, entries : Object.freeze(entries)}));
+		this.readManyBindings.set(binding, Object.freeze({
+			session,
+			generation,
+			fingerprint,
+			payload,
+			responseBytes,
+			entries : Object.freeze(entries)
+		}));
 		return Object.freeze({status : Status.Ok, binding});
 	}
 
@@ -676,7 +721,7 @@ export class DeviceClient {
 		if (gate !== Status.Ok)
 			return this.refused('ReadMany', gate);
 		const snapshot = this.readManyBindings.get(binding);
-		if (!snapshot || snapshot.session !== this.epoch ||
+		if (!snapshot || snapshot.session !== this.epoch || snapshot.generation !== this.admissions ||
 		    snapshot.fingerprint !== this.fingerprint)
 			return this.refused('ReadMany', Status.NotAdmitted);
 		return this.enqueue({
@@ -830,6 +875,7 @@ export class DeviceClient {
 			return refused(finalGate === Status.Ok ? Status.NotAdmitted : finalGate);
 		const state: BatchState = {
 			session,
+			generation : this.admissions,
 			fingerprint,
 			startedAt,
 			payload,
@@ -1072,7 +1118,7 @@ export class DeviceClient {
 				return this.refused(operation, gate);
 			const snapshot = operation === 'ReadMany' ? readMany : batch;
 			if (!snapshot || snapshot.session !== this.epoch ||
-			    snapshot.fingerprint !== this.fingerprint)
+			    snapshot.generation !== this.admissions || snapshot.fingerprint !== this.fingerprint)
 				return this.refused(operation, Status.NotAdmitted);
 		}
 		if (this.pending.length >= this.limit)
