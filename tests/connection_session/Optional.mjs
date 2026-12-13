@@ -265,10 +265,11 @@ for (const mode of ['static', 'dynamic']) {
 			equal(result.items?.every(row => row.value === undefined) ?? true, true);
 			if (operation === 'ReadMany') {
 				equal(result.items, undefined);
-				equal(result.rawResult.status, mode === 'static' ? Status.CodecError : Status.Ok);
+				equal(result.rawResult.status, Status.Ok);
 			} else {
+				// The outcome stays; every item carries the Batch's value status (A2).
 				equal(result.items[0].accepted, true);
-				equal(result.items[0].valueStatus, 'NoValue');
+				equal(result.items[0].valueStatus, 'InvalidPayload');
 			}
 			await f.session.close();
 		});

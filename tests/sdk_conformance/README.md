@@ -48,30 +48,35 @@ Session 17, group 1, deliberately overlapping Field/Command/Service numeric IDs:
 5. ReadMany Counter and Bool; verify 112 and true.
 6. Mixed Batch: write Config 888, read the same Field, Accepted Command, Busy Service,
    and successful Echo Service 55. Verify order and distinct per-item outcomes.
-7. Repeat that Batch as a separate stale postlude: dispatch executes, then admission is
+7. Read Config with its reply corrupted in transit: the Bool member's byte (frame byte 36)
+   becomes 2, so the envelope checks and no decoder can read the value. The read is `Ok`,
+   its value `InvalidPayload`.
+8. Repeat that Batch as a separate stale postlude: dispatch executes, then admission is
    revoked after handoff and before receiving the reply. Known outcomes survive and all
    typed values disappear.
+9. On a second connection, write Config 777 and lose the reply after the device ran it:
+   `OutcomeUnknown`, recovery required, no reply frame.
 
 All four surfaces must produce byte-identical complete TEQ1 request/reply frames, checked
 operation facts, value presence, final native counters and the exact independently stated
-16-event trace. Request magic, session and monotonically assigned IDs are checked separately.
+18-event trace. Request magic, session and monotonically assigned IDs are checked separately.
 Data includes exact U64 max/S64 min, open signed enum -123, array values, finite F32 4.25
 and bit-exact negative-zero F64. This suite does not claim JS Number preserves arbitrary
 NaN payloads; raw-byte NaN preservation has separate SDK tests.
 
-## Existing API distinctions are preserved
+## One value status, the remaining API distinctions
 
-The report records actual `valueStatus` labels and asserts their expected values. Its
-comparison removes only that label, then compares checked outcomes and value presence:
+Every surface labels every step with the same `valueStatus` (ROADMAP A2): `NoValue` for
+a write or a Command, `Ok` for a value read, `InvalidPayload` for the corrupted reply,
+`Stale` for the revoked Batch and each of its items, `NoValue` for the lost write. The
+report asserts the labels, then compares checked outcomes and value presence without them:
 
-- Ordinary C++/JS static results do not expose a separate value-status label.
 - Static JS ReadMany returns its checked tuple in `result.value`; runtime JS uses
   `result.items`. The report calls both collections `items`.
 - C++ Batch results expose an operation object per item; JS items expose those facts
   directly. The report records the same fields without changing their values.
-- After revocation C++ static/dynamic and JS dynamic label every Batch item `Stale`.
-  JS static labels mutations/failed Services `NoValue` and value-bearing items `Stale`.
-  Both retain Accepted versus Executed and suppress every typed value.
+- After revocation every surface retains Accepted versus Executed and suppresses every
+  typed value.
 - The report's aggregate `hasValue` means at least one typed item value, rather than the
   existence of a tuple/container. This is a test observation, not a new public API.
 - Generated/runtime JS DTOs may use a null prototype. DTO checks compare their exact own

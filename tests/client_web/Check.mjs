@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {FakeClock, flush, bindings, u32Bytes, u32Value, invoke, runTrace} from './Trace.mjs';
 
 const runtime = await import(pathToFileURL(process.argv[2]).href);
-const {DeviceClient, EncodedBackend, Status} = runtime;
+const {DeviceClient, EncodedBackend, Status, ValueStatus, BatchValueStatus} = runtime;
 let checks = 0;
 const equal = (actual, expected) => {
 	++checks;
@@ -426,5 +426,69 @@ for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
 	equal(starts.length, 2);
 	reply(starts[1]);
 	equal((await b).status, Status.Ok);
+}
+// One rule for a reply that cannot be read (A2, as the C++ clients): the
+// operation's status says what the device did, valueStatus whether its reply
+// could be read as the value.
+{
+	equal(BatchValueStatus, ValueStatus);
+	equal(Object.values(ValueStatus), [ 'Ok', 'NoValue', 'InvalidPayload', 'Stale' ]);
+	const {client, starts, operations} = controlled();
+	truth(client.openSession(1, header));
+	// A value read: Ok.
+	let pending = client.read(operations[4]);
+	await flush();
+	reply(starts[0], u32Bytes(42));
+	let result = await pending;
+	equal([ result.status, result.valueStatus, result.value ], [ Status.Ok, ValueStatus.Ok, 42 ]);
+	// A decoder that throws: the device answered, so status Ok; the value InvalidPayload.
+	const unreadable = {
+		...operations[4],
+		decode : () => {
+		    throw Error('not a value');
+		}
+	};
+	pending = client.read(unreadable);
+	await flush();
+	reply(starts[1], u32Bytes(42));
+	result = await pending;
+	equal([ result.status, result.succeeded, result.valueStatus, result.value ],
+	      [ Status.Ok, true, ValueStatus.InvalidPayload, undefined ]);
+	equal(result.payload, u32Bytes(42));
+	equal(client.recoveryRequired, false);
+	// The same through a Service's response decoder.
+	pending = client.service({...operations[3], decodeResponse : unreadable.decode}, 5);
+	await flush();
+	reply(starts[2], u32Bytes(9));
+	result = await pending;
+	equal([ result.status, result.valueStatus ], [ Status.Ok, ValueStatus.InvalidPayload ]);
+	// No response value: a write, a Command, a Service answering Void.
+	pending = client.write(operations[1], 3);
+	await flush();
+	reply(starts[3]);
+	equal((await pending).valueStatus, ValueStatus.NoValue);
+	pending = client.command(operations[2], 3);
+	await flush();
+	reply(starts[4]);
+	equal((await pending).valueStatus, ValueStatus.NoValue);
+	let decoded = 0;
+	const answersVoid =
+	    {...operations[3], responseBytes : 0, responseTypeId : 0, decodeResponse : () => ++decoded};
+	pending = client.service(answersVoid, 3);
+	await flush();
+	reply(starts[5]);
+	result = await pending;
+	equal([ result.status, result.valueStatus, result.value, decoded ],
+	      [ Status.Ok, ValueStatus.NoValue, undefined, 0 ]);
+	// An operation the device refused carries no value to read.
+	pending = client.read(unreadable);
+	await flush();
+	reply(starts[6], new Uint8Array(0), 2);
+	result = await pending;
+	equal([ result.succeeded, result.valueStatus ], [ false, ValueStatus.NoValue ]);
+	// A refusal before anything is sent: NoValue.
+	client.close();
+	result = await client.read(operations[4]);
+	equal([ result.status, result.valueStatus ], [ Status.Closed, ValueStatus.NoValue ]);
 }
 console.log(`async web checks=${checks} failures=0`);

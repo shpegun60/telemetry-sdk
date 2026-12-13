@@ -48,10 +48,10 @@ policy and immutable request identity.
 
 The entire bounded reply and canonical scalar bytes are checked before the first
 user decoder runs. A valid TEQ1 envelope with invalid DTO bytes or a throwing
-decoder returns `CodecError`, retains checked dispatch/status/payload, and exposes
-no partial tuple. Unlike C++ dynamic ReadMany's separate value-status field, this
-uses the existing JS result shape. Synchronously closing/resetting in a ReadMany
-decoder likewise preserves checked operation bytes while retiring values.
+decoder resolves with status `Ok` and `valueStatus` `InvalidPayload`, retains
+checked dispatch/status/payload, and exposes no partial tuple - the rule every
+client follows (A2). Synchronously closing/resetting in a ReadMany decoder
+likewise preserves checked operation bytes while retiring values: `Ok`, `Stale`.
 Operations 1-4 retain their wire/status contracts. Shared clock-reentry guards
 also refuse a submission that changes admission inside `Clock.now()` and revoke
 handoff when the clock callback closes or cancels the active operation.

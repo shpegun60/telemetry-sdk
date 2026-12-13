@@ -124,8 +124,13 @@ struct Result : ResultView {
 	}
 };
 
+// An operation with no response value (a write, a Command, a Service that
+// answers nothing): its value status is always NoValue, as in the JS client,
+// so code that reads valueStatus reads it on every result.
 template<>
-struct Result<void> : ResultView {};
+struct Result<void> : ResultView {
+	StaticValueStatus valueStatus = StaticValueStatus::NoValue;
+};
 
 // A handle is scoped to one live client instance, not only a reusable slot.
 struct RequestHandle {

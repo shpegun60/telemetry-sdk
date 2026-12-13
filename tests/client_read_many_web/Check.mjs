@@ -4,8 +4,15 @@ import {pathToFileURL} from 'node:url';
 import {FakeClock, flush, u32Bytes, u32Value, bindings, invoke} from '../client_web/Trace.mjs';
 
 const R = await import(pathToFileURL(process.argv[2]).href);
-const {DeviceClient, EncodedBackend, RetryingEncodedBackend, RpcBackend, Status, ReadManyStatus} =
-    R;
+const {
+	DeviceClient,
+	EncodedBackend,
+	RetryingEncodedBackend,
+	RpcBackend,
+	Status,
+	ReadManyStatus,
+	ValueStatus
+} = R;
 let checks = 0;
 const equal = (a, b) => {
 	++checks;
@@ -365,7 +372,13 @@ for (const mutate of [b => b.subarray(0, 1),
 	const body = mutate(reply([ [ 7, 0, u32Bytes(42) ], [ 8, 0, new Uint8Array([ 1 ]) ] ]));
 	const envelopeFailure = body.length < 2 || body.length > 23;
 	await complete(f, body);
-	equal((await p).status, envelopeFailure ? Status.MalformedReply : Status.CodecError);
+	// A2: a checked envelope whose body cannot be read is Ok, InvalidPayload,
+	// and publishes no items.
+	const malformed = await p;
+	equal(malformed.status, envelopeFailure ? Status.MalformedReply : Status.Ok);
+	equal(malformed.valueStatus,
+	      envelopeFailure ? ValueStatus.NoValue : ValueStatus.InvalidPayload);
+	equal(malformed.value, undefined);
 	equal(decodes, 0);
 	equal(f.client.recoveryRequired, envelopeFailure);
 	equal(f.client.bindReadMany(capability(), [ field() ]).status,
@@ -426,7 +439,8 @@ for (const phase of ['queued', 'offered', 'prepared']) {
 	const p = f.client.readMany(b);
 	await complete(f, reply([ [ 7, 0, u32Bytes(1) ], [ 8, 0, u32Bytes(2) ] ]));
 	const result = await p;
-	equal(result.status, Status.CodecError);
+	equal(result.status, Status.Ok);
+	equal(result.valueStatus, ValueStatus.InvalidPayload);
 	equal(result.value, undefined);
 	equal(result.dispatch, 0);
 	truth(!f.client.recoveryRequired);
@@ -459,7 +473,8 @@ for (const action of ['close', 'reset', 'readmit']) {
 	const original = body.slice();
 	await complete(f, body);
 	const result = await p;
-	equal(result.status, Status.CodecError);
+	equal(result.status, Status.Ok);
+	equal(result.valueStatus, ValueStatus.Stale);
 	equal(result.value, undefined);
 	equal(result.payload, original);
 	equal(result.dispatch, 0);

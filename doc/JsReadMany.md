@@ -58,9 +58,13 @@ cannot publish an earlier partial tuple. U64/S64 remain bigint. JavaScript
 allocation and Number's floating-point representation still apply; this is not
 the C++ no-heap or bit-exact NaN contract.
 
-This adapter retains the existing JS result shape: a valid checked envelope with
-invalid value bytes returns CodecError, retaining dispatch/status/payload without
-publishing values. A malformed envelope, budget echo or actual length uses the
+A valid checked envelope with invalid value bytes, or a decoder that throws,
+resolves with status `Ok` and `valueStatus` `InvalidPayload`, retaining
+dispatch/status/payload without publishing values - the rule every client
+follows ([AsyncClient](AsyncClient.md#one-rule-for-a-reply-that-cannot-be-read)).
+A session closed or replaced while the values were decoded gives `Ok` and
+`Stale`. Each item read whole carries `valueStatus` `Ok`, one the device refused
+`NoValue`. A malformed envelope, budget echo or actual length uses the
 existing MalformedReply/recovery path. ReadMany is read-only for outcome
 classification, so a lost response does not become mutation OutcomeUnknown;
 physical/session recovery can still be required after handoff. It does not

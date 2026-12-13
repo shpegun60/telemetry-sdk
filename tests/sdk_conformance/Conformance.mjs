@@ -98,12 +98,18 @@ const record = (result, dynamic, request, reply) => {
 async function sequence(dynamic)
 {
 	await native('reset');
-	let retire = false, client;
+	let retire = false, corrupt = false, client;
 	const sent = [], replies = [];
 	const backend = EncodedBackend.fromExchange(async bytes => {
 		++packets;
 		sent.push(hex(bytes));
 		const reply = Uint8Array.from(Buffer.from(await native(hex(bytes)), 'hex'));
+		// Config's Bool member (frame byte 36) set to 2 on the way: the envelope
+		// still checks, the value cannot be read.
+		if (corrupt) {
+			reply[36] = 2;
+			corrupt = false;
+		}
 		replies.push(hex(reply));
 		if (retire)
 			dynamic ? client.invalidate() : client.invalidateAdmission();
@@ -162,19 +168,50 @@ async function sequence(dynamic)
 	truth(acceptedResult.accepted && !acceptedResult.executed);
 	truth(!busyResult.accepted && !busyResult.succeeded);
 	equal(busyResult.endpointStatus, 3);
+	// A2: the device answered, so the read is Ok; its value could not be read.
+	corrupt = true;
+	results.push(dynamic ? await client.readField(read) : await client.read(read));
+	const unreadable = dynamic ? results[6].operation : results[6];
+	equal([ unreadable.status, unreadable.succeeded, results[6].valueStatus, results[6].value ],
+	      [ Status.Ok, true, 'InvalidPayload', undefined ]);
 	retire = true;
 	results.push(await batch());
-	equal(results[6].valueStatus, 'Stale');
-	truth(results[6].items.every(i => i.value === undefined));
-	const staleAccepted = results[6].items[2];
+	equal(results[7].valueStatus, 'Stale');
+	truth(results[7].items.every(i => i.value === undefined));
+	const staleAccepted = results[7].items[2];
 	truth(staleAccepted.accepted && !staleAccepted.executed);
+	client.close();
+	truth(client.drained);
+	// A second connection: a write whose reply is lost after the device ran it.
+	const lostBackend = EncodedBackend.fromExchange(async bytes => {
+		++packets;
+		sent.push(hex(bytes));
+		await native(hex(bytes));
+		replies.push('');
+		throw new Error('The reply was lost');
+	}, {readMany : true, batch : true});
+	const second = dynamic
+	                   ? new DynamicClient({backend : lostBackend, timeoutMs : 5000})
+	                   : new DeviceClient({backend : lostBackend, matchesHeader, timeoutMs : 5000});
+	if (dynamic)
+		equal(second.admit(schema, header, 17), Status.Ok);
+	else
+		truth(second.openSession(17, header));
+	if (dynamic) {
+		const bound = second.bind('FieldWrite', 65536);
+		equal(bound.status, Status.Ok);
+		results.push(await second.writeField(bound.endpoint, dto(777)));
+	} else {
+		results.push(await second.write(control.Config, dto(777)));
+	}
+	equal((dynamic ? results[8].operation : results[8]).status, Status.OutcomeUnknown);
+	truth(second.recoveryRequired);
+	second.close();
 	const state = JSON.parse(await native('state'));
 	equal(state.decoy, [ 0, 0, 0, 0 ]);
 	delete state.decoy;
-	client.close();
-	truth(client.drained);
-	equal(sent.length, 7);
-	equal(replies.length, 7);
+	equal(sent.length, 9);
+	equal(replies.length, 9);
 	return {
 		name : dynamic ? 'js-dynamic' : 'js-static',
 		records : results.map((r, i) => record(r, dynamic, sent[i], replies[i])),
@@ -278,16 +315,16 @@ const frozen = value => {
 const withoutLabels = ({valueStatus, ...value}) =>
     ({...value, ...(value.items ? {items : value.items.map(withoutLabels)} : {})});
 const expectedState = {
-	number : 888,
-	reads : 5,
-	writes : 3,
+	number : 777,
+	reads : 6,
+	writes : 4,
 	commands : 3,
 	services : 5,
 	trace : [
 		[ 2, 1, 0, 1111 ], [ 1, 1, 0, 1000 ], [ 3, 1, 0, 37 ], [ 4, 1, 0, 99 ], [ 1, 1, 1, 112 ],
 		[ 1, 1, 4, 1 ], [ 2, 1, 0, 888 ], [ 1, 1, 0, 888 ], [ 3, 1, 2, 37 ], [ 4, 1, 3, 99 ],
-		[ 4, 1, 0, 55 ], [ 2, 1, 0, 888 ], [ 1, 1, 0, 888 ], [ 3, 1, 2, 37 ], [ 4, 1, 3, 99 ],
-		[ 4, 1, 0, 55 ]
+		[ 4, 1, 0, 55 ], [ 1, 1, 0, 888 ], [ 2, 1, 0, 888 ], [ 1, 1, 0, 888 ], [ 3, 1, 2, 37 ],
+		[ 4, 1, 3, 99 ], [ 4, 1, 0, 55 ], [ 2, 1, 0, 777 ]
 	]
 };
 let report;
@@ -297,14 +334,16 @@ try {
 	equal(surfaces.map(s => s.name), [ 'cpp-static', 'cpp-dynamic', 'js-static', 'js-dynamic' ]);
 	for (const surface of surfaces) {
 		equal(surface.state, expectedState);
-		equal(surface.records.map(r => r.operation), [ 1, 4, 2, 3, 5, 6, 6 ]);
+		equal(surface.records.map(r => r.operation), [ 1, 4, 2, 3, 5, 6, 4, 6, 1 ]);
 		equal(surface.records.map(r => r.hasValue),
-		      [ false, true, false, true, true, true, false ]);
-		equal(surface.records.map(r => r.status), [ 0, 0, 0, 0, 0, 0, 0 ]);
-		equal(surface.records.map(r => r.items.length), [ 0, 0, 0, 0, 2, 5, 5 ]);
+		      [ false, true, false, true, true, true, false, false, false ]);
+		equal(surface.records.map(r => r.status),
+		      [ 0, 0, 0, 0, 0, 0, 0, 0, Status.OutcomeUnknown ]);
+		equal(surface.records.map(r => r.items.length), [ 0, 0, 0, 0, 2, 5, 0, 5, 0 ]);
 		equal(surface.records[5].items.map(i => i.endpointStatus), [ 0, 0, 1, 3, 0 ]);
-		equal(surface.records[6].items.map(i => i.endpointStatus), [ 0, 0, 1, 3, 0 ]);
-		equal(surface.records[6].items.map(i => i.hasValue), [ false, false, false, false, false ]);
+		equal(surface.records[7].items.map(i => i.endpointStatus), [ 0, 0, 1, 3, 0 ]);
+		equal(surface.records[7].items.map(i => i.hasValue), [ false, false, false, false, false ]);
+		equal(surface.records[8].reply, '');
 		equal(surface.records[5].items.map(i => i.valueStatus),
 		      [ 'NoValue', 'Ok', 'NoValue', 'NoValue', 'Ok' ]);
 		for (const [index, record] of surface.records.entries()) {
@@ -312,27 +351,19 @@ try {
 			const frame = new DataView(request.buffer);
 			equal([...request.subarray(0, 4) ], [ 0x54, 0x45, 0x51, 0x31 ]);
 			equal(frame.getUint32(8, true), 17);
-			equal(frame.getUint32(12, true), index + 1);
+			// The lost write is the second connection's first request.
+			equal(frame.getUint32(12, true), index === 8 ? 1 : index + 1);
 		}
 		equal(surface.records.map(withoutLabels), surfaces[0].records.map(withoutLabels));
 	}
-	// Report existing public vocabulary honestly rather than papering over the differences.
-	equal(surfaces[0].records.map(r => r.valueStatus),
-	      [ null, null, null, null, 'Ok', 'Ok', 'Stale' ]);
-	equal(surfaces[1].records.map(r => r.valueStatus),
-	      [ 'NoValue', 'Ok', 'NoValue', 'Ok', 'Ok', 'Ok', 'Stale' ]);
-	equal(surfaces[2].records.map(r => r.valueStatus),
-	      [ null, null, null, null, null, 'Ok', 'Stale' ]);
-	equal(surfaces[3].records.map(r => r.valueStatus),
-	      [ 'NoValue', 'Ok', 'NoValue', 'Ok', 'Ok', 'Ok', 'Stale' ]);
-	for (const [index, surface] of surfaces.entries())
-		equal(surface.records[4].items.map(i => i.valueStatus),
-		      index === 2 ? [ null, null ] : [ 'Ok', 'Ok' ]);
-	equal(surfaces[0].records[6].items.map(i => i.valueStatus), Array(5).fill('Stale'));
-	equal(surfaces[1].records[6].items.map(i => i.valueStatus), Array(5).fill('Stale'));
-	equal(surfaces[2].records[6].items.map(i => i.valueStatus),
-	      [ 'NoValue', 'Stale', 'NoValue', 'NoValue', 'Stale' ]);
-	equal(surfaces[3].records[6].items.map(i => i.valueStatus), Array(5).fill('Stale'));
+	// One rule for every surface (A2): the same value status, step by step.
+	for (const surface of surfaces) {
+		equal(
+		    surface.records.map(r => r.valueStatus),
+		    [ 'NoValue', 'Ok', 'NoValue', 'Ok', 'Ok', 'Ok', 'InvalidPayload', 'Stale', 'NoValue' ]);
+		equal(surface.records[4].items.map(i => i.valueStatus), [ 'Ok', 'Ok' ]);
+		equal(surface.records[7].items.map(i => i.valueStatus), Array(5).fill('Stale'));
+	}
 	const metadata = JSON.parse(await readFile(metadataPath, 'utf8'));
 	const {structuralMetadata} = await import(pathToFileURL(metadataModulePath).href);
 	equal(structuralMetadata, metadata);
