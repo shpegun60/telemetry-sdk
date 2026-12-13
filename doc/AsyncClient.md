@@ -211,10 +211,8 @@ The overall enqueue budget is separate and includes FIFO wait and all attempts:
 | --- | --- | --- |
 | C++ DeviceClient operation / submitEncoded | 30000 ms | Pass `30000` to the operation |
 | JS/TS DeviceClient | 5000 ms | Set constructor `timeoutMs: 30000` |
-| Generated QML DeviceApi | 5000 ms | Set QML `requestTimeoutMs: 30000`, or call C++ `setRequestTimeoutMs(30000)` |
 
-Use these explicit values when comparing platforms. QML accepts overall budgets
-only through 300000 ms. The overall deadline may truncate retries; multiplying
+Use these explicit values when comparing platforms. The overall deadline may truncate retries; multiplying
 reply timeout by send count alone does not account for FIFO or physical-release
 waits. Changing a timeout does not establish physical DMA or IRQ quiescence.
 

@@ -38,6 +38,28 @@ guesses no array budget; `dynamic::HostDynamicClient<N = 16>`
 Batch's completion, which the default 192 bytes refuse
 ([on a PC](DynamicClientUsage.md#on-a-pc)). Both allocate or are large: a
 microcontroller keeps the caller-sized workspace and the defaults.
+## 2026-12-13: The generator emits C++, JS and TS only
+
+ROADMAP B5 (the client's `doc/CLIENT_SYMMETRY.md`). The GUIs use the Dynamic
+client, which reads a device's descriptor at run time; the Static GUI left the
+UX library earlier, and with it the `telemetry-ux-codegen` extension that the
+generator's QML target and UX starters called. They go now: `--targets qml` and
+`--ux-starter` are refused before anything is written, the emitter seam
+(`tools.telemetry_codegen.emitter_api`) and the module-free `telemetry-codegen`
+distribution that pinned core and UX together are removed - install
+`telemetry-codegen-core` - and so are `GeneratedQmlApi.md` and
+`UXGeneratorExtension.md`. Generated C++, JS and TS, `--client-runtime`,
+`--structural-metadata` and `--wire-editing` are unchanged.
+## 2026-12-13: The generated client linked for a Cortex-M7
+
+ROADMAP A3 (the client's `doc/CLIENT_SYMMETRY.md`: S5, closing G7). The
+generated (Static) client was compiled for ARM but never linked in the
+Cortex-M7 job. [`tests/client_handles/arm.py`](../tests/client_handles/README.md#on-a-cortex-m7)
+now links a read, a write, a Command and a Service by path for a Cortex-M7 at
+`-Os` and `-O2` and holds each image to no allocation, no path text and budgets
+for its code (8000 and 11000 bytes) and its largest stack frame (640 and 512
+bytes); with ARM GCC 13.2 it measured 6264 and 8444 bytes, frames of 512 and
+384. The CI's Cortex-M7 job runs it.
 
 ## 2026-12-13: A push nobody asked for reaches the host
 

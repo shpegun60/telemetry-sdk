@@ -9,7 +9,6 @@
 
 [Генератор C++/TS/JS SDK](CodeGenerator.md) ·
 [Generated C++](GeneratedCppApi.md) · [Generated JS/TS](GeneratedTsJsApi.md) ·
-[Generated Qt/QML](GeneratedQmlApi.md) ·
 [Type names, group trees and endpoint handles](GeneratedNamesAndHandles.md) ·
 [Schema compatibility](GeneratedSchemaCompatibility.md) ·
 [Asynchronous client](AsyncClient.md) ·
@@ -27,7 +26,6 @@
 [Simpler host API: reviewed plan and acceptance](HostApiRoadmap.md) ·
 [Optional structural metadata](GeneratedMetadata.md) ·
 [Installed SDK packages](SDKPackages.md) ·
-[Optional UX generator](UXGeneratorExtension.md) ·
 [Optional Qt transport components](QtTransport.md) ·
 [Typed C++ Mixed Batch](StaticBatch.md) ·
 [ReadMany mapping prototype](ReadManyMapping.md) ·

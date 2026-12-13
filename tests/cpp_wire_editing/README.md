@@ -23,11 +23,10 @@ allocation, scratch DTO, runtime Descriptor parser, Qt or transport dependency.
 The caller keeps input stable for the synchronous call; this function does not
 snapshot an aliased or concurrently changing seed.
 
-`--ux-starter qml` requires `--targets qml --structural-metadata` and enables this
-writer automatically. It requires the matching installed UX extension to expose
-`generate_qml_configurator(schema)`. The ordinary QML generator and default C++
-output remain unchanged. An existing web starter by itself still changes only
-its JS/TS codecs; add explicit `--wire-editing` to enable the C++ helper too.
+`--wire-editing` enables this writer; default C++ output is unchanged by it, and
+generating JS beside C++ changes no C++ byte. The QML target and the UX starters
+left the generator with the Static GUI (ROADMAP B5): `--targets qml` and
+`--ux-starter` are refused before anything is written.
 
 Run with a fresh external directory:
 
