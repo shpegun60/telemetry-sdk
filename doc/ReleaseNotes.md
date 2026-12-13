@@ -5,6 +5,14 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-13: A Batch's outcomes kept when a value cannot be read (C++ Dynamic)
+
+The last step of ROADMAP A2. A Batch reply read whole with a successful item's
+DTO that is not canonical no longer publishes zero items in the C++ Dynamic
+client: every item keeps its outcome - Accepted, Executed, refused - and carries
+`InvalidPayload` with no value, as the C++ Static and both JS clients already
+did. A reply that breaks the Batch wire rules still publishes no item.
+
 ## 2026-12-13: One rule for admitting again
 
 ROADMAP A5 (the client's `doc/CLIENT_SYMMETRY.md`, G4), the owner's rule of 13

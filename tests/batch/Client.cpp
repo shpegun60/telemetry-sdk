@@ -63,7 +63,8 @@ struct BatchObserved {
 	unsigned calls = 0;
 	cl::Status status = cl::Status::Busy;
 	bt::ValueStatus valueStatus = bt::ValueStatus::NoValue;
-	unsigned count = 0;
+	unsigned count = 0, itemsInvalid = 0;
+	bool firstSucceeded = false;
 
 	void operator()(const bt::BatchResult& result) noexcept
 	{
@@ -71,6 +72,10 @@ struct BatchObserved {
 		status = result.operation.status;
 		valueStatus = result.valueStatus;
 		count = result.count;
+		itemsInvalid = 0;
+		for (unsigned i = 0; i < result.count; ++i)
+			itemsInvalid += result.items[i].valueStatus == bt::ValueStatus::InvalidPayload;
+		firstSucceeded = result.count != 0 && result.items[0].operation.succeeded();
 		if (valueStatus != bt::ValueStatus::Ok)
 			for (const auto& item : result.items)
 				CHECK(!item.hasValue());
@@ -309,7 +314,11 @@ static void malformedLaterValue() noexcept
 		CHECK(h.client.onReply(cl::Input{h.reply}.first(size), packet.session, packet.requestId));
 		CHECK(observed.calls == 1 && observed.status == cl::Status::Ok &&
 		      observed.valueStatus == bt::ValueStatus::InvalidPayload);
-		CHECK(observed.count == 0);
+		// A broken reply publishes no item (G3); one read whole with an
+		// unreadable value keeps both outcomes, each InvalidPayload, no value.
+		CHECK(observed.count == (mutation == 3 ? 2u : 0u));
+		if (mutation == 3)
+			CHECK(observed.itemsInvalid == 2 && observed.firstSucceeded);
 	}
 }
 
