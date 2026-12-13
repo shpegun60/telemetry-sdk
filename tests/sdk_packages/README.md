@@ -9,9 +9,9 @@ private ESM tarball, and builds/installs the Python wheel through its source arc
 Its simulated 32-bit downstream CMake check accepts the header-only prefix and
 refuses a mismatched compiled prefix; it does not execute an MCU binary.
 The installed core CLI generates C++/JS/TS with canonical optional runtime assets
-after the prepared source has been renamed. Selecting QML without the optional
-UX extension must fail clearly before output publication. The full compatibility
-package and UX extension have a separate three-wheel integration suite.
+after the prepared source has been renamed. Selecting QML, which left the
+generator with the Static GUI (ROADMAP B5), must be refused before output
+publication.
 No registry publication or GUI is involved.
 
 An external CMake-only fixture installs a newer patch (currently `0.1.7`) from

@@ -25,7 +25,7 @@ from .schema import load_schema
 
 MANIFEST = "manifest.json"
 FORMAT = "telemetry-codegen-owned-output-v1"
-TARGETS = ("cpp", "js", "ts", "qml")
+TARGETS = ("cpp", "js", "ts")
 
 
 def _json(value):
@@ -45,7 +45,7 @@ def _path(name):
 def _targets(value):
     names = value.split(",") if isinstance(value, str) else list(value)
     if not names or any(name not in TARGETS for name in names):
-        raise ValueError("targets must be a comma-separated selection of cpp,ts,js,qml")
+        raise ValueError("targets must be a comma-separated selection of cpp,ts,js")
     return tuple(sorted(set(names)))
 
 
@@ -129,55 +129,12 @@ def attribute_listing(schema):
     return rows
 
 
-def _ux_extension():
-    """Load only on explicit UX selection; no bundled alternate implementation."""
-    from .emitter_api import API_VERSION, IR_VERSION, SDK_VERSION
-    try:
-        extension = importlib.import_module('telemetry_ux_codegen')
-    except ModuleNotFoundError as error:
-        if error.name == 'telemetry_ux_codegen':
-            raise ImportError('UX generation requires telemetry-ux-codegen==' + SDK_VERSION +
-                              '; install it in the generator environment') from error
-        raise ImportError('Cannot import installed Telemetry UX: ' + str(error)) from error
-    except ImportError as error:
-        raise ImportError('Cannot import installed Telemetry UX: ' + str(error)) from error
-    for name, expected in (('API_VERSION', API_VERSION), ('IR_VERSION', IR_VERSION),
-                           ('SDK_VERSION', SDK_VERSION)):
-        actual = getattr(extension, name, None)
-        if type(actual) is not type(expected) or actual != expected:
-            raise ValueError('Incompatible Telemetry UX ' + name + '; expected ' + str(expected))
-    return extension
-
-
-def _ux_target(extension, name, schema):
-    from .emitter_api import GeneratedTarget
-    from collections.abc import Mapping
-    generate = getattr(extension, name, None)
-    if not callable(generate):
-        raise ValueError('Telemetry UX must provide ' + name + '(schema)')
-    result = generate(schema)
-    if (not isinstance(result, GeneratedTarget) or not isinstance(result.files, Mapping)
-            or not isinstance(result.symbol_mapping, dict)):
-        raise ValueError('Telemetry UX must return GeneratedTarget with a symbol_mapping dictionary')
-    return result
-
-
-def render(schema, targets, client_runtime=False, structural_metadata=False, ux_starter=None,
-           wire_editing=False):
+def render(schema, targets, client_runtime=False, structural_metadata=False, wire_editing=False):
     """Import selected emitters lazily; no transport or compiler is required."""
     targets = _targets(targets)
     if client_runtime and not set(targets) & {"js", "ts"}:
         raise ValueError("--client-runtime requires a js or ts target")
-    if ux_starter not in (None, 'web', 'qml'):
-        raise ValueError('--ux-starter must be web or qml')
-    if ux_starter == 'web' and ('js' not in targets or not structural_metadata):
-        raise ValueError('--ux-starter web requires an explicit js target and --structural-metadata')
-    if ux_starter == 'qml' and ('qml' not in targets or not structural_metadata):
-        raise ValueError('--ux-starter qml requires an explicit qml target and --structural-metadata')
-    cpp_wire_editing = wire_editing or ux_starter == 'qml'
-    wire_editing = wire_editing or ux_starter is not None
     files, seen = {}, set()
-    effective = tuple(sorted(set(targets) | ({"cpp"} if "qml" in targets else set())))
 
     def append(result):
         if not isinstance(result, dict):
@@ -191,38 +148,19 @@ def render(schema, targets, client_runtime=False, structural_metadata=False, ux_
             seen.add(name.casefold())
             files[name] = content.encode("utf-8")
 
-    qml_result = web_result = None
-    if 'qml' in targets or ux_starter is not None:
-        # Resolve only an explicitly requested extension. Incompatible installed
-        # UX is an error; no bundled second implementation or silent fallback.
-        extension = _ux_extension()
-        if 'qml' in targets:
-            qml_result = _ux_target(extension, 'generate_qml_configurator' if ux_starter == 'qml'
-                                    else 'generate_qml', schema)
-        if ux_starter == 'web':
-            web_result = _ux_target(extension, 'generate_web_starter', schema)
-
-    for target in effective:
-        if target == 'qml':
-            append(dict(qml_result.files))
-            continue
-        module = importlib.import_module(".generators." + (target if target in ("cpp", "qml") else "web"),
-                                         __package__)
-        generate = getattr(module, "generate" if target in ("cpp", "qml") else "generate_" + target)
+    for target in targets:
+        module = importlib.import_module(".generators." + ("cpp" if target == "cpp" else "web"), __package__)
+        generate = getattr(module, "generate" if target == "cpp" else "generate_" + target)
         options = {}
-        if target in ('js', 'ts'):
-            if client_runtime:
-                options['client_runtime'] = True
-        if ((target == 'cpp' and cpp_wire_editing) or
-                (target in ('js', 'ts') and wire_editing)):
+        if target in ('js', 'ts') and client_runtime:
+            options['client_runtime'] = True
+        if wire_editing:
             options['wire_editing'] = True
         result = generate(schema, **options)
         append(result)
     if structural_metadata:
         from .generators.metadata import generate
-        append(generate(schema, effective))
-    if web_result is not None:
-        append(dict(web_result.files))
+        append(generate(schema, targets))
     hashes = {name: hashlib.sha256(data).hexdigest() for name, data in sorted(files.items())}
     manifest = dict(format=FORMAT, descriptor_sha256=schema.descriptor_sha256,
                     descriptor_fingerprint=f"0x{schema.fingerprint:016x}",
@@ -235,12 +173,6 @@ def render(schema, targets, client_runtime=False, structural_metadata=False, ux_
         manifest["options"]["structural_metadata"] = True
     if wire_editing:
         manifest['options']['wire_editing'] = True
-    if "qml" in targets:
-        manifest["generated_symbol_mapping"]["qml"] = qml_result.symbol_mapping
-    if ux_starter is not None:
-        manifest['options']['ux_starter'] = ux_starter
-    if web_result is not None:
-        manifest['generated_symbol_mapping']['web_starter'] = web_result.symbol_mapping
     files[MANIFEST] = _json(manifest).encode("utf-8")
     return files
 
@@ -449,10 +381,8 @@ def main(argv=None):
     generate.add_argument("--client-runtime", action="store_true", help="include optional JS/TS asynchronous FIFO client")
     generate.add_argument("--structural-metadata", action="store_true",
                           help="include optional wire type/catalog/endpoint metadata; no UI hints")
-    generate.add_argument('--ux-starter', choices=('web', 'qml'),
-                          help='include an optional host-client-owned UX starter; requires its target and structural metadata')
     generate.add_argument('--wire-editing', action='store_true',
-                          help='include optional C++/JS/TS codecs preserving original NaN wire bits; enabled by UX starters')
+                          help='include optional C++/JS/TS codecs preserving original NaN wire bits')
     generate.add_argument("--namespace", default="device_api")
     generate.add_argument("--output", required=True)
     generate.add_argument("--check", action="store_true", help="compare without modifying any files")
@@ -485,8 +415,7 @@ def main(argv=None):
                              symbols=symbol_mapping(schema))), end="")
         else:
             files = render(schema, _targets(args.targets), client_runtime=args.client_runtime,
-                           structural_metadata=args.structural_metadata, ux_starter=args.ux_starter,
-                           wire_editing=args.wire_editing)
+                           structural_metadata=args.structural_metadata, wire_editing=args.wire_editing)
             publish(files, args.output, args.check)
             print(("Verified " if args.check else "Generated ") + str(len(files) - 1) + " files")
         return 0

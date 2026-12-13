@@ -105,49 +105,19 @@ an error before output publication. `--structural-metadata` is opt-in and leaves
 the normal generated files unchanged. `--check` verifies existing owned output
 without rewriting it. See [code generation](CodeGenerator.md) for output ownership.
 
-The optional `telemetry-ux-codegen==0.1.0` package adds `--targets qml` and includes
-the C++ target automatically. It uses the same core parser, CLI and output
-transaction. Emitting it needs no Qt Python runtime; compiling its generated
-module still needs the documented Qt kit. Without the extension, selecting
-`qml` gives an installation diagnostic before output publication.
-
-The same matching UX extension can emit a thin browser entry page:
-
-```sh
-telemetry-codegen generate descriptor.bin --targets js --structural-metadata \
-  --ux-starter web --output /external/device-sdk
-```
-
-This explicit option requires both the JavaScript target and structural metadata.
-Its three `ui` files import the generated bindings and installed `telemetry-ux/web`
-presentation. `mountDevice(host, {client})` receives the application's admitted
-`DeviceClient` and returns its presentation provider and unmount function. The
-application owns transport, connection and session lifecycle. The UX generator
-owns the starter implementation; the SDK retains parsing, output validation and
-guarded publication. Default headless and QML outputs remain unchanged.
-
-Install the matching local core and UX wheels, or use the module-free full
-distribution to select both:
+The QML target, the browser starter and the optional `telemetry-ux-codegen`
+extension that emitted them left with the Static GUI (the client's ROADMAP B5),
+and with them the module-free `telemetry-codegen` distribution that pinned core
+and UX together. Install `telemetry-codegen-core`:
 
 ```sh
 /external/codegen-env/bin/python -m pip install --no-index \
-  --find-links /external/packages telemetry-codegen==0.1.0
+  --find-links /external/packages telemetry-codegen-core==0.1.0
 ```
 
-Use a fresh environment when migrating from the older monolithic
-`telemetry-codegen` package. Alternatively, explicitly uninstall the old package
-**before** installing the new core/full packages:
-
-```sh
-python -m pip uninstall telemetry-codegen
-python -m pip install --no-index --find-links /external/packages \
-  telemetry-codegen==0.1.0
-```
-
-This is not a transparent in-place upgrade: the old monolithic distribution and
-new core own the same module paths and command. Installing both owners and then
-uninstalling the old one could remove the new core's files. The new full package
-owns no modules or entrypoint; it only pins the matching core and UX dependencies.
+An environment holding the older monolithic or full `telemetry-codegen` package
+uninstalls it **before** installing core: they own the same module paths and
+command, and uninstalling the old owner afterwards could remove core's files.
 
 Maintainers build wheels from an external prepared source copy so setuptools
 build output does not enter the SDK checkout. The
@@ -159,7 +129,6 @@ a source archive and then tests installed consumers with that source unavailable
 The maintained package suite checks relocated CMake consumption, same-minor patch
 selection, explicit `EXACT` requests and incompatible-version refusal, a
 packed/installed ESM consumer and strict TypeScript imports,
-and a core wheel-installed CLI with canonical runtime resources. The optional
-UX extension has a separate three-wheel compatibility and migration gate.
-The package suite performs no
+and a core wheel-installed CLI with canonical runtime resources; it refuses the
+QML target before publishing anything. The package suite performs no
 registry publication, hardware access or physical transport qualification.

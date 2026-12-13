@@ -5,6 +5,18 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-13: The generator emits C++, JS and TS only
+
+ROADMAP B5 (the client's `doc/CLIENT_SYMMETRY.md`). The GUIs use the Dynamic
+client, which reads a device's descriptor at run time; the Static GUI left the
+UX library earlier, and with it the `telemetry-ux-codegen` extension that the
+generator's QML target and UX starters called. They go now: `--targets qml` and
+`--ux-starter` are refused before anything is written, the emitter seam
+(`tools.telemetry_codegen.emitter_api`) and the module-free `telemetry-codegen`
+distribution that pinned core and UX together are removed - install
+`telemetry-codegen-core` - and so are `GeneratedQmlApi.md` and
+`UXGeneratorExtension.md`. Generated C++, JS and TS, `--client-runtime`,
+`--structural-metadata` and `--wire-editing` are unchanged.
 ## 2026-12-13: The generated client linked for a Cortex-M7
 
 ROADMAP A3 (the client's `doc/CLIENT_SYMMETRY.md`: S5, closing G7). The
