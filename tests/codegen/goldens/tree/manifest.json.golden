@@ -7,7 +7,7 @@
   ],
   "format": "telemetry-codegen-owned-output-v1",
   "generated_files": {
-    "cpp/device_api/ClientBindings.hpp": "83a3a17b1529f59cd24de439175b82eb16fe9950f789b1b0f63be3274a55cd7c",
+    "cpp/device_api/ClientBindings.hpp": "9c80ae5e5fc81db003f8fb8c256eb0fc653ee80183f830f6174a74d696783f1f",
     "cpp/device_api/Codec.hpp": "5211abb6cfe641b3743035a8735562b0cc42b792d59fac5d8b02ed5189e9ce83",
     "cpp/device_api/EncodedBindings.hpp": "e686a70066c99246379b0e9344a1b4396c102503a9757f72324d088a85716f7d",
     "cpp/device_api/Endpoints.hpp": "fd5acff37f47a07f0a819b34b201499d19999a817ba592d639b79ed6f97d5a4e",
