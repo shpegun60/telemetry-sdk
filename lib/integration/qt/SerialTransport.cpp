@@ -64,6 +64,9 @@ struct SerialTransport::Impl {
 	QTimer timeout, discoveryTimeout, serviceTimer;
 	DescriptorBootstrap discovery;
 	QString identity;
+	// Where a session opens it.
+	QString targetPort;
+	qint32 targetBaud = 115200;
 	std::unique_ptr<Link> link;
 	std::unique_ptr<Adapter> adapter;
 	std::optional<Link::Message> stagedMessage;
@@ -271,7 +274,7 @@ struct SerialTransport::Impl {
 };
 
 SerialTransport::SerialTransport(QObject* parent)
-    : DeviceTransport(parent), impl_(std::make_unique<Impl>(*this))
+    : SessionTransport(parent), impl_(std::make_unique<Impl>(*this))
 {}
 
 SerialTransport::~SerialTransport()
@@ -320,6 +323,23 @@ void SerialTransport::connectToWithEncoded(const QString& name, qint32 baud,
 		return;
 	}
 	connectPort(name, baud, requestedSession);
+}
+
+void SerialTransport::setTarget(const QString& port, qint32 baud)
+{
+	impl_->targetPort = port.trimmed();
+	impl_->targetBaud = baud;
+}
+
+QString SerialTransport::target() const
+{
+	return impl_->targetPort.isEmpty() ? QString{}
+	                                   : QStringLiteral("serial:%1").arg(impl_->targetPort);
+}
+
+void SerialTransport::open(quint32 requestedSession)
+{
+	connectToWithEncoded(impl_->targetPort, impl_->targetBaud, requestedSession);
 }
 
 void SerialTransport::connectPort(const QString& name, qint32 baud, quint32 requestedSession)

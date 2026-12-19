@@ -1,6 +1,8 @@
 /* Actual serial CLI and board Protocol over real host PTYs. MIT. */
 #include "../../examples/nucleo_h7s3l8/Protocol.hpp"
 #include "../../lib/integration/serial/Profile.hpp"
+#include <integration/qt/ConnectionSession.hpp>
+#include <integration/qt/SerialTransport.hpp>
 #include <cobs/Cobs.h>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QElapsedTimer>
@@ -12,6 +14,8 @@
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
 #include <array>
+#include <functional>
+#include <memory>
 #include <cstdio>
 #include <cstdlib>
 #ifdef Q_OS_UNIX
@@ -147,6 +151,63 @@ public:
 		CHECK(link_.send(message) == wire::SendResult::Sent);
 	}
 };
+
+bool await(const std::function<bool()>& done)
+{
+	QElapsedTimer deadline;
+	deadline.start();
+	while (!done() && deadline.elapsed() < 20000) {
+		QCoreApplication::processEvents();
+		QThread::msleep(1);
+	}
+	return done();
+}
+
+// A ConnectionSession over the serial transport it is given, as over TCP: the
+// device admitted, a value read, the connection ended and made again.
+void sessionOverSerial()
+{
+	namespace qt = telemetry::integration::qt;
+	Peer peer{0};
+	qt::ConnectionSession session;
+	// Nothing to connect to: said, and nothing opened.
+	CHECK(!session.connectTransport(nullptr) && !session.lastError().isEmpty());
+	CHECK(!session.connectTransport(std::make_unique<qt::SerialTransport>()) &&
+	      !session.connecting());
+	const auto open = [&] {
+		auto serial = std::make_unique<qt::SerialTransport>();
+		serial->setTarget(peer.name(), 115200);
+		CHECK(serial->target() == QStringLiteral("serial:") + peer.name());
+		return session.connectTransport(std::move(serial));
+	};
+	CHECK(open() && session.connecting());
+	CHECK(await([&] {
+		return session.ready();
+	}));
+	const auto storage = session.storage();
+	CHECK(storage && storage->schema.valid());
+	const auto fields = storage->schema.endpoints(telemetry::descriptor::Category::Field);
+	CHECK(!fields.empty());
+	bool read = false;
+	CHECK(session.readFieldValue(
+	    fields.front().id,
+	    [&read](const telemetry::integration::dynamic::DynamicResult& result) noexcept {
+		    read = result.operation.succeeded() && result.hasValue();
+	    }));
+	CHECK(await([&] {
+		return read;
+	}));
+	session.disconnect();
+	CHECK(await([&] {
+		return !session.ready() && !session.connecting();
+	}));
+	CHECK(open() && await([&] {
+		      return session.ready();
+	      }) &&
+	      session.storage() != storage);
+	session.disconnect();
+	std::printf("ReadMany serial: a session over the serial transport\n");
+}
 #endif
 } // namespace
 
@@ -242,6 +303,7 @@ int main(int argc, char** argv)
 			CHECK(!report["error"].toString().isEmpty());
 		}
 	}
+	sessionOverSerial();
 	std::printf("ReadMany Serial checks=%u pty=1\n", checks);
 #else
 	(void)argv;

@@ -141,7 +141,7 @@ def main():
         bootstrap_checks = counted_result(bootstrap_output, 'bootstrap', 4593)
         runtime = run("runtime", [serial, cli, output])
         pty = os.name != 'nt'
-        serial_checks = counted_result(runtime, 'serial', 220 if pty else 1, pty)
+        serial_checks = counted_result(runtime, 'serial', 230 if pty else 1, pty)
         report["executions"] = dict(bootstrap_checks=bootstrap_checks, checks=serial_checks, pty=pty)
         run("invalid-arguments", [cli, "--report", output / "invalid.json"], expected=1)
         if json.loads((output / "invalid.json").read_text())["passed"]:

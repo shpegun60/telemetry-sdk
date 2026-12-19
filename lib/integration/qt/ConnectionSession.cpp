@@ -27,13 +27,14 @@ struct ConnectionSession::Impl {
 	QTimer timer;
 	std::shared_ptr<ConnectionStorage> current, retired;
 	std::shared_ptr<FilesOnlyStorage> filesOnly;
-	std::unique_ptr<TcpTransport> transport;
+	std::unique_ptr<SessionTransport> transport;
 	ConnectionSession::Limitation limitation = ConnectionSession::Limitation::None;
 	QStringList discoveredPaths;
 	QString limitationText;
 	quint64 refusedDescriptorSize = 0, descriptorReceived = 0, descriptorTotal = 0;
-	QString host, peerAddress, retiredHost, retiredAddress, error;
-	quint16 port = 0, retiredPort = 0;
+	// Where the transport connects (SessionTransport::target()), and the one a
+	// session to recover is with.
+	QString target, peerAddress, retiredTarget, retiredAddress, error;
 	quint32 lastSession = 0;
 	quint64 generation = 0;
 	int writeChunk = 0, exchangeTimeout = 10000;
@@ -286,10 +287,9 @@ struct ConnectionSession::Impl {
 			publishProgress();
 			if (current->inspector.recoveryRequired()) {
 				if (retired)
-					qFatal("A previous TCP session still requires recovery");
+					qFatal("A previous session still requires recovery");
 				retired = current;
-				retiredHost = host;
-				retiredPort = port;
+				retiredTarget = target;
 				retiredAddress = peerAddress;
 			}
 			current.reset();
@@ -1298,17 +1298,15 @@ struct ConnectionSession::Impl {
 			// This named server profile serializes each client and completes old
 			// native work before allowing the next full Resource transcript. TCP
 			// closure alone never supplies this remote supersession proof.
-			if (host != retiredHost || port != retiredPort ||
-			    transport->peerAddress() != retiredAddress)
+			if (target != retiredTarget || transport->peerAddress() != retiredAddress)
 				failure = QStringLiteral("Reconnect the previous peer to finish session recovery");
 			else if (!retired->inspector.confirmQuiescence(
 			             {retired->inspector.session(), true, true, true}))
 				failure = QStringLiteral("Previous session recovery could not be confirmed");
 			else {
 				retired.reset();
-				retiredHost.clear();
+				retiredTarget.clear();
 				retiredAddress.clear();
-				retiredPort = 0;
 			}
 		}
 		if (failure.isEmpty())
@@ -1492,9 +1490,26 @@ bool ConnectionSession::connectTcpReference(const QString& inputHost, quint16 in
 	QHostAddress numeric;
 	if (numeric.setAddress(normalized))
 		normalized = numeric.toString().toLower();
-	if (normalized.isEmpty() || !inputPort ||
-	    state->lastSession == std::numeric_limits<quint32>::max()) {
+	if (normalized.isEmpty() || !inputPort) {
 		state->error = QStringLiteral("A host, nonzero port and unused session ID are required");
+		state->notify();
+		return false;
+	}
+	auto transport = std::make_unique<TcpTransport>();
+	transport->setTarget(normalized, inputPort);
+	return connectTransport(std::move(transport));
+}
+
+bool ConnectionSession::connectTransport(std::unique_ptr<SessionTransport> given)
+{
+	Q_ASSERT(thread() == QThread::currentThread());
+	const auto state = d;
+	if (state->terminal || state->working || state->retiring)
+		return false;
+	const auto target = given ? given->target() : QString{};
+	if (target.isEmpty() || state->lastSession == std::numeric_limits<quint32>::max()) {
+		state->error =
+		    QStringLiteral("A transport with a target and an unused session ID are required");
 		state->notify();
 		return false;
 	}
@@ -1505,21 +1520,20 @@ bool ConnectionSession::connectTcpReference(const QString& inputHost, quint16 in
 		state->working = false;
 		return false;
 	}
-	if (state->retired && (normalized != state->retiredHost || inputPort != state->retiredPort)) {
+	if (state->retired && target != state->retiredTarget) {
 		state->working = false;
 		state->error = QStringLiteral("Reconnect the previous peer to finish session recovery");
 		state->notify();
 		return false;
 	}
-	state->host = normalized;
-	state->port = inputPort;
+	state->target = target;
 	state->error.clear();
 	state->limitation = Limitation::None;
 	state->discoveredPaths.clear();
 	state->refusedDescriptorSize = 0;
 	state->descriptorReceived = state->descriptorTotal = 0;
 	state->opening = true;
-	state->transport = std::make_unique<TcpTransport>();
+	state->transport = std::move(given);
 	state->transport->setWriteChunkBytes(state->writeChunk);
 	state->transport->setTimeout(state->exchangeTimeout);
 	const auto epoch = state->generation;
@@ -1587,7 +1601,7 @@ bool ConnectionSession::connectTcpReference(const QString& inputHost, quint16 in
 	    },
 	    Qt::QueuedConnection);
 	QObject::connect(
-	    state->transport.get(), &LinkTransport::discoveryProgressed, this,
+	    state->transport.get(), &SessionTransport::discoveryProgressed, this,
 	    [weak, epoch](quint64 received, quint64 total) {
 		    if (const auto value = weak.lock(); value && value->generation == epoch) {
 			    value->descriptorReceived = received;
@@ -1598,13 +1612,13 @@ bool ConnectionSession::connectTcpReference(const QString& inputHost, quint16 in
 	    },
 	    Qt::QueuedConnection);
 	QObject::connect(
-	    state->transport.get(), &LinkTransport::filesOnlyReached, this,
+	    state->transport.get(), &SessionTransport::filesOnlyReached, this,
 	    [weak, epoch] {
 		    if (const auto value = weak.lock())
 			    value->filesOnlyDiscovered(epoch);
 	    },
 	    Qt::QueuedConnection);
-	state->transport->connectToWithEncoded(normalized, inputPort, state->lastSession + 1);
+	state->transport->open(state->lastSession + 1);
 	state->working = false;
 	state->notify();
 	return true;

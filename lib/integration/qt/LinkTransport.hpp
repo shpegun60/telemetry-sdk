@@ -16,12 +16,12 @@
 
 #include <integration/link/Framer.hpp>
 #include <integration/qt/DescriptorBootstrap.hpp>
-#include <integration/qt/DeviceTransport.hpp>
 #include <integration/qt/Link.hpp>
+#include <integration/qt/SessionTransport.hpp>
 #include <memory>
 
 namespace telemetry::integration::qt {
-class LinkTransport : public telemetry::integration::qt::DeviceTransport {
+class LinkTransport : public telemetry::integration::qt::SessionTransport {
 
 	Q_OBJECT
 
@@ -38,8 +38,8 @@ public:
 	              std::unique_ptr<telemetry::integration::link::Framer> framer, Options options,
 	              QObject* parent = nullptr);
 	~LinkTransport() override;
-	QByteArray readManyCapability() const;
-	QByteArray batchCapability() const;
+	QByteArray readManyCapability() const override;
+	QByteArray batchCapability() const override;
 	void close() override;
 	bool ready() const noexcept override;
 	bool canStage() const noexcept override;
@@ -53,23 +53,17 @@ public:
 	// Discovery listed the device's files correctly but found no usable
 	// descriptor: telemetry is refused, and only Resource requests are staged,
 	// for the files. ready() stays false; discoveryRefusal() says why.
-	bool filesOnly() const noexcept;
+	bool filesOnly() const noexcept override;
 	// Narrows a discovered connection to files only, when its descriptor was
 	// read but the session cannot use it. False unless the stream is settled.
-	bool restrictToFiles() noexcept;
-	DescriptorBootstrap::Refusal discoveryRefusal() const noexcept;
+	bool restrictToFiles() noexcept override;
+	DescriptorBootstrap::Refusal discoveryRefusal() const noexcept override;
 	// The paths discovery listed, at most DescriptorBootstrap::maxPaths.
-	QStringList discoveredPaths() const;
+	QStringList discoveredPaths() const override;
 	// The descriptor's size when its size refused it.
-	quint64 refusedDescriptorSize() const noexcept;
+	quint64 refusedDescriptorSize() const noexcept override;
 	// Every LinkTransport frames Resource replies through its framer.
 	bool supportsResourceReplies() const noexcept override;
-
-Q_SIGNALS:
-	// Discovery ended in filesOnly(); queued after the last discovery reply.
-	void filesOnlyReached();
-	// The descriptor being read while connecting: bytes so far of its size.
-	void discoveryProgressed(quint64 received, quint64 total);
 
 protected:
 	Link& link() noexcept;
