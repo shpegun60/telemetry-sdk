@@ -16,6 +16,8 @@
 
 #include "../RuntimeSchema.hpp"
 
+#include <wire/Bytes.hpp>
+
 #include <array>
 #include <bit>
 #include <cstddef>
@@ -31,31 +33,11 @@ inline constexpr std::uint8_t defaultTag = 0x03;
 inline constexpr std::uint8_t stepTag = 0x04;
 inline constexpr std::size_t maxUnitBytes = 32;
 
-[[nodiscard]] inline std::uint64_t littleEndian(std::span<const std::byte> bytes) noexcept
+// A number's bytes; 8 for a code that is none (only valid ones reach here).
+[[nodiscard]] constexpr std::size_t numberBytes(ScalarCode code) noexcept
 {
-	std::uint64_t value = 0;
-	for (std::size_t i = 0; i < bytes.size() && i < 8; ++i)
-		value |= std::uint64_t{std::to_integer<std::uint8_t>(bytes[i])} << (8 * i);
-	return value;
-}
-
-[[nodiscard]] constexpr std::size_t scalarBytes(ScalarCode code) noexcept
-{
-	switch (code) {
-		case ScalarCode::Bool:
-		case ScalarCode::U8:
-		case ScalarCode::S8:
-			return 1;
-		case ScalarCode::U16:
-		case ScalarCode::S16:
-			return 2;
-		case ScalarCode::U32:
-		case ScalarCode::S32:
-		case ScalarCode::F32:
-			return 4;
-		default:
-			return 8;
-	}
+	const auto bytes = scalarBytes(code);
+	return bytes != 0 ? bytes : 8;
 }
 
 // A number: a scalar other than bool. Range and Unit apply to it, or to an
@@ -74,8 +56,8 @@ inline constexpr std::size_t maxUnitBytes = 32;
 [[nodiscard]] inline int compareNumbers(ScalarCode code, std::span<const std::byte> a,
                                         std::span<const std::byte> b) noexcept
 {
-	const auto x = littleEndian(a), y = littleEndian(b);
-	const auto bits = 8 * scalarBytes(code);
+	const auto x = wire::loadLeBits(a), y = wire::loadLeBits(b);
+	const auto bits = 8 * numberBytes(code);
 	switch (code) {
 		case ScalarCode::F32: {
 			const auto p = std::bit_cast<float>(static_cast<std::uint32_t>(x));
@@ -102,7 +84,7 @@ inline constexpr std::size_t maxUnitBytes = 32;
 
 [[nodiscard]] inline bool finiteNumber(ScalarCode code, std::span<const std::byte> bytes) noexcept
 {
-	const auto bits = littleEndian(bytes);
+	const auto bits = wire::loadLeBits(bytes);
 	if (code == ScalarCode::F32)
 		return (bits & 0x7f800000u) != 0x7f800000u;
 	if (code == ScalarCode::F64)
@@ -123,7 +105,7 @@ inline constexpr std::size_t maxUnitBytes = 32;
 			return type->scalarCode != ScalarCode::Bool ||
 			       std::to_integer<std::uint8_t>(bytes[0]) <= 1;
 		case TypeKind::Enum: {
-			const auto code = littleEndian(bytes);
+			const auto code = wire::loadLeBits(bytes);
 			for (const auto& entry : tables.enums.subspan(type->firstEnum, type->enumCount))
 				if (entry.codeBits == code)
 					return true;
@@ -163,7 +145,7 @@ inline constexpr std::size_t maxUnitBytes = 32;
 {
 	if (bytes.size() < 4)
 		return 0;
-	const auto size = littleEndian(bytes.first(4));
+	const auto size = wire::loadLeBits(bytes.first(4));
 	if (size == 0 || size > maxUnitBytes || size > bytes.size() - 4)
 		return 0;
 	const auto* data = reinterpret_cast<const char*>(bytes.data() + 4);
@@ -207,7 +189,7 @@ inline constexpr std::size_t maxUnitBytes = 32;
 {
 	if (tag == rangeTag) {
 		const auto code = numberCode(tables, id);
-		const auto width = scalarBytes(code);
+		const auto width = numberBytes(code);
 		if (code == ScalarCode::Bool || bytes.size() < 2 * width)
 			return 0;
 		const auto low = bytes.first(width), high = bytes.subspan(width, width);
@@ -221,7 +203,7 @@ inline constexpr std::size_t maxUnitBytes = 32;
 	if (tag == stepTag) {
 		// One number of the value's type, finite and above zero.
 		const auto code = numberCode(tables, id);
-		const auto width = scalarBytes(code);
+		const auto width = numberBytes(code);
 		const std::array<std::byte, 8> zero{};
 		if (code == ScalarCode::Bool || bytes.size() < width)
 			return 0;
@@ -244,7 +226,7 @@ inline constexpr std::size_t maxUnitBytes = 32;
                                         std::span<const std::byte> value) noexcept
 {
 	const auto code = numberCode(tables, id);
-	const auto width = scalarBytes(code);
+	const auto width = numberBytes(code);
 	const auto low = range.first(width), high = range.subspan(width, width);
 	for (std::size_t at = 0; at + width <= value.size(); at += width) {
 		const auto number = value.subspan(at, width);
@@ -266,7 +248,7 @@ inline void forEachAttribute(std::span<const std::byte> area, Visit&& visit) noe
 	std::size_t at = 0;
 	while (at + 5 <= area.size()) {
 		const auto tag = std::to_integer<std::uint8_t>(area[at]);
-		const auto length = static_cast<std::size_t>(littleEndian(area.subspan(at + 1, 4)));
+		const auto length = static_cast<std::size_t>(wire::loadLeBits(area.subspan(at + 1, 4)));
 		if (length > area.size() - at - 5)
 			return;
 		if (!visit(Attribute{tag, area.subspan(at + 5, length)}))
@@ -523,14 +505,14 @@ inline Result<ValueLimits> RuntimeSchema::limitsFrom(TypeId start, std::string_v
 			return true;
 		if (attribute.tag == detail::rangeTag) {
 			result.number = detail::numberCode(tables, itemType);
-			const auto width = detail::scalarBytes(result.number);
+			const auto width = detail::numberBytes(result.number);
 			result.low = item.first(width);
 			result.high = item.subspan(width, width);
 		} else if (attribute.tag == detail::unitTag) {
 			(void)detail::unitItem(item, &result.unit);
 		} else if (attribute.tag == detail::stepTag) {
 			result.number = detail::numberCode(tables, itemType);
-			result.step = item.first(detail::scalarBytes(result.number));
+			result.step = item.first(detail::numberBytes(result.number));
 		} else if (element) {
 			const auto* elementType = tables.type(current);
 			if (elementType && elementOffset + elementType->wireBytes <= item.size())

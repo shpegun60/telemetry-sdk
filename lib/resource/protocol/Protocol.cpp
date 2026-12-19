@@ -5,6 +5,7 @@
  * License: MIT; see ../LICENSE.
  */
 #include "Protocol.hpp"
+#include <wire/Bytes.hpp>
 #include <algorithm>
 #include <cstring>
 
@@ -17,24 +18,9 @@ constexpr std::size_t writeHeader = wire::writeReplySize;
 constexpr std::size_t saveHeader = wire::saveReplySize;
 constexpr std::size_t maxPayload = wire::maxPayloadSize;
 
-// These helpers are used only after checking the complete fixed header.
-template<class T>
-T load(Input bytes, std::size_t offset) noexcept
-{
-	std::uint64_t word = 0;
-	for (std::size_t i = 0; i < sizeof(T); ++i) {
-		word |= std::uint64_t(std::to_integer<unsigned char>(bytes[offset + i])) << (8 * i);
-	}
-	return static_cast<T>(word);
-}
-
-template<class T>
-void store(Output bytes, std::size_t offset, T value) noexcept
-{
-	for (std::size_t i = 0; i < sizeof(T); ++i) {
-		bytes[offset + i] = std::byte((std::uint64_t(value) >> (8 * i)) & 0xffu);
-	}
-}
+// Used only after checking the complete fixed header.
+using ::telemetry::wire::loadLe;
+using ::telemetry::wire::storeLe;
 
 Reply shortError(Status status, Output out) noexcept
 {
@@ -48,9 +34,9 @@ Reply shortError(Status status, Output out) noexcept
 Reply chunkReply(Output out, Status status, Cursor cursor, std::size_t count, bool eof) noexcept
 {
 	out[0] = std::byte(status);
-	store(out, 1, cursor);
+	storeLe(out, 1, cursor);
 	out[9] = std::byte(eof);
-	store(out, 10, static_cast<std::uint16_t>(count));
+	storeLe(out, 10, static_cast<std::uint16_t>(count));
 	return {status, chunkHeader + count};
 }
 
@@ -73,7 +59,7 @@ Reply process(resource::FileSystemView files, resource::Input request,
 		if (request.size() != wire::listRequestSize) {
 			return shortError(Status::InvalidData, response);
 		}
-		const auto cursor = load<Cursor>(request, 1);
+		const auto cursor = loadLe<Cursor>(request, 1);
 		if (response.size() < chunkHeader) {
 			return {Status::BufferTooSmall, 0};
 		}
@@ -105,7 +91,7 @@ Reply process(resource::FileSystemView files, resource::Input request,
 				}
 				break;
 			}
-			store(response, chunkHeader + used, static_cast<std::uint16_t>(path.size()));
+			storeLe(response, chunkHeader + used, static_cast<std::uint16_t>(path.size()));
 			std::memcpy(response.data() + chunkHeader + used + 2, path.data(), path.size());
 			used += required;
 			++next;
@@ -120,9 +106,9 @@ Reply process(resource::FileSystemView files, resource::Input request,
 		if (response.size() < statHeader) {
 			return {Status::BufferTooSmall, 0};
 		}
-		const auto result = files.stat(load<FileIndex>(request, 1));
+		const auto result = files.stat(loadLe<FileIndex>(request, 1));
 		response[0] = std::byte(result.status);
-		store(response, 1, result.size);
+		storeLe(response, 1, result.size);
 		response[5] = std::byte(result.flags);
 		return {result.status, statHeader};
 	}
@@ -132,8 +118,8 @@ Reply process(resource::FileSystemView files, resource::Input request,
 		if (request.size() != wire::readRequestSize) {
 			return shortError(Status::InvalidData, response);
 		}
-		const auto index = load<FileIndex>(request, 1);
-		const auto cursor = load<Cursor>(request, 5);
+		const auto index = loadLe<FileIndex>(request, 1);
+		const auto cursor = loadLe<Cursor>(request, 5);
 		if (response.size() < chunkHeader) {
 			return {Status::BufferTooSmall, 0};
 		}
@@ -153,13 +139,13 @@ Reply process(resource::FileSystemView files, resource::Input request,
 		if (request.size() < wire::writeRequestHeaderSize) {
 			return shortError(Status::InvalidData, response);
 		}
-		const auto length = load<std::uint16_t>(request, 14);
+		const auto length = loadLe<std::uint16_t>(request, 14);
 		const auto final = std::to_integer<unsigned char>(request[13]);
 		if (request.size() - wire::writeRequestHeaderSize != length || final > 1) {
 			return shortError(Status::InvalidData, response);
 		}
-		const auto index = load<FileIndex>(request, 1);
-		const auto cursor = load<Cursor>(request, 5);
+		const auto index = loadLe<FileIndex>(request, 1);
+		const auto cursor = loadLe<Cursor>(request, 5);
 		if (response.size() < writeHeader) {
 			return {Status::BufferTooSmall, 0};
 		}
@@ -175,8 +161,8 @@ Reply process(resource::FileSystemView files, resource::Input request,
 			result = {Status::InternalError, cursor};
 		}
 		response[0] = std::byte(result.status);
-		store(response, 1, result.next);
-		store(response, 9, result.consumed);
+		storeLe(response, 1, result.next);
+		storeLe(response, 9, result.consumed);
 		response[13] = std::byte(result.complete);
 		return {result.status, writeHeader};
 	}
@@ -184,8 +170,8 @@ Reply process(resource::FileSystemView files, resource::Input request,
 		if (request.size() != wire::saveRequestSize) {
 			return shortError(Status::InvalidData, response);
 		}
-		const auto index = load<FileIndex>(request, 1);
-		const auto cursor = load<Cursor>(request, 5);
+		const auto index = loadLe<FileIndex>(request, 1);
+		const auto cursor = loadLe<Cursor>(request, 5);
 		if (response.size() < saveHeader) {
 			return {Status::BufferTooSmall, 0};
 		}
@@ -198,7 +184,7 @@ Reply process(resource::FileSystemView files, resource::Input request,
 			result = {Status::InternalError, cursor};
 		}
 		response[0] = std::byte(result.status);
-		store(response, 1, result.next);
+		storeLe(response, 1, result.next);
 		response[9] = std::byte(result.complete);
 		return {result.status, saveHeader};
 	}

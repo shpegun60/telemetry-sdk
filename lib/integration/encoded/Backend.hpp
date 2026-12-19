@@ -38,7 +38,8 @@ public:
 	      resourceEnabled_(enableResource)
 	{
 		if (clock_.read == nullptr || timeoutMs_ == 0 ||
-		    timeoutMs_ > ::telemetry::client::maxTimeoutMs || overlaps(tx_, result_))
+		    timeoutMs_ > ::telemetry::client::maxTimeoutMs ||
+		    ::telemetry::wire::overlaps(tx_, result_))
 			std::abort();
 	}
 
@@ -293,16 +294,6 @@ private:
 		Sent,
 		Completed
 	};
-
-	[[nodiscard]] static bool overlaps(::telemetry::client::Input first,
-	                                   ::telemetry::client::Input second) noexcept
-	{
-		if (first.empty() || second.empty())
-			return false;
-		const auto a = reinterpret_cast<std::uintptr_t>(first.data());
-		const auto b = reinterpret_cast<std::uintptr_t>(second.data());
-		return a <= b ? b - a < first.size() : a - b < second.size();
-	}
 
 	[[nodiscard]] bool active() const noexcept
 	{

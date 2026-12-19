@@ -169,13 +169,13 @@ static void replies()
 	const std::array<bw::RequestItem, 2> expected{
 	    {{ew::Operation::Command, 7, {}}, {ew::Operation::FieldRead, 7, {}}}};
 	std::array<std::byte, 31> body{};
-	bw::detail::store(body, 0, std::uint16_t{2});
-	bw::detail::store(body, 2, std::uint32_t{7});
+	::telemetry::wire::storeLe(body, 0, std::uint16_t{2});
+	::telemetry::wire::storeLe(body, 2, std::uint32_t{7});
 	body[6] = std::byte{2};
 	body[8] = std::byte{1}; // Command Accepted.
-	bw::detail::store(body, 14, std::uint32_t{7});
+	::telemetry::wire::storeLe(body, 14, std::uint32_t{7});
 	body[18] = std::byte{4};
-	bw::detail::store(body, 22, std::uint16_t{4});
+	::telemetry::wire::storeLe(body, 22, std::uint16_t{4});
 	body[26] = std::byte{0x44};
 	body[27] = std::byte{0x33};
 	body[28] = std::byte{0x22};

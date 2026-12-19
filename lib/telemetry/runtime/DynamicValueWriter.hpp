@@ -10,6 +10,8 @@
 
 #include "DynamicValueView.hpp"
 
+#include <wire/Bytes.hpp>
+
 #include <functional>
 #include <utility>
 
@@ -17,13 +19,7 @@ namespace telemetry::runtime {
 
 namespace writer_detail {
 
-[[nodiscard]] inline bool overlaps(Input a, Input b) noexcept
-{
-	if (a.empty() || b.empty())
-		return false;
-	const std::less<const void*> less{};
-	return less(a.data(), b.data() + b.size()) && less(b.data(), a.data() + a.size());
-}
+using ::telemetry::wire::overlaps;
 
 template<class T>
 [[nodiscard]] Input objectBytes(const T& value) noexcept

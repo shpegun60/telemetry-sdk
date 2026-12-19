@@ -12,8 +12,8 @@
 namespace telemetry::client::rpc {
 namespace {
 namespace wireClient = resource::protocol::client;
-using wireClient::detail::load;
-using wireClient::detail::store;
+using ::telemetry::wire::loadLe;
+using ::telemetry::wire::storeLe;
 
 bool validDispatch(unsigned code) noexcept
 {
@@ -137,11 +137,11 @@ void RpcClient::begin(wire::RpcOperation operation, std::uint32_t id, std::uint3
 	request_[1] = std::byte{'R'};
 	request_[2] = std::byte{'P'};
 	request_[3] = std::byte{'C'};
-	store(request_, 4, wire::rpcMajor);
-	store(request_, 6, wire::rpcMinor);
-	store(request_, 8, transactionId_);
-	store(request_, 12, id);
-	store(request_, 16, payloadBytes);
+	storeLe(request_, 4, wire::rpcMajor);
+	storeLe(request_, 6, wire::rpcMinor);
+	storeLe(request_, 8, transactionId_);
+	storeLe(request_, 12, id);
+	storeLe(request_, 16, payloadBytes);
 	request_[20] = std::byte(operation);
 	request_[21] = request_[22] = request_[23] = std::byte{};
 	requestBytes_ = wire::rpcRequestHeaderBytes + payloadBytes;
@@ -307,21 +307,21 @@ void RpcClient::readReply(::resource::Input reply) noexcept
 	const bool first = cursor_ == 0;
 	if (first) {
 		if (payload.size() < wire::rpcReplyHeaderBytes ||
-		    load<std::uint32_t>(payload, 0) != 0x53505254u ||
-		    load<std::uint16_t>(payload, 4) != wire::rpcMajor ||
-		    load<std::uint16_t>(payload, 6) != wire::rpcMinor ||
-		    load<std::uint32_t>(payload, 8) != transactionId_ ||
-		    load<std::uint32_t>(payload, 12) != load<std::uint32_t>(request_, 12) ||
+		    loadLe<std::uint32_t>(payload, 0) != 0x53505254u ||
+		    loadLe<std::uint16_t>(payload, 4) != wire::rpcMajor ||
+		    loadLe<std::uint16_t>(payload, 6) != wire::rpcMinor ||
+		    loadLe<std::uint32_t>(payload, 8) != transactionId_ ||
+		    loadLe<std::uint32_t>(payload, 12) != loadLe<std::uint32_t>(request_, 12) ||
 		    payload[20] != std::byte(diagnostic_.operation) ||
-		    load<std::uint32_t>(payload, 24) != requestBytes_ ||
-		    load<std::uint32_t>(payload, 28) != requestBytes_) {
+		    loadLe<std::uint32_t>(payload, 24) != requestBytes_ ||
+		    loadLe<std::uint32_t>(payload, 28) != requestBytes_) {
 			fail(RpcClientStatus::MalformedReply);
 			return;
 		}
 		const auto state = static_cast<wire::RpcState>(std::to_integer<unsigned>(payload[21]));
 		const auto dispatch = std::to_integer<unsigned>(payload[22]);
 		const auto endpoint = std::to_integer<unsigned>(payload[23]);
-		const auto size = load<std::uint32_t>(payload, 16);
+		const auto size = loadLe<std::uint32_t>(payload, 16);
 		if (!validDispatch(dispatch) || !validEndpoint(diagnostic_.operation, endpoint) ||
 		    (dispatch != 0 && endpoint != 0)) {
 			fail(RpcClientStatus::MalformedReply);

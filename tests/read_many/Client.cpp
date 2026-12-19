@@ -515,7 +515,8 @@ static void malformedBodies() noexcept
 				break; // Invalid bool after valid first item.
 			case 6:
 				--size;
-				ew::detail::store32(h.reply, 20, static_cast<std::uint32_t>(body.size() - 1));
+				::telemetry::wire::storeLe<std::uint32_t>(
+				    h.reply, 20, static_cast<std::uint32_t>(body.size() - 1));
 				break;
 		}
 		CHECK(h.client.onReply(cl::Input{h.reply}.first(size), packet.session, packet.requestId));

@@ -107,6 +107,7 @@
 #include <telemetry/codec/Workspace.hpp>
 #include <telemetry/modbus/Map.hpp>
 #include <telemetry/result/EndpointResults.hpp>
+#include <wire/Bytes.hpp>
 #include <resource/Types.hpp>
 #include <algorithm>
 #include <array>
@@ -169,51 +170,6 @@ enum class CallCode : std::uint16_t {
 
 namespace detail {
 
-constexpr std::uint32_t scalarBytes(ScalarCode code) noexcept
-{
-	switch (code) {
-		case ScalarCode::U16:
-		case ScalarCode::S16:
-			return 2;
-		case ScalarCode::U32:
-		case ScalarCode::S32:
-		case ScalarCode::F32:
-			return 4;
-		case ScalarCode::U64:
-		case ScalarCode::S64:
-		case ScalarCode::F64:
-			return 8;
-		default:
-			return 1;
-	}
-}
-
-constexpr bool signedCode(ScalarCode code) noexcept
-{
-	return code == ScalarCode::S8 || code == ScalarCode::S16 || code == ScalarCode::S32 ||
-	       code == ScalarCode::S64;
-}
-
-inline std::uint64_t loadLittle(const std::byte* bytes, std::uint32_t size) noexcept
-{
-	std::uint64_t bits = 0;
-	for (std::uint32_t i = 0; i < size; ++i)
-		bits |= std::uint64_t(std::to_integer<std::uint8_t>(bytes[i])) << (8 * i);
-	return bits;
-}
-
-inline void storeLittle(std::byte* bytes, std::uint64_t bits, std::uint32_t size) noexcept
-{
-	for (std::uint32_t i = 0; i < size; ++i)
-		bytes[i] = std::byte(static_cast<std::uint8_t>(bits >> (8 * i)));
-}
-
-inline std::int64_t signExtend(std::uint64_t bits, std::uint32_t bytes) noexcept
-{
-	const unsigned shift = 64u - 8u * bytes;
-	return shift == 0 ? std::int64_t(bits) : std::int64_t(bits << shift) >> shift;
-}
-
 // The CRC-16 of a Modbus RTU frame: polynomial 0xA001 (reflected 0x8005),
 // starting at 0xFFFF; sent low byte first.
 constexpr std::uint16_t crc16(std::span<const std::byte> bytes) noexcept
@@ -249,7 +205,7 @@ inline double numberOf(ScalarCode code, std::uint64_t bits) noexcept
 		case ScalarCode::F64:
 			return std::bit_cast<double>(bits);
 		default:
-			return signedCode(code) ? double(signExtend(bits, scalarBytes(code))) : double(bits);
+			return isSigned(code) ? double(wire::signExtend(bits, scalarSize(code))) : double(bits);
 	}
 }
 
@@ -257,17 +213,17 @@ inline double numberOf(ScalarCode code, std::uint64_t bits) noexcept
 // the unsigned maximum.
 inline std::uint64_t servedBits(ScalarCode served, double value) noexcept
 {
-	const bool isSigned = signedCode(served);
-	const std::uint32_t bytes = scalarBytes(served);
-	const double high = isSigned ? double((std::uint64_t{1} << (8 * bytes - 1)) - 1)
+	const bool negative = isSigned(served);
+	const std::uint32_t bytes = scalarSize(served);
+	const double high = negative ? double((std::uint64_t{1} << (8 * bytes - 1)) - 1)
 	                             : double((std::uint64_t{1} << (8 * bytes)) - 1);
-	const double low = isSigned ? -high - 1 : 0.0;
+	const double low = negative ? -high - 1 : 0.0;
 	const std::uint64_t mask = (std::uint64_t{1} << (8 * bytes)) - 1;
 	if (std::isnan(value))
-		return isSigned ? std::uint64_t(std::int64_t(low)) & mask : mask;
+		return negative ? std::uint64_t(std::int64_t(low)) & mask : mask;
 	const double rounded = std::round(value);
 	const double held = rounded < low ? low : rounded > high ? high : rounded;
-	return (isSigned ? std::uint64_t(std::int64_t(held)) : std::uint64_t(held)) & mask;
+	return (negative ? std::uint64_t(std::int64_t(held)) : std::uint64_t(held)) & mask;
 }
 
 // A number written into a scalar's bits, or false when its type cannot
@@ -285,14 +241,14 @@ inline bool numberBits(ScalarCode code, double value, std::uint64_t& bits) noexc
 	if (std::isnan(value))
 		return false;
 	const double rounded = std::round(value);
-	const std::uint32_t bytes = scalarBytes(code);
+	const std::uint32_t bytes = scalarSize(code);
 	if (code == ScalarCode::Bool) {
 		if (rounded != 0 && rounded != 1)
 			return false;
 		bits = rounded != 0;
 		return true;
 	}
-	if (signedCode(code)) {
+	if (isSigned(code)) {
 		const double high = double((std::uint64_t{1} << (8 * bytes - 1)) - 1);
 		if (rounded < -high - 1 || rounded > high)
 			return false;
@@ -598,8 +554,7 @@ public:
 		if (frame.size() < 4 || reply.size() < maxRtuBytes)
 			return {};
 		const auto body = frame.first(frame.size() - 2);
-		const auto sent =
-		    static_cast<std::uint16_t>(detail::loadLittle(frame.data() + frame.size() - 2, 2));
+		const auto sent = wire::loadLe<std::uint16_t>(frame, frame.size() - 2);
 		if (detail::crc16(body) != sent)
 			return {};
 		const auto address = std::to_integer<std::uint8_t>(frame[0]);
@@ -743,13 +698,13 @@ private:
 	                                const std::byte* value, std::uint32_t k) noexcept
 	{
 		const auto bits =
-		    detail::loadLittle(value + leaf.byteOffset, detail::scalarBytes(leaf.code));
+		    wire::loadLeBits({value + leaf.byteOffset, detail::scalarSize(leaf.code)});
 		std::uint64_t served = bits;
 		if (run.scaled()) {
 			served = detail::servedBits(static_cast<ScalarCode>(run.served),
 			                            detail::numberOf(leaf.code, bits) / run.scale);
 		} else if (leaf.code == ScalarCode::S8) {
-			served = std::uint64_t(detail::signExtend(bits, 1)) & 0xffffu;
+			served = std::uint64_t(wire::signExtend(bits, 1)) & 0xffffu;
 		}
 		const auto words = leaf.registers;
 		const auto shift = map.words == WordOrder::HighWordFirst ? 16 * (words - 1 - k) : 16 * k;
@@ -768,7 +723,7 @@ private:
 			    map.words == WordOrder::HighWordFirst ? 16 * (leaf.registers - 1 - k) : 16 * k;
 			bits |= word << shift;
 		}
-		const auto bytes = detail::scalarBytes(leaf.code);
+		const auto bytes = detail::scalarSize(leaf.code);
 		if (run.scaled()) {
 			const auto served = static_cast<ScalarCode>(run.served);
 			std::uint64_t result = 0;
@@ -776,7 +731,7 @@ private:
 			                        result) ||
 			    !declared(run, leaf, result))
 				return false;
-			detail::storeLittle(value + leaf.byteOffset, result, bytes);
+			wire::storeLeBits({value + leaf.byteOffset, bytes}, result);
 			return true;
 		}
 		switch (leaf.code) {
@@ -789,7 +744,7 @@ private:
 					return false;
 				break;
 			case ScalarCode::S8: {
-				const auto wide = detail::signExtend(bits, 2);
+				const auto wide = wire::signExtend(bits, 2);
 				if (wide < -128 || wide > 127)
 					return false;
 				bits = std::uint64_t(wide) & 0xffu;
@@ -811,7 +766,7 @@ private:
 			if (!known)
 				return false;
 		}
-		detail::storeLittle(value + leaf.byteOffset, bits, bytes);
+		wire::storeLeBits({value + leaf.byteOffset, bytes}, bits);
 		return true;
 	}
 
@@ -829,7 +784,7 @@ private:
 			                      : range.owner == leaf.owner && range.member == leaf.member;
 			if (!mine)
 				continue;
-			const auto size = detail::scalarBytes(range.code);
+			const auto size = detail::scalarSize(range.code);
 			switch (range.code) {
 				case ScalarCode::F32: {
 					const auto value = std::bit_cast<float>(static_cast<std::uint32_t>(bits));
@@ -842,10 +797,10 @@ private:
 					       value <= std::bit_cast<double>(range.high);
 				}
 				default:
-					if (detail::signedCode(range.code)) {
-						const auto value = detail::signExtend(bits, size);
-						return value >= detail::signExtend(range.low, size) &&
-						       value <= detail::signExtend(range.high, size);
+					if (isSigned(range.code)) {
+						const auto value = wire::signExtend(bits, size);
+						return value >= wire::signExtend(range.low, size) &&
+						       value <= wire::signExtend(range.high, size);
 					}
 					return bits >= range.low && bits <= range.high;
 			}
@@ -1013,9 +968,9 @@ private:
 					case Part::Response:
 						return store.data.data() + slot->responseAt;
 					default:
-						detail::storeLittle(store.word.data(), state.number, 2);
-						detail::storeLittle(store.word.data() + 2,
-						                    static_cast<std::uint16_t>(state.code), 2);
+						wire::storeLe<std::uint16_t>(store.word, 0, state.number);
+						wire::storeLe<std::uint16_t>(store.word, 2,
+						                             static_cast<std::uint16_t>(state.code));
 						return store.word.data();
 				}
 			}

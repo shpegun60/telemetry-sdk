@@ -5,6 +5,7 @@
  * SPDX-License-Identifier: MIT
  */
 #include <integration/qt/Values.hpp>
+#include <wire/Bytes.hpp>
 
 #include <QtCore/QVariantList>
 #include <QtCore/QVariantMap>
@@ -20,54 +21,9 @@ namespace {
 using runtime::RuntimeSchema;
 using runtime::RuntimeType;
 
-[[nodiscard]] bool isSigned(ScalarCode code) noexcept
-{
-	return code == ScalarCode::S8 || code == ScalarCode::S16 || code == ScalarCode::S32 ||
-	       code == ScalarCode::S64;
-}
-
-[[nodiscard]] unsigned widthOf(ScalarCode code) noexcept
-{
-	switch (code) {
-		case ScalarCode::Bool:
-		case ScalarCode::U8:
-		case ScalarCode::S8:
-			return 1;
-		case ScalarCode::U16:
-		case ScalarCode::S16:
-			return 2;
-		case ScalarCode::U32:
-		case ScalarCode::S32:
-		case ScalarCode::F32:
-			return 4;
-		case ScalarCode::U64:
-		case ScalarCode::S64:
-		case ScalarCode::F64:
-			return 8;
-	}
-	return 0;
-}
-
-// The little-endian bits of a scalar at offset, zero-extended.
-[[nodiscard]] std::uint64_t loadBits(runtime::Input bytes, std::uint32_t offset, unsigned width)
-{
-	std::uint64_t bits = 0;
-	for (unsigned i = 0; i < width; ++i)
-		bits |= std::uint64_t{std::to_integer<std::uint8_t>(bytes[offset + i])} << (8 * i);
-	return bits;
-}
-
-[[nodiscard]] std::int64_t signExtend(std::uint64_t bits, unsigned width) noexcept
-{
-	if (width >= 8)
-		return static_cast<std::int64_t>(bits);
-	const auto sign = std::uint64_t{1} << (8 * width - 1);
-	return static_cast<std::int64_t>((bits ^ sign) - sign);
-}
-
 [[nodiscard]] QVariant scalarVariant(ScalarCode code, std::uint64_t bits)
 {
-	const auto width = widthOf(code);
+	const auto width = scalarBytes(code);
 	switch (code) {
 		case ScalarCode::Bool:
 			return QVariant(bits != 0);
@@ -88,7 +44,7 @@ using runtime::RuntimeType;
 			return QVariant(static_cast<qlonglong>(bits));
 		default:
 			if (isSigned(code))
-				return QVariant(static_cast<int>(signExtend(bits, width)));
+				return QVariant(static_cast<int>(::telemetry::wire::signExtend(bits, width)));
 			return QVariant(static_cast<uint>(bits));
 	}
 }
@@ -104,14 +60,14 @@ QVariant decode(const RuntimeSchema& schema, TypeId id, runtime::Input bytes, st
 		case TypeKind::Void:
 			return {};
 		case TypeKind::Scalar:
-			return scalarVariant(type->scalarCode,
-			                     loadBits(bytes, offset, widthOf(type->scalarCode)));
+			return scalarVariant(type->scalarCode, ::telemetry::wire::loadLeBits(bytes.subspan(
+			                                           offset, scalarBytes(type->scalarCode))));
 		case TypeKind::Enum: {
 			const auto* underlying = schema.type(type->relatedTypeId);
 			if (!underlying)
 				return {};
-			const auto width = widthOf(underlying->scalarCode);
-			const auto bits = loadBits(bytes, offset, width);
+			const auto width = scalarBytes(underlying->scalarCode);
+			const auto bits = ::telemetry::wire::loadLeBits(bytes.subspan(offset, width));
 			for (const auto& entry : schema.enumEntries(id))
 				if (entry.codeBits == bits)
 					return QString::fromUtf8(entry.name.data(),
@@ -182,8 +138,8 @@ private:
 
 	void store(std::uint64_t bits, unsigned width, std::uint32_t offset)
 	{
-		for (unsigned i = 0; i < width; ++i)
-			out_[static_cast<qsizetype>(offset + i)] = static_cast<char>((bits >> (8 * i)) & 0xff);
+		::telemetry::wire::storeLeBits({reinterpret_cast<std::byte*>(out_.data()) + offset, width},
+		                               bits);
 	}
 
 	// A whole number from a number or from text (decimal, or 0x for hex).
@@ -274,7 +230,7 @@ private:
 
 	bool integer(ScalarCode code, const QVariant& value, std::uint32_t offset, const QString& where)
 	{
-		const auto width = widthOf(code);
+		const auto width = scalarBytes(code);
 		const bool wantSigned = isSigned(code);
 		// Read as signed first, so a negative number for an unsigned type is
 		// out of range rather than not a number, then as unsigned for one past
@@ -374,7 +330,7 @@ private:
 			const std::string_view wanted{name.constData(), static_cast<std::size_t>(name.size())};
 			for (const auto& entry : schema_.enumEntries(type.id))
 				if (entry.name == wanted) {
-					store(entry.codeBits, widthOf(underlying->scalarCode), offset);
+					store(entry.codeBits, scalarBytes(underlying->scalarCode), offset);
 					return true;
 				}
 			// A number in text is the enum's value itself.
