@@ -41,4 +41,21 @@ void TcpTransport::connectToWithEncoded(const QString& host, quint16 port, quint
 	tcp_.setTarget(host, port);
 	discoverWithEncoded(requestedSession);
 }
+
+void TcpTransport::setTarget(const QString& host, quint16 port)
+{
+	host_ = host;
+	port_ = port;
+}
+
+QString TcpTransport::target() const
+{
+	return host_.isEmpty() || !port_ ? QString{}
+	                                 : QStringLiteral("tcp:%1:%2").arg(host_).arg(port_);
+}
+
+void TcpTransport::open(quint32 requestedSession)
+{
+	connectToWithEncoded(host_, port_, requestedSession);
+}
 } // namespace telemetry::integration::qt

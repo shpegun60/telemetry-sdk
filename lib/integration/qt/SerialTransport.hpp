@@ -8,13 +8,13 @@
 #define TELEMETRY_INTEGRATION_QT_SERIAL_TRANSPORT_HPP
 #pragma once
 
-#include <integration/qt/DeviceTransport.hpp>
+#include <integration/qt/SessionTransport.hpp>
 #include <memory>
 #include <cstddef>
 #include <cstdint>
 
 namespace telemetry::integration::qt {
-class SerialTransport final : public DeviceTransport {
+class SerialTransport final : public SessionTransport {
 public:
 	explicit SerialTransport(QObject* parent = nullptr);
 	~SerialTransport() override;
@@ -26,6 +26,10 @@ public:
 	// transportError(). The session to use is the one readManyCapability()
 	// names; epochSession() says whether the device chose it.
 	void connectToWithEncoded(const QString& port, qint32 baud, quint32 requestedSession);
+	// For a session: where it connects, then open() under the session's ID.
+	void setTarget(const QString& port, qint32 baud = 115200);
+	QString target() const override;
+	void open(quint32 requestedSession) override;
 	// Selected SDK serial framing limits and absolute airtime budget. The
 	// canonical COBS/CRC profile stays private to the implementation/firmware.
 	static std::size_t maxBodyBytes() noexcept;
@@ -36,8 +40,8 @@ public:
 	// Opt-in configuration for the next connect; ordinary Inspector discovery
 	// remains Descriptor-only. The returned capability is owned and ready-gated.
 	void setReadManyDiscovery(bool enabled) noexcept;
-	QByteArray readManyCapability() const;
-	QByteArray batchCapability() const;
+	QByteArray readManyCapability() const override;
+	QByteArray batchCapability() const override;
 	bool epochSession() const noexcept;
 	void close() override;
 	bool ready() const noexcept override;

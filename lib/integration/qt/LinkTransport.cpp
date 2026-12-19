@@ -443,7 +443,7 @@ struct LinkTransport::Impl {
 LinkTransport::LinkTransport(std::unique_ptr<Link> link,
                              std::unique_ptr<telemetry::integration::link::Framer> framer,
                              Options options, QObject* parent)
-    : telemetry::integration::qt::DeviceTransport(parent),
+    : telemetry::integration::qt::SessionTransport(parent),
       impl_(std::make_unique<Impl>(*this, std::move(link), std::move(framer), std::move(options)))
 {}
 

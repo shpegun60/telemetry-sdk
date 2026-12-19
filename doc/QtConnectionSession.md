@@ -273,6 +273,24 @@ device.connectTcpReference("127.0.0.1", 5577);
 // native work automatically. No additional application pump is needed.
 ```
 
+### Another medium: `connectTransport()`
+
+`connectTcpReference()` makes a `TcpTransport` and gives it to `connectTransport()`,
+which takes any `SessionTransport` given where it connects. A serial port is the
+other (`qt_serial_transport`, Qt SerialPort and COBS):
+
+```cpp
+#include <integration/qt/SerialTransport.hpp>
+auto serial = std::make_unique<telemetry::integration::qt::SerialTransport>();
+serial->setTarget("COM6", 115200);
+device.connectTransport(std::move(serial));
+```
+
+The session reads the descriptor, admits the device and works the same over it.
+Only TCP reaches a device whose descriptor it cannot use, for its files alone. A
+session that must be recovered after a lost connection is recovered only with the
+same target: `target()` names it, `"tcp:10.0.0.5:5577"`, `"serial:COM6"`.
+
 For ready-made views, install Telemetry UX's `qt_connection` component, create
 `telemetry::ux::QtConnectionBinding{&device}` and call `createProvider()` for each
 panel. See UX `examples/qt_connection` for two actual QML panels. Each panel owns

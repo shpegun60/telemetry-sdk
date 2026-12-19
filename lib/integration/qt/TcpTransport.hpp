@@ -27,9 +27,15 @@ public:
 	// Explicit optional named profile, preserving the original carrier method.
 	void connectToWithReadMany(const QString& host, quint16 port, quint32 requestedSession);
 	void connectToWithEncoded(const QString& host, quint16 port, quint32 requestedSession);
+	// For a session: where it connects, then open() under the session's ID.
+	void setTarget(const QString& host, quint16 port);
+	QString target() const override;
+	void open(quint32 requestedSession) override;
 
 private:
 	TcpLink& tcp_;
+	QString host_;
+	quint16 port_ = 0;
 };
 } // namespace telemetry::integration::qt
 #endif

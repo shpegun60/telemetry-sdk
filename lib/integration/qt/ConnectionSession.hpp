@@ -10,6 +10,7 @@
 #include <integration/read_many/Watch.hpp>
 #include <integration/encoded/Subscriber.hpp>
 #include <integration/qt/ConnectionStorage.hpp>
+#include <integration/qt/SessionTransport.hpp>
 #include <integration/qt/Values.hpp>
 #include <integration/workbench/Operations.hpp>
 #include <QtCore/QPointer>
@@ -18,6 +19,7 @@
 #include <integration/files/Workbench.hpp>
 #include <QtCore/QStringList>
 #include <functional>
+#include <memory>
 #include <optional>
 
 namespace telemetry::integration::qt {
@@ -202,6 +204,11 @@ public:
 	explicit ConnectionSession(StorageFactory factory, QObject* parent = nullptr);
 	~ConnectionSession() override;
 	Q_INVOKABLE bool connectTcpReference(const QString& host, quint16 port);
+	// Any medium (SessionTransport.hpp): a TcpTransport or a SerialTransport
+	// given its target, taken and opened here. A session that must be
+	// recovered is recovered only with the same target. False, with
+	// lastError() saying why, when nothing was opened.
+	bool connectTransport(std::unique_ptr<SessionTransport> transport);
 	Q_INVOKABLE void disconnect();
 	Q_INVOKABLE void close();
 	bool ready() const;
