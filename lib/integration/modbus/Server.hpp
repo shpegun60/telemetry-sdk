@@ -205,7 +205,8 @@ inline double numberOf(ScalarCode code, std::uint64_t bits) noexcept
 		case ScalarCode::F64:
 			return std::bit_cast<double>(bits);
 		default:
-			return isSigned(code) ? double(wire::signExtend(bits, scalarSize(code))) : double(bits);
+			return isSigned(code) ? double(wire_bytes::signExtend(bits, scalarSize(code)))
+			                      : double(bits);
 	}
 }
 
@@ -554,7 +555,7 @@ public:
 		if (frame.size() < 4 || reply.size() < maxRtuBytes)
 			return {};
 		const auto body = frame.first(frame.size() - 2);
-		const auto sent = wire::loadLe<std::uint16_t>(frame, frame.size() - 2);
+		const auto sent = wire_bytes::loadLe<std::uint16_t>(frame, frame.size() - 2);
 		if (detail::crc16(body) != sent)
 			return {};
 		const auto address = std::to_integer<std::uint8_t>(frame[0]);
@@ -698,13 +699,13 @@ private:
 	                                const std::byte* value, std::uint32_t k) noexcept
 	{
 		const auto bits =
-		    wire::loadLeBits({value + leaf.byteOffset, detail::scalarSize(leaf.code)});
+		    wire_bytes::loadLeBits({value + leaf.byteOffset, detail::scalarSize(leaf.code)});
 		std::uint64_t served = bits;
 		if (run.scaled()) {
 			served = detail::servedBits(static_cast<ScalarCode>(run.served),
 			                            detail::numberOf(leaf.code, bits) / run.scale);
 		} else if (leaf.code == ScalarCode::S8) {
-			served = std::uint64_t(wire::signExtend(bits, 1)) & 0xffffu;
+			served = std::uint64_t(wire_bytes::signExtend(bits, 1)) & 0xffffu;
 		}
 		const auto words = leaf.registers;
 		const auto shift = map.words == WordOrder::HighWordFirst ? 16 * (words - 1 - k) : 16 * k;
@@ -731,7 +732,7 @@ private:
 			                        result) ||
 			    !declared(run, leaf, result))
 				return false;
-			wire::storeLeBits({value + leaf.byteOffset, bytes}, result);
+			wire_bytes::storeLeBits({value + leaf.byteOffset, bytes}, result);
 			return true;
 		}
 		switch (leaf.code) {
@@ -744,7 +745,7 @@ private:
 					return false;
 				break;
 			case ScalarCode::S8: {
-				const auto wide = wire::signExtend(bits, 2);
+				const auto wide = wire_bytes::signExtend(bits, 2);
 				if (wide < -128 || wide > 127)
 					return false;
 				bits = std::uint64_t(wide) & 0xffu;
@@ -766,7 +767,7 @@ private:
 			if (!known)
 				return false;
 		}
-		wire::storeLeBits({value + leaf.byteOffset, bytes}, bits);
+		wire_bytes::storeLeBits({value + leaf.byteOffset, bytes}, bits);
 		return true;
 	}
 
@@ -798,9 +799,9 @@ private:
 				}
 				default:
 					if (isSigned(range.code)) {
-						const auto value = wire::signExtend(bits, size);
-						return value >= wire::signExtend(range.low, size) &&
-						       value <= wire::signExtend(range.high, size);
+						const auto value = wire_bytes::signExtend(bits, size);
+						return value >= wire_bytes::signExtend(range.low, size) &&
+						       value <= wire_bytes::signExtend(range.high, size);
 					}
 					return bits >= range.low && bits <= range.high;
 			}
@@ -968,9 +969,9 @@ private:
 					case Part::Response:
 						return store.data.data() + slot->responseAt;
 					default:
-						wire::storeLe<std::uint16_t>(store.word, 0, state.number);
-						wire::storeLe<std::uint16_t>(store.word, 2,
-						                             static_cast<std::uint16_t>(state.code));
+						wire_bytes::storeLe<std::uint16_t>(store.word, 0, state.number);
+						wire_bytes::storeLe<std::uint16_t>(store.word, 2,
+						                                   static_cast<std::uint16_t>(state.code));
 						return store.word.data();
 				}
 			}

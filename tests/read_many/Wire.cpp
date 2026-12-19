@@ -75,12 +75,12 @@ int main()
 
 	// Two ordered records: a full U64 and a missing Field with no payload.
 	std::array<std::byte, 27> body{};
-	::telemetry::wire::storeLe(body, 0, std::uint16_t{2});
-	::telemetry::wire::storeLe(body, 2, ids[0]);
-	::telemetry::wire::storeLe(body, 8, std::uint16_t{8});
+	::telemetry::wire_bytes::storeLe(body, 0, std::uint16_t{2});
+	::telemetry::wire_bytes::storeLe(body, 2, ids[0]);
+	::telemetry::wire_bytes::storeLe(body, 8, std::uint16_t{8});
 	for (unsigned i = 0; i < 8; ++i)
 		body[10 + i] = std::byte(0xa0u + i);
-	::telemetry::wire::storeLe(body, 18, ids[1]);
+	::telemetry::wire_bytes::storeLe(body, 18, ids[1]);
 	body[22] = std::byte{1};
 	const auto selected = std::span{ids}.first(2);
 	const auto parsed = rm::parseReply(Input{body}.first(26), selected);

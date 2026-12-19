@@ -39,7 +39,7 @@ public:
 	{
 		if (clock_.read == nullptr || timeoutMs_ == 0 ||
 		    timeoutMs_ > ::telemetry::client::maxTimeoutMs ||
-		    ::telemetry::wire::overlaps(tx_, result_))
+		    ::telemetry::wire_bytes::overlaps(tx_, result_))
 			std::abort();
 	}
 

@@ -19,7 +19,7 @@ namespace telemetry::runtime {
 
 namespace writer_detail {
 
-using ::telemetry::wire::overlaps;
+using ::telemetry::wire_bytes::overlaps;
 
 template<class T>
 [[nodiscard]] Input objectBytes(const T& value) noexcept

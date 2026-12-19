@@ -12,8 +12,8 @@
 namespace telemetry::client::rpc {
 namespace {
 namespace wireClient = resource::protocol::client;
-using ::telemetry::wire::loadLe;
-using ::telemetry::wire::storeLe;
+using ::telemetry::wire_bytes::loadLe;
+using ::telemetry::wire_bytes::storeLe;
 
 bool validDispatch(unsigned code) noexcept
 {

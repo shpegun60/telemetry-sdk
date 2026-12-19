@@ -67,11 +67,11 @@ inline ValuesProblem readValuesHeader(std::span<const std::byte> bytes, ValuesHe
 	for (std::size_t i = 0; i < valuesMagic.size(); ++i)
 		if (bytes[i] != valuesMagic[i])
 			return ValuesProblem::Magic;
-	out.major = ::telemetry::wire::loadLe<std::uint16_t>(bytes, 4);
-	out.minor = ::telemetry::wire::loadLe<std::uint16_t>(bytes, 6);
-	out.fieldCount = ::telemetry::wire::loadLe<std::uint32_t>(bytes, 8);
-	out.totalBytes = ::telemetry::wire::loadLe<std::uint32_t>(bytes, 12);
-	out.fingerprint = ::telemetry::wire::loadLe<std::uint64_t>(bytes, 16);
+	out.major = ::telemetry::wire_bytes::loadLe<std::uint16_t>(bytes, 4);
+	out.minor = ::telemetry::wire_bytes::loadLe<std::uint16_t>(bytes, 6);
+	out.fieldCount = ::telemetry::wire_bytes::loadLe<std::uint32_t>(bytes, 8);
+	out.totalBytes = ::telemetry::wire_bytes::loadLe<std::uint32_t>(bytes, 12);
+	out.fingerprint = ::telemetry::wire_bytes::loadLe<std::uint64_t>(bytes, 16);
 	if (out.major != valuesMajor || out.minor != valuesMinor)
 		return ValuesProblem::Version;
 	if (out.totalBytes != bytes.size())

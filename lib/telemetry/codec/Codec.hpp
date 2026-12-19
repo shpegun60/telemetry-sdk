@@ -44,7 +44,7 @@ inline constexpr std::uint32_t maxNeutralConstructionNodes = 1024;
 [[nodiscard]] TELEMETRY_FORCE_INLINE bool buffersOverlap(std::span<const std::byte> a,
                                                          std::span<const std::byte> b) noexcept
 {
-	return wire::overlaps(a, b);
+	return wire_bytes::overlaps(a, b);
 }
 
 [[nodiscard]] inline bool buffersDisjoint(std::span<const std::byte> input,

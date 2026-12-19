@@ -25,7 +25,7 @@
 #define TELEMETRY_WIRE_FORCE_INLINE inline
 #endif
 
-namespace telemetry::wire {
+namespace telemetry::wire_bytes {
 
 // sizeof(T) bytes at offset as a little-endian T. The caller has checked the range.
 template<class T>
@@ -83,5 +83,5 @@ constexpr void storeLeBits(std::span<std::byte> bytes, std::uint64_t bits) noexc
 	return before(a.data(), b.data() + b.size()) && before(b.data(), a.data() + a.size());
 }
 
-} // namespace telemetry::wire
+} // namespace telemetry::wire_bytes
 #endif // TELEMETRY_WIRE_BYTES_HPP

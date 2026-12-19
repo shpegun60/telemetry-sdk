@@ -19,8 +19,8 @@ constexpr std::size_t saveHeader = wire::saveReplySize;
 constexpr std::size_t maxPayload = wire::maxPayloadSize;
 
 // Used only after checking the complete fixed header.
-using ::telemetry::wire::loadLe;
-using ::telemetry::wire::storeLe;
+using ::telemetry::wire_bytes::loadLe;
+using ::telemetry::wire_bytes::storeLe;
 
 Reply shortError(Status status, Output out) noexcept
 {

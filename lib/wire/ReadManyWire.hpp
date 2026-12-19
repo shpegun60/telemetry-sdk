@@ -103,13 +103,13 @@ namespace detail {
 {
 	if (input.size() != capabilityBytes)
 		return {Status::InvalidLength};
-	if (wire::loadLe<std::uint32_t>(input, 0) != capabilityMagic || input[4] != std::byte{1} ||
-	    input[6] != std::byte{1} || input[7] != std::byte{1})
+	if (wire_bytes::loadLe<std::uint32_t>(input, 0) != capabilityMagic ||
+	    input[4] != std::byte{1} || input[6] != std::byte{1} || input[7] != std::byte{1})
 		return {};
 	const Capability capability{
-	    wire::loadLe<std::uint32_t>(input, 12), wire::loadLe<std::uint64_t>(input, 16),
-	    std::to_integer<std::uint8_t>(input[5]), wire::loadLe<std::uint16_t>(input, 8),
-	    wire::loadLe<std::uint16_t>(input, 10)};
+	    wire_bytes::loadLe<std::uint32_t>(input, 12), wire_bytes::loadLe<std::uint64_t>(input, 16),
+	    std::to_integer<std::uint8_t>(input[5]), wire_bytes::loadLe<std::uint16_t>(input, 8),
+	    wire_bytes::loadLe<std::uint16_t>(input, 10)};
 	return valid(capability) ? CapabilityResult{Status::Ok, capability} : CapabilityResult{};
 }
 
@@ -120,15 +120,15 @@ namespace detail {
 		return {Status::InvalidHeader};
 	if (output.size() < capabilityBytes)
 		return {Status::BufferTooSmall};
-	wire::storeLe(output, 0, capabilityMagic);
+	wire_bytes::storeLe(output, 0, capabilityMagic);
 	output[4] = std::byte{1};
 	output[5] = std::byte{capability.itemLimit};
 	output[6] = std::byte{1}; // Complete-frame Encoded v1 mapping.
 	output[7] = std::byte{1}; // Read-only scalar/open-enum profile, <= 8 bytes.
-	wire::storeLe(output, 8, capability.requestLimit);
-	wire::storeLe(output, 10, capability.replyLimit);
-	wire::storeLe(output, 12, capability.session);
-	wire::storeLe(output, 16, capability.fingerprint);
+	wire_bytes::storeLe(output, 8, capability.requestLimit);
+	wire_bytes::storeLe(output, 10, capability.replyLimit);
+	wire_bytes::storeLe(output, 12, capability.session);
+	wire_bytes::storeLe(output, 16, capability.fingerprint);
 	return {Status::Ok, capabilityBytes};
 }
 
@@ -137,14 +137,14 @@ namespace detail {
 {
 	if (input.size() < 2)
 		return {Status::Truncated};
-	const auto count = wire::loadLe<std::uint16_t>(input, 0);
+	const auto count = wire_bytes::loadLe<std::uint16_t>(input, 0);
 	if (itemLimit == 0 || itemLimit > maxItems || count == 0 || count > itemLimit)
 		return {Status::InvalidHeader};
 	if (input.size() != 2 + 4 * std::size_t{count})
 		return {Status::InvalidLength};
 	RequestResult result{Status::Ok, {}, count};
 	for (std::size_t i = 0; i < count; ++i)
-		result.ids[i] = wire::loadLe<std::uint32_t>(input, 2 + 4 * i);
+		result.ids[i] = wire_bytes::loadLe<std::uint32_t>(input, 2 + 4 * i);
 	return detail::validIds(std::span{result.ids}.first(count), itemLimit)
 	           ? result
 	           : RequestResult{Status::InvalidHeader};
@@ -158,11 +158,11 @@ namespace detail {
 	const auto needed = 2 + 4 * ids.size();
 	if (output.size() < needed)
 		return {Status::BufferTooSmall};
-	if (wire::overlaps(output.first(needed), std::as_bytes(ids)))
+	if (wire_bytes::overlaps(output.first(needed), std::as_bytes(ids)))
 		return {Status::InvalidHeader};
-	wire::storeLe(output, 0, static_cast<std::uint16_t>(ids.size()));
+	wire_bytes::storeLe(output, 0, static_cast<std::uint16_t>(ids.size()));
 	for (std::size_t i = 0; i < ids.size(); ++i)
-		wire::storeLe(output, 2 + 4 * i, ids[i]);
+		wire_bytes::storeLe(output, 2 + 4 * i, ids[i]);
 	return {Status::Ok, needed};
 }
 
@@ -175,7 +175,7 @@ namespace detail {
 		return {Status::InvalidHeader};
 	if (input.size() < 2)
 		return {Status::Truncated};
-	const auto count = wire::loadLe<std::uint16_t>(input, 0);
+	const auto count = wire_bytes::loadLe<std::uint16_t>(input, 0);
 	if (count != expectedIds.size())
 		return {Status::InvalidHeader};
 	ReplyResult result{Status::Ok, {}, count};
@@ -183,9 +183,9 @@ namespace detail {
 	for (std::size_t i = 0; i < count; ++i) {
 		if (input.size() - cursor < 8)
 			return {Status::Truncated};
-		const auto id = wire::loadLe<std::uint32_t>(input, cursor);
+		const auto id = wire_bytes::loadLe<std::uint32_t>(input, cursor);
 		const auto status = std::to_integer<unsigned>(input[cursor + 4]);
-		const auto length = wire::loadLe<std::uint16_t>(input, cursor + 6);
+		const auto length = wire_bytes::loadLe<std::uint16_t>(input, cursor + 6);
 		if (id != expectedIds[i] || status > static_cast<unsigned>(ItemStatus::ReadError) ||
 		    input[cursor + 5] != std::byte{0} ||
 		    (status == 0 ? (length != 1 && length != 2 && length != 4 && length != 8)

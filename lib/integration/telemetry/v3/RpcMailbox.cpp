@@ -21,8 +21,8 @@ namespace {
 // Explicit byte assembly keeps unaligned packet storage and host byte order
 // independent of native object layout; used only after validating a complete
 // fixed-size header.
-using ::telemetry::wire::loadLe;
-using ::telemetry::wire::storeLe;
+using ::telemetry::wire_bytes::loadLe;
+using ::telemetry::wire_bytes::storeLe;
 
 bool validOperation(::telemetry::protocol::rpc::RpcOperation operation) noexcept
 {

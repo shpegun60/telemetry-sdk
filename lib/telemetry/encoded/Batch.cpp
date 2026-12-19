@@ -204,7 +204,7 @@ BatchEncodedResult batchEncoded(ModelView model, std::span<const BatchEncodedIte
 	    scratch > workspace.storage().size() - workspace.used())
 		return {DispatchStatus::WorkspaceTooSmall};
 
-	wire::storeLe(output, 0, static_cast<std::uint16_t>(items.size()));
+	wire_bytes::storeLe(output, 0, static_cast<std::uint16_t>(items.size()));
 	std::size_t cursor = 2;
 	for (std::size_t i = 0; i < items.size(); ++i) {
 		const auto& item = items[i];
@@ -217,12 +217,12 @@ BatchEncodedResult batchEncoded(ModelView model, std::span<const BatchEncodedIte
 		     !validType(model.types, plans[i].responseType, destination, true))) {
 			result = {item.operation, DispatchStatus::InternalError};
 		}
-		wire::storeLe(output, cursor, item.id);
+		wire_bytes::storeLe(output, cursor, item.id);
 		output[cursor + 4] = std::byte(static_cast<std::uint8_t>(item.operation));
 		output[cursor + 5] = std::byte(static_cast<std::uint8_t>(result.dispatch));
 		output[cursor + 6] = std::byte{result.endpointStatus};
 		output[cursor + 7] = std::byte{0};
-		wire::storeLe(output, cursor + 8, static_cast<std::uint16_t>(result.written));
+		wire_bytes::storeLe(output, cursor + 8, static_cast<std::uint16_t>(result.written));
 		output[cursor + 10] = output[cursor + 11] = std::byte{0};
 		cursor += 12 + result.written;
 	}

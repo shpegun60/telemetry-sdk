@@ -161,19 +161,19 @@ inline Entry entryAt(std::span<const std::byte> bytes, std::uint32_t index) noex
 	const auto size = detail::entrySize(bytes);
 	const auto at = headerBytes + size * std::size_t(index);
 	Entry entry;
-	entry.table = static_cast<Table>(wire::loadLe<std::uint8_t>(bytes, at));
-	entry.registers = wire::loadLe<std::uint8_t>(bytes, at + 1);
-	entry.address = wire::loadLe<std::uint16_t>(bytes, at + 2);
-	entry.packedId = wire::loadLe<std::uint32_t>(bytes, at + 4);
-	entry.byteOffset = wire::loadLe<std::uint32_t>(bytes, at + 8);
-	entry.scalarCode = wire::loadLe<std::uint8_t>(bytes, at + 12);
-	entry.servedCode = wire::loadLe<std::uint8_t>(bytes, at + 13);
-	entry.access = wire::loadLe<std::uint8_t>(bytes, at + 14);
-	entry.origin = wire::loadLe<std::uint8_t>(bytes, at + 15);
-	entry.scale = std::bit_cast<double>(wire::loadLe<std::uint64_t>(bytes, at + 16));
+	entry.table = static_cast<Table>(wire_bytes::loadLe<std::uint8_t>(bytes, at));
+	entry.registers = wire_bytes::loadLe<std::uint8_t>(bytes, at + 1);
+	entry.address = wire_bytes::loadLe<std::uint16_t>(bytes, at + 2);
+	entry.packedId = wire_bytes::loadLe<std::uint32_t>(bytes, at + 4);
+	entry.byteOffset = wire_bytes::loadLe<std::uint32_t>(bytes, at + 8);
+	entry.scalarCode = wire_bytes::loadLe<std::uint8_t>(bytes, at + 12);
+	entry.servedCode = wire_bytes::loadLe<std::uint8_t>(bytes, at + 13);
+	entry.access = wire_bytes::loadLe<std::uint8_t>(bytes, at + 14);
+	entry.origin = wire_bytes::loadLe<std::uint8_t>(bytes, at + 15);
+	entry.scale = std::bit_cast<double>(wire_bytes::loadLe<std::uint64_t>(bytes, at + 16));
 	if (size == entryBytes) {
-		entry.category = static_cast<Category>(wire::loadLe<std::uint8_t>(bytes, at + 24));
-		entry.part = static_cast<Part>(wire::loadLe<std::uint8_t>(bytes, at + 25));
+		entry.category = static_cast<Category>(wire_bytes::loadLe<std::uint8_t>(bytes, at + 24));
+		entry.part = static_cast<Part>(wire_bytes::loadLe<std::uint8_t>(bytes, at + 25));
 	}
 	return entry;
 }
@@ -189,21 +189,22 @@ inline Problem parse(std::span<const std::byte> bytes, Header& out) noexcept
 	if (std::to_integer<char>(bytes[0]) != 'T' || std::to_integer<char>(bytes[1]) != 'M' ||
 	    std::to_integer<char>(bytes[2]) != 'B' || std::to_integer<char>(bytes[3]) != '1')
 		return Problem::Magic;
-	const auto version = wire::loadLe<std::uint8_t>(bytes, 4);
+	const auto version = wire_bytes::loadLe<std::uint8_t>(bytes, 4);
 	if (version != 1 && version != 2)
 		return Problem::Version;
 	const auto size = detail::entrySize(bytes);
-	if (wire::loadLe<std::uint8_t>(bytes, 7) != 0 || wire::loadLe<std::uint16_t>(bytes, 10) != 0 ||
-	    wire::loadLe<std::uint8_t>(bytes, 5) > 1)
+	if (wire_bytes::loadLe<std::uint8_t>(bytes, 7) != 0 ||
+	    wire_bytes::loadLe<std::uint16_t>(bytes, 10) != 0 ||
+	    wire_bytes::loadLe<std::uint8_t>(bytes, 5) > 1)
 		return Problem::Reserved;
 	Header header;
 	header.version = static_cast<std::uint8_t>(version);
-	header.wordOrder = wire::loadLe<std::uint8_t>(bytes, 5);
-	header.unitId = wire::loadLe<std::uint8_t>(bytes, 6);
-	header.tcpPort = wire::loadLe<std::uint16_t>(bytes, 8);
-	header.entryCount = wire::loadLe<std::uint32_t>(bytes, 12);
-	header.fingerprint = wire::loadLe<std::uint64_t>(bytes, 16);
-	header.mapHash = wire::loadLe<std::uint64_t>(bytes, 24);
+	header.wordOrder = wire_bytes::loadLe<std::uint8_t>(bytes, 5);
+	header.unitId = wire_bytes::loadLe<std::uint8_t>(bytes, 6);
+	header.tcpPort = wire_bytes::loadLe<std::uint16_t>(bytes, 8);
+	header.entryCount = wire_bytes::loadLe<std::uint32_t>(bytes, 12);
+	header.fingerprint = wire_bytes::loadLe<std::uint64_t>(bytes, 16);
+	header.mapHash = wire_bytes::loadLe<std::uint64_t>(bytes, 24);
 	if (bytes.size() != headerBytes + size * std::size_t(header.entryCount))
 		return Problem::Size;
 	std::uint64_t hash = fnvBasis;

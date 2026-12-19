@@ -44,7 +44,7 @@ using runtime::RuntimeType;
 			return QVariant(static_cast<qlonglong>(bits));
 		default:
 			if (isSigned(code))
-				return QVariant(static_cast<int>(::telemetry::wire::signExtend(bits, width)));
+				return QVariant(static_cast<int>(::telemetry::wire_bytes::signExtend(bits, width)));
 			return QVariant(static_cast<uint>(bits));
 	}
 }
@@ -60,14 +60,15 @@ QVariant decode(const RuntimeSchema& schema, TypeId id, runtime::Input bytes, st
 		case TypeKind::Void:
 			return {};
 		case TypeKind::Scalar:
-			return scalarVariant(type->scalarCode, ::telemetry::wire::loadLeBits(bytes.subspan(
-			                                           offset, scalarBytes(type->scalarCode))));
+			return scalarVariant(type->scalarCode,
+			                     ::telemetry::wire_bytes::loadLeBits(
+			                         bytes.subspan(offset, scalarBytes(type->scalarCode))));
 		case TypeKind::Enum: {
 			const auto* underlying = schema.type(type->relatedTypeId);
 			if (!underlying)
 				return {};
 			const auto width = scalarBytes(underlying->scalarCode);
-			const auto bits = ::telemetry::wire::loadLeBits(bytes.subspan(offset, width));
+			const auto bits = ::telemetry::wire_bytes::loadLeBits(bytes.subspan(offset, width));
 			for (const auto& entry : schema.enumEntries(id))
 				if (entry.codeBits == bits)
 					return QString::fromUtf8(entry.name.data(),
@@ -138,8 +139,8 @@ private:
 
 	void store(std::uint64_t bits, unsigned width, std::uint32_t offset)
 	{
-		::telemetry::wire::storeLeBits({reinterpret_cast<std::byte*>(out_.data()) + offset, width},
-		                               bits);
+		::telemetry::wire_bytes::storeLeBits(
+		    {reinterpret_cast<std::byte*>(out_.data()) + offset, width}, bits);
 	}
 
 	// A whole number from a number or from text (decimal, or 0x for hex).

@@ -338,7 +338,7 @@ constexpr std::uint64_t areaBits(std::span<const std::byte> area, std::size_t at
 	if (at >= area.size())
 		return 0;
 	const std::size_t left = area.size() - at;
-	return wire::loadLeBits(area.subspan(at, size < left ? size : left));
+	return wire_bytes::loadLeBits(area.subspan(at, size < left ? size : left));
 }
 
 // The value of the Range attribute in an attribute area, or an empty span.

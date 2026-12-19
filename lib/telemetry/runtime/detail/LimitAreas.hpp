@@ -56,7 +56,7 @@ inline constexpr std::size_t maxUnitBytes = 32;
 [[nodiscard]] inline int compareNumbers(ScalarCode code, std::span<const std::byte> a,
                                         std::span<const std::byte> b) noexcept
 {
-	const auto x = wire::loadLeBits(a), y = wire::loadLeBits(b);
+	const auto x = wire_bytes::loadLeBits(a), y = wire_bytes::loadLeBits(b);
 	const auto bits = 8 * numberBytes(code);
 	switch (code) {
 		case ScalarCode::F32: {
@@ -84,7 +84,7 @@ inline constexpr std::size_t maxUnitBytes = 32;
 
 [[nodiscard]] inline bool finiteNumber(ScalarCode code, std::span<const std::byte> bytes) noexcept
 {
-	const auto bits = wire::loadLeBits(bytes);
+	const auto bits = wire_bytes::loadLeBits(bytes);
 	if (code == ScalarCode::F32)
 		return (bits & 0x7f800000u) != 0x7f800000u;
 	if (code == ScalarCode::F64)
@@ -105,7 +105,7 @@ inline constexpr std::size_t maxUnitBytes = 32;
 			return type->scalarCode != ScalarCode::Bool ||
 			       std::to_integer<std::uint8_t>(bytes[0]) <= 1;
 		case TypeKind::Enum: {
-			const auto code = wire::loadLeBits(bytes);
+			const auto code = wire_bytes::loadLeBits(bytes);
 			for (const auto& entry : tables.enums.subspan(type->firstEnum, type->enumCount))
 				if (entry.codeBits == code)
 					return true;
@@ -145,7 +145,7 @@ inline constexpr std::size_t maxUnitBytes = 32;
 {
 	if (bytes.size() < 4)
 		return 0;
-	const auto size = wire::loadLeBits(bytes.first(4));
+	const auto size = wire_bytes::loadLeBits(bytes.first(4));
 	if (size == 0 || size > maxUnitBytes || size > bytes.size() - 4)
 		return 0;
 	const auto* data = reinterpret_cast<const char*>(bytes.data() + 4);
@@ -248,7 +248,8 @@ inline void forEachAttribute(std::span<const std::byte> area, Visit&& visit) noe
 	std::size_t at = 0;
 	while (at + 5 <= area.size()) {
 		const auto tag = std::to_integer<std::uint8_t>(area[at]);
-		const auto length = static_cast<std::size_t>(wire::loadLeBits(area.subspan(at + 1, 4)));
+		const auto length =
+		    static_cast<std::size_t>(wire_bytes::loadLeBits(area.subspan(at + 1, 4)));
 		if (length > area.size() - at - 5)
 			return;
 		if (!visit(Attribute{tag, area.subspan(at + 5, length)}))
