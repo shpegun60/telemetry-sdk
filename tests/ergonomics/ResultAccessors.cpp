@@ -11,6 +11,7 @@
 #include <telemetry/result/ServiceCallResult.hpp>
 #include <telemetry/result/ServiceResult.hpp>
 #include <concepts>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -216,6 +217,22 @@ static_assert(bool(ts::ServiceResult<void>::success()));
 static_assert(!HasPointer<ts::ServiceResult<void>&> && !HasPointer<const ts::ServiceResult<void>&>);
 static_assert(!HasPointer<ts::ServiceResult<void>&&> &&
               !HasPointer<const ts::ServiceResult<void>&&>);
+
+// The shared storage must not change layout or triviality: the status byte
+// then the value, and trivial copy and destruction only where NativeCallResult
+// has always offered them.
+static_assert(sizeof(ts::ServiceResult<std::uint8_t>) == 2 &&
+              sizeof(ts::NativeCallResult<std::uint8_t>) == 2 &&
+              sizeof(ts::FieldReadResult<std::uint8_t>) == 2);
+static_assert(sizeof(ts::ServiceResult<std::uint32_t>) == 8 &&
+              sizeof(ts::NativeCallResult<std::uint32_t>) == 8 &&
+              sizeof(ts::FieldReadResult<std::uint32_t>) == 8);
+static_assert(std::is_trivially_copyable_v<ts::NativeCallResult<std::uint32_t>> &&
+              std::is_trivially_destructible_v<ts::NativeCallResult<std::uint32_t>>);
+static_assert(!std::is_trivially_destructible_v<ts::ServiceResult<std::uint32_t>> &&
+              !std::is_trivially_destructible_v<ts::FieldReadResult<std::uint32_t>>);
+static_assert(!std::is_trivially_copy_constructible_v<ts::ServiceResult<std::uint32_t>> &&
+              !std::is_trivially_copy_constructible_v<ts::FieldReadResult<std::uint32_t>>);
 
 template<class Result>
 Result makeOwned(int value)
