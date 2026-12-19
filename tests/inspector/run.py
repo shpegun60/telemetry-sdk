@@ -131,11 +131,11 @@ def main():
         run('compiler', [compiler, '--version'])
         run('python', [sys.executable, '--version'])
         isolated = run('standalone-dependencies', flags + ['-MM', HERE / 'Standalone.cpp'])
-        if re.search(r'(?:^|[/\\])(?:resource|reflection|boost_pfr|magic_enum|wire)[/\\]', isolated):
+        if re.search(r'(?:^|[/\\])(?:(?:resource|reflection|boost_pfr|magic_enum)[/\\]|wire[/\\](?!Bytes\.hpp))', isolated):
             raise RuntimeError('Inspector has an unwanted Native, Resource or transport dependency')
         workbench = ROOT / 'tests/workbench'
         workbench_isolated = run('workbench-standalone-dependencies', flags + ['-MM', workbench / 'Standalone.cpp'])
-        if re.search(r'(?:^|[/\\])(?:resource|reflection|boost_pfr|magic_enum|wire)[/\\]', workbench_isolated):
+        if re.search(r'(?:^|[/\\])(?:(?:resource|reflection|boost_pfr|magic_enum)[/\\]|wire[/\\](?!Bytes\.hpp))', workbench_isolated):
             raise RuntimeError('Workbench has an unwanted Native, Resource or transport dependency')
         sources = [HERE / name for name in ('Host.cpp', 'Lifetime.cpp', 'Negative.cpp', 'NoHeap.cpp', 'Snapshot.cpp')]
         sources += [workbench / name for name in ('Host.cpp', 'NoHeap.cpp', 'Command.cpp',

@@ -17,6 +17,14 @@
 #include <functional>
 #include <span>
 
+#if defined(_MSC_VER)
+#define TELEMETRY_WIRE_FORCE_INLINE __forceinline
+#elif defined(__GNUC__) || defined(__clang__)
+#define TELEMETRY_WIRE_FORCE_INLINE inline __attribute__((always_inline))
+#else
+#define TELEMETRY_WIRE_FORCE_INLINE inline
+#endif
+
 namespace telemetry::wire {
 
 // sizeof(T) bytes at offset as a little-endian T. The caller has checked the range.
@@ -64,8 +72,10 @@ constexpr void storeLeBits(std::span<std::byte> bytes, std::uint64_t bits) noexc
 
 // True when the two ranges share a byte. std::less gives a total pointer order
 // even for unrelated objects; an empty range has no bytes and overlaps nothing.
-[[nodiscard]] inline bool overlaps(std::span<const std::byte> a,
-                                   std::span<const std::byte> b) noexcept
+// Always inline: it is six instructions, and a call in a size-optimized build
+// costs the callers stack (the Exchange example's frame grew 16 bytes without).
+[[nodiscard]] TELEMETRY_WIRE_FORCE_INLINE bool overlaps(std::span<const std::byte> a,
+                                                        std::span<const std::byte> b) noexcept
 {
 	if (a.empty() || b.empty())
 		return false;
