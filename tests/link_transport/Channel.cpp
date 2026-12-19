@@ -159,6 +159,17 @@ public:
 		                 });
 	}
 
+	// Where a session would connect it: the memory link, discovered under its ID.
+	QString target() const override
+	{
+		return QStringLiteral("memory:1");
+	}
+
+	void open(quint32 requestedSession) override
+	{
+		discoverWithEncoded(requestedSession);
+	}
+
 	using qt::LinkTransport::discover;
 	using qt::LinkTransport::discoverWithReadMany;
 };

@@ -8,7 +8,8 @@
  * writes, the exchange and discovery deadlines, and the order in which replies
  * and errors are delivered. A medium contributes a Link (its byte channel) and
  * a Framer (its frame boundaries); a subclass adds how its link is addressed
- * and calls one of the discover functions to connect.
+ * and calls one of the discover functions to connect. For a ConnectionSession
+ * it also says target() and open() of SessionTransport.
  */
 #ifndef TELEMETRY_INTEGRATION_QT_LINK_TRANSPORT_HPP
 #define TELEMETRY_INTEGRATION_QT_LINK_TRANSPORT_HPP

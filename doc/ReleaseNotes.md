@@ -5,6 +5,18 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-19: A session over the transport it is given
+
+`qt::ConnectionSession::connectTransport()` takes any `qt::SessionTransport`,
+given where it connects: `TcpTransport` with `setTarget(host, port)`, or
+`SerialTransport` with `setTarget(port, baud)` ([how](QtConnectionSession.md#another-medium-connecttransport)).
+`read_many_serial` connects a session over a PTY, reads a Field and connects again.
+`connectTcpReference()` stays and calls it.
+
+`LinkTransport` now derives `SessionTransport`. A class of one's own over it says
+`target()`, where it connects (`"tcp:host:port"`, `"serial:COM6"`), and
+`open(requestedSession)`, which connects and discovers under that ID.
+
 ## 2026-12-13: A getter that ends the connection while a push is made
 
 `qt::DeviceListener` closed the server inside it when a Field's getter, run for a
