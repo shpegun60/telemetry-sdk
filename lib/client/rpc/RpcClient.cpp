@@ -69,8 +69,13 @@ RpcClientStatus RpcClient::startSession(std::uint32_t generation,
 		return RpcClientStatus::Busy;
 	if (generation == 0)
 		return RpcClientStatus::InvalidGeneration;
+	// A repeated wire session keeps this client's own high-water mark, so the new
+	// session's transaction ids never equal an old one's: a late reply of the old
+	// session carries the same generation and ticket but not the transaction id.
+	transactionId_ = generation == generation_ && transactionId_ > lastTransactionId
+	                     ? transactionId_
+	                     : lastTransactionId;
 	generation_ = generation;
-	transactionId_ = lastTransactionId;
 	ticket_ = 0;
 	session_ = true;
 	reset();
