@@ -39,7 +39,10 @@ std::uint32_t semihost(std::uint32_t operation, const void* argument)
 	return r0;
 }
 
-void print(const char* text) { (void)semihost(0x04, text); }
+void print(const char* text)
+{
+	(void)semihost(0x04, text);
+}
 
 void printNumber(std::uint32_t value)
 {
@@ -57,7 +60,8 @@ void printNumber(std::uint32_t value)
 {
 	const std::uint32_t block[2] = {0x20026, code};
 	(void)semihost(0x20, block);
-	for (;;) {}
+	for (;;) {
+	}
 }
 } // namespace
 
@@ -72,13 +76,23 @@ struct Config {
 
 struct Owner {
 	Config current{7, true, {false, true}};
-	Config read() noexcept { return current; }
+
+	Config read() noexcept
+	{
+		return current;
+	}
+
 	ts::WriteResult write(const Config& next) noexcept
 	{
 		current = next;
 		return ts::WriteResult::Applied;
 	}
-	ts::CommandResult accept(const Config&) noexcept { return ts::CommandResult::Accepted; }
+
+	ts::CommandResult accept(const Config&) noexcept
+	{
+		return ts::CommandResult::Accepted;
+	}
+
 	ts::ServiceResult<Config> echo(const Config& value) noexcept
 	{
 		return ts::ServiceResult<Config>::success(value);
@@ -108,7 +122,8 @@ unsigned replies = 0;
 
 void flush()
 {
-	for (auto out = server.outgoing(clockMs, true); !out.empty(); out = server.outgoing(clockMs, true)) {
+	for (auto out = server.outgoing(clockMs, true); !out.empty();
+	     out = server.outgoing(clockMs, true)) {
 		lastReplySize = out.size() < lastReply.size() ? out.size() : lastReply.size();
 		std::memcpy(lastReply.data(), out.data(), lastReplySize);
 		++replies;
@@ -132,6 +147,7 @@ void received(std::span<const std::byte> chunk)
 
 // Painting.
 extern "C" std::uint32_t _stack_bottom[];
+
 namespace {
 constexpr std::uint32_t pattern = 0xA5C3A5C3u;
 
@@ -186,13 +202,17 @@ void encodedFrame(ew::Operation operation, std::uint32_t endpoint, std::span<con
 	header.endpoint = endpoint;
 	header.payloadBytes = static_cast<std::uint32_t>(body.size());
 	header.expectedResponseBytes = expected;
-	expect(ew::writeHeader(std::span<std::byte>(frame).first(ew::headerBytes + body.size()), header) == ew::Status::Ok,
+	expect(ew::writeHeader(std::span<std::byte>(frame).first(ew::headerBytes + body.size()),
+	                       header) == ew::Status::Ok,
 	       "header");
 	frameSize = ew::headerBytes + body.size();
 	lastOperation = operation;
 }
 
-void deliver() { received(std::span<const std::byte>(frame).first(frameSize)); }
+void deliver()
+{
+	received(std::span<const std::byte>(frame).first(frameSize));
+}
 
 // Every scenario checks that the reply is the real thing, so a path that was
 // refused early cannot pass for a shallow measurement.
@@ -248,6 +268,7 @@ void list()
 		frame[i] = request[i];
 	deliver();
 }
+
 void readDescriptor()
 {
 	std::array<std::byte, 16> request{};
@@ -257,6 +278,7 @@ void readDescriptor()
 		frame[i] = request[i];
 	deliver();
 }
+
 void bindSession()
 {
 	const std::array<std::byte, 4> id{std::byte{7}, std::byte{0}, std::byte{0}, std::byte{0}};
@@ -265,16 +287,35 @@ void bindSession()
 	frameSize = built.written;
 	deliver();
 }
-void fieldRead() { deliver(); }
+
+void fieldRead()
+{
+	deliver();
+}
 
 constexpr auto configId = ts::idOf<model, "dev/Config">();
 constexpr auto acceptId = ts::idOf<model, "dev/Accept">();
 constexpr auto echoId = ts::idOf<model, "dev/Echo">();
 
-void prepareFieldRead() { encodedFrame(ew::Operation::FieldRead, configId, {}, 7); }
-void prepareFieldWrite() { encodedFrame(ew::Operation::FieldWrite, configId, configBytes(), 0); }
-void prepareCommand() { encodedFrame(ew::Operation::Command, acceptId, configBytes(), 0); }
-void prepareService() { encodedFrame(ew::Operation::Service, echoId, configBytes(), 7); }
+void prepareFieldRead()
+{
+	encodedFrame(ew::Operation::FieldRead, configId, {}, 7);
+}
+
+void prepareFieldWrite()
+{
+	encodedFrame(ew::Operation::FieldWrite, configId, configBytes(), 0);
+}
+
+void prepareCommand()
+{
+	encodedFrame(ew::Operation::Command, acceptId, configBytes(), 0);
+}
+
+void prepareService()
+{
+	encodedFrame(ew::Operation::Service, echoId, configBytes(), 7);
+}
 
 void prepareReadMany()
 {
@@ -290,7 +331,8 @@ void prepareReadMany()
 	std::array<std::byte, 64> body{};
 	const auto built = ew::read_many::writeRequest(body, ids);
 	expect(built.status == ew::Status::Ok, "read many request");
-	encodedFrame(ew::Operation::ReadMany, 0, std::span<const std::byte>(body).first(built.written), 512);
+	encodedFrame(ew::Operation::ReadMany, 0, std::span<const std::byte>(body).first(built.written),
+	             512);
 }
 
 // 32 items: eight each of Write, Command, Service (a 7-byte struct each) and Read.
@@ -300,19 +342,29 @@ void prepareBatch()
 	std::array<ew::batch::RequestItem, 32> items{};
 	for (std::size_t i = 0; i < 32; ++i) {
 		switch (i % 4) {
-		case 0: items[i] = {ew::Operation::FieldWrite, configId, value}; break;
-		case 1: items[i] = {ew::Operation::Command, acceptId, value}; break;
-		case 2: items[i] = {ew::Operation::Service, echoId, value}; break;
-		default: items[i] = {ew::Operation::FieldRead, configId, {}}; break;
+			case 0:
+				items[i] = {ew::Operation::FieldWrite, configId, value};
+				break;
+			case 1:
+				items[i] = {ew::Operation::Command, acceptId, value};
+				break;
+			case 2:
+				items[i] = {ew::Operation::Service, echoId, value};
+				break;
+			default:
+				items[i] = {ew::Operation::FieldRead, configId, {}};
+				break;
 		}
 	}
 	std::array<std::byte, 460> body{};
 	const auto built = ew::batch::writeRequest(body, items);
 	expect(built.status == ew::Status::Ok, "batch request");
-	encodedFrame(ew::Operation::Batch, 0, std::span<const std::byte>(body).first(built.written), 1500);
+	encodedFrame(ew::Operation::Batch, 0, std::span<const std::byte>(body).first(built.written),
+	             1500);
 }
 
 en::Subscriber subscriber;
+
 void prepareSubscribe()
 {
 	std::array<std::uint32_t, 8> ids{};
@@ -352,17 +404,29 @@ extern "C" int main()
 	run("resource-read-descriptor", readDescriptor);
 	run("session-write", bindSession);
 	prepareFieldRead();
-	run("field-read", fieldRead, [] { checkEncodedReply("field read reply", 7); });
+	run("field-read", fieldRead, [] {
+		checkEncodedReply("field read reply", 7);
+	});
 	prepareFieldWrite();
-	run("field-write", fieldRead, [] { checkEncodedReply("field write reply", 0); });
+	run("field-write", fieldRead, [] {
+		checkEncodedReply("field write reply", 0);
+	});
 	prepareCommand();
-	run("command", fieldRead, [] { checkEncodedReply("command reply", 0); });
+	run("command", fieldRead, [] {
+		checkEncodedReply("command reply", 0);
+	});
 	prepareService();
-	run("service", fieldRead, [] { checkEncodedReply("service reply", 7); });
+	run("service", fieldRead, [] {
+		checkEncodedReply("service reply", 7);
+	});
 	prepareReadMany();
-	run("read-many-8", fieldRead, [] { checkEncodedReply("read many reply", 8 * 4); });
+	run("read-many-8", fieldRead, [] {
+		checkEncodedReply("read many reply", 8 * 4);
+	});
 	prepareBatch();
-	run("batch-32", fieldRead, [] { checkEncodedReply("batch reply", 32 * 12); });
+	run("batch-32", fieldRead, [] {
+		checkEncodedReply("batch reply", 32 * 12);
+	});
 	prepareSubscribe();
 	run("subscribe-write", fieldRead);
 	run("push", push, [] {
@@ -377,8 +441,12 @@ extern "C" int main()
 extern "C" {
 extern std::uint32_t _sbss[], _ebss[], _estack[];
 void __libc_init_array();
-void _init() {}
-void _fini() {}
+
+void _init()
+{}
+
+void _fini()
+{}
 
 [[noreturn]] void Fault()
 {
@@ -397,6 +465,20 @@ void _fini() {}
 }
 
 __attribute__((section(".isr_vector"), used)) void (*const vectors[16])() = {
-    reinterpret_cast<void (*)()>(_estack), Reset, Fault, Fault, Fault, Fault, Fault, Fault,
-    Fault, Fault, Fault, Fault, Fault, Fault, Fault, Fault};
+    reinterpret_cast<void (*)()>(_estack),
+    Reset,
+    Fault,
+    Fault,
+    Fault,
+    Fault,
+    Fault,
+    Fault,
+    Fault,
+    Fault,
+    Fault,
+    Fault,
+    Fault,
+    Fault,
+    Fault,
+    Fault};
 }

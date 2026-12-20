@@ -31,7 +31,9 @@ using Mode = api::types::pump::Mode;
 
 namespace {
 QElapsedTimer elapsed;
-cl::Clock clientClock{nullptr, +[](void*) noexcept { return static_cast<std::uint32_t>(elapsed.elapsed()); }};
+cl::Clock clientClock{nullptr, +[](void*) noexcept {
+	                      return static_cast<std::uint32_t>(elapsed.elapsed());
+                      }};
 
 // The client's buffers: one request out, one result in. Size them for your largest request and reply.
 std::array<std::byte, 1024> requestStorage{}, resultStorage{};
@@ -69,9 +71,10 @@ void submit()
 		return static_cast<bool>(submission);
 	};
 	check(queued(device.read<"pump/Settings">([](const auto& result) noexcept {
-		        done(result, "read pump/Settings", true);
-		        check(result.hasValue() && result.value().setpointBar == 4.0f, "the setpoint read back");
-	        })),
+		      done(result, "read pump/Settings", true);
+		      check(result.hasValue() && result.value().setpointBar == 4.0f,
+		            "the setpoint read back");
+	      })),
 	      "queue a read");
 	check(queued(device.write<"pump/Settings">(Settings{8.0f, 200, Mode::Manual},
 	                                           [](const auto& result) noexcept {
@@ -85,21 +88,29 @@ void submit()
 	                                           })),
 	      "queue a refused write");
 	check(queued(device.pump.Status_value.read([](const auto& result) noexcept {
-		        done(result, "read pump/Status", true);
-		        check(result.hasValue() && result.value().runSeconds == 42, "the run time read back");
-	        })),
+		      done(result, "read pump/Status", true);
+		      check(result.hasValue() && result.value().runSeconds == 42, "the run time read back");
+	      })),
 	      "queue a read through a handle");
-	check(queued(device.call<"pump/Prime">(api::types::pump::PrimeRequest{2500}, [](const auto& result) noexcept {
-		        done(result, "call pump/Prime", true);
-	        })),
+	check(queued(device.call<"pump/Prime">(api::types::pump::PrimeRequest{2500},
+	                                       [](const auto& result) noexcept {
+		                                       done(result, "call pump/Prime", true);
+	                                       })),
 	      "queue a Command");
-	check(queued(device.call<"pump/SelfTest">(api::types::pump::SelfTestRequest{2}, [](const auto& result) noexcept {
-		        done(result, "call pump/SelfTest", true);
-		        check(result.hasValue() && result.value().passed && result.value().code == 0x102, "the report");
-	        })),
+	check(queued(device.call<"pump/SelfTest">(api::types::pump::SelfTestRequest{2},
+	                                          [](const auto& result) noexcept {
+		                                          done(result, "call pump/SelfTest", true);
+		                                          check(result.hasValue() &&
+		                                                    result.value().passed &&
+		                                                    result.value().code == 0x102,
+		                                                "the report");
+	                                          })),
 	      "queue a Service");
 	// A read-only Field is refused here, before anything is sent: no Submission.
-	check(!device.write<"pump/Serial">(std::uint32_t{1}, [](const auto&) noexcept {}), "a read-only write is refused locally");
+	check(!device.write<"pump/Serial">(std::uint32_t{1},
+	                                   [](const auto&) noexcept {
+	                                   }),
+	      "a read-only write is refused locally");
 }
 } // namespace
 
@@ -119,7 +130,8 @@ int main(int argc, char** argv)
 		const auto packet = client.nextPacket();
 		if (packet && transport.canStage()) {
 			// stage() copies; prepareHandoff() is called before sendStaged().
-			if (transport.stage(packet) && client.prepareHandoff(packet.session, packet.requestId)) {
+			if (transport.stage(packet) &&
+			    client.prepareHandoff(packet.session, packet.requestId)) {
 				if (!transport.sendStaged())
 					backend.cancel(cl::Status::TransportError);
 			} else {
@@ -135,31 +147,39 @@ int main(int argc, char** argv)
 
 	// 2. Admission: the first 64 bytes of the descriptor carry its fingerprint;
 	// the generated client compares them with its own.
-	QObject::connect(&transport, &qt::DeviceTransport::descriptorReceived, &app, [&](QByteArray bytes) {
-		const auto all = cl::Input{reinterpret_cast<const std::byte*>(bytes.constData()), static_cast<std::size_t>(bytes.size())};
-		check(client.admit(all.first(std::min<std::size_t>(64, all.size())), session) == cl::Status::Ok,
-		      "the device serves the descriptor the client was generated from");
-		admitted = true;
-		submit();
-	});
+	QObject::connect(
+	    &transport, &qt::DeviceTransport::descriptorReceived, &app, [&](QByteArray bytes) {
+		    const auto all = cl::Input{reinterpret_cast<const std::byte*>(bytes.constData()),
+		                               static_cast<std::size_t>(bytes.size())};
+		    check(client.admit(all.first(std::min<std::size_t>(64, all.size())), session) ==
+		              cl::Status::Ok,
+		          "the device serves the descriptor the client was generated from");
+		    admitted = true;
+		    submit();
+	    });
 	QObject::connect(&transport, &qt::DeviceTransport::packetAccepted, &app,
-	                 [&](quint32 s, quint32 id) { (void)client.onSendAccepted(s, id); });
+	                 [&](quint32 s, quint32 id) {
+		                 (void)client.onSendAccepted(s, id);
+	                 });
 	QObject::connect(&transport, &qt::DeviceTransport::packetReceived, &app,
 	                 [&](QByteArray bytes, quint32 s, quint32 id, qint64) {
-		                 (void)client.onReply(cl::Input{reinterpret_cast<const std::byte*>(bytes.constData()),
-		                                                static_cast<std::size_t>(bytes.size())},
-		                                      s, id);
+		                 (void)client.onReply(
+		                     cl::Input{reinterpret_cast<const std::byte*>(bytes.constData()),
+		                               static_cast<std::size_t>(bytes.size())},
+		                     s, id);
 	                 });
-	QObject::connect(&transport, &qt::DeviceTransport::transportError, &app, [&](const QString& message) {
-		std::printf("transport error: %s\n", qPrintable(message));
-		app.exit(3);
-	});
+	QObject::connect(&transport, &qt::DeviceTransport::transportError, &app,
+	                 [&](const QString& message) {
+		                 std::printf("transport error: %s\n", qPrintable(message));
+		                 app.exit(3);
+	                 });
 	QTimer timer;
 	QObject::connect(&timer, &QTimer::timeout, &app, pump);
 	timer.start(1);
 
 	// 1. The transport: connect, read the descriptor, write the session.
-	transport.connectToWithEncoded(QStringLiteral("127.0.0.1"), static_cast<quint16>(QString::fromLocal8Bit(argv[1]).toUInt()),
+	transport.connectToWithEncoded(QStringLiteral("127.0.0.1"),
+	                               static_cast<quint16>(QString::fromLocal8Bit(argv[1]).toUInt()),
 	                               session);
 	QTimer::singleShot(20000, &app, [&] {
 		std::printf("TIMEOUT: %u of %u completed\n", completed, submitted);

@@ -35,21 +35,26 @@ int main(int argc, char** argv)
 		QFile out(args[2]);
 		if (!out.open(QIODevice::WriteOnly))
 			return 2;
-		const auto& bytes = Server::packedDescriptor; // the packed descriptor the server itself serves
-		out.write(reinterpret_cast<const char*>(std::data(bytes)), static_cast<qint64>(std::size(bytes)));
+		const auto& bytes =
+		    Server::packedDescriptor; // the packed descriptor the server itself serves
+		out.write(reinterpret_cast<const char*>(std::data(bytes)),
+		          static_cast<qint64>(std::size(bytes)));
 		return 0;
 	}
 	static Server server;
 	if (server.fault() != tcp::DeviceServerFault::None)
 		return 3;
 	qt::DeviceListener listener{server};
-	QObject::connect(&listener, &qt::DeviceListener::clientDisconnected, &app, [&app] { app.quit(); });
+	QObject::connect(&listener, &qt::DeviceListener::clientDisconnected, &app, [&app] {
+		app.quit();
+	});
 	if (!listener.listen(args.size() >= 2 ? static_cast<quint16>(args[1].toUInt()) : quint16{0}))
 		return 1;
 	std::printf("listening on 127.0.0.1:%u\n", static_cast<unsigned>(listener.port()));
 	std::fflush(stdout);
 	const int code = app.exec();
-	std::printf("device: Prime ran for %u ms, setpoint %.1f bar\n", static_cast<unsigned>(pump::unit.primedMs()),
+	std::printf("device: Prime ran for %u ms, setpoint %.1f bar\n",
+	            static_cast<unsigned>(pump::unit.primedMs()),
 	            static_cast<double>(pump::unit.settings().setpointBar));
 	return code;
 }

@@ -3,6 +3,8 @@
  * client is made from. Nothing here knows about sockets.
  * Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
  */
+#ifndef TELEMETRY_EXAMPLES_STATIC_CLIENT_TCP_MODEL_HPP
+#define TELEMETRY_EXAMPLES_STATIC_CLIENT_TCP_MODEL_HPP
 #pragma once
 
 #include <telemetry/Telemetry.hpp>
@@ -14,7 +16,11 @@
 namespace pump {
 namespace ts = telemetry;
 
-enum class Mode : std::uint8_t { Off, Manual, Auto };
+enum class Mode : std::uint8_t {
+	Off,
+	Manual,
+	Auto
+};
 
 struct Settings {
 	float setpointBar;
@@ -43,7 +49,10 @@ struct SelfTestReport {
 
 class Pump {
 public:
-	Settings settings() const noexcept { return settings_; }
+	Settings settings() const noexcept
+	{
+		return settings_;
+	}
 
 	// The device refuses what it cannot run; the client sees InvalidValue.
 	ts::WriteResult setSettings(const Settings& next) noexcept
@@ -54,7 +63,10 @@ public:
 		return ts::WriteResult::Applied;
 	}
 
-	Status status() const noexcept { return {settings_.setpointBar * 0.98f, runSeconds_}; }
+	Status status() const noexcept
+	{
+		return {settings_.setpointBar * 0.98f, runSeconds_};
+	}
 
 	ts::CommandResult prime(const PrimeRequest& request) noexcept
 	{
@@ -66,10 +78,15 @@ public:
 
 	SelfTestReport selfTest(const SelfTestRequest& request) noexcept
 	{
-		return {request.level < 3, static_cast<std::uint16_t>(0x100u + request.level), {1.0f, 1.5f, 2.0f}};
+		return {request.level < 3,
+		        static_cast<std::uint16_t>(0x100u + request.level),
+		        {1.0f, 1.5f, 2.0f}};
 	}
 
-	std::uint16_t primedMs() const noexcept { return primedMs_; }
+	std::uint16_t primedMs() const noexcept
+	{
+		return primedMs_;
+	}
 
 private:
 	Settings settings_{4.0f, 500, Mode::Manual};
@@ -87,3 +104,5 @@ inline constexpr auto branch = ts::group(
 
 inline constexpr ts::Model model{branch};
 } // namespace pump
+
+#endif // TELEMETRY_EXAMPLES_STATIC_CLIENT_TCP_MODEL_HPP

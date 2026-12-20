@@ -23,13 +23,19 @@ namespace ts = telemetry;
 namespace {
 struct Lamp {
 	bool on = false;
-	bool read() const noexcept { return on; }
+
+	bool read() const noexcept
+	{
+		return on;
+	}
+
 	ts::WriteResult write(bool next) noexcept
 	{
 		on = next;
 		return ts::WriteResult::Applied;
 	}
 };
+
 Lamp lamp;
 constexpr auto branch = ts::group("lamp", ts::field<&Lamp::read, &Lamp::write>("On", lamp));
 constexpr ts::Model model{branch};
@@ -40,11 +46,24 @@ constexpr resource::BytesFile eventLog{logBytes};
 // The fake socket.
 bool writable = false;
 unsigned replies = 0;
-std::uint32_t nowMs() noexcept { return 0; }
-bool socketWritable() noexcept { return writable; }
-void socketSend(std::span<const std::byte>) noexcept { ++replies; }
+
+std::uint32_t nowMs() noexcept
+{
+	return 0;
+}
+
+bool socketWritable() noexcept
+{
+	return writable;
+}
+
+void socketSend(std::span<const std::byte>) noexcept
+{
+	++replies;
+}
 } // namespace
 
+// clang-format off: the README quotes this block as written
 // loop:begin
 #include <integration/tcp/DeviceServer.hpp>
 namespace tcp = telemetry::integration::tcp;
@@ -88,6 +107,7 @@ void received(std::span<const std::byte> chunk) { // chunk stays valid until `he
     pump();
 }
 // loop:end
+// clang-format on
 
 namespace {
 unsigned checks = 0;
@@ -101,6 +121,7 @@ void check(bool ok, int line)
 		std::printf("FAILED at line %d\n", line);
 	}
 }
+
 #define CHECK(condition) check((condition), __LINE__)
 } // namespace
 
@@ -115,11 +136,11 @@ int main()
 	accepted();
 	writable = false;
 	received(two);
-	CHECK(replies == 0);                          // nothing could be sent yet
-	CHECK(held.size() == 9);                      // the second request was kept, not dropped
+	CHECK(replies == 0);     // nothing could be sent yet
+	CHECK(held.size() == 9); // the second request was kept, not dropped
 	writable = true;
-	pump();                                       // the main loop's next turn
-	CHECK(replies == 2);                          // both requests were answered
+	pump();              // the main loop's next turn
+	CHECK(replies == 2); // both requests were answered
 	CHECK(held.empty());
 
 	// With a writable socket the same chunk is answered in one call.
