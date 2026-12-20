@@ -105,6 +105,8 @@ struct LinkTransport::Impl {
 	{
 		Q_ASSERT(link && framer);
 		timeout.setSingleShot(true);
+		// A coarse timer may fire up to 5 % early: before a long request's own limit.
+		timeout.setTimerType(Qt::PreciseTimer);
 		discoveryTimeout.setSingleShot(true);
 		QObject::connect(link.get(), &Link::opened, &owner, [this] {
 			// The link is open: the deadline set for opening is over, and the first

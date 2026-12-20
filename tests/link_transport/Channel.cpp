@@ -376,7 +376,8 @@ void requestDeadline()
 		CHECK(await([&] {
 			return !transport.errors.isEmpty();
 		}));
-		CHECK(waited.elapsed() >= 600);
+		// Never before the request's own limit: a coarse timer could fire early.
+		CHECK(waited.elapsed() >= 700);
 		CHECK(transport.errors == QStringList{QStringLiteral("MEMORY exchange timed out")});
 	}
 	{
