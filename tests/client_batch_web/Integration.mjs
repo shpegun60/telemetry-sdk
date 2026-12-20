@@ -6,7 +6,7 @@ import {createInterface} from 'node:readline';
 import {pathToFileURL} from 'node:url';
 
 const [runtimePath, sdkPath, descriptorPath, capabilityPath, executable] = process.argv.slice(2);
-const {DeviceClient, EncodedBackend, Status, Batch, BatchValueStatus : V} =
+const {DeviceClient, EncodedBackend, Status, Batch, ValueStatus : V} =
     await import(pathToFileURL(runtimePath).href);
 const {control, matchesHeader} = await import(pathToFileURL(sdkPath).href);
 const header = (await readFile(descriptorPath)).subarray(0, 64);
@@ -91,7 +91,7 @@ const requestItems = bytes => {
 	return items;
 };
 try {
-	truth(client.openSession(17, header));
+	truth(client.admit(header, 17));
 	// Decoding into Number may quiet NaNs; raw payload is the bit-exact escape hatch.
 	const initial = await client.batch(capability, Batch.items(Batch.read(F.Config)));
 	equal(initial.valueStatus, V.Ok);

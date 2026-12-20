@@ -54,7 +54,7 @@ struct Harness {
 		hal_double::state = {};
 		const telemetry::descriptor::Descriptor descriptor{rpc_fixture::model};
 		CHECK(descriptor.read(0, fixture::Policy::observedHeader).written == 64);
-		CHECK(client.admitDescriptor(fixture::Policy::observedHeader, 1) == tc::Status::Ok);
+		CHECK(client.admit(fixture::Policy::observedHeader, 1) == tc::Status::Ok);
 	}
 
 	~Harness()

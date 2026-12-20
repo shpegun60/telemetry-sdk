@@ -43,7 +43,7 @@ struct Harness {
 		rpc_fixture::device = {};
 		const telemetry::descriptor::Descriptor descriptor{rpc_fixture::model};
 		CHECK(descriptor.read(0, fixture::Policy::observedHeader).written == 64);
-		CHECK(client.admitDescriptor(fixture::Policy::observedHeader, 1) == tc::Status::Ok);
+		CHECK(client.admit(fixture::Policy::observedHeader, 1) == tc::Status::Ok);
 	}
 
 	~Harness()
@@ -188,10 +188,10 @@ static void timeoutRetainsBorrow()
 	CHECK(h.storage.requestAbort());
 	CHECK(!h.storage.driverComplete(h.storage.lease()));
 	CHECK(h.storage.abortComplete(h.storage.lease()));
-	CHECK(!h.client.confirmSessionClosed(2));
-	CHECK(
-	    h.client.confirmSessionClosed(1)); // Test peer and driver are explicitly excluded/drained.
-	CHECK(h.client.admitDescriptor(fixture::Policy::observedHeader, 2) == tc::Status::Ok);
+	CHECK(!h.client.confirmQuiescence({2, true, true, true}));
+	CHECK(h.client.confirmQuiescence(
+	    {1, true, true, true})); // Test peer and driver are explicitly excluded/drained.
+	CHECK(h.client.admit(fixture::Policy::observedHeader, 2) == tc::Status::Ok);
 	CHECK(!h.client.nextPacket() && rpc_fixture::device.commands == 0);
 }
 

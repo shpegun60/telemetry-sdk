@@ -314,7 +314,7 @@ public:
 		const auto id = frozen.id();
 		dynamic::detail::CallbackScope publication{publishing_};
 		dynamic::detail::CallbackScope ownerPublication{ownerPublishing()};
-		const auto submitted = client().readField(
+		const auto submitted = client().read(
 		    frozen,
 		    holdCallback([this, admission, revision, id, fn = std::forward<F>(callback)](
 		                     const dynamic::DynamicResult& result) mutable noexcept {
@@ -639,8 +639,6 @@ private:
 		if (!result.hasValue()) {
 			completed.modelStatus = result.valueStatus == dynamic::ValueStatus::InvalidPayload
 			                            ? ModelStatus::InvalidPayload
-			                        : result.valueStatus == dynamic::ValueStatus::TypeMismatch
-			                            ? ModelStatus::TypeMismatch
 			                            : ModelStatus::NoSnapshot;
 			return completed;
 		}

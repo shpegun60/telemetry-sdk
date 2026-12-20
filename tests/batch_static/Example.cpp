@@ -20,7 +20,7 @@ int main()
 	bool completed = false;
 	const auto submitted =
 	    bt::batch(client, bound.binding, request, storage, [&](const auto& result) noexcept {
-		    if (!result.operation.succeeded() || result.valueStatus != bt::StaticValueStatus::Ok)
+		    if (!result.operation.succeeded() || result.valueStatus != bt::ValueStatus::Ok)
 			    return;
 		    const auto written = result.template get<0>();
 		    const auto readback = result.template get<1>();

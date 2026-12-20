@@ -134,7 +134,6 @@ they do not add cases to the existing Runtime or Client status enums:
 | --- | --- | --- |
 | Schema or session binding is stale | Stale | None; do not inspect old response metadata or payload |
 | Binding is current, operation/transport/dispatch/endpoint outcome is unsuccessful | NoValue | None |
-| Current successful outcome, but the checked runtime response type contract is incompatible | TypeMismatch | None |
 | Binding is current, successful operation has a declared Void response | NoValue | None |
 | Current successful non-Void response with a matching type contract fails runtime payload length/canonical validation | InvalidPayload | None |
 | Current successful non-Void response with a matching type contract passes runtime validation | Ok | Present |
@@ -144,7 +143,7 @@ failed operations. Thus a successful Void operation with a stale binding reports
 its original successful operation result and `valueStatus = Stale`; a current
 Void operation reports `NoValue`. A valid zero-byte struct is non-Void and reports
 `Ok` with a view. Command Accepted remains Accepted with `NoValue` for a current
-binding. `TypeMismatch` denotes a checked type-contract mismatch, not a type
+binding. A binding whose type contract no longer matches the schema is `Stale`, not a type
 inferred from untyped bytes. Check the response type contract before classifying
 Void or validating payload bytes; equal byte lengths do not establish equal
 types. Backend wire errors keep their operation status
@@ -182,7 +181,7 @@ was authorized: a non-final WRITE can leave the remote mailbox Receiving.
 With RpcSessionPool, release the old session and wait for Closing to finish and
 the mailbox to reset. Exclude old frames and release port-owned TX storage before
 declaring quiescence. Where backend recovery requires it, call
-`confirmSessionClosed()` only after its existing contract allows it. Merely
+`confirmQuiescence()` only after its existing contract allows it. Merely
 resetting a client or admitting a Descriptor does not establish cleanup or clear
 recovery. This is remote session/mailbox cleanup, not a generic rollback guarantee
 for arbitrary Resource providers.

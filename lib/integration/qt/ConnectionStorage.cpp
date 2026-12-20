@@ -162,14 +162,14 @@ quint32 FilesOnlyStorage::now() const noexcept
 
 bool FilesOnlyStorage::admit() noexcept
 {
-	return client.admitDescriptor({}, 1) == client::Status::Ok;
+	return client.admit({}, 1) == client::Status::Ok;
 }
 
 // A twin of ConnectionStorage::progressTransport and settleReplies, kept apart
 // for the files-only queue. Two deliberate
 // differences: replies settle at once here, since nothing is due-ordered on a
 // files-only queue, and a refused send revokes the client's admission
-// (invalidateAdmission) where the Workbench's own invalidate() is used there.
+// (invalidate) where the Workbench's own invalidate() is used there.
 void FilesOnlyStorage::progressTransport(DeviceTransport* transport)
 {
 	client.process(now());
@@ -182,7 +182,7 @@ void FilesOnlyStorage::progressTransport(DeviceTransport* transport)
 		if (client.prepareHandoff(packet.session, packet.requestId)) {
 			remoteRequestId = packet.requestId;
 			if (!transport->sendStaged())
-				client.invalidateAdmission();
+				client.invalidate();
 		} else
 			transport->discardStaged();
 	}

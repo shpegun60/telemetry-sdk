@@ -64,7 +64,7 @@ try {
 	                    : EncodedBackend.fromExchange(packet => bridge.exchange(packet));
 	const client = new DeviceClient(
 	    {backend, matchesHeader : sdk.matchesHeader, maxPending : 8, timeoutMs : 5000});
-	truth(client.openSession(mode === 'rpc' ? 1 : 17, declaredHeader));
+	truth(client.admit(declaredHeader, mode === 'rpc' ? 1 : 17));
 	const {device} = sdk;
 	const initial = await client.read(device.Config);
 	truth(initial.succeeded);
@@ -129,7 +129,7 @@ try {
 				const retryClient = new DeviceClient(
 				    {backend : retryBackend, clock, matchesHeader : sdk.matchesHeader});
 				try {
-					truth(retryClient.openSession(17, declaredHeader));
+					truth(retryClient.admit(declaredHeader, 17));
 					const config = {value : 0x10203040, enabled : true};
 					const handle = ({
 						read : () => retryClient.read(device.Config),
@@ -222,7 +222,7 @@ try {
 		const retryClient =
 		    new DeviceClient({backend : retryBackend, matchesHeader : sdk.matchesHeader});
 		try {
-			truth(retryClient.openSession(1, declaredHeader));
+			truth(retryClient.admit(declaredHeader, 1));
 			const outcome = await retryClient.command(device.Reset, undefined);
 			truth(outcome.executed);
 			equal(outcome.dispatch, 0);
@@ -250,7 +250,7 @@ try {
 		const partialClient =
 		    new DeviceClient({backend : partialBackend, matchesHeader : sdk.matchesHeader});
 		try {
-			truth(partialClient.openSession(1, declaredHeader));
+			truth(partialClient.admit(declaredHeader, 1));
 			const changed = {...initial.value, gain : 3.75};
 			abandoned = partialClient.command(device.Apply, changed);
 			const next = partialClient.read(device.Config);

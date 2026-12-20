@@ -105,7 +105,7 @@ function fixture()
 {
 	const f = fixture(), original = seed(), data = decodeValue(model, 14, original);
 	data.number = 42;
-	const pending = f.client.writeFieldPreserving(f.endpoint, data, original);
+	const pending = f.client.writePreserving(f.endpoint, data, original);
 	equal(pending.requestId > 0, true);
 	original.fill(0);
 	await flush();
@@ -119,7 +119,7 @@ function fixture()
 {
 	const f = fixture(), bad = seed();
 	bad[4] = 2;
-	const result = f.client.writeFieldPreserving(f.endpoint, edited, bad);
+	const result = f.client.writePreserving(f.endpoint, edited, bad);
 	equal(result.requestId, 0);
 	equal((await result).operation.status, Status.CodecError);
 	await flush();
@@ -148,8 +148,8 @@ for (const gate of ['closed', 'revoked', 'full']) {
 	if (gate === 'revoked')
 		f.client.invalidate();
 	if (gate === 'full')
-		f.client.writeField(f.endpoint, dto(1));
-	const result = f.client.writeFieldPreserving(f.endpoint, value, original);
+		f.client.write(f.endpoint, dto(1));
+	const result = f.client.writePreserving(f.endpoint, value, original);
 	equal(result.requestId, 0);
 	equal((await result).operation.status, gate === 'closed'    ? Status.Closed
 	                                       : gate === 'revoked' ? Status.NotAdmitted
@@ -170,7 +170,7 @@ for (const gate of ['closed', 'revoked', 'full']) {
 		    return 42;
 		}
 	});
-	const result = f.client.writeFieldPreserving(f.endpoint, value, original);
+	const result = f.client.writePreserving(f.endpoint, value, original);
 	equal(result.requestId, 0);
 	equal((await result).operation.status, Status.NotAdmitted);
 	equal(drained, false);

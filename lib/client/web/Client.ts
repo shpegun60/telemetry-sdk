@@ -160,19 +160,16 @@ export type BatchOperation = 'FieldRead'|'FieldWrite'|'Command'|'Service';
 export const ValueStatus = Object.freeze(
     {Ok : 'Ok', NoValue : 'NoValue', InvalidPayload : 'InvalidPayload', Stale : 'Stale'} as const);
 export type ValueStatus = typeof ValueStatus[keyof typeof ValueStatus];
-// The name Batch results had first: the same statuses.
-export const BatchValueStatus = ValueStatus;
-export type BatchValueStatus = ValueStatus;
 declare const batchTypes: unique symbol;
 export interface BatchItem<T> {
 	readonly operation: BatchOperation;
 	readonly[batchTypes]: T;
 }
 export type BatchItemResult<T> = Omit<Result<T>, 'value'|'valueStatus'>&{readonly id : number}&({
-	readonly valueStatus: typeof BatchValueStatus.Ok;
+	readonly valueStatus: typeof ValueStatus.Ok;
 	readonly value: T
 }|{
-	readonly valueStatus: Exclude<BatchValueStatus, typeof BatchValueStatus.Ok>;
+	readonly valueStatus: Exclude<ValueStatus, typeof ValueStatus.Ok>;
 	readonly value: undefined
 });
 export type BatchItems<I extends readonly BatchItem<unknown>[]> = {
@@ -183,7 +180,7 @@ type BatchArguments<B extends {encode : (value: never) => Uint8Array}> =
     [ BatchRequest<B>] extends [void] ? [ value?: BatchRequest<B>] : [ value: BatchRequest<B>];
 export interface BatchResult<T extends readonly unknown[]> extends Result<undefined> {
 	readonly items: T|undefined;
-	readonly valueStatus: BatchValueStatus;
+	readonly valueStatus: ValueStatus;
 }
 export interface BatchPromise<T extends readonly unknown[]> extends Promise<BatchResult<T>> {
 	readonly requestId: number;
@@ -257,7 +254,7 @@ interface BatchState {
 	requestId: number;
 	checked?: WireResult;
 	items?: readonly BatchItemResult<unknown>[];
-	valueStatus: BatchValueStatus;
+	valueStatus: ValueStatus;
 }
 // Application evidence, not a driver probe, that an admitted session is over: old
 // TX released, old frames excluded, the peer's session closed (A5, G4).
@@ -507,7 +504,7 @@ export class DeviceClient {
 	// Caller opens a fresh physical session and supplies its admitted descriptor header.
 	// One re-admission rule (A5, G4): session is the wire session, non-zero and free
 	// to repeat; every admission after the first needs confirmQuiescence() first.
-	openSession(session: number, header: ByteInput): boolean
+	admit(header: ByteInput, session: number): boolean
 	{
 		if (this.stopped || this.confirming || this.recoveryRequired || this.pending.length ||
 		    this.invocation || !this.quiescent || !u32(session) || session === 0)
@@ -536,7 +533,7 @@ export class DeviceClient {
 
 	// Assertion by the application: old transport and remote retained session are closed/drained.
 	// Re-admitting a header alone never makes an uncertain old session safe.
-	confirmSessionClosed(generation: number): boolean
+	private confirmClosed(generation: number): boolean
 	{
 		if (this.confirming || this.admitted || !this.epoch || generation !== this.epoch ||
 		    this.pending.length ||
@@ -568,14 +565,14 @@ export class DeviceClient {
 
 	// The caller's evidence that the admitted session is over (A5, G4): every
 	// flag must be true and the admission already ended (resetSession() or
-	// invalidateAdmission()); it clears a recovery and permits the next openSession().
+	// invalidate()); it clears a recovery and permits the next admit().
 	confirmQuiescence(proof: Quiescence): boolean
 	{
 		try {
 			if (!proof || proof.txReleased !== true || proof.oldFramesExcluded !== true ||
 			    proof.remoteSessionClosed !== true)
 				return false;
-			return this.confirmSessionClosed(proof.session);
+			return this.confirmClosed(proof.session);
 		} catch {
 			return false;
 		}
@@ -589,7 +586,7 @@ export class DeviceClient {
 
 	// Revoke future execution without cancelling a possibly executed active request.
 	// Application-owned physical/remote cleanup is still required before readmission.
-	invalidateAdmission(): void
+	invalidate(): void
 	{
 		this.revoked = true;
 		this.admitted = false;
@@ -882,7 +879,7 @@ export class DeviceClient {
 			responseBytes,
 			entries : Object.freeze(entries),
 			requestId : 0,
-			valueStatus : BatchValueStatus.NoValue
+			valueStatus : ValueStatus.NoValue
 		};
 		return this.enqueue({
 			fingerprint,
@@ -905,7 +902,7 @@ export class DeviceClient {
 
 	private decodeBatch(state: BatchState, input: ByteInput): undefined
 	{
-		state.valueStatus = BatchValueStatus.InvalidPayload;
+		state.valueStatus = ValueStatus.InvalidPayload;
 		const payload = new Uint8Array(bytes(input)), data = new DataView(payload.buffer);
 		if (payload.length < 2 || data.getUint16(0, true) !== state.entries.length)
 			return;
@@ -944,8 +941,8 @@ export class DeviceClient {
 				id,
 				value : undefined,
 				valueStatus : successful && entry.decode && !entry.voidResponse
-				                  ? BatchValueStatus.InvalidPayload
-				                  : BatchValueStatus.NoValue
+				                  ? ValueStatus.InvalidPayload
+				                  : ValueStatus.NoValue
 			}));
 			cursor += length;
 		}
@@ -958,7 +955,7 @@ export class DeviceClient {
 		const values: unknown[] = [];
 		for (let i = 0; i < rows.length; ++i) {
 			if (!current()) {
-				state.valueStatus = BatchValueStatus.Stale;
+				state.valueStatus = ValueStatus.Stale;
 				return;
 			}
 			const entry = state.entries[i], row = rows[i];
@@ -972,29 +969,29 @@ export class DeviceClient {
 				}
 			}
 			if (!current()) {
-				state.valueStatus = BatchValueStatus.Stale;
+				state.valueStatus = ValueStatus.Stale;
 				return;
 			}
 		}
 		state.items = Object.freeze(rows.map((row, i) => Object.freeze({
 			...row,
-			valueStatus : values[i] === undefined ? BatchValueStatus.NoValue : BatchValueStatus.Ok,
+			valueStatus : values[i] === undefined ? ValueStatus.NoValue : ValueStatus.Ok,
 			value : values[i]
 		})) as BatchItemResult<unknown>[]);
-		state.valueStatus = BatchValueStatus.Ok;
+		state.valueStatus = ValueStatus.Ok;
 		return;
 	}
 
 	private makeBatchResult(operation: Result<unknown>,
 	                        state?: BatchState): BatchResult<readonly BatchItemResult<unknown>[]>
 	{
-		let valueStatus = state?.valueStatus ?? BatchValueStatus.NoValue, items = state?.items;
+		let valueStatus = state?.valueStatus ?? ValueStatus.NoValue, items = state?.items;
 		if (state?.checked &&
 		    (!this.ready || state.session !== this.epoch || state.fingerprint !== this.fingerprint))
-			valueStatus = BatchValueStatus.Stale;
+			valueStatus = ValueStatus.Stale;
 		// A Batch whose values cannot be used gives every item its status, as the
 		// C++ clients do (A2): Stale or InvalidPayload, never a value.
-		if (items && valueStatus !== BatchValueStatus.Ok) {
+		if (items && valueStatus !== ValueStatus.Ok) {
 			items = Object.freeze(items.map(row => Object.freeze({
 				...row,
 				value : undefined,
@@ -1328,8 +1325,8 @@ export class DeviceClient {
 							        });
 							        pending.batch.valueStatus =
 							            wire.dispatch === 0 && wire.endpointStatus === 0
-							                ? BatchValueStatus.InvalidPayload
-							                : BatchValueStatus.NoValue;
+							                ? ValueStatus.InvalidPayload
+							                : ValueStatus.NoValue;
 						        }
 						        let value: unknown, valueStatus: ValueStatus = ValueStatus.NoValue;
 						        if (wire.dispatch === 0 && wire.endpointStatus === 0 &&

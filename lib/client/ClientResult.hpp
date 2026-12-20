@@ -89,17 +89,26 @@ struct ResultView {
 };
 
 inline constexpr std::uint32_t maxTimeoutMs = UINT32_C(0x7fffffff);
-// A Static result's value - a typed operation's, a ReadMany or Batch item's:
+// A result's value - a typed operation's, a ReadMany or Batch item's:
 // read and decoded (Ok), not read in this exchange (Stale), not there
 // (NoValue), or a reply that cannot be read as it (InvalidPayload). One enum
-// for all (A1, A2): read_many::StaticValueStatus and batch::StaticValueStatus
-// name it.
-enum class StaticValueStatus : std::uint8_t {
-	Ok,
-	Stale,
-	NoValue,
-	InvalidPayload
+// for all four clients (A1, A2): dynamic::, read_many:: and batch:: name it
+// as ValueStatus too.
+// The numbers are explicit and fixed because a program stores them: the UX
+// recordings keep them in their value_status columns, and the client's JSON
+// export writes them. 3 was the Dynamic client's TypeMismatch, which no client
+// produced; it is reserved and never reused, so InvalidPayload keeps the 4 the
+// recordings already hold.
+enum class ValueStatus : std::uint8_t {
+	Ok = 0,
+	Stale = 1,
+	NoValue = 2,
+	InvalidPayload = 4
 };
+static_assert(static_cast<unsigned>(ValueStatus::Ok) == 0);
+static_assert(static_cast<unsigned>(ValueStatus::Stale) == 1);
+static_assert(static_cast<unsigned>(ValueStatus::NoValue) == 2);
+static_assert(static_cast<unsigned>(ValueStatus::InvalidPayload) == 4);
 
 template<class T>
 struct Result : ResultView {
@@ -109,7 +118,7 @@ struct Result : ResultView {
 	// or its operation not the request's - leaves status Ok, for the device
 	// did it, and sets InvalidPayload here, with no value. Check hasValue()
 	// before value().
-	StaticValueStatus valueStatus = StaticValueStatus::NoValue;
+	ValueStatus valueStatus = ValueStatus::NoValue;
 
 	[[nodiscard]] bool hasValue() const noexcept
 	{
@@ -129,7 +138,7 @@ struct Result : ResultView {
 // so code that reads valueStatus reads it on every result.
 template<>
 struct Result<void> : ResultView {
-	StaticValueStatus valueStatus = StaticValueStatus::NoValue;
+	ValueStatus valueStatus = ValueStatus::NoValue;
 };
 
 // Application evidence, not a driver probe, that an admitted session is over

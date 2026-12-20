@@ -102,9 +102,9 @@ export declare class DynamicClient {
     close(): void;
     process(): void;
     bind(operation: EndpointOperation, id: number): BindingResult<'endpoint', EndpointBinding>;
-    readField(endpoint: EndpointBinding, timeoutMs?: number): DynamicRequest<DynamicResult>;
-    writeField(endpoint: EndpointBinding, value: unknown, timeoutMs?: number): DynamicRequest<DynamicResult>;
-    writeFieldPreserving(endpoint: EndpointBinding, value: unknown, originalPayload: ByteInput, timeoutMs?: number): DynamicRequest<DynamicResult>;
+    read(endpoint: EndpointBinding, timeoutMs?: number): DynamicRequest<DynamicResult>;
+    write(endpoint: EndpointBinding, value: unknown, timeoutMs?: number): DynamicRequest<DynamicResult>;
+    writePreserving(endpoint: EndpointBinding, value: unknown, originalPayload: ByteInput, timeoutMs?: number): DynamicRequest<DynamicResult>;
     command(endpoint: EndpointBinding, value?: unknown, timeoutMs?: number): DynamicRequest<DynamicResult>;
     service(endpoint: EndpointBinding, value?: unknown, timeoutMs?: number): DynamicRequest<DynamicResult>;
     /** Resolve a section-15 path once; throws `No endpoint at path "..."` and the like. */

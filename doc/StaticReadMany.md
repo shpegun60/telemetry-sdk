@@ -34,7 +34,7 @@ if (!selected)
 const auto submitted = rm::readMany(client, selected.binding,
     [](const auto& result) noexcept {
         if (!result.operation.succeeded() ||
-            result.valueStatus != rm::StaticValueStatus::Ok)
+            result.valueStatus != rm::ValueStatus::Ok)
             return;
         // get<I>(result) is result.template get<I>() without `.template`.
         const auto& voltage = get<0>(result);

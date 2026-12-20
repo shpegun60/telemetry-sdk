@@ -20,7 +20,7 @@ if (client.admit(schema, observedHeader, session) !== Status.Ok)
 const selected = client.bind('FieldRead', selectedField.id);
 if (selected.status !== Status.Ok)
     return;
-const result = await client.readField(selected.endpoint);
+const result = await client.read(selected.endpoint);
 if (result.operation.succeeded && result.valueStatus === ValueStatus.Ok)
     console.log(result.value);
 ```

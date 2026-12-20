@@ -13,7 +13,7 @@
 
 namespace telemetry::integration::batch {
 namespace wire = ::telemetry::protocol::encoded::batch;
-using ValueStatus = dynamic::ValueStatus;
+using ValueStatus = ::telemetry::client::ValueStatus;
 
 struct Endpoint {
 	client::Operation operation = client::Operation::FieldRead;
@@ -245,7 +245,7 @@ struct BatchAccess {
 		}
 		// Invalidated schemas may already have released their metadata storage.
 		if (admitted && !contractsMatch(owner, binding)) {
-			result.valueStatus = ValueStatus::TypeMismatch;
+			result.valueStatus = ValueStatus::Stale;
 			return result;
 		}
 		// Check every successful DTO before publishing the first runtime view.

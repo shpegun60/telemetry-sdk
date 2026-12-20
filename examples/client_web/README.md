@@ -69,7 +69,7 @@ same transaction ID. An uncertain transaction after its final request handoff
 requires recovery even for reads. An abandoned partial RPC request can be replaced
 by a later transaction on the same framed session. For uncertain execution, unsent
 queued operations are cancelled, and no operation is replayed after
-reconnection. `confirmSessionClosed(oldGeneration)` is an application assertion:
+reconnection. `confirmQuiescence({session: oldGeneration, ...})` is an application assertion:
 close/drain the old connection and release its retained remote pool session before
 calling it, then admit a new descriptor header with a strictly newer generation.
 Header matching compares the declared 64-byte identity; it does not verify a body

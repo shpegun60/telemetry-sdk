@@ -41,7 +41,7 @@ struct Harness {
 		ef::optionalOwner.reset();
 		const telemetry::descriptor::Descriptor descriptor{ef::model};
 		CHECK(descriptor.read(0, rf::Policy::header).written == 64);
-		CHECK(client.admitDescriptor(rf::Policy::header, 17) == cl::Status::Ok);
+		CHECK(client.admit(rf::Policy::header, 17) == cl::Status::Ok);
 	}
 
 	~Harness()
@@ -262,12 +262,12 @@ static void cancellationAndRecovery()
 			CHECK(!h.client.nextPacket() &&
 			      !h.client.onSendAccepted(first.session, first.requestId));
 			if (stage) {
-				CHECK(h.client.admitDescriptor(rf::Policy::header, 18) ==
-				      cl::Status::RecoveryRequired);
-				CHECK(!h.client.confirmSessionClosed(18));
-				CHECK(h.client.confirmSessionClosed(17)); // Test port/peer are now drained.
+				CHECK(h.client.admit(rf::Policy::header, 18) == cl::Status::RecoveryRequired);
+				CHECK(!h.client.confirmQuiescence({18, true, true, true}));
+				CHECK(h.client.confirmQuiescence(
+				    {17, true, true, true})); // Test port/peer are now drained.
 				CHECK(!h.backend.ready() && !h.client.nextPacket());
-				CHECK(h.client.admitDescriptor(rf::Policy::header, 18) == cl::Status::Ok);
+				CHECK(h.client.admit(rf::Policy::header, 18) == cl::Status::Ok);
 				CHECK(!h.client.nextPacket()); // No automatic replay.
 				CHECK(h.enqueue(cl::Operation::Service));
 				const auto fresh = h.copy();

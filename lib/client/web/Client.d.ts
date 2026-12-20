@@ -132,13 +132,6 @@ export declare const ValueStatus: Readonly<{
     readonly Stale: "Stale";
 }>;
 export type ValueStatus = typeof ValueStatus[keyof typeof ValueStatus];
-export declare const BatchValueStatus: Readonly<{
-    readonly Ok: "Ok";
-    readonly NoValue: "NoValue";
-    readonly InvalidPayload: "InvalidPayload";
-    readonly Stale: "Stale";
-}>;
-export type BatchValueStatus = ValueStatus;
 declare const batchTypes: unique symbol;
 export interface BatchItem<T> {
     readonly operation: BatchOperation;
@@ -147,10 +140,10 @@ export interface BatchItem<T> {
 export type BatchItemResult<T> = Omit<Result<T>, 'value' | 'valueStatus'> & {
     readonly id: number;
 } & ({
-    readonly valueStatus: typeof BatchValueStatus.Ok;
+    readonly valueStatus: typeof ValueStatus.Ok;
     readonly value: T;
 } | {
-    readonly valueStatus: Exclude<BatchValueStatus, typeof BatchValueStatus.Ok>;
+    readonly valueStatus: Exclude<ValueStatus, typeof ValueStatus.Ok>;
     readonly value: undefined;
 });
 export type BatchItems<I extends readonly BatchItem<unknown>[]> = {
@@ -166,7 +159,7 @@ type BatchArguments<B extends {
 ] extends [void] ? [value?: BatchRequest<B>] : [value: BatchRequest<B>];
 export interface BatchResult<T extends readonly unknown[]> extends Result<undefined> {
     readonly items: T | undefined;
-    readonly valueStatus: BatchValueStatus;
+    readonly valueStatus: ValueStatus;
 }
 export interface BatchPromise<T extends readonly unknown[]> extends Promise<BatchResult<T>> {
     readonly requestId: number;
@@ -284,11 +277,11 @@ export declare class DeviceClient {
     get pendingCount(): number;
     get snapshotBytes(): number;
     get drained(): boolean;
-    openSession(session: number, header: ByteInput): boolean;
-    confirmSessionClosed(generation: number): boolean;
+    admit(header: ByteInput, session: number): boolean;
+    private confirmClosed;
     confirmQuiescence(proof: Quiescence): boolean;
     resetSession(): void;
-    invalidateAdmission(): void;
+    invalidate(): void;
     close(): void;
     read<T>(field: Field<T> | ReadBinding<T>, timeoutMs?: number): RequestPromise<T>;
     write<T>(field: Field<T> | WriteBinding<T>, value: T, timeoutMs?: number): RequestPromise<undefined>;

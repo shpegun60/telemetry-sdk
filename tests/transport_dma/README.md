@@ -171,7 +171,7 @@ Stop/join producers, close Client and keep processing until its callbacks drain.
 Request port abort as needed, wait for real completion/abort callbacks, consume all
 events and confirm `driverIdle()` before destroying/reusing its storage. Logical
 Client draining alone does not establish driver idle. Close/drain the remote pool
-binding and transport session before `confirmSessionClosed(oldGeneration)`, then
+binding and transport session before `confirmQuiescence`, then
 open a fresh session and admit its descriptor. Do not use admission as an abort or
 server reset. No accepted request is silently replayed after reopening.
 

@@ -15,7 +15,7 @@
 
 namespace telemetry::integration::read_many {
 namespace wire = ::telemetry::protocol::encoded::read_many;
-using ValueStatus = dynamic::ValueStatus;
+using ValueStatus = ::telemetry::client::ValueStatus;
 
 namespace detail {
 struct ReadManyAccess;
@@ -212,7 +212,7 @@ struct ReadManyAccess {
 			return result;
 		}
 		if (!contractsMatch(owner, binding)) {
-			result.valueStatus = ValueStatus::TypeMismatch;
+			result.valueStatus = ValueStatus::Stale;
 			return result;
 		}
 		std::array<std::uint32_t, wire::maxItems> ids{};

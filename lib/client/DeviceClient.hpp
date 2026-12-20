@@ -59,18 +59,12 @@ public:
 	// callback/process. close() is an asynchronous request, not a destructor drain.
 	~DeviceClient() = default;
 
-	// Admits the device's descriptor header for this session generation; the
-	// Dynamic client's name (A1). admitDescriptor is the older name.
-	[[nodiscard]] Status admit(Input header, std::uint32_t generation) noexcept
-	{
-		return admitDescriptor(header, generation);
-	}
-
-	// One re-admission rule (A5, G4): session is the wire session, the caller's,
-	// non-zero, and free to repeat; every admission after the first needs
+	// Admits the device's descriptor header for a session. One re-admission
+	// rule (A5, G4): session is the wire session, the caller's, non-zero, and
+	// free to repeat; every admission after the first needs
 	// confirmQuiescence() first (Busy otherwise). generation() is this client's
 	// own count of admissions.
-	[[nodiscard]] Status admitDescriptor(Input header, std::uint32_t session) noexcept
+	[[nodiscard]] Status admit(Input header, std::uint32_t session) noexcept
 	{
 		if (backend_.recoveryRequired())
 			return Status::RecoveryRequired;
@@ -109,12 +103,6 @@ public:
 		return true;
 	}
 
-	// The older name, for a recovery: the old session is closed and drained.
-	[[nodiscard]] bool confirmSessionClosed(std::uint32_t session) noexcept
-	{
-		return confirmQuiescence({session, true, true, true});
-	}
-
 	// This client's own count of admissions, +1 on each (A5, G4): a binding of
 	// an earlier admission is refused by it even when the wire session repeats.
 	[[nodiscard]] std::uint32_t generation() const noexcept
@@ -126,16 +114,10 @@ public:
 	// of the policy. Does not advance the backend or invoke callbacks. Previously
 	// authorized effects retain passive completion and the existing deadline;
 	// draining and physical transport release remain separate steps.
-	void invalidateAdmission() noexcept
+	void invalidate() noexcept
 	{
 		queue_.invalidate(backend_.recoveryRequired() ? Status::RecoveryRequired
 		                                              : Status::NotAdmitted);
-	}
-
-	// The Dynamic client's name for invalidateAdmission (A1).
-	void invalidate() noexcept
-	{
-		invalidateAdmission();
 	}
 
 	[[nodiscard]] std::size_t pending() const noexcept
@@ -516,13 +498,13 @@ private:
 				// refuses (G1) is InvalidPayload, the operation still Ok.
 				R* object = nullptr;
 				if (result.succeeded()) {
-					result.valueStatus = StaticValueStatus::InvalidPayload;
+					result.valueStatus = ValueStatus::InvalidPayload;
 					if (view.operation == operation) {
 						object = ::new (static_cast<void*>(scratch.data())) R;
 						result.codec = Codec::decode(view.payload, *object);
 						if (result.codec == 0) {
 							result.object = object;
-							result.valueStatus = StaticValueStatus::Ok;
+							result.valueStatus = ValueStatus::Ok;
 						}
 					}
 				}

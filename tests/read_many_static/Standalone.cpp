@@ -24,7 +24,7 @@ int main()
 	                }};
 	telemetry::integration::encoded::EncodedBackend backend{tx, rx, clock, 30000, true};
 	api::client::DeviceClient<2, 128> client{backend, clock};
-	if (client.admitDescriptor(api::schema::descriptorHeader, 17) != cl::Status::Ok)
+	if (client.admit(api::schema::descriptorHeader, 17) != cl::Status::Ok)
 		return 1;
 	const auto binding = rm::bindReadMany(client, backend, {17, api::schema::fingerprint},
 	                                      rm::fields(api::left::F05));

@@ -24,7 +24,7 @@ int main()
 {
 	af::Backend backend;
 	cl::DeviceClient<af::Codec, 3, 16> client{backend, af::clock};
-	check(client.admitDescriptor(af::Codec::header, 1) == cl::Status::Ok);
+	check(client.admit(af::Codec::header, 1) == cl::Status::Ok);
 	unsigned calls = 0;
 	std::array<unsigned, 3> order{};
 	const auto first =

@@ -15,7 +15,7 @@ void malformedWireKeepsCurrentBinding() noexcept
 	Encoded h;
 	Observed result;
 	const auto endpoint = h.bind(cl::Operation::FieldRead, 0);
-	CHECK(h.client.readField(endpoint, [&](const dy::DynamicResult& value) noexcept {
+	CHECK(h.client.read(endpoint, [&](const dy::DynamicResult& value) noexcept {
 		result(value);
 	}));
 	const auto packet = h.offered();
@@ -45,7 +45,7 @@ void canonicalFailureKeepsOperationOutcome() noexcept
 	Encoded h;
 	Observed result;
 	const auto endpoint = h.bind(cl::Operation::FieldRead, 0);
-	CHECK(h.client.readField(endpoint, [&](const dy::DynamicResult& value) noexcept {
+	CHECK(h.client.read(endpoint, [&](const dy::DynamicResult& value) noexcept {
 		result(value);
 	}));
 	const auto packet = h.offered();
@@ -116,7 +116,7 @@ void releasedMetadataIsNotInspected() noexcept
 		const auto binding = client.bind(cl::Operation::FieldRead, 0);
 		CHECK(binding);
 		Observed observed;
-		CHECK(client.readField(binding.endpoint, [&](const dy::DynamicResult& r) noexcept {
+		CHECK(client.read(binding.endpoint, [&](const dy::DynamicResult& r) noexcept {
 			observed(r);
 		}));
 		std::size_t replyBytes = 0;
@@ -147,9 +147,9 @@ void releasedMetadataIsNotInspected() noexcept
 		CHECK(observed.valueStatus == dy::ValueStatus::Stale);
 		CHECK(observed.status == (sent ? cl::Status::Ok : cl::Status::Cancelled));
 		CHECK(client
-		          .readField(binding.endpoint,
-		                     [](const auto&) noexcept {
-		                     })
+		          .read(binding.endpoint,
+		                [](const auto&) noexcept {
+		                })
 		          .status == cl::Status::NotAdmitted);
 		client.close();
 		client.process(now);
