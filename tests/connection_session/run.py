@@ -101,7 +101,7 @@ def main():
         run('node-version', [node, '--version'])
         run('typescript-version', [node, tsc, '--version'])
         run('compiler-version', [cxx, '--version'])
-        run('session-single-source', [sys.executable, '-B', ROOT / 'web/build_session.py',
+        run('session-single-source', [sys.executable, '-B', ROOT / 'web/build.py',
             '--node', node, '--tsc', tsc, '--output', out / 'session-compiled'])
         bridge = out / ('bridge.exe' if os.name == 'nt' else 'bridge')
         flags = ['-std=c++20', '-O1' if args.sanitize else '-O2', '-Wall', '-Wextra', '-Werror',

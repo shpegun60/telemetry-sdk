@@ -140,9 +140,9 @@ def main():
         if peer_descriptor.read_bytes()!=descriptor.read_bytes():
             raise RuntimeError('Producer and native peer did not use the identical Descriptor')
         runtime=out/'runtime'
-        run('single-source-runtime',[sys.executable,'-B',ROOT/'lib/client/web/build.py',
+        run('single-source-runtime',[sys.executable,'-B',ROOT/'web/build.py',
             '--node',tools['node'],'--tsc',args.tsc,'--output',runtime])
-        for label,core,sdk in [('js',ROOT/'lib/client/web',generated/'js'),('ts',runtime,generated/'compiled')]:
+        for label,core,sdk in [('js',ROOT/'lib/client/web',generated/'js'),('ts',runtime/'lib/client/web',generated/'compiled')]:
             local=out/('consumer-'+label)
             (local/'lib/client/web').mkdir(parents=True); (local/'web').mkdir(); (local/'generated').mkdir()
             for name in ('Client.js','Client.d.ts'): shutil.copy2(core/name,local/'lib/client/web'/name)

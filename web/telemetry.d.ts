@@ -1,202 +1,205 @@
-/* Validated Descriptor and owned runtime payload types. Authors: Ruslan Kovtun, codexAi. MIT. */
-import type {ByteInput} from '../lib/client/web/Client.js';
-
-export const TypeKind: Readonly<{Void : 0; Scalar : 1; Enum : 2; Struct : 3; Array : 4}>;
+import type { ByteInput } from '../lib/client/web/Client.js';
+export declare const TypeKind: Readonly<{
+    readonly Void: 0;
+    readonly Scalar: 1;
+    readonly Enum: 2;
+    readonly Struct: 3;
+    readonly Array: 4;
+}>;
 /** The message of the one refusal of a descriptor v3.0 (header minor 0). */
-export const versionRefusal: string;
+export declare const versionRefusal: string;
 export interface Limits {
-	readonly descriptorBytes: number;
-	readonly typeCount: number;
-	readonly structMembers: number;
-	readonly arrayElements: number;
-	readonly stringBytes: number;
-	readonly enumEntries: number;
-	readonly catalogCount: number;
-	readonly endpointCount: number;
-	readonly valueWireBytes: number;
-	readonly typeDepth: number;
-	readonly expandedValueNodes: number;
-	/** Group-tree ceilings; hosts default to 255 levels and 4096-byte names and paths. */
-	readonly groupDepth: number;
-	readonly nameBytes: number;
-	readonly pathBytes: number;
+    readonly descriptorBytes: number;
+    readonly typeCount: number;
+    readonly structMembers: number;
+    readonly arrayElements: number;
+    readonly stringBytes: number;
+    readonly enumEntries: number;
+    readonly catalogCount: number;
+    readonly endpointCount: number;
+    readonly valueWireBytes: number;
+    readonly typeDepth: number;
+    readonly expandedValueNodes: number;
+    /** Group-tree ceilings; hosts default to 255 levels and 4096-byte names and paths. */
+    readonly groupDepth: number;
+    readonly nameBytes: number;
+    readonly pathBytes: number;
 }
-export const defaultLimits: Limits;
-
-export class TelemetryFormatError extends Error {
-	constructor(reason: string);
-	// Set by decodeIdentity: which of the identity reader's refusals it is.
-	problem?: IdentityProblem;
+export declare const defaultLimits: Limits;
+export declare class TelemetryFormatError extends Error {
+    problem?: IdentityProblem;
+    constructor(reason: string);
 }
-
 interface TypeBase {
-	readonly id: number;
-	readonly wireBytes: number;
-	readonly depth: number;
-	readonly nodes: number;
-	readonly offset: number;
+    readonly id: number;
+    readonly wireBytes: number;
+    readonly depth: number;
+    readonly nodes: number;
+    readonly offset: number;
 }
 export interface RuntimeEnumEntry {
-	readonly code: number|bigint;
-	readonly name: string;
+    readonly code: number | bigint;
+    readonly name: string;
 }
 /** A value's declared range, both bounds included; BigInt for 64-bit integers. */
 export interface ValueRange {
-	readonly low: number|bigint;
-	readonly high: number|bigint;
+    readonly low: number | bigint;
+    readonly high: number | bigint;
 }
 /** The range, unit and default a device declares for a value; each absent when not declared. */
 export interface ValueLimits {
-	readonly range?: ValueRange;
-	/** UTF-8, at most 32 bytes. */
-	readonly unit?: string;
-	/** The increment an editor moves the value by; above zero (VL-2). */
-	readonly step?: number|bigint;
-	/** Decoded as decodeValue decodes the value's type. */
-	readonly defaultValue?: unknown;
+    readonly range?: ValueRange;
+    /** UTF-8, at most 32 bytes. */
+    readonly unit?: string;
+    /** The increment an editor moves the value by; above zero (VL-2). */
+    readonly step?: number | bigint;
+    /** Decoded as decodeValue decodes the value's type. */
+    readonly defaultValue?: unknown;
 }
 export interface RuntimeStructMember extends ValueLimits {
-	readonly typeId: number;
-	readonly name: string;
+    readonly typeId: number;
+    readonly name: string;
 }
-export type RuntimeType = TypeBase&({readonly kind : 0}|{
-	readonly kind: 1;
-	readonly scalarCode: 1|2|3|4|5|6|7|8|9|10|11
-}|{
-	readonly kind: 2;
-	/** Unique type name; absent when the enum is unnamed. */
-	readonly name?: string;
-	readonly underlyingTypeId: number;
-	readonly entries: readonly RuntimeEnumEntry[]
-}|{
-	readonly kind: 3;
-	/** Unique type name; absent when the struct is unnamed. */
-	readonly name?: string;
-	readonly members: readonly RuntimeStructMember[]
-}|{
-	readonly kind: 4;
-	readonly elementTypeId: number;
-	readonly elementCount: number
+export type RuntimeType = TypeBase & ({
+    readonly kind: 0;
+} | {
+    readonly kind: 1;
+    readonly scalarCode: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+} | {
+    readonly kind: 2;
+    /** Unique type name; absent when the enum is unnamed. */
+    readonly name?: string;
+    readonly underlyingTypeId: number;
+    readonly entries: readonly RuntimeEnumEntry[];
+} | {
+    readonly kind: 3;
+    /** Unique type name; absent when the struct is unnamed. */
+    readonly name?: string;
+    readonly members: readonly RuntimeStructMember[];
+} | {
+    readonly kind: 4;
+    readonly elementTypeId: number;
+    readonly elementCount: number;
 });
 export interface Catalog {
-	readonly group: number;
-	readonly first: number;
-	readonly count: number;
-	readonly name: string;
-	readonly offset: number;
+    readonly group: number;
+    readonly first: number;
+    readonly count: number;
+    readonly name: string;
+    readonly offset: number;
 }
 interface EndpointBase {
-	readonly id: number;
-	readonly name: string;
-	readonly offset: number;
+    readonly id: number;
+    readonly name: string;
+    readonly offset: number;
 }
 export interface RuntimeField extends EndpointBase, ValueLimits {
-	readonly typeId: number;
-	readonly capabilities: 1|3;
+    readonly typeId: number;
+    readonly capabilities: 1 | 3;
 }
 export interface RuntimeCommand extends EndpointBase {
-	readonly requestTypeId: number;
+    readonly requestTypeId: number;
 }
 export interface RuntimeService extends RuntimeCommand {
-	readonly responseTypeId: number;
+    readonly responseTypeId: number;
 }
 /** One group of a GroupTree descriptor, in pre-order. */
 export interface RuntimeGroup {
-	readonly index: number;
-	readonly name: string;
-	readonly depth: number;
-	/** The parent group's index; undefined at a root. */
-	readonly parent: number|undefined;
-	/** group/.../group */
-	readonly path: string;
-	readonly fieldCount: number;
-	readonly commandCount: number;
-	readonly serviceCount: number;
-	readonly firstField: number;
-	readonly firstCommand: number;
-	readonly firstService: number;
-	readonly offset: number;
+    readonly index: number;
+    readonly name: string;
+    readonly depth: number;
+    /** The parent group's index; undefined at a root. */
+    readonly parent: number | undefined;
+    /** group/.../group */
+    readonly path: string;
+    readonly fieldCount: number;
+    readonly commandCount: number;
+    readonly serviceCount: number;
+    readonly firstField: number;
+    readonly firstCommand: number;
+    readonly firstService: number;
+    readonly offset: number;
 }
 declare const validatedModel: unique symbol;
 export interface RuntimeSchema {
-	readonly[validatedModel]: true;
-	readonly fingerprint: bigint;
-	readonly byteLength: number;
-	/** The descriptor minor: always 1 (v3.1); a v3.0 descriptor is refused. */
-	readonly minor: 1;
-	/** GroupTree mode: one shared tree of groups replaces the family catalogs. */
-	readonly groupTree: boolean;
-	/** The tree's groups in pre-order; undefined for a flat descriptor. */
-	readonly groups: readonly RuntimeGroup[]|undefined;
-	readonly types: readonly RuntimeType[];
-	readonly fieldCatalogs: readonly Catalog[];
-	readonly commandCatalogs: readonly Catalog[];
-	readonly serviceCatalogs: readonly Catalog[];
-	readonly fields: readonly RuntimeField[];
-	readonly commands: readonly RuntimeCommand[];
-	readonly services: readonly RuntimeService[];
+    readonly [validatedModel]: true;
+    readonly fingerprint: bigint;
+    readonly byteLength: number;
+    /** The descriptor minor: always 1 (v3.1); a v3.0 descriptor is refused. */
+    readonly minor: 1;
+    /** GroupTree mode: one shared tree of groups replaces the family catalogs. */
+    readonly groupTree: boolean;
+    /** The tree's groups in pre-order; undefined for a flat descriptor. */
+    readonly groups: readonly RuntimeGroup[] | undefined;
+    readonly types: readonly RuntimeType[];
+    readonly fieldCatalogs: readonly Catalog[];
+    readonly commandCatalogs: readonly Catalog[];
+    readonly serviceCatalogs: readonly Catalog[];
+    readonly fields: readonly RuntimeField[];
+    readonly commands: readonly RuntimeCommand[];
+    readonly services: readonly RuntimeService[];
 }
-export function descriptorFingerprint(input: ByteInput): bigint;
-export function parseDescriptor(input: ByteInput, overrides?: Partial<Limits>): RuntimeSchema;
-export function matchesDescriptorHeader(model: RuntimeSchema, input: ByteInput): boolean;
-/** The Enum/Struct with this unique type name, or undefined. */
-export function findType(model: RuntimeSchema, name: string): RuntimeType|undefined;
-/** A flat name as one path segment: / . [ ] and backslash escaped with a backslash. */
-export function escapePathSegment(name: string): string;
-/** The group of a GroupTree descriptor at group/.../group, or undefined. */
-export function findGroup(model: RuntimeSchema, path: string): RuntimeGroup|undefined;
 export interface EndpointMatch {
-	/** 0 Field, 1 Command, 2 Service. */
-	readonly category: 0|1|2;
-	readonly endpoint: RuntimeField|RuntimeCommand|RuntimeService;
-	/** The .member and [i] suffix after the endpoint, '' for the endpoint itself. */
-	readonly member: string;
+    /** 0 Field, 1 Command, 2 Service. */
+    readonly category: 0 | 1 | 2;
+    readonly endpoint: RuntimeField | RuntimeCommand | RuntimeService;
+    /** The .member and [i] suffix after the endpoint, '' for the endpoint itself. */
+    readonly member: string;
 }
+export type IdentityProblem = 'Empty' | 'Truncated' | 'Magic' | 'Version' | 'Flags' | 'Size' | 'Texts' | 'Id' | 'Text';
+export declare function descriptorFingerprint(input: ByteInput): bigint;
+/** A flat name as one path segment: / . [ ] and backslash escaped with a backslash. */
+export declare function escapePathSegment(name: string): string;
+export declare function parseDescriptor(input: ByteInput, overrides?: Partial<Limits>): RuntimeSchema;
+/** The Enum/Struct with this unique type name, or undefined. */
+export declare function findType(model: RuntimeSchema, name: string): RuntimeType | undefined;
+/** The group of a GroupTree descriptor at group/.../group, or undefined. */
+export declare function findGroup(model: RuntimeSchema, path: string): RuntimeGroup | undefined;
 /** The endpoint at group/.../endpoint[.member][[i]], or undefined (unknown or ambiguous). */
-export function findEndpoint(model: RuntimeSchema, path: string): EndpointMatch|undefined;
+export declare function findEndpoint(model: RuntimeSchema, path: string): EndpointMatch | undefined;
 /**
  * The range, unit and default declared for the value at a path - a Field, or a member or an
  * element of one; undefined for a path that names nothing. An element has its array's range
  * and unit and its part of the default.
  */
-export function valueLimits(model: RuntimeSchema, path: string): ValueLimits|undefined;
+export declare function valueLimits(model: RuntimeSchema, path: string): ValueLimits | undefined;
 /**
  * The same for a value no path names, from its type: a member or an element, 'voltage' or
  * 'phase[1].rms' - a Service's reply is typeLimits(model, service.responseTypeId, 'voltage').
  */
-export function typeLimits(model: RuntimeSchema, typeId: number, member?: string):
-    ValueLimits|undefined;
+export declare function typeLimits(model: RuntimeSchema, typeId: number, member?: string): ValueLimits | undefined;
 /** group/.../endpoint in a tree, escaped group/endpoint in a flat descriptor. */
-export function endpointPath(model: RuntimeSchema, category: 0|1|2,
-                             endpoint: RuntimeField|RuntimeCommand|RuntimeService): string;
-export function encodeValue(model: RuntimeSchema, typeId: number, value: unknown): Uint8Array;
+export declare function endpointPath(model: RuntimeSchema, category: 0 | 1 | 2, endpoint: RuntimeField | RuntimeCommand | RuntimeService): string;
+export declare function matchesDescriptorHeader(model: RuntimeSchema, input: ByteInput): boolean;
+export declare function encodeValue(model: RuntimeSchema, typeId: number, value: unknown): Uint8Array;
 /** Preserve original IEEE NaN wire bits when the corresponding edited leaf remains NaN. */
-export function encodeValuePreserving(model: RuntimeSchema, typeId: number, value: unknown,
-                                      originalPayload: ByteInput): Uint8Array;
-export function decodeValue(model: RuntimeSchema, typeId: number, input: ByteInput): unknown;
-export function encodeFieldWrite(model: RuntimeSchema, id: number, value: unknown): Uint8Array;
-export function decodeFieldValue(model: RuntimeSchema, id: number, input: ByteInput): unknown;
-export function encodeCommandRequest(model: RuntimeSchema, id: number, value?: unknown): Uint8Array;
-export function encodeServiceRequest(model: RuntimeSchema, id: number, value?: unknown): Uint8Array;
-export function decodeServiceResponse(model: RuntimeSchema, id: number, input: ByteInput): unknown;
-export function decodeValues(model: RuntimeSchema, input: ByteInput):
-    {readonly id: number; readonly status : 0 | 1; readonly value : unknown}[];
-
-// The device's identity file (wire/IdentityWire.hpp), read as the C++ reader
-// reads it; bytes that are not one throw a TelemetryFormatError with the C++
-// reader's words and the Problem's name as `problem`.
-export const identityPath: '/telemetry/identity.bin';
-export const identityMaxText: 64;
-export const identityMaxBytes: 512;
-export type IdentityProblem =
-    'Empty' | 'Truncated' | 'Magic' | 'Version' | 'Flags' | 'Size' | 'Texts' | 'Id' | 'Text';
-export function decodeIdentity(input: ByteInput):
-    {readonly id: string; readonly name: string; readonly model: string; readonly firmware: string};
-
-export class DescriptorCache {
-	constructor(capacity?: number);
-	load(input: ByteInput, limits?: Partial<Limits>): RuntimeSchema;
-	clear(): void;
-	get size(): number;
-	get capacity(): number;
+export declare function encodeValuePreserving(model: RuntimeSchema, typeId: number, value: unknown, originalPayload: ByteInput): Uint8Array;
+export declare function decodeValue(model: RuntimeSchema, typeId: number, input: ByteInput): unknown;
+export declare const encodeFieldWrite: (model: RuntimeSchema, id: number, value: unknown) => Uint8Array;
+export declare const decodeFieldValue: (model: RuntimeSchema, id: number, input: ByteInput) => unknown;
+export declare const encodeCommandRequest: (model: RuntimeSchema, id: number, value?: unknown) => Uint8Array;
+export declare const encodeServiceRequest: (model: RuntimeSchema, id: number, value?: unknown) => Uint8Array;
+export declare const decodeServiceResponse: (model: RuntimeSchema, id: number, input: ByteInput) => unknown;
+export declare function decodeValues(model: RuntimeSchema, input: ByteInput): {
+    readonly id: number;
+    readonly status: 0 | 1;
+    readonly value: unknown;
+}[];
+export declare const identityPath: "/telemetry/identity.bin";
+export declare const identityMaxText: 64;
+export declare const identityMaxBytes: 512;
+export declare function decodeIdentity(input: ByteInput): {
+    readonly id: string;
+    readonly name: string;
+    readonly model: string;
+    readonly firmware: string;
+};
+export declare class DescriptorCache {
+    #private;
+    constructor(capacity?: number);
+    load(input: ByteInput, limits?: Partial<Limits>): RuntimeSchema;
+    clear(): void;
+    get size(): number;
+    get capacity(): number;
 }
+export {};

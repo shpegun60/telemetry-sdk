@@ -1,6 +1,7 @@
 `Client.ts` is the single runtime source. `Client.js` and `Client.d.ts` are emitted
-with TypeScript 5.9.3, ES2022, strict mode. `build.py` compiles externally and checks
-that these files match; `--update` deliberately publishes fresh emitted files.
+with TypeScript 5.9.3, ES2022, strict mode. [web/build.py](../../../web/build.py)
+compiles externally (with the other web modules) and checks that these files match;
+`--update` deliberately publishes fresh emitted files.
 
 `DeviceClient` owns request byte snapshots, one FIFO, and one active backend
 transaction. It requires generated operation metadata containing byte sizes and

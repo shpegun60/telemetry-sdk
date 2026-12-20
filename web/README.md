@@ -2,6 +2,15 @@
 
 Author: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
+Every module here is one TypeScript source (`telemetry.ts`, `DynamicClient.ts`,
+`push.ts`, `WebSocketTransport.ts`, `WebSocketConnection.ts`, `Session.ts`; with
+`lib/client/web/Client.ts`). The `.js` and `.d.ts` beside each are emitted with
+TypeScript 5.9.3, ES2022, strict mode, and stay committed because `telemetry-ux`
+installs this package from git. Edit the `.ts`, never the emitted files, then run
+`web/build.py --node NODE --tsc TSC --output DIR --update` (output outside the
+checkout); without `--update` it fails when a committed file differs from a fresh
+build, which every suite that compiles the runtime runs.
+
 For an owned host connection, start with [Connection Session](../doc/ConnectionSession.md):
 `connectStatic({sdk, transport})` or `connectDynamic({transport})`, using the named
 `demoWebSocket(origin)` reference-server profile or a custom `ConnectionProfile`.
