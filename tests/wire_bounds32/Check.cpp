@@ -24,6 +24,7 @@ extern "C" void* memset(void* to, int value, std::size_t n)
 		*p++ = static_cast<unsigned char>(value);
 	return to;
 }
+
 extern "C" void* memcpy(void* to, const void* from, std::size_t n)
 {
 	auto* p = static_cast<unsigned char*>(to);
@@ -32,6 +33,7 @@ extern "C" void* memcpy(void* to, const void* from, std::size_t n)
 		*p++ = *q++;
 	return to;
 }
+
 extern "C" void* memmove(void* to, const void* from, std::size_t n)
 {
 	auto* p = static_cast<unsigned char*>(to);
@@ -44,6 +46,7 @@ extern "C" void* memmove(void* to, const void* from, std::size_t n)
 			p[n] = q[n];
 	return to;
 }
+
 extern "C" int memcmp(const void* a, const void* b, std::size_t n)
 {
 	const auto* p = static_cast<const unsigned char*>(a);
@@ -53,6 +56,7 @@ extern "C" int memcmp(const void* a, const void* b, std::size_t n)
 			return *p < *q ? -1 : 1;
 	return 0;
 }
+
 extern "C" std::size_t strlen(const char* s)
 {
 	std::size_t n = 0;

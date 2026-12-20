@@ -541,7 +541,7 @@ for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
 // A header that is not bytes is InvalidArgument, never read as an empty header (NotAdmitted).
 {
 	const {client} = controlled();
-	for (const notBytes of [ {}, 'x'.repeat(64), new Array(64).fill(0), 5, undefined, null ])
+	for (const notBytes of [{}, 'x'.repeat(64), new Array(64).fill(0), 5, undefined, null])
 		equal(client.admit(notBytes, 1), Status.InvalidArgument);
 	equal(client.admit(header, 1), Status.Ok);
 	client.close();
@@ -553,8 +553,14 @@ for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
 	});
 	const client = new DeviceClient({backend, matchesHeader : () => true, timeoutMs : 1000});
 	equal(client.admit(header, 1), Status.Ok);
-	const big = {fingerprint : 0n, operation : 'FieldWrite', id : 1, requestBytes : 70000,
-	             responseBytes : 0, encode : () => new Uint8Array(70000)};
+	const big = {
+		fingerprint : 0n,
+		operation : 'FieldWrite',
+		id : 1,
+		requestBytes : 70000,
+		responseBytes : 0,
+		encode : () => new Uint8Array(70000)
+	};
 	const result = await client.write(big, 0);
 	equal(result.status, Status.TransportError);
 	equal(client.recoveryRequired, false);
@@ -564,7 +570,7 @@ for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
 }
 // A Service the device keeps Pending for more polls than any packet budget waits for the
 // caller's timeout (as the native client does): no hidden budget ends the session.
-for (const pendingPolls of [ 10, 300, 1200 ]) {
+for (const pendingPolls of [10, 300, 1200]) {
 	const cursor = (tid, offset) => (BigInt(tid) << 32n) | BigInt(offset);
 	let request = new Uint8Array(0), polls = 0;
 	const exchange = packet => {
@@ -604,12 +610,22 @@ for (const pendingPolls of [ 10, 300, 1200 ]) {
 		out.set(body, 12);
 		return out;
 	};
-	const client = new DeviceClient({backend : new runtime.RpcBackend(exchange, {pollIntervalMs : 0}),
-	                                 matchesHeader : () => true, timeoutMs : 600000});
+	const client = new DeviceClient({
+		backend : new runtime.RpcBackend(exchange, {pollIntervalMs : 0}),
+		matchesHeader : () => true,
+		timeoutMs : 600000
+	});
 	equal(client.admit(header, 1), Status.Ok);
-	const service = {fingerprint : 0n, operation : 'Service', id : 1, requestBytes : 0,
-	                 responseBytes : 4, responseTypeId : 5, encode : () => new Uint8Array(0),
-	                 decodeResponse : u32Value};
+	const service = {
+		fingerprint : 0n,
+		operation : 'Service',
+		id : 1,
+		requestBytes : 0,
+		responseBytes : 4,
+		responseTypeId : 5,
+		encode : () => new Uint8Array(0),
+		decodeResponse : u32Value
+	};
 	const result = await client.service(service, undefined);
 	equal([ result.status, result.value, client.recoveryRequired ], [ Status.Ok, 1234, false ]);
 	client.close();
