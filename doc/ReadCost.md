@@ -17,7 +17,7 @@ and for a snapshot of the tree, then weighs what a protocol change could add.
   row, which a value of 254 bytes or more may have; such values are rare here.
 - **The model is checked against measurements.** Eight FieldReads of 4-byte
   scalars take 544 protocol and 640 framed bytes in
-  [Read comparison](ReadComparison.md); the model gives the same. On the
+  [the read comparison](ReadManyEvidence.md#1-read-comparison-the-paths-that-existed-before-readmany); the model gives the same. On the
   NUCLEO over its ST-LINK serial bridge at 115 200 baud, ReadMany of 8 and 32
   Fields took 29.2 and 60.8 ms on average over 30 minutes
   ([evidence](evidence/read-many-uart-load-2026-11-02/README.md)), and 32
@@ -162,7 +162,7 @@ unknown) one Batch of everything would win.
    eight-byte values (546 bytes of reply) crosses that line. Inferred, not
    measured with TEQ1.
 
-ValuesFile and an Aggregate Field, compared in [Read comparison](ReadComparison.md),
+ValuesFile and an Aggregate Field, compared in [the read comparison](ReadManyEvidence.md#1-read-comparison-the-paths-that-existed-before-readmany),
 do not fit a list the user chooses: ValuesFile reads every scalar Field in
 Descriptor order, so a sparse selection pays for the rest; an Aggregate is a
 struct the application publishes at design time. An Aggregate remains the

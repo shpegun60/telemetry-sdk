@@ -83,7 +83,6 @@ def main():
         for folder in ('lib', 'cmake', 'tests/read_many', 'examples/read_many'):
             paths += [p for p in (ROOT / folder).rglob('*') if p.is_file() and
                       p.suffix in {'.hpp','.h','.cpp','.py','.txt','.cmake','.in','.pri'}]
-        paths.append(ROOT / 'examples/read_comparison/DataModel.hpp')
         return {p.relative_to(ROOT).as_posix(): digest(p) for p in sorted(paths)}
 
     try:

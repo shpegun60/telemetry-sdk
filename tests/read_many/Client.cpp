@@ -6,7 +6,7 @@
 #include <integration/rpc/Backend.hpp>
 #include <telemetry/Telemetry.hpp>
 #include <telemetry/descriptor/Descriptor.hpp>
-#include "../../examples/read_comparison/DataModel.hpp"
+#include "DataModel.hpp"
 #include <algorithm>
 #include <bit>
 #include <cstdio>
@@ -96,7 +96,7 @@ static constexpr ts::Model mixedModel{ts::group(
     ts::field<&Mixed::record>("Struct", mixed), ts::field<&Mixed::wide>("Unavailable", absent))};
 static constexpr ts::descriptor::Descriptor mixedDescriptor{mixedModel};
 static constexpr auto mixedBytes = ts::descriptor::packDescriptor<mixedDescriptor>();
-using Data = read_comparison::Sparse8of32;
+using Data = read_many_data::Sparse8of32;
 
 struct Metadata {
 	std::array<rt::RuntimeType, 32> types{};
@@ -203,7 +203,7 @@ static void valuesAndCopiedBindings() noexcept
 		for (std::size_t i = 0; i < result.count; ++i) {
 			CHECK(result.items[i].id == 31 - i && result.items[i].hasValue());
 			const auto value = result.items[i].value.get<std::uint32_t>();
-			CHECK(value && value.value == read_comparison::data[31 - i]);
+			CHECK(value && value.value == read_many_data::data[31 - i]);
 		}
 	}));
 	CHECK(h.client.pending() == 1 && Data::owner.calls() == 0);

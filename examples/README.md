@@ -27,7 +27,6 @@ required only by the examples that explicitly select them.
 | Call unknown runtime endpoints | [DynamicClient](dynamic_client/README.md), `dynamic_client/CMakeLists.txt` |
 | Write, execute Commands/Services and read in one ordered request | [Mixed Batch](batch/README.md), `batch/CMakeLists.txt` |
 | Read 1–32 selected scalar Fields in one Encoded operation | [ReadMany](read_many/README.md), `read_many/CMakeLists.txt` |
-| Compare individual, aggregate and Resource reads before ReadMany | [Read comparison](read_comparison/README.md), `read_comparison/CMakeLists.txt` |
 | Use a portable read-only model without Qt | [InspectorModel](inspector/README.md), `inspector/CMakeLists.txt` |
 | Open the Universal Inspector window | [Qt/QML Inspector](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md), `telemetry-ux/examples/inspector/CMakeLists.txt` |
 | Edit a Field and read back its applied value | [FieldWrite Workbench](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#read-edit-write-and-refresh), same Qt/QML project; choose Writable demo |
@@ -70,8 +69,9 @@ clients address endpoints by path and handle (`device.read<"adc/Config">(cb)`,
 | [Shared serial profile](../lib/integration/serial/README.md) | SDK header used by both Inspector and Nucleo; not a separate executable |
 
 Reusable transport-neutral adapters belong to [Integration](../lib/integration/README.md).
-The [experimental ReadMany comparison](read_many_mapping/README.md) measures
-compact frames against an ordinary padded Service; it is not a production client API.
+The measured results of the experiments that preceded ReadMany (the read paths
+compared, compact frames against a padded Service) are kept in
+[ReadManyEvidence](../doc/ReadManyEvidence.md); the experiments themselves are retired.
 Qt sockets, GUI objects and board HAL configuration stay in their application
 examples. See [modules](../doc/Modules.md) for CMake/qmake selection and
 [maintained tests](../tests/README.md) for qualification commands.

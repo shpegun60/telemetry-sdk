@@ -1053,8 +1053,8 @@ jobs:
           if-no-files-found: ignore
   arm:
     name: Cortex-M7 compile and link
-    # main and nightly only: about 55 minutes; agents run the ARM gate locally on both compilers.
-    if: github.event_name != 'pull_request'
+    # On every pull request too, about 55 minutes: on main only, #119 and #120
+    # changed -Os codegen two of its gates hold and were merged before it ran.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -1200,10 +1200,6 @@ jobs:
         run: |
           python3 tests/structured/freeze/run.py --arm --cxx arm-none-eabi-g++ --build-dir build/arm-structured-freeze
           python3 tests/structured/freeze/run.py --arm --null-checks --cxx arm-none-eabi-g++ --build-dir build/arm-structured-freeze-nullchecks
-      - name: Experimental ReadMany selected ARM roots and installed package
-        run: |
-          python3 -B tests/read_many_mapping/run.py --arm-only --cxx arm-none-eabi-g++ \
-            --build-dir "$RUNNER_TEMP/read-many-arm" --cmake cmake --ninja ninja
       - name: Generated C++ wire editing Cortex-M7 roots
         run: |
           python3 -B tests/cpp_wire_editing/run.py --cxx g++ --arm-cxx arm-none-eabi-g++ \
@@ -1405,22 +1401,11 @@ jobs:
           python3 -B tests/read_many_serial/run.py --build-dir "$RUNNER_TEMP/read-many-serial" \
             --cobs-root "$GITHUB_WORKSPACE/build/dependencies/cobs" --qt-prefix "$QT_ROOT_DIR" \
             --cxx clang++-18 --sanitize --cmake cmake --ninja ninja
-      - name: Compare installed read paths and actual framed traffic
+      - name: Sanitized serial transport against its golden trace over PTYs
         run: |
-          python3 -B tests/read_comparison/run.py --build-dir "$RUNNER_TEMP/read-comparison-gcc" \
-            --cobs-root "$GITHUB_WORKSPACE/build/dependencies/cobs" --cxx /usr/bin/g++ \
-            --cmake /usr/bin/cmake --ninja /usr/bin/ninja
-          python3 -B tests/read_comparison/run.py --build-dir "$RUNNER_TEMP/read-comparison-sanitized" \
-            --cobs-root "$GITHUB_WORKSPACE/build/dependencies/cobs" --cxx /usr/bin/clang++-18 \
-            --sanitize --cmake /usr/bin/cmake --ninja /usr/bin/ninja
-      - name: Qualify experimental bounded ReadMany mappings
-        run: |
-          python3 -B tests/read_many_mapping/run.py --build-dir "$RUNNER_TEMP/read-many-mapping-gcc" \
-            --cobs-root "$GITHUB_WORKSPACE/build/dependencies/cobs" --cxx /usr/bin/g++ \
-            --cmake /usr/bin/cmake --ninja /usr/bin/ninja
-          python3 -B tests/read_many_mapping/run.py --build-dir "$RUNNER_TEMP/read-many-mapping-sanitized" \
-            --cobs-root "$GITHUB_WORKSPACE/build/dependencies/cobs" --cxx /usr/bin/clang++-18 \
-            --sanitize --cmake /usr/bin/cmake --ninja /usr/bin/ninja
+          python3 -B tests/serial_trace/run.py --build-dir "$RUNNER_TEMP/serial-trace" \
+            --cobs-root "$GITHUB_WORKSPACE/build/dependencies/cobs" --qt-prefix "$QT_ROOT_DIR" \
+            --cxx clang++-18 --sanitize --cmake cmake --ninja ninja
       - name: Retain source, tool, build and runtime evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -1433,10 +1418,6 @@ jobs:
             ${{ runner.temp }}/qt-batch/
             ${{ runner.temp }}/nucleo-host/
             ${{ runner.temp }}/read-many-serial/
-            ${{ runner.temp }}/read-comparison-gcc/
-            ${{ runner.temp }}/read-comparison-sanitized/
-            ${{ runner.temp }}/read-many-mapping-gcc/
-            ${{ runner.temp }}/read-many-mapping-sanitized/
           if-no-files-found: error
 
   qt:
