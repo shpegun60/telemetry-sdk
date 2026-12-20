@@ -51,7 +51,7 @@ public:
 		int discoveryTimeoutMs = 60000;
 		// The medium's name in error text, as in "TCP exchange timed out".
 		QString medium;
-		Texts texts;
+		Texts texts{};
 	};
 
 	// Both link and framer are required and owned from here on.
