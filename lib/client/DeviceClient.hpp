@@ -164,6 +164,16 @@ public:
 		return queue_.cancel(handle);
 	}
 
+	// As cancel(), except a request already handed to the transport: that one
+	// is left to complete or time out (false), since withdrawing it would leave
+	// its reply without a request and put the session into recovery.
+	[[nodiscard]] bool cancelUnsent(RequestHandle handle) noexcept
+	{
+		if (active_ && activeHandedOff_ && queue_.handle(*active_) == handle)
+			return false;
+		return queue_.cancel(handle);
+	}
+
 	void close() noexcept
 	{
 		queue_.close();
@@ -201,6 +211,7 @@ public:
 		    !backend_.prepareHandoff(session, requestId))
 			return false;
 		activeMayExecute_ = activeMayExecute_ || packet.mayExecute;
+		activeHandedOff_ = true;
 		return true;
 	}
 
@@ -368,7 +379,7 @@ public:
 			if (backend_.completed()) {
 				auto* record = active_;
 				active_ = nullptr;
-				activeMayExecute_ = false;
+				activeMayExecute_ = activeHandedOff_ = false;
 				if (backend_.recoveryRequired())
 					queue_.invalidate(Status::RecoveryRequired);
 				complete(*record, backend_.result());
@@ -402,7 +413,7 @@ public:
 				                   now);
 				if (status == Status::Ok) {
 					active_ = record;
-					activeMayExecute_ = false;
+					activeMayExecute_ = activeHandedOff_ = false;
 				}
 			}
 			if (status != Status::Ok)
@@ -529,7 +540,8 @@ private:
 	Queue queue_{};
 	alignas(ScratchAlign) std::array<std::byte, ScratchBytes> scratch_{};
 	Record* active_ = nullptr;
-	bool processing_ = false, backendClosed_ = false, activeMayExecute_ = false;
+	bool processing_ = false, backendClosed_ = false, activeMayExecute_ = false,
+	     activeHandedOff_ = false;
 	bool quiescent_ = true;
 	std::uint32_t generation_ = 0;
 };

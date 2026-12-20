@@ -42,6 +42,9 @@ struct ConnectionSession::Impl {
 	// One process() already queued for the owner loop's next turn.
 	bool pumpQueued = false;
 	bool retiring = false, closeRequested = false, nativeActive = false;
+	// A transport error that came while a pass was running (a nested event
+	// loop in a completion delivers it): the pass retires with it when it ends.
+	QString deferredError;
 
 	// The device's identity file: Stat, then Read until its end, one request
 	// at a time. Completions only record; progress() submits the next step,
@@ -277,6 +280,9 @@ struct ConnectionSession::Impl {
 		if (retiring)
 			return;
 		retiring = true;
+		if (!deferredError.isEmpty())
+			error = std::move(deferredError);
+		deferredError.clear();
 		timer.stop();
 		++generation;
 		connected = opening = false;
@@ -697,8 +703,16 @@ struct ConnectionSession::Impl {
 		if (push.state == ConnectionSession::WatchState::Starting) {
 			setWatch(ConnectionSession::WatchState::Running);
 			push.stateChanged = false;
+			const auto* const watching = push.subscriber.get();
+			const auto number = push.watch;
+			const auto epoch = generation;
 			if (owner)
 				Q_EMIT owner->watchChanged();
+			// A slot of the signal may stop, replace or end the watch, or
+			// delete the session: what it ended gets no event.
+			if (!owner || epoch != generation || number != push.watch ||
+			    push.subscriber.get() != watching || !push.callback)
+				return;
 		}
 		// A copy: the callback may replace the watch, and with it this one.
 		const auto callback = push.callback;
@@ -1055,8 +1069,7 @@ struct ConnectionSession::Impl {
 			if (submitted) {
 				read.due = false;
 				read.inFlight = true;
-			} else if (submitted.status != client::Status::Busy &&
-			           submitted.status != client::Status::QueueFull) {
+			} else if (!retryable(submitted.status)) {
 				identityFailed(QStringLiteral("the connection could not ask for it"));
 			}
 		}
@@ -1337,10 +1350,13 @@ struct ConnectionSession::Impl {
 		rearm();
 		if (owner)
 			owner->pumpSoon();
+		// The connection is ready, and a slot of the signals below may ask
+		// for requests - the pattern the documentation shows. None is running,
+		// so they are taken and sent by the pass queued above.
+		working = false;
 		if (owner)
 			Q_EMIT owner->admissionChanged();
 		notify();
-		working = false;
 		if (closeRequested || !owner)
 			retire();
 	}
@@ -1386,11 +1402,18 @@ struct ConnectionSession::Impl {
 			nativeActive = false;
 			moved.completed = files->client.pending() != pendingBefore;
 			moved.sent = files->remoteRequestId != sentBefore;
-			if (moved.any() || closeRequested)
+			// A request lost after it was sent leaves its queue in recovery. A
+			// files-only connection holds no session to recover: it ends, and a
+			// new one is all a later request needs.
+			const bool lost = files->client.recoveryRequired();
+			if (moved.any() || lost || closeRequested)
 				publishProgress();
 			working = false;
 			if (closeRequested || !owner) {
 				retire();
+			} else if (lost) {
+				fail(QStringLiteral(
+				    "A request to the device was lost on the connection; connect again"));
 			} else {
 				advanceIdentity();
 				if ((moved.settled || moved.completed) && owner)
@@ -1452,7 +1475,9 @@ ConnectionSession::SubmissionScope::~SubmissionScope()
 	state->working = false;
 	if (state->closeRequested || !state->owner)
 		state->retire();
-	else
+	else if (accepted)
+		// Only an accepted request changes what a slot looks at; a refused one
+		// must not say so, or a slot that submits would be called again by it.
 		state->notify();
 }
 
@@ -1583,6 +1608,16 @@ bool ConnectionSession::connectTransport(std::unique_ptr<SessionTransport> given
 	    state->transport.get(), &DeviceTransport::transportError, this,
 	    [weak, epoch](QString error) {
 		    if (const auto value = weak.lock(); value && value->generation == epoch) {
+			    // Inside a pass - a completion that runs a nested event loop
+			    // delivers this - the replies it is settling and the queue it
+			    // drains are not ours to touch: the pass retires when it ends.
+			    if (value->working) {
+				    if (value->deferredError.isEmpty())
+					    value->deferredError =
+					        error.isEmpty() ? QStringLiteral("The connection was lost") : error;
+				    value->closeRequested = true;
+				    return;
+			    }
 			    // Complete replies are owned before EOF is reported. Never
 			    // authorize another TX while settling the error.
 			    value->working = value->nativeActive = true;
@@ -1790,8 +1825,11 @@ bool ConnectionSession::watch(std::span<const std::uint32_t> ids, const WatchOpt
 	}
 	d->setWatch(WatchState::Starting);
 	push.stateChanged = false;
+	// A slot of the signal may delete the session: nothing of it after.
+	const QPointer<ConnectionSession> guard(this);
 	Q_EMIT watchChanged();
-	pumpSoon();
+	if (guard)
+		guard->pumpSoon();
 	return true;
 }
 
@@ -1931,11 +1969,54 @@ client::Submission ConnectionSession::Endpoint::refused(client::Status status,
 			*problem = QStringLiteral("\"%1\" was resolved on another connection: resolve it again")
 			               .arg(path_);
 		else if (status == client::Status::Busy)
-			*problem = QStringLiteral("the session is busy with another change");
+			*problem = QStringLiteral(
+			    "the session is delivering a result: ask again on a later turn of the event loop");
+		else if (status == client::Status::Closed)
+			*problem = QStringLiteral("the session is closed");
+		else if (status == client::Status::RecoveryRequired)
+			*problem =
+			    QStringLiteral("the connection needs recovery: connect to the same device again");
 		else
 			*problem = QStringLiteral("not connected to a device");
 	}
 	return {status, {}};
+}
+
+client::Submission ConnectionSession::Endpoint::explained(client::Submission submitted,
+                                                          QString* problem, bool change) const
+{
+	if (submitted || !problem || !problem->isEmpty())
+		return submitted;
+	switch (submitted.status) {
+		case client::Status::Busy:
+			*problem = change ? QStringLiteral("another change is still on its way")
+			                  : QStringLiteral("a result is being delivered: ask again on a "
+			                                   "later turn of the event loop");
+			break;
+		case client::Status::QueueFull:
+			*problem = QStringLiteral("the queue of requests is full: ask again when it has room");
+			break;
+		case client::Status::PayloadFull:
+			*problem =
+			    QStringLiteral("the queue has no room for this request: ask again when it has");
+			break;
+		case client::Status::NotAdmitted:
+			*problem = QStringLiteral("\"%1\" was resolved on another connection: resolve it again")
+			               .arg(path_);
+			break;
+		case client::Status::Unsupported:
+			*problem = QStringLiteral("the device does not support it");
+			break;
+		case client::Status::InvalidArgument:
+			*problem = QStringLiteral("the request is not valid: a timeout of 0 or past the "
+			                          "longest allowed, or no callback");
+			break;
+		default:
+			*problem = QStringLiteral("the request was refused (status %1)")
+			               .arg(static_cast<unsigned>(submitted.status));
+			break;
+	}
+	return submitted;
 }
 
 client::Submission ConnectionSession::Endpoint::refusedPath(dynamic::PathStatus status,
@@ -1962,12 +2043,14 @@ void ConnectionSession::stopWatching()
 		push.stopping = true;
 	}
 	++push.watch;
+	const QPointer<ConnectionSession> guard(this);
 	if (push.state != WatchState::Off) {
 		d->setWatch(WatchState::Off);
 		push.stateChanged = false;
 		Q_EMIT watchChanged();
 	}
-	pumpSoon();
+	if (guard)
+		guard->pumpSoon();
 }
 
 ConnectionSession::WatchState ConnectionSession::watchState() const noexcept

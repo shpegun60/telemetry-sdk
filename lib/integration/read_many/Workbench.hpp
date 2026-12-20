@@ -51,10 +51,10 @@ private:
 		const auto status = owner.readOnlyGate();
 		if (status != client::Status::Ok)
 			return status;
-		if (owner.publishing_ || owner.completionActive_ ||
-		    owner.phase_ == workbench::Phase::Writing ||
-		    owner.phase_ == workbench::Phase::Refreshing ||
-		    owner.phase_ == workbench::Phase::Executing)
+		// A read neither selects a Field nor changes a draft, and no phase of the
+		// Workbench - writing, refreshing, executing - is a reason to refuse it:
+		// it is refused only while a publication or a completion is running.
+		if (owner.publishing_ || owner.completionActive_)
 			return client::Status::Busy;
 		return client::Status::Ok;
 	}

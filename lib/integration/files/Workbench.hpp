@@ -86,10 +86,10 @@ public:
 		const auto status = owner.readOnlyGate();
 		if (status != client::Status::Ok)
 			return status;
-		if (owner.publishing_ || owner.completionActive_ ||
-		    owner.phase_ == workbench::Phase::Writing ||
-		    owner.phase_ == workbench::Phase::Refreshing ||
-		    owner.phase_ == workbench::Phase::Executing)
+		// A raw file request leaves the Workbench's phases alone, so a change that
+		// is still out is no reason to refuse it: only a publication or a
+		// completion running is.
+		if (owner.publishing_ || owner.completionActive_)
 			return client::Status::Busy;
 		return client::Status::Ok;
 	}
@@ -118,7 +118,7 @@ public:
 	template<class W>
 	[[nodiscard]] static bool cancel(W& owner, client::RequestHandle handle) noexcept
 	{
-		return owner.readOnlyClient().cancel(handle);
+		return owner.readOnlyClient().cancelUnsent(handle);
 	}
 };
 } // namespace detail
