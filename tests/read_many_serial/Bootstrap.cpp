@@ -181,15 +181,14 @@ void positiveAndLegacy()
 
 void listFailures()
 {
-	for (const auto& paths :
-	     {list(1, true, {"/telemetry/read-many.bin"}),
-	      list(3, true,
-	           {"/telemetry/descriptor.bin", "/telemetry/descriptor.bin",
-	            "/telemetry/read-many.bin"}),
-	      list(3, true,
-	           {"/telemetry/descriptor.bin", "/telemetry/read-many.bin",
-	            "/telemetry/read-many.bin"}),
-	      list(0, false, {}), list(2, true, {"/telemetry/descriptor.bin"})}) {
+	for (const auto& paths : {list(1, true, {"/telemetry/read-many.bin"}),
+	                          list(3, true,
+	                               {"/telemetry/descriptor.bin", "/telemetry/descriptor.bin",
+	                                "/telemetry/read-many.bin"}),
+	                          list(3, true,
+	                               {"/telemetry/descriptor.bin", "/telemetry/read-many.bin",
+	                                "/telemetry/read-many.bin"}),
+	                          list(0, false, {}), list(2, true, {"/telemetry/descriptor.bin"})}) {
 		Bootstrap bootstrap;
 		bootstrap.resetSerial(1);
 		CHECK(!bootstrap.accept(paths) && !bootstrap.complete());

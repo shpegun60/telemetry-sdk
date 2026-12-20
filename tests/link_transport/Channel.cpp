@@ -169,7 +169,6 @@ public:
 	{
 		discover(opening);
 	}
-
 };
 
 // The device end: answers whatever the transport wrote with the native server.

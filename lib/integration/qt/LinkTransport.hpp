@@ -40,7 +40,8 @@ public:
 		QString invalidDiscoveryReply = QStringLiteral("Invalid Descriptor discovery reply");
 		QString invalidEncodedReply = QStringLiteral("Invalid Encoded reply");
 		// open() was asked for the Encoded profile under session zero.
-		QString zeroSession = QStringLiteral("Optional Encoded discovery requires a nonzero session");
+		QString zeroSession =
+		    QStringLiteral("Optional Encoded discovery requires a nonzero session");
 		// A link that writes whole frames: the write was short, during discovery
 		// and after it.
 		QString resourceWriteRefused =
