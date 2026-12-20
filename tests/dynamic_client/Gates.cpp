@@ -201,8 +201,8 @@ void synchronousPriority() noexcept
 	// backend recovery gate into its cached admission status.
 	rig.backend.recovery = true;
 	CHECK(rig.client.submit(absent, {}, callback).status == cl::Status::RecoveryRequired);
-	CHECK(rig.client.readField(absent, callback).status == cl::Status::RecoveryRequired);
-	CHECK(rig.client.writeField(absent, {}, callback).status == cl::Status::RecoveryRequired);
+	CHECK(rig.client.read(absent, callback).status == cl::Status::RecoveryRequired);
+	CHECK(rig.client.write(absent, {}, callback).status == cl::Status::RecoveryRequired);
 	// A1: read and write, the Static client's names, are the same calls.
 	CHECK(rig.client.read(absent, callback).status == cl::Status::RecoveryRequired);
 	CHECK(rig.client.write(absent, {}, callback).status == cl::Status::RecoveryRequired);
@@ -216,7 +216,7 @@ void synchronousPriority() noexcept
 	CHECK(rig.time.reads == 0);
 	rig.client.close();
 	CHECK(rig.client.submit(absent, {}, callback).status == cl::Status::Closed);
-	CHECK(rig.client.readField(absent, callback).status == cl::Status::Closed);
+	CHECK(rig.client.read(absent, callback).status == cl::Status::Closed);
 	CHECK(rig.client.command(absent, callback).status == cl::Status::Closed);
 	CHECK(rig.client.bind(cl::Operation::Command, 2).status == cl::Status::Closed);
 	CHECK(rig.client.admit(rig.metadata.schema, cl::Input{bytes}.first(64), 1) ==
@@ -263,7 +263,7 @@ void nullCallbacks() noexcept
 	const auto processes = rig.backend.processes, reads = rig.time.reads;
 	CHECK(rig.client.submit(command, {}, callback).status == cl::Status::InvalidArgument);
 	CHECK(rig.client.command(command, callback).status == cl::Status::InvalidArgument);
-	CHECK(rig.client.readField(field.endpoint, callback).status == cl::Status::InvalidArgument);
+	CHECK(rig.client.read(field.endpoint, callback).status == cl::Status::InvalidArgument);
 	CHECK(rig.client.pending() == 0 && rig.backend.starts == 0);
 	CHECK(rig.backend.processes == processes && rig.time.reads == reads);
 

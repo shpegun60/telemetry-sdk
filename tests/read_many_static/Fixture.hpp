@@ -49,7 +49,7 @@ struct Harness {
 	Harness() noexcept
 	{
 		native::owner.reset();
-		CHECK(client.admitDescriptor(C::descriptorHeader(), 17) == cl::Status::Ok);
+		CHECK(client.admit(C::descriptorHeader(), 17) == cl::Status::Ok);
 	}
 
 	cl::Packet offered() noexcept
@@ -117,7 +117,7 @@ std::uint64_t bits(const T& value) noexcept
 struct Observed {
 	unsigned calls = 0;
 	cl::Status status = cl::Status::Busy;
-	rm::StaticValueStatus valueStatus = rm::StaticValueStatus::NoValue;
+	rm::ValueStatus valueStatus = rm::ValueStatus::NoValue;
 	std::array<std::uint32_t, 32> ids{};
 	std::array<sw::ItemStatus, 32> statuses{};
 	std::array<bool, 32> present{};

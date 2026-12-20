@@ -72,15 +72,16 @@ reply the same way (the client's ROADMAP A2):
   and was checked is `Ok` even when its value cannot be read; the value's own
   status then says `InvalidPayload`. The device did it.
 - A reply of another operation than the request's is `InvalidPayload`, not a
-  type mismatch: it is a broken reply. `TypeMismatch` (Dynamic) is kept for a
-  schema whose types no longer match a binding.
+  type mismatch: it is a broken reply. There is no `TypeMismatch` value status
+  (removed 2026-12-20): a binding whose contract no longer matches the schema is
+  `Stale`.
 - A ReadMany or Batch reply that cannot be read whole publishes no item: no
   item's id, status or value comes from it.
 
 Every result carries the value's status - in C++ `Result<T>::valueStatus`, also
 on `Result<void>`, where it is always `NoValue`; in JS and TS `result.valueStatus`
-(`ValueStatus`: `Ok`, `NoValue`, `InvalidPayload`, `Stale`; `BatchValueStatus` is
-the same object). `Stale` means the session changed while the value was decoded.
+(`ValueStatus`: `Ok`, `NoValue`, `InvalidPayload`, `Stale`; the same four in C++, where `client::ValueStatus` is
+also `dynamic::`, `read_many::` and `batch::ValueStatus`). `Stale` means the session changed while the value was decoded.
 A Batch or ReadMany result whose value status is not `Ok` gives every item that
 status; a ReadMany item read whole is `Ok`, one the device refused `NoValue`. A
 reply of another operation never reaches the JS client as a result: the Encoded
@@ -98,10 +99,10 @@ way (the client's ROADMAP A5, the owner's choice of 13 December 2026):
   `confirmQuiescence({session, txReleased, oldFramesExcluded, remoteSessionClosed})`
   for the session that ended - the old TX released, the old frames kept out, the
   peer's session closed - and is refused (`Busy` in C++, `false` from JS
-  `openSession`) without it. The evidence is the application's: the library
+  `admit`) without it. The evidence is the application's: the library
   does not stop DMA or close a socket. It also clears a recovery;
-  `confirmSessionClosed(session)` is the older name for that case.
-- **Two numbers.** The session given to `admit()` (JS `openSession()`) is the
+  The Backend hook `confirmSessionClosed(session)` stays; no client has a method of that name.
+- **Two numbers.** The session given to `admit()` is the
   wire session - non-zero, written into every request, matched on every reply -
   and it may repeat: after the evidence no old frame can arrive, so the number
   need not rise (a device-chosen epoch, a host restart). The client keeps its own
@@ -299,13 +300,13 @@ gate. In RPC even a read uses final WRITE and can leave a retained server slot.
 Unsent queued requests are cancelled when the session is invalidated.
 
 Recovery requires actual closure/drain of the old physical and remote session,
-then `confirmQuiescence()` for the old session (`confirmSessionClosed()` is its
-older name), then Descriptor admission - the rule of
+then `confirmQuiescence()` for the old session (the old `confirmSessionClosed()`
+client method is gone), then Descriptor admission - the rule of
 [admitting again](#one-rule-for-admitting-again). Calling reset or admitting the
 header does not prove remote closure.
 Cancelling an active mutation does not undo a possible remote effect.
 
-Owner-only `invalidate()` - `invalidateAdmission()` is its older name - revokes
+Owner-only `invalidate()` revokes
 logical admission without processing the backend or invoking callbacks. It
 blocks submissions, FIFO activation and every new handoff/retry even while the
 admission policy remains current. Continue owner processing to cancel queued

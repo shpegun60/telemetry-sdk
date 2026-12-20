@@ -123,7 +123,7 @@ const readManyReply = (id, payload) => {
 	truth(f.client.confirmQuiescence(proof()));
 	equal(f.client.admit(model, header, 17), Status.Ok);
 	equal(f.client.session, 17);
-	equal((await f.client.readField(old.endpoint)).operation.status, Status.NotAdmitted);
+	equal((await f.client.read(old.endpoint)).operation.status, Status.NotAdmitted);
 	equal(f.started.length, 0);
 	equal(f.client.bind('FieldRead', 65536).status, Status.Ok);
 }
@@ -135,29 +135,30 @@ const readManyReply = (id, payload) => {
 	equal(f.client.bind('FieldWrite', 65537).status, Status.ReadOnly);
 	equal(f.client.bind('FieldRead', 0xffffffff).status, Status.InvalidArgument);
 	for (const name
-	         of ['core', 'client', 'submitEncoded', 'read', 'write', 'openSession', 'resetSession'])
+	         of ['core', 'client', 'submitEncoded', 'readField', 'writeField',
+	             'writeFieldPreserving', 'openSession', 'invalidateAdmission', 'resetSession'])
 		equal(f.client[name], undefined);
 	equal(Object.keys(f.client), []);
 	const read = bind(f.client);
-	equal((await f.client.readField({...read})).operation.status, Status.NotAdmitted);
+	equal((await f.client.read({...read})).operation.status, Status.NotAdmitted);
 	equal((await f.client.command(read)).operation.status, Status.InvalidArgument);
 	const other = fixture();
-	equal((await other.client.readField(read)).operation.status, Status.NotAdmitted);
+	equal((await other.client.read(read)).operation.status, Status.NotAdmitted);
 	f.client.invalidate();
 	equal(f.client.schema, undefined);
 	truth(!f.client.ready);
-	equal((await f.client.readField(read)).operation.status, Status.NotAdmitted);
+	equal((await f.client.read(read)).operation.status, Status.NotAdmitted);
 	for (const property of ['txReleased', 'oldFramesExcluded', 'remoteSessionClosed'])
 		truth(!f.client.confirmQuiescence({...proof(), [property] : false}));
 	truth(!f.client.confirmQuiescence(proof(18)));
 	truth(f.client.confirmQuiescence(proof()));
 	equal(f.client.admit(parseDescriptor(descriptor), header, 18), Status.Ok);
-	equal((await f.client.readField(read)).operation.status, Status.NotAdmitted);
+	equal((await f.client.read(read)).operation.status, Status.NotAdmitted);
 	equal(f.started.length, 0);
 }
 // Dynamic canonical decode failure cannot change a checked endpoint operation result.
 {
-	const f = fixture(), read = bind(f.client, 'FieldRead', 65540), p = f.client.readField(read);
+	const f = fixture(), read = bind(f.client, 'FieldRead', 65540), p = f.client.read(read);
 	await complete(f, new Uint8Array([ 2 ]));
 	const result = await p;
 	equal(result.operation.status, Status.Ok);
@@ -181,7 +182,7 @@ const readManyReply = (id, payload) => {
 		    return 7;
 		}
 	});
-	const result = await f.client.writeField(write, value);
+	const result = await f.client.write(write, value);
 	await flush();
 	equal(verified, false);
 	equal(admitted, Status.Busy);
@@ -204,7 +205,7 @@ const readManyReply = (id, payload) => {
 		    return 7;
 		}
 	});
-	const result = await f.client.writeField(write, value);
+	const result = await f.client.write(write, value);
 	equal(drainedInside, false);
 	equal(result.operation.status, Status.Closed);
 	truth(f.client.drained);
@@ -232,7 +233,7 @@ const readManyReply = (id, payload) => {
 	truth(client.drained);
 }
 for (const phase of ['queued', 'offered', 'prepared']) {
-	const f = fixture(), read = bind(f.client), p = f.client.readField(read);
+	const f = fixture(), read = bind(f.client), p = f.client.read(read);
 	let completed = 0;
 	p.then(() => ++completed);
 	if (phase !== 'queued')
@@ -264,7 +265,7 @@ for (const phase of ['queued', 'offered', 'prepared']) {
 	equal(f.client.pendingCount, 0);
 	truth(f.client.confirmQuiescence(proof()));
 	equal(f.client.admit(model, header, 18), Status.Ok);
-	equal((await f.client.readField(read)).operation.status, Status.NotAdmitted);
+	equal((await f.client.read(read)).operation.status, Status.NotAdmitted);
 }
 // A checked passive completion preserves operation facts even when values have been retired.
 for (const operation of ['FieldWrite', 'Command', 'Service', 'ReadMany', 'Batch']) {
@@ -273,7 +274,7 @@ for (const operation of ['FieldWrite', 'Command', 'Service', 'ReadMany', 'Batch'
 	const busy = bind(f.client, 'Service', 65539), counter = bind(f.client, 'FieldRead', 65537);
 	const watch = f.client.bindReadMany(trm, [ counter ]);
 	equal(watch.status, Status.Ok);
-	const p = operation === 'FieldWrite' ? f.client.writeField(write, dto(7))
+	const p = operation === 'FieldWrite' ? f.client.write(write, dto(7))
 	          : operation === 'Command'  ? f.client.command(accepted, dto(7))
 	          : operation === 'Service'  ? f.client.service(busy, dto(7))
 	          : operation === 'ReadMany'
@@ -318,8 +319,8 @@ for (const operation of ['FieldRead', 'FieldWrite', 'Command', 'Service', 'ReadM
 	const service = bind(f.client, 'Service'), counter = bind(f.client, 'FieldRead', 65537);
 	const watch = f.client.bindReadMany(trm, [ counter ]);
 	equal(watch.status, Status.Ok);
-	const p = operation === 'FieldRead'    ? f.client.readField(read)
-	          : operation === 'FieldWrite' ? f.client.writeField(write, dto(8))
+	const p = operation === 'FieldRead'    ? f.client.read(read)
+	          : operation === 'FieldWrite' ? f.client.write(write, dto(8))
 	          : operation === 'Command'    ? f.client.command(command, dto(8))
 	          : operation === 'Service'    ? f.client.service(service, dto(8))
 	          : operation === 'ReadMany'
@@ -380,7 +381,7 @@ for (const operation of ['FieldRead', 'FieldWrite', 'Command', 'Service', 'ReadM
 	const clock = new FakeClock(), sent = [];
 	const backend = new RetryingEncodedBackend(packet => sent.push(packet.slice()),
 	                                           {replyTimeoutMs : 10, maxRetries : 3});
-	const f = fixture({backend, clock}), read = bind(f.client), p = f.client.readField(read);
+	const f = fixture({backend, clock}), read = bind(f.client), p = f.client.read(read);
 	let completed = 0;
 	p.then(() => ++completed);
 	await flush();
@@ -412,7 +413,7 @@ for (const operation of ['FieldRead', 'FieldWrite', 'Command', 'Service', 'ReadM
 	});
 	const f = fixture({backend, clock}), read = bind(f.client),
 	      counter = bind(f.client, 'FieldRead', 65537);
-	const first = f.client.readField(read), second = f.client.readField(counter, 200);
+	const first = f.client.read(read), second = f.client.read(counter, 200);
 	await flush();
 	truth(backend.receive(reply(sent[0], encoded(7))));
 	await flush();
@@ -438,7 +439,7 @@ for (const operation of ['FieldRead', 'FieldWrite', 'Command', 'Service', 'ReadM
 		sent.push(packet.slice());
 		return new Promise(resolve => release = resolve);
 	});
-	const f = fixture({backend, clock}), read = bind(f.client), p = f.client.readField(read);
+	const f = fixture({backend, clock}), read = bind(f.client), p = f.client.read(read);
 	await flush();
 	truth(backend.receive(reply(sent[0], encoded(7))));
 	f.client.invalidate();
@@ -460,7 +461,7 @@ for (const operation of ['FieldRead', 'FieldWrite', 'Command', 'Service', 'ReadM
 	const clock = new FakeClock(), sent = [];
 	const backend = new EncodedBackend(packet => sent.push(packet.slice()));
 	const f = fixture({backend, clock}), write = bind(f.client, 'FieldWrite'),
-	      p = f.client.writeField(write, dto(7));
+	      p = f.client.write(write, dto(7));
 	await flush();
 	equal(sent.length, 1);
 	clock.advance(100);

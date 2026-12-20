@@ -114,7 +114,7 @@ export async function runTrace(runtime, test)
 		const [command, ...args] = action.split(' ');
 		switch (command) {
 			case 'OPEN':
-				client.openSession(+args[0], new Uint8Array(64));
+				client.admit(new Uint8Array(64), +args[0]);
 				break;
 			case 'SUB': {
 				const [tag, op, value, timeout] = args;
@@ -144,7 +144,12 @@ export async function runTrace(runtime, test)
 				client.resetSession();
 				break;
 			case 'CONFIRM':
-				client.confirmSessionClosed(+args[0]);
+				client.confirmQuiescence({
+					session : +args[0],
+					txReleased : true,
+					oldFramesExcluded : true,
+					remoteSessionClosed : true
+				});
 				break;
 			case 'PUMP':
 				client.process();

@@ -66,7 +66,7 @@ C++ converts it. A path that does not resolve still gives a handle, so a chained
 [the same operation in four places](user/APIOverview.md#одна-операція-в-чотирьох-місцях)).
 Looking the Field up by group and name and binding its ID
 (`schema.findField("device", "Config")`, `client.bind(cl::Operation::FieldRead,
-field->id)`, `client.readField(bound.endpoint, callback)`) is the lower
+field->id)`, `client.read(bound.endpoint, callback)`) is the lower
 level; it stays available.
 
 Check `submitted.status` immediately. A rejected submission invokes no callback.
@@ -84,8 +84,7 @@ not extend a borrowed identity's lifetime.
 
 Use `read(binding, callback)`, `write(binding, payload, callback)`,
 `command(binding, payload, callback)` or `service(binding, payload, callback)`
-- `read` and `write` as the Static client names them; `readField` and
-`writeField` are the older names of the same calls.
+- `read` and `write` are the Static client's names too.
 Void requests also have overloads without `payload`. All use the same FIFO via
 `submit(binding, payload, callback)`. Payloads have exact runtime wire sizes and
 canonical scalar encodings; no numeric conversion or native DTO copy is implied.
@@ -159,7 +158,7 @@ that one owner context. Concurrent runtime producers and IRQ calls are not
 supported. A port must not send a copied packet after its handoff is refused.
 
 `DynamicResult::operation` preserves Client status, dispatch and endpoint status.
-`valueStatus` independently reports `Stale`, `NoValue`, `TypeMismatch`,
+`valueStatus` independently reports `Stale`, `NoValue`,
 `InvalidPayload` or `Ok`. Only `Ok` supplies a validated non-Void `value`.
 An empty struct can supply a view with zero bytes; a Void response supplies none.
 `Accepted` remains distinct from `Executed`.

@@ -15,7 +15,7 @@ const result = await client.batch(tbm1, Batch.items(
     Batch.command(control.Configure, args),
     Batch.service(control.Echo, query)
 ));
-if (result.items?.[1].valueStatus === BatchValueStatus.Ok)
+if (result.items?.[1].valueStatus === ValueStatus.Ok)
     console.log(result.items[1].value);
 ```
 

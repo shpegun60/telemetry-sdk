@@ -20,7 +20,7 @@ int main()
 
 	bool received = false;
 	const auto submitted = rm::readMany(client, bound.binding, [&](const auto& result) noexcept {
-		if (!result.operation.succeeded() || result.valueStatus != rm::StaticValueStatus::Ok)
+		if (!result.operation.succeeded() || result.valueStatus != rm::ValueStatus::Ok)
 			return;
 		const auto& first = result.template get<0>();
 		const auto& second = result.template get<1>();

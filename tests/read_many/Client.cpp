@@ -303,7 +303,7 @@ static void refusalAndCompatibility() noexcept
 	const auto field = h.client.bind(cl::Operation::FieldRead, 0);
 	CHECK(field);
 	unsigned calls = 0;
-	CHECK(h.client.readField(field.endpoint, [&](const dy::DynamicResult& result) noexcept {
+	CHECK(h.client.read(field.endpoint, [&](const dy::DynamicResult& result) noexcept {
 		++calls;
 		CHECK(result.operation.succeeded() && result.hasValue());
 	}));
@@ -765,7 +765,7 @@ static void ownershipPublication() noexcept
 		if (phase == 2) {
 			const auto old = h.client.bind(cl::Operation::FieldRead, 0);
 			CHECK(old);
-			CHECK(h.client.readField(old.endpoint, [&](const auto& value) noexcept {
+			CHECK(h.client.read(old.endpoint, [&](const auto& value) noexcept {
 				CHECK(value.operation.succeeded());
 				++probe.oldCallbacks;
 			}));
@@ -841,7 +841,7 @@ static void legacyOwnershipPublication() noexcept
 		const auto field = h.client.bind(cl::Operation::FieldRead, 0);
 		CHECK(field);
 		if (phase == 2) {
-			CHECK(h.client.readField(field.endpoint, [&](const auto& value) noexcept {
+			CHECK(h.client.read(field.endpoint, [&](const auto& value) noexcept {
 				CHECK(value.operation.succeeded());
 				++probe.oldCallbacks;
 			}));
@@ -851,7 +851,7 @@ static void legacyOwnershipPublication() noexcept
 			CHECK(h.backend.onReply(cl::Input{h.reply}.first(length), offered.session,
 			                        offered.requestId));
 		}
-		const auto submitted = h.client.readField(field.endpoint, RebindOnOwnership{probe});
+		const auto submitted = h.client.read(field.endpoint, RebindOnOwnership{probe});
 		CHECK(probe.moves != 0 && probe.attempts == 1 && h.client.session() == 17);
 		CHECK(probe.oldCallbacks == (phase == 2 ? 1u : 0u));
 		CHECK(submitted.status == cl::Status::NotAdmitted && !h.client.nextPacket());
@@ -889,7 +889,7 @@ static void legacyOwnershipPublication() noexcept
 	};
 
 	unsigned calls = 0;
-	CHECK(h.client.readField(endpoint, ReplaceEndpoint{endpoint, replacement, calls}));
+	CHECK(h.client.read(endpoint, ReplaceEndpoint{endpoint, replacement, calls}));
 	CHECK(endpoint.id() == 1);
 	const auto packet = h.offered();
 	CHECK(ew::parse(packet.bytes).header.endpoint == 0);

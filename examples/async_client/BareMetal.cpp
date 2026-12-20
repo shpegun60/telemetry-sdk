@@ -66,7 +66,7 @@ static void step() noexcept
 int main()
 {
 	board_init();
-	if (client.admitDescriptor(board_verifiedDescriptorHeader(), 1) != cl::Status::Ok)
+	if (client.admit(board_verifiedDescriptorHeader(), 1) != cl::Status::Ok)
 		return 1;
 	// Three logical requests share one active Encoded exchange and one byte pool.
 	// The path is checked at compile time against the generated table.

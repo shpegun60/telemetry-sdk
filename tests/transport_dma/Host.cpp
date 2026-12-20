@@ -53,8 +53,7 @@ struct Harness {
 		const telemetry::descriptor::Descriptor descriptor{rpc_fixture::model};
 		const auto read = descriptor.read(0, fixture::Policy::observedHeader);
 		CHECK(read.written == 64);
-		CHECK(client.admitDescriptor(fixture::Policy::observedHeader, generation) ==
-		      tc::Status::Ok);
+		CHECK(client.admit(fixture::Policy::observedHeader, generation) == tc::Status::Ok);
 	}
 
 	~Harness()
@@ -150,10 +149,9 @@ struct Harness {
 		const auto old = generation++;
 		session = pool.acquire({7, generation, 0}).session;
 		CHECK(pool.valid(session));
-		CHECK(!client.confirmSessionClosed(old + 99));
-		CHECK(client.confirmSessionClosed(old));
-		CHECK(client.admitDescriptor(fixture::Policy::observedHeader, generation) ==
-		      tc::Status::Ok);
+		CHECK(!client.confirmQuiescence({old + 99, true, true, true}));
+		CHECK(client.confirmQuiescence({old, true, true, true}));
+		CHECK(client.admit(fixture::Policy::observedHeader, generation) == tc::Status::Ok);
 	}
 };
 

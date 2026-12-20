@@ -22,7 +22,7 @@ export function rpcClient(exchange: Exchange, header: Uint8Array,
 		maxPayloadBytes : 4096,
 		timeoutMs : requestTimeoutMs
 	});
-	if (!client.openSession(freshSession, header))
+	if (!client.admit(header, freshSession))
 		throw Error('Descriptor/session admission refused');
 	return client;
 }
@@ -38,7 +38,7 @@ export function encodedClient(send: EncodedSend, header: Uint8Array, freshSessio
 		maxPayloadBytes : 4096,
 		timeoutMs : requestTimeoutMs
 	});
-	if (!client.openSession(freshSession, header))
+	if (!client.admit(header, freshSession))
 		throw Error('Descriptor/session admission refused');
 	return {client, receive : (frame: Uint8Array) => backend.receive(frame)};
 }
@@ -58,4 +58,4 @@ export async function run(client: DeviceClient, config: device.types.Config)
 // drain the old transport and release its remote retained session, then
 // confirmQuiescence({session: old, txReleased: true, oldFramesExcluded: true,
 // remoteSessionClosed: true}), establish a fresh physical session and
-// openSession(session, itsHeader); the wire session may repeat. No replay.
+// admit(itsHeader, session); the wire session may repeat. No replay.

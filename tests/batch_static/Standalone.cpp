@@ -17,7 +17,7 @@ int main()
 	std::array<std::byte, 512> tx{}, rx{};
 	telemetry::integration::encoded::EncodedBackend backend{tx, rx, clock, 30000, false, true};
 	api::client::DeviceClient<2, 256> client{backend, clock};
-	if (client.admitDescriptor(api::schema::descriptorHeader, 17) != cl::Status::Ok)
+	if (client.admit(api::schema::descriptorHeader, 17) != cl::Status::Ok)
 		return 1;
 	api::control::types::Config arguments{};
 	const auto request =

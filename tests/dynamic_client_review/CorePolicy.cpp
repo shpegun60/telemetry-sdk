@@ -145,7 +145,7 @@ struct Harness {
 	Harness()
 	{
 		af::now.store(0);
-		CHECK(core.admitDescriptor(af::Codec::header, 1) == cl::Status::Ok);
+		CHECK(core.admit(af::Codec::header, 1) == cl::Status::Ok);
 	}
 
 	cl::Submission submit(std::uint32_t timeout = 100)
@@ -325,8 +325,8 @@ void staticCompatibility()
 	cl::DeviceClient<af::Codec, 2, 64> core{backend, af::clock};
 	auto wrong = af::Codec::header;
 	wrong[63] = std::byte{1};
-	CHECK(core.admitDescriptor(wrong, 1) == cl::Status::NotAdmitted);
-	CHECK(core.admitDescriptor(af::Codec::header, 1) == cl::Status::Ok);
+	CHECK(core.admit(wrong, 1) == cl::Status::NotAdmitted);
+	CHECK(core.admit(af::Codec::header, 1) == cl::Status::Ok);
 	unsigned completed = 0;
 	CHECK(core.read(af::Field{}, [&](const cl::Result<std::uint32_t>& result) noexcept {
 		CHECK(result && result.value() == 99);
@@ -363,7 +363,7 @@ struct DirectRevocation {
 	DirectRevocation()
 	{
 		af::now.store(0);
-		CHECK(core.admitDescriptor(af::Codec::header, 1) == cl::Status::Ok);
+		CHECK(core.admit(af::Codec::header, 1) == cl::Status::Ok);
 	}
 
 	cl::Submission submit(unsigned tag = 0)
@@ -391,13 +391,13 @@ void directQueuedRevocation()
 {
 	DirectRevocation<Admission> h;
 	CHECK(h.submit(0) && h.submit(1));
-	h.core.invalidateAdmission();
-	h.core.invalidateAdmission();
+	h.core.invalidate();
+	h.core.invalidate();
 	CHECK(h.live && h.policy().current());
 	CHECK(h.backend.ready() && h.backend.starts == 0 && h.backend.cancels == 0);
 	CHECK(h.completions[0] == 0 && h.completions[1] == 0);
 	CHECK(h.submit(2).status == cl::Status::NotAdmitted);
-	CHECK(h.core.admitDescriptor(af::Codec::header, 2) == cl::Status::Busy);
+	CHECK(h.core.admit(af::Codec::header, 2) == cl::Status::Busy);
 	CHECK(!h.core.nextPacket());
 	CHECK(!h.core.prepareHandoff(1, 1));
 	for (unsigned i = 0; i != 3; ++i)
@@ -406,15 +406,15 @@ void directQueuedRevocation()
 	CHECK(h.completions[0] == 1 && h.completions[1] == 1);
 	CHECK(h.statuses[0] == cl::Status::Cancelled && h.statuses[1] == cl::Status::Cancelled);
 	// A5 (G4): admitting again takes the evidence that the old session is over.
-	CHECK(h.core.admitDescriptor(af::Codec::header, 2) == cl::Status::Busy);
+	CHECK(h.core.admit(af::Codec::header, 2) == cl::Status::Busy);
 	CHECK(h.core.confirmQuiescence({h.backend.session(), true, true, true}));
 	auto wrong = af::Codec::header;
 	wrong[63] = std::byte{1};
-	CHECK(h.core.admitDescriptor(wrong, 2) == cl::Status::NotAdmitted);
+	CHECK(h.core.admit(wrong, 2) == cl::Status::NotAdmitted);
 	CHECK(h.submit(2).status == cl::Status::NotAdmitted);
-	CHECK(h.core.admitDescriptor(af::Codec::header, 1) == cl::Status::InvalidArgument);
+	CHECK(h.core.admit(af::Codec::header, 1) == cl::Status::InvalidArgument);
 	CHECK(h.submit(2).status == cl::Status::NotAdmitted);
-	CHECK(h.core.admitDescriptor(af::Codec::header, 2) == cl::Status::Ok);
+	CHECK(h.core.admit(af::Codec::header, 2) == cl::Status::Ok);
 	CHECK(h.submit(2));
 	const auto packet = h.core.nextPacket();
 	CHECK(packet && packet.session == 2 && h.backend.starts == 1);
@@ -442,7 +442,7 @@ void directUnsentRevocation()
 			CHECK(!h.core.prepareHandoff(1, packet.requestId));
 		}
 		const auto prepares = h.backend.prepares;
-		h.core.invalidateAdmission();
+		h.core.invalidate();
 		CHECK(h.live && h.policy().current() && h.backend.ready());
 		CHECK(h.completions[0] == 0 && h.backend.cancels == 0);
 		CHECK(!h.core.prepareHandoff(1, packet.requestId));
@@ -476,7 +476,7 @@ void directAuthorizedRevocation()
 			const auto later = h.core.nextPacket();
 			CHECK(later && !later.mayExecute && h.core.prepareHandoff(1, later.requestId));
 			const auto prepares = h.backend.prepares;
-			h.core.invalidateAdmission();
+			h.core.invalidate();
 			CHECK(h.live && h.policy().current());
 			CHECK(h.completions[0] == 0 && h.backend.cancels == 0);
 			CHECK(!h.core.nextPacket());
@@ -512,7 +512,7 @@ template<class Admission>
 void directReadinessAndRecovery()
 {
 	DirectRevocation<Admission> h;
-	h.core.invalidateAdmission();
+	h.core.invalidate();
 	h.backend.opened = false;
 	h.core.process(0);
 	h.backend.opened = true;
@@ -521,18 +521,18 @@ void directReadinessAndRecovery()
 	CHECK(!h.core.nextPacket() && h.submit().status == cl::Status::NotAdmitted);
 	h.backend.recovery = true;
 	const auto processes = h.backend.processes;
-	h.core.invalidateAdmission();
+	h.core.invalidate();
 	CHECK(h.backend.processes == processes && h.backend.starts == 0);
 	CHECK(h.submit().status == cl::Status::RecoveryRequired);
-	CHECK(h.core.admitDescriptor(af::Codec::header, 2) == cl::Status::RecoveryRequired);
-	CHECK(h.core.confirmSessionClosed(1));
+	CHECK(h.core.admit(af::Codec::header, 2) == cl::Status::RecoveryRequired);
+	CHECK(h.core.confirmQuiescence({1, true, true, true}));
 	CHECK(!h.core.nextPacket());
 	CHECK(h.submit().status != cl::Status::Ok);
-	CHECK(h.core.admitDescriptor(af::Codec::header, 2) == cl::Status::Ok);
+	CHECK(h.core.admit(af::Codec::header, 2) == cl::Status::Ok);
 	CHECK(h.submit());
 	h.backend.recovery = true;
 	h.core.close();
-	h.core.invalidateAdmission();
+	h.core.invalidate();
 	CHECK(h.submit(1).status == cl::Status::Closed);
 	h.drain();
 	CHECK(h.completions[0] == 1 && h.statuses[0] == cl::Status::Cancelled);

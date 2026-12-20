@@ -438,8 +438,8 @@ public:
 			require(bool(binding), "Individual Field binding failed");
 			completion_ = {};
 			auto& result = completion_;
-			const auto accepted = client_.readField(
-			    binding.endpoint, [this](const dy::DynamicResult& value) noexcept {
+			const auto accepted =
+			    client_.read(binding.endpoint, [this](const dy::DynamicResult& value) noexcept {
 				    ++completion_.callbacks;
 				    completion_.success = value.operation.succeeded() && value.hasValue();
 				    completion_.bytes = copy(value.operation.payload);

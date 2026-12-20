@@ -71,7 +71,7 @@ struct Harness {
 	Harness() noexcept
 	{
 		native::reset();
-		CHECK(client.admitDescriptor(Codec::descriptorHeader(), 17) == cl::Status::Ok);
+		CHECK(client.admit(Codec::descriptorHeader(), 17) == cl::Status::Ok);
 	}
 
 	cl::Packet offered() noexcept

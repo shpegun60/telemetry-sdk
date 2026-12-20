@@ -35,7 +35,7 @@ An exchange that never settles can therefore keep physical progress blocked;
 queued deadlines and cancellation still work, without spawning extra transport
 waiters. To replace that transport, stop admission with `resetSession()` (or
 `close()`), actually close/drain its I/O and the remote retained session, then call
-`confirmSessionClosed(oldGeneration)`. Confirmation accepts only the current,
+`confirmQuiescence({session: oldGeneration, ...})` with every flag `true`. Confirmation accepts only the current,
 unadmitted session with no pending requests and an aborted old invocation. An
 optional backend `confirmSessionClosed(generation)` hook must synchronously return
 the boolean `true` before the client detaches that invocation; refusal or an
@@ -48,7 +48,7 @@ old I/O or clear recovery. `drained` becomes true after `close()` only when no
 logical requests or backend invocation remain; `pendingCount === 0` alone is not
 physical drain evidence. No finite physical drain time is guaranteed.
 
-`invalidateAdmission()` revokes future execution while preserving an already
+`invalidate()` revokes future execution while preserving an already
 authorized active request for passive completion or its existing deadline.
 Queued and unprepared work is cancelled. Backend authors must check `handoff()`
 before every physical send. If it refuses and `context.admissionRevoked?.()` is

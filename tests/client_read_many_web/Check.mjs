@@ -111,7 +111,7 @@ function fixture(options = {})
 	};
 	const client = new DeviceClient(
 	    {backend, clock, matchesHeader : () => true, timeoutMs : 100, maxPending : 4, ...options});
-	truth(client.openSession(1, header));
+	truth(client.admit(header, 1));
 	return {client, clock, backend, started, disable : () => supported = false};
 }
 
@@ -141,10 +141,10 @@ equal(ReadManyStatus.Unavailable, 3);
 	const old = bound(f);
 	equal(f.client.generation, 1);
 	f.client.resetSession();
-	equal(f.client.openSession(1, header), false);
+	equal(f.client.admit(header, 1), false);
 	truth(f.client.confirmQuiescence(
 	    {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
-	truth(f.client.openSession(1, header));
+	truth(f.client.admit(header, 1));
 	equal([ f.client.session, f.client.generation ], [ 1, 2 ]);
 	equal((await f.client.readMany(old)).status, Status.NotAdmitted);
 	equal(f.started.length, 0);
@@ -337,8 +337,9 @@ for (const mutate of [b => b.subarray(1),
 	equal((await other.client.readMany(b)).status, Status.NotAdmitted);
 	f.client.resetSession();
 	equal((await f.client.readMany(b)).status, Status.NotAdmitted);
-	truth(f.client.confirmSessionClosed(1));
-	truth(f.client.openSession(2, header));
+	truth(f.client.confirmQuiescence(
+	    {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
+	truth(f.client.admit(header, 2));
 	equal((await f.client.readMany(b)).status, Status.NotAdmitted);
 }
 // Every body failure occurs before the first decoder, including a malformed last scalar.
@@ -481,8 +482,13 @@ for (const action of ['close', 'reset', 'readmit']) {
 		          else {
 			          f.client.resetSession();
 			          if (action === 'readmit') {
-				          truth(f.client.confirmSessionClosed(1));
-				          truth(f.client.openSession(2, header));
+				          truth(f.client.confirmQuiescence({
+					          session : 1,
+					          txReleased : true,
+					          oldFramesExcluded : true,
+					          remoteSessionClosed : true
+				          }));
+				          truth(f.client.admit(header, 2));
 			          }
 		          }
 		          return 42;
@@ -593,8 +599,13 @@ for (const operation of [1, 2, 3, 4, 5]) {
 		if (armed) {
 			armed = false;
 			f.client.resetSession();
-			truth(f.client.confirmSessionClosed(1));
-			truth(f.client.openSession(2, header));
+			truth(f.client.confirmQuiescence({
+				session : 1,
+				txReleased : true,
+				oldFramesExcluded : true,
+				remoteSessionClosed : true
+			}));
+			truth(f.client.admit(header, 2));
 		}
 		return 0;
 	};

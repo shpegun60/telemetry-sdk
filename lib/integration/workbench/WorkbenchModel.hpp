@@ -526,7 +526,7 @@ public:
 			return {capturedGate, inspector::ModelStatus::Ok, {}};
 		}
 		applyResult_ = {};
-		const auto submitted = model_.client().writeField(
+		const auto submitted = model_.client().write(
 		    editWrite_, committed.value,
 		    model_.holdCallback(
 		        [this, refreshTimeout](const dynamic::DynamicResult& result) noexcept {
@@ -958,8 +958,6 @@ private:
 		}
 		if (result.valueStatus == dynamic::ValueStatus::NoValue)
 			owned.modelStatus = inspector::ModelStatus::Ok;
-		else if (result.valueStatus == dynamic::ValueStatus::TypeMismatch)
-			owned.modelStatus = inspector::ModelStatus::TypeMismatch;
 		else if (result.valueStatus == dynamic::ValueStatus::InvalidPayload)
 			owned.modelStatus = inspector::ModelStatus::InvalidPayload;
 		else if (result.hasValue()) {

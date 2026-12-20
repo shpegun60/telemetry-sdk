@@ -192,7 +192,7 @@ public:
 		const auto count = aggregate ? 1U : 8U;
 		for (std::size_t i = 0; i < count; ++i) {
 			const auto submitted =
-			    client.readField(bindings[i], [&, i](const dy::DynamicResult& value) noexcept {
+			    client.read(bindings[i], [&, i](const dy::DynamicResult& value) noexcept {
 				    ++metrics.callbacks;
 				    require(value.operation.succeeded() && value.hasValue());
 				    if (aggregate) {
