@@ -22,16 +22,15 @@ python3 tests/structured/resources/run.py --cxx g++ --build-dir build/resource-v
 python3 tests/structured/resources/run.py --cxx g++ --null-checks --build-dir build/resource-v3-null
 python3 tests/structured/resources/run.py --cxx clang++-18 --sanitize --build-dir build/resource-v3-sanitized
 python3 tests/structured/resources/run.py --cxx arm-none-eabi-g++ --arm --build-dir build/resource-v3-arm
-python3 tests/structured/resources/run_qmake.py --qmake qmake6 --build-dir build/resource-qmake
 python3 tests/structured/resources/h7s/verify.py --self-test
 ```
 
 On Windows select the CubeIDE ARM compiler, not CubeCLT; use the Qt MinGW
-compiler/runtime together. For qmake pass `--make mingw32-make` and the
-installed Qt kit's qmake path. Generated objects/logs go to the selected build
+compiler/runtime together. Generated objects/logs go to the selected build
 directory. CI runs this suite in C++20 host, sanitizer, null-check and ARM
-jobs; the Qt job exercises eight independent qmake selections through the same
-maintained `run_qmake.py` entrypoint.
+jobs. (The eight qmake selections of the former Qt job were removed on 2026-12-20; which
+sources a component compiles is now what CMake's component graph and
+[`tests/manual_integration`](../../manual_integration/README.md) define and check.)
 
 ## What the checks establish
 
@@ -71,36 +70,14 @@ maintained `run_qmake.py` entrypoint.
   The original Stage 09 `c25c6fa` CI integration failure was caused by a
   recursive legacy sweep selecting those headers without PFR include paths;
   separate header coverage avoids that dependency in resource-only builds.
-- `resources.pro` preserves `MODE=core`, `v3`, `rpc` and `both`, and also builds
-  and runs `client`, `client_server`, `sessions` and `all`.
-  `resource_telemetry` selects only Descriptor/Values; the independent
-  `resource_telemetry_rpc` option selects only RpcMailbox.
-  `telemetry_client_rpc` in the independent `client/client.pri`
-  manifest selects the compiled RpcClient;
-  `resource_telemetry_rpc_sessions` explicitly selects the header-only pool
-  and requires the server option. The client-only consumer explicitly includes
-  that client manifest, which selects its codec dependencies, and compiles no Model
-  adapter, structured ABI source, Values provider or mailbox implementation.
-  Full server consumers explicitly include `telemetry.pri`. Repeated manifests
-  do not duplicate sources. The application facade exposes only
+- The application facade (`DeviceResources`) exposes only
   `FileSystemView`, a plain clock step and bounded feature smoke functions.
   The RPC server cases execute FieldRead, retained retry and a subsequent
   transaction through that facade; client and pool selections also invoke
   their actual public APIs.
-- The qmake runner checks the selected SOURCES manifest, generated
-  SOURCES/OBJECTS variables, actual compiler recipes and physical object
-  files in a fresh per-run object directory. Thus a Descriptor/Values-only
-  build proves `RpcMailbox.cpp` was never compiled, and RPC-only proves
-  `Values.cpp` was never compiled, without relying on linked section removal.
-  Generic core does not select telemetry, PFR or the protocol example. The
-  eight selections, their source/object lists and explicit pool-header selection
-  are recorded in `qmake-summary.json`; previous generated object directories
-  are preserved. `qmake-inputs.json` records the tool executables, Git state and
-  exact library/fixture/workflow hashes; successful completion requires unchanged
-  input hashes throughout the run.
 
 The first Stage 10 CI run on `a3eb7dc` exposed a stale **legacy** board receipt:
-the optional qmake changes made its recorded `resource.pri` hash differ. A
+a library manifest change made its recorded `resource.pri` hash differ. A
 historical legacy H7S run published in `2b66bef` passed all 3328 checks at
 O2/Os and refreshed that snapshot's input evidence without loosening the
 verifier. That scalar suite is no longer an active final-API runner. This is

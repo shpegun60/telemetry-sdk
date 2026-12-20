@@ -81,43 +81,29 @@ The default root installation includes Inspector, Workbench and TCP; explicit co
 selection keeps smaller applications independent. Installed targets export only
 their selected component headers and dependencies.
 
-## qmake
+## Component selection
 
-Set selection flags before including `integration.pri`:
+Select the CMake components in the table; the installed targets export only the selected
+components' headers and dependencies.
 
-| Adapter | Selection |
+| Adapter | Component |
 | --- | --- |
-| Encoded/Retrying Encoded backend | `CONFIG += telemetry_encoded_backend` |
-| RPC backend | `CONFIG += telemetry_rpc_backend` |
-| TEQ1 server dispatcher | `CONFIG += resource_telemetry_encoded` |
-| Descriptor and Values providers | `CONFIG += resource_telemetry` |
-| RPC mailbox provider | `CONFIG += resource_telemetry_rpc` |
-| RPC session pool | `CONFIG += resource_telemetry_rpc_sessions` |
-| Native TCP stream/server | `CONFIG += telemetry_tcp_server` |
+| Encoded/Retrying Encoded backend | `encoded_backend` |
+| RPC backend | `rpc_backend` |
+| TEQ1 server dispatcher | `encoded_server` |
+| Descriptor and Values providers | `resource_adapter` |
+| RPC mailbox provider | `rpc_server` |
+| RPC session pool | `rpc_sessions` |
+| Native TCP stream/server | `tcp_server` |
+| DynamicClient, Inspector, FieldWrite Workbench | `dynamic_client`, `inspector`, `workbench` |
+| The native RPC engine without DeviceClient | `rpc_client` |
+| Mixed Batch client, server | `batch_client`, `batch_server` |
 
-DynamicClient and Inspector have direct manifests. For example:
-
-```qmake
-CONFIG += telemetry_encoded_backend
-include(path/to/telemetry/lib/integration/dynamic/dynamic.pri)
-include(path/to/telemetry/lib/integration/integration.pri)
-```
-
-For Inspector, replace `dynamic/dynamic.pri` with `inspector/inspector.pri`.
-For FieldWrite Workbench, use `workbench/workbench.pri` and select a backend in
-the same way. The existing Inspector API remains read-only.
-For the native RPC engine without DeviceClient, select
-`CONFIG += telemetry_client_rpc` and include `lib/client/client.pri`.
-Repeated inclusion of these manifests does not duplicate compiled sources.
-
-Mixed Batch selects `CONFIG += telemetry_batch_client` or `telemetry_batch_server`
-through `integration.pri`. Its separate TBM1 capability enables operation 6;
+A project without CMake takes the sources and include directories of the same
+components from the list CMake generates ([manual integration](../../doc/ManualIntegration.md)).
+Mixed Batch's separate TBM1 capability enables operation 6;
 TRM1 remains read-only. See [Mixed Batch](../../doc/MixedBatchEncoded.md) for
 buffer budgets, ordered execution and explicit retry semantics.
-
-qmake uses the shared source include root and its Resource manifest includes the
-generic packet processor. CMake provides finer component and header isolation;
-the functional responsibilities are the same in both build systems.
 
 ## Ownership and completion
 

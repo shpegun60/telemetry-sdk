@@ -99,9 +99,8 @@ find_package(Telemetry REQUIRED COMPONENTS inspector)
 target_link_libraries(application PRIVATE Telemetry::inspector)
 ```
 
-Select a concrete backend separately. With qmake, include
-`lib/integration/inspector/inspector.pri`; it selects only its runtime/client
-dependencies and does not add Qt modules.
+Select a concrete backend separately. The `inspector` component selects only its
+runtime/client dependencies and does not add Qt modules.
 
 The [host example](../examples/inspector/README.md) uses a real local Model and
 Encoded dispatcher. Its values are demonstration data, not live board readings.

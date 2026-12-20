@@ -364,7 +364,7 @@ signaling/quiet NaN patterns для F32/F64. Для NaN вони вимагаю�
 | --- | --- |
 | Mixed reflected DTOs, immutable descriptor та Values | [Device.hpp](../../examples/structured_client/Device.hpp), [client README](https://github.com/shpegun60/telemetry-ux/blob/a336b8c2984d5adf235b0791b545a37d3da3cc8b/examples/structured_client/README.md) |
 | Незалежний JS parser/codec, U64/S64 BigInt і shape-driven payload | [Client API](../../tests/structured/client/README.md), [telemetry.js](../../web/telemetry.js) |
-| Provider internals, exact default/profile contracts і qmake | [V3 README](../../lib/integration/telemetry/v3/README.md) |
+| Provider internals, exact default/profile contracts | [V3 README](../../lib/integration/telemetry/v3/README.md) |
 | Exact bytes/header/record/fingerprint reference | [Wire v3.1](../WireV3.md) |
 | Host, sanitizer, ARM та H7S доказові межі | [Descriptor checks](../../tests/structured/descriptor/README.md), [Values checks](../../tests/structured/resources/README.md) |
 | Receive framing, LIST і file transfer | [Transport walkthrough](TransportWalkthrough.md) |

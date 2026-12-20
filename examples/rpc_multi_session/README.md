@@ -49,15 +49,8 @@ g++ -std=c++20 -O2 -Ilib -Ilib/boost_pfr/include -Ilib/magic_enum \
 build/rpc-multi-session-example/rpc_multi_session
 ```
 
-For qmake:
-
-```qmake
-CONFIG += telemetry_client_rpc resource_telemetry_rpc_sessions
-include(path/to/lib/client/client.pri)
-include(path/to/lib/integration/integration.pri)
-```
-
-Descriptor/Values can be added independently with `resource_telemetry`.
+Select the CMake components `rpc_client` and `rpc_sessions`.
+Descriptor/Values can be added independently with `resource_adapter`.
 The [session runner](../../tests/structured/rpc_sessions/README.md) compiles and
 executes this program under maintained host modes. Its four clients are a
 functional example, not a latency measurement or a hardware qualification.

@@ -192,7 +192,6 @@ resource/
   File.hpp, FileSystem.hpp       bindings and flat indexed table
   FileView.hpp                   lazy file facade and forward iterator
   BytesFile.hpp, ChunkWriter.hpp byte-array provider and output utility
-  resource.pri                   one qmake manifest
   protocol/                      generic packet operations
 ```
 
@@ -202,23 +201,11 @@ compiled sources, Qt, PFR, allocation, RTTI or virtual base class. Including
 Model providers live separately in `lib/integration/telemetry/v3`; the directory
 version names their frozen wire format, not a retired Scalar model.
 
-For qmake:
-
-```qmake
-CONFIG += c++20
-include(path/to/lib/resource/resource.pri)
-```
-
-This manifest lists the generic headers and compiles `protocol/Protocol.cpp`
-once. Enable telemetry providers explicitly through Integration:
-
-```qmake
-CONFIG += resource_telemetry
-include(path/to/lib/integration/integration.pri)
-```
-
-`resource_telemetry` selects Descriptor/Values only. To compile the optional
-RPC mailbox, select `CONFIG += resource_telemetry_rpc` before the Integration
+The CMake components `resource` (headers) and `resource_protocol` (compiles
+`protocol/Protocol.cpp` once) select the generic part; without CMake, take their files from the
+[generated list](../../doc/ManualIntegration.md). Enable telemetry providers explicitly:
+`resource_adapter` selects Descriptor/Values only. To compile the optional
+RPC mailbox, select `rpc_server` before the Integration
 include instead, or add both flags when both provider families are needed.
 Integration includes the selected providers' Telemetry and Resource dependencies.
 Descriptor/Values-only builds

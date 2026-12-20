@@ -6,7 +6,7 @@ The `protocol` module depends only on the [resource core](../README.md).
 `process(view, request, response)` accepts one complete request and returns
 `Reply{status, written}`. The caller provides framing, transport, checksums and
 retry policy. No telemetry, session storage, dynamic allocation or path lookup
-is performed. Include `lib/resource/resource.pri`, or compile `Protocol.cpp`
+is performed. Select the CMake component `resource_protocol`, or compile `Protocol.cpp`
 with `lib` on the include path. The public header is
 `<resource/protocol/Protocol.hpp>`; the namespace is `resource::protocol`.
 

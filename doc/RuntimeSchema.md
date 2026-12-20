@@ -302,9 +302,8 @@ find_package(Telemetry REQUIRED COMPONENTS runtime)
 target_link_libraries(application PRIVATE Telemetry::runtime)
 ```
 
-```qmake
-include(path/to/telemetry/lib/telemetry/runtime/runtime.pri)
-```
+The header-only `runtime` component, or the include root `lib` of a
+[project without CMake](ManualIntegration.md), provides it.
 
 ## Verification
 

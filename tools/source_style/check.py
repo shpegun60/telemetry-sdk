@@ -15,7 +15,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
 VENDOR = ("lib/boost_pfr/", "lib/magic_enum/", "lib/delegate/", "doc/evidence/")
-SOURCE = {".h", ".hpp", ".cpp", ".c", ".js", ".mjs", ".py", ".pri", ".pro", ".yml", ".sh", ".S"}
+SOURCE = {".h", ".hpp", ".cpp", ".c", ".js", ".mjs", ".py", ".yml", ".sh", ".S"}
 FORMATTED_SOURCE = {".h", ".hpp", ".cpp", ".c", ".js", ".mjs"}
 CLANG_FORMAT_VERSION = "22.1.8"
 # Exact compiler output of the TypeScript sources; web/build.py verifies TypeScript 5.9.3

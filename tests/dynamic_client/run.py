@@ -84,9 +84,7 @@ def main():
     implementation = ['lib/telemetry/model/Adapter.cpp', 'lib/telemetry/abi/StructuredAbi.cpp',
                       'lib/integration/encoded/Dispatcher.cpp', 'lib/client/rpc/RpcClient.cpp',
                       'lib/integration/telemetry/v3/RpcMailbox.cpp', 'lib/resource/protocol/Protocol.cpp']
-    inputs = {ROOT / 'CMakeLists.txt', ROOT / 'cmake/Modules.cmake', ROOT / '.github/workflows/ci.yml',
-              ROOT / 'lib/integration/dynamic/dynamic.pri', ROOT / 'lib/client/client.pri',
-              ROOT / 'lib/telemetry/runtime/runtime.pri'}
+    inputs = {ROOT / 'CMakeLists.txt', ROOT / 'cmake/Modules.cmake', ROOT / '.github/workflows/ci.yml'}
     inputs.update(path for folder in (HERE, ROOT / 'tests/dynamic_client_review', ROOT / 'examples/dynamic_client')
                   for path in folder.rglob('*') if path.is_file() and '__pycache__' not in path.parts)
 

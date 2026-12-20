@@ -18,16 +18,6 @@ request and demonstrates the Operation/ID/payload custom transport boundary.
 RpcClient, Resource protocol and RpcMailbox. Their CMake targets keep those
 dependencies separate. These are host loopbacks; they do not access a board.
 
-For an already generated SDK, qmake can build the standalone program without Qt:
-
-```sh
-mkdir -p /tmp/telemetry-codegen-qmake
-cd /tmp/telemetry-codegen-qmake
-qmake /path/to/telemetry/examples/codegen_cpp/codegen_cpp.pro CODEGEN_SDK=/tmp/telemetry-codegen-example/generated
-make -j2
-./codegen_cpp
-```
-
 On Windows use the matching Qt MinGW compiler and `mingw32-make`; do not mix
 the Qt MinGW and MSYS2 UCRT toolchains. See [the generated API](../../doc/GeneratedCppApi.md)
 and [full qualification suite](../../tests/codegen/README.md).

@@ -464,7 +464,7 @@ Request повністю decoded до response write.
 | Чотири ModelView functions | `lib/telemetry/model/Adapter.cpp`; exact layout tag є частиною linked symbol |
 | Явний `requireStructuredAbi()` | `lib/telemetry/abi/StructuredAbi.cpp`, який визначає current specialization |
 
-`telemetry.pri` у стандартному compiled configuration додає обидва `.cpp`
+Компонент `core` у стандартному compiled configuration додає обидва `.cpp`
 для зручності. Це не означає, що direct index потребує compiled adapter чи
 що кожний header-only TU автоматично посилається на ABI guard. Для власного
 module boundary guard викликають один раз із живого коду, який linker не

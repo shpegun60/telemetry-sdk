@@ -115,8 +115,7 @@ slots for a self-contained Apply/Refresh workflow.
 ## Portable API
 
 Include `<integration/workbench/WorkbenchModel.hpp>` and link the optional
-`Telemetry::workbench` CMake component, or include
-`lib/integration/workbench/workbench.pri` in qmake. Backend and owner clock are
+`Telemetry::workbench` CMake component. Backend and owner clock are
 the same application objects used by DynamicClient. Do not create a separate
 Inspector alongside Workbench for the same session: Workbench already exposes
 the Inspector read/navigation interface and privately owns it.

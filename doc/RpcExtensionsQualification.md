@@ -22,15 +22,15 @@ are unchanged. No new device execution is claimed.
 ## Files and public API
 
 The manifest inventory below describes this qualification checkpoint. For the
-current split, select native RPC through `lib/client/client.pri` and optional
-server/session providers through `lib/integration/integration.pri`; the generic
-Resource manifest no longer selects them. See [module selection](Modules.md#qmake).
+current split, select native RPC through the CMake component `rpc_client` and optional
+server/session providers through `rpc_server` and `rpc_sessions`. See [module selection](Modules.md).
+(The qmake manifests this checkpoint describes were removed on 2026-12-20.)
 
 | Files | Responsibility |
 | --- | --- |
 | `lib/client/rpc/RpcClient.hpp`, `.cpp` | Typed bindings, one asynchronous transaction, packet scheduling, diagnostics and caller-owned decode |
 | `lib/integration/telemetry/v3/RpcSessionPool.hpp` | Fixed bindings, admission handles, generation/ticket checks, ACK gate, bounded dispatch and release |
-| `lib/telemetry/codec/codec.pri`, `lib/resource/resource.pri` | Independent header-only Codec and client/server/pool selections |
+| `lib/telemetry/codec/`, `lib/resource/` (qmake manifests removed) | Independent header-only Codec and client/server/pool selections |
 | `tests/structured/rpc_client/`, `rpc_sessions/`, `rpc_extension.py` | Runtime, no-heap, negative, exhaustion, ODR and offline ARM gates |
 | `examples/rpc_client/`, `rpc_multi_session/` | Executable typed calls and four-session integration |
 | `tests/structured/resources/` qmake fixtures | Eight source/object selections, repeated inclusion and runtime smoke |

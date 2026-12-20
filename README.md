@@ -18,7 +18,7 @@
 | Виконати кілька Read / Write / Command / Service одним Encoded-запитом | [Mixed Batch: контракт і повтори](doc/MixedBatchEncoded.md), [готовий host-приклад](examples/batch/README.md) |
 | Порівняти читання окремих полів, aggregate Field та ValuesFile | [Виміряні результати](doc/ReadManyEvidence.md) |
 | Підключити NUCLEO-H7S3L8 через UART/DMA | [Прошивка плати](examples/nucleo_h7s3l8/README.md), [serial-збірка Inspector](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#nucleo-h7s3l8-through-st-link-serial) |
-| Підключити окремі модулі до CMake або qmake | [Модулі, залежності та build targets](doc/Modules.md) |
+| Підключити окремі модулі до CMake або до проєкту без CMake (STM32CubeIDE) | [Модулі, залежності та build targets](doc/Modules.md) |
 
 [Усі приклади та їхні точки збирання](examples/README.md).
 `CMakeLists.txt` у корені збирає бібліотеку. Вікна застосунків відділені від SDK.
@@ -369,18 +369,10 @@ Request + actual result object разом. Budget змінює storage, не wir
 чи validation. Для native owning return великого об'єкта враховуйте stack
 застосунку; borrowed outputs уникають result copy.
 
-Для qmake:
-
-```qmake
-include(path/to/lib/telemetry/telemetry.pri)
-# Необов'язкові Descriptor/Values providers:
-CONFIG += resource_telemetry
-# Окремо, лише якщо потрібний RPC mailbox:
-# CONFIG += resource_telemetry_rpc
-include(path/to/lib/integration/integration.pri)
-```
-
-Для іншого build system додайте include paths і compiled sources з
+Проєкт без CMake (наприклад STM32CubeIDE) додає SDK вручну за списком файлів,
+який CMake генерує зі свого графа компонентів:
+[Adding the SDK to a project without CMake](doc/ManualIntegration.md).
+Include paths і compiled sources моделі описано також у
 [telemetry README](lib/telemetry/README.md). Generic resource headers не
 залежать від telemetry/PFR/Qt; packet processor компілюється окремо.
 `Resource.hpp` не підключає packet protocol або telemetry adapter автоматично.
@@ -388,9 +380,8 @@ include(path/to/lib/integration/integration.pri)
 Для керування через файл є [RpcMailbox example](examples/rpc_mailbox/README.md).
 Для typed вихідних викликів є [RpcClient](doc/RpcClientV1.md), а для N
 незалежних server sessions — [RpcSessionPool](doc/RpcSessionsV1.md).
-Client-only qmake підключає `lib/client/client.pri` із
-`CONFIG += telemetry_client_rpc`; server-only
-збірка не компілює `RpcClient.cpp`. Файли й transport залишаються optional.
+Client-only збірка (компонент `rpc_client`) не компілює `RpcMailbox.cpp`,
+server-only збірка не компілює `RpcClient.cpp`. Файли й transport залишаються optional.
 Результати перевірок і межі доказів зібрано в
 [RPC extensions qualification](doc/RpcExtensionsQualification.md).
 

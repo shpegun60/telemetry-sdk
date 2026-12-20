@@ -75,8 +75,7 @@ Original Stage 13 host totals include repeated builds/runs: MinGW **2433
 checks**, Linux GCC
 null-check and Clang ASan/UBSan **2635 checks** each, zero failures. ARM
 qualification compiles/inspects/links; it does not report runtime assertions.
-The qmake consumer separately runs the same 97 checks and verifies that old
-JSON/v2 adapters and the optional protocol example are not selected.
+(The qmake consumer that once ran the same 97 checks was removed on 2026-12-20.)
 
 MinGW's 128-row probe with per-function named sections exceeded COFF's textual
 section-name string-table offset. Only that host scaling correctness build

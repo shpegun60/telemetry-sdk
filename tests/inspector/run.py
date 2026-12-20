@@ -105,11 +105,6 @@ def main():
     for folder in ('tests/workbench', 'lib/integration/workbench'):
         inputs.update(path for path in (ROOT / folder).rglob('*')
                       if path.is_file() and '__pycache__' not in path.parts)
-    for path in (ROOT / 'lib/integration/inspector/inspector.pri',
-                 ROOT / 'lib/integration/dynamic/dynamic.pri', ROOT / 'lib/client/client.pri',
-                 ROOT / 'lib/telemetry/runtime/runtime.pri'):
-        if path.is_file():
-            inputs.add(path)
 
     def snapshot():
         return {path.relative_to(ROOT).as_posix(): digest(path) for path in sorted(inputs)}

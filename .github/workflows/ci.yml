@@ -999,17 +999,12 @@ jobs:
           if [ '${{ matrix.mode }}' = sanitized ]; then options+=(--sanitize); fi
           python3 -B tests/cpp_wire_editing/run.py --cxx '${{ matrix.compiler }}' \
             --build-dir "$RUNNER_TEMP/cpp-wire-editing-${{ matrix.mode }}" "${options[@]}"
-      - name: Build and execute separate CMake and qmake consumers
+      - name: Build and execute the CMake consumers
         if: matrix.mode == 'release'
         run: |
           cmake -S examples/codegen_cpp -B "$RUNNER_TEMP/codegen-cmake" -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build "$RUNNER_TEMP/codegen-cmake" -j2
           ctest --test-dir "$RUNNER_TEMP/codegen-cmake" --output-on-failure
-          mkdir -p "$RUNNER_TEMP/codegen-qmake"
-          cd "$RUNNER_TEMP/codegen-qmake"
-          qmake "$GITHUB_WORKSPACE/examples/codegen_cpp/codegen_cpp.pro" CODEGEN_SDK="$RUNNER_TEMP/codegen-cmake/generated"
-          make -j2
-          ./codegen_cpp
       - name: Optional structural metadata through standalone consumers
         run: |
           options=()
@@ -1073,6 +1068,8 @@ jobs:
           python3 tests/run_arm_checks.py --null-checks --build-dir build/arm-null
           python3 tests/regression/ArmSlotGateCheck.py --build-dir build/arm
           python3 tests/regression/ArmSlotGateCheck.py --build-dir build/arm-null
+      - name: Project without CMake - the generated file list builds a Cortex-M7 image
+        run: python3 -B tests/manual_integration/run.py --build-dir "$RUNNER_TEMP/arm-manual-integration"
       - name: C++20 resource Cortex-M7 checks
         run: python3 tests/resources/run.py --arm --cxx arm-none-eabi-g++ --build-dir build/arm-resources
       - name: Bounded scalability layout and visitor objects
@@ -1421,52 +1418,16 @@ jobs:
           if-no-files-found: error
 
   qt:
-    name: Qt module selections
+    name: Qt Core smoke
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Bound host package downloads
         uses: ./.github/actions/setup-apt
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
       - name: Install the project's Qt
         uses: ./.github/actions/setup-qt
-      - name: Independent resource qmake configurations
-        run: python3 tests/structured/resources/run_qmake.py --qmake qmake --build-dir build/resource-qmake
-      - name: Optional ReadMany qmake selections and include ordering
-        run: python3 -B tests/read_many/qmake.py --qmake qmake --build-dir "$RUNNER_TEMP/read-many-qmake"
-      - name: Optional Mixed Batch qmake selections and include ordering
-        run: python3 -B tests/batch/qmake.py --qmake qmake --build-dir "$RUNNER_TEMP/mixed-batch-qmake"
-      - name: Retain independent qmake selection manifests
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: resource-qmake-selections
-          path: |
-            build/resource-qmake/
-            ${{ runner.temp }}/read-many-qmake/
-            ${{ runner.temp }}/mixed-batch-qmake/
-          if-no-files-found: error
-      - name: Explicit structured protocol example qmake
-        run: |
-          mkdir -p build/example-qmake
-          cd build/example-qmake
-          qmake ../../tests/structured/exchange/qmake.pro CONFIG+=release QMAKE_CXXFLAGS+=-Werror QMAKE_CXXFLAGS+=-UNDEBUG
-          make -j2
-          ./structured_protocol_example
       - name: Structured client Qt C++20 smoke
         run: |
-          mkdir -p build/client-qt
-          cd build/client-qt
-          qmake ../../examples/structured_client/qt.pro CONFIG+=release QMAKE_CXXFLAGS+=-Werror
-          make -j2
-          ./structured_client_qt
-      - name: Structured-only multi-TU qmake consumer
-        run: |
-          mkdir -p build/qualification-qt
-          cd build/qualification-qt
-          qmake ../../tests/structured/qualification/qmake.pro CONFIG+=release QMAKE_CXXFLAGS+=-Werror
-          make -j2
-          ./structured_qualification
-          if grep -E 'TelemetryJson.cpp|resource/telemetry/(Schema|Commands|Values)File.cpp|structured_protocol/(Bind|Exchange).cpp' Makefile; then exit 1; fi
+          cmake -S examples/structured_client -B build/client-qt -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/client-qt -j2
+          ./build/client-qt/structured_client_qt

@@ -28,12 +28,9 @@ target_link_libraries(app PRIVATE Telemetry::read_many_client Telemetry::encoded
 # A server instead selects Telemetry::encoded_server and Telemetry::core.
 ```
 
-For qmake, select `CONFIG += telemetry_read_many_client telemetry_encoded_backend`
-before including `lib/integration/integration.pri`. A server selects
-`CONFIG += telemetry_read_many_server` (which also selects the existing Encoded
-server). A protocol-free core-only caller selects `telemetry_read_many_core`
-before including `lib/telemetry/telemetry.pri`. These explicit source selections
-avoid linking batch objects into old qmake applications without section GC.
+Select the CMake components `read_many_client` and `encoded_backend`; a server
+selects `encoded_server`, and a protocol-free core-only caller selects `core`.
+Selecting `core` alone links no batch objects.
 Resource is not required to execute
 ReadMany. The [host example](../examples/read_many/Host.cpp) also demonstrates
 discovery of an ordinary application-owned `resource::BytesFile` capability.

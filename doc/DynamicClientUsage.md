@@ -2,7 +2,7 @@
 
 `<integration/dynamic/DynamicClient.hpp>` provides an owner-only C++ runtime
 client without a generated SDK. Select the optional CMake component
-`dynamic_client`, or include `lib/integration/dynamic/dynamic.pri` with qmake.
+`dynamic_client`.
 It depends on `runtime` and `client`; choose an Encoded, Retrying Encoded or RPC
 backend separately. The [implementation contract](DynamicClient.md) defines
 the lifecycle and result guarantees.
