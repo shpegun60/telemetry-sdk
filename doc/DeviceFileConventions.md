@@ -81,8 +81,8 @@ SDK's files first. Other hosts have their own limits: the code generator's
 
 ### Over a serial link: `qt::SerialTransport`
 
-`SerialTransport::connectToWithEncoded(port, baud, session)` opens whatever
-profile the device lists:
+`SerialTransport::setTarget(port, baud)` then `open(Opening::encoded(session))` opens
+whatever profile the device lists:
 
 - `session.bin` listed: the profile TCP serves (a `DeviceServer` fed with
   `receiveFrame()`). The session is written to `session.bin`, then
@@ -93,12 +93,13 @@ profile the device lists:
   profile.
 - Neither: the descriptor alone.
 
-`connectTo(port, baud)` keeps the epoch rules only. With ReadMany discovery on
-(`SerialTransport::setReadManyDiscovery(true)`) either entry requires
-`read-many.bin`. A serial link never looks for `identity.bin`. It has no
-files-only mode: a descriptor that is missing, unreadable or rejected, or a
-required capability file that is missing or does not match, fails the
-connection.
+`open(Opening::descriptorOnly())` reads the Descriptor alone and writes nothing to the
+device. A device without `read-many.bin` connects: ReadMany is a capability like
+Batch, and a caller that requires it checks `readManyCapability()` after `ready`
+and closes with its own words. A serial link never looks for `identity.bin`. A
+descriptor that is missing, unreadable or rejected leaves the files open
+(`filesOnly()`, `filesOnlyReached()`); a capability file that is malformed or does
+not match the Descriptor is a `Refusal::Capability`.
 
 ### On a microcontroller: `files::DescriptorDiscovery`
 

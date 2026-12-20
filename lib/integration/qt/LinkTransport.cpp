@@ -165,30 +165,16 @@ struct LinkTransport::Impl {
 		fail(std::move(reason));
 	}
 
-	enum class Profile {
-		Plain,
-		ReadMany,
-		Encoded,
-		// The device lists what it serves (serial).
-		Listed
-	};
-
-	void connectProfile(quint32 requestedSession, Profile profile = Profile::Plain,
-	                    bool requireReadMany = false)
+	void connectProfile(Opening opening)
 	{
 		close();
 		framer->reset();
-		if (profile == Profile::Listed) {
-			if (requestedSession)
-				discovery.resetSerial(requestedSession, requireReadMany);
-			else
-				discovery.reset(requireReadMany);
-		} else if (requestedSession && profile == Profile::Encoded)
-			discovery.resetOptionalEncoded(requestedSession);
-		else if (requestedSession)
-			discovery.resetOptionalReadMany(requestedSession);
-		else
+		if (opening.isDescriptorOnly())
 			discovery.reset();
+		else if (options.deviceListsProfiles)
+			discovery.resetSerial(opening.session());
+		else
+			discovery.resetOptionalEncoded(opening.session());
 		phase = Phase::Connecting;
 		timeout.start(timeoutMs);
 		discoveryTimeout.start(options.discoveryTimeoutMs);
@@ -493,14 +479,13 @@ Link& LinkTransport::link() noexcept
 	return *impl_->link;
 }
 
-void LinkTransport::discover()
+void LinkTransport::discover(Opening opening)
 {
-	impl_->connectProfile(0);
-}
-
-void LinkTransport::discoverSerial(quint32 requestedSession, bool requireReadMany)
-{
-	impl_->connectProfile(requestedSession, Impl::Profile::Listed, requireReadMany);
+	if (!opening.isDescriptorOnly() && !opening.session()) {
+		reportLater(impl_->options.texts.zeroSession);
+		return;
+	}
+	impl_->connectProfile(opening);
 }
 
 bool LinkTransport::epochSession() const noexcept
@@ -527,31 +512,9 @@ int LinkTransport::packetTimeoutMs(const telemetry::client::Packet&) const noexc
 	return -1;
 }
 
-void LinkTransport::discoverWithReadMany(quint32 requestedSession)
-{
-	if (!requestedSession) {
-		impl_->close();
-		Q_EMIT transportError(
-		    QStringLiteral("Optional ReadMany discovery requires a nonzero session"));
-		return;
-	}
-	impl_->connectProfile(requestedSession, Impl::Profile::ReadMany);
-}
-
 QByteArray LinkTransport::readManyCapability() const
 {
 	return ready() ? impl_->discovery.capability() : QByteArray{};
-}
-
-void LinkTransport::discoverWithEncoded(quint32 requestedSession)
-{
-	if (!requestedSession) {
-		impl_->close();
-		Q_EMIT transportError(
-		    QStringLiteral("Optional Encoded discovery requires a nonzero session"));
-		return;
-	}
-	impl_->connectProfile(requestedSession, Impl::Profile::Encoded);
 }
 
 QByteArray LinkTransport::batchCapability() const

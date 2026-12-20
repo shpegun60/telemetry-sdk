@@ -11,7 +11,7 @@ only host-created PTYs; it never opens a hardware serial port or a programmer.
 
 The real console executable exchanges fragmented COBS frames with the actual
 opt-in board Protocol - the SDK's `DeviceServer` fed whole frames - through
-`SerialTransport::connectToWithEncoded()`: Resource bootstrap writes the
+`SerialTransport::open(Opening::encoded(session))`: Resource bootstrap writes the
 checker's session to `session.bin`, then the production Encoded dispatcher
 answers. The successful run covers 32 individual reads, 8/12/16/32-field
 batches, mixed per-item results, controlled deadlines, stale replies and a fresh

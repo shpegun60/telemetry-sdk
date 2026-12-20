@@ -5,6 +5,36 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-20: One way to open a transport: a target, then an opening
+
+`SessionTransport::open` takes an `Opening` instead of an integer. `Opening` is made only
+by `Opening::descriptorOnly()` (the Descriptor alone; nothing is written to the device) and
+`Opening::encoded(session)` (the Encoded profile under a nonzero session); it has no
+conversion from an integer, so `open(0)` does not compile. `encoded(0)` still ends in
+`transportError()`, as a zero session did. `TcpTransport` and `SerialTransport` keep
+`setTarget(...)` and `open(...)`; every other way in is removed:
+
+| Removed | Replaced by |
+| --- | --- |
+| `TcpTransport::connectTo(host, port)` | `setTarget(host, port)`, `open(Opening::descriptorOnly())` |
+| `TcpTransport::connectToWithReadMany(host, port, session)` | `setTarget`, `open(Opening::encoded(session))`: it admits a device with ReadMany and no Batch, and the reverse |
+| `TcpTransport::connectToWithEncoded(host, port, session)` | `setTarget`, `open(Opening::encoded(session))` |
+| `SerialTransport::connectTo(port, baud)` | `setTarget(port, baud)`, `open(Opening::descriptorOnly())` |
+| `SerialTransport::connectToWithEncoded(port, baud, session)` | `setTarget(port, baud)`, `open(Opening::encoded(session))` |
+| `SerialTransport::setReadManyDiscovery(bool)` | nothing to set: after `ready`, check `readManyCapability()` and close with your own words |
+| `LinkTransport::discover()`, `discoverWithReadMany()`, `discoverWithEncoded()`, `discoverSerial()` (protected) | one protected `discover(Opening)`; `Options::deviceListsProfiles` says whether the device lists its profiles (serial) |
+| `DescriptorBootstrap` and `DescriptorDiscovery`: `reset(bool requireReadMany)`, `resetOptionalReadMany()`, `resetSerial(session, bool requireReadMany)` | `reset()`, `resetOptionalEncoded(session)`, `resetSerial(session)` |
+
+What changes in behaviour: a device with no `read-many.bin` used to be refused in discovery
+(`Refusal::Capability`) when ReadMany was required; it now connects, and the caller that
+requires ReadMany checks `readManyCapability()` after `ready` (the Inspector example closes
+the connection and says why). A malformed capability file stays `Refusal::Capability`. A
+zero session is reported through `transportError()` once the caller's turn has ended on
+both media (TCP reported it at once). `ConnectionSession` is unchanged:
+`connectTcpReference()` and `connectTransport()` stay, and it opens with
+`Opening::encoded(lastSession + 1)`. A class that derives from `SessionTransport` overrides
+`open(Opening)`.
+
 ## 2026-12-20: The serial transport is a link and a framer under LinkTransport
 
 `SerialTransport` no longer keeps its own timers, staging and discovery loop: it is a

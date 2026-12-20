@@ -165,13 +165,10 @@ public:
 		return QStringLiteral("memory:1");
 	}
 
-	void open(quint32 requestedSession) override
+	void open(qt::Opening opening) override
 	{
-		discoverWithEncoded(requestedSession);
+		discover(opening);
 	}
-
-	using qt::LinkTransport::discover;
-	using qt::LinkTransport::discoverWithReadMany;
 };
 
 // The device end: answers whatever the transport wrote with the native server.
@@ -229,7 +226,7 @@ void discovery()
 	Peer peer;
 	CHECK(transport.locallyQuiescent() && transport.peerAddress().isEmpty());
 	transport.setWriteChunkBytes(1);
-	transport.discoverWithReadMany(5);
+	transport.open(qt::Opening::encoded(5));
 	CHECK(!transport.ready() && transport.fake->opens == 1);
 	CHECK(discovered(transport, peer));
 	CHECK(transport.ready() && transport.errors.isEmpty());
@@ -252,7 +249,7 @@ void loss()
 {
 	FakeTransport transport;
 	Peer peer;
-	transport.discover();
+	transport.open(qt::Opening::descriptorOnly());
 	CHECK(discovered(transport, peer) && transport.ready());
 	// The link reports its loss more than once; the transport reports it once.
 	Q_EMIT transport.fake->lost(QStringLiteral("memory link gone"));
@@ -269,7 +266,7 @@ void brokenFrame()
 {
 	FakeTransport transport;
 	Peer peer;
-	transport.discover();
+	transport.open(qt::Opening::descriptorOnly());
 	CHECK(discovered(transport, peer) && transport.ready());
 	transport.fake->memory.push(QByteArray(48, '\x5a'));
 	CHECK(await([&] {
@@ -285,7 +282,7 @@ void deadline()
 	Peer peer;
 	peer.silent = true;
 	transport.setTimeout(50);
-	transport.discover();
+	transport.open(qt::Opening::descriptorOnly());
 	CHECK(discovered(transport, peer));
 	CHECK(transport.errors == QStringList{QStringLiteral("MEMORY exchange timed out")});
 	CHECK(!transport.ready() && transport.locallyQuiescent());
@@ -294,9 +291,12 @@ void deadline()
 void refusal()
 {
 	FakeTransport transport;
-	transport.discoverWithReadMany(0); // Refused at once, without opening.
+	transport.open(qt::Opening::encoded(0)); // Refused without opening.
+	CHECK(await([&] {
+		return !transport.errors.isEmpty();
+	}));
 	CHECK(transport.errors ==
-	      QStringList{QStringLiteral("Optional ReadMany discovery requires a nonzero session")});
+	      QStringList{QStringLiteral("Optional Encoded discovery requires a nonzero session")});
 	CHECK(transport.fake->opens == 0 && transport.locallyQuiescent());
 }
 } // namespace

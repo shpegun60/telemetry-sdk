@@ -23,14 +23,10 @@ class TcpTransport final : public telemetry::integration::qt::LinkTransport {
 public:
 	explicit TcpTransport(QObject* parent = nullptr);
 	~TcpTransport() override;
-	void connectTo(const QString& host, quint16 port);
-	// Explicit optional named profile, preserving the original carrier method.
-	void connectToWithReadMany(const QString& host, quint16 port, quint32 requestedSession);
-	void connectToWithEncoded(const QString& host, quint16 port, quint32 requestedSession);
-	// For a session: where it connects, then open() under the session's ID.
+	// Where it connects; then open().
 	void setTarget(const QString& host, quint16 port);
 	QString target() const override;
-	void open(quint32 requestedSession) override;
+	void open(Opening opening) override;
 
 private:
 	TcpLink& tcp_;

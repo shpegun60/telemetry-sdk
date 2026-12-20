@@ -23,25 +23,6 @@ TcpTransport::TcpTransport(QObject* parent)
 
 TcpTransport::~TcpTransport() = default;
 
-void TcpTransport::connectTo(const QString& host, quint16 port)
-{
-	tcp_.setTarget(host, port);
-	discover();
-}
-
-void TcpTransport::connectToWithReadMany(const QString& host, quint16 port,
-                                         quint32 requestedSession)
-{
-	tcp_.setTarget(host, port);
-	discoverWithReadMany(requestedSession);
-}
-
-void TcpTransport::connectToWithEncoded(const QString& host, quint16 port, quint32 requestedSession)
-{
-	tcp_.setTarget(host, port);
-	discoverWithEncoded(requestedSession);
-}
-
 void TcpTransport::setTarget(const QString& host, quint16 port)
 {
 	host_ = host;
@@ -54,8 +35,9 @@ QString TcpTransport::target() const
 	                                 : QStringLiteral("tcp:%1:%2").arg(host_).arg(port_);
 }
 
-void TcpTransport::open(quint32 requestedSession)
+void TcpTransport::open(Opening opening)
 {
-	connectToWithEncoded(host_, port_, requestedSession);
+	tcp_.setTarget(host_, port_);
+	discover(opening);
 }
 } // namespace telemetry::integration::qt

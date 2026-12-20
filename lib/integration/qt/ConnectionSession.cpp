@@ -1618,7 +1618,7 @@ bool ConnectionSession::connectTransport(std::unique_ptr<SessionTransport> given
 			    value->filesOnlyDiscovered(epoch);
 	    },
 	    Qt::QueuedConnection);
-	state->transport->open(state->lastSession + 1);
+	state->transport->open(Opening::encoded(state->lastSession + 1));
 	state->working = false;
 	state->notify();
 	return true;

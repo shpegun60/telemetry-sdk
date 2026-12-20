@@ -95,7 +95,7 @@ std::array<std::byte, many::capabilityBytes> capability()
 Bootstrap listed()
 {
 	Bootstrap bootstrap;
-	bootstrap.reset(true);
+	bootstrap.resetSerial(1);
 	CHECK(bootstrap.accept(
 	    list(3, true,
 	         {"/device/version.bin", "/telemetry/descriptor.bin", "/telemetry/read-many.bin"})));
@@ -129,7 +129,7 @@ Bootstrap capabilityRead()
 void positiveAndLegacy()
 {
 	Bootstrap bootstrap;
-	bootstrap.reset(true);
+	bootstrap.resetSerial(1);
 	request(bootstrap, Op::List);
 	CHECK(bootstrap.accept(list(1, false, {"/device/version.bin"})));
 	request(bootstrap, Op::List, 0, 1);
@@ -174,7 +174,6 @@ void positiveAndLegacy()
 	CHECK(bootstrap.accept(chunk(64, true, descriptor)));
 	CHECK(bootstrap.complete() && bootstrap.capability().isEmpty());
 	telemetry::integration::qt::SerialTransport transport;
-	transport.setReadManyDiscovery(true);
 	CHECK(!transport.ready() && transport.readManyCapability().isEmpty());
 	transport.close();
 	CHECK(transport.locallyQuiescent() && transport.readManyCapability().isEmpty());
@@ -182,26 +181,30 @@ void positiveAndLegacy()
 
 void listFailures()
 {
-	for (const auto& paths :
-	     {list(1, true, {"/telemetry/descriptor.bin"}), list(1, true, {"/telemetry/read-many.bin"}),
-	      list(3, true,
-	           {"/telemetry/descriptor.bin", "/telemetry/descriptor.bin",
-	            "/telemetry/read-many.bin"}),
-	      list(3, true,
-	           {"/telemetry/descriptor.bin", "/telemetry/read-many.bin",
-	            "/telemetry/read-many.bin"}),
-	      list(0, false, {}), list(2, true, {"/telemetry/descriptor.bin"})}) {
+	for (const auto& paths : {list(1, true, {"/telemetry/read-many.bin"}),
+	                          list(3, true,
+	                               {"/telemetry/descriptor.bin", "/telemetry/descriptor.bin",
+	                                "/telemetry/read-many.bin"}),
+	                          list(3, true,
+	                               {"/telemetry/descriptor.bin", "/telemetry/read-many.bin",
+	                                "/telemetry/read-many.bin"}),
+	                          list(0, false, {}), list(2, true, {"/telemetry/descriptor.bin"})}) {
 		Bootstrap bootstrap;
-		bootstrap.reset(true);
+		bootstrap.resetSerial(1);
 		CHECK(!bootstrap.accept(paths) && !bootstrap.complete());
 	}
+	// A Descriptor with no read-many.bin is the Descriptor alone, not a refusal:
+	// whether a device must have ReadMany is the caller's to check.
+	Bootstrap alone;
+	alone.resetSerial(1);
+	CHECK(alone.accept(list(1, true, {"/telemetry/descriptor.bin"})) && !alone.complete());
 	Bootstrap duplicate;
-	duplicate.reset(true);
+	duplicate.resetSerial(1);
 	CHECK(duplicate.accept(
 	    list(2, false, {"/telemetry/descriptor.bin", "/telemetry/read-many.bin"})));
 	CHECK(!duplicate.accept(list(3, true, {"/telemetry/read-many.bin"})));
 	Bootstrap empty;
-	empty.reset(true);
+	empty.resetSerial(1);
 	CHECK(!empty.accept({}));
 	const std::array shortError{std::byte(resource::Status::InvalidData)};
 	CHECK(!empty.accept(shortError));
@@ -318,7 +321,7 @@ void capabilityFailures()
 	}
 }
 
-// The serial profiles, as SerialTransport::connectToWithEncoded() opens them.
+// The serial profiles, as SerialTransport::open(Opening::encoded()) opens them.
 std::uint32_t served = 42;
 constexpr telemetry::Model model{telemetry::group("test", telemetry::field("Value", served))};
 using Device = telemetry::integration::tcp::DeviceServer<model>;
@@ -362,7 +365,7 @@ void serialProfiles()
 	Device device;
 	for (const std::uint32_t session : {5u, 6u}) {
 		Bootstrap bootstrap;
-		bootstrap.resetSerial(session, session == 6);
+		bootstrap.resetSerial(session);
 		CHECK(drive(bootstrap, device) && !bootstrap.epochSession());
 		CHECK(bootstrap.descriptor() ==
 		      QByteArray(reinterpret_cast<const char*>(Device::packedDescriptor.data()),
@@ -400,7 +403,7 @@ void serialProfiles()
 	// device chose, whatever the host asked for.
 	{
 		Bootstrap bootstrap;
-		bootstrap.resetSerial(5, true);
+		bootstrap.resetSerial(5);
 		CHECK(bootstrap.accept(list(
 		    3, true,
 		    {"/device/version.bin", "/telemetry/descriptor.bin", "/telemetry/read-many.bin"})));
@@ -417,7 +420,7 @@ void serialProfiles()
 		CHECK(sessionOf(bootstrap.capability(), false) == 7 &&
 		      bootstrap.batchCapability().isEmpty());
 	}
-	// The Descriptor alone: admitted without a capability, unless ReadMany is required.
+	// The Descriptor alone: admitted without a capability; requiring one is the caller's policy.
 	{
 		Bootstrap bootstrap;
 		bootstrap.resetSerial(5);
@@ -427,9 +430,6 @@ void serialProfiles()
 		CHECK(bootstrap.accept(chunk(64, true, descriptor)));
 		CHECK(bootstrap.complete() && !bootstrap.epochSession() &&
 		      bootstrap.capability().isEmpty());
-		bootstrap.resetSerial(5, true);
-		CHECK(!bootstrap.accept(list(1, true, {"/telemetry/descriptor.bin"})));
-		CHECK(bootstrap.refusal() == Bootstrap::Refusal::Capability);
 	}
 	// Broken profiles: batch.bin without session.bin, session.bin with no
 	// capability beside it.

@@ -447,9 +447,9 @@ The named optional handshake uses existing Resource operations:
    bind again are rejected, including the same ID. STAT and reads cannot rebind.
 
 Resource cursors keep their ordinary meaning; no nonzero initial READ cursor is
-used as a session token. Plain `TcpTransport::connectTo(host, port)` keeps its
-Descriptor-only behavior; `connectToWithReadMany(host, port, requestedSession)`
-selects this optional discovery. `ConnectionSession` supplies the session itself.
+used as a session token. `TcpTransport::open(Opening::descriptorOnly())` keeps the
+Descriptor-only behavior; `open(Opening::encoded(requestedSession))` selects this
+optional discovery. `ConnectionSession` supplies the session itself.
 The existing `Server` constructor taking a file table remains legacy operations
 1–4. TRM1 does not authorize Mixed Batch; TBM1 is admitted independently as below.
 

@@ -27,6 +27,7 @@ LinkTransport::Options options()
 	LinkTransport::Options options;
 	options.discoveryTimeoutMs = 180000;
 	options.medium = QStringLiteral("Serial");
+	options.deviceListsProfiles = true;
 	auto& texts = options.texts;
 	texts.discoveryTimeout = QStringLiteral("Serial Descriptor discovery timed out");
 	texts.unsolicitedResource = QStringLiteral("Unsolicited serial Resource reply");
@@ -35,6 +36,7 @@ LinkTransport::Options options()
 	texts.cannotBuildResource = QStringLiteral("Cannot build serial Resource request");
 	texts.invalidDiscoveryReply = QStringLiteral("Invalid serial Descriptor discovery reply");
 	texts.invalidEncodedReply = QStringLiteral("Invalid serial Encoded reply");
+	texts.zeroSession = QStringLiteral("Encoded serial discovery requires a nonzero session");
 	texts.resourceWriteRefused =
 	    QStringLiteral("Serial Resource transmission refused or incomplete");
 	texts.frameWriteRefused = QStringLiteral("Serial frame transmission refused or incomplete");
@@ -80,21 +82,6 @@ std::uint32_t SerialTransport::exchangeTimeoutMs(std::size_t requestBody, std::s
 	return profile::exchangeTimeoutMs(requestBody, responseBody, baud, marginMs);
 }
 
-void SerialTransport::connectTo(const QString& name, qint32 baud)
-{
-	connectPort(name, baud, 0);
-}
-
-void SerialTransport::connectToWithEncoded(const QString& name, qint32 baud,
-                                           quint32 requestedSession)
-{
-	if (!requestedSession) {
-		reportLater(QStringLiteral("Encoded serial discovery requires a nonzero session"));
-		return;
-	}
-	connectPort(name, baud, requestedSession);
-}
-
 void SerialTransport::setTarget(const QString& port, qint32 baud)
 {
 	targetPort_ = port.trimmed();
@@ -106,21 +93,11 @@ QString SerialTransport::target() const
 	return targetPort_.isEmpty() ? QString{} : QStringLiteral("serial:%1").arg(targetPort_);
 }
 
-void SerialTransport::open(quint32 requestedSession)
+void SerialTransport::open(Opening opening)
 {
-	connectToWithEncoded(targetPort_, targetBaud_, requestedSession);
-}
-
-void SerialTransport::connectPort(const QString& name, qint32 baud, quint32 requestedSession)
-{
-	baud_ = baud;
-	serial_.setTarget(name, baud);
-	discoverSerial(requestedSession, readMany_);
-}
-
-void SerialTransport::setReadManyDiscovery(bool enabled) noexcept
-{
-	readMany_ = enabled;
+	baud_ = targetBaud_;
+	serial_.setTarget(targetPort_, targetBaud_);
+	discover(opening);
 }
 
 bool SerialTransport::epochSession() const noexcept

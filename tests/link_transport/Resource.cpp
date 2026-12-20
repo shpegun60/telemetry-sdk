@@ -364,7 +364,8 @@ void exchange()
 	Peer peer;
 	Owner owner;
 	CHECK(owner.transport.supportsResourceReplies());
-	owner.transport.connectTo(QStringLiteral("127.0.0.1"), peer.listener.serverPort());
+	owner.transport.setTarget(QStringLiteral("127.0.0.1"), peer.listener.serverPort());
+	owner.transport.open(qt::Opening::descriptorOnly());
 	CHECK(await([&] {
 		return owner.discovered || !owner.error.isEmpty();
 	}));
