@@ -41,7 +41,7 @@
 
 #include "../core/Id.hpp"
 #include "Catalog.hpp"
-#include "../core/Compiler.hpp"
+#include <common/Compiler.hpp>
 #include "../reflection/Aggregate.hpp"
 #include "../reflection/Callable.hpp"
 #include "../result/EndpointStatus.hpp"

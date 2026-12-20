@@ -20,7 +20,7 @@
 
 #include "../type/Descriptor.hpp"
 #include "../detail/Name.hpp"
-#include "../core/Compiler.hpp"
+#include <common/Compiler.hpp>
 #include <concepts>
 #include <cstdlib>
 #include <memory>

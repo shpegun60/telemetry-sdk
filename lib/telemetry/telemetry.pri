@@ -2,8 +2,7 @@
 isEmpty(TELEMETRY_STRUCTURED_PRI_INCLUDED) {
     TELEMETRY_STRUCTURED_PRI_INCLUDED = 1
     include($$PWD/codec/codec.pri)
-    HEADERS += $$files($$PWD/*.hpp, true) \
-        $$files($$PWD/slot/*.h)
+    HEADERS += $$files($$PWD/*.hpp, true)
     SOURCES += $$PWD/abi/StructuredAbi.cpp \
         $$PWD/model/Adapter.cpp
 }

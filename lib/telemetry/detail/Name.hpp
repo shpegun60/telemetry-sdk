@@ -19,7 +19,7 @@
 #pragma once
 
 #include "../type/Traits.hpp"
-#include <telemetry/detail/Target.hpp>
+#include <common/Target.hpp>
 #include <cstdlib>
 #include <string_view>
 #include <type_traits>

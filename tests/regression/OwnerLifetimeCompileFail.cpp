@@ -2,7 +2,7 @@
 // Checks that a temporary conversion holder cannot supply a retained borrowed owner reference.
 // The rejected reference points inside the holder and would expire at the end of the binding expression.
 
-#include <telemetry/slot/TelemetryOwnerSlot.h>
+#include <common/OwnerSlot.hpp>
 
 // Owner state embedded inside the temporary conversion holder.
 struct Owner {
