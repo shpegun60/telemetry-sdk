@@ -392,6 +392,45 @@ void lostRequestEndsTheConnection()
 	filesStillWork(session);
 }
 
+// A request handed to the transport cannot be cancelled on a files-only
+// connection either; one still queued can (A2 F4, files only).
+void cancelOfASentRequestFilesOnly()
+{
+	Peer peer{typo.view()};
+	qt::ConnectionSession session;
+	CHECK(connected(session, peer));
+	CHECK(session.filesOnly());
+	peer.device.silent = true;
+	bool firstDone = false, secondDone = false;
+	cl::Status first = cl::Status::Ok, second = cl::Status::Ok;
+	const auto sent = files::stat(
+	    session, 1,
+	    [&](const files::StatResult& result) noexcept {
+		    firstDone = true;
+		    first = result.operation.status;
+	    },
+	    600);
+	CHECK(sent);
+	CHECK(await([&] {
+		return peer.device.received == 1;
+	}));
+	const auto queued = files::stat(session, 1, [&](const files::StatResult& result) noexcept {
+		secondDone = true;
+		second = result.operation.status;
+	});
+	CHECK(queued);
+	CHECK(!session.cancel(sent.handle));
+	CHECK(session.cancel(queued.handle));
+	CHECK(await([&] {
+		return secondDone;
+	}));
+	CHECK(second == cl::Status::Cancelled && !firstDone);
+	CHECK(await([&] {
+		return firstDone;
+	}));
+	CHECK(first == cl::Status::Timeout);
+}
+
 // The identity's first request meets a request pool another request has just
 // filled: it is asked again, not given up (A2 F10).
 void identityRetriesAFullPool()
@@ -447,6 +486,7 @@ int main(int argc, char** argv)
 	notTheProtocol();
 	renamedFilesOnly();
 	lostRequestEndsTheConnection();
+	cancelOfASentRequestFilesOnly();
 	identityRetriesAFullPool();
 	std::printf("Files-only connection: %u checks, 0 failures\n", checks);
 	return 0;

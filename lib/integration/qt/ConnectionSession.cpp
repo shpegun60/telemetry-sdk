@@ -2077,7 +2077,7 @@ bool ConnectionSession::cancel(client::RequestHandle handle) noexcept
 {
 	bool cancelled = false;
 	if (const auto files = d->filesOnly)
-		cancelled = files->client.cancel(handle);
+		cancelled = files->client.cancelUnsent(handle);
 	else if (const auto owner = d->current)
 		cancelled = files::Submitter<HostWorkbench>::cancel(owner->inspector, handle);
 	// A pass completes it: report Cancelled on the next turn, not on a timer.
