@@ -523,6 +523,27 @@ public:
 		           : std::span<const RuntimeEndpoint>{};
 	}
 
+	// The endpoint a PackedId names, in O(1): the catalog at the ID's group, the
+	// entry at its index, then the ID itself must match. A parsed schema keeps
+	// ID == group << 16 | index with the group as the catalog's position, so an
+	// unknown, out-of-range or mismatched ID gives nullptr. Borrows like endpoints().
+	[[nodiscard]] const RuntimeEndpoint* endpoint(descriptor::Category category,
+	                                              std::uint32_t id) const noexcept
+	{
+		const auto rows = catalogs(category);
+		const auto group = id >> 16;
+		if (group >= rows.size())
+			return nullptr;
+		const auto& catalog = rows[group];
+		const auto index = id & 0xFFFFu;
+		const auto items = endpoints(category);
+		if (index >= catalog.endpointCount || catalog.firstEndpoint > items.size() ||
+		    index >= items.size() - catalog.firstEndpoint)
+			return nullptr;
+		const auto& found = items[catalog.firstEndpoint + index];
+		return found.id == id ? &found : nullptr;
+	}
+
 	// Exact, case-sensitive names in one category. The result borrows the
 	// published workspace, like endpoints(); do not retain it across reset/parse.
 	[[nodiscard]] const RuntimeEndpoint* findEndpoint(descriptor::Category category,
