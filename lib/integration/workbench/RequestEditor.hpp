@@ -19,19 +19,28 @@ inline void zero(std::span<std::byte> bytes, std::size_t offset) noexcept
 inline runtime::Status scalar(ScalarCode code, std::uint32_t width, std::span<std::byte> bytes,
                               std::uint32_t offset, bool write) noexcept
 {
-	return visitScalar(
-	    code,
-	    [&]<class Tag>(Tag) -> runtime::Status {
-		    using T = typename Tag::type;
-		    if (width != sizeof(T))
-			    return runtime::Status::InvalidPayload;
-		    if (write)
-			    zero<T>(bytes, offset);
-		    return runtime::Status::Ok;
-	    },
-	    [] {
-		    return runtime::Status::TypeMismatch;
-	    });
+#define TELEMETRY_INITIAL_SCALAR(CODE, TYPE)                                                       \
+	case ScalarCode::CODE:                                                                         \
+		if (width != sizeof(TYPE))                                                                 \
+			return runtime::Status::InvalidPayload;                                                \
+		if (write)                                                                                 \
+			zero<TYPE>(bytes, offset);                                                             \
+		return runtime::Status::Ok
+	switch (code) {
+		TELEMETRY_INITIAL_SCALAR(Bool, bool);
+		TELEMETRY_INITIAL_SCALAR(U8, std::uint8_t);
+		TELEMETRY_INITIAL_SCALAR(S8, std::int8_t);
+		TELEMETRY_INITIAL_SCALAR(U16, std::uint16_t);
+		TELEMETRY_INITIAL_SCALAR(S16, std::int16_t);
+		TELEMETRY_INITIAL_SCALAR(U32, std::uint32_t);
+		TELEMETRY_INITIAL_SCALAR(S32, std::int32_t);
+		TELEMETRY_INITIAL_SCALAR(U64, std::uint64_t);
+		TELEMETRY_INITIAL_SCALAR(S64, std::int64_t);
+		TELEMETRY_INITIAL_SCALAR(F32, float);
+		TELEMETRY_INITIAL_SCALAR(F64, double);
+	}
+#undef TELEMETRY_INITIAL_SCALAR
+	return runtime::Status::TypeMismatch;
 }
 
 inline runtime::Status initializeNode(const runtime::RuntimeSchema& schema, TypeId id,

@@ -11,18 +11,40 @@
 
 #include <integration/telemetry/v3/RpcMailbox.hpp>
 #include <telemetry/encoded/Dispatcher.hpp>
-#include <wire/Bytes.hpp>
 #include <algorithm>
 #include <cstring>
 
 namespace resource::telemetry::v3 {
 namespace {
 
+// Helpers are used only after validating a complete fixed-size header.
 // Explicit byte assembly keeps unaligned packet storage and host byte order
-// independent of native object layout; used only after validating a complete
-// fixed-size header.
-using ::telemetry::wire_bytes::loadLe;
-using ::telemetry::wire_bytes::storeLe;
+// independent of native object layout.
+std::uint16_t load16(Input bytes, std::size_t offset) noexcept
+{
+	return static_cast<std::uint16_t>(std::to_integer<unsigned>(bytes[offset]) |
+	                                  (std::to_integer<unsigned>(bytes[offset + 1]) << 8));
+}
+
+std::uint32_t load32(Input bytes, std::size_t offset) noexcept
+{
+	std::uint32_t value = 0;
+	for (unsigned byte = 0; byte < 4; ++byte)
+		value |= std::uint32_t{std::to_integer<unsigned>(bytes[offset + byte])} << (byte * 8);
+	return value;
+}
+
+void store16(Output bytes, std::size_t offset, std::uint16_t value) noexcept
+{
+	bytes[offset] = static_cast<std::byte>(value & 0xffu);
+	bytes[offset + 1] = static_cast<std::byte>(value >> 8);
+}
+
+void store32(Output bytes, std::size_t offset, std::uint32_t value) noexcept
+{
+	for (unsigned byte = 0; byte < 4; ++byte)
+		bytes[offset + byte] = static_cast<std::byte>((value >> (byte * 8)) & 0xffu);
+}
 
 bool validOperation(::telemetry::protocol::rpc::RpcOperation operation) noexcept
 {
@@ -47,13 +69,13 @@ WriteResult RpcMailbox::writeImpl(Cursor cursor, Input input, bool final, AbiTag
 		if (input.size() < ::telemetry::protocol::rpc::rpcRequestHeaderBytes ||
 		    input[0] != std::byte{'T'} || input[1] != std::byte{'R'} ||
 		    input[2] != std::byte{'P'} || input[3] != std::byte{'C'} ||
-		    loadLe<std::uint16_t>(input, 4) != ::telemetry::protocol::rpc::rpcMajor ||
-		    loadLe<std::uint16_t>(input, 6) != ::telemetry::protocol::rpc::rpcMinor ||
-		    input[21] != std::byte{0} || loadLe<std::uint16_t>(input, 22) != 0) {
+		    load16(input, 4) != ::telemetry::protocol::rpc::rpcMajor ||
+		    load16(input, 6) != ::telemetry::protocol::rpc::rpcMinor || input[21] != std::byte{0} ||
+		    load16(input, 22) != 0) {
 			return {Status::InvalidData, cursor};
 		}
-		transactionId = loadLe<std::uint32_t>(input, 8);
-		const auto payloadBytes = loadLe<std::uint32_t>(input, 16);
+		transactionId = load32(input, 8);
+		const auto payloadBytes = load32(input, 16);
 		const auto operation = static_cast<::telemetry::protocol::rpc::RpcOperation>(
 		    std::to_integer<unsigned>(input[20]));
 		if (transactionId == 0 || !validOperation(operation) ||
@@ -81,7 +103,7 @@ WriteResult RpcMailbox::writeImpl(Cursor cursor, Input input, bool final, AbiTag
 			// Only this successful admission invalidates the previous result.
 			std::memcpy(request_.data(), input.data(), input.size());
 			highWaterId_ = transactionId;
-			endpointId_ = loadLe<std::uint32_t>(input, 12);
+			endpointId_ = load32(input, 12);
 			operation_ = operation;
 			requestBytes_ = total;
 			receivedBytes_ = static_cast<std::uint32_t>(input.size());
@@ -146,17 +168,17 @@ ReadResult RpcMailbox::readImpl(Cursor cursor, Output output, AbiTag) const noex
 		output[1] = std::byte{'R'};
 		output[2] = std::byte{'P'};
 		output[3] = std::byte{'S'};
-		storeLe<std::uint16_t>(output, 4, ::telemetry::protocol::rpc::rpcMajor);
-		storeLe<std::uint16_t>(output, 6, ::telemetry::protocol::rpc::rpcMinor);
-		storeLe<std::uint32_t>(output, 8, highWaterId_);
-		storeLe<std::uint32_t>(output, 12, endpointId_);
-		storeLe<std::uint32_t>(output, 16, resultBytes_);
+		store16(output, 4, ::telemetry::protocol::rpc::rpcMajor);
+		store16(output, 6, ::telemetry::protocol::rpc::rpcMinor);
+		store32(output, 8, highWaterId_);
+		store32(output, 12, endpointId_);
+		store32(output, 16, resultBytes_);
 		output[20] = static_cast<std::byte>(operation_);
 		output[21] = static_cast<std::byte>(state_);
 		output[22] = static_cast<std::byte>(dispatchStatus_);
 		output[23] = static_cast<std::byte>(endpointStatus_);
-		storeLe<std::uint32_t>(output, 24, receivedBytes_);
-		storeLe<std::uint32_t>(output, 28, requestBytes_);
+		store32(output, 24, receivedBytes_);
+		store32(output, 28, requestBytes_);
 		if (state_ != ::telemetry::protocol::rpc::RpcState::Ready)
 			return {Status::Ok, 0, ::telemetry::protocol::rpc::rpcReplyHeaderBytes, true};
 

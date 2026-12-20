@@ -14,7 +14,6 @@
 
 #include "Wire.hpp"
 #include <resource/Types.hpp>
-#include <wire/Bytes.hpp>
 #include <cstring>
 #include <iterator>
 #include <string_view>
@@ -39,6 +38,24 @@ enum class ParseStatus : std::uint8_t {
 };
 
 namespace detail {
+template<class T>
+constexpr T load(Input bytes, std::size_t offset) noexcept
+{
+	std::uint64_t word = 0;
+	for (std::size_t i = 0; i < sizeof(T); ++i) {
+		word |= std::uint64_t(std::to_integer<unsigned char>(bytes[offset + i])) << (8 * i);
+	}
+	return static_cast<T>(word);
+}
+
+template<class T>
+constexpr void store(Output bytes, std::size_t offset, T value) noexcept
+{
+	for (std::size_t i = 0; i < sizeof(T); ++i) {
+		bytes[offset + i] = std::byte((std::uint64_t(value) >> (8 * i)) & 0xffu);
+	}
+}
+
 constexpr bool validStatus(Input bytes) noexcept
 {
 	return std::to_integer<unsigned>(bytes[0]) <= static_cast<unsigned>(Status::InternalError);
@@ -99,14 +116,13 @@ public:
 
 		std::string_view operator*() const noexcept
 		{
-			return detail::pathView(remaining_.subspan(
-			    2, ::telemetry::wire_bytes::loadLe<std::uint16_t>(remaining_, 0)));
+			return detail::pathView(
+			    remaining_.subspan(2, detail::load<std::uint16_t>(remaining_, 0)));
 		}
 
 		constexpr Iterator& operator++() noexcept
 		{
-			remaining_ = remaining_.subspan(
-			    2 + ::telemetry::wire_bytes::loadLe<std::uint16_t>(remaining_, 0));
+			remaining_ = remaining_.subspan(2 + detail::load<std::uint16_t>(remaining_, 0));
 			return *this;
 		}
 
@@ -236,7 +252,7 @@ constexpr ParseResult<Response> shortReply(Input bytes) noexcept
 		return {BuildStatus::BufferTooSmall, 0};
 	}
 	output[0] = std::byte(Op::List);
-	::telemetry::wire_bytes::storeLe(output, 1, cursor);
+	detail::store(output, 1, cursor);
 	return {BuildStatus::Ok, wire::listRequestSize};
 }
 
@@ -246,7 +262,7 @@ constexpr ParseResult<Response> shortReply(Input bytes) noexcept
 		return {BuildStatus::BufferTooSmall, 0};
 	}
 	output[0] = std::byte(Op::Stat);
-	::telemetry::wire_bytes::storeLe(output, 1, index);
+	detail::store(output, 1, index);
 	return {BuildStatus::Ok, wire::statRequestSize};
 }
 
@@ -281,10 +297,10 @@ constexpr ParseResult<Response> shortReply(Input bytes) noexcept
 		std::memmove(output.data() + wire::writeRequestHeaderSize, input.data(), input.size());
 	}
 	output[0] = std::byte(Op::Write);
-	::telemetry::wire_bytes::storeLe(output, 1, index);
-	::telemetry::wire_bytes::storeLe(output, 5, cursor);
+	detail::store(output, 1, index);
+	detail::store(output, 5, cursor);
 	output[13] = std::byte(final);
-	::telemetry::wire_bytes::storeLe(output, 14, static_cast<std::uint16_t>(input.size()));
+	detail::store(output, 14, static_cast<std::uint16_t>(input.size()));
 	return {BuildStatus::Ok, required};
 }
 
@@ -297,7 +313,7 @@ constexpr ParseResult<Response> shortReply(Input bytes) noexcept
 	    std::to_integer<unsigned>(bytes[9]) > 1) {
 		return {};
 	}
-	const auto count = ::telemetry::wire_bytes::loadLe<std::uint16_t>(bytes, 10);
+	const auto count = detail::load<std::uint16_t>(bytes, 10);
 	if (bytes.size() - wire::chunkReplyHeaderSize != count) {
 		return {};
 	}
@@ -306,10 +322,10 @@ constexpr ParseResult<Response> shortReply(Input bytes) noexcept
 	if (status != Status::Ok && (count != 0 || eof)) {
 		return {};
 	}
-	return {ParseStatus::Ok,
-	        {status, ::telemetry::wire_bytes::loadLe<Cursor>(bytes, 1), eof,
-	         bytes.subspan(wire::chunkReplyHeaderSize)},
-	        false};
+	return {
+	    ParseStatus::Ok,
+	    {status, detail::load<Cursor>(bytes, 1), eof, bytes.subspan(wire::chunkReplyHeaderSize)},
+	    false};
 }
 
 [[nodiscard]] inline ParseResult<ListReply> parseList(Input bytes) noexcept
@@ -328,7 +344,7 @@ constexpr ParseResult<Response> shortReply(Input bytes) noexcept
 		if (data.size() - offset < 2) {
 			return {};
 		}
-		const auto length = ::telemetry::wire_bytes::loadLe<std::uint16_t>(data, offset);
+		const auto length = detail::load<std::uint16_t>(data, offset);
 		offset += 2;
 		if (length > data.size() - offset || !detail::validPath(data.subspan(offset, length))) {
 			return {};
@@ -358,7 +374,7 @@ constexpr ParseResult<Response> shortReply(Input bytes) noexcept
 	}
 	return {ParseStatus::Ok,
 	        {static_cast<Status>(std::to_integer<unsigned>(bytes[0])),
-	         ::telemetry::wire_bytes::loadLe<FileSize>(bytes, 1),
+	         detail::load<FileSize>(bytes, 1),
 	         static_cast<FileFlags>(std::to_integer<unsigned>(bytes[5]))},
 	        false};
 }
@@ -378,15 +394,13 @@ constexpr ParseResult<Response> shortReply(Input bytes) noexcept
 	    std::to_integer<unsigned>(bytes[13]) > 1) {
 		return {};
 	}
-	const auto consumed = ::telemetry::wire_bytes::loadLe<std::uint32_t>(bytes, 9);
+	const auto consumed = detail::load<std::uint32_t>(bytes, 9);
 	const auto status = static_cast<Status>(std::to_integer<unsigned>(bytes[0]));
 	const auto complete = bytes[13] != std::byte{};
 	if (consumed > submittedBytes || (status != Status::Ok && (consumed != 0 || complete))) {
 		return {};
 	}
-	return {ParseStatus::Ok,
-	        {status, ::telemetry::wire_bytes::loadLe<Cursor>(bytes, 1), consumed, complete},
-	        false};
+	return {ParseStatus::Ok, {status, detail::load<Cursor>(bytes, 1), consumed, complete}, false};
 }
 
 // SAVE: persist what the file at index holds now, in steps from cursor 0 until
@@ -420,9 +434,7 @@ constexpr ParseResult<Response> shortReply(Input bytes) noexcept
 	if (status != Status::Ok && complete) {
 		return {};
 	}
-	return {ParseStatus::Ok,
-	        {status, ::telemetry::wire_bytes::loadLe<Cursor>(bytes, 1), complete},
-	        false};
+	return {ParseStatus::Ok, {status, detail::load<Cursor>(bytes, 1), complete}, false};
 }
 } // namespace resource::protocol::client
 

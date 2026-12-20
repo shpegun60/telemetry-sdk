@@ -11,7 +11,6 @@
 
 #include "Workspace.hpp"
 #include "../type/Traits.hpp"
-#include <wire/Bytes.hpp>
 
 #include <array>
 #include <bit>
@@ -40,11 +39,15 @@ enum class CodecStatus : std::uint8_t {
 // DMI. Bound only that template expansion; trivial large arrays use a loop.
 inline constexpr std::uint32_t maxNeutralConstructionNodes = 1024;
 
+// std::less supplies a total pointer order even for unrelated objects.
 // Empty ranges have no bytes and therefore cannot overlap.
 [[nodiscard]] TELEMETRY_FORCE_INLINE bool buffersOverlap(std::span<const std::byte> a,
                                                          std::span<const std::byte> b) noexcept
 {
-	return wire_bytes::overlaps(a, b);
+	if (a.empty() || b.empty())
+		return false;
+	const auto before = std::less<const std::byte*>{};
+	return before(a.data(), b.data() + b.size()) && before(b.data(), a.data() + a.size());
 }
 
 [[nodiscard]] inline bool buffersDisjoint(std::span<const std::byte> input,

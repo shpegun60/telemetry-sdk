@@ -4,13 +4,19 @@
  * @author Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT
  */
 #include <telemetry/encoded/ReadMany.hpp>
-#include <wire/Bytes.hpp>
 #include <algorithm>
 #include <array>
 #include <cstring>
 
 namespace telemetry {
 namespace {
+template<class T>
+void storeLittle(std::span<std::byte> output, std::size_t offset, T value) noexcept
+{
+	for (std::size_t i = 0; i < sizeof(T); ++i)
+		output[offset + i] = std::byte((value >> (8 * i)) & 0xffu);
+}
+
 const TypeDescriptor* scalarType(ModelView model, const TypeDescriptor* type) noexcept
 {
 	if (type == nullptr)
@@ -74,7 +80,7 @@ ReadManyEncodedResult readManyEncoded(ModelView model, std::span<const PackedId>
 	    scratch > workspace.storage().size() - workspace.used())
 		return {DispatchStatus::WorkspaceTooSmall};
 
-	wire_bytes::storeLe(output, 0, static_cast<std::uint16_t>(ids.size()));
+	storeLittle(output, 0, static_cast<std::uint16_t>(ids.size()));
 	std::size_t offset = 2;
 	for (std::size_t i = 0; i < ids.size(); ++i) {
 		std::array<std::byte, readManyMaxValueBytes> value{};
@@ -89,10 +95,10 @@ ReadManyEncodedResult readManyEncoded(ModelView model, std::span<const PackedId>
 				lengths[i] = 0;
 			}
 		}
-		wire_bytes::storeLe(output, offset, ids[i]);
+		storeLittle(output, offset, ids[i]);
 		output[offset + 4] = std::byte(static_cast<std::uint8_t>(statuses[i]));
 		output[offset + 5] = std::byte{0};
-		wire_bytes::storeLe(output, offset + 6, static_cast<std::uint16_t>(lengths[i]));
+		storeLittle(output, offset + 6, static_cast<std::uint16_t>(lengths[i]));
 		offset += 8;
 		if (lengths[i] != 0)
 			std::memcpy(output.data() + offset, value.data(), lengths[i]);

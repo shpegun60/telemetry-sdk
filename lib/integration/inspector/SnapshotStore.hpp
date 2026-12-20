@@ -558,14 +558,31 @@ private:
 			result.enumKnown = name.value.known;
 			result.enumName = name.value.name;
 		}
-		return visitScalar(
-		    result.code,
-		    [&]<class Tag>(Tag) {
-			    return readScalar<typename Tag::type>(view.value, result);
-		    },
-		    [] {
-			    return Result<ScalarValue>{ModelStatus::TypeMismatch, {}};
-		    });
+		switch (result.code) {
+			case ScalarCode::Bool:
+				return readScalar<bool>(view.value, result);
+			case ScalarCode::U8:
+				return readScalar<std::uint8_t>(view.value, result);
+			case ScalarCode::S8:
+				return readScalar<std::int8_t>(view.value, result);
+			case ScalarCode::U16:
+				return readScalar<std::uint16_t>(view.value, result);
+			case ScalarCode::S16:
+				return readScalar<std::int16_t>(view.value, result);
+			case ScalarCode::U32:
+				return readScalar<std::uint32_t>(view.value, result);
+			case ScalarCode::S32:
+				return readScalar<std::int32_t>(view.value, result);
+			case ScalarCode::U64:
+				return readScalar<std::uint64_t>(view.value, result);
+			case ScalarCode::S64:
+				return readScalar<std::int64_t>(view.value, result);
+			case ScalarCode::F32:
+				return readScalar<float>(view.value, result);
+			case ScalarCode::F64:
+				return readScalar<double>(view.value, result);
+		}
+		return {ModelStatus::TypeMismatch, {}};
 	}
 
 	[[nodiscard]] static Result<std::size_t> decimalValue(const Result<ScalarValue>& value,
