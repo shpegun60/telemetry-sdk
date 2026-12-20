@@ -145,15 +145,15 @@ int main()
 	accepted();
 	writable = false;
 	CHECK(received(two));
-	CHECK(replies == 0);                          // nothing could be sent yet
-	CHECK(queued == 1 && queue[0].size() == 9);   // the second request was kept, not dropped
+	CHECK(replies == 0);                        // nothing could be sent yet
+	CHECK(queued == 1 && queue[0].size() == 9); // the second request was kept, not dropped
 	// A third request arrives in another chunk while the second still waits.
 	std::array<std::byte, 9> third{};
 	third[0] = std::byte{1};
 	CHECK(received(third) && replies == 0 && queued == 2);
 	writable = true;
-	pump();                                       // the main loop's next turn
-	CHECK(replies == 3);                          // all three requests were answered
+	pump();              // the main loop's next turn
+	CHECK(replies == 3); // all three requests were answered
 	CHECK(queued == 0);
 
 	// With a writable socket the same chunk is answered in one call.
