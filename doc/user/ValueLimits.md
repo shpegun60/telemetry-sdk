@@ -17,7 +17,9 @@ none reaches the image, and the descriptor is that of the same model
 without them. The Field options (`range()`, `unit()`, `step()`,
 `defaultValue()`) still run their checks then and keep nothing, so a project
 keeps one source for both builds and the Model is the size of the same Model
-without options.
+without options. One check is not made with the switch at 0: a default against
+a range written in another option, since the range is not kept to compare
+with. A build with the switch at 1 makes it.
 
 ## A struct's members
 
