@@ -34,13 +34,15 @@ public:
 		QString discoveryTimeout = QStringLiteral("Descriptor discovery timed out");
 		QString unsolicitedResource = QStringLiteral("Unsolicited Resource reply bytes");
 		// The framer refuses a Resource request at discovery's frame boundary.
-		QString resourceNotAtBoundary = QStringLiteral("Resource exchange is not at a frame boundary");
+		QString resourceNotAtBoundary =
+		    QStringLiteral("Resource exchange is not at a frame boundary");
 		QString cannotBuildResource = QStringLiteral("Cannot build Resource request");
 		QString invalidDiscoveryReply = QStringLiteral("Invalid Descriptor discovery reply");
 		QString invalidEncodedReply = QStringLiteral("Invalid Encoded reply");
 		// A link that writes whole frames: the write was short, during discovery
 		// and after it.
-		QString resourceWriteRefused = QStringLiteral("Resource transmission refused or incomplete");
+		QString resourceWriteRefused =
+		    QStringLiteral("Resource transmission refused or incomplete");
 		QString frameWriteRefused = QStringLiteral("Frame transmission refused or incomplete");
 	};
 

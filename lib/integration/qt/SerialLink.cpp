@@ -15,22 +15,21 @@ namespace telemetry::integration::qt {
 SerialLink::SerialLink(QObject* parent) : Link(parent)
 {
 	port_.setReadBufferSize(4 * qint64(telemetry::integration::serial::maxBodyBytes));
-	QObject::connect(&port_, &QSerialPort::errorOccurred, this,
-	                 [this](QSerialPort::SerialPortError error) {
-		                 if (!live_)
-			                 return;
-		                 switch (error) {
-		                 case QSerialPort::ReadError:
-		                 case QSerialPort::WriteError:
-		                 case QSerialPort::ResourceError:
-		                 case QSerialPort::UnknownError:
-			                 Q_EMIT lost(
-			                     QStringLiteral("Serial driver reported a transport error"));
-			                 break;
-		                 default:
-			                 break; // the port's own business
-		                 }
-	                 });
+	QObject::connect(
+	    &port_, &QSerialPort::errorOccurred, this, [this](QSerialPort::SerialPortError error) {
+		    if (!live_)
+			    return;
+		    switch (error) {
+			    case QSerialPort::ReadError:
+			    case QSerialPort::WriteError:
+			    case QSerialPort::ResourceError:
+			    case QSerialPort::UnknownError:
+				    Q_EMIT lost(QStringLiteral("Serial driver reported a transport error"));
+				    break;
+			    default:
+				    break; // the port's own business
+		    }
+	    });
 }
 
 SerialLink::~SerialLink()

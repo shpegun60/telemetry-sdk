@@ -250,7 +250,8 @@ struct LinkTransport::Impl {
 		offset = 0;
 		awaiting = true;
 		notified = false;
-		const auto deadline = owner.discoveryExchangeTimeoutMs(static_cast<std::size_t>(request.size()));
+		const auto deadline =
+		    owner.discoveryExchangeTimeoutMs(static_cast<std::size_t>(request.size()));
 		timeout.start(deadline > 0 ? deadline : timeoutMs);
 		flush();
 	}

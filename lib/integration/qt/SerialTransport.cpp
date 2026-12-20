@@ -35,7 +35,8 @@ LinkTransport::Options options()
 	texts.cannotBuildResource = QStringLiteral("Cannot build serial Resource request");
 	texts.invalidDiscoveryReply = QStringLiteral("Invalid serial Descriptor discovery reply");
 	texts.invalidEncodedReply = QStringLiteral("Invalid serial Encoded reply");
-	texts.resourceWriteRefused = QStringLiteral("Serial Resource transmission refused or incomplete");
+	texts.resourceWriteRefused =
+	    QStringLiteral("Serial Resource transmission refused or incomplete");
 	texts.frameWriteRefused = QStringLiteral("Serial frame transmission refused or incomplete");
 	return options;
 }
@@ -140,8 +141,7 @@ void SerialTransport::setTimeout(int milliseconds) noexcept
 
 int SerialTransport::discoveryExchangeTimeoutMs(std::size_t requestBytes) const noexcept
 {
-	return timeoutMs_ != 0 ? timeoutMs_
-	                       : airtimeMs(requestBytes, profile::maxBodyBytes, baud_);
+	return timeoutMs_ != 0 ? timeoutMs_ : airtimeMs(requestBytes, profile::maxBodyBytes, baud_);
 }
 
 int SerialTransport::packetTimeoutMs(const telemetry::client::Packet& packet) const noexcept

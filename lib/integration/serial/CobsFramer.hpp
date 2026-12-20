@@ -58,9 +58,8 @@ public:
 		if (!endpoint_ || bound == 0 || out.size() < bound)
 			return 0;
 		auto message = endpoint_->make_message(packet.size());
-		if (!message ||
-		    !message.append_bytes(std::span<const std::uint8_t>{
-		        reinterpret_cast<const std::uint8_t*>(packet.data()), packet.size()}))
+		if (!message || !message.append_bytes(std::span<const std::uint8_t>{
+		                    reinterpret_cast<const std::uint8_t*>(packet.data()), packet.size()}))
 			return 0;
 		sink_ = out;
 		written_ = 0;
@@ -132,8 +131,9 @@ private:
 	{
 		endpoint_ = std::make_unique<Endpoint>();
 		atDelimiter_ = true;
-		const auto bound = endpoint_->bind(Endpoint::Sender{tiny::bind<&CobsFramer::take>(*this)},
-		                                   Endpoint::BusyQuery{tiny::bind<&CobsFramer::busy>(*this)});
+		const auto bound =
+		    endpoint_->bind(Endpoint::Sender{tiny::bind<&CobsFramer::take>(*this)},
+		                    Endpoint::BusyQuery{tiny::bind<&CobsFramer::busy>(*this)});
 		if (!bound)
 			endpoint_.reset();
 	}
