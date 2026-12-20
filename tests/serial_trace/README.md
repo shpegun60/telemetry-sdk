@@ -1,0 +1,85 @@
+# Serial transport trace
+
+A recorded trace of what `SerialTransport` does over a PTY. It is the golden
+that moving the serial transport onto `LinkTransport` (a `SerialLink` and a COBS
+framer) must reproduce, as [tests/link_transport](../link_transport/README.md)
+was for TCP. It changes no library code and needs no hardware: only
+host-created PTYs, so it runs on Linux.
+
+```sh
+python3 -B tests/serial_trace/run.py --build-dir /external/serial-trace \
+  --cobs-root /path/to/cobs --qt-prefix /path/to/Qt/6.12.0/gcc_64 \
+  --cxx clang++-18 --sanitize
+```
+
+The build directory must be fresh and outside the source tree. `--record`
+writes [trace.golden](trace.golden) instead of comparing with it; `--golden`
+names another file (to compare a scratch copy). The runner builds `Trace.cpp`,
+runs it five times and requires every run to equal the first, then the golden.
+
+## What the trace holds
+
+`Trace.cpp` drives the real `SerialTransport` against a PTY peer that answers
+one whole COBS frame at a time with the real server code (`DeviceServer`, or a
+`Server` over a file table of its own for the narrower profiles). Per scenario
+it writes, as text lines:
+
+- `state` - `ready`, `canStage`, `locallyQuiescent`, `epochSession`, the
+  ReadMany and Batch capabilities (hex), `target()` and `peerAddress()` JSON;
+- `event` - every signal in the order it came: `descriptorReceived` (size and
+  SHA-1), `packetAccepted`, `packetReceived` (session, id, bytes in hex),
+  `transportError` (the text);
+- `wire` - what the peer received, split at the COBS delimiter, in hex: the
+  frame the transport wrote for each request, CRC and delimiter included;
+- the answers of `stage()`, `sendStaged()` and `discardStaged()`.
+
+Scenarios:
+
+| scenario | covers |
+|---|---|
+| `statics` | limits, the airtime formula over a table of inputs (including the refused ones), `target()` trimming, nothing staged before ready |
+| `open-failures` | absent and blank port, baud below and above the range, a zero session, `open()` without a target |
+| `healthy` | the full profile (session.bin, ReadMany and Batch), two exchanges, the refusals of `stage()`, close, `open()` again through the target under another session |
+| `full-readmany-required` | the same with `setReadManyDiscovery(true)` |
+| `readmany-without-batch` | ReadMany present, Batch absent |
+| `descriptor-only`, `descriptor-only-readmany-required` | no capability files: admitted, or refused when ReadMany is required |
+| `epoch`, `epoch-optional` | the older profile with no session.bin: `read-many.bin` names the session, `epochSession()` is true |
+| `broken-profile` | batch.bin without session.bin: refused |
+| `silent-mid-discovery` | the peer stops answering after two requests |
+| `silent-exchange`, `silent-exchange-9600`, `explicit-timeout` | an exchange that times out: the airtime deadline at two line rates, and `setTimeout()` |
+| `malformed-discovery`, `malformed-encoded`, `damaged-frame` | a valid frame that is not a reply; a reply damaged on the wire (dropped by the link, so the deadline ends it) |
+| `closes-mid-discovery`, `closes-instead-of-answering`, `closes-after-reply` | the peer closes the line |
+| `short-write-in-discovery`, `short-write-in-exchange` | `setWriteChunkBytes()` makes the port accept less than a frame |
+| `close-while-awaiting`, `reconnect-while-open` | a generation change: nothing from the old connection arrives |
+
+## How timing is kept out
+
+- The peer's wire frames and the transport's signals are two streams, each
+  printed in its own order at fixed points (after the awaited condition and a
+  short settle). A race between them cannot show.
+- The airtime deadline is printed as the budget the formula gives for the
+  request and the reply that were staged, and as one bit: whether the timeout
+  fired inside a window of 90 % of the budget to the budget plus 1.5 s (Qt's
+  coarse timers may fire a few percent early). A measured time is never
+  printed. The window is wide, so a margin changed by 10 % or less is not
+  caught by it; the formula's table in `statics` is exact.
+- The PTY's name, which differs between runs, is replaced by `<pty>` in
+  `peerAddress()`, `target()` and error texts.
+- The run is repeated five times, so a line that depends on timing fails as a
+  difference between runs rather than as a flaky failure later.
+
+## What it does not establish
+
+- It runs against PTYs, not the NUCLEO board: a real UART's timing and its
+  driver's error texts are checked on hardware, not here. The error texts that
+  come from Qt (`Cannot open serial port: ...`) are Qt 6.12's on Linux.
+- `closes-after-reply` records that the reply is lost to the line error on this
+  kernel; if a platform delivers it first, that scenario will differ.
+
+## Where the golden comes from
+
+`trace.golden` was recorded with `--record` on SDK main `242e79a`, whose
+`SerialTransport` is the 514-line implementation with its own timers, staging
+and bootstrap loop. The version on `LinkTransport` must reproduce it byte for
+byte. Record it again only on purpose, on a revision whose serial behaviour is
+meant to be the new reference, and say why in the commit.
