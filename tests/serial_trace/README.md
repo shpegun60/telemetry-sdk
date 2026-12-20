@@ -78,8 +78,14 @@ Scenarios:
 
 ## Where the golden comes from
 
-`trace.golden` was recorded with `--record` on SDK main `242e79a`, whose
-`SerialTransport` is the 514-line implementation with its own timers, staging
-and bootstrap loop. The version on `LinkTransport` must reproduce it byte for
-byte. Record it again only on purpose, on a revision whose serial behaviour is
-meant to be the new reference, and say why in the commit.
+`trace.golden` was first recorded with `--record` on SDK main `242e79a`, whose
+`SerialTransport` was the 514-line implementation with its own timers, staging
+and bootstrap loop. The version on `LinkTransport` reproduces it byte for byte
+except for the one gain the owner accepted (AC-1h, decision 4): a serial session
+now does what a TCP one does with files. Two scenarios changed, and only there:
+`descriptor-only-readmany-required` and `broken-profile`. In both the device
+lists its files and the descriptor cannot be used, so the session stays open for
+the files (files-only) instead of failing: the `transportError "Invalid serial
+Descriptor discovery reply"` line is gone and the state after connect reads
+`canStage=1 quiescent=0`. The golden was recorded again on that revision for
+those lines only; record it again only on purpose and say why in the commit.
