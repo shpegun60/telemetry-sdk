@@ -62,6 +62,13 @@ JSON): take the SDK sources and the list from the same revision, and install aga
 6. Build. A missing source is a link error (an undefined `dispatchEncoded`, `process`, …); a missing
    include directory is a compile error. Both mean the list was not followed, not that the list is
    incomplete.
+7. **The task that owns the server needs a large stack.** `DeviceServer::receive()` runs a request and
+   your getters on the calling task's stack. Measured on a Cortex-M7 with this toolchain's compiler, the
+   deepest request (a Batch of 32 items) used 2860 bytes at `-Os` and 4352 at `-O0`, the other profiles
+   less. Give that task at least **4 KB** in a Release (`-Os`) configuration and **6 KB** in a Debug
+   (`-O0`) one, plus the frames of your own getters and the interrupts' exception frames; the
+   [table, the margin and what was not measured](../lib/integration/tcp/README.md#the-stack-of-the-task-that-owns-the-server)
+   are with the server. A stack of 1-2 KB, common for a small FreeRTOS task, is too small.
 
 ## 3. What the list guarantees
 

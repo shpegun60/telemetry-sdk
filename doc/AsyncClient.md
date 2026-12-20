@@ -191,6 +191,12 @@ IDs cannot identify an obsolete acceptance callback from an earlier retry.
 Every physical send, including an Encoded or same-transaction RPC retry with the same
 request ID, requires a fresh `prepareHandoff()` permission.
 
+For a device served by `tcp::DeviceServer` over TCP, with the Qt `TcpTransport`
+as the port, [The generated Static client over TCP](../examples/static_client_tcp/README.md)
+is a complete, tested program: the transport and the session
+(`connectToWithEncoded`), admission (`descriptorReceived` to `admit`), the
+packet pump above, and where the generator's descriptor comes from.
+
 ## Backends and recovery
 
 Encoded request/reply v1 adds an independent 32-byte LE envelope; it changes
@@ -349,16 +355,16 @@ maintenance.
 
 ## Platform adapters and qualification
 
-Generated `DeviceClientAdapter.hpp` keeps QML tokens/pending bookkeeping and
-submits to the sole core execution queue. Queue capacity failures are explicit
-`QueueFull`/`PayloadFull` results, with no second hidden execution queue. Use one
-adapter per DeviceApi. RpcBackend, EncodedBackend and RetryingEncodedBackend are
-supported through the same `Backend&`, with no generator or QML value API change.
+The generated `ClientBindings.hpp` submits to the sole core execution queue.
+Queue capacity failures are explicit `QueueFull`/`PayloadFull` results, with no
+second hidden execution queue. RpcBackend, EncodedBackend and
+RetryingEncodedBackend are supported through the same `Backend&`. The generator
+makes no QML adapter any more: the GUIs use the Dynamic client.
 
 For JS/TS add `--client-runtime` to the normal generator command; codec modules
 remain usable independently. Promise results follow the same statuses, with
 `cancel()` on each returned Promise. C++ uses fixed-width integers, JS uses
-`bigint`, and existing QML conversion rules keep wide integers as decimal text.
+`bigint`.
 JS cancellation completes the logical request without declaring the transport
 idle. The next backend invocation waits for actual I/O release; a checked reply
 can complete successfully while its `WireResult.released` fence still retains

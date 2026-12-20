@@ -9,7 +9,7 @@
 | Потрібно | Звідки почати |
 | --- | --- |
 | Описати свій пристрій і викликати Field / Command / Service локально | [Перша інтеграція](doc/user/GettingStarted.md), [NativeOnly.cpp](examples/user_guide/NativeOnly.cpp) |
-| Віддалені виклики з відомими типами та Codec; Generated SDK необов'язковий | [Асинхронний DeviceClient](doc/AsyncClient.md) |
+| Віддалені виклики з відомими типами та Codec; Generated SDK необов'язковий | [Асинхронний DeviceClient](doc/AsyncClient.md); згенерований клієнт через TCP до `DeviceServer`: [приклад](examples/static_client_tcp/README.md) |
 | Віддалений клієнт для невідомих наперед структур | [RuntimeSchema](doc/RuntimeSchema.md) → [DynamicClient](doc/DynamicClientUsage.md) |
 | Запустити готовий універсальний GUI | [Qt/QML Inspector: Demo, TCP або UART](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md) |
 | Редагувати Field і прочитати застосоване значення | [FieldWrite Workbench: Writable demo та TCP](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#read-edit-write-and-refresh) |
@@ -309,9 +309,11 @@ members у canonical little-endian формі, не C++ padding або raw memor
 owning copy. Raw pointer і mutable-reference outputs не є payload contract.
 Читайте [borrowed outputs](doc/BorrowedNativeValues.md).
 
-Units, limits, defaults, persistence й semantic metadata не входять у поточний
-API. Валідація прикладних значень належить callback; structural validation —
-codec. Перелік типів, enum dictionaries і callback forms докладно наведений у
+Persistence не входить у поточний API. Unit, діапазон, default і step
+(`.unit()`, `.range()`, `.defaultValue()`, `.step()`, [Value limits](doc/user/ValueLimits.md))
+описує descriptor, але лише як підказку клієнту: пристрій їх не перевіряє.
+Валідація прикладних значень належить callback (setter або `.check()`);
+structural validation — codec. Перелік типів, enum dictionaries і callback forms докладно наведений у
 [Native API](doc/user/NativeApi.md).
 
 ## Файли або прямий доступ — обидва варіанти

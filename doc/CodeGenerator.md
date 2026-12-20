@@ -57,10 +57,9 @@ For the default namespace the outputs are:
 
 | Target | Files |
 | --- | --- |
-| C++ | `cpp/device_api/Types.hpp`, `Schema.hpp`, `Endpoints.hpp`, `Codec.hpp`, `TelemetryBindings.hpp`, `EncodedBindings.hpp`, `RpcBindings.hpp` |
+| C++ | `cpp/device_api/Types.hpp`, `Schema.hpp`, `Endpoints.hpp`, `Codec.hpp`, `TelemetryBindings.hpp`, `EncodedBindings.hpp`, `RpcBindings.hpp`, `ClientBindings.hpp` |
 | JavaScript | `js/device.js`, `js/device.d.ts` |
 | TypeScript | `ts/device.ts` |
-| QML (optional) | `qml/DeviceApi.hpp`, `DeviceApi.cpp`, `QmlValues.hpp`, `QmlInput.hpp`, `QmlRpcAdapter.hpp`, `DeviceClientAdapter.hpp`, `CMakeLists.txt` |
 | Receipt | `manifest.json` |
 
 The receipt records generator version, descriptor SHA-256, schema fingerprint,
@@ -117,6 +116,13 @@ python3 -m tools.telemetry_codegen fetch --host 192.0.2.10 --port 9000 --timeout
 This UDP adapter adds no retries or authentication. It cannot be used for an
 arbitrary existing UART/TCP/UDP framing protocol. Supply its framing adapter
 through the Python callback instead. No TCP framing format is introduced.
+
+**From your own model.** The descriptor a `DeviceServer<model>` serves is in the
+program as `DeviceServer<model>::packedDescriptor` (a `std::array` of bytes):
+write it to a file on a computer, or from a tiny host program built on the
+same model header, and generate from that file. A device with a
+`DeviceServer` needs no fetch. [The Static client over TCP](../examples/static_client_tcp/README.md)
+does this and then talks to the server with the generated client.
 
 ## Use and verify
 

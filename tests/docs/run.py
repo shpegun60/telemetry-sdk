@@ -40,6 +40,11 @@ TREE_HEADERS = [TREE / name for name in ("Telemetry.hpp", "adc/Adc.hpp", "adc/Ad
                                          "metrology/Meter.hpp", "metrology/MetrologyTelemetry.hpp")]
 
 
+# The device server's owner loop: the tcp README's block is the example's marked region.
+LOOP = ROOT / "examples/device_server_loop"
+LOOP_README = ROOT / "lib/integration/tcp/README.md"
+
+
 def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -55,6 +60,20 @@ def check_quick_start_parity():
     if not block or block[1] + "\n" != source:
         raise RuntimeError("README quick start differs from QuickStart.cpp")
     return hashlib.sha256(source.encode("utf-8")).hexdigest()
+
+
+def check_loop_parity():
+    readme = LOOP_README.read_text(encoding="utf-8")
+    start, end = "<!-- loop:begin -->", "<!-- loop:end -->"
+    if readme.count(start) != 1 or readme.count(end) != 1:
+        raise RuntimeError("Expected exactly one marked loop block in the tcp README")
+    marked = readme.split(start, 1)[1].split(end, 1)[0]
+    block = re.fullmatch(r"\s*```cpp\n(.*?)\n```\s*", marked, re.S)
+    source = (LOOP / "Loop.cpp").read_text(encoding="utf-8")
+    code = re.search(r"^// loop:begin\n(.*?)^// loop:end\n", source, re.S | re.M)
+    if not block or not code or block[1] + "\n" != code[1]:
+        raise RuntimeError("The tcp README's loop differs from examples/device_server_loop/Loop.cpp")
+    return hashlib.sha256(code[1].encode("utf-8")).hexdigest()
 
 
 def main():
@@ -118,6 +137,7 @@ def main():
         if {path.stem for path in EXAMPLES.glob("*.cpp")} != set(SUPPORT):
             raise RuntimeError("User-guide example coverage changed")
         report["readme_quickstart_lf_sha256"] = check_quick_start_parity()
+        report["tcp_readme_loop_sha256"] = check_loop_parity()
         report["compiler_version"] = run([compiler, "--version"], "compiler").strip()
         macros = run([compiler, "-std=c++20", "-UNDEBUG", "-dM", "-E", "-x", "c++", "-"],
                      "assertions-enabled", input_text="#include <cassert>\n")
@@ -138,6 +158,10 @@ def main():
         if ({path.relative_to(TREE) for path in TREE.rglob("*.[ch]pp")} !=
                 {path.relative_to(TREE) for path in [*TREE_SOURCES, *TREE_HEADERS]}):
             raise RuntimeError("Group tree source coverage changed")
+        if {path.name for path in LOOP.glob("*.cpp")} != {"Loop.cpp"}:
+            raise RuntimeError("Device server loop source coverage changed")
+        programs["DeviceServerLoop"] = ([LOOP / "Loop.cpp"], [ROOT / "lib/telemetry/DeviceSources.cpp"],
+                                        [LOOP / "README.md"])
         programs["GroupTree"] = (TREE_SOURCES, [], [*TREE_HEADERS, TREE / "CMakeLists.txt"])
         for name, (sources, support, metadata) in programs.items():
             inputs = [*sources, *support]
@@ -173,6 +197,7 @@ def main():
                               "DeviceIntegration": "Device integration", "Ergonomics": "Ergonomics",
                               "FlatNative": "Flat native", "Codec": "Codec",
                               "NativeOnly": "Native only", "GroupTree": "Group tree",
+                              "DeviceServerLoop": "Device server loop",
                               "YourOwnParts": "Your own parts"}[name]
                     rows = re.findall(r"^" + prefix + r" guide: (\d+) checks passed$", result, re.M)
                     if len(rows) != 1 or int(rows[0]) <= 0:
