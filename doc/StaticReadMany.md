@@ -115,5 +115,4 @@ Timeout never becomes mutation OutcomeUnknown merely because ReadMany was
 handed off, but normal backend recovery rules still apply. For one Field,
 ordinary FieldRead has a smaller wire request. There is no implicit fan-out,
 polling, retry policy change or new protocol. See
-[wire/admission mapping](ReadManyEncoded.md) and the
-[SDK/UX roadmap](SdkUxRoadmap.md).
+[wire/admission mapping](ReadManyEncoded.md).

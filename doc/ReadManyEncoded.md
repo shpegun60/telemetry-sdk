@@ -44,6 +44,27 @@ The base `dynamic_client` target still compiles without any wire, Resource,
 Native Codec, Qt or server headers. It owns the only client and queue; the
 ReadMany functions have no independent client object or scheduler.
 
+## Workload and limits
+
+These are project assumptions, not measurements of user demand or hardware
+(the first design recorded them before any code; the measured results of the
+experiments that preceded this adapter are in [ReadManyEvidence.md](ReadManyEvidence.md)):
+
+| Property | Limit |
+| --- | --- |
+| Selection | 1-32 Field IDs across catalogs; typically 8-16, example 12 |
+| Polling | Normally 1-5 Hz; 10 Hz where the complete transport/processing budget permits |
+| Types | Existing canonical scalar types, including enums; structures/arrays are not supported |
+| Memory/execution | Bounded caller-owned storage, no required heap, one existing FIFO and owner loop |
+| Consistency | Sequential reads; no atomic/coherent snapshot guarantee |
+
+`MaxItems = 32` is a hard ceiling. `MaxRequestBytes`, `MaxResponseBytes`,
+supported types and scratch limits are also explicit and admitted for the
+session. Count alone cannot bound an arbitrary DTO. The serial profile has a
+2048-byte body and 2016 bytes after a TEQ1 header; those are profile limits,
+not universal library limits. Polling must fit both directions, getter work,
+scheduling and other traffic. Ten Hz is not promised at every baud.
+
 ## Admission and API
 
 The application obtains Descriptor v3 and the capability through its trusted
