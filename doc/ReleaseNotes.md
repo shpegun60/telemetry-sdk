@@ -34,6 +34,25 @@ a short write, two protected hooks, `discoveryExchangeTimeoutMs()` and
 `packetTimeoutMs()`, set a deadline per exchange (and refuse a packet), and
 `discoverSerial()` is discovery for a device that lists its profiles.
 
+## 2026-12-20: qmake support ends; a project without CMake takes the list CMake generates
+
+The `.pri` manifests under `lib/`, the `.pro` files of examples and tests, and the qmake test
+runners and CI jobs are removed. CMake is the only description of the component graph. The
+`CONFIG += telemetry_*` / `resource_telemetry*` selections go with them; their CMake components are
+`core` (`telemetry.pri`), `resource` and `resource_protocol` (`resource.pri`), `resource_adapter`
+(`resource_telemetry`), `rpc_server` (`resource_telemetry_rpc`), `rpc_sessions`
+(`resource_telemetry_rpc_sessions`), `rpc_client` (`telemetry_client_rpc`), `encoded_backend`,
+`rpc_backend`, `encoded_server`, `read_many_client`, `batch_client`, `batch_server`, `tcp_server`,
+`tcp_encoded_profile`, `dynamic_client`, `inspector` and `workbench`.
+
+A project that cannot use CMake (STM32CubeIDE) adds the SDK by hand from a list CMake generates from
+the same graph: every install writes `share/telemetry/manual-integration/manual-integration.md` and
+`.json` (per component: its sources, include directories, definitions and the components it needs).
+Nobody edits the list, and the Cortex-M7 CI job compiles and links a device from the installed list
+alone, with no CMake, and fails when a source or include directory is missing from it. How to use it:
+[Adding the SDK to a project without CMake](ManualIntegration.md). The examples that qmake
+built are built by CMake (`examples/structured_client`) or by the test runners.
+
 ## 2026-12-20: One client API: one `ValueStatus`, one set of operation names
 
 The four clients (C++ Static and Dynamic, JS Static and Dynamic) say the same thing

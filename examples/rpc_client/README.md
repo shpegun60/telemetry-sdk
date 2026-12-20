@@ -60,17 +60,12 @@ build/rpc-client-example/rpc_client
 
 The maintained [client runner](../../tests/structured/rpc_client/README.md)
 compiles and executes this example and checks its measured condition count.
-Its loopback requires server sources; a real **client-only** qmake project uses:
-
-```qmake
-CONFIG += telemetry_client_rpc
-include(path/to/lib/client/client.pri)
-```
-
-That selects only `RpcClient.cpp` and header-only Codec dependencies, without
+Its loopback requires server sources; a real **client-only** project selects the
+CMake component `rpc_client`:
+only `RpcClient.cpp` and header-only Codec dependencies, without
 `RpcMailbox.cpp`, Model Adapter or StructuredAbi. For a project also serving
-RPC, select `resource_telemetry_rpc` and include
-`lib/integration/integration.pri` for the server and its dependencies.
+RPC, select `rpc_server` for the server and its dependencies. Without CMake, take
+the files from the [generated list](../../doc/ManualIntegration.md).
 
 The full [buffer, retry, type and lifetime rules](../../doc/RpcClientV1.md)
 also cover large caller-owned results and Workspace leases. Host loopback and

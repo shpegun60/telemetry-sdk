@@ -29,16 +29,11 @@ namespace rpc = resource::telemetry::v3;
 ```
 
 Клієнт залежить від Codec і типів статусів, але не потребує локального Model,
-Model Adapter чи RpcMailbox. Для qmake використовуйте окремий client manifest
-і client flag; точний runnable setup наведено в [прикладі](../examples/rpc_client/README.md).
+Model Adapter чи RpcMailbox. Використовуйте окремий CMake-компонент `rpc_client`;
+точний runnable setup наведено в [прикладі](../examples/rpc_client/README.md).
 Не додавайте `RpcMailbox.cpp` до client-only firmware.
 
-```qmake
-CONFIG += telemetry_client_rpc
-include(path/to/lib/client/client.pri)
-```
-
-`client.pri` підключає header-only Codec та компілює лише
+Компонент `rpc_client` підключає header-only Codec та компілює лише
 `lib/client/rpc/RpcClient.cpp`. Generic `Protocol.cpp` потрібний
 окремо для серверного `resource::protocol::process()`.
 The RPC client and its endpoint/status types are defined in

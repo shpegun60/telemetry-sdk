@@ -24,17 +24,15 @@ running a test suite or accessing the SDK source tree.
 
 ## Qt Core smoke
 
-From this SDK checkout, with a matching Qt 6 C++20 kit:
+From this SDK checkout, with a matching Qt 6.12 C++20 kit:
 
 ```sh
-mkdir -p build/client-qt
-cd build/client-qt
-qmake6 ../../examples/structured_client/qt.pro CONFIG+=release QMAKE_CXXFLAGS+=-Werror
-make -j2
-./structured_client_qt
+cmake -S examples/structured_client -B build/client-qt -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build/client-qt
+./build/client-qt/structured_client_qt
 ```
 
-On Windows use the matching kit's qmake/make and `.exe` suffix; put that MinGW
+On Windows use the matching kit's MinGW compiler and `.exe` suffix; put that MinGW
 runtime directory first on PATH. This is a console program and creates no GUI.
 
 ## Headless payload interoperability

@@ -1,7 +1,5 @@
 # Qt Creator settings are specific to each machine and kit.
 .qtcreator/
-*.pro.user
-*.pro.user.*
 *.qbs.user
 *.qbs.user.*
 
@@ -12,8 +10,6 @@ debug/
 release/
 Makefile
 Makefile.*
-.qmake.stash
-.qmake.cache
 moc_*.cpp
 moc_*.h
 ui_*.h

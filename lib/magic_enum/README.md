@@ -8,8 +8,7 @@ Header SHA-256:
 `5130d8830a7a74bf15fded8db94b46b0adc2c1098461dd4b21051050fe2d841d`.
 License SHA-256 (canonical tracked Git blob bytes):
 `bd227b8a5586dc73012262abfc0fc4eb84c2a91ad3f93b3591f8148fe17324d3`.
-Git preserves its original bytes. The `.pri` exposes the files in Qt Creator;
-no separate compilation or Qt dependency is required.
+Git preserves its original bytes. No separate compilation or Qt dependency is required.
 
 The C++20 reflection backend includes this header. Registry, Codec, Model and
 resource providers consume telemetry's normalized reflection facade rather

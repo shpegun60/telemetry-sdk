@@ -348,7 +348,7 @@ telemetry C++20 API. Generic Resource потребує лише `lib`.
 
 Header-only тут описує compiled-source requirement. Native headers можуть
 транзитивно включати codec/type/reflection headers; це не обіцянка автоматичного
-зменшення Flash. Стандартний `telemetry.pri` включає обидва telemetry `.cpp`;
+зменшення Flash. Компонент `core` включає обидва telemetry `.cpp`;
 не додавайте їх двічі. ABI configuration має збігатися між translation units;
 точний [ABI boundary contract](Model.md) не є перевіркою fingerprint у пакеті.
 
