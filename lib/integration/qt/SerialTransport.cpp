@@ -10,9 +10,9 @@
  * serial behaviour is unchanged.
  */
 #include <integration/qt/SerialTransport.hpp>
-#include <integration/qt/SerialLink.hpp>
-#include <integration/serial/CobsFramer.hpp>
-#include <integration/serial/Profile.hpp>
+#include "SerialLink.hpp"
+#include "../serial/CobsFramer.hpp"
+#include "../serial/Profile.hpp"
 #include <wire/EncodedWire.hpp>
 #include <algorithm>
 

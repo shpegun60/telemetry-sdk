@@ -24,7 +24,7 @@
 #pragma once
 
 #include <integration/link/Framer.hpp>
-#include <integration/serial/Profile.hpp>
+#include "Profile.hpp"
 #include <cobs/Cobs.h>
 #include <algorithm>
 #include <cstring>

@@ -4,8 +4,8 @@
  * @author Ruslan Kovtun (shpegun60), codexAi
  * SPDX-License-Identifier: MIT
  */
-#include <integration/qt/SerialLink.hpp>
-#include <integration/serial/Profile.hpp>
+#include "SerialLink.hpp"
+#include "../serial/Profile.hpp"
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
