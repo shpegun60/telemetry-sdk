@@ -12,7 +12,7 @@
  * values() reads one push's items as decoded values, each with the position
  * of its path. No allocation and no transport: the Qt ConnectionSession and
  * a C++ host's own loop both drive it. A push's Fields are ReadMany items,
- * so it is part of read_many_client.
+ * so it is part of dynamic_client.
  */
 #ifndef TELEMETRY_INTEGRATION_READ_MANY_WATCH_HPP
 #define TELEMETRY_INTEGRATION_READ_MANY_WATCH_HPP

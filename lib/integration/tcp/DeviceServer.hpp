@@ -17,8 +17,8 @@
  *       resource::file("/logs/events.csv", eventLog)};
  *   server.accept();                                    // a connection was accepted
  *   const auto fed = server.receive(chunk);             // fed.consumed bytes taken
- *   while (const auto out = server.outgoing(nowMs)) {   // a reply first, else a push
- *       socketSend(out);
+ *   for (auto out = server.outgoing(nowMs); !out.empty(); out = server.outgoing(nowMs)) {
+ *       socketSend(out);                                // a reply first, else a push
  *       server.sent();
  *   }
  *

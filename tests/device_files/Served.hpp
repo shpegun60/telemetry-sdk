@@ -28,6 +28,11 @@ public:
 	std::array<std::byte, 8192> rx{}, tx{};
 	// Answers everything with bytes of no protocol at all.
 	bool garbage = false;
+	// Takes every request and answers none; `received` counts them.
+	bool silent = false;
+	unsigned received = 0;
+	// Holds every reply back until cleared: it is answered, late.
+	bool hold = false;
 
 	explicit Served(Make maker) : make_(std::move(maker))
 	{}
@@ -50,12 +55,16 @@ public:
 			noise_ = QByteArray(48, '\x5a');
 			return {telemetry::integration::tcp::Status::Ready, bytes.size()};
 		}
+		if (silent) {
+			++received;
+			return {telemetry::integration::tcp::Status::Ready, bytes.size()};
+		}
 		return server->receive(bytes);
 	}
 
 	std::span<const std::byte> outgoing(std::uint32_t, bool writable)
 	{
-		if (!writable)
+		if (!writable || silent || hold)
 			return {};
 		if (garbage)
 			return {reinterpret_cast<const std::byte*>(noise_.constData()),
@@ -66,6 +75,8 @@ public:
 	void sent()
 	{
 		noise_.clear();
+		if (silent)
+			return;
 		server->releaseReply();
 	}
 

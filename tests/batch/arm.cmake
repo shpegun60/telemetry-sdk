@@ -1,6 +1,6 @@
 # Object-only client probe plus linked server and unchanged legacy roots. MIT.
 add_library(batch-client-probe OBJECT ArmClient.cpp)
-target_link_libraries(batch-client-probe PRIVATE Telemetry::batch_client Telemetry::encoded_backend)
+target_link_libraries(batch-client-probe PRIVATE Telemetry::dynamic_client Telemetry::encoded_backend)
 foreach(mode IN ITEMS legacy batch)
     add_executable(batch-${mode} ArmProbe.cpp)
     target_link_libraries(batch-${mode} PRIVATE Telemetry::encoded_server)

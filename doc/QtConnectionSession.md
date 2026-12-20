@@ -20,9 +20,12 @@ To retire a view while preserving the shared connection, call
 `finished()`. It waits for the accepted request's normal reply or deadline,
 then submits no further piece. A successful current Read can still reach the
 sink; a final Read can finish `Complete`, and real failures keep their status.
-`cancel()` instead asks the client to cancel the accepted request. After physical
-handoff, cancelling a raw Resource reply can require shared-session recovery
-because that reply has no wire request identity. Neither operation retries it.
+`cancel()` cancels the accepted request while it still waits in the queue; one
+already handed to the transport completes or times out, because withdrawing it
+would leave its reply without a request. No connection goes into recovery
+because of a cancel: `ConnectionSession::cancel(handle)` is false for a request
+that was sent, and `FileReader::cancel()` and `FileWriter::cancel()` then let it
+finish and submit nothing after it. Neither operation retries it.
 
 ### The device's identity
 
@@ -135,8 +138,15 @@ session.endpoint("adc/Scale").call(QVariantMap{{"factor", 2}}, done);
   `toVariant(result.value)` turns it into Qt's shapes.
 - `write()` writes a whole Field. `call()` calls a Command or a Service with its
   request; a Service's response is the result's value.
-- Each one is a mutation, as an accepted batch with a write is: the published
-  snapshot and drafts retire and `dataInvalidated()` follows.
+- Each write or call is a mutation, as an accepted batch with a write is: the
+  published snapshot and drafts retire and `dataInvalidated()` follows.
+- One change is out at a time. While a write or a call has not completed, a
+  second one is refused with `Busy` and the problem "another change is still on
+  its way"; ask again from its completion or a later turn. The Workbench's one
+  phase and one response store are the reason. A read - `read()`, `readFieldValue()`,
+  `readMany()`, a file request - is never refused for a change that is out.
+- Every refusal before anything is sent says why through the optional
+  `QString* problem`, `read()` included.
 - Some writes and calls are refused before anything is sent. The status is
   `InvalidArgument`, or `ReadOnly` for a read-only Field, and the optional
   `QString* problem` says why in English:
@@ -262,7 +272,9 @@ on successful files-only admission and reports connection failures instead.
 connection, so a program can name a likely typo in the descriptor's name. A device whose
 replies do not follow the protocol is still a plain failure: no files, no
 limitation. A files-only connection never asks for same-peer recovery; it
-holds no session to recover, so a new connection is all a later one needs. What
+holds no session to recover, so a new connection is all a later one needs: a
+request lost after it was sent (a timeout shorter than the device's answer) ends
+the connection, `lastError()` says so, and the program connects again. What
 a lost WRITE or SAVE did to a file is not known either way.
 
 ```cpp
@@ -272,6 +284,13 @@ device.connectTcpReference("127.0.0.1", 5577);
 // readiness and errors arrive through stateChanged; the Qt owner loop progresses
 // native work automatically. No additional application pump is needed.
 ```
+
+A slot of `stateChanged` may submit requests as `ready()` turns true: they are
+accepted and sent by the next pass. A slot of `progressed`, and a completion
+callback, is inside a pass: a request submitted there is refused with `Busy`
+and asked again on a later turn. A completion callback may also run a nested
+event loop, delete the session or call `disconnect()`; a connection that fails
+meanwhile ends when the callback returns, with its error in `lastError()`.
 
 ### Another medium: `connectTransport()`
 

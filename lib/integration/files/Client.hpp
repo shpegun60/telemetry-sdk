@@ -49,10 +49,14 @@ struct Submitter {
 	}
 
 	// Cancels a queued request where the client can; false where it cannot,
-	// and the request then completes or times out on its own.
+	// and the request then completes or times out on its own. A request already
+	// handed to the transport is one the client cannot: withdrawing it would
+	// leave its reply without a request.
 	static bool cancel(Client& owner, client::RequestHandle handle) noexcept
 	{
-		if constexpr (requires { owner.cancel(handle); })
+		if constexpr (requires { owner.cancelUnsent(handle); })
+			return owner.cancelUnsent(handle);
+		else if constexpr (requires { owner.cancel(handle); })
 			return owner.cancel(handle);
 		else
 			return false;
@@ -322,9 +326,10 @@ public:
 		return submitted.status;
 	}
 
-	// Stops the read and asks the client to cancel its accepted request.
-	// Cancelling after handoff may require shared-session recovery. To retain
-	// the current reply's correlation, use stopAfterCurrent() instead.
+	// Stops the read: the request still waiting in the queue is cancelled
+	// there. One already handed to the transport completes or times out as
+	// stopAfterCurrent() describes - no connection goes into recovery because
+	// of this call - and no next piece is submitted.
 	void cancel() noexcept
 	{
 		if (state_ != ReadState::Running)

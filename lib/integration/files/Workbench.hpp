@@ -118,7 +118,7 @@ public:
 	template<class W>
 	[[nodiscard]] static bool cancel(W& owner, client::RequestHandle handle) noexcept
 	{
-		return owner.readOnlyClient().cancel(handle);
+		return owner.readOnlyClient().cancelUnsent(handle);
 	}
 };
 } // namespace detail

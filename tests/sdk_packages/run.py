@@ -100,7 +100,8 @@ def main():
         configure = [args.cmake, '-S', source, '-B', out / 'cmake-build', '-G', 'Ninja',
                      '-DCMAKE_MAKE_PROGRAM=' + str(shutil.which(args.ninja) or args.ninja),
                      '-DCMAKE_CXX_COMPILER=' + str(shutil.which(args.cxx) or args.cxx),
-                     '-DTELEMETRY_COMPONENTS=client;encoded_wire',
+                     # Old names of folded components still select: read_many_static_client is client.
+                     '-DTELEMETRY_COMPONENTS=read_many_static_client;encoded_wire',
                      '-DCMAKE_INSTALL_PREFIX=' + str(out / 'prefix')]
         run('cmake-configure', configure)
         run('cmake-install', [args.cmake, '--build', out / 'cmake-build', '--target', 'install'])
@@ -120,10 +121,10 @@ endif()
 if(REQUIRE_EXACT)
     set(_exact EXACT)
 endif()
-find_package(Telemetry ${REQUIRED_SDK} ${_exact} CONFIG REQUIRED COMPONENTS client encoded_wire)
+find_package(Telemetry ${REQUIRED_SDK} ${_exact} CONFIG REQUIRED COMPONENTS client wire)
 message(STATUS "TELEMETRY_CONSUMER_VERSION=${Telemetry_VERSION}")
 add_executable(consumer main.cpp)
-target_link_libraries(consumer PRIVATE Telemetry::client Telemetry::encoded_wire)
+target_link_libraries(consumer PRIVATE Telemetry::client Telemetry::wire)
 ''')
         (consumer / 'main.cpp').write_text('''#include <client/ClientResult.hpp>
 #include <wire/BatchWire.hpp>
@@ -138,6 +139,32 @@ int main() {
         run('cmake-consumer-build', [args.cmake, '--build', out / 'consumer-build'])
         suffix = '.exe' if os.name == 'nt' else ''
         run('cmake-consumer-run', [out / ('consumer-build/consumer' + suffix)])
+        # The names a component had before it was folded still resolve, to the same targets.
+        legacy = out / 'legacy-consumer'
+        legacy.mkdir()
+        (legacy / 'CMakeLists.txt').write_text('''cmake_minimum_required(VERSION 3.20)
+project(LegacyConsumer LANGUAGES CXX)
+find_package(Telemetry ${REQUIRED_SDK} CONFIG REQUIRED COMPONENTS client encoded_wire read_many_static_client batch_static_client)
+foreach(_old encoded_wire read_many_static_client batch_static_client)
+    if(NOT TARGET Telemetry::${_old})
+        message(FATAL_ERROR "No target for the old name ${_old}")
+    endif()
+endforeach()
+add_executable(legacy main.cpp)
+target_link_libraries(legacy PRIVATE Telemetry::read_many_static_client Telemetry::batch_static_client Telemetry::encoded_wire)
+''')
+        (legacy / 'main.cpp').write_text('''#include <integration/batch/StaticClient.hpp>
+#include <integration/read_many/StaticClient.hpp>
+#include <wire/BatchWire.hpp>
+int main() {
+    static_assert(telemetry::protocol::encoded::batch::maxItems == 32);
+    return telemetry::integration::batch::StaticBatchBinding<>{} ? 1 : 0;
+}
+''')
+        run('cmake-legacy-names-configure', [args.cmake, '-S', legacy, '-B', out / 'legacy-build', '-G', 'Ninja',
+             '-DCMAKE_PREFIX_PATH=' + str(prefix), '-DREQUIRED_SDK=' + version])
+        run('cmake-legacy-names-build', [args.cmake, '--build', out / 'legacy-build'])
+        run('cmake-legacy-names-run', [out / ('legacy-build/legacy' + suffix)])
         run('cmake-header-only-cross-size', [args.cmake, '-S', consumer, '-B', out / 'header-cross-size',
              '-G', 'Ninja', '-DCMAKE_PREFIX_PATH=' + str(prefix), '-DREQUIRED_SDK=' + version,
              '-DSIMULATED_POINTER_BYTES=4', '-DREQUIRE_EXACT=ON'])
@@ -171,7 +198,7 @@ find_package(Telemetry 0.1.0 EXACT CONFIG REQUIRED COMPONENTS resource_protocol)
         for name in ('lib', 'cmake'):
             shutil.copytree(source / name, patch_source / name)
         run('cmake-patch-configure', [args.cmake, '-S', patch_source, '-B', out / 'patch-build',
-             '-G', 'Ninja', '-DTELEMETRY_COMPONENTS=client;encoded_wire',
+             '-G', 'Ninja', '-DTELEMETRY_COMPONENTS=client;wire',
              '-DCMAKE_INSTALL_PREFIX=' + str(out / 'patch-prefix')])
         run('cmake-patch-install', [args.cmake, '--build', out / 'patch-build', '--target', 'install'])
         patch_prefix = out / 'patch-relocated-prefix'

@@ -12,48 +12,26 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
-MODULES = ('core', 'runtime', 'dynamic_client', 'read_many_client', 'read_many_static_client', 'batch_client', 'batch_static_client', 'inspector', 'workbench', 'read_many_workbench', 'resource', 'resource_protocol', 'client', 'resource_adapter',
+MODULES = ('core', 'runtime', 'dynamic_client', 'inspector', 'workbench', 'resource', 'resource_protocol', 'client', 'resource_adapter',
            'encoded_server', 'batch_server', 'rpc_server', 'rpc_sessions', 'encoded_backend', 'rpc_client', 'rpc_backend', 'tcp_server',
            'link', 'tcp_link', 'files_client', 'files_workbench', 'values_reader', 'modbus_server')
+HAS_CLIENT = ('client', 'dynamic_client', 'inspector', 'workbench', 'files_client', 'files_workbench', 'encoded_backend',
+              'rpc_backend')
+HAS_DYNAMIC_CLIENT = ('dynamic_client', 'inspector', 'workbench', 'files_workbench')
 FORBIDDEN = {
-    'batch_static_client': ('telemetry/runtime/RuntimeSchema.hpp',
-                            'integration/dynamic/DynamicClient.hpp', 'telemetry/Telemetry.hpp',
-                            'telemetry/codec/Codec.hpp', 'resource/Resource.hpp', 'boost/pfr.hpp',
-                            'magic_enum.hpp', 'wire/RpcWire.hpp',
-                            'integration/encoded/Backend.hpp', 'integration/rpc/Backend.hpp',
-                            'integration/inspector/InspectorModel.hpp'),
-    'read_many_static_client': ('telemetry/runtime/RuntimeSchema.hpp',
-                               'integration/dynamic/DynamicClient.hpp', 'telemetry/Telemetry.hpp',
-                               'telemetry/codec/Codec.hpp', 'resource/Resource.hpp', 'boost/pfr.hpp',
-                               'magic_enum.hpp', 'wire/RpcWire.hpp',
-                               'integration/encoded/Backend.hpp', 'integration/rpc/Backend.hpp',
-                               'integration/inspector/InspectorModel.hpp'),
-    'batch_client': ('telemetry/Telemetry.hpp', 'telemetry/type/Traits.hpp',
-                     'telemetry/codec/Codec.hpp', 'resource/Resource.hpp', 'boost/pfr.hpp',
-                     'magic_enum.hpp', 'wire/RpcWire.hpp', 'integration/encoded/Backend.hpp',
-                     'integration/rpc/Backend.hpp', 'integration/inspector/InspectorModel.hpp'),
     'batch_server': ('resource/Resource.hpp', 'client/DeviceClient.hpp',
                      'telemetry/runtime/RuntimeSchema.hpp', 'integration/dynamic/DynamicClient.hpp'),
-    'read_many_workbench': ('telemetry/Telemetry.hpp', 'telemetry/type/Traits.hpp',
-                            'telemetry/codec/Codec.hpp', 'resource/Resource.hpp', 'boost/pfr.hpp',
-                            'magic_enum.hpp', 'wire/RpcWire.hpp',
-                            'integration/encoded/Backend.hpp', 'integration/rpc/Backend.hpp'),
-    'read_many_client': ('telemetry/Telemetry.hpp', 'telemetry/type/Traits.hpp',
-                         'telemetry/codec/Codec.hpp', 'resource/Resource.hpp', 'boost/pfr.hpp',
-                         'magic_enum.hpp', 'wire/RpcWire.hpp', 'integration/encoded/Backend.hpp',
-                         'integration/rpc/Backend.hpp', 'integration/inspector/InspectorModel.hpp'),
+    # ReadMany and Mixed Batch bridges included; the TEQ1 wire is header-only and comes with client.
     'workbench': ('telemetry/Telemetry.hpp', 'telemetry/type/Traits.hpp',
                   'telemetry/codec/Codec.hpp', 'resource/Resource.hpp', 'boost/pfr.hpp',
-                  'magic_enum.hpp', 'wire/EncodedWire.hpp', 'wire/RpcWire.hpp',
-                  'integration/encoded/Backend.hpp', 'integration/rpc/Backend.hpp'),
+                  'magic_enum.hpp', 'integration/encoded/Backend.hpp', 'integration/rpc/Backend.hpp'),
     'inspector': ('telemetry/Telemetry.hpp', 'telemetry/type/Traits.hpp',
                   'telemetry/codec/Codec.hpp', 'resource/Resource.hpp', 'boost/pfr.hpp',
-                  'magic_enum.hpp', 'wire/EncodedWire.hpp', 'wire/RpcWire.hpp',
-                  'integration/encoded/Backend.hpp', 'integration/rpc/Backend.hpp'),
+                  'magic_enum.hpp', 'integration/encoded/Backend.hpp', 'integration/rpc/Backend.hpp'),
+    # With ReadMany and Mixed Batch; neither a Model, a Codec nor a concrete backend.
     'dynamic_client': ('telemetry/Telemetry.hpp', 'telemetry/type/Traits.hpp',
                        'telemetry/codec/Codec.hpp', 'resource/Resource.hpp', 'boost/pfr.hpp',
-                       'magic_enum.hpp', 'wire/EncodedWire.hpp', 'wire/RpcWire.hpp',
-                       'integration/encoded/Backend.hpp', 'integration/rpc/Backend.hpp',
+                       'magic_enum.hpp', 'integration/encoded/Backend.hpp', 'integration/rpc/Backend.hpp',
                        'integration/inspector/InspectorModel.hpp'),
     'runtime': ('telemetry/Telemetry.hpp', 'telemetry/type/Traits.hpp', 'telemetry/codec/Codec.hpp',
                 'resource/Resource.hpp', 'client/DeviceClient.hpp', 'boost/pfr.hpp', 'magic_enum.hpp',
@@ -63,7 +41,11 @@ FORBIDDEN = {
              'integration/inspector/InspectorModel.hpp'),
     'resource': ('telemetry/Telemetry.hpp', 'client/DeviceClient.hpp'),
     'resource_protocol': ('telemetry/Telemetry.hpp', 'client/DeviceClient.hpp'),
-    'client': ('telemetry/runtime/RuntimeSchema.hpp', 'integration/dynamic/DynamicClient.hpp', 'telemetry/Telemetry.hpp', 'resource/Resource.hpp', 'wire/EncodedWire.hpp', 'wire/RpcWire.hpp'),
+    # With the typed ReadMany and Mixed Batch: no schema, Model, Codec, Resource or concrete backend.
+    'client': ('telemetry/runtime/RuntimeSchema.hpp', 'integration/dynamic/DynamicClient.hpp', 'telemetry/Telemetry.hpp',
+               'telemetry/codec/Codec.hpp', 'resource/Resource.hpp', 'boost/pfr.hpp', 'magic_enum.hpp',
+               'integration/encoded/Backend.hpp', 'integration/rpc/Backend.hpp',
+               'integration/inspector/InspectorModel.hpp'),
     'encoded_server': ('resource/Resource.hpp', 'client/DeviceClient.hpp'),
     'encoded_backend': ('telemetry/Telemetry.hpp', 'resource/Resource.hpp'),
     'rpc_client': ('telemetry/model/Model.hpp', 'integration/telemetry/v3/RpcMailbox.hpp'),
@@ -72,8 +54,7 @@ FORBIDDEN = {
     'resource_adapter': ('client/DeviceClient.hpp',),
     # A host reads values.bin with the schema alone: no Model, no Resource, no client.
     'values_reader': ('telemetry/Telemetry.hpp', 'telemetry/type/Traits.hpp', 'resource/Resource.hpp',
-                      'client/DeviceClient.hpp', 'integration/telemetry/v3/ValuesFile.hpp',
-                      'wire/EncodedWire.hpp', 'wire/RpcWire.hpp'),
+                      'client/DeviceClient.hpp', 'integration/telemetry/v3/ValuesFile.hpp'),
     'rpc_sessions': ('client/DeviceClient.hpp',),
     'tcp_server': ('client/DeviceClient.hpp', 'client/rpc/RpcClient.hpp',
                    'integration/encoded/Backend.hpp', 'integration/rpc/Backend.hpp',
@@ -82,7 +63,7 @@ FORBIDDEN = {
                    'integration/inspector/InspectorModel.hpp',
                    'integration/dynamic/DynamicClient.hpp', 'telemetry/runtime/RuntimeSchema.hpp'),
     # A framer is medium framing only: no client, Model, server or Encoded wire.
-    'link': ('client/DeviceClient.hpp', 'telemetry/Telemetry.hpp', 'wire/EncodedWire.hpp'),
+    'link': ('client/DeviceClient.hpp', 'telemetry/Telemetry.hpp'),
     'tcp_link': ('client/DeviceClient.hpp', 'telemetry/Telemetry.hpp', 'integration/encoded/Dispatcher.hpp'),
     # Reading the device's files needs the client and the Resource wire only.
     'files_client': ('telemetry/Telemetry.hpp', 'integration/dynamic/DynamicClient.hpp',
@@ -105,21 +86,21 @@ for _module in MODULES:
                             'integration/qt/SessionTransport.hpp',
                             'integration/qt/DeviceListener.hpp',
                             'integration/serial/Profile.hpp')
-    if _module != 'batch_static_client':
-        FORBIDDEN[_module] += ('integration/batch/StaticClient.hpp',)
-    if _module != 'read_many_static_client':
-        FORBIDDEN[_module] += ('integration/read_many/StaticClient.hpp',)
-    if _module != 'batch_client':
-        FORBIDDEN[_module] += ('integration/batch/Client.hpp',)
+    # What a component installs includes what it depends on: typed ReadMany and Batch come with
+    # client, the runtime ReadMany, Batch and Watch with dynamic_client, and their Workbench
+    # bridges with workbench. A component that depends on none of them must not install them.
+    if _module not in HAS_CLIENT:
+        FORBIDDEN[_module] += ('integration/batch/StaticClient.hpp', 'integration/read_many/StaticClient.hpp')
+    if _module not in HAS_DYNAMIC_CLIENT:
+        FORBIDDEN[_module] += ('integration/batch/Client.hpp', 'integration/read_many/Client.hpp',
+                               'integration/read_many/Watch.hpp')
     if _module != 'batch_server':
         FORBIDDEN[_module] += ('telemetry/encoded/Batch.hpp', 'integration/encoded/BatchDispatcher.hpp')
-    if _module not in ('read_many_client', 'read_many_workbench'):
-        FORBIDDEN[_module] += ('integration/read_many/Client.hpp',)
-    if _module not in ('workbench', 'read_many_workbench', 'files_workbench'):
+    if _module not in ('workbench', 'files_workbench'):
         FORBIDDEN[_module] += ('integration/workbench/WorkbenchModel.hpp',
                               'integration/workbench/RequestEditor.hpp')
-    if _module != 'read_many_workbench':
-        FORBIDDEN[_module] += ('integration/read_many/Workbench.hpp',)
+    if _module not in ('workbench', 'files_workbench'):
+        FORBIDDEN[_module] += ('integration/read_many/Workbench.hpp', 'integration/batch/Workbench.hpp')
     if _module not in ('tcp_server', 'tcp_link'):
         FORBIDDEN[_module] += ('integration/tcp/Framing.hpp',)
     if _module != 'tcp_server':
@@ -607,7 +588,7 @@ def check_default_install(args, out, run, extra_config, flags):
             '#include <integration/workbench/WorkbenchModel.hpp>\n' \
             '#include <integration/encoded/Backend.hpp>\n' + (HERE / 'Probe.cpp').read_text()
     (consumer / 'main.cpp').write_text(probe, encoding='utf-8')
-    components = ('inspector', 'workbench', 'read_many_workbench', 'encoded_backend', 'encoded_server', 'core', 'tcp_server')
+    components = ('inspector', 'workbench', 'encoded_backend', 'encoded_server', 'core', 'tcp_server')
     code = ['cmake_minimum_required(VERSION 3.20)', 'project(DefaultConsumer LANGUAGES CXX)',
             'set(CMAKE_EXPORT_COMPILE_COMMANDS ON)',
             'find_package(Telemetry REQUIRED COMPONENTS ' + ' '.join(components) + ')',

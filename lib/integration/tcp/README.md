@@ -23,6 +23,7 @@ packed descriptor, a Workspace, the `EncodedProfile` (`session.bin`,
 optional pushes (`subscribe.bin`) and the `Server`, with the order rules
 below kept for you. No socket, task or heap; size everything at compile time.
 
+<!-- loop:begin -->
 ```cpp
 #include <integration/tcp/DeviceServer.hpp>
 namespace tcp = telemetry::integration::tcp;
@@ -31,32 +32,71 @@ namespace tcp = telemetry::integration::tcp;
 tcp::DeviceServer<model, {.files = 1, .pushFields = 32}> server{
     resource::file("/logs/events.csv", eventLog)};
 
-void accepted() { server.accept(); }        // each new connection, before its bytes
+std::array<std::span<const std::byte>, 4> queue;  // chunks received and not yet taken, oldest first
+std::size_t queued = 0;                           // each chunk's storage stays valid until taken
 
-void received(std::span<const std::byte> chunk) {
-    while (!chunk.empty()) {
-        const auto fed = server.receive(chunk);   // at most one request
-        chunk = chunk.subspan(fed.consumed);
-        flush();
-        if (fed.status != tcp::Status::Ready)
-            break;                               // NeedMore: wait for bytes; else closed
-    }
-}
-
-void flush() {                                    // also from the main loop, for pushes
-    while (const auto out = server.outgoing(nowMs(), socketWritable())) {
+void flush() {                                    // sends what is due and waits
+    for (auto out = server.outgoing(nowMs(), socketWritable()); !out.empty();
+         out = server.outgoing(nowMs(), socketWritable())) {
         socketSend(out);                          // the transport takes a copy
         server.sent();
     }
 }
+
+void pump() {                                     // after every receive and from the main loop
+    flush();
+    while (queued != 0) {
+        const auto fed = server.receive(queue[0]);   // at most one request
+        queue[0] = queue[0].subspan(fed.consumed);
+        flush();
+        if (queue[0].empty()) {                   // taken: the next chunk follows it
+            for (std::size_t i = 1; i < queued; ++i)
+                queue[i - 1] = queue[i];
+            --queued;
+        }
+        if (fed.status == tcp::Status::Blocked)
+            return;                               // a reply waits: the rest stays queued
+        if (fed.status != tcp::Status::Ready && fed.status != tcp::Status::NeedMore) {
+            queued = 0;                           // closed: drop what is left
+            return;
+        }
+    }
+}
+
+void accepted() {                                 // each new connection, before its bytes
+    server.accept();
+    queued = 0;
+}
+
+bool received(std::span<const std::byte> chunk) { // false: full, offer it again after pump()
+    if (queued == queue.size())
+        return false;
+    queue[queued++] = chunk;                      // after what is held, never instead of it
+    pump();
+    return true;
+}
 ```
+<!-- loop:end -->
+
+`nowMs()`, `socketWritable()` and `socketSend()` are the application's: the
+clock, "the socket can take bytes" and the copy into the transport.
+[Loop.cpp](../../../examples/device_server_loop/Loop.cpp) holds this block
+byte for byte beside fake ones, and `tests/docs/run.py` compiles it, runs it
+(two requests in one chunk and a third in the next, the socket not writable:
+all three are answered once it is) and fails when the README and the file differ.
 
 - `outgoing()` gives the reply to the last request first, else a push that is
   due, else nothing; the same bytes come back until `sent()`. With
   `writable` false nothing is lost: a reply waits, a push falling due is
   skipped and the host counts it missed.
 - `receive()` takes one request at a time. While a reply waits it takes no
-  bytes (`Blocked`); keep the rest and feed it after `sent()`.
+  bytes (`Blocked`); keep the rest and feed it after `sent()` - the loop above
+  keeps it in `queue` and `pump()` offers it again, from the main loop, once
+  the socket is writable. A chunk that arrives meanwhile goes in the queue
+  after it, never in its place; when the queue is full `received()` returns
+  false and the transport must hold the chunk back (lwIP: keep the pbuf,
+  do not call `tcp_recved()`) and offer it again after `pump()`. Dropping
+  either would lose a pipelined request.
 - `accept()` starts a new connection on the same objects: no session, no
   subscription, nothing pending. A firmware's static object therefore serves
   every connection, not only the first.
@@ -114,6 +154,53 @@ include nor find Qt, sockets or the heap because of it.
 The parts learned the same: `Server::reset()`, `EncodedProfile::reset()` and
 `ReadManyProfile::reset()` begin a new connection in place, and
 `Server::fault()` tells why a Server closed itself when it was built.
+
+### The stack of the task that owns the server
+
+`receive()` runs the request, and the application's getter, setter or service
+inside it, on the caller's stack. That stack is the task's, and an overflow on a
+microcontroller is undefined behaviour. The high-water mark of every request
+profile was **measured**: the stack painted, the image of
+[`tests/stack_measure`](../../../tests/stack_measure/README.md) run on a
+Cortex-M7 (QEMU `mps2-an500`, no board), one request of each profile handed to
+the owner loop above, STM32CubeIDE's GCC 14.3.1, `-mcpu=cortex-m7
+-mfloat-abi=hard -fno-exceptions -fno-rtti`. Bytes, from the call of
+`received()` down, that loop's own frames included:
+
+| Request | `-Os` | `-O0` (CubeIDE Debug) |
+| --- | --- | --- |
+| discovery (Resource LIST, READ of a file), session write | 624 | 1368 |
+| plain Field read / write, Command | 1772 | 2576 |
+| plain Service (a struct in, a struct out) | 1788 | 2856 |
+| ReadMany, 8 Fields | 1568 | 2532 |
+| Batch, 32 items (writes, Commands, Services, reads) | **2860** | **4352** |
+| push (`outgoing()` with a subscription, 8 Fields) | 712 | 1316 |
+
+Any host may send a Batch, so size for it. Recommended for the task that calls
+`receive()`: the measured worst case, plus a quarter as margin, plus **the
+frames of your own getters, setters and services**, plus the exception frame of
+the interrupts that can preempt the task (104 bytes with the FPU context
+saved):
+
+- `-Os`: 2860 + 25 % = 3575, so **4 KB** (1024 words) at least;
+- `-O0`: 4352 + 25 % = 5440, so **6 KB** at least.
+
+What the numbers are and are not:
+- **Measured:** this model (a 7-byte struct Field, a Command and a Service over
+  it, eight 32-bit Fields), getters that call nothing, the SDK at this revision.
+  The method checks itself: a function that touches exactly 1024 bytes reads
+  1024 at `-Os`.
+- **Not measured:** a board, another compiler or revision, a model whose
+  payload structs are larger (the codec frames are expected to grow with them),
+  getters that call into HAL or a filesystem, Modbus (`.modbus = true`). Run
+  `tests/stack_measure/run.py` again after changing any of them; on a target,
+  paint your own task's stack and read the mark after a Batch.
+- **Cross-check, not a bound:** `-fstack-usage` frame sums along the Batch chain
+  (`Server::dispatch` 248, the profile's lambda 376, `BatchDispatcher` 1280,
+  `batchEncoded` 536, `dispatchEncoded` 192, field read 32 and 24 at `-Os`) give
+  2688, 6 % under the measured figure. For a plain request the same sums give
+  about 1.2 KB against the measured 1.8 KB, so frame sums are not a safe way to
+  size a stack: they miss indirect calls and the application's frames.
 
 ## Boundaries and bootstrap
 

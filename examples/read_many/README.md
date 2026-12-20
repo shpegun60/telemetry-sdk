@@ -7,7 +7,7 @@ No board, Qt, generated SDK or external COBS checkout is needed.
 
 ```sh
 cmake -S . -B /external/telemetry -G Ninja \
-  '-DTELEMETRY_COMPONENTS=read_many_client;encoded_backend;encoded_server;core;resource' \
+  '-DTELEMETRY_COMPONENTS=dynamic_client;encoded_backend;encoded_server;core;resource' \
   -DCMAKE_INSTALL_PREFIX=/external/package
 cmake --build /external/telemetry
 cmake --install /external/telemetry

@@ -77,12 +77,12 @@
 #include <telemetry/Telemetry.hpp>
 ```
 
-Стандартний build для compiled ModelView adapter та явного ABI guard включає:
-
-```text
-lib/telemetry/abi/StructuredAbi.cpp
-lib/telemetry/model/Adapter.cpp
-```
+Compiled частини `core` (ModelView adapter, явний ABI guard, ReadMany) не
+перелічені тут вручну: перелік вичерпний лише в згенерованому файлі
+`share/telemetry/manual-integration/manual-integration.md` (поле `sources`
+компонента `core`; CMake будує його з тих самих викликів, що й сам компонент,
+див. [Manual integration](../ManualIntegration.md) і таблицю компонентів у
+[Modules](../Modules.md#components)).
 
 Пристрій, який обслуговує host через `tcp::DeviceServer` (TCP або COBS на
 UART), включає один header `<telemetry/Device.hpp>`. Без CMake, наприклад у
@@ -200,7 +200,10 @@ aggregate struct або void. Field допускає bool, числа, enum, `st
 
 Типи задає сигнатура функції. Назви додає declaration. Діапазон, unit і default
 додаються опціями після binding, `ts::field("Gain", gain).range(0, 10).unit("V/V")`
-([Value limits](ValueLimits.md)). Step і persistence не є параметрами цього API.
+([Value limits](ValueLimits.md)); `.step()` додає крок редактора. These are advisory metadata for
+clients: nothing on the device checks a value against them. A setter, or `.check()` on a Field bound
+to a variable, refuses a value; a variable Field with a `range()` and no check stores a value outside
+the range and answers `Applied`. Persistence не є параметром цього API.
 Докладні [типи й форми binding](NativeApi.md) можна прочитати після першого
 працюючого прикладу.
 

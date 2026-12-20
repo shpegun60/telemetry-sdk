@@ -623,6 +623,85 @@ void unsolicited()
 	}));
 	CHECK(session.unsolicitedPushes() == 0);
 }
+
+// A slot of watchChanged that stops or replaces the watch as it turns Running,
+// while the first push may be handed over before the write's reply (A2 F2):
+// twenty connections, so both orders of that race are met.
+void reactingToRunning()
+{
+	for (const bool replace : {false, true})
+		for (int round = 0; round != 20; ++round) {
+			Device<true> device;
+			qt::ConnectionSession session;
+			connectTo(session, device.listener.serverPort());
+			CHECK(await([&] {
+				return session.pushSupported();
+			}));
+			unsigned pushes = 0;
+			bool reacted = false;
+			const std::array<std::uint32_t, 1> ids{valueId};
+			const qt::ConnectionSession::WatchOptions every{sw::Mode::Every, 20, 0, 4000};
+			const auto callback = [&](const en::PushEvent&, qint64) {
+				++pushes;
+			};
+			QObject::connect(&session, &qt::ConnectionSession::watchChanged, &session, [&] {
+				if (!reacted && session.watchState() == State::Running) {
+					reacted = true;
+					if (replace)
+						CHECK(session.watch(ids, every, callback));
+					else
+						session.stopWatching();
+				}
+			});
+			CHECK(session.watch(ids, every, callback));
+			CHECK(await(
+			    [&] {
+				    return reacted;
+			    },
+			    3000));
+			settle(60);
+			session.disconnect();
+			CHECK(await([&] {
+				return !session.ready();
+			}));
+		}
+}
+
+// A watchChanged slot that deletes the session: watch() and stopWatching()
+// touch nothing of it afterwards (A2 F6; use after free, seen by a sanitizer).
+void deletedFromWatchChanged()
+{
+	for (const bool stop : {false, true}) {
+		Device<true> device;
+		auto* session = new qt::ConnectionSession;
+		connectTo(*session, device.listener.serverPort());
+		CHECK(await([&] {
+			return session->pushSupported();
+		}));
+		QPointer<qt::ConnectionSession> guard(session);
+		const std::array<std::uint32_t, 1> ids{valueId};
+		const qt::ConnectionSession::WatchOptions every{sw::Mode::Every, 20, 0, 4000};
+		const auto callback = [](const en::PushEvent&, qint64) {
+		};
+		if (stop) {
+			CHECK(session->watch(ids, every, callback));
+			CHECK(await([&] {
+				return session->watchState() == State::Running;
+			}));
+			QObject::connect(session, &qt::ConnectionSession::watchChanged, session, [&] {
+				delete session;
+			});
+			session->stopWatching();
+		} else {
+			QObject::connect(session, &qt::ConnectionSession::watchChanged, session, [&] {
+				delete session;
+			});
+			CHECK(session->watch(ids, every, callback));
+		}
+		CHECK(!guard);
+		settle(60);
+	}
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -632,6 +711,8 @@ int main(int argc, char** argv)
 	watchingByPath();
 	withoutPush();
 	unsolicited();
+	reactingToRunning();
+	deletedFromWatchChanged();
 	std::printf("Watch: %u checks, 0 failures\n", checks);
 	return 0;
 }

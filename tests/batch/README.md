@@ -45,6 +45,6 @@ Flash deltas, total peak stack or physical MCU results.
 installed files, source inputs and generated artifacts. A successful run checks
 that neither the installed SDK nor source inputs changed during execution.
 
-The independent module runner in `tests/modules` also checks that `batch_client`
-compiles without Telemetry Core and that `batch_server` has no Client/Resource
+The independent module runner in `tests/modules` also checks that `dynamic_client`
+(which holds the Mixed Batch client) compiles without Telemetry Core and that `batch_server` has no Client/Resource
 dependency.

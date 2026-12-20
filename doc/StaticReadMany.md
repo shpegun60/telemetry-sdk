@@ -6,12 +6,12 @@ handwritten Codec policy. There is no RuntimeSchema, Model, Qt, second client,
 execution queue or scheduler in this optional component.
 
 ```cmake
-find_package(Telemetry REQUIRED COMPONENTS read_many_static_client encoded_backend)
+find_package(Telemetry REQUIRED COMPONENTS client encoded_backend)
 target_link_libraries(application PRIVATE
-    Telemetry::read_many_static_client Telemetry::encoded_backend)
+    Telemetry::client Telemetry::encoded_backend)
 ```
 
-Select the CMake components `read_many_static_client` and `encoded_backend`.
+Select the CMake components `client` (it was `read_many_static_client`) and `encoded_backend`.
 
 ## Bind once, read asynchronously
 

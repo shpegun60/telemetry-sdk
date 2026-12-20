@@ -74,7 +74,7 @@ The Resource provider namespace denotes an extension implemented by Integration;
 generic Resource contains no Telemetry headers or providers. The descriptor
 builder is independent of Resource read results. DescriptorFile performs the
 actual result mapping at the file boundary. Values retains its existing wire
-format and sampling behavior. Its layout is the header-only `values_wire`, which
+format and sampling behavior. Its layout is in the header-only `wire` component, which
 `resource_adapter` writes on the device and `values_reader` reads on a host:
 `readValues` checks a whole values.bin against a parsed RuntimeSchema - magic,
 version, size, the descriptor's fingerprint, every status and blank - before
@@ -82,7 +82,7 @@ it hands out one span per Field for DynamicValueView. `qt_connection` brings it.
 Device-pushed values split the same way: `resource_adapter` serves
 `subscribe.bin` and makes the pushes (`SubscriptionEndpoint`), `files_client`
 holds a host's subscription (`Subscriber`), and both share `SubscribeWire.hpp`
-from `encoded_wire` ([Device-pushed values](DevicePushedValues.md)).
+from `wire` ([Device-pushed values](DevicePushedValues.md)).
 
 Old Client and Resource/Telemetry include trees and compatibility facades are
 removed. Applications must update their includes and client/transport namespaces
@@ -106,13 +106,82 @@ find_package(Telemetry REQUIRED COMPONENTS core)
 target_link_libraries(application PRIVATE Telemetry::core)
 ```
 
-Available components are `core`, `runtime`, `resource`, `resource_protocol`, `client`,
-`codec`, `resource_adapter`, `encoded_server`, `rpc_server`, `rpc_sessions`,
-`encoded_backend`, `rpc_client`, `rpc_backend`, `dynamic_client`, `read_many_client`, `read_many_static_client`, `batch_client`, `batch_static_client`, `batch_server`, `inspector`, `workbench`, `read_many_workbench` and
-`tcp_server`, `tcp_encoded_profile`, `device_server`, `batch_workbench`, `files_client`, `files_workbench`, `link`, `tcp_link`, `values_reader`, `qt_connection`,
-`qt_tcp_transport`, `qt_transport`, `qt_serial_transport`, `qt_device_server` and `modbus_server`. Shared header components
-`common`, `delegate`, `reflection`, `resource_wire`, `encoded_wire`, `rpc_wire`, `identity_wire`, `modbus_wire` and `values_wire`
-are selected automatically as needed. Multiple components use a semicolon list.
+### Components
+
+A CMake component is a selectable build unit inside the five modules. There are 38 (49
+before the regrouping of 2026-12-20), in one table: this one. Other documents name a
+component and link here.
+The seven groups follow the conceptual layers: the model and its codec (`core`), the
+generic files (`resource`), the byte contracts (`wire`), the portable clients
+(`client`, `dynamic_client`), the Workbench (`workbench`) and the integration
+adapters. Everything except the rows marked Compiled is header-only, so a microcontroller
+program that selects it adds no object code until it includes a header; those rows
+carry the sources a project without CMake adds ([manual integration](ManualIntegration.md)).
+No component needs more than its row says, and a component never needs Qt unless its name
+starts with `qt_`.
+
+| Component | Public headers | Direct dependencies | What it is |
+| --- | --- | --- | --- |
+| `delegate`, `common`, `reflection` | `delegate/tiny_delegate.hpp`, `common/*`, `boost/pfr.hpp`, `magic_enum.hpp` | - | Shared utilities, selected automatically |
+| `core` (compiled) | `telemetry/*` except `runtime/` and `encoded/Batch.hpp` | `common`, `reflection` | The Model, reflection, Encoded dispatcher with ReadMany, descriptor builder, Native |
+| `codec` | `telemetry/codec/*`, `reflection/*`, `result/*`, `type/Traits.hpp`, `type/WireTypes.hpp` | `common`, `reflection` | Standalone DTO codecs, no Model |
+| `runtime` | `telemetry/runtime/*` | - | Descriptor v3 and canonical payload inspection and transactional edits |
+| `resource` | `resource/*`, `resource/protocol/Wire.hpp`, `Packets.hpp` | - | Files, providers and the Resource packet bytes (the old `resource_wire`) |
+| `resource_protocol` (compiled) | `resource/protocol/Protocol.hpp` | `resource` | The generic file protocol processor |
+| `wire` | `wire/EncodedWire.hpp`, `ReadManyWire.hpp`, `BatchWire.hpp`, `SubscribeWire.hpp`, `RpcWire.hpp`, `IdentityWire.hpp`, `ModbusMapWire.hpp`, `integration/telemetry/v3/ValuesFormat.hpp` | - | The byte contracts: TEQ1 with ReadMany, Batch and Subscribe, RPC, the identity file, the Modbus map, the values file layout |
+| `client` | `client/*`, `integration/read_many/StaticClient.hpp`, `integration/batch/StaticClient.hpp` | `common`, `wire` | The portable client and its one FIFO, with typed ReadMany and Mixed Batch over generated or handwritten Codec policies ([Typed ReadMany](StaticReadMany.md), [Typed Mixed Batch](StaticBatch.md)) |
+| `dynamic_client` | `integration/dynamic/*`, `integration/read_many/Client.hpp`, `Watch.hpp`, `integration/batch/Client.hpp` | `runtime`, `client` | The runtime client over `runtime`, with ReadMany, the Watch by paths and Mixed Batch ([DynamicClient](DynamicClientUsage.md), [ReadMany](ReadManyEncoded.md), [Mixed Batch](MixedBatchEncoded.md)) |
+| `inspector` | `integration/inspector/*` | `dynamic_client` | A bounded owned snapshot and lazy value navigation; read-only ([Inspector](InspectorModel.md)) |
+| `workbench` | `integration/workbench/*`, `integration/read_many/Workbench.hpp`, `integration/batch/Workbench.hpp` | `inspector` | Field edits, Write/Refresh, Command and Service, and the ReadMany and Mixed Batch bridges over the one FIFO ([Workbench](Workbench.md), [Scalar Watchlist](ReadManyWatchlist.md)) |
+| `files_client` | `integration/files/Client.hpp`, `Discovery.hpp`, `integration/encoded/Subscriber.hpp` | `client`, `resource`, `wire` | The device's files over the client's queue, `DescriptorDiscovery` without Qt or heap, and the pushed-values `Subscriber` |
+| `files_workbench` | `integration/files/Workbench.hpp` | `files_client`, `workbench` | The same over the Workbench's FIFO; separate so `workbench` needs no `resource` |
+| `resource_adapter` (compiled) | `integration/telemetry/v3/DescriptorFile.hpp`, `ValuesFile.hpp`, `IdentityFile.hpp`, `integration/encoded/Subscription.hpp` | `core`, `resource`, `wire` | The Descriptor, Values and identity files and the pushed-values endpoint |
+| `values_reader` | `integration/telemetry/v3/ValuesReader.hpp` | `runtime`, `wire` | A host reads values.bin against a parsed schema |
+| `encoded_server` (compiled) | `integration/encoded/Dispatcher.hpp` | `core`, `wire` | A TEQ1 envelope checked and handed to the core dispatcher |
+| `batch_server` (compiled) | `telemetry/encoded/Batch.hpp`, `integration/encoded/BatchDispatcher.hpp` | `core`, `wire`, `encoded_server` | Mixed Batch executor and its admission mapping |
+| `rpc_server` (compiled) | `integration/telemetry/v3/RpcMailbox.hpp` | `core`, `resource`, `wire` | One deferred RPC mailbox provider |
+| `rpc_sessions` | `integration/telemetry/v3/RpcSessionPool.hpp` | `rpc_server`, `resource_protocol` | Independently owned mailboxes and Resource packet routing |
+| `tcp_wire` | `integration/tcp/Framing.hpp` | `resource`, `wire` | TCP framing, without the server |
+| `tcp_server` | `integration/tcp/Server.hpp`, `ReadManyProfile.hpp` | `encoded_server`, `resource_protocol`, `tcp_wire` | Resource and TEQ1 streams framed in caller-owned storage |
+| `tcp_encoded_profile` | `integration/tcp/EncodedProfile.hpp` | `tcp_server`, `batch_server` | TRM1 and TBM1 discovery with one write-once Resource session |
+| `device_server` | `integration/tcp/DeviceServer.hpp` | `tcp_encoded_profile`, `resource_adapter` | A Model served over TCP in one object |
+| `modbus_server` | `integration/modbus/*` | `core`, `resource` | A Modbus server over the Model's map and its `modbus.bin` ([Modbus map](ModbusMap.md)) |
+| `encoded_backend` | `integration/encoded/Backend.hpp`, `RetryingBackend.hpp` | `client`, `wire` | The client's TEQ1 packets, with optional retries |
+| `rpc_client` (compiled) | `client/rpc/*` | `codec`, `resource`, `wire` | The native RPC engine |
+| `rpc_backend` | `integration/rpc/Backend.hpp` | `client`, `rpc_client` | The RPC engine as a DeviceClient backend |
+| `link`, `tcp_link` | `integration/link/Framer.hpp`, `integration/tcp/ProfileFramer.hpp` | `resource`; `link`, `tcp_wire` | The Qt-free framer contract and the TCP profile's framer |
+| `qt_transport` | `integration/qt/DeviceTransport.hpp`, `DescriptorBootstrap.hpp`, `Link.hpp`, `LinkTransport.hpp`, `SessionTransport.hpp` | `client`, `resource`, `wire`, `link`, `files_client`, Qt Core | The host transport boundary, over any link and framer |
+| `qt_tcp_transport` | `integration/qt/TcpTransport.hpp`, `TcpLink.hpp` | `qt_transport`, `tcp_link`, Qt Network | The Qt TCP carrier |
+| `qt_serial_transport` | `integration/qt/SerialTransport.hpp` | `qt_transport`, Qt SerialPort | The UART adapter, COBS built privately |
+| `qt_connection` | `integration/qt/ConnectionStorage.hpp`, `ConnectionSession.hpp`, `Values.hpp` | `qt_tcp_transport`, `workbench`, `files_workbench`, `encoded_backend`, `values_reader`, Qt | One owned host session ([ConnectionSession](QtConnectionSession.md)) |
+| `qt_device_server` | `integration/qt/DeviceListener.hpp` | `device_server`, Qt Network | A TCP port for a `DeviceServer` on a computer |
+| `device`, `host` | `telemetry/Device.hpp`, `telemetry/Host.hpp` | see below | The two sets |
+
+Compiled components and the Qt rows are marked in the generated manual-integration list;
+a Qt component is not for a microcontroller.
+
+#### Names that changed
+
+Folding made the components fewer; the old names stay as aliases in both
+`TELEMETRY_COMPONENTS` and `find_package(Telemetry COMPONENTS ...)`, and
+`Telemetry::<old>` is the same target as `Telemetry::<new>`. Nothing the old name
+brought is lost, and a component that is selected alone adds no object code:
+the folded parts are headers.
+
+| Old name | Now | What a selection adds beyond the old one |
+| --- | --- | --- |
+| `read_many_static_client`, `batch_static_client` | `client` | the other typed header and `wire`, header-only |
+| `read_many_client`, `batch_client` | `dynamic_client` | the other header, `wire` through `client`, header-only |
+| `read_many_workbench`, `batch_workbench` | `workbench` | the other bridge and, through `client`, `wire`, header-only |
+| `resource_wire` | `resource` | none: `resource_wire` already needed `resource` |
+| `encoded_wire`, `rpc_wire`, `identity_wire`, `modbus_wire`, `values_wire` | `wire` | the other contracts, header-only |
+
+`files_workbench`, `files_client`, `tcp_wire`, `link`, `tcp_link`, `values_reader` and the
+servers keep their names: each needs something its neighbour does not (`resource`, a Qt
+class, compiled code), so folding it would give a consumer a heavier dependency.
+
+Available components are in the table above. Shared header components `common`, `delegate`,
+`reflection` and `wire` are selected automatically as needed. Multiple components use a semicolon list.
 The native RPC engine is `rpc_client`; its DeviceClient adapter is `rpc_backend`.
 The default root build includes the Inspector, Workbench and TCP components. Set
 `TELEMETRY_COMPONENTS` explicitly to build and install a smaller selection.
@@ -123,7 +192,7 @@ without a COBS checkout. Select Qt components explicitly in downstream
 `find_package(Telemetry ... COMPONENTS ...)`; requesting only `client` does not
 search for Qt, even when the prefix also contains transport libraries. See
 [Qt transport](QtTransport.md) for source and installed builds.
-`rpc_server` supplies the mailbox provider with `core`, `resource` and `rpc_wire`;
+`rpc_server` supplies the mailbox provider with `core`, `resource` and `wire`;
 it does not compile the generic Resource packet processor. `rpc_sessions` adds
 `resource_protocol` because the session pool actually routes Resource packets.
 The header-only `modbus_server` component (`core` and `resource`) serves a
@@ -134,7 +203,7 @@ the map itself, `telemetry/modbus/Map.hpp`, is part of `core`. A
 `telemetry_modbus_lock()` for CMake and installs
 [tools/modbus_map](../tools/modbus_map/README.md), the host tool that records
 the optional lock. A host reads that file
-with `wire/ModbusMapWire.hpp`, the header-only `modbus_wire` component that
+with `wire/ModbusMapWire.hpp`, in the header-only `wire` component that
 `qt_connection` brings.
 The header-only `runtime` component inspects Descriptor v3 and canonical payloads
 and stages transactional edits of those values.
@@ -144,43 +213,36 @@ See [Runtime schema](RuntimeSchema.md) for workspace and borrowed-buffer lifetim
 Two components are sets rather than parts, for the two programs a newcomer
 writes. `device` brings `device_server` and its dependencies and installs
 `<telemetry/Device.hpp>`: the Model, its descriptor, `tcp::DeviceServer` and
-device-pushed values. `host` brings `encoded_backend`, `read_many_client`,
-`batch_client` and `files_client` and installs `<telemetry/Host.hpp>`: the async
+device-pushed values. `host` brings `encoded_backend`, `dynamic_client`
+and `files_client` and installs `<telemetry/Host.hpp>`: the async
 `DeviceClient`, the `DynamicClient` with ReadMany and Mixed Batch, the device's
 files, the `Subscriber` and a watch by paths, without Qt. A project without
 CMake compiles a device from one source, `lib/telemetry/DeviceSources.cpp`
 ([tests/component_sets](../tests/component_sets/README.md)).
 
 The optional `dynamic_client` component binds `runtime` to `client`, privately
-using the existing FIFO. It includes no Model, wire parser, Resource or Qt;
-choose a transport backend separately. See [Using DynamicClient](DynamicClientUsage.md).
-The optional `read_many_client` adds the Encoded scalar batch mapping over the
-same private FIFO, without changing the base target's include closure. It adds
-only `encoded_wire` to `dynamic_client`; select a concrete enabled Encoded backend
-separately. See [ReadMany](ReadManyEncoded.md). Its `Watch.hpp` reads the
-Fields a device pushes - ReadMany items - by path: `BasicWatchPaths`
-([Device-pushed values](DevicePushedValues.md)).
-The optional `read_many_static_client` provides typed scalar ReadMany for generated
-or handwritten Codec policies. Its only direct dependencies are `client` and
-`encoded_wire`, with no RuntimeSchema, Model or UI headers. See
-[Typed ReadMany](StaticReadMany.md).
-The optional `batch_client` adds ordered FieldRead/FieldWrite/Command/Service
-requests over that same FIFO. `batch_server` selects the transport-independent
-executor and its explicit Encoded admission mapping; selecting `core` alone
-does not link either Batch implementation. See [Mixed Batch](MixedBatchEncoded.md).
-The optional `batch_static_client` provides the same ordered operations with
-typed requests and caller-owned response slots. It depends only on `client` and
-`encoded_wire`, without RuntimeSchema or native Model headers. See
-[Typed Mixed Batch](StaticBatch.md).
-The optional `read_many_workbench` combines `workbench` and `read_many_client`
-for snapshot-preserving background reads on that same FIFO. It adds no storage
-to the base Workbench. See [Scalar Watchlist](ReadManyWatchlist.md).
+using the existing FIFO. It includes no Model, Resource or Qt; choose a transport
+backend separately. See [Using DynamicClient](DynamicClientUsage.md). It carries the
+Encoded scalar batch mapping (ReadMany) over the same private FIFO and ordered
+FieldRead/FieldWrite/Command/Service requests (Mixed Batch); both are headers that
+add `wire` only. Select a concrete enabled Encoded backend separately. See
+[ReadMany](ReadManyEncoded.md) and [Mixed Batch](MixedBatchEncoded.md). Its `Watch.hpp`
+reads the Fields a device pushes - ReadMany items - by path: `BasicWatchPaths`
+([Device-pushed values](DevicePushedValues.md)). `batch_server` selects the
+transport-independent executor and its explicit Encoded admission mapping; selecting
+`core` alone does not link either Batch implementation.
+The `client` component provides, beside the FIFO, typed scalar ReadMany for generated
+or handwritten Codec policies and the same ordered operations with typed requests and
+caller-owned response slots. Neither needs RuntimeSchema, a Model or UI headers. See
+[Typed ReadMany](StaticReadMany.md) and [Typed Mixed Batch](StaticBatch.md).
 The optional `workbench` component reuses Inspector ownership and the same client
-FIFO for transactional Field edits, Write/Refresh, Command execution and Service calls.
+FIFO for transactional Field edits, Write/Refresh, Command execution and Service calls,
+and carries the snapshot-preserving background reads and the Mixed Batch requests
+([Scalar Watchlist](ReadManyWatchlist.md)), which add no storage to the base Workbench.
 Its shared request editor has no independent scheduler or storage allocation.
 Service responses use an explicitly supplied caller-owned buffer and the same
 SnapshotStore implementation as Field snapshots.
-It has no Qt, native Model or concrete backend dependency. See [Workbench](Workbench.md).
+It has no Qt, native Model, Resource or concrete backend dependency. See [Workbench](Workbench.md).
 The optional `inspector` component adds a bounded, owned snapshot and lazy value
 navigation to `dynamic_client`. It lists all endpoint categories but issues only
 FieldRead operations. It has no Qt, Resource, native Model or concrete transport
@@ -191,7 +253,7 @@ are `resource_protocol` and `encoded_server`; it creates no socket, task, heap
 allocation or execution queue. See [TCP integration](../lib/integration/tcp/README.md).
 `encoded_backend` exports both `EncodedBackend` and the optional
 `RetryingEncodedBackend`; including the latter adds no server, Resource, Qt or
-native Model dependency. Both share `client` and `encoded_wire` dependencies.
+native Model dependency. Both share `client` and `wire` dependencies.
 
 Each target exports only its own headers and declared dependencies. Neither
 in-tree targets nor installed exports grant access to the entire `lib` tree.

@@ -2160,7 +2160,7 @@ export class RpcBackend implements Backend {
 			    {...this.options, maxPackets : this.options.maxPackets ?? Infinity,
 			     transactionId : request.requestId},
 			    true,
-			    pollInterval > 0 ? () => this.delay(pollInterval, context) : undefined);
+			    () => pollInterval > 0 ? this.delay(pollInterval, context) : this.yieldTurn(context));
 		} catch (error) {
 			if (error instanceof BackendFailure)
 				throw error;
@@ -2174,6 +2174,28 @@ export class RpcBackend implements Backend {
 			endpointStatus : outcome.endpointStatus,
 			payload : outcome.payload
 		};
+	}
+
+	// A zero poll interval polls back to back, but still lets the macrotask queue run between
+	// polls (timers, cancellation, rendering). It is not a budget: the caller's deadline is the
+	// only limit. The platform timer is used, not the injected clock, which a test advances by hand.
+	private yieldTurn(context: BackendContext): Promise<void>
+	{
+		return new Promise((resolve, reject) => {
+			if (context.signal.aborted) {
+				reject(new BackendFailure(Status.Cancelled, 'RPC cancelled'));
+				return;
+			}
+			const abort = () => {
+				clearTimeout(timer);
+				reject(new BackendFailure(Status.Cancelled, 'RPC cancelled'));
+			};
+			const timer = setTimeout(() => {
+				context.signal.removeEventListener('abort', abort);
+				resolve();
+			}, 0);
+			context.signal.addEventListener('abort', abort, {once : true});
+		});
 	}
 
 	private delay(milliseconds: number, context: BackendContext): Promise<void>

@@ -26,12 +26,13 @@ endif()
 
 # Select only the modules an application needs. Dependencies are added below.
 if(NOT DEFINED TELEMETRY_COMPONENTS)
-    set(TELEMETRY_COMPONENTS "core;runtime;dynamic_client;read_many_client;read_many_static_client;batch_client;batch_static_client;inspector;workbench;read_many_workbench;resource_protocol;client;resource_adapter;encoded_server;batch_server;rpc_sessions;encoded_backend;rpc_backend;tcp_server"
+    set(TELEMETRY_COMPONENTS "core;runtime;dynamic_client;inspector;workbench;resource_protocol;client;resource_adapter;encoded_server;batch_server;rpc_sessions;encoded_backend;rpc_backend;tcp_server"
         CACHE STRING "Telemetry modules to build and install")
 endif()
 include(cmake/Modules.cmake)
 
 install(EXPORT TelemetryTargets NAMESPACE Telemetry:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Telemetry)
+string(REPLACE ";" " " TELEMETRY_LEGACY_COMPONENTS "${_telemetry_legacy}")
 configure_package_config_file(cmake/TelemetryConfig.cmake.in
     "${CMAKE_CURRENT_BINARY_DIR}/TelemetryConfig.cmake"
     INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Telemetry)

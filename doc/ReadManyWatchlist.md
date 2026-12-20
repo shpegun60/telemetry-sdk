@@ -67,12 +67,12 @@ a strictly newer remote session before the previous session is retired.
 
 ## Optional portable bridge
 
-`Telemetry::read_many_workbench` installs
+`Telemetry::workbench` installs
 [`integration/read_many/Workbench.hpp`](../lib/integration/read_many/Workbench.hpp).
-It depends only on `workbench` and `read_many_client`. Its `bindReadMany()`,
+It depends only on `workbench`, which now holds it with the Mixed Batch bridge (it was `read_many_workbench`), and so on `dynamic_client`. Its `bindReadMany()`,
 `readMany()` and `readFieldValue()` functions use the private existing client
 without changing Workbench object layout or exposing arbitrary encoded calls.
-The ordinary `workbench` component has no ReadMany wire dependency.
+The Workbench object layout is unchanged by the bridge: it is a header over the same private FIFO, and a program that does not include it links nothing more.
 
 The GUI explicitly selects a larger callback budget to own the bounded batch
 binding. This does not increase the portable Workbench default. Qt-owned row

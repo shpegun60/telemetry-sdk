@@ -898,6 +898,12 @@ public:
 		return core_.cancel(handle);
 	}
 
+	// cancel() without a request already handed to the transport (DeviceClient).
+	[[nodiscard]] bool cancelUnsent(client::RequestHandle handle) noexcept
+	{
+		return core_.cancelUnsent(handle);
+	}
+
 	[[nodiscard]] std::size_t pending() const noexcept
 	{
 		return core_.pending();

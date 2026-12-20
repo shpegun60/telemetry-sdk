@@ -4,7 +4,7 @@
  * @author Ruslan Kovtun (shpegun60), codexAi
  * SPDX-License-Identifier: MIT
  *
- * The header-only module values_wire: ValuesFile writes this layout on the
+ * The header-only component wire: ValuesFile writes this layout on the
  * device (resource_adapter), ValuesReader reads it on a host (values_reader).
  * The layout itself is doc/WireV3.md, "Values header and tokens".
  */
