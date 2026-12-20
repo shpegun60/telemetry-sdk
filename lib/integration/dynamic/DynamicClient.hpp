@@ -1006,10 +1006,7 @@ private:
 	[[nodiscard]] const runtime::RuntimeEndpoint* find(descriptor::Category category,
 	                                                   std::uint32_t id) const noexcept
 	{
-		for (const auto& endpoint : state_.schema.endpoints(category))
-			if (endpoint.id == id)
-				return &endpoint;
-		return nullptr;
+		return state_.schema.endpoint(category, id);
 	}
 
 	[[nodiscard]] bool contractsMatch(const EndpointBinding& binding) const noexcept

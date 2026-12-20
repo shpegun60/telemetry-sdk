@@ -328,6 +328,15 @@ def main():
         execution_counts[stem] = int(match[1])
     control = build('NoHeapControl', [HERE / 'NoHeap.cpp'], ['-DRUNTIME_HEAP_CONTROL'])
     run('execute-NoHeapControl', [control, native], 86, 'runtime heap allocation refused')
+    lookup = build('EndpointById', [HERE / 'EndpointById.cpp'])
+    text = run('execute-EndpointById',
+               [lookup, native / 'descriptor.bin', native / 'lookup-descriptor.bin',
+                *(ROOT / 'tests/structured/descriptor' / (name + '.hex')
+                  for name in ('mixed', 'edge', 'empty', 'named', 'attrs', 'tree'))])
+    match = re.search(r': (\d+) descriptors, (\d+) endpoints, (\d+) checks, 0 failures', text)
+    if not match or int(match[1]) != 8 or int(match[3]) < 1000:
+        raise RuntimeError('EndpointById count below floor')
+    execution_counts['EndpointById'] = int(match[3])
     for stem, source, extra in (('Writer', 'Writer.cpp', []),
                                 ('WriterNoHeap', 'NoHeap.cpp', ['-DRUNTIME_WRITER'])):
         binary = build(stem, [HERE / source], extra)

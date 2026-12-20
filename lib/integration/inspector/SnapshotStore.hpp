@@ -298,11 +298,8 @@ public:
 				return {ModelStatus::InvalidPayload, {}};
 			result.name = members[node.index_].name;
 		} else if (!node.arrayElement_) {
-			for (const auto& endpoint : schema_.endpoints(category_))
-				if (endpoint.id == fieldId_) {
-					result.name = endpoint.name;
-					break;
-				}
+			if (const auto* endpoint = schema_.endpoint(category_, fieldId_))
+				result.name = endpoint->name;
 		}
 		return {ModelStatus::Ok, result};
 	}
