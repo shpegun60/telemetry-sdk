@@ -133,7 +133,7 @@ equal(Object.keys(Status), [
 	equal((await a).status, Status.OutcomeUnknown);
 	truth(client.recoveryRequired);
 	equal(client.recoveryGeneration, 1);
-	equal(client.admit(header, 2), Status.Busy);
+	equal(client.admit(header, 2), Status.RecoveryRequired);
 	equal(
 	    client.confirmQuiescence(
 	        {session : 2, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}),
@@ -178,7 +178,7 @@ for (const operation of [1, 2, 3, 4]) {
 	reply(starts[0]);
 	await flush();
 	equal(client.pendingCount, 0);
-	equal(client.admit(header, 2), Status.Busy);
+	equal(client.admit(header, 2), Status.Closed);
 }
 {
 	const {client, operations} = controlled();
@@ -240,7 +240,7 @@ for (const operation of [1, 2, 3, 4]) {
 		     return true;
 		 }
 	 }));
-	equal(client.admit(header, 1), Status.Busy);
+	equal(client.admit(header, 1), Status.Closed);
 	equal(client.session, 0);
 	equal(client.ready, false);
 }
@@ -397,7 +397,7 @@ for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
 	equal((await client.command(operations[2], 2)).status, Status.IdsExhausted);
 	reply(starts[0]);
 	await last;
-	equal(client.admit(header, 0x100000000), Status.InvalidArgument);
+	equal(client.admit(header, 0x100000000), Status.Busy);
 }
 {
 	const {client, starts, operations} = controlled();
@@ -528,6 +528,7 @@ for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
 	equal(client.confirmQuiescence(undefined), false);
 	truth(client.confirmQuiescence(proof));
 	equal(client.admit(header, 0), Status.InvalidArgument);
+	equal(client.admit(header, 0x100000000), Status.InvalidArgument);
 	equal(client.admit(header, 5), Status.Ok);
 	equal([ client.session, client.generation ], [ 5, 2 ]);
 	const pending = client.read(operations[4]);

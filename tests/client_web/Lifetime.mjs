@@ -283,7 +283,7 @@ for (const throws of [false, true]) {
 	truth(client.confirmQuiescence(
 	    {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
 	equal(nested, false);
-	equal(opening, false);
+	equal(opening, Status.Busy);
 	equal(client.admit(header, 2), Status.Ok);
 	const current = client.command(ops[2], 22);
 	await flush();
@@ -361,7 +361,7 @@ for (const fromExchange of [false, true]) {
 	truth(first.cancel());
 	equal((await first).status, Status.OutcomeUnknown);
 	truth(client.recoveryRequired);
-	equal(client.admit(header, 2), Status.Busy);
+	equal(client.admit(header, 2), Status.RecoveryRequired);
 	truth(client.confirmQuiescence(
 	    {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
 	equal(client.admit(header, 2), Status.Ok);
