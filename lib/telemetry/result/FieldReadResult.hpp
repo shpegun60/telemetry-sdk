@@ -21,10 +21,10 @@
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
+#include <memory>
+#include <new>
 #include <type_traits>
 #include <utility>
-
-#include "EngagedResult.hpp"
 
 namespace telemetry {
 
@@ -44,9 +44,9 @@ enum class FieldReadStatus : std::uint8_t {
 // Public methods:
 // - successFrom(): Construct requested owning value.
 // - failure(): Store native read failure.
-// - FieldReadResult(): Preserve result state (EngagedResult).
-// - operator=(): Replace result state (EngagedResult).
-// - ~FieldReadResult(): Destroy active value (EngagedResult).
+// - FieldReadResult(): Preserve result state.
+// - operator=(): Replace result state.
+// - ~FieldReadResult(): Destroy active value.
 // - status(): Read native status.
 // - hasValue(): Check owned value lifetime.
 // - operator bool(): Check owned value lifetime.
@@ -55,11 +55,7 @@ enum class FieldReadStatus : std::uint8_t {
 // - operator*(): Access active value.
 // - operator->(): Borrow lvalue pointer.
 template<class T>
-class FieldReadResult
-    : public result_detail::EngagedResult<T, FieldReadStatus, FieldReadStatus::Ok, false> {
-	using Base = result_detail::EngagedResult<T, FieldReadStatus, FieldReadStatus::Ok, false>;
-	using SuccessTag = result_detail::SuccessTag;
-
+class FieldReadResult {
 	static_assert(std::is_object_v<T> && std::is_same_v<T, std::remove_cvref_t<T>>,
 	              "FieldReadResult requires an unqualified object type");
 	static_assert(std::is_nothrow_destructible_v<T>,
@@ -85,19 +81,115 @@ public:
 		return FieldReadResult{status};
 	}
 
+	FieldReadResult(const FieldReadResult& other)
+	    requires std::is_copy_constructible_v<T>
+	    : status_(other.status_)
+	{
+		if (other.hasValue())
+			::new (static_cast<void*>(std::addressof(payload_.value))) T(other.payload_.value);
+	}
+
+	FieldReadResult(FieldReadResult&& other) noexcept(std::is_nothrow_move_constructible_v<T>)
+	    requires std::is_move_constructible_v<T>
+	    : status_(other.status_)
+	{
+		if (other.hasValue())
+			::new (static_cast<void*>(std::addressof(payload_.value)))
+			    T(std::move(other.payload_.value));
+	}
+
+	FieldReadResult& operator=(const FieldReadResult& other)
+	    requires(std::is_copy_constructible_v<T> && std::is_copy_assignable_v<T>)
+	{
+		if (this == std::addressof(other))
+			return *this;
+		if (hasValue() && other.hasValue()) {
+			payload_.value = other.payload_.value;
+		} else if (hasValue()) {
+			std::destroy_at(std::addressof(payload_.value));
+		} else if (other.hasValue()) {
+			::new (static_cast<void*>(std::addressof(payload_.value))) T(other.payload_.value);
+		}
+		status_ = other.status_;
+		return *this;
+	}
+
+	FieldReadResult&
+	operator=(FieldReadResult&& other) noexcept(std::is_nothrow_move_constructible_v<T> &&
+	                                            std::is_nothrow_move_assignable_v<T>)
+	    requires(std::is_move_constructible_v<T> && std::is_move_assignable_v<T>)
+	{
+		if (this == std::addressof(other))
+			return *this;
+		if (hasValue() && other.hasValue()) {
+			payload_.value = std::move(other.payload_.value);
+		} else if (hasValue()) {
+			std::destroy_at(std::addressof(payload_.value));
+		} else if (other.hasValue()) {
+			::new (static_cast<void*>(std::addressof(payload_.value)))
+			    T(std::move(other.payload_.value));
+		}
+		status_ = other.status_;
+		return *this;
+	}
+
+	~FieldReadResult()
+	{
+		if (hasValue())
+			std::destroy_at(std::addressof(payload_.value));
+	}
+
+	[[nodiscard]] FieldReadStatus status() const noexcept
+	{
+		return status_;
+	}
+
+	[[nodiscard]] bool hasValue() const noexcept
+	{
+		return status_ == FieldReadStatus::Ok;
+	}
+
 	[[nodiscard]] explicit operator bool() const noexcept
 	{
-		return this->hasValue();
+		return hasValue();
 	}
+
+	[[nodiscard]] T& value() & noexcept
+	{
+		return payload_.value;
+	}
+
+	[[nodiscard]] const T& value() const& noexcept
+	{
+		return payload_.value;
+	}
+
+	[[nodiscard]] T&& value() && noexcept
+	{
+		return std::move(payload_.value);
+	}
+
+	[[nodiscard]] T* valueOrNull() & noexcept
+	{
+		return hasValue() ? std::addressof(payload_.value) : nullptr;
+	}
+
+	[[nodiscard]] const T* valueOrNull() const& noexcept
+	{
+		return hasValue() ? std::addressof(payload_.value) : nullptr;
+	}
+
+	T* valueOrNull() && noexcept = delete;
+	const T* valueOrNull() const&& noexcept = delete;
 
 	[[nodiscard]] T& operator*() & noexcept
 	{
-		return this->value();
+		return value();
 	}
 
 	[[nodiscard]] const T& operator*() const& noexcept
 	{
-		return this->value();
+		return value();
 	}
 
 	[[nodiscard]] T&& operator*() && noexcept
@@ -107,12 +199,12 @@ public:
 
 	[[nodiscard]] T* operator->() & noexcept
 	{
-		return this->valueOrNull();
+		return valueOrNull();
 	}
 
 	[[nodiscard]] const T* operator->() const& noexcept
 	{
-		return this->valueOrNull();
+		return valueOrNull();
 	}
 
 	// C++ cannot distinguish temporary->member from extracting its pointer
@@ -121,13 +213,36 @@ public:
 	const T* operator->() const&& noexcept = delete;
 
 private:
-private:
-	explicit FieldReadResult(FieldReadStatus status) noexcept : Base(status)
+	// Selects direct value construction in final storage.
+	struct SuccessTag {};
+
+	// The inert member starts union lifetime without initializing T.
+	// Public methods:
+	// - Payload(): Start inert member.
+	// - ~Payload(): Defer value destruction.
+	union Payload {
+		char empty;
+		T value;
+
+		constexpr Payload() noexcept : empty{}
+		{}
+
+		~Payload()
+		{}
+	};
+
+	explicit FieldReadResult(FieldReadStatus status) noexcept : status_(status)
 	{}
 
 	template<class Factory>
-	FieldReadResult(SuccessTag tag, Factory&& factory) : Base(tag, std::forward<Factory>(factory))
-	{}
+	FieldReadResult(SuccessTag, Factory&& factory) : status_(FieldReadStatus::Ok)
+	{
+		::new (static_cast<void*>(std::addressof(payload_.value)))
+		    T(std::forward<Factory>(factory)());
+	}
+
+	FieldReadStatus status_;
+	Payload payload_;
 };
 
 } // namespace telemetry
