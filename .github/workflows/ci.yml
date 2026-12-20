@@ -1048,8 +1048,8 @@ jobs:
           if-no-files-found: ignore
   arm:
     name: Cortex-M7 compile and link
-    # main and nightly only: about 55 minutes; agents run the ARM gate locally on both compilers.
-    if: github.event_name != 'pull_request'
+    # On every pull request too, about 55 minutes: on main only, #119 and #120
+    # changed -Os codegen two of its gates hold and were merged before it ran.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
