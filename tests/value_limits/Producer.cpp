@@ -234,7 +234,8 @@ static int refuse(int argc, char** argv)
 namespace off_size {
 inline float gain = 1.0f;
 inline std::array<float, 64> table{};
-inline constexpr ts::Model plain{ts::group("p", ts::field("Gain", gain), ts::field("Table", table))};
+inline constexpr ts::Model plain{
+    ts::group("p", ts::field("Gain", gain), ts::field("Table", table))};
 inline constexpr ts::Model withOptions{
     ts::group("p", ts::field("Gain", gain).range(0, 10).unit("V/V").defaultValue(1).step(0.5),
               ts::field("Table", table).range(0, 10).unit("V/V"))};

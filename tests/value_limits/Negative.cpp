@@ -73,6 +73,7 @@ struct telemetry::reflection::TypeReflection<negative::Config> {
 	    telemetry::step("level", 5), telemetry::range("gains", -1, 2.5),
 	    telemetry::unit("gains", "µV"), telemetry::step("gains", 0.5), telemetry::defaults());
 };
+
 template<>
 struct telemetry::reflection::TypeReflection<negative::Latch> {
 	static constexpr auto limits = telemetry::memberLimits(telemetry::defaults());
@@ -140,18 +141,18 @@ struct telemetry::reflection::TypeReflection<negative::BadOuter> {
 #endif
 
 #if CASE <= 9
-inline constexpr ts::Model model{
-    ts::group("negative", ts::field("Config", negative::config),
-              ts::field("Gain", negative::gain).range(0, 10).unit("V").defaultValue(1.0f).step(0.5),
-              ts::field("Trim", negative::trim).range(-100, 100).defaultValue(0),
-              ts::field("Latch", negative::latch),
-              ts::field("Fault", negative::fault).defaultValue(negative::Fault::OverCurrent),
-              ts::field("Faults", negative::faults)
-                  .defaultValue(std::array<negative::Fault, 2>{negative::Fault::OverCurrent,
-                                                               negative::Fault::OverVoltage}),
-              // The largest double below 2^63 and the lowest value of the type are values.
-              ts::field("Big", negative::big).range(-9.223372036854775808e18, 9.223372036854774784e18),
-              ts::field("UBig", negative::ubig).range(0, 1.844674407370955e19))};
+inline constexpr ts::Model model{ts::group(
+    "negative", ts::field("Config", negative::config),
+    ts::field("Gain", negative::gain).range(0, 10).unit("V").defaultValue(1.0f).step(0.5),
+    ts::field("Trim", negative::trim).range(-100, 100).defaultValue(0),
+    ts::field("Latch", negative::latch),
+    ts::field("Fault", negative::fault).defaultValue(negative::Fault::OverCurrent),
+    ts::field("Faults", negative::faults)
+        .defaultValue(std::array<negative::Fault, 2>{negative::Fault::OverCurrent,
+                                                     negative::Fault::OverVoltage}),
+    // The largest double below 2^63 and the lowest value of the type are values.
+    ts::field("Big", negative::big).range(-9.223372036854775808e18, 9.223372036854774784e18),
+    ts::field("UBig", negative::ubig).range(0, 1.844674407370955e19))};
 inline constexpr ts::descriptor::Descriptor descriptor{model};
 static_assert(descriptor.valid());
 #elif CASE == 19
@@ -196,9 +197,10 @@ inline constexpr auto refused =
     ts::field("Fault", negative::fault).defaultValue(static_cast<negative::Fault>(0));
 #elif CASE == 22
 // The same inside an array.
-inline constexpr auto refused = ts::field("Faults", negative::faults)
-                                    .defaultValue(std::array<negative::Fault, 2>{
-                                        negative::Fault::OverVoltage, static_cast<negative::Fault>(9)});
+inline constexpr auto refused =
+    ts::field("Faults", negative::faults)
+        .defaultValue(std::array<negative::Fault, 2>{negative::Fault::OverVoltage,
+                                                     static_cast<negative::Fault>(9)});
 #elif CASE == 23
 // 2^63 is not a value of std::int64_t (a cast of it is undefined).
 inline constexpr auto refused = ts::field("Big", negative::big).range(0, 9.223372036854775808e18);
