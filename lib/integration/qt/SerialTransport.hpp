@@ -3,18 +3,24 @@
  * @brief Qt SerialPort and existing COBS endpoint for the application owner loop.
  * @author Ruslan Kovtun (shpegun60), codexAi
  * SPDX-License-Identifier: MIT
+ *
+ * A LinkTransport over a serial line (SerialLink) and the COBS profile's framer
+ * (CobsFramer). The exchange rules are LinkTransport's; this class says where
+ * to connect, how long an exchange may take on that line, and which profile to
+ * ask the device for.
  */
 #ifndef TELEMETRY_INTEGRATION_QT_SERIAL_TRANSPORT_HPP
 #define TELEMETRY_INTEGRATION_QT_SERIAL_TRANSPORT_HPP
 #pragma once
 
-#include <integration/qt/SessionTransport.hpp>
-#include <memory>
+#include <integration/qt/LinkTransport.hpp>
 #include <cstddef>
 #include <cstdint>
 
 namespace telemetry::integration::qt {
-class SerialTransport final : public SessionTransport {
+class SerialLink;
+
+class SerialTransport final : public LinkTransport {
 public:
 	explicit SerialTransport(QObject* parent = nullptr);
 	~SerialTransport() override;
@@ -40,26 +46,26 @@ public:
 	// Opt-in configuration for the next connect; ordinary Inspector discovery
 	// remains Descriptor-only. The returned capability is owned and ready-gated.
 	void setReadManyDiscovery(bool enabled) noexcept;
-	QByteArray readManyCapability() const override;
-	QByteArray batchCapability() const override;
 	bool epochSession() const noexcept;
-	void close() override;
-	bool ready() const noexcept override;
-	bool canStage() const noexcept override;
-	bool stage(telemetry::client::Packet packet) override;
-	bool sendStaged() override;
-	void discardStaged() override;
-	bool locallyQuiescent() const noexcept override;
-	QString peerAddress() const override;
+	// The port takes a frame in one write; a smaller limit (for tests) makes it
+	// accept less, which fails the exchange.
 	void setWriteChunkBytes(int bytes) noexcept override;
 	// Explicit absolute deadline for future exchanges; overrides automatic airtime budgeting.
 	void setTimeout(int milliseconds) noexcept override;
 
+protected:
+	int discoveryExchangeTimeoutMs(std::size_t requestBytes) const noexcept override;
+	int packetTimeoutMs(const telemetry::client::Packet& packet) const noexcept override;
+
 private:
 	void connectPort(const QString& port, qint32 baud, quint32 requestedSession);
 
-	struct Impl;
-	std::unique_ptr<Impl> impl_;
+	SerialLink& serial_;
+	// Where a session opens it, and the line rate the airtime budget follows.
+	QString targetPort_;
+	qint32 targetBaud_ = 115200, baud_ = 115200;
+	int timeoutMs_ = 0; // Zero selects the automatic baud-aware budget.
+	bool readMany_ = false;
 };
 } // namespace telemetry::integration::qt
 #endif // TELEMETRY_INTEGRATION_QT_SERIAL_TRANSPORT_HPP

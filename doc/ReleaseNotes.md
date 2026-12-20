@@ -5,6 +5,35 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-20: The serial transport is a link and a framer under LinkTransport
+
+`SerialTransport` no longer keeps its own timers, staging and discovery loop: it is a
+`LinkTransport` over a `SerialLink` (the port) and a `CobsFramer` (the COBS frames),
+as `TcpTransport` is over `TcpLink`. Nothing public changed: `connectTo`,
+`connectToWithEncoded`, `setTarget`, `open`, `setReadManyDiscovery`, `epochSession`,
+`setWriteChunkBytes`, `setTimeout` and the static limits are as they were, and so are
+the bytes on the line, the airtime deadline, the epoch-session fallback, the error
+texts and the `peerAddress()` JSON; `tests/serial_trace` holds that. `SerialTransport`
+is now a `LinkTransport` (so also a `SessionTransport`); it is `final`, so nothing
+derives from it.
+
+What a serial session gains is what a TCP one has with files: when the device lists its
+files but its descriptor cannot be used, the session stays open for the files
+(`filesOnly()`, `filesOnlyReached()`) instead of failing, Resource requests can be
+staged and their replies are delivered, `discoveryProgressed()` reports the descriptor
+being read, and a device's push is delivered as `pushReceived()` instead of ending the
+connection. Resource frames still have to fit the serial profile's 2048-byte body. A program
+that drives `SerialTransport` directly and waits for `descriptorReceived()` or
+`transportError()` must also handle `filesOnlyReached()`: a device with a listed but
+unusable descriptor used to end in `transportError()` and now ends in `filesOnlyReached()`. The
+`read_many_uart` example does.
+
+For `LinkTransport` subclasses: `Options` carries a `Texts` member (the wording of the
+failures; the defaults are TCP's), `Link::writesWholeFrames()` marks a medium that fails
+a short write, two protected hooks, `discoveryExchangeTimeoutMs()` and
+`packetTimeoutMs()`, set a deadline per exchange (and refuse a packet), and
+`discoverSerial()` is discovery for a device that lists its profiles.
+
 ## 2026-12-20: An admission says why it was refused in every client
 
 JS Static `admit(header, session)` returned a `boolean`; the other three clients
