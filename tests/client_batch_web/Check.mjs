@@ -11,7 +11,7 @@ const {
 	RpcBackend,
 	Status,
 	Batch,
-	BatchValueStatus : V
+	ValueStatus : V
 } = R;
 let checks = 0;
 const equal = (a, b) => {
@@ -72,7 +72,7 @@ function fixture(options = {})
 	};
 	const client = new DeviceClient(
 	    {backend, clock, matchesHeader : () => true, timeoutMs : 100, maxPending : 4, ...options});
-	truth(client.openSession(1, header));
+	truth(client.admit(header, 1));
 	return {client, clock, backend, started, disable : () => supported = false};
 }
 
@@ -379,8 +379,13 @@ for (const action of ['close', 'reset', 'readmit']) {
 		else {
 			f.client.resetSession();
 			if (action === 'readmit') {
-				truth(f.client.confirmSessionClosed(1));
-				truth(f.client.openSession(2, header));
+				truth(f.client.confirmQuiescence({
+					session : 1,
+					txReleased : true,
+					oldFramesExcluded : true,
+					remoteSessionClosed : true
+				}));
+				truth(f.client.admit(header, 2));
 			}
 		}
 		return 42;
@@ -583,7 +588,7 @@ for (const which of ['unsupported', 'rpc', 'count', 'request-limit', 'reply-limi
 			return new Promise(resolve => release = resolve);
 	}, {batch : true});
 	const client = new DeviceClient({backend, clock, matchesHeader : () => true, timeoutMs : 100});
-	truth(client.openSession(1, header));
+	truth(client.admit(header, 1));
 	const first = client.batch(cap(), mixed()), second = client.read(field(), 200);
 	await flush();
 	truth(backend.receive(frame(sent[0], reply([ [ 7, 1 ], [ 7, 4, 0, 0, u32Bytes(42) ] ]))));
@@ -608,7 +613,7 @@ for (const which of ['unsupported', 'rpc', 'count', 'request-limit', 'reply-limi
 		sent.push(packet.slice());
 	}, {batch : true});
 	const client = new DeviceClient({backend, clock, matchesHeader : () => true, timeoutMs : 100});
-	truth(client.openSession(1, header));
+	truth(client.admit(header, 1));
 	const p = client.batch(cap(), mixed());
 	await flush();
 	equal(sent.length, 1);
@@ -622,8 +627,9 @@ for (const which of ['unsupported', 'rpc', 'count', 'request-limit', 'reply-limi
 	truth(client.recoveryRequired);
 	truth(backend.receive(frame(sent[0], reply([ [ 7, 1 ], [ 7, 4, 0, 0, u32Bytes(42) ] ]))) ===
 	      false);
-	truth(client.confirmSessionClosed(1));
-	truth(client.openSession(2, header));
+	truth(client.confirmQuiescence(
+	    {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
+	truth(client.admit(header, 2));
 	equal(sent.length, 1);
 	client.close();
 }
@@ -634,7 +640,7 @@ for (const which of ['unsupported', 'rpc', 'count', 'request-limit', 'reply-limi
 		sent.push(packet.slice());
 	}, {batch : true, replyTimeoutMs : 10, maxRetries : 1});
 	const client = new DeviceClient({backend, clock, matchesHeader : () => true, timeoutMs : 100});
-	truth(client.openSession(1, header));
+	truth(client.admit(header, 1));
 	const p = client.batch(cap(), mixed());
 	await flush();
 	equal(sent.length, 1);
@@ -652,7 +658,7 @@ for (const which of ['unsupported', 'rpc', 'count', 'request-limit', 'reply-limi
 	const backend = new RpcBackend(() => {
 	                               }),
 	      client = new DeviceClient({backend, matchesHeader : () => true});
-	truth(client.openSession(1, header));
+	truth(client.admit(header, 1));
 	equal((await client.batch(cap(), read())).status, Status.Unsupported);
 	client.close();
 }

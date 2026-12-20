@@ -112,7 +112,7 @@ async function sequence(dynamic)
 		}
 		replies.push(hex(reply));
 		if (retire)
-			dynamic ? client.invalidate() : client.invalidateAdmission();
+			client.invalidate();
 		return reply;
 	}, {readMany : true, batch : true});
 	client = dynamic ? new DynamicClient({backend, timeoutMs : 5000})
@@ -120,7 +120,7 @@ async function sequence(dynamic)
 	if (dynamic)
 		equal(client.admit(schema, header, 17), Status.Ok);
 	else
-		truth(client.openSession(17, header));
+		truth(client.admit(header, 17));
 	const bind = (operation, id) => {
 		const result = client.bind(operation, id);
 		equal(result.status, Status.Ok);
@@ -151,8 +151,7 @@ async function sequence(dynamic)
 	                                            Batch.service(busy, dto(99)),
 	                                            Batch.service(service, dto(55))));
 	const results = [
-		dynamic ? await client.writeField(write, dto(1111)) : await client.write(write, dto(1111)),
-		dynamic ? await client.readField(read) : await client.read(read),
+		await client.write(write, dto(1111)), await client.read(read),
 		await client.command(command, dto(37)), await client.service(service, dto(99)),
 		await client.readMany(watch.binding), await batch()
 	];
@@ -170,7 +169,7 @@ async function sequence(dynamic)
 	equal(busyResult.endpointStatus, 3);
 	// A2: the device answered, so the read is Ok; its value could not be read.
 	corrupt = true;
-	results.push(dynamic ? await client.readField(read) : await client.read(read));
+	results.push(await client.read(read));
 	const unreadable = dynamic ? results[6].operation : results[6];
 	equal([ unreadable.status, unreadable.succeeded, results[6].valueStatus, results[6].value ],
 	      [ Status.Ok, true, 'InvalidPayload', undefined ]);
@@ -196,11 +195,11 @@ async function sequence(dynamic)
 	if (dynamic)
 		equal(second.admit(schema, header, 17), Status.Ok);
 	else
-		truth(second.openSession(17, header));
+		truth(second.admit(header, 17));
 	if (dynamic) {
 		const bound = second.bind('FieldWrite', 65536);
 		equal(bound.status, Status.Ok);
-		results.push(await second.writeField(bound.endpoint, dto(777)));
+		results.push(await second.write(bound.endpoint, dto(777)));
 	} else {
 		results.push(await second.write(control.Config, dto(777)));
 	}

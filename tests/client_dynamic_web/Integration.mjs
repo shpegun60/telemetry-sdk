@@ -69,7 +69,7 @@ const staticClient =
     new DeviceClient({backend : backend(), matchesHeader, timeoutMs : 5000, maxPending : 16});
 const dynamicClient = new DynamicClient({backend : backend(), timeoutMs : 5000, maxPending : 16});
 try {
-	truth(staticClient.openSession(17, header));
+	truth(staticClient.admit(header, 17));
 	equal(dynamicClient.admit(schema, header, 17), Status.Ok);
 	equal(dynamicClient.schema, schema);
 	equal(dynamicClient.session, 17);
@@ -100,7 +100,7 @@ try {
 	equal(watch.status, Status.Ok);
 	// These six calls are the normal runtime API: no generated DTOs or handwritten payloads.
 	const dynamicResults = [
-		await dynamicClient.readField(read), await dynamicClient.writeField(write, dto(1111)),
+		await dynamicClient.read(read), await dynamicClient.write(write, dto(1111)),
 		await dynamicClient.command(command, dto(37)),
 		await dynamicClient.service(service, dto(99)), await dynamicClient.readMany(watch.binding),
 		await dynamicClient.batch(tbm,
@@ -141,7 +141,7 @@ try {
 	await native('reset');
 	sent.length = 0;
 	const queued = [
-		dynamicClient.readField(counter), dynamicClient.writeField(write, dto(1111)),
+		dynamicClient.read(counter), dynamicClient.write(write, dto(1111)),
 		dynamicClient.command(command, dto(37)), dynamicClient.service(service, dto(99)),
 		dynamicClient.readMany(watch.binding), dynamicClient.batch(tbm, [ {endpoint : read} ])
 	];
@@ -163,7 +163,7 @@ try {
 	const empty = await dynamicClient.service(emptyService);
 	equal(empty.valueStatus, V.Ok);
 	equal(Object.keys(empty.value), []);
-	const emptyRead = await dynamicClient.readField(emptyField);
+	const emptyRead = await dynamicClient.read(emptyField);
 	equal(emptyRead.valueStatus, V.Ok);
 	equal(Object.keys(emptyRead.value), []);
 	equal(dynamicClient.bindReadMany(trm, [ read ]).status, Status.Unsupported);

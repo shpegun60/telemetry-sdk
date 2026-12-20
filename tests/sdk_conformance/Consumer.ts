@@ -58,7 +58,7 @@ export async function inspect(client: DynamicClient, bytes: Uint8Array)
 	client.admit(schema, bytes.subarray(0, 64), 17);
 	const field = client.bind('FieldRead', 65536);
 	if (field.status === 0) {
-		const result = await client.readField(field.endpoint);
+		const result = await client.read(field.endpoint);
 		// Runtime DTOs are unknown until narrowed by the application.
 		// @ts-expect-error Dynamic data is not a generated static DTO.
 		const wrong: number = result.value.number;

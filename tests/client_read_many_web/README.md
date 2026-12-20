@@ -17,7 +17,7 @@ underlying `ScalarCode` marker.
 const backend = new EncodedBackend(sendFrame, {readMany: true});
 const client = new DeviceClient({backend, matchesHeader: sdk.matchesHeader});
 // Transport integration forwards complete received frames to backend.receive().
-if (!client.openSession(session, descriptorHeader)) return;
+if (!client.admit(descriptorHeader, session)) return;
 
 // TRM1 is discovered by the application's existing Resource integration.
 const bound = client.bindReadMany(trm1, [sdk.device.Voltage,

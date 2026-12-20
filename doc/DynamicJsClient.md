@@ -44,7 +44,7 @@ read and write the path grammar of [WireV3](WireV3.md#paths); a flat name is
 escaped with `escapePathSegment`.
 
 Cache opaque endpoint bindings for repeated operations in that admission.
-`writeField(endpoint, value)`, `command(endpoint, request)` and
+`write(endpoint, value)`, `command(endpoint, request)` and
 `service(endpoint, request)` take ordinary schema-shaped values. A Void request
 uses omitted/undefined arguments; an empty Struct uses an actual empty object.
 IDs are resolved in the operation's category, not globally. Writable capability,
@@ -79,7 +79,7 @@ JS parsing/decoding, arrays, Promises and result copies allocate normally; this
 is not the C++ no-heap contract. U64/S64 remain BigInt. Retained raw bytes preserve
 float representations; Number does not preserve every NaN bit after re-encoding.
 An editor can retain the checked FieldRead `operation.payload` and use
-`writeFieldPreserving(writeEndpoint, editedValue, originalPayload, timeoutMs)`.
+`writePreserving(writeEndpoint, editedValue, originalPayload, timeoutMs)`.
 This optional typed path uses the same FIFO and codec, snapshots the seed before
 reading caller value getters, and preserves its exact F32/F64 NaN bytes whenever
 that leaf is still NaN. Finite edits encode normally. Exact seed length and all

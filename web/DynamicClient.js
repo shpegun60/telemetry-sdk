@@ -53,7 +53,7 @@ function memberSteps(model, typeId, suffix, path) {
 // - findType(): Look up a v3.1 type name in the admitted schema.
 // - bind()/bindReadMany(): Cache runtime contracts for one admission.
 // - endpoint(): A handle by path, group/.../endpoint[.member][[i]], for one admission.
-// - readField()/writeField()/command()/service()/readMany()/batch(): One core FIFO.
+// - read()/write()/command()/service()/readMany()/batch(): One core FIFO.
 // - process(): Advance the same core for controlled owner clocks.
 export class DynamicClient {
     #core;
@@ -123,10 +123,10 @@ export class DynamicClient {
             if (revision !== this.#revision || this.#closed)
                 return this.#closed ? Status.Closed : Status.NotAdmitted;
             this.#candidate = { model };
-            if (!this.#core.openSession(session, header))
+            if (!this.#core.admit(header, session))
                 return Status.NotAdmitted;
             if (revision !== this.#revision || this.#closed) {
-                this.#core.invalidateAdmission();
+                this.#core.invalidate();
                 return this.#closed ? Status.Closed : Status.NotAdmitted;
             }
             this.#token = { model, session, active: true };
@@ -147,7 +147,7 @@ export class DynamicClient {
         if (this.#token)
             this.#token.active = false;
         this.#cache.clear();
-        this.#core.invalidateAdmission();
+        this.#core.invalidate();
     }
     confirmQuiescence(proof) {
         try {
@@ -160,7 +160,7 @@ export class DynamicClient {
                 this.#projecting || this.#core.pendingCount || session !== this.#core.session ||
                 txReleased !== true || oldFramesExcluded !== true || remoteSessionClosed !== true)
                 return false;
-            if (!this.#core.confirmSessionClosed(session))
+            if (!this.#core.confirmQuiescence({ session, txReleased: true, oldFramesExcluded: true, remoteSessionClosed: true }))
                 return false;
             this.#quiescent = true;
             return true;
@@ -223,13 +223,13 @@ export class DynamicClient {
         this.#cache.set(key, result);
         return result;
     }
-    readField(endpoint, timeoutMs) {
+    read(endpoint, timeoutMs) {
         return this.#produce(() => this.#submit('FieldRead', endpoint, undefined, timeoutMs));
     }
-    writeField(endpoint, value, timeoutMs) {
+    write(endpoint, value, timeoutMs) {
         return this.#produce(() => this.#submit('FieldWrite', endpoint, value, timeoutMs));
     }
-    writeFieldPreserving(endpoint, value, originalPayload, timeoutMs) {
+    writePreserving(endpoint, value, originalPayload, timeoutMs) {
         return this.#produce(() => this.#submit('FieldWrite', endpoint, value, timeoutMs, originalPayload, true));
     }
     command(endpoint, value = undefined, timeoutMs) {
@@ -242,7 +242,7 @@ export class DynamicClient {
     // A handle by path (plan section 15): group/.../endpoint, then .member and [i]
     // for part of a Field. It is resolved once against the admitted descriptor and
     // keeps working until another admission. read(), write(value) and call(value)
-    // return the requests readField()/writeField()/command()/service() return; a
+    // return the requests read()/write()/command()/service() return; a
     // member's read() projects the value. A missing path, a wrong kind or a
     // read-only write throws, naming the path, as the generated device does.
     endpoint(path) {
@@ -268,7 +268,7 @@ export class DynamicClient {
             const bound = usable('FieldRead');
             if (bound.status !== Status.Ok)
                 return this.#refused('FieldRead', bound.status);
-            const pending = this.readField(bound.endpoint, timeoutMs);
+            const pending = this.read(bound.endpoint, timeoutMs);
             if (!member)
                 return pending;
             return this.#map(pending, (result) => {
@@ -288,7 +288,7 @@ export class DynamicClient {
             const bound = usable('FieldWrite');
             if (bound.status !== Status.Ok)
                 return this.#refused('FieldWrite', bound.status);
-            return this.writeField(bound.endpoint, value, timeoutMs);
+            return this.write(bound.endpoint, value, timeoutMs);
         };
         const call = (...args) => {
             if (found.category === 0)

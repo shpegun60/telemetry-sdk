@@ -19,7 +19,7 @@
 namespace telemetry::integration::read_many {
 namespace static_wire = ::telemetry::protocol::encoded::read_many;
 
-using StaticValueStatus = ::telemetry::client::StaticValueStatus;
+using ValueStatus = ::telemetry::client::ValueStatus;
 
 namespace detail {
 struct StaticReadManyAccess;
@@ -94,11 +94,11 @@ class StaticReadManyItem {
 public:
 	std::uint32_t id = 0;
 	static_wire::ItemStatus status = static_wire::ItemStatus::ReadError;
-	StaticValueStatus valueStatus = StaticValueStatus::NoValue;
+	ValueStatus valueStatus = ValueStatus::NoValue;
 
 	[[nodiscard]] bool hasValue() const noexcept
 	{
-		return valueStatus == StaticValueStatus::Ok && status == static_wire::ItemStatus::Ok;
+		return valueStatus == ValueStatus::Ok && status == static_wire::ItemStatus::Ok;
 	}
 
 	[[nodiscard]] const T& value() const noexcept
@@ -143,7 +143,7 @@ template<class... T>
 class StaticReadManyResult {
 public:
 	client::ResultView operation{};
-	StaticValueStatus valueStatus = StaticValueStatus::Stale;
+	ValueStatus valueStatus = ValueStatus::Stale;
 	static constexpr std::size_t count = sizeof...(T);
 
 	template<std::size_t I>
@@ -268,10 +268,10 @@ struct StaticReadManyAccess {
 		result.operation = operation;
 		if (!current(owner, binding))
 			return;
-		result.valueStatus = StaticValueStatus::NoValue;
+		result.valueStatus = ValueStatus::NoValue;
 		if (!operation.succeeded())
 			return;
-		result.valueStatus = StaticValueStatus::InvalidPayload;
+		result.valueStatus = ValueStatus::InvalidPayload;
 		if (operation.operation != client::Operation::ReadMany)
 			return;
 		const auto parsed = static_wire::parseReply(operation.payload, binding.ids_);
@@ -294,7 +294,7 @@ struct StaticReadManyAccess {
 			    ...);
 		}(std::index_sequence_for<T...>{});
 		if (!current(owner, binding)) {
-			result.valueStatus = StaticValueStatus::Stale;
+			result.valueStatus = ValueStatus::Stale;
 			return;
 		}
 		// A reply that cannot be read whole publishes no item (A2, G3): an
@@ -303,12 +303,12 @@ struct StaticReadManyAccess {
 			result.items_ = {};
 			return;
 		}
-		result.valueStatus = StaticValueStatus::Ok;
+		result.valueStatus = ValueStatus::Ok;
 		std::apply(
 		    [](auto&... item) noexcept {
 			    ((item.valueStatus = item.status == static_wire::ItemStatus::Ok
-			                             ? StaticValueStatus::Ok
-			                             : StaticValueStatus::NoValue),
+			                             ? ValueStatus::Ok
+			                             : ValueStatus::NoValue),
 			     ...);
 		    },
 		    result.items_);

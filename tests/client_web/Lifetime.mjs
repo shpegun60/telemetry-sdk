@@ -69,7 +69,7 @@ function rpcControlled(options = {})
 	    }),
 	    {fragmentBytes : 24, ackTimeoutMs : 10, pollIntervalMs : 0, maxRetries : 1, ...options});
 	const client = new DeviceClient({backend, clock, matchesHeader : () => true, timeoutMs : 1000});
-	truth(client.openSession(1, header));
+	truth(client.admit(header, 1));
 	return {clock, calls, backend, client};
 }
 
@@ -180,15 +180,26 @@ for (const lateReject of [false, true]) {
 	await flush();
 	equal(calls.length, 1);
 	equal(client.recoveryRequired, false);
-	equal(client.openSession(2, header), false);
-	equal(client.confirmSessionClosed(1), false); // still admitted
+	equal(client.admit(header, 2), false);
+	equal(
+	    client.confirmQuiescence(
+	        {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}),
+	    false); // still admitted
 	client.resetSession();
-	equal(client.confirmSessionClosed(2), false);
+	equal(
+	    client.confirmQuiescence(
+	        {session : 2, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}),
+	    false);
 	equal(backend.confirmSessionClosed(2), false);
-	truth(client.confirmSessionClosed(1)); // test port has now closed/drained its old session
+	truth(client.confirmQuiescence({
+		session : 1,
+		txReleased : true,
+		oldFramesExcluded : true,
+		remoteSessionClosed : true
+	})); // test port has now closed/drained its old session
 	// A5 (G4): after the evidence the next session is any non-zero one; 2 here.
-	equal(client.openSession(0, header), false);
-	truth(client.openSession(2, header));
+	equal(client.admit(header, 0), false);
+	truth(client.admit(header, 2));
 	const current = client.command(ops[2], 22);
 	await flush();
 	equal(calls.length, 2);
@@ -207,7 +218,8 @@ for (const lateReject of [false, true]) {
 	client.close();
 	equal((await queued).status, Status.Cancelled);
 	equal(client.drained, false);
-	truth(client.confirmSessionClosed(2));
+	truth(client.confirmQuiescence(
+	    {session : 2, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
 	truth(client.drained);
 }
 
@@ -225,16 +237,20 @@ for (const throws of [false, true]) {
 		}
 	};
 	const client = new DeviceClient({backend, clock, matchesHeader : () => true});
-	truth(client.openSession(1, header));
+	truth(client.admit(header, 1));
 	const first = client.command(ops[2], 11);
 	await flush();
 	client.resetSession();
 	equal((await first).status, Status.SessionLost);
-	equal(client.confirmSessionClosed(1), false);
-	equal(client.openSession(2, header), false);
+	equal(
+	    client.confirmQuiescence(
+	        {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}),
+	    false);
+	equal(client.admit(header, 2), false);
 	allow = true;
-	truth(client.confirmSessionClosed(1));
-	truth(client.openSession(2, header));
+	truth(client.confirmQuiescence(
+	    {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
+	truth(client.admit(header, 2));
 	client.close();
 	truth(client.drained);
 }
@@ -248,21 +264,27 @@ for (const throws of [false, true]) {
 		execute : (request, context) =>
 		    new Promise(resolve => starts.push({request, context, resolve})),
 		confirmSessionClosed : generation => {
-		    nested = client.confirmSessionClosed(generation);
-		    opening = client.openSession(generation + 1, header);
+		    nested = client.confirmQuiescence({
+			    session : generation,
+			    txReleased : true,
+			    oldFramesExcluded : true,
+			    remoteSessionClosed : true
+		    });
+		    opening = client.admit(header, generation + 1);
 		    return true;
 		}
 	};
 	client = new DeviceClient({backend, matchesHeader : () => true});
-	truth(client.openSession(1, header));
+	truth(client.admit(header, 1));
 	const old = client.command(ops[2], 11);
 	await flush();
 	client.resetSession();
 	equal((await old).status, Status.SessionLost);
-	truth(client.confirmSessionClosed(1));
+	truth(client.confirmQuiescence(
+	    {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
 	equal(nested, false);
 	equal(opening, false);
-	truth(client.openSession(2, header));
+	truth(client.admit(header, 2));
 	const current = client.command(ops[2], 22);
 	await flush();
 	equal(starts.length, 2);
@@ -274,7 +296,8 @@ for (const throws of [false, true]) {
 	client.close();
 	equal((await queued).status, Status.Cancelled);
 	equal(client.drained, false);
-	truth(client.confirmSessionClosed(2));
+	truth(client.confirmQuiescence(
+	    {session : 2, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
 	truth(client.drained);
 }
 
@@ -291,13 +314,16 @@ for (const invalid of [() => 1, () => ({}), () => Promise.resolve(true),
 		confirmSessionClosed : invalid
 	};
 	const client = new DeviceClient({backend, matchesHeader : () => true});
-	truth(client.openSession(1, header));
+	truth(client.admit(header, 1));
 	const old = client.command(ops[2], 11);
 	await flush();
 	client.resetSession();
 	equal((await old).status, Status.SessionLost);
-	equal(client.confirmSessionClosed(1), false);
-	equal(client.openSession(2, header), false);
+	equal(
+	    client.confirmQuiescence(
+	        {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}),
+	    false);
+	equal(client.admit(header, 2), false);
 	await flush();
 	equal(starts, 1);
 	client.close();
@@ -311,13 +337,13 @@ for (const invalid of [() => 1, () => ({}), () => Promise.resolve(true),
 		execute : async () => ({dispatch : 0, endpointStatus : 0, payload : u32Bytes(5)})
 	};
 	const client = new DeviceClient({backend, matchesHeader : () => true});
-	truth(client.openSession(1, header));
+	truth(client.admit(header, 1));
 	equal((await client.read(ops[4])).value, 5);
-	equal(client.openSession(2, header), false);
+	equal(client.admit(header, 2), false);
 	client.resetSession();
 	truth(client.confirmQuiescence(
 	    {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
-	truth(client.openSession(2, header));
+	truth(client.admit(header, 2));
 	client.close();
 	truth(client.drained);
 }
@@ -329,15 +355,16 @@ for (const fromExchange of [false, true]) {
 	    new Promise((resolve, reject) => calls.push({packet, context, resolve, reject}));
 	const backend = fromExchange ? EncodedBackend.fromExchange(send) : new EncodedBackend(send);
 	const client = new DeviceClient({backend, clock, matchesHeader : () => true});
-	truth(client.openSession(1, header));
+	truth(client.admit(header, 1));
 	const first = client.command(ops[2], 11);
 	await flush();
 	truth(first.cancel());
 	equal((await first).status, Status.OutcomeUnknown);
 	truth(client.recoveryRequired);
-	equal(client.openSession(2, header), false);
-	truth(client.confirmSessionClosed(1));
-	truth(client.openSession(2, header));
+	equal(client.admit(header, 2), false);
+	truth(client.confirmQuiescence(
+	    {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
+	truth(client.admit(header, 2));
 	const current = client.command(ops[2], 22);
 	await flush();
 	equal(calls.length, 2);
@@ -371,7 +398,7 @@ for (const rejectTransfer of [false, true]) {
 		                                   calls.push({packet, context, resolve, reject});
 	                                   }));
 	const client = new DeviceClient({backend, clock, matchesHeader : () => true});
-	truth(client.openSession(1, header));
+	truth(client.admit(header, 1));
 	const first = client.read(ops[4], 10), expired = client.read(ops[4], 5);
 	let completed = 0;
 	first.then(() => ++completed);
@@ -413,14 +440,15 @@ for (const rejectTransfer of [false, true]) {
 		                                   calls.push({packet, context, resolve, reject});
 	                                   }));
 	const client = new DeviceClient({backend, matchesHeader : () => true});
-	truth(client.openSession(1, header));
+	truth(client.admit(header, 1));
 	const old = client.read(ops[4]);
 	await flush();
 	truth(backend.receive(encodedReply(calls[0].packet, 1)));
 	equal((await old).status, Status.Ok);
 	client.resetSession();
-	truth(client.confirmSessionClosed(1));
-	truth(client.openSession(2, header));
+	truth(client.confirmQuiescence(
+	    {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
+	truth(client.admit(header, 2));
 	const current = client.read(ops[4]);
 	await flush();
 	const queued = client.read(ops[4]);
@@ -455,7 +483,7 @@ for (const rejectRelease of [false, true]) {
 		})
 	};
 	const client = new DeviceClient({backend, matchesHeader : () => true});
-	truth(client.openSession(1, header));
+	truth(client.admit(header, 1));
 	equal((await client.read(ops[4])).status, Status.Ok);
 	const next = client.read(ops[4]);
 	await flush();
@@ -486,15 +514,20 @@ for (const rejectRelease of [false, true]) {
 			    // This fake has no physical I/O; synchronous settlement proves quiescence.
 			    resolve({});
 			    if (request.session === 1) {
-				    truth(client.confirmSessionClosed(1));
-				    truth(client.openSession(2, header));
+				    truth(client.confirmQuiescence({
+					    session : 1,
+					    txReleased : true,
+					    oldFramesExcluded : true,
+					    remoteSessionClosed : true
+				    }));
+				    truth(client.admit(header, 2));
 				    fresh = client.read(ops[4]);
 			    }
 		    }, {once : true});
 		})
 	};
 	client = new DeviceClient({backend, clock, matchesHeader : () => true});
-	truth(client.openSession(1, header));
+	truth(client.admit(header, 1));
 	const old = client.command(ops[2], 11);
 	await flush();
 	truth(starts[0].context.handoff(true));

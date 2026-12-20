@@ -429,10 +429,7 @@ class SessionOwner {
 	}
 	private invalidate(): void
 	{
-		if (this.core instanceof DynamicClient)
-			this.core.invalidate();
-		else
-			this.core.invalidateAdmission();
+		this.core.invalidate();
 		for (const request of [...this.requests])
 			request.raw.cancel();
 	}
@@ -583,7 +580,7 @@ class SessionOwner {
 			this.active = candidate;
 			const admitted = this.core instanceof DynamicClient
 			                     ? this.core.admit(schema!, candidate.header, candidate.session) === Status.Ok
-			                     : this.core.openSession(candidate.session, candidate.header);
+			                     : this.core.admit(candidate.header, candidate.session);
 			if (!admitted)
 				throw new ConnectionError('AdmissionFailed', 'Client admission refused the bootstrap');
 			this.current(revision, controller.signal);
@@ -623,11 +620,9 @@ class SessionOwner {
 		if (!retirement.lease.locallyClosed || this.requests.size || this.core.pendingCount)
 			return false;
 		if (!retirement.admitted) return true;
-		return this.core instanceof DynamicClient
-		           ? this.core.confirmQuiescence({session : retirement.lease.session,
-			                                 txReleased : true, oldFramesExcluded : true,
-			                                 remoteSessionClosed : true})
-		           : this.core.confirmSessionClosed(retirement.lease.session);
+		return this.core.confirmQuiescence({session : retirement.lease.session,
+		                                    txReleased : true, oldFramesExcluded : true,
+		                                    remoteSessionClosed : true});
 	}
 
 	close(): Promise<void>
@@ -877,11 +872,11 @@ class SessionOwner {
 				return this.refused(operation, Status.InvalidArgument);
 			const binding = this.core.bind(operation, endpoint);
 			if (binding.status !== Status.Ok) return this.refused(operation, binding.status);
-			raw = operation === 'FieldRead' ? this.core.readField(binding.endpoint, timeoutMs)
+			raw = operation === 'FieldRead' ? this.core.read(binding.endpoint, timeoutMs)
 			      : operation === 'FieldWrite'
 			          ? preserving
-			                ? this.core.writeFieldPreserving(binding.endpoint, value, seed!, timeoutMs)
-			                : this.core.writeField(binding.endpoint, value, timeoutMs)
+			                ? this.core.writePreserving(binding.endpoint, value, seed!, timeoutMs)
+			                : this.core.write(binding.endpoint, value, timeoutMs)
 			      : operation === 'Command' ? this.core.command(binding.endpoint, value, timeoutMs)
 			                                : this.core.service(binding.endpoint, value, timeoutMs);
 		} else {

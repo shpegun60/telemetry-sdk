@@ -34,6 +34,55 @@ a short write, two protected hooks, `discoveryExchangeTimeoutMs()` and
 `packetTimeoutMs()`, set a deadline per exchange (and refuse a packet), and
 `discoverSerial()` is discovery for a device that lists its profiles.
 
+## 2026-12-20: One client API: one `ValueStatus`, one set of operation names
+
+The four clients (C++ Static and Dynamic, JS Static and Dynamic) say the same thing
+the same way. A program's outcomes do not change; only names, one number and one
+argument order do.
+
+**One `ValueStatus`.** `client::ValueStatus {Ok, Stale, NoValue, InvalidPayload}` is
+defined once, in `client/ClientResult.hpp`, and `dynamic::ValueStatus`,
+`read_many::ValueStatus` and `batch::ValueStatus` are that type. Gone:
+`client::StaticValueStatus`, `read_many::StaticValueStatus` and
+`batch::StaticValueStatus` (say `ValueStatus`), the JS `BatchValueStatus` (say
+`ValueStatus`; it was the same object), and the value `TypeMismatch` of the Dynamic
+client's status. No client ever produced `TypeMismatch` for a binding that is
+current: its three sites (a Dynamic result, a ReadMany result, a Batch result) ran
+only after `isCurrent()` had passed, which already means the contract matches, and
+now report `Stale` if they were ever reached. Code that names
+`ValueStatus::TypeMismatch` stops compiling; delete the branch.
+
+**The numbers are fixed.** `client::ValueStatus` is `Ok = 0, Stale = 1, NoValue = 2,
+InvalidPayload = 4`, pinned by `static_assert`s beside the enum. 3 was the Dynamic
+client's `TypeMismatch`; it is reserved, never produced and never reused. The
+Dynamic client's numbers are therefore exactly what they were, and the UX
+recordings, which store them (`value_status` in `batches` and `samples`, and the
+client's JSON export), keep their meaning: no schema change, no reader mapping.
+The Static clients' `InvalidPayload` changes from 3 to 4. Nothing stores a Static
+client's number: no wire frame carries it (the wire has its own item status), and
+the UX library and the client record only results of the Dynamic client
+(and its ReadMany and Batch). Code that compares by name does not notice.
+
+**Operation names.**
+
+| Client | Before | Now |
+| --- | --- | --- |
+| C++ Dynamic | `readField`, `writeField` (`read`, `write` already forwarded to them) | `read`, `write` |
+| JS Dynamic | `readField`, `writeField`, `writeFieldPreserving` | `read`, `write`, `writePreserving` |
+| C++ Static, C++ Dynamic | `admitDescriptor(header, session)` beside `admit` | `admit(header, session)` only |
+| C++ Static, C++ Dynamic | `invalidateAdmission()` beside `invalidate()` | `invalidate()` only |
+| JS Static | `openSession(session, header)` | `admit(header, session)` (the arguments swap) |
+| JS Static | `invalidateAdmission()` | `invalidate()` |
+| C++ Static, JS Static | `confirmSessionClosed(session)` of the client | `confirmQuiescence({session, true, true, true})`; the Backend hook `confirmSessionClosed` stays |
+
+The Workbench and Inspector models keep their own `readField(binding, callback)`:
+they are models over a client, not one of the four clients. JS Static keeps
+`resetSession()`. Its client-level `confirmSessionClosed(session)` is gone: call
+`confirmQuiescence({session, txReleased: true, oldFramesExcluded: true,
+remoteSessionClosed: true})`. The backend hook of that name stays.
+
+There are no deprecated aliases: the old names are removed, not kept for a release.
+
 ## 2026-12-20: The slot and detail headers that only forwarded are gone
 
 Ten headers left from the move to `lib/common` only included their new place. Include

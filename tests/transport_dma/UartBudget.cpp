@@ -126,7 +126,7 @@ struct Harness {
 		device = {};
 		const ts::descriptor::Descriptor descriptor{model};
 		CHECK(descriptor.read(0, Policy::observedHeader).written == 64);
-		CHECK(client.admitDescriptor(Policy::observedHeader, 1) == tc::Status::Ok);
+		CHECK(client.admit(Policy::observedHeader, 1) == tc::Status::Ok);
 	}
 
 	~Harness()

@@ -124,7 +124,7 @@ void FreeRtosPort::step() noexcept
 
 void FreeRtosPort::run() noexcept
 {
-	const auto admitted = client_.admitDescriptor(header_, generation_);
+	const auto admitted = client_.admit(header_, generation_);
 	admission_.store(admitted);
 	if (admitted == cl::Status::Ok) {
 		const TickType_t pollTicks = std::max<TickType_t>(1, pdMS_TO_TICKS(1));

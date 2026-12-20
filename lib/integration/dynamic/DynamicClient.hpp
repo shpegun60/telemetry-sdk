@@ -33,13 +33,8 @@ struct BatchAccess;
 
 namespace telemetry::integration::dynamic {
 
-enum class ValueStatus : std::uint8_t {
-	Ok,
-	Stale,
-	NoValue,
-	TypeMismatch,
-	InvalidPayload
-};
+// The one value status of every client (client::ValueStatus).
+using ValueStatus = client::ValueStatus;
 
 // The original operation outcome is independent of runtime value availability.
 // Both operation.payload and value borrow storage only until the callback ends.
@@ -455,7 +450,7 @@ public:
 		state_.active = true;
 		state_.revoked = false;
 		std::copy(observedHeader.begin(), observedHeader.end(), state_.header.begin());
-		const auto result = core_.admitDescriptor(observedHeader, session);
+		const auto result = core_.admit(observedHeader, session);
 		if (result != client::Status::Ok) {
 			state_ = previous;
 			return result;
@@ -557,35 +552,19 @@ public:
 	}
 
 	template<class F>
-	[[nodiscard]] client::Submission readField(const EndpointBinding& endpoint, F&& callback,
-	                                           std::uint32_t timeoutMs = 30000) noexcept
+	[[nodiscard]] client::Submission read(const EndpointBinding& endpoint, F&& callback,
+	                                      std::uint32_t timeoutMs = 30000) noexcept
 	{
 		return submitOperation(client::Operation::FieldRead, endpoint, {},
 		                       std::forward<F>(callback), timeoutMs);
 	}
 
 	template<class F>
-	[[nodiscard]] client::Submission writeField(const EndpointBinding& endpoint,
-	                                            client::Input payload, F&& callback,
-	                                            std::uint32_t timeoutMs = 30000) noexcept
-	{
-		return submitOperation(client::Operation::FieldWrite, endpoint, payload,
-		                       std::forward<F>(callback), timeoutMs);
-	}
-
-	// The Static client's names (A1); readField and writeField are the older ones.
-	template<class F>
-	[[nodiscard]] client::Submission read(const EndpointBinding& endpoint, F&& callback,
-	                                      std::uint32_t timeoutMs = 30000) noexcept
-	{
-		return readField(endpoint, std::forward<F>(callback), timeoutMs);
-	}
-
-	template<class F>
 	[[nodiscard]] client::Submission write(const EndpointBinding& endpoint, client::Input payload,
 	                                       F&& callback, std::uint32_t timeoutMs = 30000) noexcept
 	{
-		return writeField(endpoint, payload, std::forward<F>(callback), timeoutMs);
+		return submitOperation(client::Operation::FieldWrite, endpoint, payload,
+		                       std::forward<F>(callback), timeoutMs);
 	}
 
 	// A whole scalar or enum Field written from a plain value (D2): a number,
@@ -613,8 +592,8 @@ public:
 		const auto size = detail::encodePlain(state_.schema, endpoint.requestType_, value, bytes);
 		if (size == 0 || size != endpoint.requestBytes_)
 			return {client::Status::InvalidArgument, {}};
-		return writeField(endpoint, client::Input{bytes.data(), size}, std::forward<F>(callback),
-		                  timeoutMs);
+		return write(endpoint, client::Input{bytes.data(), size}, std::forward<F>(callback),
+		             timeoutMs);
 	}
 
 	template<class F>
@@ -713,8 +692,8 @@ public:
 			if (!bound)
 				return {bound.status, {}};
 			if (!member_)
-				return client_->readField(bound.endpoint, std::forward<F>(callback), timeoutMs);
-			return client_->readField(
+				return client_->read(bound.endpoint, std::forward<F>(callback), timeoutMs);
+			return client_->read(
 			    bound.endpoint,
 			    [owner = client_, leaf = leafType_, offset = offset_, size = size_,
 			     fn = std::forward<F>(callback)](const DynamicResult& whole) mutable noexcept {
@@ -745,8 +724,7 @@ public:
 			const auto bound = binding(client::Operation::FieldWrite);
 			if (!bound)
 				return {bound.status, {}};
-			return client_->writeField(bound.endpoint, payload, std::forward<F>(callback),
-			                           timeoutMs);
+			return client_->write(bound.endpoint, payload, std::forward<F>(callback), timeoutMs);
 		}
 
 		// The Field written from a plain value, as DynamicClient::write(binding,
@@ -871,7 +849,7 @@ public:
 	void invalidate() noexcept
 	{
 		state_.active = false;
-		core_.invalidateAdmission();
+		core_.invalidate();
 	}
 
 	// A proof cannot be supplied from a callback or while any request is occupied.
@@ -1047,14 +1025,15 @@ private:
 		result.valueStatus = ValueStatus::NoValue;
 		if (!operation.succeeded())
 			return result;
-		// A reply of another operation cannot be read as this one's (A2, G2);
-		// TypeMismatch is for a schema whose types no longer match the binding.
+		// A reply of another operation cannot be read as this one's (A2, G2).
 		if (operation.operation != endpoint.operation_) {
 			result.valueStatus = ValueStatus::InvalidPayload;
 			return result;
 		}
+		// Defensive, not reached while isCurrent() holds: a binding whose
+		// contract no longer matches is as stale as one of an earlier schema.
 		if (!contractsMatch(endpoint)) {
-			result.valueStatus = ValueStatus::TypeMismatch;
+			result.valueStatus = ValueStatus::Stale;
 			return result;
 		}
 		if (endpoint.responseType_ == 0)
