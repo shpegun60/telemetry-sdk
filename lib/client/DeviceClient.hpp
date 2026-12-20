@@ -66,6 +66,9 @@ public:
 	// own count of admissions.
 	[[nodiscard]] Status admit(Input header, std::uint32_t session) noexcept
 	{
+		// Closed first, as the JS client answers: close() is final, whatever else is pending.
+		if (queue_.closing())
+			return Status::Closed;
 		if (backend_.recoveryRequired())
 			return Status::RecoveryRequired;
 		if (!quiescent_)

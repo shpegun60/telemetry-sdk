@@ -299,9 +299,14 @@ const systemClock: Clock = {
 	setTimeout : (callback, milliseconds) => setTimeout(callback, milliseconds),
 	clearTimeout : handle => clearTimeout(handle as ReturnType<typeof setTimeout>),
 };
-const bytes = (input: ByteInput): Uint8Array =>
-    input instanceof ArrayBuffer ? new Uint8Array(input)
-                                 : new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+const bytes = (input: ByteInput): Uint8Array => {
+	if (input instanceof ArrayBuffer)
+		return new Uint8Array(input);
+	// Not bytes (an object, a string, an array) must throw, not read as empty.
+	if (!ArrayBuffer.isView(input))
+		throw new TypeError('Bytes required');
+	return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+};
 const u32 = (n: number): boolean => Number.isInteger(n) && n >= 0 && n <= 0xffffffff;
 const typedArrayLength =
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), 'length')!.get!;
@@ -345,6 +350,9 @@ export interface BackendContext extends ExchangeContext {
 	// Explicit admission revocation after a prior authorized execution-capable handoff.
 	// A denied new handoff then preserves passive correlation until a terminal event/abort.
 	admissionRevoked?(): boolean;
+	// The send that followed the latest handoff threw before the packet left the host:
+	// that handoff no longer makes the outcome possibly executed (an earlier one stays).
+	notSent?(): void;
 }
 export interface Backend {
 	// Pure synchronous opt-in for optional operations; legacy operations do not need a hook.
@@ -409,6 +417,7 @@ interface Pending {
 	decode?: (input: ByteInput) => unknown;
 	controller: AbortController;
 	possibleExecution: boolean;
+	possibleBeforeHandoff?: boolean;
 	checkedReadMany?: WireResult;
 	batch?: BatchState;
 	done: boolean;
@@ -1292,8 +1301,14 @@ export class DeviceClient {
 						    this.finish(pending, Status.Timeout);
 						    return false;
 					    }
+					    pending.possibleBeforeHandoff = pending.possibleExecution;
 					    pending.possibleExecution ||= mayExecute;
 					    return true;
+					},
+					notSent : () => {
+					    if (!pending.done && pending === this.active &&
+					        pending.possibleBeforeHandoff !== undefined)
+						    pending.possibleExecution = pending.possibleBeforeHandoff;
 					}
 				};
 				const release = () => {
@@ -1426,8 +1441,11 @@ export class DeviceClient {
 		if (uncertain) {
 			this.recoveryEpoch = pending.request.session;
 			this.admitted = false;
+			// Reads change nothing on the device, a Batch of reads included (as the
+			// C++ Encoded backend's batch::onlyReads decides): those keep Timeout.
 			if (pending.possibleExecution && pending.request.operation !== 'FieldRead' &&
-			    pending.request.operation !== 'ReadMany')
+			    pending.request.operation !== 'ReadMany' &&
+			    !(pending.batch && pending.batch.entries.every(entry => entry.operation === 'FieldRead')))
 				status = Status.OutcomeUnknown;
 		}
 		pending.done = true;
@@ -1637,6 +1655,8 @@ class EncodedEngine implements Backend {
 					    });
 				} catch (error) {
 					detach();
+					// A send that throws did not send: nothing left the host.
+					context.notSent?.();
 					finish(undefined, error);
 				}
 			};
@@ -1762,6 +1782,8 @@ export interface RpcOptions {
 	transactionId: number;
 	fileIndex?: number;
 	fragmentBytes?: number;
+	// Packets one exchange may send. rpcPacketExchange defaults to 256; an RpcBackend
+	// has none unless it is given (Infinity: none): the caller's timeout ends a wait.
 	maxPackets?: number;
 	maxReplyBytes?: number;
 	maxRequestBytes?: number;
@@ -1875,7 +1897,8 @@ async function rpcPacketExchange(exchange: (packet: Uint8Array) => Uint8Array | 
 	integer(fileIndex, 0, 0xffffffff, 'File index must be u32');
 	integer(id, 0, 0xffffffff, 'Endpoint ID must be u32');
 	integer(fragmentBytes, 24, 65535, 'First WRITE must fit the RPC header');
-	integer(maxPackets, 1, 1000000, 'Packet budget');
+	if (maxPackets !== Infinity)
+		integer(maxPackets, 1, 1000000, 'Packet budget');
 	integer(maxReplyBytes, 32, 0xffffffff, 'Reply byte budget');
 	integer(maxRequestBytes, 24, 0xffffffff, 'Request byte budget');
 	ensure(payload.length <= maxRequestBytes - 24, 'Request exceeds byte budget');
@@ -2052,14 +2075,15 @@ export class RpcBackend implements Backend {
 	{
 		this.options = Object.freeze({...options});
 		const ack = options.ackTimeoutMs ?? 1000, poll = options.pollIntervalMs ?? 10,
-		      retries = options.maxRetries ?? 2;
+		      retries = options.maxRetries ?? 3;
 		if (!Number.isFinite(ack) || ack <= 0 || ack > 0x7fffffff || !Number.isFinite(poll) ||
 		    poll < 0 || poll > 0x7fffffff || !Number.isSafeInteger(retries) || retries < 0 ||
 		    retries > 1000)
 			throw new RangeError('RPC retry/poll policy');
 		integer(options.fileIndex ?? 0, 0, 0xffffffff, 'File index');
 		integer(options.fragmentBytes ?? 48, 24, 65535, 'Fragment capacity');
-		integer(options.maxPackets ?? 256, 1, 1000000, 'Packet budget');
+		if (options.maxPackets !== undefined && options.maxPackets !== Infinity)
+			integer(options.maxPackets, 1, 1000000, 'Packet budget');
 		integer(options.maxRequestBytes ?? 1048576, 24, 0xffffffff, 'Request capacity');
 		integer(options.maxReplyBytes ?? 1048576, 32, 0xffffffff, 'Reply capacity');
 	}
@@ -2107,7 +2131,7 @@ export class RpcBackend implements Backend {
 			if (context.signal.aborted)
 				throw new BackendFailure(Status.Cancelled, 'RPC cancelled');
 			const final = packet[0] === 4 && packet[13] === 1;
-			const maximum = this.options.maxRetries ?? 2;
+			const maximum = this.options.maxRetries ?? 3;
 			for (let attempt = 0;; ++attempt) {
 				try {
 					const reply = await this.attempt(packet, context, final);
@@ -2130,7 +2154,12 @@ export class RpcBackend implements Backend {
 		try {
 			outcome = await rpcPacketExchange(
 			    exchange, request.operation, request.endpointId, request.payload,
-			    {...this.options, transactionId : request.requestId}, true,
+			    // No packet budget of the backend's own: a Pending Service waits for the
+			    // caller's timeout, as the native client does (maxPackets, if the
+			    // caller sets it, still applies).
+			    {...this.options, maxPackets : this.options.maxPackets ?? Infinity,
+			     transactionId : request.requestId},
+			    true,
 			    pollInterval > 0 ? () => this.delay(pollInterval, context) : undefined);
 		} catch (error) {
 			if (error instanceof BackendFailure)

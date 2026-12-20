@@ -203,6 +203,12 @@ export function demoWebSocket(baseUrl: string|URL,
 				                              `${path}: HTTP ${response.status}`);
 			    }
 			    if (!response.body?.getReader) {
+				    // Without a stream the body cannot be cut short: refuse on the
+				    // declared length first, before the whole body is read into memory.
+				    const declared = Number(response.headers?.get?.('content-length'));
+				    if (Number.isFinite(declared) && declared > maximum)
+					    throw new ConnectionError('BootstrapFailed',
+					                              `${path}: response exceeds its byte limit`);
 				    const data = new Uint8Array(await bounded(response.arrayBuffer()));
 				    if (data.byteLength > maximum)
 					    throw new ConnectionError('BootstrapFailed',

@@ -229,6 +229,7 @@ export interface BackendContext extends ExchangeContext {
     readonly clock: Clock;
     handoff(mayExecute: boolean): boolean;
     admissionRevoked?(): boolean;
+    notSent?(): void;
 }
 export interface Backend {
     supports?(operation: Operation): boolean;

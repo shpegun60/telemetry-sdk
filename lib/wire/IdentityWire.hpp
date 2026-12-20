@@ -126,7 +126,7 @@ constexpr bool validText(std::string_view text) noexcept
 		} else {
 			return false;
 		}
-		if (i + length > text.size()) {
+		if (length > text.size() - i) {
 			return false;
 		}
 		for (std::size_t k = 1; k < length; ++k) {
@@ -221,12 +221,12 @@ inline Problem parse(std::span<const std::byte> bytes, Identity& out) noexcept
 	std::array<std::string_view, texts> found{};
 	std::size_t at = headerBytes;
 	for (std::size_t i = 0; i < count; ++i) {
-		if (at + 2 > bytes.size()) {
+		if (bytes.size() - at < 2) {
 			return Problem::Truncated;
 		}
 		const auto length = u16(at);
 		at += 2;
-		if (at + length > bytes.size()) {
+		if (length > bytes.size() - at) {
 			return Problem::Truncated;
 		}
 		if (i < texts) {

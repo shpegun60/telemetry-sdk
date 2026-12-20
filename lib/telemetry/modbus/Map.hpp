@@ -354,10 +354,10 @@ constexpr std::uint64_t areaBits(std::span<const std::byte> area, std::size_t at
 // The value of the Range attribute in an attribute area, or an empty span.
 constexpr std::span<const std::byte> rangeValue(std::span<const std::byte> area) noexcept
 {
-	for (std::size_t at = 0; at + 5 <= area.size();) {
+	for (std::size_t at = 0; area.size() - at >= 5;) {
 		const auto tag = std::to_integer<std::uint8_t>(area[at]);
 		const auto length = static_cast<std::size_t>(areaBits(area, at + 1, 4));
-		if (at + 5 + length > area.size())
+		if (length > area.size() - at - 5)
 			return {};
 		if (tag == telemetry::descriptor::rangeTag)
 			return area.subspan(at + 5, length);

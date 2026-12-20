@@ -490,14 +490,15 @@ for (const elapsed of [99, 100, 101]) {
 	equal(result.status, elapsed === 99 ? Status.Ok : Status.OutcomeUnknown);
 	equal(result.items?.[1].value, elapsed === 99 ? 42 : undefined);
 }
-// Opcode6 remains conservatively a mutation even if this particular recipe contains only reads.
+// A Batch of reads only changes nothing on the device: a lost reply times out, as in the C++
+// Encoded backend (batch::onlyReads), and still needs recovery. One write makes it unknown.
 {
 	const f = fixture(), p = f.client.batch(cap(), read());
 	await flush();
 	truth(f.started[0].context.handoff(true));
 	f.clock.advance(100);
 	await flush();
-	equal((await p).status, Status.OutcomeUnknown);
+	equal((await p).status, Status.Timeout);
 	truth(f.client.recoveryRequired);
 	f.started[0].resolve(
 	    {dispatch : 0, endpointStatus : 0, payload : reply([ [ 7, 4, 0, 0, u32Bytes(42) ] ])});
@@ -652,6 +653,16 @@ for (const which of ['unsupported', 'rpc', 'count', 'request-limit', 'reply-limi
 	await flush();
 	equal((await p).status, Status.OutcomeUnknown);
 	equal(sent.length, 2);
+}
+// The same Batch with one write in it: the outcome is unknown.
+{
+	const f = fixture(), p = f.client.batch(cap(), mixed());
+	await flush();
+	truth(f.started[0].context.handoff(true));
+	f.clock.advance(100);
+	await flush();
+	equal((await p).status, Status.OutcomeUnknown);
+	truth(f.client.recoveryRequired);
 }
 // The legacy RPC backend must explicitly refuse operation6 rather than misserialize it.
 {

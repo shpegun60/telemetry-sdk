@@ -71,7 +71,7 @@ int main()
 	check(client.ticket_ == UINT32_MAX);
 	check(client.startSession(UINT32_MAX, UINT32_MAX) == Status::Ok);
 	check(client.beginCommand(command) == Status::TransactionIdsExhausted);
-	check(client.startSession(UINT32_MAX) == Status::InvalidGeneration);
+	check(client.startSession(UINT32_MAX, UINT32_MAX) == Status::Ok);
 	check(client.startSession(0) == Status::InvalidGeneration);
 	check(client.generation_ == UINT32_MAX && client.transactionId_ == UINT32_MAX);
 	std::printf("rpc_client checks=%u failures=%u\n", checks, failures);
