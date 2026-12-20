@@ -112,7 +112,7 @@ static void operations() noexcept
 	const auto previous = h.client.resultBytes();
 	std::array<std::byte, 5> retained{};
 	std::copy(previous.begin(), previous.end(), retained.begin());
-	CHECK(h.client.startSession(1) == CS::InvalidGeneration);
+	CHECK(h.client.startSession(0) == CS::InvalidGeneration);
 	CHECK(h.client.resultBytes().size() == 5 &&
 	      std::equal(retained.begin(), retained.end(), previous.begin()));
 	CHECK(h.client.beginCommand(resetCommand) == CS::Ok);
@@ -266,8 +266,12 @@ static void deadlinesAndGeneration() noexcept
 	h.client.loseSession(1);
 	CHECK(h.client.status() == CS::OutcomeUnknown &&
 	      h.client.diagnostic().cause == CS::SessionLost);
-	CHECK(h.client.startSession(1) == CS::InvalidGeneration);
+	CHECK(h.client.startSession(0) == CS::InvalidGeneration);
 	CHECK(h.client.status() == CS::OutcomeUnknown);
+	// A wire session may repeat or go down once the caller has the evidence.
+	CHECK(h.client.startSession(1) == CS::Ok);
+	CHECK(h.client.startSession(2, UINT32_MAX - 1) == CS::Ok);
+	CHECK(h.client.startSession(1, UINT32_MAX - 1) == CS::Ok);
 	CHECK(h.client.startSession(2, UINT32_MAX - 1) == CS::Ok);
 	CHECK(h.client.beginCommand(resetCommand) == CS::Ok);
 	p = h.client.nextPacket();
@@ -277,6 +281,35 @@ static void deadlinesAndGeneration() noexcept
 	CHECK(h.client.beginCommand(resetCommand) == CS::TransactionIdsExhausted);
 	CHECK(h.client.startSession(3) == CS::Ok);
 	CHECK(!h.client.onReply({}, 1, p.requestId));
+
+	{
+		// A wire session may repeat. The new session's transaction ids keep going up, so a late
+		// reply of the old one (same generation, same ticket) cannot be taken as the new answer.
+		ClientHarness<> again;
+		CHECK(again.client.beginCommand(resetCommand) == CS::Ok);
+		const auto oldPacket = again.client.nextPacket();
+		const auto oldTransaction = pc::detail::load<std::uint32_t>(oldPacket.bytes, 24);
+		const auto length = pc::detail::load<std::uint16_t>(oldPacket.bytes, 14);
+		const bool final = oldPacket.bytes[13] == std::byte{1};
+		CHECK(again.client.onSendAccepted(1, oldPacket.requestId));
+		again.client.loseSession(1);
+		CHECK(again.client.startSession(1) == CS::Ok);
+		CHECK(again.client.beginCommand(resetCommand) == CS::Ok);
+		const auto fresh = again.client.nextPacket();
+		CHECK(fresh.requestId == oldPacket.requestId);
+		CHECK(pc::detail::load<std::uint32_t>(fresh.bytes, 24) != oldTransaction);
+		CHECK(again.client.onSendAccepted(1, fresh.requestId));
+		std::array<std::byte, 14> late{};
+		pc::detail::store(Output{late}, 1,
+		                  ::telemetry::protocol::rpc::rpcCursor(oldTransaction, length));
+		pc::detail::store(Output{late}, 9, std::uint32_t{length});
+		late[13] = std::byte{final};
+		(void)again.client.onReply(late, 1, fresh.requestId);
+		// Refused, not accepted: the new request ends (its final WRITE was sent, so the outcome is
+		// unknown) with a malformed reply as the cause, never progressing from the old reply.
+		CHECK(!again.client.active() && again.client.status() == CS::OutcomeUnknown &&
+		      again.client.diagnostic().cause == CS::MalformedReply);
+	}
 
 	ClientHarness<40> partial;
 	CHECK(partial.client.beginService(echo, Config{1, true}) == CS::Ok);

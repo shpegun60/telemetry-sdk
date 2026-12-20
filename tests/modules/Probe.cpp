@@ -148,75 +148,40 @@ int main()
 	           : 2;
 }
 #elif defined(MODULE_DYNAMIC_CLIENT)
+#include <integration/batch/Client.hpp>
 #include <integration/dynamic/DynamicClient.hpp>
+#include <integration/read_many/Client.hpp>
+#include <integration/read_many/Watch.hpp>
 #include <type_traits>
 using Dynamic = telemetry::integration::dynamic::DynamicClient<2, 64>;
 static_assert(!std::is_copy_constructible_v<Dynamic>);
-
-int main()
-{
-	return sizeof(Dynamic) > sizeof(void*) ? 0 : 1;
-}
-#elif defined(MODULE_BATCH_STATIC_CLIENT)
-#include <integration/batch/StaticClient.hpp>
-#include <type_traits>
-using StaticBatch = telemetry::integration::batch::StaticBatchBinding<>;
-static_assert(std::is_copy_constructible_v<StaticBatch>);
-
-int main()
-{
-	return StaticBatch{} ? 1 : 0;
-}
-#elif defined(MODULE_READ_MANY_STATIC_CLIENT)
-#include <integration/read_many/StaticClient.hpp>
-#include <type_traits>
-using StaticBinding = telemetry::integration::read_many::StaticReadManyBinding<std::uint32_t>;
-static_assert(std::is_copy_constructible_v<StaticBinding>);
-
-int main()
-{
-	return StaticBinding{} ? 1 : 0;
-}
-#elif defined(MODULE_READ_MANY_CLIENT)
-#include <integration/read_many/Client.hpp>
-#include <type_traits>
 using ReadManyBinding = telemetry::integration::read_many::ReadManyBinding;
 static_assert(std::is_copy_constructible_v<ReadManyBinding>);
-
-int main()
-{
-	return sizeof(ReadManyBinding) > sizeof(void*) ? 0 : 1;
-}
-#elif defined(MODULE_BATCH_CLIENT)
-#include <integration/batch/Client.hpp>
-#include <type_traits>
 using BatchBinding = telemetry::integration::batch::BatchBinding;
 static_assert(std::is_copy_constructible_v<BatchBinding>);
 
 int main()
 {
-	return sizeof(BatchBinding) > sizeof(void*) ? 0 : 1;
-}
-#elif defined(MODULE_READ_MANY_WORKBENCH)
-#include <integration/read_many/Workbench.hpp>
-#include <type_traits>
-using Workbench = telemetry::integration::workbench::WorkbenchModel<2, 130, 64, 768>;
-static_assert(!std::is_copy_constructible_v<Workbench>);
-
-int main()
-{
-	return sizeof(Workbench) > sizeof(void*) ? 0 : 1;
+	return sizeof(Dynamic) > sizeof(void*) && sizeof(ReadManyBinding) > sizeof(void*) &&
+	               sizeof(BatchBinding) > sizeof(void*)
+	           ? 0
+	           : 1;
 }
 #elif defined(MODULE_WORKBENCH)
+#include <integration/batch/Workbench.hpp>
+#include <integration/read_many/Workbench.hpp>
 #include <integration/workbench/WorkbenchModel.hpp>
 #include <type_traits>
 using Workbench = telemetry::integration::workbench::WorkbenchModel<2, 64, 64>;
 static_assert(!std::is_copy_constructible_v<Workbench>);
 static_assert(!std::is_move_constructible_v<Workbench>);
+// The ReadMany and Mixed Batch bridges over the same FIFO.
+using Wide = telemetry::integration::workbench::WorkbenchModel<2, 130, 64, 768>;
+static_assert(!std::is_copy_constructible_v<Wide>);
 
 int main()
 {
-	return sizeof(Workbench) > sizeof(void*) ? 0 : 1;
+	return sizeof(Workbench) > sizeof(void*) && sizeof(Wide) > sizeof(void*) ? 0 : 1;
 }
 #elif defined(MODULE_INSPECTOR)
 #include <integration/inspector/InspectorModel.hpp>
@@ -368,6 +333,13 @@ int main()
 #elif defined(MODULE_CLIENT)
 #include <client/DeviceClient.hpp>
 #include <client/ThreadSafeClient.hpp>
+#include <integration/batch/StaticClient.hpp>
+#include <integration/read_many/StaticClient.hpp>
+#include <type_traits>
+using StaticBatch = telemetry::integration::batch::StaticBatchBinding<>;
+static_assert(std::is_copy_constructible_v<StaticBatch>);
+using StaticBinding = telemetry::integration::read_many::StaticReadManyBinding<std::uint32_t>;
+static_assert(std::is_copy_constructible_v<StaticBinding>);
 
 int main()
 {
@@ -375,7 +347,7 @@ int main()
 	(void)queue.admit(1);
 	queue.close();
 	queue.markDrained();
-	return queue.drained() ? 0 : 1;
+	return queue.drained() && !StaticBatch{} && !StaticBinding{} ? 0 : 1;
 }
 #elif defined(MODULE_RESOURCE_ADAPTER)
 #include <telemetry/descriptor/Descriptor.hpp>

@@ -229,6 +229,7 @@ export interface BackendContext extends ExchangeContext {
     readonly clock: Clock;
     handoff(mayExecute: boolean): boolean;
     admissionRevoked?(): boolean;
+    notSent?(): void;
 }
 export interface Backend {
     supports?(operation: Operation): boolean;
@@ -388,6 +389,7 @@ export declare class RpcBackend implements Backend {
     confirmSessionClosed(generation: number): boolean;
     execute(request: WireRequest, context: BackendContext): Promise<WireResult>;
     private run;
+    private yieldTurn;
     private delay;
     private attempt;
 }

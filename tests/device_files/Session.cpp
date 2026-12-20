@@ -928,6 +928,120 @@ void renamePublicationDeletion()
 		CHECK(identity.name() == (onCompletion ? "After rename" : "Before rename"));
 	}
 }
+
+using DynamicResult = telemetry::integration::dynamic::DynamicResult;
+
+void becomesReady(qt::ConnectionSession& session, Peer& peer)
+{
+	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.port()));
+	CHECK(await([&] {
+		return session.ready() || (!session.connecting() && !session.lastError().isEmpty());
+	}));
+	CHECK(session.ready());
+}
+
+// A completion callback that runs a nested event loop (a modal dialog does)
+// while the device goes away: the connection ends when the callback returns,
+// with its error, and nothing aborts (A2 F1).
+void droppedInsideANestedLoop()
+{
+	Peer peer{table.view()};
+	qt::ConnectionSession session;
+	becomesReady(session, peer);
+	bool called = false, stillReady = false;
+	CHECK(session.readFieldValue(0, [&](const DynamicResult&) noexcept {
+		called = true;
+		peer.listener.disconnectClient();
+		(void)await(
+		    [&] {
+			    return !session.ready();
+		    },
+		    400);
+		stillReady = session.ready();
+	}));
+	CHECK(await([&] {
+		return called;
+	}));
+	CHECK(await([&] {
+		return !session.ready() && !session.connecting();
+	}));
+	// The ending is the transport's, with its words, and happened after the callback.
+	CHECK(stillReady && !session.lastError().isEmpty() && !session.recoveryRequired());
+}
+
+// A completion callback that deletes the session itself, while disconnect()
+// drains the queue and in an ordinary pass (A2 F3).
+void deletedFromACompletion()
+{
+	Peer peer{table.view()};
+	auto* session = new qt::ConnectionSession;
+	becomesReady(*session, peer);
+	QPointer<qt::ConnectionSession> guard(session);
+	unsigned completions = 0;
+	cl::Status status = cl::Status::Ok;
+	CHECK(session->readFieldValue(0, [&](const DynamicResult& result) noexcept {
+		++completions;
+		status = result.operation.status;
+		delete session;
+	}));
+	session->disconnect();
+	CHECK(completions == 1 && !guard && status == cl::Status::Cancelled);
+
+	auto* another = new qt::ConnectionSession;
+	becomesReady(*another, peer);
+	QPointer<qt::ConnectionSession> other(another);
+	completions = 0;
+	CHECK(another->readFieldValue(0, [&](const DynamicResult& result) noexcept {
+		++completions;
+		status = result.operation.status;
+		delete another;
+	}));
+	CHECK(await([&] {
+		return completions == 1;
+	}));
+	CHECK(!other && status == cl::Status::Ok);
+}
+
+// A request already handed to the transport cannot be cancelled: it completes
+// or times out, and one still queued can (A2 F4).
+void cancelOfASentRequest()
+{
+	Peer peer{table.view()};
+	qt::ConnectionSession session;
+	becomesReady(session, peer);
+	peer.device.silent = true;
+	bool firstDone = false, secondDone = false;
+	cl::Status first = cl::Status::Ok, second = cl::Status::Ok;
+	const auto sent = files::list(
+	    session, 0,
+	    [&](const files::ListResult& result) noexcept {
+		    firstDone = true;
+		    first = result.operation.status;
+	    },
+	    600);
+	CHECK(sent);
+	CHECK(await([&] {
+		return peer.device.received == 1;
+	}));
+	const auto queued = files::list(
+	    session, 0,
+	    [&](const files::ListResult& result) noexcept {
+		    secondDone = true;
+		    second = result.operation.status;
+	    },
+	    30000);
+	CHECK(queued);
+	CHECK(!session.cancel(sent.handle));
+	CHECK(session.cancel(queued.handle));
+	CHECK(await([&] {
+		return secondDone;
+	}));
+	CHECK(second == cl::Status::Cancelled && !firstDone);
+	CHECK(await([&] {
+		return firstDone;
+	}));
+	CHECK(first == cl::Status::Timeout);
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -939,6 +1053,9 @@ int main(int argc, char** argv)
 	identityBytes();
 	sessionIdentity();
 	renamePublicationDeletion();
+	droppedInsideANestedLoop();
+	deletedFromACompletion();
+	cancelOfASentRequest();
 	std::printf("Device files session: %u checks, 0 failures\n", checks);
 	return 0;
 }

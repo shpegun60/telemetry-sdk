@@ -1,9 +1,9 @@
 # Included by the installed consumer's test project in offline mode. MIT.
-find_package(Telemetry REQUIRED COMPONENTS core encoded_server read_many_client read_many_workbench encoded_backend)
+find_package(Telemetry REQUIRED COMPONENTS core encoded_server dynamic_client workbench encoded_backend)
 add_library(read-many-client-probe OBJECT ArmClient.cpp)
-target_link_libraries(read-many-client-probe PRIVATE Telemetry::read_many_client Telemetry::encoded_backend)
+target_link_libraries(read-many-client-probe PRIVATE Telemetry::dynamic_client Telemetry::encoded_backend)
 add_library(read-many-workbench-probe OBJECT ArmWorkbench.cpp)
-target_link_libraries(read-many-workbench-probe PRIVATE Telemetry::read_many_workbench Telemetry::encoded_backend)
+target_link_libraries(read-many-workbench-probe PRIVATE Telemetry::workbench Telemetry::encoded_backend)
 foreach(mode IN ITEMS legacy batch)
     add_executable(read-many-${mode} ArmProbe.cpp)
     if(mode STREQUAL "legacy")

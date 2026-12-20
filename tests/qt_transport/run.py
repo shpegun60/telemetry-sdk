@@ -103,7 +103,7 @@ def main():
         for name, components, extras in (
                 ('base', 'qt_transport', ['-DCMAKE_DISABLE_FIND_PACKAGE_Qt6SerialPort=ON']),
                 ('connection', 'qt_connection', ['-DCMAKE_DISABLE_FIND_PACKAGE_Qt6SerialPort=ON']),
-                ('serial', 'qt_serial_transport;read_many_client;encoded_backend',
+                ('serial', 'qt_serial_transport;dynamic_client;encoded_backend',
                  ['-DCOBS_ROOT='+str(private_cobs)])):
             run(name+'-configure', [args.cmake, '-S', source, '-B', out/(name+'-build'), *common,
                 '-DTELEMETRY_COMPONENTS='+components, '-DCMAKE_INSTALL_PREFIX='+str(out/(name+'-prefix')),

@@ -15,8 +15,7 @@ import time
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
-COMPONENTS = ('core;encoded_backend;encoded_server;batch_server;read_many_static_client;'
-              'batch_static_client;read_many_client;batch_client')
+COMPONENTS = ('core;encoded_backend;encoded_server;batch_server;client;dynamic_client')
 
 
 def digest(path):

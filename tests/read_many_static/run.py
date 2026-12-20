@@ -138,7 +138,7 @@ def main():
                                       for path in generated.rglob('*') if path.is_file()}
         for optimization in (('Os', 'O2') if args.arm else ('O1' if args.sanitize else 'O2',)):
             options = common(tools['cxx'], optimization, args.arm, args.sanitize)
-            prefix = package(optimization+'-client-package', options, 'read_many_static_client;encoded_backend')
+            prefix = package(optimization+'-client-package', options, 'client;encoded_backend')
             root = out/optimization
             root.mkdir()
             standalone = root/'standalone'
@@ -175,7 +175,7 @@ def main():
                 report['executables']['Standalone'] = dict(path=executable.relative_to(out).as_posix(),
                     sha256=digest(executable), bytes=executable.stat().st_size)
                 full_prefix = package(optimization+'-full-package', options,
-                                      'read_many_static_client;encoded_backend;encoded_server;core')
+                                      'client;encoded_backend;encoded_server;core')
                 consumer = root/'consumer'
                 run('consumer-configure', [tools['cmake'], '-S', HERE, '-B', consumer, *options,
                                            config(full_prefix), '-DSTATIC_MANY_GENERATED='+str(generated/'cpp')])

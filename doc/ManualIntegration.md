@@ -44,7 +44,14 @@ JSON): take the SDK sources and the list from the same revision, and install aga
    GNU C++*, add every entry of `include_directories` as a file-system path (`lib`,
    `lib/boost_pfr/include`, `lib/magic_enum`, …), each prefixed with the SDK folder. Tick *Add to all
    configurations*.
-4. **Definitions.** The same page, *Symbols*: every entry of `definitions` (none today). The
+4. **Definitions.** The same page, *Symbols*: every entry of `definitions` (none today). Project-wide
+   switches do not go there by default: they live in the project's own `telemetry_config.hpp`
+   (defaults and every switch: [`lib/telemetry/Config.hpp`](../lib/telemetry/Config.hpp)), found on the
+   include path like `lwipopts.h` or `FreeRTOSConfig.h`. Put its folder on the include path of
+   **every** configuration (Debug and Release in CubeIDE) and of every unit. A unit whose include path
+   misses it silently takes the defaults, and since every value joins the structured ABI tag, units built
+   with different settings then fail to link where compiled SDK code is linked. A compile definition
+   (`-D`) also works; setting one switch both ways is a compile error. The
    program may add its own; the NUCLEO example sets `TINY_DELEGATE_ENABLE_HEAP_FALLBACK=0` to forbid
    the delegate's heap fallback.
 5. **Compiler settings.** *C/C++ Build > Settings > MCU GCC C++ Compiler > Language standard:* ISO
@@ -55,6 +62,13 @@ JSON): take the SDK sources and the list from the same revision, and install aga
 6. Build. A missing source is a link error (an undefined `dispatchEncoded`, `process`, …); a missing
    include directory is a compile error. Both mean the list was not followed, not that the list is
    incomplete.
+7. **The task that owns the server needs a large stack.** `DeviceServer::receive()` runs a request and
+   your getters on the calling task's stack. Measured on a Cortex-M7 with this toolchain's compiler, the
+   deepest request (a Batch of 32 items) used 2860 bytes at `-Os` and 4352 at `-O0`, the other profiles
+   less. Give that task at least **4 KB** in a Release (`-Os`) configuration and **6 KB** in a Debug
+   (`-O0`) one, plus the frames of your own getters and the interrupts' exception frames; the
+   [table, the margin and what was not measured](../lib/integration/tcp/README.md#the-stack-of-the-task-that-owns-the-server)
+   are with the server. A stack of 1-2 KB, common for a small FreeRTOS task, is too small.
 
 ## 3. What the list guarantees
 

@@ -1,6 +1,8 @@
 // FileWriter and files' write() and save() against the real Resource protocol handler,
 // without a network: every way a write can end, deterministically. MIT.
 #include <integration/files/Client.hpp>
+#include <integration/encoded/Backend.hpp>
+#include <client/DeviceClient.hpp>
 #include <resource/BytesFile.hpp>
 #include <resource/FileSystem.hpp>
 #include <resource/protocol/Protocol.hpp>
@@ -667,6 +669,71 @@ void cancelling()
 	      std::equal(bytes.begin(), bytes.end(), stagedStore.bytes.begin()));
 }
 
+// The real queue and Encoded backend, with the transport's phases made by hand:
+// a cancel withdraws a request that still waits and leaves one already handed
+// to the transport to be answered, with no recovery (A2 F4).
+struct RawCodec {
+	static constexpr std::size_t scratchBytes = 64;
+	static constexpr std::size_t scratchAlign = alignof(std::max_align_t);
+	inline static const std::array<std::byte, 64> header{};
+
+	static cl::Input descriptorHeader() noexcept
+	{
+		return header;
+	}
+};
+
+void cancellingOnTheRealQueue()
+{
+	for (int phase = 0; phase != 4; ++phase) {
+		std::uint32_t now = 0;
+		cl::Clock clock{&now, +[](void* p) noexcept {
+			                return *static_cast<std::uint32_t*>(p);
+		                }};
+		std::array<std::byte, 256> tx{}, rx{};
+		telemetry::integration::encoded::EncodedBackend backend{tx,    rx,    clock, 30000,
+		                                                        false, false, true};
+		cl::DeviceClient<RawCodec, 4, 256, 128> client{backend, clock};
+		CHECK(client.admit(RawCodec::header, 1) == cl::Status::Ok);
+		const auto old = std::vector<std::byte>(stagedStore.bytes.begin(), stagedStore.bytes.end());
+		const auto bytes = pattern(40, 21);
+		files::FileWriter<decltype(client), 16> writer{client, 30000};
+		CHECK(writer.start(StagedIndex, bytes) == cl::Status::Ok && writer.inFlight());
+		cl::Packet packet;
+		std::vector<std::byte> copy;
+		if (phase >= 1) {
+			packet = client.nextPacket();
+			CHECK(packet && packet.reply == cl::ReplyFrame::Resource);
+			copy.assign(packet.bytes.begin(), packet.bytes.end());
+		}
+		if (phase >= 2)
+			CHECK(client.prepareHandoff(packet.session, packet.requestId));
+		if (phase >= 3)
+			CHECK(client.onSendAccepted(packet.session, packet.requestId));
+		writer.cancel();
+		client.process(now);
+		if (phase < 2) {
+			CHECK(writer.finished() && writer.state() == files::WriteState::Cancelled &&
+			      client.pending() == 0);
+		} else {
+			CHECK(!writer.finished() && writer.inFlight() && client.pending() == 1);
+			std::array<std::byte, 128> reply{};
+			const auto made = resource::protocol::process(table.view(), copy, reply);
+			CHECK(made.written > 0);
+			CHECK(client.onReply(cl::Input{reply}.first(made.written), packet.session,
+			                     packet.requestId));
+			CHECK(writer.finished() && writer.state() == files::WriteState::Cancelled &&
+			      client.pending() == 0);
+		}
+		CHECK(!backend.recoveryRequired() && backend.ready() &&
+		      client.submissionStatus() == cl::Status::Ok);
+		CHECK(std::equal(old.begin(), old.end(), stagedStore.bytes.begin()));
+		client.close();
+		client.process(now);
+		CHECK(client.drained());
+	}
+}
+
 void submissions()
 {
 	Device device;
@@ -720,6 +787,7 @@ int main()
 	saving();
 	endings();
 	cancelling();
+	cancellingOnTheRealQueue();
 	submissions();
 	std::printf("Device files writer: %u checks, 0 failures\n", checks);
 	return 0;

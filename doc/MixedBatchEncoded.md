@@ -126,13 +126,13 @@ Resource, Client or Qt. `integration/encoded/BatchDispatcher.hpp` admits the
 Encoded mapping. `integration/batch/Client.hpp` binds runtime endpoint contracts
 and submits one copied request through DynamicClient's existing private core.
 
-The optional CMake components are `batch_server` and `batch_client`. The original
+The optional CMake components are `batch_server` and `dynamic_client` (which holds the client; it was `batch_client`). The original
 four-operation dispatcher and default Encoded backend do not implicitly admit
 Batch. RPC, generated JS/TS and the GUI have no Batch mapping in this stage.
 
 ```cmake
-find_package(Telemetry REQUIRED COMPONENTS batch_client encoded_backend)
-target_link_libraries(app PRIVATE Telemetry::batch_client Telemetry::encoded_backend)
+find_package(Telemetry REQUIRED COMPONENTS dynamic_client encoded_backend)
+target_link_libraries(app PRIVATE Telemetry::dynamic_client Telemetry::encoded_backend)
 # A local server additionally selects Telemetry::batch_server.
 ```
 
@@ -156,7 +156,7 @@ Here `batch` aliases `telemetry::integration::batch`. `endpoints` contains
 operation/ID pairs, and `payloads` contains one canonical input span per item,
 including an empty span for each FieldRead or Void request. Existing Codec,
 generated Codec or DynamicValueWriter produces inputs; Batch adds no serializer.
-Select the CMake components `batch_client` or `batch_server`.
+Select the CMake components `dynamic_client` or `batch_server`.
 
 `batch::BatchRequest<Items, Bytes, Scratch>` keeps the payloads and the request
 scratch in one object, so neither needs caller storage: add each item's payload
@@ -204,7 +204,7 @@ Local GCC 13 `-O2` and Clang 18 `-O1` ASan/UBSan qualification each executed
 with allocation traps. Six intentional allocation controls and two negative
 compilations passed per profile. The installed-package example produced
 `Service=28; Read=100`. New and existing ReadMany qmake inventories each checked
-seven selections. Independent `core`, `batch_client` and `batch_server` installed
+seven selections. Independent `core`, `dynamic_client` (was `batch_client`) and `batch_server` installed
 consumers passed their isolation checks. These local results do not describe a
 future GitHub Actions run.
 

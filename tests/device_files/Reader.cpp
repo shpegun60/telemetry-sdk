@@ -599,8 +599,9 @@ void passiveStop()
 		CHECK(bytes.bytes.empty() && wire.backend.ready() && wire.client.pending() == 0);
 	}
 
-	// Preserve cancel()'s existing stronger meaning. It may abandon a prepared
-	// reply and must then require recovery; stopAfterCurrent must not do that.
+	// cancel() withdraws what still waits in the queue (queued, offered) and
+	// leaves a request already handed to the transport (prepared, sent) to
+	// complete, as stopAfterCurrent() does: no recovery because of a cancel.
 	for (int phase = 0; phase != 4; ++phase) {
 		WireDevice wire;
 		Collected bytes;
@@ -617,11 +618,17 @@ void passiveStop()
 			CHECK(wire.client.onSendAccepted(packet.session, packet.requestId));
 		cancelled.cancel();
 		wire.client.process(wire.now);
-		CHECK(cancelled.finished() && cancelled.state() == files::ReadState::Cancelled &&
-		      wire.client.pending() == 0);
-		CHECK(wire.backend.recoveryRequired() == (phase >= 2));
-		CHECK(wire.client.submissionStatus() ==
-		      (phase >= 2 ? cl::Status::RecoveryRequired : cl::Status::Ok));
+		if (phase < 2) {
+			CHECK(cancelled.finished() && cancelled.state() == files::ReadState::Cancelled &&
+			      wire.client.pending() == 0);
+		} else {
+			CHECK(!cancelled.finished() && cancelled.inFlight() && wire.client.pending() == 1);
+			wire.answer(packet, true, phase >= 3);
+			CHECK(cancelled.finished() && cancelled.state() == files::ReadState::Cancelled &&
+			      wire.client.pending() == 0);
+		}
+		CHECK(!wire.backend.recoveryRequired() && wire.backend.ready());
+		CHECK(wire.client.submissionStatus() == cl::Status::Ok);
 	}
 }
 

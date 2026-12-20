@@ -341,6 +341,138 @@ void renamedFilesOnly()
 	session.disconnect();
 }
 
+// A file that takes whatever is written to it.
+struct Sponge {
+	[[nodiscard]] resource::FileSize size() const noexcept
+	{
+		return 4096;
+	}
+
+	[[nodiscard]] resource::WriteResult write(resource::Cursor cursor, resource::Input bytes,
+	                                          bool final) noexcept
+	{
+		const auto size = static_cast<std::uint32_t>(bytes.size());
+		return {resource::Status::Ok, cursor + size, size, final};
+	}
+};
+
+// A request that was sent and answered after its own timeout leaves a
+// files-only connection needing recovery that it does not do: the connection
+// ends, with words, and a new one works (A2 F5).
+void lostRequestEndsTheConnection()
+{
+	Peer peer{typo.view()};
+	qt::ConnectionSession session;
+	CHECK(connected(session, peer));
+	CHECK(session.filesOnly());
+	peer.device.hold = true;
+	bool done = false;
+	cl::Status status = cl::Status::Ok;
+	CHECK(files::stat(
+	    session, 1,
+	    [&](const files::StatResult& result) noexcept {
+		    done = true;
+		    status = result.operation.status;
+	    },
+	    150));
+	CHECK(await([&] {
+		return done;
+	}));
+	CHECK(status == cl::Status::Timeout);
+	// The reply comes late and is taken; the connection is still said to be open.
+	peer.device.hold = false;
+	CHECK(await(
+	    [&] {
+		    return !session.filesOnly() && !session.connecting();
+	    },
+	    3000));
+	CHECK(!session.lastError().isEmpty() && !session.filesSupported());
+	CHECK(connected(session, peer));
+	CHECK(session.filesOnly());
+	filesStillWork(session);
+}
+
+// A request handed to the transport cannot be cancelled on a files-only
+// connection either; one still queued can (A2 F4, files only).
+void cancelOfASentRequestFilesOnly()
+{
+	Peer peer{typo.view()};
+	qt::ConnectionSession session;
+	CHECK(connected(session, peer));
+	CHECK(session.filesOnly());
+	peer.device.silent = true;
+	bool firstDone = false, secondDone = false;
+	cl::Status first = cl::Status::Ok, second = cl::Status::Ok;
+	const auto sent = files::stat(
+	    session, 1,
+	    [&](const files::StatResult& result) noexcept {
+		    firstDone = true;
+		    first = result.operation.status;
+	    },
+	    600);
+	CHECK(sent);
+	CHECK(await([&] {
+		return peer.device.received == 1;
+	}));
+	const auto queued = files::stat(session, 1, [&](const files::StatResult& result) noexcept {
+		secondDone = true;
+		second = result.operation.status;
+	});
+	CHECK(queued);
+	CHECK(!session.cancel(sent.handle));
+	CHECK(session.cancel(queued.handle));
+	CHECK(await([&] {
+		return secondDone;
+	}));
+	CHECK(second == cl::Status::Cancelled && !firstDone);
+	CHECK(await([&] {
+		return firstDone;
+	}));
+	CHECK(first == cl::Status::Timeout);
+}
+
+// The identity's first request meets a request pool another request has just
+// filled: it is asked again, not given up (A2 F10).
+void identityRetriesAFullPool()
+{
+	RenamableIdentity identity;
+	CHECK(identity.set("0123456789ABCDEF01234567", "Bench analyzer", "PA-3", "1.4.2"));
+	Sponge sponge;
+	const auto table =
+	    resource::filesystem(resource::file("/telemetry/descripter.bin", brokenFile),
+	                         resource::file(telemetry::protocol::identity::path, identity),
+	                         resource::file("/logs/sponge.bin", sponge));
+	Peer peer{table.view()};
+	qt::ConnectionSession session;
+	bool filled = false, written = false;
+	QObject::connect(&session, &qt::ConnectionSession::stateChanged, &session, [&] {
+		if (!session.filesOnly() || filled)
+			return;
+		filled = true;
+		// The whole pool: a WRITE's header and the rest in payload.
+		std::array<std::byte, qt::filesRequestBytes> request{};
+		std::array<std::byte,
+		           qt::filesRequestBytes - resource::protocol::wire::writeRequestHeaderSize>
+		    data{};
+		const auto built = resource::protocol::client::makeWrite(request, 2, 0, data, true);
+		CHECK(built.status == resource::protocol::client::BuildStatus::Ok &&
+		      built.written == request.size());
+		CHECK(session.submitResource(request, 64, [&](const cl::ResultView&) noexcept {
+			written = true;
+		}));
+	});
+	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), peer.listener.port()));
+	CHECK(await([&] {
+		return session.identityState() == qt::ConnectionSession::IdentityState::Known ||
+		       session.identityState() == qt::ConnectionSession::IdentityState::Unreadable;
+	}));
+	CHECK(filled && session.identityState() == qt::ConnectionSession::IdentityState::Known &&
+	      session.deviceName() == QStringLiteral("Bench analyzer"));
+	CHECK(await([&] {
+		return written;
+	}));
+}
+
 int main(int argc, char** argv)
 {
 	QCoreApplication app(argc, argv);
@@ -353,6 +485,9 @@ int main(int argc, char** argv)
 	descriptorUnreadable();
 	notTheProtocol();
 	renamedFilesOnly();
+	lostRequestEndsTheConnection();
+	cancelOfASentRequestFilesOnly();
+	identityRetriesAFullPool();
 	std::printf("Files-only connection: %u checks, 0 failures\n", checks);
 	return 0;
 }

@@ -21,6 +21,7 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <functional>
 #include <memory>
 namespace qt = telemetry::integration::qt;
@@ -391,6 +392,173 @@ void conversions()
 	      problem == QStringLiteral("no admitted type to encode with"));
 	CHECK(!qt::toVariant(rt::DynamicValueView{}).isValid());
 }
+
+// What the callbacks of a set of requests recorded.
+struct Tally {
+	unsigned reads = 0, writes = 0, calls = 0, failed = 0;
+
+	void read(const dy::DynamicResult& result) noexcept
+	{
+		++reads;
+		failed += !result.operation.succeeded();
+	}
+
+	void write(const dy::DynamicResult& result) noexcept
+	{
+		++writes;
+		failed += !result.operation.succeeded();
+	}
+
+	void call(const dy::DynamicResult& result) noexcept
+	{
+		++calls;
+		failed += !result.operation.succeeded();
+	}
+};
+
+// The pattern the documentation shows: requests made from a direct stateChanged
+// slot as ready() turns true are accepted and sent after the pass, not refused
+// Busy (U1 finding 1).
+void submittedFromTheReadySignal()
+{
+	Device device;
+	qt::ConnectionSession session;
+	Tally tally;
+	bool started = false;
+	std::array<cl::Status, 4> status{};
+	QObject::connect(&session, &qt::ConnectionSession::stateChanged, &session, [&] {
+		if (!session.ready() || started)
+			return;
+		started = true;
+		status[0] = session.endpoint(QStringLiteral("dev/Count"))
+		                .read([&](const dy::DynamicResult& r) noexcept {
+			                tally.read(r);
+		                })
+		                .status;
+		status[1] = session.endpoint(QStringLiteral("dev/Level"))
+		                .write(2.5,
+		                       [&](const dy::DynamicResult& r) noexcept {
+			                       tally.write(r);
+		                       })
+		                .status;
+		status[2] = session.endpoint(QStringLiteral("act/Reset"))
+		                .call([&](const dy::DynamicResult& r) noexcept {
+			                tally.call(r);
+		                })
+		                .status;
+		status[3] = session.endpoint(QStringLiteral("dev/Level"))
+		                .read([&](const dy::DynamicResult& r) noexcept {
+			                tally.read(r);
+		                })
+		                .status;
+	});
+	CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), device.listener.port()));
+	CHECK(await([&] {
+		return started;
+	}));
+	// The two reads are taken; the Command, a second change, waits for its turn
+	// to be asked again.
+	CHECK(status[0] == cl::Status::Ok && status[1] == cl::Status::Ok &&
+	      status[3] == cl::Status::Ok);
+	CHECK(await([&] {
+		return tally.reads == 2 && tally.writes == 1;
+	}));
+	CHECK(tally.failed == 0 && level == 2.5f);
+	level = 1.5f;
+}
+
+// A read is never refused for a change still on its way; a second change is,
+// in words; both go through once the first has completed (U1 finding 2).
+void readsWhileAChangeIsOut()
+{
+	Device device;
+	qt::ConnectionSession session;
+	connectTo(session, device.listener.port());
+	Tally tally;
+	QString problem;
+	const auto levelField = session.endpoint(QStringLiteral("dev/Level"));
+	const auto count = session.endpoint(QStringLiteral("dev/Count"));
+	const auto reset = session.endpoint(QStringLiteral("act/Reset"));
+	const auto write = levelField.write(
+	    3.5,
+	    [&](const dy::DynamicResult& r) noexcept {
+		    tally.write(r);
+	    },
+	    30000, &problem);
+	CHECK(write && problem.isEmpty());
+	// Reads of every kind, in the same turn and on the next, while it is out.
+	for (int i = 0; i != 2; ++i) {
+		CHECK(count.read([&](const dy::DynamicResult& r) noexcept {
+			tally.read(r);
+		}));
+		CHECK(session.readFieldValue(0, [&](const dy::DynamicResult& r) noexcept {
+			tally.read(r);
+		}));
+		if (i == 0)
+			QCoreApplication::processEvents();
+	}
+	// A second change says why it was not taken.
+	const auto second = levelField.write(
+	    4.5,
+	    [&](const dy::DynamicResult&) noexcept {
+	    },
+	    30000, &problem);
+	CHECK(!second && second.status == cl::Status::Busy &&
+	      problem == QStringLiteral("another change is still on its way"));
+	problem.clear();
+	const auto called = reset.call(
+	    [&](const dy::DynamicResult&) noexcept {
+	    },
+	    30000, &problem);
+	CHECK(!called && called.status == cl::Status::Busy && !problem.isEmpty());
+	CHECK(await([&] {
+		return tally.writes == 1 && tally.reads == 4;
+	}));
+	CHECK(tally.failed == 0);
+	// Completed, the next change is taken.
+	problem.clear();
+	CHECK(reset.call(
+	    [&](const dy::DynamicResult& r) noexcept {
+		    tally.call(r);
+	    },
+	    30000, &problem));
+	CHECK(await([&] {
+		return tally.calls == 1;
+	}));
+	::level = 1.5f;
+}
+
+// Every refusal before anything is sent says why, a read's included (U1 finding 2).
+void refusalsHaveWords()
+{
+	Device device;
+	qt::ConnectionSession session;
+	connectTo(session, device.listener.port());
+	const auto countField = session.endpoint(QStringLiteral("dev/Count"));
+	const auto memberField = session.endpoint(QStringLiteral("dev/Config.rate"));
+	const auto command = session.endpoint(QStringLiteral("act/Reset"));
+	const auto none = [](const dy::DynamicResult&) noexcept {
+	};
+	QString problem;
+	CHECK(!command.read(none, 30000, &problem) && !problem.isEmpty());
+	problem.clear();
+	CHECK(!countField.read(none, 0, &problem) && !problem.isEmpty());
+	problem.clear();
+	CHECK(!memberField.read(none, 0, &problem) && !problem.isEmpty());
+	// A Field that does not resolve says so, naming the path.
+	const auto missing = session.endpoint(QStringLiteral("dev/Cout"));
+	problem.clear();
+	CHECK(!missing.read(none, 30000, &problem) && problem.contains(QStringLiteral("dev/Cout")));
+	// The connection gone: each kind of request, each with words.
+	session.disconnect();
+	for (int i = 0; i != 3; ++i) {
+		problem.clear();
+		const auto refused = i == 0   ? countField.read(none, 30000, &problem)
+		                     : i == 1 ? countField.write(5, none, 30000, &problem)
+		                              : command.call(none, 30000, &problem);
+		CHECK(!refused && refused.status != cl::Status::Ok && !problem.isEmpty());
+	}
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -398,6 +566,9 @@ int main(int argc, char** argv)
 	QCoreApplication app(argc, argv);
 	endpoints();
 	conversions();
+	submittedFromTheReadySignal();
+	readsWhileAChangeIsOut();
+	refusalsHaveWords();
 	std::printf("Endpoint: %u checks, 0 failures\n", checks);
 	return 0;
 }

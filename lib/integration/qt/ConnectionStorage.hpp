@@ -55,7 +55,8 @@ public:
 	// outside a delivery, and for a completion no reply caused (a timeout).
 	qint64 deliveringArrivalNs = 0;
 	// The caller closes/releases physical transport before invoking this. It
-	// settles complete already-owned replies, closes once, then drains callbacks.
+	// settles complete already-owned replies, closes once, then drains callbacks;
+	// a second call, from a callback of that drain, does nothing.
 	void closeAndDrain();
 
 	QElapsedTimer elapsed;
@@ -79,7 +80,7 @@ public:
 	std::array<std::byte, 65536> serviceStorage{};
 	HostWorkbench inspector{backend, clock, serviceStorage};
 	std::vector<Reply> replies;
-	bool mutationAuthorized = false, remoteAccepted = false;
+	bool mutationAuthorized = false, remoteAccepted = false, closed = false;
 	quint32 remoteRequestId = 0;
 };
 

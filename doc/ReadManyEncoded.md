@@ -23,12 +23,12 @@ four-operation SDKs keep working.
 ## Select the modules
 
 ```cmake
-find_package(Telemetry REQUIRED COMPONENTS read_many_client encoded_backend)
-target_link_libraries(app PRIVATE Telemetry::read_many_client Telemetry::encoded_backend)
+find_package(Telemetry REQUIRED COMPONENTS dynamic_client encoded_backend)
+target_link_libraries(app PRIVATE Telemetry::dynamic_client Telemetry::encoded_backend)
 # A server instead selects Telemetry::encoded_server and Telemetry::core.
 ```
 
-Select the CMake components `read_many_client` and `encoded_backend`; a server
+Select the CMake components `dynamic_client` (it was `read_many_client`) and `encoded_backend`; a server
 selects `encoded_server`, and a protocol-free core-only caller selects `core`.
 Selecting `core` alone links no batch objects.
 Resource is not required to execute
