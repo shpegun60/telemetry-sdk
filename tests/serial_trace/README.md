@@ -40,9 +40,9 @@ Scenarios:
 | `statics` | limits, the airtime formula over a table of inputs (including the refused ones), `target()` trimming, nothing staged before ready |
 | `open-failures` | absent and blank port, baud below and above the range, a zero session, `open()` without a target |
 | `healthy` | the full profile (session.bin, ReadMany and Batch), two exchanges, the refusals of `stage()`, close, `open()` again through the target under another session |
-| `full-readmany-required` | the same with `setReadManyDiscovery(true)` |
+| `full-readmany-required` | the same (ReadMany needs no switch now; the scenario keeps its name for the golden) |
 | `readmany-without-batch` | ReadMany present, Batch absent |
-| `descriptor-only`, `descriptor-only-readmany-required` | no capability files: admitted, or refused when ReadMany is required |
+| `descriptor-only`, `descriptor-only-readmany-required` | no capability files: admitted; the second then plays a caller that requires ReadMany: it checks `readManyCapability()` after ready and closes |
 | `epoch`, `epoch-optional` | the older profile with no session.bin: `read-many.bin` names the session, `epochSession()` is true |
 | `broken-profile` | batch.bin without session.bin: refused |
 | `silent-mid-discovery` | the peer stops answering after two requests |

@@ -24,7 +24,7 @@ TCP stream framing, RPC header, new wire operation or automatic resend.
 
 The board serves the SDK's [`DeviceServer`](../../lib/integration/tcp/README.md#the-ready-way-deviceserver)
 fed with `receiveFrame()`, one decoded frame at a time - the profile TCP devices
-serve, so `SerialTransport::connectToWithEncoded()` opens it as `ConnectionSession`
+serve, so `SerialTransport::open(Opening::encoded(session))` opens it as `ConnectionSession`
 opens a TCP device. A Resource LIST from cursor 0 begins a connection; the host
 writes its session to `/telemetry/session.bin` (once a connection); FieldRead,
 ReadMany and Batch then carry that session, each request id once. A frame that
@@ -166,7 +166,7 @@ TRM1 bytes with the session the host wrote, the current Descriptor fingerprint,
 Until the host writes `session.bin` it is not readable, and FieldRead and
 ReadMany are refused. Firmware before 9 December 2026 served an older profile
 instead - a discovery epoch advanced by each LIST from cursor 0, with no
-`session.bin`; `connectToWithEncoded()` still opens it.
+`session.bin`; `open(Opening::encoded(session))` still opens it.
 
 `Protocol` owns the `DeviceServer` at a stable address and cannot be copied or
 moved. The UART borrow, unreclaimed COBS lease and pending-reply gate keep old

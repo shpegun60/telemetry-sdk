@@ -39,6 +39,8 @@ public:
 		QString cannotBuildResource = QStringLiteral("Cannot build Resource request");
 		QString invalidDiscoveryReply = QStringLiteral("Invalid Descriptor discovery reply");
 		QString invalidEncodedReply = QStringLiteral("Invalid Encoded reply");
+		// open() was asked for the Encoded profile under session zero.
+		QString zeroSession = QStringLiteral("Optional Encoded discovery requires a nonzero session");
 		// A link that writes whole frames: the write was short, during discovery
 		// and after it.
 		QString resourceWriteRefused =
@@ -51,6 +53,11 @@ public:
 		int discoveryTimeoutMs = 60000;
 		// The medium's name in error text, as in "TCP exchange timed out".
 		QString medium;
+		// Whether the device lists the profiles it serves (a serial line): under a
+		// nonzero session, session.bin when it lists it, else the session its
+		// read-many.bin names (the older epoch profile), else the Descriptor
+		// alone. False admits the optional profiles TCP serves.
+		bool deviceListsProfiles = false;
 		Texts texts{};
 	};
 
@@ -88,18 +95,10 @@ public:
 
 protected:
 	Link& link() noexcept;
-	// Close whatever is open, open the link and discover the Descriptor.
-	void discover();
-	// The same, also admitting the optional ReadMany or Encoded (batch) profile
-	// under requestedSession. A zero session is refused with transportError().
-	void discoverWithReadMany(quint32 requestedSession);
-	void discoverWithEncoded(quint32 requestedSession);
-	// The same, for a medium whose device lists the profiles it serves: under a
-	// nonzero requestedSession, session.bin when the device lists it, else the
-	// session its read-many.bin names (the older epoch profile), else the
-	// Descriptor alone; with a zero one the Descriptor alone. requireReadMany
-	// refuses a device with no read-many.bin.
-	void discoverSerial(quint32 requestedSession, bool requireReadMany);
+	// Close whatever is open, open the link and discover what opening asks for:
+	// the Descriptor alone, or also the Encoded profile under its session.
+	// Encoded under session zero is refused with transportError().
+	void discover(Opening opening);
 	// Whether the device chose the session (read-many.bin named it); meaningful
 	// once ready().
 	bool epochSession() const noexcept;

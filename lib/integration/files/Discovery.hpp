@@ -100,26 +100,22 @@ public:
 		listedContext_ = context;
 	}
 
-	// The Descriptor alone; requireReadMany also read-many.bin, refused as
-	// Capability when the device lists none. The hooks stay.
-	void reset(bool requireReadMany = false) noexcept
+	// The Descriptor alone. The hooks stay.
+	void reset() noexcept
 	{
 		state_ = State{};
-		state_.requireReadMany = requireReadMany;
 	}
 
-	// Optional named TCP profile. Both control/capability files must be present
-	// together; their absence retains the Descriptor-only legacy contract.
-	void resetOptionalReadMany(std::uint32_t requestedSession) noexcept
+	// The optional named TCP profiles, under requestedSession. Neither is
+	// required: ReadMany and Batch are independent, each admitted when the
+	// device lists it, and either needs session.bin beside it; their absence
+	// keeps the Descriptor-only contract. Whether a device must have ReadMany is
+	// the caller's to check once the connection is ready.
+	void resetOptionalEncoded(std::uint32_t requestedSession) noexcept
 	{
 		reset();
 		state_.optionalReadMany = true;
 		state_.requestedSession = requestedSession;
-	}
-
-	void resetOptionalEncoded(std::uint32_t requestedSession) noexcept
-	{
-		resetOptionalReadMany(requestedSession);
 		state_.optionalBatch = true;
 	}
 
@@ -127,13 +123,11 @@ public:
 	// lists: the one TCP serves when it lists session.bin - requestedSession is
 	// written there, as resetOptionalEncoded() does - else the older epoch
 	// profile when it lists read-many.bin alone - the session is the one
-	// read-many.bin names (epochSession()) - else the Descriptor alone,
-	// refused as Capability when requireReadMany.
-	void resetSerial(std::uint32_t requestedSession, bool requireReadMany = false) noexcept
+	// read-many.bin names (epochSession()) - else the Descriptor alone.
+	void resetSerial(std::uint32_t requestedSession) noexcept
 	{
 		resetOptionalEncoded(requestedSession);
 		state_.serial = true;
-		state_.serialRequireReadMany = requireReadMany;
 	}
 
 	// Whether the device chose the session (the epoch profile on a serial
@@ -230,8 +224,7 @@ public:
 						return refuse(Refusal::Protocol);
 					s.index = static_cast<resource::FileIndex>(index);
 				}
-				if ((s.requireReadMany || s.optionalReadMany) &&
-				    path == "/telemetry/read-many.bin") {
+				if (s.optionalReadMany && path == "/telemetry/read-many.bin") {
 					if (s.capabilityIndex)
 						return refuse(Refusal::Protocol);
 					s.capabilityIndex = static_cast<resource::FileIndex>(index);
@@ -255,20 +248,17 @@ public:
 				s.listed = true;
 				if (!s.index)
 					return refuse(Refusal::NoDescriptor);
-				if (s.serial && s.serialRequireReadMany && !s.capabilityIndex)
-					return refuse(Refusal::Capability);
 				if (s.serial && !s.sessionIndex) {
 					// The epoch profile lists no batch.bin; one without
 					// session.bin is a broken profile.
 					if (s.batchIndex)
 						return refuse(Refusal::Capability);
 					s.optionalReadMany = s.optionalBatch = false;
-					s.requireReadMany = s.epochSession = bool(s.capabilityIndex);
+					s.epochProfile = s.epochSession = bool(s.capabilityIndex);
 				}
-				if ((s.requireReadMany && !s.capabilityIndex) ||
-				    (s.optionalReadMany &&
-				     (!s.requestedSession ||
-				      bool(s.capabilityIndex || s.batchIndex) != bool(s.sessionIndex))))
+				if (s.optionalReadMany &&
+				    (!s.requestedSession ||
+				     bool(s.capabilityIndex || s.batchIndex) != bool(s.sessionIndex)))
 					return refuse(Refusal::Capability);
 				s.operation = Op::Stat;
 			}
@@ -355,7 +345,7 @@ public:
 					s.operation = Op::Stat;
 					s.cursor = 0;
 					s.size = 0;
-				} else if (!s.readingCapability && s.requireReadMany) {
+				} else if (!s.readingCapability && s.epochProfile) {
 					s.readingCapability = true;
 					s.operation = Op::Stat;
 					s.cursor = 0;
@@ -460,10 +450,10 @@ private:
 		resource::FileSize size = 0;
 		unsigned pages = 0, cursorOnlyReads = 0;
 		resource::protocol::Op operation = resource::protocol::Op::List;
-		bool complete = false, requireReadMany = false, readingCapability = false;
+		bool complete = false, epochProfile = false, readingCapability = false;
 		bool optionalReadMany = false, checkingSession = false, writingSession = false;
 		bool optionalBatch = false, readingBatch = false;
-		bool serial = false, serialRequireReadMany = false, epochSession = false;
+		bool serial = false, epochSession = false;
 		std::uint32_t requestedSession = 0;
 	};
 

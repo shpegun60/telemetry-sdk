@@ -512,7 +512,8 @@ public:
 	{
 		const auto before = errors;
 		line("connect session=" + std::to_string(session) + " baud=" + std::to_string(baud));
-		transport.connectToWithEncoded(peer_->name(), baud, session);
+		transport.setTarget(peer_->name(), baud);
+		transport.open(qt::Opening::encoded(session));
 		await([&] {
 			return transport.ready() || transport.filesOnly() || errors != before;
 		});
@@ -628,23 +629,28 @@ void openFailures()
 		run.state("after");
 	};
 	fail("absent port", [&] {
-		run.transport.connectToWithEncoded(QStringLiteral("/dev/telemetry-trace-absent"), 115200,
-		                                   5);
+		run.transport.setTarget(QStringLiteral("/dev/telemetry-trace-absent"), 115200);
+		run.transport.open(qt::Opening::encoded(5));
 	});
 	fail("blank port", [&] {
-		run.transport.connectToWithEncoded(QStringLiteral("  "), 115200, 5);
+		run.transport.setTarget(QStringLiteral("  "), 115200);
+		run.transport.open(qt::Opening::encoded(5));
 	});
 	fail("baud below the minimum", [&] {
-		run.transport.connectToWithEncoded(run.peer().name(), 1199, 5);
+		run.transport.setTarget(run.peer().name(), 1199);
+		run.transport.open(qt::Opening::encoded(5));
 	});
 	fail("baud above the maximum", [&] {
-		run.transport.connectToWithEncoded(run.peer().name(), 4000001, 5);
+		run.transport.setTarget(run.peer().name(), 4000001);
+		run.transport.open(qt::Opening::encoded(5));
 	});
 	fail("zero session", [&] {
-		run.transport.connectToWithEncoded(run.peer().name(), 115200, 0);
+		run.transport.setTarget(run.peer().name(), 115200);
+		run.transport.open(qt::Opening::encoded(0));
 	});
 	fail("open without a target", [&] {
-		run.transport.open(5);
+		run.transport.setTarget(QString{});
+		run.transport.open(qt::Opening::encoded(5));
 	});
 	run.line("end");
 }
@@ -692,7 +698,7 @@ void healthy()
 	run.transport.setTarget(run.peer().name(), 115200);
 	run.line("open session=6");
 	const auto before = run.errors;
-	run.transport.open(6);
+	run.transport.open(qt::Opening::encoded(6));
 	await([&] {
 		return run.transport.ready() || run.errors != before;
 	});
@@ -709,7 +715,6 @@ void healthy()
 void readManyRequired()
 {
 	Run run("full-readmany-required", Profile::Full);
-	run.transport.setReadManyDiscovery(true);
 	run.connect(5);
 	run.exchange(5, 1);
 	run.transport.close();
@@ -719,7 +724,6 @@ void readManyRequired()
 void readManyOnly()
 {
 	Run run("readmany-without-batch", Profile::ReadMany);
-	run.transport.setReadManyDiscovery(true);
 	run.connect(5);
 	run.exchange(5, 1);
 	run.transport.close();
@@ -735,11 +739,17 @@ void descriptorOnly()
 	run.line("end");
 }
 
+// Requiring ReadMany is the caller's policy: the device connects, and the
+// caller, finding no capability after ready, closes with its own words.
 void descriptorOnlyRefused()
 {
 	Run run("descriptor-only-readmany-required", Profile::DescriptorOnly);
-	run.transport.setReadManyDiscovery(true);
 	run.connect(5);
+	if (run.transport.ready() && run.transport.readManyCapability().isEmpty()) {
+		run.line("caller: ReadMany required, the device lists none; closing");
+		run.transport.close();
+		run.state("after caller close");
+	}
 	run.line("end");
 }
 
@@ -747,7 +757,6 @@ void descriptorOnlyRefused()
 void epoch()
 {
 	Run run("epoch", Profile::Epoch);
-	run.transport.setReadManyDiscovery(true);
 	run.connect(5);
 	run.exchange(7, 1);
 	run.transport.close();

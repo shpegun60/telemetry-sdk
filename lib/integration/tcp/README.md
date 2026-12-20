@@ -74,7 +74,7 @@ void flush() {                                    // also from the main loop, fo
   over as `accept()` does. A frame that is not exactly one acceptable request
   gets no reply and the link stays open; while a reply waits, a frame is not
   taken (`Blocked`, nothing consumed) - offer it again after `sent()`. The
-  profile is the same as over TCP, so `SerialTransport::connectToWithEncoded()`
+  profile is the same as over TCP, so `SerialTransport::open(Opening::encoded(session))`
   opens it the way `ConnectionSession` opens a TCP device.
 - The parts stay reachable - `profile()`, `server()`, `push()`, `files()` -
   and are still usable on their own, as below. Nothing here is required.
