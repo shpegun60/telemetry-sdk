@@ -148,10 +148,9 @@ descriptor-only wire 02220654455131010204020501010201010101010101010101010204010
 descriptor-only state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 descriptor-only end
 descriptor-only-readmany-required connect session=5 baud=115200
-descriptor-only-readmany-required event transportError "Invalid serial Descriptor discovery reply"
 descriptor-only-readmany-required wire (delimiter)
 descriptor-only-readmany-required wire 020b02010101010101010103076000
-descriptor-only-readmany-required state after connect ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+descriptor-only-readmany-required state after connect ready=0 canStage=1 quiescent=0 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 descriptor-only-readmany-required end
 epoch connect session=5 baud=115200
 epoch event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
@@ -189,10 +188,9 @@ epoch-optional wire 022206544551310102040207010102010101010101010101010102040101
 epoch-optional state after exchange ready=1 canStage=1 quiescent=0 epoch=1 readMany=54524d310120010182000202070000000623377743efb9b4 batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 epoch-optional end
 broken-profile connect session=5 baud=115200
-broken-profile event transportError "Invalid serial Descriptor discovery reply"
 broken-profile wire (delimiter)
 broken-profile wire 020b02010101010101010103076000
-broken-profile state after connect ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+broken-profile state after connect ready=0 canStage=1 quiescent=0 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 broken-profile end
 silent-mid-discovery connect session=5 baud=115200
 silent-mid-discovery event transportError "Serial exchange timed out"

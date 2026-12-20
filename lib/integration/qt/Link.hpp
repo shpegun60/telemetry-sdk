@@ -16,6 +16,10 @@
  *   come during close(); the transport ignores it once it has closed.
  * - close() drops the channel at once, discarding anything not yet written.
  * - quiescent() is true when nothing is open, opening or still to be written.
+ * - A link that writes whole frames (writesWholeFrames()) takes a frame in one
+ *   write or the exchange fails: a short write would put half a frame on the
+ *   line and the rest of it after the next one. The transport then offers the
+ *   whole frame at once, whatever its write chunk.
  */
 #ifndef TELEMETRY_INTEGRATION_QT_LINK_HPP
 #define TELEMETRY_INTEGRATION_QT_LINK_HPP
@@ -39,6 +43,12 @@ public:
 	virtual bool quiescent() const noexcept = 0;
 	// The far end as a person would name it; empty when there is none.
 	virtual QString peer() const = 0;
+
+	// True for a medium that cannot take half a frame, a serial line.
+	virtual bool writesWholeFrames() const noexcept
+	{
+		return false;
+	}
 
 	// When the bytes the transport last read from device() arrived
 	// (steadyNowNs()), for a link that reads on a thread of its own; 0 when

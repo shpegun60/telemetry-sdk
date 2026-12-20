@@ -507,14 +507,14 @@ public:
 	}
 
 	// Connect with the Encoded profile under `session`, and wait for the
-	// transport to say ready or fail.
+	// transport to say ready, files-only or fail.
 	void connect(quint32 session, qint32 baud = 115200)
 	{
 		const auto before = errors;
 		line("connect session=" + std::to_string(session) + " baud=" + std::to_string(baud));
 		transport.connectToWithEncoded(peer_->name(), baud, session);
 		await([&] {
-			return transport.ready() || errors != before;
+			return transport.ready() || transport.filesOnly() || errors != before;
 		});
 		settle(50);
 		flush();

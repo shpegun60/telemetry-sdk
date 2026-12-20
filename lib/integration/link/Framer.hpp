@@ -14,7 +14,9 @@
  *   unconsumed suffix and offers it again. At most one frame becomes Ready.
  * - A Ready frame borrows the framer's storage until release().
  * - Invalid latches until reset(): a broken stream is never resynchronised
- *   inside one connection.
+ *   inside one connection. A medium whose frames end at a delimiter (the COBS
+ *   serial profile) resynchronises at the next one by its own definition: its
+ *   framer drops a damaged frame inside feed() and reports NeedMore.
  * - expect() changes how replies are read at an empty frame boundary. While a
  *   device's push is arriving it may also accept the change, which then applies
  *   from the push's end: a push identifies itself under either reply. It

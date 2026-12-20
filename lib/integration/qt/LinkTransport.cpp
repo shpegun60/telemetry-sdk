@@ -73,6 +73,8 @@ struct LinkTransport::Impl {
 	telemetry::integration::qt::DescriptorBootstrap discovery;
 	qsizetype offset = 0;
 	int writeChunk = std::numeric_limits<int>::max(), timeoutMs = 10000;
+	// The deadline the medium gave the packet staged; not above zero leaves it to timeoutMs.
+	int exchangeMs = -1;
 	quint32 session = 0, requestId = 0;
 	Phase phase = Phase::Closed;
 	bool awaiting = false, staged = false, writing = false, notified = false;
@@ -102,6 +104,9 @@ struct LinkTransport::Impl {
 		timeout.setSingleShot(true);
 		discoveryTimeout.setSingleShot(true);
 		QObject::connect(link.get(), &Link::opened, &owner, [this] {
+			// The link is open: the deadline set for opening is over, and the first
+			// Resource request starts its own.
+			timeout.stop();
 			phase = Phase::List;
 			scheduleBootstrap();
 		});
@@ -119,7 +124,7 @@ struct LinkTransport::Impl {
 			fail(options.medium + QStringLiteral(" exchange timed out"));
 		});
 		QObject::connect(&discoveryTimeout, &QTimer::timeout, &owner, [this] {
-			fail(QStringLiteral("Descriptor discovery timed out"));
+			fail(options.texts.discoveryTimeout);
 		});
 	}
 
@@ -160,11 +165,25 @@ struct LinkTransport::Impl {
 		fail(std::move(reason));
 	}
 
-	void connectProfile(quint32 requestedSession, bool batch = false)
+	enum class Profile {
+		Plain,
+		ReadMany,
+		Encoded,
+		// The device lists what it serves (serial).
+		Listed
+	};
+
+	void connectProfile(quint32 requestedSession, Profile profile = Profile::Plain,
+	                    bool requireReadMany = false)
 	{
 		close();
 		framer->reset();
-		if (requestedSession && batch)
+		if (profile == Profile::Listed) {
+			if (requestedSession)
+				discovery.resetSerial(requestedSession, requireReadMany);
+			else
+				discovery.reset(requireReadMany);
+		} else if (requestedSession && profile == Profile::Encoded)
 			discovery.resetOptionalEncoded(requestedSession);
 		else if (requestedSession)
 			discovery.resetOptionalReadMany(requestedSession);
@@ -203,12 +222,14 @@ struct LinkTransport::Impl {
 		if (phase != Phase::List && phase != Phase::Stat && phase != Phase::Read &&
 		    phase != Phase::Write)
 			return;
-		if (awaiting || !tx.isEmpty()) {
+		// Bytes the link still holds, such as a serial line's opening delimiter,
+		// go out before the request does.
+		if (awaiting || !tx.isEmpty() || device.bytesToWrite() != 0) {
 			scheduleBootstrap(1);
 			return;
 		}
 		if (!incoming.isEmpty() || device.bytesAvailable() != 0) {
-			fail(QStringLiteral("Unsolicited Resource reply bytes"));
+			fail(options.texts.unsolicitedResource);
 			return;
 		}
 		std::array<std::byte, 32> bytes{};
@@ -218,18 +239,20 @@ struct LinkTransport::Impl {
 		                         ? encode(Input{bytes}.first(built.written))
 		                         : QByteArray{};
 		if (request.isEmpty()) {
-			fail(QStringLiteral("Cannot build Resource request"));
+			fail(options.texts.cannotBuildResource);
 			return;
 		}
 		if (!framer->expect(telemetry::integration::link::Expect::ResourceReply, op)) {
-			fail(QStringLiteral("Resource exchange is not at a frame boundary"));
+			fail(options.texts.resourceNotAtBoundary);
 			return;
 		}
 		tx = request;
 		offset = 0;
 		awaiting = true;
 		notified = false;
-		timeout.start(timeoutMs);
+		const auto deadline =
+		    owner.discoveryExchangeTimeoutMs(static_cast<std::size_t>(request.size()));
+		timeout.start(deadline > 0 ? deadline : timeoutMs);
 		flush();
 	}
 
@@ -239,6 +262,19 @@ struct LinkTransport::Impl {
 			return;
 		writing = true;
 		unsigned budget = 64;
+		if (link->writesWholeFrames()) {
+			// The frame goes in one write; whatever the port takes short of all of it
+			// would leave half a frame on the line.
+			const auto count = tx.size() - offset;
+			if (count != 0 && device.write(tx.constData() + offset, count) != count) {
+				writing = false;
+				fail(phase == Phase::Encoded || phase == Phase::FilesOnly
+				         ? options.texts.frameWriteRefused
+				         : options.texts.resourceWriteRefused);
+				return;
+			}
+			offset = tx.size();
+		}
 		while (offset < tx.size() && budget-- != 0) {
 			const auto count = std::min<qsizetype>(tx.size() - offset, writeChunk);
 			const auto accepted = device.write(tx.constData() + offset, count);
@@ -369,7 +405,7 @@ struct LinkTransport::Impl {
 			if (phase == Phase::Encoded) {
 				const auto parsed = ew::parse(framer->frame());
 				if (!parsed || !parsed.header.reply) {
-					fail(QStringLiteral("Invalid Encoded reply"));
+					fail(options.texts.invalidEncodedReply);
 					return;
 				}
 				const auto bytes = copy(framer->frame());
@@ -390,7 +426,7 @@ struct LinkTransport::Impl {
 				// A Resource packet has no identity. Never reinterpret a buffered tail
 				// as the reply to a next request that has not yet been sent.
 				if (!awaiting || !incoming.isEmpty() || device.bytesAvailable() != 0) {
-					fail(QStringLiteral("Invalid Descriptor discovery reply"));
+					fail(options.texts.invalidDiscoveryReply);
 					return;
 				}
 				if (!resourceReply(framer->frame())) {
@@ -401,7 +437,7 @@ struct LinkTransport::Impl {
 					    refusal != DescriptorBootstrap::Refusal::Protocol)
 						enterFilesOnly();
 					else
-						fail(QStringLiteral("Invalid Descriptor discovery reply"));
+						fail(options.texts.invalidDiscoveryReply);
 					return;
 				}
 				awaiting = false;
@@ -462,6 +498,35 @@ void LinkTransport::discover()
 	impl_->connectProfile(0);
 }
 
+void LinkTransport::discoverSerial(quint32 requestedSession, bool requireReadMany)
+{
+	impl_->connectProfile(requestedSession, Impl::Profile::Listed, requireReadMany);
+}
+
+bool LinkTransport::epochSession() const noexcept
+{
+	return ready() && impl_->discovery.epochSession();
+}
+
+void LinkTransport::reportLater(QString reason)
+{
+	impl_->close();
+	auto* target = this;
+	impl_->later(0, [target, reason = std::move(reason)] {
+		Q_EMIT target->transportError(reason);
+	});
+}
+
+int LinkTransport::discoveryExchangeTimeoutMs(std::size_t) const noexcept
+{
+	return -1;
+}
+
+int LinkTransport::packetTimeoutMs(const telemetry::client::Packet&) const noexcept
+{
+	return -1;
+}
+
 void LinkTransport::discoverWithReadMany(quint32 requestedSession)
 {
 	if (!requestedSession) {
@@ -470,7 +535,7 @@ void LinkTransport::discoverWithReadMany(quint32 requestedSession)
 		    QStringLiteral("Optional ReadMany discovery requires a nonzero session"));
 		return;
 	}
-	impl_->connectProfile(requestedSession);
+	impl_->connectProfile(requestedSession, Impl::Profile::ReadMany);
 }
 
 QByteArray LinkTransport::readManyCapability() const
@@ -486,7 +551,7 @@ void LinkTransport::discoverWithEncoded(quint32 requestedSession)
 		    QStringLiteral("Optional Encoded discovery requires a nonzero session"));
 		return;
 	}
-	impl_->connectProfile(requestedSession, true);
+	impl_->connectProfile(requestedSession, Impl::Profile::Encoded);
 }
 
 QByteArray LinkTransport::batchCapability() const
@@ -551,11 +616,15 @@ bool LinkTransport::stage(telemetry::client::Packet packet)
 	if ((resource && (packet.resourceOperation < 1 || packet.resourceOperation > 5)) ||
 	    (!resource && filesOnly()))
 		return false;
+	const auto deadline = packetTimeoutMs(packet);
+	if (deadline == 0)
+		return false;
 	auto bytes = impl_->encode(packet.bytes);
 	if (bytes.isEmpty())
 		return false;
 	// The framer is switched only once the packet is really sent: a staged
 	// packet may still be discarded, and then nothing about the stream changed.
+	impl_->exchangeMs = deadline;
 	impl_->resourceStaged = resource;
 	impl_->resourceOperation = packet.resourceOperation;
 	impl_->tx = std::move(bytes);
@@ -583,7 +652,7 @@ bool LinkTransport::sendStaged()
 	impl_->awaiting = true;
 	impl_->resourceExchange = impl_->resourceStaged;
 	impl_->resourceStaged = false;
-	impl_->timeout.start(impl_->timeoutMs);
+	impl_->timeout.start(impl_->exchangeMs > 0 ? impl_->exchangeMs : impl_->timeoutMs);
 	impl_->flush();
 	return ready() || filesOnly();
 }

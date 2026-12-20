@@ -19,6 +19,8 @@
 #include <integration/qt/DescriptorBootstrap.hpp>
 #include <integration/qt/Link.hpp>
 #include <integration/qt/SessionTransport.hpp>
+#include <client/Backend.hpp>
+#include <cstddef>
 #include <memory>
 
 namespace telemetry::integration::qt {
@@ -27,11 +29,29 @@ class LinkTransport : public telemetry::integration::qt::SessionTransport {
 	Q_OBJECT
 
 public:
+	// The text of the failures a medium words for itself. The defaults are TCP's.
+	struct Texts {
+		QString discoveryTimeout = QStringLiteral("Descriptor discovery timed out");
+		QString unsolicitedResource = QStringLiteral("Unsolicited Resource reply bytes");
+		// The framer refuses a Resource request at discovery's frame boundary.
+		QString resourceNotAtBoundary =
+		    QStringLiteral("Resource exchange is not at a frame boundary");
+		QString cannotBuildResource = QStringLiteral("Cannot build Resource request");
+		QString invalidDiscoveryReply = QStringLiteral("Invalid Descriptor discovery reply");
+		QString invalidEncodedReply = QStringLiteral("Invalid Encoded reply");
+		// A link that writes whole frames: the write was short, during discovery
+		// and after it.
+		QString resourceWriteRefused =
+		    QStringLiteral("Resource transmission refused or incomplete");
+		QString frameWriteRefused = QStringLiteral("Frame transmission refused or incomplete");
+	};
+
 	struct Options {
 		// Bounds the whole discovery, independently of each exchange's deadline.
 		int discoveryTimeoutMs = 60000;
 		// The medium's name in error text, as in "TCP exchange timed out".
 		QString medium;
+		Texts texts{};
 	};
 
 	// Both link and framer are required and owned from here on.
@@ -74,6 +94,25 @@ protected:
 	// under requestedSession. A zero session is refused with transportError().
 	void discoverWithReadMany(quint32 requestedSession);
 	void discoverWithEncoded(quint32 requestedSession);
+	// The same, for a medium whose device lists the profiles it serves: under a
+	// nonzero requestedSession, session.bin when the device lists it, else the
+	// session its read-many.bin names (the older epoch profile), else the
+	// Descriptor alone; with a zero one the Descriptor alone. requireReadMany
+	// refuses a device with no read-many.bin.
+	void discoverSerial(quint32 requestedSession, bool requireReadMany);
+	// Whether the device chose the session (read-many.bin named it); meaningful
+	// once ready().
+	bool epochSession() const noexcept;
+	// Closes, and reports reason through transportError() once the caller's
+	// turn has ended, as a failure of the connection would.
+	void reportLater(QString reason);
+	// The deadline of one exchange as the medium's rule gives it: for the
+	// Resource request of discovery, requestBytes long (its reply may be as
+	// large as the medium allows), and for a packet about to be staged. Minus
+	// one, the default, leaves it to setTimeout(). For a packet, zero refuses
+	// it and stage() returns false.
+	virtual int discoveryExchangeTimeoutMs(std::size_t requestBytes) const noexcept;
+	virtual int packetTimeoutMs(const telemetry::client::Packet& packet) const noexcept;
 
 private:
 	struct Impl;
