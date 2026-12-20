@@ -58,7 +58,7 @@ every endpoint's path and type name. Its 20 counted checks run in every host
 mode; the runner fails if a source or header is added to the example without
 being listed.
 
-[`device_server_loop`](../../examples/device_server_loop/README.md) is a twelfth
+[`device_server_loop`](../../examples/device_server_loop/README.md) is one more
 program: the owner loop of `DeviceServer` as [the tcp README](../../lib/integration/tcp/README.md)
 shows it, linked with `lib/telemetry/DeviceSources.cpp`. The runner compares the
 README's `loop:begin` / `loop:end` block with the marked region of `Loop.cpp`
