@@ -58,7 +58,7 @@ const staticClient =
     new DeviceClient({backend : backend(), matchesHeader, timeoutMs : 5000, maxPending : 16});
 const dynamic = new DynamicClient({backend : backend(), timeoutMs : 5000, maxPending : 16});
 try {
-	truth(staticClient.admit(header, 17));
+	equal(staticClient.admit(header, 17), Status.Ok);
 	equal(dynamic.admit(parseDescriptor(descriptor), header, 17), Status.Ok);
 	const device = bindDevice(staticClient);
 

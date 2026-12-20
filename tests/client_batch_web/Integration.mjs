@@ -91,7 +91,7 @@ const requestItems = bytes => {
 	return items;
 };
 try {
-	truth(client.admit(header, 17));
+	equal(client.admit(header, 17), Status.Ok);
 	// Decoding into Number may quiet NaNs; raw payload is the bit-exact escape hatch.
 	const initial = await client.batch(capability, Batch.items(Batch.read(F.Config)));
 	equal(initial.valueStatus, V.Ok);

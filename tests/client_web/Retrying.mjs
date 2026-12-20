@@ -59,7 +59,7 @@ function fixture(send, options = {}, timeoutMs = 1000)
 		}
 	});
 	const client = new DeviceClient({backend, clock, matchesHeader : () => true, timeoutMs});
-	truth(client.admit(header, 1));
+	equal(client.admit(header, 1), Status.Ok);
 	return {clock, calls, backend, client, handoffs : () => handoffs};
 }
 
@@ -222,7 +222,7 @@ for (const reject of [false, true]) {
 	f.client.resetSession();
 	truth(f.client.confirmQuiescence(
 	    {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
-	truth(f.client.admit(header, 2));
+	equal(f.client.admit(header, 2), Status.Ok);
 	const second = f.client.command(ops[2], 2);
 	await flush();
 	equal(f.calls.length, 2);
@@ -303,7 +303,7 @@ for (const reject of [false, true]) {
 		return delayed.promise;
 	}, {replyTimeoutMs : 10});
 	const client = new DeviceClient({backend, clock, matchesHeader : () => true});
-	truth(client.admit(header, 1));
+	equal(client.admit(header, 1), Status.Ok);
 	const result = client.read(ops[4]);
 	await flush();
 	clock.advance(20);
@@ -331,7 +331,7 @@ for (const reject of [false, true]) {
 		return reply(packet);
 	}, {replyTimeoutMs : 10, maxRetries : 1});
 	const client = new DeviceClient({backend, clock, matchesHeader : () => true});
-	truth(client.admit(header, 1));
+	equal(client.admit(header, 1), Status.Ok);
 	const result = client.command(ops[2], 42);
 	await flush();
 	clock.advance(10);
@@ -358,7 +358,7 @@ for (const reject of [false, true]) {
 		});
 	}, {replyTimeoutMs : 10, maxRetries : 1});
 	const client = new DeviceClient({backend, clock, matchesHeader : () => true});
-	truth(client.admit(header, 1));
+	equal(client.admit(header, 1), Status.Ok);
 	const result = client.read(ops[4]);
 	await flush();
 	clock.advance(10);
@@ -453,7 +453,7 @@ for (const variant of ['detached', 'malformed', 'matching-new']) {
 		return calls.length === 1 ? old.promise : current.promise;
 	}, {replyTimeoutMs : 10});
 	const client = new DeviceClient({backend, clock, matchesHeader : () => true});
-	truth(client.admit(header, 1));
+	equal(client.admit(header, 1), Status.Ok);
 	const first = client.command(ops[2], 1);
 	await flush();
 	truth(first.cancel());
@@ -461,7 +461,7 @@ for (const variant of ['detached', 'malformed', 'matching-new']) {
 	client.resetSession();
 	truth(client.confirmQuiescence(
 	    {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
-	truth(client.admit(header, 2));
+	equal(client.admit(header, 2), Status.Ok);
 	const second = client.read(ops[4]);
 	await flush();
 	equal(calls.length, 2);
@@ -495,7 +495,7 @@ for (const variant of ['detached', 'malformed', 'matching-new']) {
 		++calls;
 	});
 	const client = new DeviceClient({backend, clock, matchesHeader : () => true});
-	truth(client.admit(header, 1));
+	equal(client.admit(header, 1), Status.Ok);
 	const result = client.read(ops[4], 500);
 	await flush();
 	clock.advance(400);
