@@ -94,8 +94,9 @@ void SerialLink::open()
 void SerialLink::close()
 {
 	live_ = false;
-	if (port_.isOpen())
-		port_.close();
+	// Closed unconditionally, as the transport always did: on a port that never
+	// opened it leaves "Device is not open" as the reason a later open reports.
+	port_.close();
 }
 
 bool SerialLink::quiescent() const noexcept

@@ -222,7 +222,9 @@ struct LinkTransport::Impl {
 		if (phase != Phase::List && phase != Phase::Stat && phase != Phase::Read &&
 		    phase != Phase::Write)
 			return;
-		if (awaiting || !tx.isEmpty()) {
+		// Bytes the link still holds, such as a serial line's opening delimiter,
+		// go out before the request does.
+		if (awaiting || !tx.isEmpty() || device.bytesToWrite() != 0) {
 			scheduleBootstrap(1);
 			return;
 		}
