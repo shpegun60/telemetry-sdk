@@ -9,6 +9,16 @@ lib/client/web/Client.js text eol=lf
 lib/client/web/Client.d.ts text eol=lf
 web/Session.js text eol=lf
 web/Session.d.ts text eol=lf
+web/WebSocketTransport.js text eol=lf
+web/WebSocketTransport.d.ts text eol=lf
+web/WebSocketConnection.js text eol=lf
+web/WebSocketConnection.d.ts text eol=lf
+web/push.js text eol=lf
+web/push.d.ts text eol=lf
+web/DynamicClient.js text eol=lf
+web/DynamicClient.d.ts text eol=lf
+web/telemetry.js text eol=lf
+web/telemetry.d.ts text eol=lf
 
 # Preserve upstream bytes documented in each dependency's README.md.
 lib/delegate/tiny_delegate.hpp -text

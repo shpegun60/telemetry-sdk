@@ -29,7 +29,8 @@ def snapshot():
     paths = [path for root in roots for path in sorted((ROOT / root).rglob('*'))
              if path.is_file() and path.suffix in extensions and '__pycache__' not in path.parts]
     paths += [ROOT / 'lib/client/web' / name
-              for name in ('Client.ts', 'Client.js', 'Client.d.ts', 'build.py')]
+              for name in ('Client.ts', 'Client.js', 'Client.d.ts')]
+    paths.append(ROOT / 'web/build.py')
     paths += [ROOT / 'web' / name for name in ('DynamicClient.js', 'DynamicClient.d.ts', 'telemetry.js', 'telemetry.d.ts')]
     return {path.relative_to(ROOT).as_posix(): digest(path) for path in sorted(paths)}
 
@@ -79,7 +80,7 @@ def main():
         run('typescript-version', [*tsc, '--version'])
         run('compiler-version', [args.cxx, '--version'])
         runtime = out / 'runtime'
-        run('single-source-runtime', [sys.executable, ROOT / 'lib/client/web/build.py',
+        run('single-source-runtime', [sys.executable, ROOT / 'web/build.py',
                                      '--node', node, '--tsc', args.tsc, '--output', runtime])
         bridge = out / ('bridge.exe' if os.name == 'nt' else 'bridge')
         flags = ['-std=c++20', '-O1' if args.sanitize else '-O2', '-Wall', '-Wextra', '-Werror',
@@ -104,7 +105,7 @@ def main():
         run('compile-generated', [*tsc, sdk / 'ts/device.ts', '--strict', '--target', 'ES2022',
                                  '--module', 'ES2022', '--declaration', '--outDir', sdk / 'compiled'])
         for label, core, generated in [('js', ROOT / 'lib/client/web', sdk / 'js'),
-                                        ('ts', runtime, sdk / 'compiled')]:
+                                        ('ts', runtime / 'lib/client/web', sdk / 'compiled')]:
             consumer = out / ('consumer-' + label)
             (consumer / 'lib/client/web').mkdir(parents=True)
             (consumer / 'web').mkdir()

@@ -84,7 +84,7 @@ def main():
         run([*tsc, '--version'], 'tsc-version')
         run([args.cxx, '--version'], 'compiler-version')
         runtime = build / 'compiled'
-        run([sys.executable, ROOT / 'lib/client/web/build.py', '--node', args.node,
+        run([sys.executable, ROOT / 'web/build.py', '--node', args.node,
              '--tsc', args.tsc, '--output', runtime], 'single-source-runtime')
         trace = build / ('trace' + suffix)
         run([*flags, ROOT / 'tests/async_client/Trace.cpp', '-o', trace], 'compile-cpp-traces')
@@ -94,7 +94,7 @@ def main():
             output = run([trace], 'cpp-trace-' + test['name'], input='\n'.join(test['actions']) + '\n')
             expected[test['name']] = output.strip().splitlines()
         for label, module in (('js', ROOT / 'lib/client/web/Client.js'),
-                              ('ts', runtime / 'Client.js')):
+                              ('ts', runtime / 'lib/client/web/Client.js')):
             counted([args.node, HERE / 'Check.mjs', module], 'web-' + label, 332)
             counted([args.node, HERE / 'Lifetime.mjs', module], 'lifetime-' + label, 335)
             counted([args.node, HERE / 'Polling.mjs', module], 'polling-' + label, 90)

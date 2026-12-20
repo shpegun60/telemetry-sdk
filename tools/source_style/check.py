@@ -18,9 +18,11 @@ VENDOR = ("lib/boost_pfr/", "lib/magic_enum/", "lib/delegate/", "doc/evidence/")
 SOURCE = {".h", ".hpp", ".cpp", ".c", ".js", ".mjs", ".py", ".pri", ".pro", ".yml", ".sh", ".S"}
 FORMATTED_SOURCE = {".h", ".hpp", ".cpp", ".c", ".js", ".mjs"}
 CLANG_FORMAT_VERSION = "22.1.8"
-# Exact compiler output from Client.ts; web/build.py verifies TypeScript 5.9.3
+# Exact compiler output of the TypeScript sources; web/build.py verifies TypeScript 5.9.3
 # reproduction. Reformatting that output would break its independent byte gate.
-COMPILER_OUTPUT = {"lib/client/web/Client.js", "web/Session.js"}
+COMPILER_OUTPUT = {"lib/client/web/Client.js", "web/telemetry.js", "web/DynamicClient.js",
+                   "web/push.js", "web/WebSocketTransport.js", "web/WebSocketConnection.js",
+                   "web/Session.js"}
 
 
 def maintained_files():

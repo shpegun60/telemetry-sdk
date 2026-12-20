@@ -71,7 +71,7 @@ def main():
         run('typescript-version', [*tsc, '--version'])
         run('compiler-version', [args.cxx, '--version'])
         runtime = build / 'runtime'
-        run('single-source-runtime', [sys.executable, ROOT / 'lib/client/web/build.py',
+        run('single-source-runtime', [sys.executable, ROOT / 'web/build.py',
             '--node', node, '--tsc', args.tsc, '--output', runtime])
         suffix = '.exe' if os.name == 'nt' else ''
         bridge = build / ('bridge' + suffix)
@@ -92,13 +92,13 @@ def main():
         run('compile-generated', [*tsc, sdk / 'ts/device.ts', '--strict', '--target', 'ES2022',
                                  '--module', 'ES2022', '--declaration', '--outDir', sdk / 'compiled'])
         for label, module, generated in [('js', ROOT / 'lib/client/web/Client.js', sdk / 'js'),
-                                         ('ts', runtime / 'Client.js', sdk / 'compiled')]:
+                                         ('ts', runtime / 'lib/client/web/Client.js', sdk / 'compiled')]:
             run('checks-' + label, [node, HERE / 'Check.mjs', module], 522)
             run('integration-' + label, [node, HERE / 'Integration.mjs', module,
                  generated / 'device.js', descriptor, capability, bridge], 99)
             consumer = build / ('consumer-' + label)
             consumer.mkdir(exist_ok=True)
-            shutil.copytree(runtime, consumer / 'runtime', dirs_exist_ok=True)
+            shutil.copytree(runtime / 'lib/client/web', consumer / 'runtime', dirs_exist_ok=True)
             shutil.copytree(generated, consumer / 'sdk', dirs_exist_ok=True)
             shutil.copy2(HERE / 'Consumer.ts', consumer / 'Consumer.ts')
             run('strict-consumer-' + label, [*tsc, consumer / 'Consumer.ts', '--strict',

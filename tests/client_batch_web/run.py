@@ -29,7 +29,8 @@ def snapshot():
     paths = [path for root in roots for path in sorted((ROOT / root).rglob('*'))
              if path.is_file() and path.suffix in extensions and '__pycache__' not in path.parts]
     paths += [ROOT / 'lib/client/web' / name
-              for name in ('Client.ts', 'Client.js', 'Client.d.ts', 'build.py')]
+              for name in ('Client.ts', 'Client.js', 'Client.d.ts')]
+    paths.append(ROOT / 'web/build.py')
     return {path.relative_to(ROOT).as_posix(): digest(path) for path in sorted(paths)}
 
 
@@ -78,7 +79,7 @@ def main():
         run('typescript-version', [*tsc, '--version'])
         run('compiler-version', [args.cxx, '--version'])
         runtime = out / 'runtime'
-        run('single-source-runtime', [sys.executable, ROOT / 'lib/client/web/build.py',
+        run('single-source-runtime', [sys.executable, ROOT / 'web/build.py',
                                      '--node', node, '--tsc', args.tsc, '--output', runtime])
         bridge = out / ('bridge.exe' if os.name == 'nt' else 'bridge')
         flags = ['-std=c++20', '-O1' if args.sanitize else '-O2', '-Wall', '-Wextra', '-Werror',
@@ -101,12 +102,12 @@ def main():
         run('compile-generated', [*tsc, sdk / 'ts/device.ts', '--strict', '--target', 'ES2022',
                                  '--module', 'ES2022', '--declaration', '--outDir', sdk / 'compiled'])
         for label, module, generated in [('js', ROOT / 'lib/client/web/Client.js', sdk / 'js'),
-                                         ('ts', runtime / 'Client.js', sdk / 'compiled')]:
+                                         ('ts', runtime / 'lib/client/web/Client.js', sdk / 'compiled')]:
             run('checks-' + label, [node, HERE / 'Check.mjs', module], 549)
             run('integration-' + label, [node, HERE / 'Integration.mjs', module,
                  generated / 'device.js', descriptor, capability, bridge], 123)
             consumer = out / ('consumer-' + label)
-            shutil.copytree(runtime, consumer / 'runtime')
+            shutil.copytree(runtime / 'lib/client/web', consumer / 'runtime')
             shutil.copytree(generated, consumer / 'sdk')
             shutil.copy2(HERE / 'Consumer.ts', consumer / 'Consumer.ts')
             run('strict-consumer-' + label, [*tsc, consumer / 'Consumer.ts', '--strict',
