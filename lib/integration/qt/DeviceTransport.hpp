@@ -40,7 +40,24 @@ public:
 	virtual bool locallyQuiescent() const noexcept = 0;
 	virtual QString peerAddress() const = 0;
 	virtual void setWriteChunkBytes(int bytes) noexcept = 0;
+	// The longest an exchange that carries no request of its own waits for its
+	// reply; zero is the transport's automatic budget. A packet's own timeoutMs
+	// decides how long its exchange waits.
 	virtual void setTimeout(int milliseconds) noexcept = 0;
+
+	// Whether the device chose the session it is used under (the older epoch
+	// profile, over serial); meaningful once ready().
+	virtual bool epochSession() const noexcept
+	{
+		return false;
+	}
+
+	// Why the medium can never carry this packet, in words; empty when it can.
+	// A packet that is only waiting for its turn is not refused.
+	virtual QString refusal(const telemetry::client::Packet&) const
+	{
+		return {};
+	}
 
 	// Whether packets marked ReplyFrame::Resource can be sent after discovery,
 	// for the device's files. A transport that cannot frame them refuses them.

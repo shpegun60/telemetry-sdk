@@ -422,6 +422,20 @@ NotAdmitted without calling `process()`. Accepted callbacks retain their
 generation's owned storage through disconnect/drain. Native callbacks must not
 publish Qt model changes directly; consume copied results after `progressed`.
 
+How long a request waits is its own `timeoutMs` (30 000 ms unless given): the
+exchange that carries it waits for the reply that long, so a Service or a SAVE
+step that takes 20 s is not cut at the transport's exchange timeout. The request
+ends `Timeout` at its limit; the transport then gives the exchange up 250 ms
+later, if it has not already ended. `setExchangeTimeout(ms)` bounds only the
+exchanges that carry no request (the discovery's); zero, the default, leaves it
+to the transport - 10 s over TCP, and over serial the airtime of the frame at
+the line's baud rate. A packet the medium can never carry - over serial, a body
+or an expected reply larger than the 2048-byte frame - is not sent and does not
+wait: its request ends `Unsupported` at once, the ones behind it go on, and
+`lastRefusal()` says why. The session opens a serial device of the older epoch
+profile (one that chooses its own session and lists no `session.bin`) as files
+only, saying that it does not open that profile.
+
 For an owned native server, the optional helper removes bootstrap boilerplate:
 
 ```cpp

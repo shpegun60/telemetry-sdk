@@ -31,7 +31,7 @@ silent state ready=0 connecting=1 recovery=0 readMany=0 batch=0 error=""
 silent connect accepted=1
 silent state ready=1 connecting=0 recovery=0 readMany=1 batch=0 error=""
 silent readMany submitted=1
-silent readMany status=6 count=0
-silent state ready=0 connecting=0 recovery=1 readMany=0 batch=0 error="TCP exchange timed out"
+silent readMany status=7 count=0
+silent state ready=0 connecting=0 recovery=1 readMany=0 batch=0 error="Session is no longer current; reconnect explicitly"
 silent end
 trace complete

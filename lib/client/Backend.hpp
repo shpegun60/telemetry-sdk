@@ -31,6 +31,10 @@ struct Packet {
 	ReplyFrame reply = ReplyFrame::Encoded;
 	// The Resource operation byte when reply is Resource; zero otherwise.
 	std::uint8_t resourceOperation = 0;
+	// What is left of the request's own time limit when the packet is offered, in
+	// ms, at least 1; zero when no request is behind it. A transport waits for the
+	// reply that long.
+	std::uint32_t timeoutMs = 0;
 
 	[[nodiscard]] explicit operator bool() const noexcept
 	{

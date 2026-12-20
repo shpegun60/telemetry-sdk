@@ -8,7 +8,8 @@ find_package(Telemetry 0.1.0 EXACT CONFIG REQUIRED COMPONENTS tcp_link qt_connec
 add_executable(framer Framer.cpp)
 target_link_libraries(framer PRIVATE Telemetry::tcp_link)
 add_executable(channel Channel.cpp)
-target_link_libraries(channel PRIVATE Telemetry::qt_transport Telemetry::tcp_link Telemetry::tcp_server)
+target_link_libraries(channel PRIVATE Telemetry::qt_connection Telemetry::qt_transport Telemetry::tcp_link
+    Telemetry::tcp_server)
 add_executable(resource Resource.cpp)
 target_link_libraries(resource PRIVATE Telemetry::qt_tcp_transport Telemetry::encoded_backend
     Telemetry::tcp_server)

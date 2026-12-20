@@ -215,6 +215,11 @@ public:
 	bool connecting() const;
 	bool recoveryRequired() const;
 	QString lastError() const;
+	// Why the transport refused the last packet it could never carry, such as a
+	// request over serial whose reply does not fit a frame; empty if none was.
+	// That request ends Unsupported at once, the connection stays, and this is
+	// readable from its completion callback. Cleared by the next connection.
+	QString lastRefusal() const;
 	bool busy() const noexcept;
 	bool readManySupported() const noexcept;
 	std::optional<read_many::wire::Capability> readManyCapability() const noexcept;
@@ -714,6 +719,10 @@ public:
 	// cannot lower/reuse a session number and performs no native processing.
 	bool reserveSessionsThrough(quint32 lastUsed);
 	void setWriteChunkBytes(int bytes);
+	// The longest an exchange that carries no request of its own (discovery)
+	// waits for its reply. A request's exchange waits as long as the request's
+	// own timeoutMs. Zero, the default, leaves it to the transport: 10 s over
+	// TCP, and over serial the airtime of the frame at the line's baud rate.
 	void setExchangeTimeout(int milliseconds);
 	// The session queues this on the owner loop's next turn when a request is
 	// accepted or cancelled, when wake() is called, when the transport has

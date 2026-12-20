@@ -37,7 +37,10 @@ struct ConnectionSession::Impl {
 	QString target, peerAddress, retiredTarget, retiredAddress, error;
 	quint32 lastSession = 0;
 	quint64 generation = 0;
-	int writeChunk = 0, exchangeTimeout = 10000;
+	// Zero leaves the exchange timeout to the transport: the serial line's follows
+	// its baud rate. The bound of an exchange that carries a request is the request's.
+	int writeChunk = 0, exchangeTimeout = 0;
+	static constexpr int defaultExchangeTimeoutMs = 10000;
 	bool connected = false, opening = false, terminal = false, working = false;
 	// One process() already queued for the owner loop's next turn.
 	bool pumpQueued = false;
@@ -780,7 +783,8 @@ struct ConnectionSession::Impl {
 				const auto submitted = owner->submitResource(
 				    packet, static_cast<std::uint32_t>(::resource::protocol::wire::writeReplySize),
 				    Written{owner->d, push.epoch, push.watch, bytes, stopping},
-				    static_cast<std::uint32_t>(exchangeTimeout));
+				    static_cast<std::uint32_t>(exchangeTimeout > 0 ? exchangeTimeout
+				                                                   : defaultExchangeTimeoutMs));
 				if (submitted) {
 					push.subscriber->sent(now);
 					push.lastWriteMs = now;
@@ -1272,8 +1276,15 @@ struct ConnectionSession::Impl {
 				     static_cast<std::size_t>(bytes.size())});
 				if (!parsed || parsed.value.session != lastSession + 1 ||
 				    parsed.value.fingerprint != candidate->schema.fingerprint()) {
-					failure = QStringLiteral(
-					    "ReadMany capability does not match the requested session and Descriptor");
+					// The device chose its own session (the epoch profile, serial
+					// only): this session does not open that profile.
+					failure =
+					    transport->epochSession()
+					        ? QStringLiteral("The session does not open a serial device of the "
+					                         "epoch profile (one that chooses its own session "
+					                         "and lists no session.bin)")
+					        : QStringLiteral("ReadMany capability does not match the "
+					                         "requested session and Descriptor");
 					limited = ConnectionSession::Limitation::Capability;
 				} else
 					candidate->readMany = parsed.value;
@@ -1654,6 +1665,13 @@ bool ConnectionSession::connecting() const
 bool ConnectionSession::recoveryRequired() const
 {
 	return bool(d->retired) || (d->current && d->current->inspector.recoveryRequired());
+}
+
+QString ConnectionSession::lastRefusal() const
+{
+	if (d->filesOnly)
+		return d->filesOnly->refusal;
+	return d->current ? d->current->refusal : QString{};
 }
 
 QString ConnectionSession::lastError() const
@@ -2116,7 +2134,7 @@ void ConnectionSession::setWriteChunkBytes(int bytes)
 
 void ConnectionSession::setExchangeTimeout(int milliseconds)
 {
-	d->exchangeTimeout = std::max(1, milliseconds);
+	d->exchangeTimeout = std::max(0, milliseconds);
 	if (d->transport)
 		d->transport->setTimeout(d->exchangeTimeout);
 }

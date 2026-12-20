@@ -180,11 +180,18 @@ public:
 	{
 		if (processing_)
 			return {};
-		process(clock_.now());
-		return queue_.admitted() && admission_.current() && active_ && !queue_.closing() &&
-		               !queue_.cancelled(*active_)
-		           ? backend_.nextPacket()
-		           : Packet{};
+		const auto now = clock_.now();
+		process(now);
+		if (!queue_.admitted() || !admission_.current() || !active_ || queue_.closing() ||
+		    queue_.cancelled(*active_))
+			return {};
+		auto packet = backend_.nextPacket();
+		// The time the request has left: a transport waits for the reply that long.
+		if (packet)
+			packet.timeoutMs = expired(now, active_->deadline)
+			                       ? 1
+			                       : std::max<std::uint32_t>(1, active_->deadline - now);
+		return packet;
 	}
 
 	[[nodiscard]] bool prepareHandoff(std::uint32_t session, std::uint32_t requestId) noexcept

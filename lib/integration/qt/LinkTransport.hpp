@@ -73,6 +73,10 @@ public:
 	bool ready() const noexcept override;
 	bool canStage() const noexcept override;
 	bool stage(telemetry::client::Packet packet) override;
+	QString refusal(const telemetry::client::Packet& packet) const override;
+	// Whether the device chose the session (read-many.bin named it); meaningful
+	// once ready().
+	bool epochSession() const noexcept override;
 	bool sendStaged() override;
 	void discardStaged() override;
 	bool locallyQuiescent() const noexcept override;
@@ -100,9 +104,6 @@ protected:
 	// the Descriptor alone, or also the Encoded profile under its session.
 	// Encoded under session zero is refused with transportError().
 	void discover(Opening opening);
-	// Whether the device chose the session (read-many.bin named it); meaningful
-	// once ready().
-	bool epochSession() const noexcept;
 	// Closes, and reports reason through transportError() once the caller's
 	// turn has ended, as a failure of the connection would.
 	void reportLater(QString reason);

@@ -208,10 +208,15 @@ void scenario(const char* name, Behaviour behaviour, bool reconnect)
 	});
 	trace.snapshot();
 	bool done = false;
-	const auto submitted = session.readMany(ids, [&](const rm::ReadManyResult& result) noexcept {
-		trace.line(readManyOutcome(result));
-		done = true;
-	});
+	// The exchange waits as long as its request does: the silent peer's request
+	// asks for as long as the exchange timeout above gave it before.
+	const auto submitted = session.readMany(
+	    ids,
+	    [&](const rm::ReadManyResult& result) noexcept {
+		    trace.line(readManyOutcome(result));
+		    done = true;
+	    },
+	    behaviour == Behaviour::Silent ? 2000 : 30000);
 	trace.line(std::string("readMany submitted=") + (submitted ? "1" : "0"));
 	if (submitted)
 		await([&] {

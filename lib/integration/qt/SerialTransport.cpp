@@ -112,8 +112,17 @@ void SerialTransport::setWriteChunkBytes(int bytes) noexcept
 
 void SerialTransport::setTimeout(int milliseconds) noexcept
 {
-	timeoutMs_ = std::clamp(milliseconds, 1, 60000);
+	timeoutMs_ = std::clamp(milliseconds, 0, 60000);
 	LinkTransport::setTimeout(milliseconds);
+}
+
+QString SerialTransport::refusal(const telemetry::client::Packet& packet) const
+{
+	return packetTimeoutMs(packet) == 0
+	           ? QStringLiteral("The request or its reply is too large for the serial link (at "
+	                            "most %1 bytes a frame)")
+	                 .arg(profile::maxBodyBytes)
+	           : QString{};
 }
 
 int SerialTransport::discoveryExchangeTimeoutMs(std::size_t requestBytes) const noexcept

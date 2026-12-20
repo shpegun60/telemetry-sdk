@@ -17,6 +17,7 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <vector>
 
 namespace qt = telemetry::integration::qt;
 static unsigned checks = 0;
@@ -128,6 +129,13 @@ int main(int argc, char** argv)
 	CHECK(qt::SerialTransport::exchangeTimeoutMs(maximum + 1, maximum, 1200, 3000) == 0);
 	CHECK(qt::SerialTransport::exchangeTimeoutMs(maximum, maximum + 1, 1200, 3000) == 0);
 	CHECK(qt::SerialTransport::exchangeTimeoutMs(1, 1, 1199, 3000) == 0);
+	// A packet whose body is over the serial frame is refused in words, not held.
+	const std::vector<std::byte> oversized(maximum + 1);
+	telemetry::client::Packet big;
+	big.bytes = oversized;
+	big.session = 1;
+	big.requestId = 1;
+	CHECK(serial.refusal(big).contains(QStringLiteral("serial")));
 	serial.close();
 	serial.close();
 	CHECK(!serial.ready() && !serial.canStage() && serial.locallyQuiescent());
