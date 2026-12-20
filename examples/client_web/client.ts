@@ -4,6 +4,7 @@ import {
 	DeviceClient,
 	EncodedBackend,
 	RpcBackend,
+	Status,
 	type Exchange,
 	type EncodedSend
 } from './generated/js/client.js';

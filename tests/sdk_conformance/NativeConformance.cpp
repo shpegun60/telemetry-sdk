@@ -394,7 +394,8 @@ static Surface staticSequence()
 		surface.refusals[1] = static_cast<unsigned>(a.admit(good, 0));
 		CHECK(a.admit(good, 17) == cl::Status::Ok);
 		surface.refusals[2] = static_cast<unsigned>(a.admit(good, 17));
-		cl::DeviceClient<api::client::CodecPolicy, 4, 4096, 256> b{rport.backend, rport.clock};
+		Port cport;
+		cl::DeviceClient<api::client::CodecPolicy, 4, 4096, 256> b{cport.backend, cport.clock};
 		b.close();
 		surface.refusals[3] = static_cast<unsigned>(b.admit(good, 17));
 	}
