@@ -524,6 +524,20 @@ static Surface dynamicSequence()
 		second.process(lost.now);
 	}
 	surface.finish();
+	{
+		Port rport;
+		const auto good = cl::Input{native::descriptorBytes}.first(64);
+		std::array<std::byte, 64> wrong{};
+		dy::DynamicClient<4, 4096, 2048> a{rport.backend, rport.clock};
+		surface.refusals[0] = static_cast<unsigned>(a.admit(metadata.schema, wrong, 17));
+		surface.refusals[1] = static_cast<unsigned>(a.admit(metadata.schema, good, 0));
+		CHECK(a.admit(metadata.schema, good, 17) == cl::Status::Ok);
+		surface.refusals[2] = static_cast<unsigned>(a.admit(metadata.schema, good, 17));
+		Port cport;
+		dy::DynamicClient<4, 4096, 2048> b{cport.backend, cport.clock};
+		b.close();
+		surface.refusals[3] = static_cast<unsigned>(b.admit(metadata.schema, good, 17));
+	}
 	return surface;
 }
 
