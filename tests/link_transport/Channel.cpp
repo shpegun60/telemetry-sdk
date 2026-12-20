@@ -450,7 +450,6 @@ void sessionLimits()
 	    3000));
 	CHECK(waited.elapsed() < 2000);
 	CHECK(refused == static_cast<int>(telemetry::client::Status::Unsupported));
-	CHECK(!session.lastRefusal().isEmpty());
 	CHECK(session.ready() && !session.recoveryRequired());
 	transport->carries = true;
 	CHECK(session.readMany(

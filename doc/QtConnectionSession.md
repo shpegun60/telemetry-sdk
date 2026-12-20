@@ -431,8 +431,8 @@ exchanges that carry no request (the discovery's); zero, the default, leaves it
 to the transport - 10 s over TCP, and over serial the airtime of the frame at
 the line's baud rate. A packet the medium can never carry - over serial, a body
 or an expected reply larger than the 2048-byte frame - is not sent and does not
-wait: its request ends `Unsupported` at once, the ones behind it go on, and
-`lastRefusal()` says why. The session opens a serial device of the older epoch
+wait: its request ends `Unsupported` at once and the ones behind it go on; the completion
+carries a status only, so the words are `SerialTransport::refusal()`'s. The session opens a serial device of the older epoch
 profile (one that chooses its own session and lists no `session.bin`) as files
 only, saying that it does not open that profile.
 

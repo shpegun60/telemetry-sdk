@@ -80,8 +80,6 @@ public:
 	HostWorkbench inspector{backend, clock, serviceStorage};
 	std::vector<Reply> replies;
 	bool mutationAuthorized = false, remoteAccepted = false;
-	// Why the transport last refused a packet before sending it; empty if none.
-	QString refusal;
 	quint32 remoteRequestId = 0;
 };
 
@@ -142,7 +140,6 @@ public:
 	std::vector<ConnectionStorage::Reply> replies;
 	bool remoteAccepted = false, closed = false;
 	quint32 remoteRequestId = 0;
-	QString refusal;
 };
 } // namespace telemetry::integration::qt
 #endif

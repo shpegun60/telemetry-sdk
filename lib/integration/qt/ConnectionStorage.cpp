@@ -75,8 +75,7 @@ client::Packet ConnectionStorage::progressTransport(DeviceTransport* transport)
 	if (transport && packet && transport->canStage()) {
 		// A packet the medium can never carry is not sent and not kept waiting:
 		// its request ends here, and the ones behind it go on.
-		if (auto why = transport->refusal(packet); !why.isEmpty()) {
-			refusal = std::move(why);
+		if (!transport->refusal(packet).isEmpty()) {
 			backend.cancel(client::Status::Unsupported);
 			inspector.process(now());
 			return packet;
@@ -189,8 +188,7 @@ void FilesOnlyStorage::progressTransport(DeviceTransport* transport)
 	}
 	const auto packet = client.nextPacket();
 	if (transport && packet && transport->canStage()) {
-		if (auto why = transport->refusal(packet); !why.isEmpty()) {
-			refusal = std::move(why);
+		if (!transport->refusal(packet).isEmpty()) {
 			backend.cancel(client::Status::Unsupported);
 			client.process(now());
 			return;

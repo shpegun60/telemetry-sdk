@@ -1667,13 +1667,6 @@ bool ConnectionSession::recoveryRequired() const
 	return bool(d->retired) || (d->current && d->current->inspector.recoveryRequired());
 }
 
-QString ConnectionSession::lastRefusal() const
-{
-	if (d->filesOnly)
-		return d->filesOnly->refusal;
-	return d->current ? d->current->refusal : QString{};
-}
-
 QString ConnectionSession::lastError() const
 {
 	return d->error;
