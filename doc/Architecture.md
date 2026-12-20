@@ -38,10 +38,10 @@ Field/Command/Service та формат descriptor v3.1 і Values. Прикла�
 Generic resource не залежить від telemetry або reflection бібліотек.
 Його filesystem працює з довільними byte providers. `resource_telemetry`
 явно додає Descriptor/Values; незалежний `resource_telemetry_rpc` додає
-RpcMailbox. Незалежний `telemetry_client_rpc` у `client/client.pri`
-додає тільки клієнт і header-only Codec. Integration manifest
-підключає залежності вибраних адаптерів; session pool додає server module.
-Bind/Exchange також підключається явно й не є частиною library manifests.
+RpcMailbox. Незалежний компонент `rpc_client` додає тільки клієнт і
+header-only Codec. Кожен CMake-компонент підключає залежності вибраних
+адаптерів; session pool додає server module.
+Bind/Exchange також підключається явно й не є частиною компонентів.
 
 ```mermaid
 flowchart TD

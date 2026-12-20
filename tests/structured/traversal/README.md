@@ -96,9 +96,8 @@ is retained in [Stage 14 qualification](../mcu/h7s/README.md).
 Stage 08 typed/encoded checks, Stage 09 independent descriptor fixtures and
 Stage 10 values/oracle checks remain enabled. The protocol example retains its
 74 independently specified packet bytes, malformed-input checks, allocation
-controls and four GC/LTO ABI mismatch controls. The two core-only/v3
-qmake provider builds exclude example sources; `exchange/qmake.pro` selects
-the example explicitly and exercises both handlers.
+controls and four GC/LTO ABI mismatch controls. The library components
+compile no example source; the exchange runner builds the example explicitly.
 
 The protocol-relocation snapshot was measured on 2026-10-03: its
 [historical protocol receipt](../../../doc/evidence/pre-unification/stage11/receipt.json) records 4300 checks

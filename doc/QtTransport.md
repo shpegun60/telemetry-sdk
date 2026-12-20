@@ -76,10 +76,8 @@ The canonical Qt-free profile is
 with the firmware and host tests. Its geometry, CRC and timeout formula are
 unchanged. The private profile is not installed as a Qt public header.
 
-For source-based qmake applications, select `telemetry_qt_transport` or
-`telemetry_qt_serial_transport` in `CONFIG` and include
-[`integration.pri`](../lib/integration/integration.pri). The serial selection
-requires `COBS_ROOT` and compiles the same source files into the application.
+The Qt transports are CMake components only (`qt_transport`, `qt_serial_transport`).
+The serial component requires `COBS_ROOT` and compiles the same source files into the application.
 
 This extraction changes the former example-only include paths and namespace.
 There are no compatibility forwarding headers. Historical hardware receipts

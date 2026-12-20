@@ -73,5 +73,5 @@ The measured results of the experiments that preceded ReadMany (the read paths
 compared, compact frames against a padded Service) are kept in
 [ReadManyEvidence](../doc/ReadManyEvidence.md); the experiments themselves are retired.
 Qt sockets, GUI objects and board HAL configuration stay in their application
-examples. See [modules](../doc/Modules.md) for CMake/qmake selection and
+examples. See [modules](../doc/Modules.md) for CMake selection (and the file list for a project without CMake) and
 [maintained tests](../tests/README.md) for qualification commands.

@@ -156,8 +156,7 @@ Here `batch` aliases `telemetry::integration::batch`. `endpoints` contains
 operation/ID pairs, and `payloads` contains one canonical input span per item,
 including an empty span for each FieldRead or Void request. Existing Codec,
 generated Codec or DynamicValueWriter produces inputs; Batch adds no serializer.
-For qmake select `telemetry_batch_client` or `telemetry_batch_server` through
-`lib/integration/integration.pri`.
+Select the CMake components `batch_client` or `batch_server`.
 
 `batch::BatchRequest<Items, Bytes, Scratch>` keeps the payloads and the request
 scratch in one object, so neither needs caller storage: add each item's payload

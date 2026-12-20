@@ -398,10 +398,9 @@ Generic filesystem і Resource wire при цьому не змінюються.
 
 Optional [`RpcMailbox`](../../lib/integration/telemetry/v3/RpcMailbox.hpp)
 публікує FieldWrite, Command, Service і FieldRead через звичайні Resource
-WRITE/READ. Для qmake оберіть `CONFIG += resource_telemetry_rpc` перед
-`lib/integration/integration.pri`, який підключає Telemetry і Resource dependencies.
-Цей прапорець незалежний
-від Descriptor/Values `resource_telemetry`; можна обрати обидва.
+WRITE/READ. Оберіть CMake-компонент `rpc_server`, який підключає Telemetry і Resource dependencies.
+Він незалежний
+від Descriptor/Values `resource_adapter`; можна обрати обидва.
 Додайте provider до `resource::filesystem()` під application path,
 наприклад `/telemetry/rpc.bin`. На відміну від довільного RAM file,
 WRITE тут збирає цілий request і `final=true` запечатує його; лише наступний

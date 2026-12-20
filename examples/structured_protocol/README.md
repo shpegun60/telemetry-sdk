@@ -121,15 +121,11 @@ Workspaces, fixed queues and a bounded client correlation table. Its generation
 is fake connection metadata, never a new telemetry wire field. A real UART/TCP
 adapter supplies framing/reassembly and its own admission/disconnect mechanism.
 
-## Explicit qmake selection
+## Explicit selection
 
-```qmake
-include(path/to/lib/telemetry/telemetry.pri)
-include(path/to/examples/structured_protocol/protocol.pri)
-```
-
-Include `lib/resource/resource.pri` independently only when the application
-also uses resource files/protocol. There are no reverse `.pri` includes.
+Compile `Bind.cpp` and `Exchange.cpp` of this folder beside the telemetry sources
+(`examples` on the include path); add the `resource` sources independently only when the
+application also uses resource files/protocol.
 This example uses protocol version 3.0; the version constants and status
 mapping are owned here, independently of the descriptor implementation.
 The preserved [oracle and regression suite](../../tests/structured/exchange/README.md)

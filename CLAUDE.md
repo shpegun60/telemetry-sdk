@@ -36,7 +36,7 @@ the actual CubeIDE compiler with `--arm --cxx <arm-none-eabi-g++>`. ARM
 compile/link/objdump/size and individual `.su` frames are offline evidence,
 not MCU execution. The [test index](tests/README.md) and CI workflow define
 the maintained host/sanitizer/null-check/ARM/Qt matrix. C++17, old Scalar,
-old JSON/v2 providers and no_json qmake configurations are retired.
+old JSON/v2 providers and no_json configurations are retired. qmake support ended on 2026-12-20: a project without CMake uses the list CMake generates ([doc](doc/ManualIntegration.md)).
 
 Negative tests must fail for their intended diagnostic. Keep nonempty header
 coverage, exact runtime counts, codegen/literal/relocation comparisons,

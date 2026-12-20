@@ -6,7 +6,7 @@ be selected, built and installed independently.
 CMake components are smaller selectable build units within those five modules;
 they do not introduce additional runtime layers. The
 [Integration entry point](../lib/integration/README.md) maps adapters to public
-headers, dependencies and CMake/qmake selections.
+headers, dependencies and CMake selections.
 
 | Module | Sources | Responsibility |
 | --- | --- | --- |
@@ -217,38 +217,16 @@ components are not concurrently replaced by another process. Path validation
 and filesystem cleanup are separate operations; they do not provide an atomic
 guarantee against concurrent symlink or junction substitution.
 
-## qmake
+## Projects without CMake
 
-Each module owns one manifest beside its sources: `telemetry.pri`,
-`resource.pri`, `client.pri`, `integration.pri`, `common.pri` and `wire.pri`.
-The header-only native Codec submodule owns `telemetry/codec/codec.pri`.
-The independent runtime module owns `telemetry/runtime/runtime.pri`.
-The runtime client and Inspector have direct entry points
-`integration/dynamic/dynamic.pri` and `integration/inspector/inspector.pri`.
-Include one of those when needed, then select a backend separately; they do not
-require additional CONFIG flags.
-
-Select Integration explicitly. Existing selection names `resource_telemetry`,
-`resource_telemetry_rpc`, `resource_telemetry_rpc_sessions` and
-`resource_telemetry_encoded` select the corresponding providers/server. Use
-`telemetry_encoded_backend` or `telemetry_rpc_backend` for client adapters.
-The Encoded flag includes the optional retry header too; no extra qmake flag is needed.
-`telemetry_client_rpc` selects only the native RPC packet engine.
-`telemetry_tcp_server` selects the native TCP stream/server adapter; the application
-still owns its socket and connection lifecycle.
-
-```qmake
-CONFIG += telemetry_encoded_backend
-include(path/to/telemetry/lib/integration/integration.pri)
-```
-
-Repeated inclusion does not duplicate compiled sources. The generic Resource
-manifest has no Telemetry selections. It selects generic providers and the
-Resource packet processor together; use CMake's separate `resource` component
-when that distinction is required. CMake's per-component include isolation does
-not apply to qmake's shared source include root. The Generator remains a Python
-host tool;
-standalone generated codecs have no Client, Resource, Qt or Model dependency.
+A build that is not CMake (STM32CubeIDE) adds the SDK by hand from a list CMake
+generates from this component graph: for each component, its sources, include
+directories, definitions and the components it needs. The list is installed as
+`share/telemetry/manual-integration/manual-integration.{md,json}`, is never edited
+and is checked against a real Cortex-M7 build without CMake on every pull request.
+See [Adding the SDK to a project without CMake](ManualIntegration.md). qmake support
+ended; the release notes say what replaced it. The Generator remains a Python
+host tool; standalone generated codecs have no Client, Resource, Qt or Model dependency.
 
 ## Verification
 

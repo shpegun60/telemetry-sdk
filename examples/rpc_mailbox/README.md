@@ -53,16 +53,12 @@ g++ -std=c++20 -O2 -Ilib -Ilib/boost_pfr/include -Ilib/magic_enum \
 build/rpc-mailbox-example/rpc_mailbox
 ```
 
-For a qmake application, select the independent RPC option before the Integration
-manifest. It includes the Telemetry and Resource dependencies:
-
-```qmake
-CONFIG += resource_telemetry_rpc
-include(path/to/lib/integration/integration.pri)
-```
+For an application, select the independent CMake component `rpc_server`
+(without CMake: its entry in the [generated list](../../doc/ManualIntegration.md)).
+It includes the Telemetry and Resource dependencies.
 
 This selects `RpcMailbox.cpp` and generic `Protocol.cpp`, without selecting
-`Values.cpp`. Add `resource_telemetry` alongside `resource_telemetry_rpc` when
+`Values.cpp`. Add `resource_adapter` alongside `rpc_server` when
 the application also exposes DescriptorFile/ValuesFile. The Descriptor/Values
 option by itself does not compile RPC.
 

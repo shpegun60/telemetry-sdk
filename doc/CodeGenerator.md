@@ -122,7 +122,7 @@ through the Python callback instead. No TCP framing format is introduced.
 
 See [generated C++](GeneratedCppApi.md), [generated JS/TS](GeneratedTsJsApi.md)
 and [schema admission](GeneratedSchemaCompatibility.md). Runnable examples:
-[standalone/CMake/qmake](../examples/codegen_cpp/README.md),
+[standalone/CMake](../examples/codegen_cpp/README.md),
 [Encoded](../examples/codegen_encoded/README.md),
 [RpcClient](../examples/codegen_rpc/README.md),
 [web](../examples/codegen_web/README.md).
