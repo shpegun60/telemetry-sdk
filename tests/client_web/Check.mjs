@@ -570,9 +570,12 @@ for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
 }
 // A Service the device keeps Pending for more polls than any packet budget waits for the
 // caller's timeout (as the native client does): no hidden budget ends the session.
-for (const pendingPolls of [10, 300, 1200]) {
+// With a zero poll interval and a Pending that never ends, the macrotask queue must still run
+// between polls (a timer, cancellation, rendering): the caller's deadline is the only limit.
+for (const pendingPolls of [10, 300, 1200, Infinity]) {
 	const cursor = (tid, offset) => (BigInt(tid) << 32n) | BigInt(offset);
-	let request = new Uint8Array(0), polls = 0;
+	let request = new Uint8Array(0), polls = 0, ticked = false, starved = false, firstPoll;
+	setTimeout(() => ticked = true, 5);
 	const exchange = packet => {
 		const v = new DataView(packet.buffer, packet.byteOffset, packet.byteLength);
 		if (packet[0] === 4) {
@@ -590,7 +593,11 @@ for (const pendingPolls of [10, 300, 1200]) {
 			return ack;
 		}
 		const rq = new DataView(request.buffer), tid = rq.getUint32(8, true);
-		const ready = ++polls > pendingPolls;
+		// 30 ms of back-to-back polls with a 5 ms timer that never ran: the loop starves the event loop.
+		firstPoll ??= performance.now();
+		if (++polls && !ticked && performance.now() - firstPoll > 30)
+			starved = true;
+		const ready = polls > pendingPolls || starved;
 		const body = new Uint8Array(32 + (ready ? 4 : 0)), h = new DataView(body.buffer);
 		h.setUint32(0, 0x53505254, true);
 		h.setUint16(4, 1, true);
@@ -613,7 +620,7 @@ for (const pendingPolls of [10, 300, 1200]) {
 	const client = new DeviceClient({
 		backend : new runtime.RpcBackend(exchange, {pollIntervalMs : 0}),
 		matchesHeader : () => true,
-		timeoutMs : 600000
+		timeoutMs : pendingPolls === Infinity ? 100 : 600000
 	});
 	equal(client.admit(header, 1), Status.Ok);
 	const service = {
@@ -627,7 +634,11 @@ for (const pendingPolls of [10, 300, 1200]) {
 		decodeResponse : u32Value
 	};
 	const result = await client.service(service, undefined);
-	equal([ result.status, result.value, client.recoveryRequired ], [ Status.Ok, 1234, false ]);
+	equal(starved, false);
+	if (pendingPolls === Infinity)
+		equal(result.status, Status.OutcomeUnknown);
+	else
+		equal([ result.status, result.value, client.recoveryRequired ], [ Status.Ok, 1234, false ]);
 	client.close();
 }
 console.log(`async web checks=${checks} failures=0`);
