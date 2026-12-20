@@ -110,6 +110,9 @@ struct Surface {
 	std::array<Record, 9> records{};
 	std::array<native::Event, 128> trace{};
 	unsigned count = 0, number = 0, reads = 0, writes = 0, commands = 0, services = 0;
+	// Statuses of four refused admissions: a header the descriptor does not match, session 0,
+	// a second admission without confirmQuiescence(), and a closed client.
+	std::array<unsigned, 4> refusals{};
 
 	void finish() noexcept
 	{
@@ -382,6 +385,20 @@ static Surface staticSequence()
 		second.process(lost.now);
 	}
 	surface.finish();
+	{
+		Port rport;
+		const auto good = api::client::CodecPolicy::descriptorHeader();
+		std::array<std::byte, 64> wrong{};
+		cl::DeviceClient<api::client::CodecPolicy, 4, 4096, 256> a{rport.backend, rport.clock};
+		surface.refusals[0] = static_cast<unsigned>(a.admit(wrong, 17));
+		surface.refusals[1] = static_cast<unsigned>(a.admit(good, 0));
+		CHECK(a.admit(good, 17) == cl::Status::Ok);
+		surface.refusals[2] = static_cast<unsigned>(a.admit(good, 17));
+		Port cport;
+		cl::DeviceClient<api::client::CodecPolicy, 4, 4096, 256> b{cport.backend, cport.clock};
+		b.close();
+		surface.refusals[3] = static_cast<unsigned>(b.admit(good, 17));
+	}
 	return surface;
 }
 
@@ -507,6 +524,20 @@ static Surface dynamicSequence()
 		second.process(lost.now);
 	}
 	surface.finish();
+	{
+		Port rport;
+		const auto good = cl::Input{native::descriptorBytes}.first(64);
+		std::array<std::byte, 64> wrong{};
+		dy::DynamicClient<4, 4096, 2048> a{rport.backend, rport.clock};
+		surface.refusals[0] = static_cast<unsigned>(a.admit(metadata.schema, wrong, 17));
+		surface.refusals[1] = static_cast<unsigned>(a.admit(metadata.schema, good, 0));
+		CHECK(a.admit(metadata.schema, good, 17) == cl::Status::Ok);
+		surface.refusals[2] = static_cast<unsigned>(a.admit(metadata.schema, good, 17));
+		Port cport;
+		dy::DynamicClient<4, 4096, 2048> b{cport.backend, cport.clock};
+		b.close();
+		surface.refusals[3] = static_cast<unsigned>(b.admit(metadata.schema, good, 17));
+	}
 	return surface;
 }
 
@@ -560,7 +591,8 @@ static void emit(std::FILE* out, const Surface& surface)
 		std::fprintf(out, "%s[%u,%u,%u,%u]", i ? "," : "", event.operation, event.group,
 		             event.index, event.number);
 	}
-	std::fputs("]}}", out);
+	std::fprintf(out, "]},\"refusals\":[%u,%u,%u,%u]}", surface.refusals[0], surface.refusals[1],
+	             surface.refusals[2], surface.refusals[3]);
 }
 
 int main(int argc, char** argv)

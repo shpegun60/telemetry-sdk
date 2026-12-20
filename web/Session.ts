@@ -578,9 +578,9 @@ class SessionOwner {
 				this.record.retired = undefined;
 			this.forwarder.delegate = candidate.backend;
 			this.active = candidate;
-			const admitted = this.core instanceof DynamicClient
-			                     ? this.core.admit(schema!, candidate.header, candidate.session) === Status.Ok
-			                     : this.core.admit(candidate.header, candidate.session);
+			const admitted = (this.core instanceof DynamicClient
+			                      ? this.core.admit(schema!, candidate.header, candidate.session)
+			                      : this.core.admit(candidate.header, candidate.session)) === Status.Ok;
 			if (!admitted)
 				throw new ConnectionError('AdmissionFailed', 'Client admission refused the bootstrap');
 			this.current(revision, controller.signal);

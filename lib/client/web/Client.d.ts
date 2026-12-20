@@ -277,7 +277,7 @@ export declare class DeviceClient {
     get pendingCount(): number;
     get snapshotBytes(): number;
     get drained(): boolean;
-    admit(header: ByteInput, session: number): boolean;
+    admit(header: ByteInput, session: number): ClientStatus;
     private confirmClosed;
     confirmQuiescence(proof: Quiescence): boolean;
     resetSession(): void;

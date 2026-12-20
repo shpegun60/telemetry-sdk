@@ -93,7 +93,7 @@ function harness(name,
 		return statusReply(request, states[nextState++], continuation);
 	}, {fragmentBytes : 64, ackTimeoutMs : 5, maxRetries : 1});
 	const client = new DeviceClient({backend, clock, matchesHeader : () => true, timeoutMs : 200});
-	truth(client.admit(header, 1));
+	equal(client.admit(header, 1), Status.Ok);
 	const timeline = {name, trace};
 	timelines.push(timeline);
 	return {clock, calls, client, timeline};
