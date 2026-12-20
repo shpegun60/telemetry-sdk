@@ -22,6 +22,7 @@ required only by the examples that explicitly select them.
 | A first Model: one group, handles and a member path | [User-guide programs](user_guide/README.md); start with `QuickStart.cpp`, no Qt or transport |
 | Local Native Field, Command and Service without a Model | [User-guide programs](user_guide/README.md), `NativeOnly.cpp` |
 | Integrate your device class and receive complete requests | [Device integration](device_integration/README.md), `device_integration/CMakeLists.txt`; one group, `device`, with handles for the facade |
+| The device's owner loop over a socket: `receive`, `outgoing`, `sent`, a request that must wait | [Device server loop](device_server_loop/README.md), compiled and run by `tests/docs/run.py` |
 | Read a Field without the SDK, byte by byte | [Reading a Field without the SDK](../doc/user/ReadingAFieldByHand.md), checked by [field_by_hand](../tests/field_by_hand/README.md) |
 | Inspect or transactionally edit unknown DTO bytes offline | [Runtime schema](runtime_schema/README.md); standalone reader/writer commands |
 | Call unknown runtime endpoints | [DynamicClient](dynamic_client/README.md), `dynamic_client/CMakeLists.txt` |
@@ -46,6 +47,7 @@ provides metadata browsing, not live device values.
 | [Generated RPC](codegen_rpc/README.md) | Build the `codegen_rpc` target through the C++ project above |
 | [Generated web](codegen_web/README.md) | Follow its SDK generation and Node/browser commands |
 | [Portable async client](async_client/README.md) | Bare-metal owner loop and FreeRTOS port examples; application supplies the backend and transport |
+| [Static client over TCP](static_client_tcp/README.md) | The generated C++ client reaching a `DeviceServer` over TCP: descriptor from your model, `TcpTransport`, admission, packet pump; built and run by `tests/static_client_tcp/run.py` |
 | [JS/TS async client](client_web/README.md) | Shared runtime, typed callbacks and application transport |
 
 The [generator](../tools/README.md) is a Python host tool. Native API and a typed

@@ -149,7 +149,9 @@ Workspace потрібний лише для форми decode, яка ство�
 - Діапазон, unit і default Field чи члена структури описують опції
   `.range()`, `.unit()`, `.defaultValue()` і `TypeReflection<T>::limits`
   ([Value limits](ValueLimits.md)). У descriptor вони лише підказка клієнту:
-  setter однаково перевіряє значення. Persistence реалізує застосунок.
+  nothing on the device checks a value against them. A setter, or `.check()`
+  on a Field bound to a variable, refuses a value; a variable Field with no
+  check stores a value outside its range. Persistence реалізує застосунок.
 - Local storage budget 32 B задається при компіляції; більші encoded об'єкти
   використовують caller-owned Workspace. Budget не змінює wire semantics.
 - UART/TCP callback може отримати лише частину packet або кілька packets

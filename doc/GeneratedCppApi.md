@@ -18,9 +18,9 @@ fixture.
 ## Types and operations
 
 Each reachable descriptor TypeId has one canonical definition in `detail::Type_<id>`.
-Readable aliases live in `catalog::types`; endpoint constants are separated
-into `catalog::fields`, `catalog::commands`, `catalog::services`. A scalar Field
-aliases its scalar directly. Void and a zero-byte empty struct remain distinct.
+Readable aliases are the named types of the group tree, `types::adc::Config`;
+endpoint constants sit in the group namespaces without a family level
+(`adc::Config`, `adc::Calibrate`). A scalar Field aliases its scalar directly. Void and a zero-byte empty struct remain distinct.
 Member and export names are normalized deterministically; the manifest maps
 every original name and enum code to its generated symbol. Catalog names that
 are identical across categories share one namespace.

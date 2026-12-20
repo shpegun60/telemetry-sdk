@@ -8,8 +8,11 @@ A device can say, in its descriptor, which values a Field or a member
 accepts, in which unit, what its default is and by how much an editor
 steps it. A client then shows "Enter a number from 100 to 10000", puts "Hz"
 beside the value, offers Reset to default and moves the value by its step on
-the arrow keys - before anything is sent. The limits are advisory: the
-device's setter still checks what it receives.
+the arrow keys - before anything is sent. The limits are **advisory metadata
+for clients**. Nothing on the device checks a value against them: a Field
+refuses a value only where its own code does - a setter, or `.check()` on a
+Field bound to a variable. A Field bound to a variable with a `range()` and
+no `.check()` stores a value outside the range and answers `Applied`.
 
 Nothing is invented. A limit exists only where it is written; with
 `TELEMETRY_VALUE_LIMITS` set to 0 in the project's `telemetry_config.hpp`
@@ -77,6 +80,21 @@ ts::field<&getTrim, &setTrim>("Trim").range(-100, 100)
 ts::field("Taps", taps).range(-512, 511).defaultValue(std::array<std::int16_t, 4>{1, 2, 3, 4})
 ts::field("Mode", mode).defaultValue(adc::Mode::Run)
 ```
+
+To refuse a value on the device, say so in code. A Field with a setter checks
+in the setter; a Field bound to a variable takes a check
+([a check before, a notification after](FieldsBoundToVariables.md#a-check-before-a-notification-after)):
+
+```cpp
+inline ts::WriteResult checkTrim(const float& value) noexcept
+{
+	return value >= -5.0f && value <= 5.0f ? ts::WriteResult::Applied : ts::WriteResult::InvalidValue;
+}
+ts::field("Trim", trim).range(-5.0f, 5.0f).unit("%").check(&checkTrim)
+```
+
+The range tells the client what to offer and the check keeps the device honest;
+write both, with the same numbers.
 
 `range()`, `unit()` and `step()` take a number or an array of numbers;
 `defaultValue()` takes any Field that is not a struct (a struct Field's
