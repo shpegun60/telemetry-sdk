@@ -62,7 +62,7 @@ for (const [replyTimeoutMs, actualJitter] of [[ 100, 11 ], [ BUDGET, 11 ], [ 500
 	});
 	const client =
 	    new DeviceClient({backend, clock, matchesHeader : () => true, timeoutMs : 30000});
-	truth(client.admit(HEADER, 1));
+	equal(client.admit(HEADER, 1), Status.Ok);
 	const binding = {
 		fingerprint : 0n,
 		operation : 'Service',

@@ -250,8 +250,9 @@ export class DynamicClient {
 			if (revision !== this.#revision || this.#closed)
 				return this.#closed ? Status.Closed : Status.NotAdmitted;
 			this.#candidate = {model};
-			if (!this.#core.admit(header, session))
-				return Status.NotAdmitted;
+			const admitted = this.#core.admit(header, session);
+			if (admitted !== Status.Ok)
+				return admitted;
 			if (revision !== this.#revision || this.#closed) {
 				this.#core.invalidate();
 				return this.#closed ? Status.Closed : Status.NotAdmitted;

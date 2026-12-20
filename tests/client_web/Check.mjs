@@ -56,9 +56,9 @@ equal(Object.keys(Status), [
 {
 	const {client, starts, operations} = controlled();
 	equal((await client.command(operations[2], 1)).status, Status.NotAdmitted);
-	equal(client.admit(new Uint8Array(63), 1), false);
-	truth(client.admit(header, 1));
-	equal(client.admit(header, 1), false);
+	equal(client.admit(new Uint8Array(63), 1), Status.NotAdmitted);
+	equal(client.admit(header, 1), Status.Ok);
+	equal(client.admit(header, 1), Status.Busy);
 	const a = client.command(operations[2], 11), b = client.command(operations[2], 22),
 	      c = client.read(operations[4]);
 	await flush();
@@ -92,7 +92,7 @@ equal(Object.keys(Status), [
 }
 {
 	const {client, starts, operations} = controlled({maxPending : 2, maxPayloadBytes : 4});
-	truth(client.admit(header, 1));
+	equal(client.admit(header, 1), Status.Ok);
 	let reads = 0, state = 17;
 	const source = {
 		get value() {
@@ -119,7 +119,7 @@ equal(Object.keys(Status), [
 }
 {
 	const {client, starts, operations, clock} = controlled();
-	truth(client.admit(header, 1));
+	equal(client.admit(header, 1), Status.Ok);
 	const a = client.command(operations[2], 11);
 	await flush();
 	const b = client.command(operations[2], 22, 5);
@@ -133,7 +133,7 @@ equal(Object.keys(Status), [
 	equal((await a).status, Status.OutcomeUnknown);
 	truth(client.recoveryRequired);
 	equal(client.recoveryGeneration, 1);
-	equal(client.admit(header, 2), false);
+	equal(client.admit(header, 2), Status.Busy);
 	equal(
 	    client.confirmQuiescence(
 	        {session : 2, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}),
@@ -141,7 +141,7 @@ equal(Object.keys(Status), [
 	truth(client.confirmQuiescence(
 	    {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
 	equal(client.ready, false);
-	truth(client.admit(header, 2));
+	equal(client.admit(header, 2), Status.Ok);
 	const c = client.command(operations[2], 33);
 	await flush();
 	reply(starts[0]);
@@ -154,7 +154,7 @@ equal(Object.keys(Status), [
 }
 for (const operation of [1, 2, 3, 4]) {
 	const {client, starts, operations, clock} = controlled();
-	truth(client.admit(header, 1));
+	equal(client.admit(header, 1), Status.Ok);
 	const a = invoke(client, operations[operation], 44, 10);
 	await flush();
 	truth(starts[0].context.handoff(true));
@@ -168,7 +168,7 @@ for (const operation of [1, 2, 3, 4]) {
 }
 {
 	const {client, starts, operations} = controlled();
-	truth(client.admit(header, 1));
+	equal(client.admit(header, 1), Status.Ok);
 	const a = client.command(operations[2], 1), b = client.read(operations[4]);
 	await flush();
 	client.close();
@@ -178,11 +178,11 @@ for (const operation of [1, 2, 3, 4]) {
 	reply(starts[0]);
 	await flush();
 	equal(client.pendingCount, 0);
-	equal(client.admit(header, 2), false);
+	equal(client.admit(header, 2), Status.Busy);
 }
 {
 	const {client, operations} = controlled();
-	truth(client.admit(header, 1));
+	equal(client.admit(header, 1), Status.Ok);
 	let called = 0;
 	const reentrant = {
 		...operations[2],
@@ -190,14 +190,14 @@ for (const operation of [1, 2, 3, 4]) {
 		    ++called;
 		    client.resetSession();
 		    // A5 (G4): admitting again takes the evidence that session 1 is over.
-		    equal(client.admit(header, 2), false);
+		    equal(client.admit(header, 2), Status.Busy);
 		    truth(client.confirmQuiescence({
 			    session : 1,
 			    txReleased : true,
 			    oldFramesExcluded : true,
 			    remoteSessionClosed : true
 		    }));
-		    truth(client.admit(header, 2));
+		    equal(client.admit(header, 2), Status.Ok);
 		    return u32Bytes(55);
 		}
 	};
@@ -221,15 +221,15 @@ for (const operation of [1, 2, 3, 4]) {
 		 matchesHeader : () => {
 		     if (!inspecting) {
 			     inspecting = true;
-			     truth(client.admit(header, 2));
+			     equal(client.admit(header, 2), Status.Ok);
 		     }
 		     return true;
 		 }
 	 }));
-	equal(client.admit(header, 1), false);
+	equal(client.admit(header, 1), Status.Busy);
 	equal(client.session, 2);
 	truth(client.ready);
-	equal(client.admit(header, 2), false);
+	equal(client.admit(header, 2), Status.Busy);
 	client.close();
 }
 {
@@ -240,7 +240,7 @@ for (const operation of [1, 2, 3, 4]) {
 		     return true;
 		 }
 	 }));
-	equal(client.admit(header, 1), false);
+	equal(client.admit(header, 1), Status.Busy);
 	equal(client.session, 0);
 	equal(client.ready, false);
 }
@@ -261,7 +261,7 @@ function response(request, payload = new Uint8Array(0), dispatch = 0, endpoint =
 for (const operation of [1, 2, 3, 4]) {
 	const packets = [], backend = new EncodedBackend(packet => packets.push(packet));
 	const client = new DeviceClient({backend, matchesHeader : () => true, timeoutMs : 1000});
-	truth(client.admit(header, 17));
+	equal(client.admit(header, 17), Status.Ok);
 	const promise = invoke(client, bindings()[operation], 0x01020304);
 	await flush();
 	equal(packets.length, 1);
@@ -296,7 +296,7 @@ for (const operation of [2, 4]) {
 	for (const offset of [0, 4, 5, 7, 20, 24, 28, 29]) {
 		const packets = [], backend = new EncodedBackend(packet => packets.push(packet));
 		const client = new DeviceClient({backend, matchesHeader : () => true, timeoutMs : 1000});
-		truth(client.admit(header, 17));
+		equal(client.admit(header, 17), Status.Ok);
 		const promise = invoke(client, bindings()[operation], 11);
 		await flush();
 		const bad = response(packets[0], operation === 4 ? u32Bytes(3) : new Uint8Array(0));
@@ -311,7 +311,7 @@ for (const [operation, dispatch, endpoint] of [[ 2, 0, 1 ], [ 2, 0, 7 ], [ 3, 0,
                                                [ 4, 9, 0 ]]) {
 	const packets = [], backend = new EncodedBackend(packet => packets.push(packet));
 	const client = new DeviceClient({backend, matchesHeader : () => true});
-	truth(client.admit(header, 17));
+	equal(client.admit(header, 17), Status.Ok);
 	const promise = invoke(client, bindings()[operation], 1);
 	await flush();
 	truth(backend.receive(response(packets[0], new Uint8Array(0), dispatch, endpoint)));
@@ -332,7 +332,7 @@ for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
 		                   });
 	}, {fragmentBytes, ackTimeoutMs : 100, pollIntervalMs : 0});
 	const client = new DeviceClient({backend, clock, matchesHeader : () => true, timeoutMs : 10});
-	truth(client.admit(header, 1));
+	equal(client.admit(header, 1), Status.Ok);
 	const promise = invoke(client, bindings()[operation], 77);
 	await flush();
 	equal(packets.length, 1);
@@ -352,7 +352,7 @@ for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
 			oldFramesExcluded : true,
 			remoteSessionClosed : true
 		}));
-		truth(client.admit(header, 2));
+		equal(client.admit(header, 2), Status.Ok);
 	} else {
 		truth(client.ready);
 		equal(client.session, 1);
@@ -363,7 +363,7 @@ for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
 			oldFramesExcluded : true,
 			remoteSessionClosed : true
 		}));
-		truth(client.admit(header, 2));
+		equal(client.admit(header, 2), Status.Ok);
 	}
 	// Only the explicit assertion that the old physical transport closed/drained
 	// permits a fresh session while its obsolete Promise remains unresolved.
@@ -381,7 +381,7 @@ for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
 		return new Uint8Array(0);
 	}, {maxRequestBytes : 24});
 	const client = new DeviceClient({backend, matchesHeader : () => true});
-	truth(client.admit(header, 1));
+	equal(client.admit(header, 1), Status.Ok);
 	equal((await client.command(bindings()[2], 33)).status, Status.BufferTooSmall);
 	equal(calls, 0);
 	equal(client.recoveryRequired, false);
@@ -389,7 +389,7 @@ for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
 }
 {
 	const {client, starts, operations} = controlled();
-	truth(client.admit(header, 0xffffffff));
+	equal(client.admit(header, 0xffffffff), Status.Ok);
 	client.nextId = 0xffffffff;
 	const last = client.command(operations[2], 1);
 	await flush();
@@ -397,11 +397,11 @@ for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
 	equal((await client.command(operations[2], 2)).status, Status.IdsExhausted);
 	reply(starts[0]);
 	await last;
-	equal(client.admit(header, 0x100000000), false);
+	equal(client.admit(header, 0x100000000), Status.InvalidArgument);
 }
 {
 	const {client, starts, operations} = controlled();
-	truth(client.admit(header, 1));
+	equal(client.admit(header, 1), Status.Ok);
 	let called = 0;
 	const otherSchema = {
 		...operations[2],
@@ -433,7 +433,7 @@ for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
 }
 {
 	const {client, starts, operations} = controlled();
-	truth(client.admit(header, 1));
+	equal(client.admit(header, 1), Status.Ok);
 	const a = client.command(operations[2], 11), b = client.command(operations[2], 22);
 	await flush();
 	starts[0].context.signal.addEventListener('abort', () => client.process());
@@ -456,7 +456,7 @@ for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
 	equal(runtime.BatchValueStatus, undefined);
 	equal(Object.values(ValueStatus), [ 'Ok', 'NoValue', 'InvalidPayload', 'Stale' ]);
 	const {client, starts, operations} = controlled();
-	truth(client.admit(header, 1));
+	equal(client.admit(header, 1), Status.Ok);
 	// A value read: Ok.
 	let pending = client.read(operations[4]);
 	await flush();
@@ -517,18 +517,18 @@ for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
 // same wire session allowed after it, the client's own generation rising.
 {
 	const {client, starts, operations} = controlled();
-	truth(client.admit(header, 5));
+	equal(client.admit(header, 5), Status.Ok);
 	equal(client.generation, 1);
 	client.resetSession();
-	equal(client.admit(header, 6), false);
+	equal(client.admit(header, 6), Status.Busy);
 	const proof =
 	    {session : 5, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true};
 	equal(client.confirmQuiescence({...proof, session : 4}), false);
 	equal(client.confirmQuiescence({...proof, oldFramesExcluded : false}), false);
 	equal(client.confirmQuiescence(undefined), false);
 	truth(client.confirmQuiescence(proof));
-	equal(client.admit(header, 0), false);
-	truth(client.admit(header, 5));
+	equal(client.admit(header, 0), Status.InvalidArgument);
+	equal(client.admit(header, 5), Status.Ok);
 	equal([ client.session, client.generation ], [ 5, 2 ]);
 	const pending = client.read(operations[4]);
 	await flush();

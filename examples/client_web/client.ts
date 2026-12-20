@@ -22,8 +22,9 @@ export function rpcClient(exchange: Exchange, header: Uint8Array,
 		maxPayloadBytes : 4096,
 		timeoutMs : requestTimeoutMs
 	});
-	if (!client.admit(header, freshSession))
-		throw Error('Descriptor/session admission refused');
+	const admitted = client.admit(header, freshSession);
+	if (admitted !== Status.Ok)
+		throw Error(`Descriptor/session admission refused: status ${admitted}`);
 	return client;
 }
 
@@ -38,8 +39,9 @@ export function encodedClient(send: EncodedSend, header: Uint8Array, freshSessio
 		maxPayloadBytes : 4096,
 		timeoutMs : requestTimeoutMs
 	});
-	if (!client.admit(header, freshSession))
-		throw Error('Descriptor/session admission refused');
+	const admitted = client.admit(header, freshSession);
+	if (admitted !== Status.Ok)
+		throw Error(`Descriptor/session admission refused: status ${admitted}`);
 	return {client, receive : (frame: Uint8Array) => backend.receive(frame)};
 }
 

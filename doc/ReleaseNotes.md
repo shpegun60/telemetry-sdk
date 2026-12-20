@@ -5,6 +5,40 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-20: An admission says why it was refused in every client
+
+JS Static `admit(header, session)` returned a `boolean`; the other three clients
+return a status. It now returns `ClientStatus` too, so a program learns why an
+admission was refused in all four. **Breaking for JS Static callers:**
+`Status.Ok` is `0`, which is falsy, so `if (!client.admit(...))` now takes the
+success branch as the failure branch. Write `client.admit(...) !== Status.Ok`.
+
+| Refusal | JS Static before | JS Static now (as the other clients) |
+| --- | --- | --- |
+| admitted | `true` | `Status.Ok` |
+| client `close()`d | `false` | `Status.Closed` |
+| a recovery pending | `false` | `Status.RecoveryRequired` |
+| a request, a confirmation or the missing `confirmQuiescence()` in the way | `false` | `Status.Busy` |
+| session not a non-zero 32-bit integer; header not bytes | `false` | `Status.InvalidArgument` |
+| header of the wrong length or one the descriptor identity refuses | `false` | `Status.NotAdmitted` |
+
+JS Dynamic `admit(schema, header, session)` passes the same status through; its one
+change is a session of `0` or out of range, which was `NotAdmitted` and is now
+`InvalidArgument`, as in C++ Dynamic.
+
+Return types of the session lifecycle, per client (only `admit` differed):
+
+| Member | C++ Static | C++ Dynamic | JS Static | JS Dynamic |
+| --- | --- | --- | --- | --- |
+| `admit` | `Status` | `Status` | `ClientStatus` (was `boolean`) | `ClientStatus` |
+| `confirmQuiescence` | `bool` | `bool` | `boolean` | `boolean` |
+| `invalidate` | `void` | `void` | `void` | `void` |
+| `close` | `void` | `void` | `void` | `void` |
+| `resetSession` | none | none | `void` | none |
+
+`confirmQuiescence` answers a yes-or-no on evidence in all four, so it stays a
+boolean; no client was given a member it did not have.
+
 ## 2026-12-20: One client API: one `ValueStatus`, one set of operation names
 
 The four clients (C++ Static and Dynamic, JS Static and Dynamic) say the same thing
