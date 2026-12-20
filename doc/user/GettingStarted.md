@@ -77,12 +77,12 @@
 #include <telemetry/Telemetry.hpp>
 ```
 
-Стандартний build для compiled ModelView adapter та явного ABI guard включає:
-
-```text
-lib/telemetry/abi/StructuredAbi.cpp
-lib/telemetry/model/Adapter.cpp
-```
+Compiled частини `core` (ModelView adapter, явний ABI guard, ReadMany) не
+перелічені тут вручну: перелік вичерпний лише в згенерованому файлі
+`share/telemetry/manual-integration/manual-integration.md` (поле `sources`
+компонента `core`; CMake будує його з тих самих викликів, що й сам компонент,
+див. [Manual integration](../ManualIntegration.md) і таблицю компонентів у
+[Modules](../Modules.md#components)).
 
 Пристрій, який обслуговує host через `tcp::DeviceServer` (TCP або COBS на
 UART), включає один header `<telemetry/Device.hpp>`. Без CMake, наприклад у
