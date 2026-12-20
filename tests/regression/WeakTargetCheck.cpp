@@ -2,9 +2,9 @@
 // Checks unavailable weak callback handling and engagement of linked callbacks on ELF hosts.
 // Formats without equivalent weak-symbol behavior print an explicit skip instead of claiming coverage.
 
-#include <telemetry/slot/TelemetryFunctionSlot.h>
-#include <telemetry/slot/TelemetryContextFunctionSlot.h>
-#include <telemetry/slot/TelemetryDelegateRefSlot.h>
+#include <common/FunctionSlot.hpp>
+#include <common/ContextFunctionSlot.hpp>
+#include <common/DelegateRefSlot.hpp>
 #include "SharedSupport.hpp"
 using namespace telemetry;
 #if defined(__ELF__) && (defined(__GNUC__) || defined(__clang__))

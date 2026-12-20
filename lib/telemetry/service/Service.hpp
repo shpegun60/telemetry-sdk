@@ -25,13 +25,13 @@
 #include "../result/BorrowedServiceResult.hpp"
 #include "../type/Traits.hpp"
 
-#include <telemetry/detail/Owner.hpp>
-#include <telemetry/detail/Target.hpp>
-#include <telemetry/slot/TelemetryContextFunctionSlot.h>
-#include <telemetry/slot/TelemetryDelegateRefSlot.h>
-#include <telemetry/slot/TelemetryDelegateSlot.h>
-#include <telemetry/slot/TelemetryFunctionSlot.h>
-#include <telemetry/slot/TelemetryOwnerSlot.h>
+#include <common/Owner.hpp>
+#include <common/Target.hpp>
+#include <common/ContextFunctionSlot.hpp>
+#include <common/DelegateRefSlot.hpp>
+#include <common/DelegateSlot.hpp>
+#include <common/FunctionSlot.hpp>
+#include <common/OwnerSlot.hpp>
 
 #include <cstddef>
 #include <cstdlib>

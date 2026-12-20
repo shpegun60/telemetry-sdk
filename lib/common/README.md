@@ -7,6 +7,5 @@ library and the bundled tiny_delegate header; they do not include Model,
 Registry, Codec, Resource or Client.
 
 Include `<common/DelegateSlot.hpp>` for an owning callback or
-`<common/DelegateRefSlot.hpp>` for a borrowed callback. The original telemetry
-slot and detail headers forward here. Storage and borrowed objects must outlive
+`<common/DelegateRefSlot.hpp>` for a borrowed callback. Storage and borrowed objects must outlive
 calls, and an executing slot cannot be reset or rebound.

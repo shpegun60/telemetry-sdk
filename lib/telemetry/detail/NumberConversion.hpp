@@ -20,7 +20,7 @@
 #define TELEMETRY_DETAIL_NUMBER_CONVERSION_H
 #pragma once
 
-#include "../core/Compiler.hpp"
+#include <common/Compiler.hpp>
 #include <cstdint>
 #include <type_traits>
 

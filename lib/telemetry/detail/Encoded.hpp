@@ -20,7 +20,7 @@
 
 #include "../codec/Codec.hpp"
 #include "../codec/StoragePolicy.hpp"
-#include <telemetry/core/Compiler.hpp>
+#include <common/Compiler.hpp>
 #include <memory>
 
 namespace telemetry::detail {

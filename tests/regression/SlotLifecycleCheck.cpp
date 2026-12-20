@@ -2,11 +2,11 @@
 // Checks owning and borrowed slot lifetimes, target selection and argument forwarding.
 // Counters and reentrant destruction make duplicate destruction, stale target use and owner adjustment observable.
 
-#include <telemetry/slot/TelemetryOwnerSlot.h>
-#include <telemetry/slot/TelemetryFunctionSlot.h>
-#include <telemetry/slot/TelemetryContextFunctionSlot.h>
-#include <telemetry/slot/TelemetryDelegateRefSlot.h>
-#include <telemetry/slot/TelemetryDelegateSlot.h>
+#include <common/OwnerSlot.hpp>
+#include <common/FunctionSlot.hpp>
+#include <common/ContextFunctionSlot.hpp>
+#include <common/DelegateRefSlot.hpp>
+#include <common/DelegateSlot.hpp>
 #include <telemetry/result/EndpointStatus.hpp>
 #include "SharedSupport.hpp"
 #include <cstdint>

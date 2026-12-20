@@ -5,6 +5,16 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-20: The slot and detail headers that only forwarded are gone
+
+Ten headers left from the move to `lib/common` only included their new place. Include
+that place instead: `<telemetry/slot/TelemetryDelegateSlot.h>` is `<common/DelegateSlot.hpp>`,
+and likewise for `TelemetryDelegateRefSlot.h`, `TelemetryFunctionSlot.h`,
+`TelemetryContextFunctionSlot.h`, `TelemetryOwnerSlot.h` and `TelemetrySlotTraits.h`
+(`<common/SlotTraits.hpp>`); `<telemetry/detail/Owner.hpp>`, `Target.hpp` and
+`SlotCallable.hpp` are `<common/Owner.hpp>`, `<common/Target.hpp>` and
+`<common/SlotCallable.hpp>`; `<telemetry/core/Compiler.hpp>` is `<common/Compiler.hpp>`.
+
 ## 2026-12-19: A session over the transport it is given
 
 `qt::ConnectionSession::connectTransport()` takes any `qt::SessionTransport`,

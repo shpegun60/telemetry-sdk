@@ -2,11 +2,11 @@
 // Checks that braced binding borrows stable lvalues while refusing temporary or converted targets.
 // Positive cases preserve owner adjustment and callable identity alongside diagnostic-specific negative cases.
 
-#include <telemetry/slot/TelemetryOwnerSlot.h>
-#include <telemetry/slot/TelemetryFunctionSlot.h>
-#include <telemetry/slot/TelemetryContextFunctionSlot.h>
-#include <telemetry/slot/TelemetryDelegateRefSlot.h>
-#include <telemetry/slot/TelemetryDelegateSlot.h>
+#include <common/OwnerSlot.hpp>
+#include <common/FunctionSlot.hpp>
+#include <common/ContextFunctionSlot.hpp>
+#include <common/DelegateRefSlot.hpp>
+#include <common/DelegateSlot.hpp>
 #include "SharedSupport.hpp"
 using namespace telemetry;
 

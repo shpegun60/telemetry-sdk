@@ -1,5 +1,9 @@
 # Runtime binding slots
 
+The slots are in [lib/common](../../common/README.md): `<common/DelegateSlot.hpp>`,
+`<common/DelegateRefSlot.hpp>`, `<common/FunctionSlot.hpp>`, `<common/ContextFunctionSlot.hpp>`
+and `<common/OwnerSlot.hpp>`.
+
 Generic delegate callbacks must preserve mutable reference parameters. A slot such as
 `DelegateSlot<void(int&) noexcept>` accepts `[](auto& x) noexcept { ... }` or
 `[](auto&& x) noexcept { ... }`, but rejects an unconstrained
