@@ -105,6 +105,15 @@ unitNotValid() noexcept // unit: 1 to 32 bytes of UTF-8 without control characte
 	std::abort();
 }
 
+// A default holds an enum code that is no entry of the enum E's dictionary (a
+// host refuses the whole descriptor for it). Give the member an initializer
+// that is an enumerator, or add the code to the dictionary (enumEntries).
+template<class E>
+[[noreturn]] void enumDefaultNotInDictionary() noexcept
+{
+	std::abort();
+}
+
 // A bound as written: an integer or a floating value, converted exactly to
 // the member's type when the attribute is made.
 struct Bound {
@@ -226,9 +235,13 @@ constexpr S convert(const Bound& bound) noexcept
 	} else {
 		if (bound.kind == Bound::Kind::Floating) {
 			const double value = bound.floating;
+			// The exclusive power-of-two upper bound, exact in a double: for a 64-bit
+			// type max() rounds up to 2^63 or 2^64, which is not a value of the type
+			// and whose cast is undefined (as in NumberConversion.hpp).
+			constexpr double upper =
+			    static_cast<double>(std::numeric_limits<S>::max() / 2 + 1) * 2.0;
 			if (!(value == value) ||
-			    value < static_cast<double>(std::numeric_limits<S>::lowest()) ||
-			    value > static_cast<double>(std::numeric_limits<S>::max()))
+			    value < static_cast<double>(std::numeric_limits<S>::lowest()) || value >= upper)
 				boundDoesNotFitType();
 			const auto result = static_cast<S>(value);
 			if (static_cast<double>(result) != value)
@@ -339,7 +352,20 @@ constexpr void encodeMembers(const T& value, Sink& sink, std::index_sequence<I..
 template<class T, class Sink>
 constexpr void encodeValue(const T& value, Sink& sink) noexcept
 {
-	if constexpr (Type<T>::kind == TypeKind::Scalar || Type<T>::kind == TypeKind::Enum) {
+	if constexpr (Type<T>::kind == TypeKind::Enum) {
+		using Raw = typename Type<T>::Underlying;
+		using Unsigned = std::make_unsigned_t<Raw>;
+		bool known = false;
+		[&]<std::size_t... I>(std::index_sequence<I...>) {
+			((known = known || static_cast<Unsigned>(static_cast<Raw>(value)) ==
+			                       static_cast<Unsigned>(static_cast<Raw>(
+			                           reflection::Enum<T>::template entryValue<I>()))),
+			 ...);
+		}(std::make_index_sequence<reflection::Enum<T>::entryCount>{});
+		if (!known)
+			enumDefaultNotInDictionary<T>();
+		sink.integer(scalarBits(value), wireSize<T>);
+	} else if constexpr (Type<T>::kind == TypeKind::Scalar) {
 		sink.integer(scalarBits(value), wireSize<T>);
 	} else if constexpr (Type<T>::kind == TypeKind::Array) {
 		for (const auto& element : value)

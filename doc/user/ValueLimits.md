@@ -14,7 +14,12 @@ device's setter still checks what it receives.
 Nothing is invented. A limit exists only where it is written; with
 `TELEMETRY_VALUE_LIMITS` set to 0 in the project's `telemetry_config.hpp`
 none reaches the image, and the descriptor is that of the same model
-without them.
+without them. The Field options (`range()`, `unit()`, `step()`,
+`defaultValue()`) still run their checks then and keep nothing, so a project
+keeps one source for both builds and the Model is the size of the same Model
+without options. One check is not made with the switch at 0: a default against
+a range written in another option, since the range is not kept to compare
+with. A build with the switch at 1 makes it.
 
 ## A struct's members
 
@@ -55,7 +60,14 @@ struct telemetry::reflection::TypeReflection<adc::Config> {
 - `defaults()` - the initialisers are the defaults: every member's value in
   `T{}`. `defaults("rateHz", "mode")` takes only the members named. Any
   member type has a default, structs and enums included; a default outside
-  its member's range is a build error.
+  its member's range is a build error. So is an enum code that is no entry
+  of that enum's dictionary, at any depth in arrays and structs
+  (`enumDefaultNotInDictionary<E>`, naming the enum): a host refuses a
+  descriptor whose default is not one of the dictionary's codes. A member
+  value-initialised to "no fault" = 0 is that case: give it an initialiser
+  that is an enumerator, or add the code to the dictionary
+  (`telemetry::enumEntries`, or `enumCodes` for a named code outside the
+  automatic scan range of -128..127).
 
 Member names are checked against the struct's own: a misspelt name, a range
 on a `bool` or an enum, a limit written twice, all fail the build with the
@@ -81,7 +93,15 @@ ts::field("Mode", mode).defaultValue(adc::Mode::Run)
 `range()`, `unit()` and `step()` take a number or an array of numbers;
 `defaultValue()` takes any Field that is not a struct (a struct Field's
 defaults are its type's). A number default is converted exactly, like a
-bound; an enum, a `bool` or an array is given as the Field's own type.
+bound; an enum, a `bool` or an array is given as the Field's own type. An
+enum default must be an entry of the enum's dictionary, as for a struct's.
+
+The options are `constexpr` and every check in them is a build error when
+the Model is constant-initialised (`inline constexpr`, `constinit`). A Model
+that is not - built in a function or a class, or a static the compiler
+initialises dynamically - runs them at start-up, and a limit written wrong
+becomes `std::abort()` there instead of a build error. Declare the Model
+`constexpr`.
 
 ## What a client reads
 

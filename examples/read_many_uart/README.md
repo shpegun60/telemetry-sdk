@@ -19,7 +19,7 @@ cmake --build /tmp/read-many-uart
 
 Resource LIST/STAT/READ first retrieves the Descriptor and the exact 24-byte
 `/telemetry/read-many.bin` TRM1 capability, through
-`SerialTransport::connectToWithEncoded()`: a board that lists
+`SerialTransport::open(Opening::encoded(session))`: a board that lists
 `/telemetry/session.bin` (a `DeviceServer` fed with `receiveFrame()`) has the
 checker's next session written there first; a board of the older epoch profile
 names its own session in `read-many.bin`. Either way the session is newer than

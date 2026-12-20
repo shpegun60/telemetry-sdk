@@ -169,13 +169,18 @@ class Check {
 		failure_.clear();
 		// session.bin when the board lists it, else the session its epoch
 		// profile chose; either way a newer one than the last admitted.
-		port_.connectToWithEncoded(name_, baud_, capability_.session + 1);
+		port_.setTarget(name_, baud_);
+		port_.open(telemetry::integration::qt::Opening::encoded(capability_.session + 1));
 		wait(
 		    [&] {
 			    return !discovered_.isEmpty();
 		    },
 		    180000);
 		require(port_.ready(), "Incomplete Resource bootstrap");
+		// This check requires ReadMany: a board that lists none is refused here,
+		// in the caller's words.
+		require(!port_.readManyCapability().isEmpty(),
+		        "The board lists no read-many.bin; ReadMany is required");
 		const auto capability = wire::parseCapability(input(port_.readManyCapability()));
 		require(bool(capability), "Invalid TRM1 record");
 		return capability.value;
@@ -383,7 +388,6 @@ public:
 	Check(QString name, qint32 baud) : name_(std::move(name)), baud_(baud)
 	{
 		elapsed_.start();
-		port_.setReadManyDiscovery(true);
 		QObject::connect(&port_, &telemetry::integration::qt::DeviceTransport::descriptorReceived,
 		                 &port_, [this](QByteArray bytes) {
 			                 discovered_ = std::move(bytes);

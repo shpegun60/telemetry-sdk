@@ -378,10 +378,18 @@ private:
 			return limits_detail::FieldLimits<Value>{};
 	}
 
+	// With TELEMETRY_VALUE_LIMITS 0 the options have run their checks on the
+	// limits they built and keep nothing: the definition is returned as it was.
 	template<class Next>
 	[[nodiscard]] constexpr auto withLimits(const Next& limits) const noexcept
 	{
-		return FieldDefinition<Getter, Setter, Next>{detail::Name{name_}, getter_, setter_, limits};
+		if constexpr (TELEMETRY_VALUE_LIMITS == 0) {
+			static_cast<void>(limits);
+			return *this;
+		} else {
+			return FieldDefinition<Getter, Setter, Next>{detail::Name{name_}, getter_, setter_,
+			                                             limits};
+		}
 	}
 
 	const char* name_;

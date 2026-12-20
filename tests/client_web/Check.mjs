@@ -538,4 +538,96 @@ for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
 	equal((await pending).value, 9);
 	client.close();
 }
+// A header that is not bytes is InvalidArgument, never read as an empty header (NotAdmitted).
+{
+	const {client} = controlled();
+	for (const notBytes of [{}, 'x'.repeat(64), new Array(64).fill(0), 5, undefined, null])
+		equal(client.admit(notBytes, 1), Status.InvalidArgument);
+	equal(client.admit(header, 1), Status.Ok);
+	client.close();
+}
+// A send the carrier refuses before anything leaves is not an unknown outcome and needs no recovery.
+{
+	const backend = new EncodedBackend(() => {
+		throw new Error('WebSocket transport buffer limit');
+	});
+	const client = new DeviceClient({backend, matchesHeader : () => true, timeoutMs : 1000});
+	equal(client.admit(header, 1), Status.Ok);
+	const big = {
+		fingerprint : 0n,
+		operation : 'FieldWrite',
+		id : 1,
+		requestBytes : 70000,
+		responseBytes : 0,
+		encode : () => new Uint8Array(70000)
+	};
+	const result = await client.write(big, 0);
+	equal(result.status, Status.TransportError);
+	equal(client.recoveryRequired, false);
+	// The session is still usable.
+	equal(client.pendingCount, 0);
+	client.close();
+}
+// A Service the device keeps Pending for more polls than any packet budget waits for the
+// caller's timeout (as the native client does): no hidden budget ends the session.
+for (const pendingPolls of [10, 300, 1200]) {
+	const cursor = (tid, offset) => (BigInt(tid) << 32n) | BigInt(offset);
+	let request = new Uint8Array(0), polls = 0;
+	const exchange = packet => {
+		const v = new DataView(packet.buffer, packet.byteOffset, packet.byteLength);
+		if (packet[0] === 4) {
+			const c = v.getBigUint64(5, true), len = v.getUint16(14, true), fin = packet[13];
+			const offset = c === 0n ? 0 : Number(c & 0xffffffffn);
+			const merged = new Uint8Array(offset + len);
+			merged.set(request.subarray(0, offset));
+			merged.set(packet.subarray(16), offset);
+			request = merged;
+			const tid = new DataView(request.buffer).getUint32(8, true);
+			const ack = new Uint8Array(14), r = new DataView(ack.buffer);
+			r.setBigUint64(1, cursor(tid, offset + len), true);
+			r.setUint32(9, len, true);
+			ack[13] = fin;
+			return ack;
+		}
+		const rq = new DataView(request.buffer), tid = rq.getUint32(8, true);
+		const ready = ++polls > pendingPolls;
+		const body = new Uint8Array(32 + (ready ? 4 : 0)), h = new DataView(body.buffer);
+		h.setUint32(0, 0x53505254, true);
+		h.setUint16(4, 1, true);
+		h.setUint32(8, tid, true);
+		h.setUint32(12, rq.getUint32(12, true), true);
+		h.setUint32(16, ready ? 4 : 0, true);
+		body[20] = request[20];
+		body[21] = ready ? 4 : 2;
+		h.setUint32(24, request.length, true);
+		h.setUint32(28, request.length, true);
+		if (ready)
+			h.setUint32(32, 1234, true);
+		const out = new Uint8Array(12 + body.length), r = new DataView(out.buffer);
+		r.setBigUint64(1, ready ? cursor(tid, body.length) : 0n, true);
+		out[9] = 1;
+		r.setUint16(10, body.length, true);
+		out.set(body, 12);
+		return out;
+	};
+	const client = new DeviceClient({
+		backend : new runtime.RpcBackend(exchange, {pollIntervalMs : 0}),
+		matchesHeader : () => true,
+		timeoutMs : 600000
+	});
+	equal(client.admit(header, 1), Status.Ok);
+	const service = {
+		fingerprint : 0n,
+		operation : 'Service',
+		id : 1,
+		requestBytes : 0,
+		responseBytes : 4,
+		responseTypeId : 5,
+		encode : () => new Uint8Array(0),
+		decodeResponse : u32Value
+	};
+	const result = await client.service(service, undefined);
+	equal([ result.status, result.value, client.recoveryRequired ], [ Status.Ok, 1234, false ]);
+	client.close();
+}
 console.log(`async web checks=${checks} failures=0`);

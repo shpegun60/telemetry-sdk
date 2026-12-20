@@ -192,7 +192,7 @@ void checksForPeer()
 {
 	Peer peer{0};
 	ui::InspectorController controller;
-	controller.setReadManyDiscovery(true);
+	controller.setRequireReadMany(true);
 	CHECK(controller.connectSerial(peer.name(), 115200));
 	const bool connected = await([&] {
 		return controller.connected();
@@ -269,7 +269,7 @@ void malformedChecks()
 {
 	Peer peer{2};
 	ui::InspectorController controller;
-	controller.setReadManyDiscovery(true);
+	controller.setRequireReadMany(true);
 	CHECK(controller.connectSerial(peer.name()));
 	CHECK(await([&] {
 		return controller.connected();

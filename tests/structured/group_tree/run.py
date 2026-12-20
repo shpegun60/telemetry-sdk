@@ -55,6 +55,8 @@ COMPILE_FAILURES = {
     32: r'write\(\) takes a Field handle', 33: r'call\(\) takes a Command or Service handle',
     34: r'ExactFieldWriteArgumentUse_writeAs_for_conversion',
     35: r'endpoint<model, path> takes a group-tree Model',
+    36: r'pathIndexDoesNotFit', 37: r'pathIndexDoesNotFit|element past the end of the array',
+    38: r'pathIndexDoesNotFit',
 }
 COMPILE_CONTROLS = (101, 102, 103, 104, 105, 106)
 
@@ -228,6 +230,10 @@ def main():
         run([arm.tool('objcopy'), '--dump-section', f'.descriptor.tree={section}', obj], 'arm-descriptor-extract')
         if section.read_bytes() != tree:
             raise RuntimeError('ARM does not produce tree.hex')
+        # An index of 2^32 + 1 must not wrap on a 32-bit size_t: a build error of its own.
+        for case in (36, 37, 38):
+            run(arm.argv([*arm_flags, '-O2', f'-DCASE={case}', '-fsyntax-only', HERE / 'Negative.cpp']),
+                f'arm-negative-{case}', r'pathIndexDoesNotFit')
         sizes = {}
         for form, value in (('flat', 0), ('tree', 1)):
             for opt in ('O2', 'Os'):

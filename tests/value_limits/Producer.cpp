@@ -228,6 +228,22 @@ static int refuse(int argc, char** argv)
 	return refused == argc - 2 ? 0 : 1;
 }
 
+#if TELEMETRY_VALUE_LIMITS == 0
+// With the switch at 0 the options run their checks and keep nothing: a Model
+// with options is the size of the same Model without them.
+namespace off_size {
+inline float gain = 1.0f;
+inline std::array<float, 64> table{};
+inline constexpr ts::Model plain{
+    ts::group("p", ts::field("Gain", gain), ts::field("Table", table))};
+inline constexpr ts::Model withOptions{
+    ts::group("p", ts::field("Gain", gain).range(0, 10).unit("V/V").defaultValue(1).step(0.5),
+              ts::field("Table", table).range(0, 10).unit("V/V"))};
+static_assert(sizeof(withOptions) == sizeof(plain),
+              "TELEMETRY_VALUE_LIMITS 0: Field options must keep nothing");
+} // namespace off_size
+#endif
+
 int main(int argc, char** argv)
 {
 	if (argc > 1 && std::string_view{argv[1]} == "--refuse")

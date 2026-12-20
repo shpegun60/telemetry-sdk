@@ -211,7 +211,11 @@ inline Problem parse(std::span<const std::byte> bytes, Header& out) noexcept
 	header.entryCount = static_cast<std::uint32_t>(detail::little(bytes, 12, 4));
 	header.fingerprint = detail::little(bytes, 16, 8);
 	header.mapHash = detail::little(bytes, 24, 8);
-	if (bytes.size() != headerBytes + size * std::size_t(header.entryCount))
+	// bytes.size() >= headerBytes here. The count is compared by division, so a
+	// hostile entryCount cannot wrap the product on a 32-bit size_t; the exact
+	// length is checked after it.
+	const auto body = bytes.size() - headerBytes;
+	if (header.entryCount > body / size || body != size * std::size_t(header.entryCount))
 		return Problem::Size;
 	std::uint64_t hash = fnvBasis;
 	Entry before;

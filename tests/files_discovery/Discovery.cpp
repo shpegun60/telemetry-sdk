@@ -340,9 +340,10 @@ void refusals()
 	    list(2, true, {"/telemetry/descriptor.bin", "/telemetry/descriptor.bin"}).view()));
 	CHECK(discovery.refusal() == Refusal::Protocol);
 
-	discovery.reset(true);
-	CHECK(!discovery.accept(list(1, true, {"/telemetry/descriptor.bin"}).view()));
-	CHECK(discovery.refusal() == Refusal::Capability);
+	// A device with no ReadMany is not refused here; requiring it is the caller's.
+	discovery.resetSerial(1);
+	CHECK(discovery.accept(list(1, true, {"/telemetry/descriptor.bin"}).view()));
+	CHECK(discovery.refusal() == Refusal::None);
 
 	discovery.reset();
 	CHECK(discovery.accept(list(1, true, {"/telemetry/descriptor.bin"}).view()));

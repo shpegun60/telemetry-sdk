@@ -524,7 +524,8 @@ void transportBoundsAndShortWrite()
 	QSignalSpy descriptors{&port, &telemetry::integration::qt::DeviceTransport::descriptorReceived};
 	QSignalSpy errors{&port, &telemetry::integration::qt::DeviceTransport::transportError};
 	QSignalSpy packets{&port, &telemetry::integration::qt::DeviceTransport::packetReceived};
-	port.connectTo(peer.path());
+	port.setTarget(peer.path());
+	port.open(telemetry::integration::qt::Opening::descriptorOnly());
 	CHECK(await([&] {
 		return descriptors.count() == 1;
 	}));
@@ -564,7 +565,8 @@ void transportBoundsAndShortWrite()
 	CHECK(peer.receivedBytes - bytesBefore <=
 	      1); // No repeated prefix, no automatic remainder or request replay.
 	port.setWriteChunkBytes(0);
-	port.connectTo(peer.path());
+	port.setTarget(peer.path());
+	port.open(telemetry::integration::qt::Opening::descriptorOnly());
 	CHECK(await([&] {
 		return descriptors.count() == 2;
 	}));
@@ -582,7 +584,8 @@ void transportBoundsAndShortWrite()
 	CHECK(port.peerAddress() ==
 	      identity); // Identity is the observation made at open, not a later lookup.
 	Peer other;
-	port.connectTo(other.path());
+	port.setTarget(other.path());
+	port.open(telemetry::integration::qt::Opening::descriptorOnly());
 	CHECK(await([&] {
 		return descriptors.count() == 3;
 	}));
@@ -631,7 +634,8 @@ void staleResourceTranscript()
 		QSignalSpy admitted{&port,
 		                    &telemetry::integration::qt::DeviceTransport::descriptorReceived};
 		QSignalSpy errors{&port, &telemetry::integration::qt::DeviceTransport::transportError};
-		port.connectTo(peer.path());
+		port.setTarget(peer.path());
+		port.open(telemetry::integration::qt::Opening::descriptorOnly());
 		CHECK(await([&] {
 			return !admitted.isEmpty() || !errors.isEmpty();
 		}));
@@ -649,16 +653,19 @@ void resourceTailAndQueuedReconnect()
 	telemetry::integration::qt::SerialTransport port;
 	QSignalSpy admitted{&port, &telemetry::integration::qt::DeviceTransport::descriptorReceived};
 	QSignalSpy errors{&port, &telemetry::integration::qt::DeviceTransport::transportError};
-	port.connectTo(peer.path());
+	port.setTarget(peer.path());
+	port.open(telemetry::integration::qt::Opening::descriptorOnly());
 	CHECK(await([&] {
 		return !errors.isEmpty();
 	}));
 	CHECK(admitted.isEmpty() && !port.ready() && peer.listBarriers == 1 && peer.stats == 0);
 	CHECK(port.locallyQuiescent());
 	Peer abandoned, current;
-	port.connectTo(abandoned.path());
+	port.setTarget(abandoned.path());
+	port.open(telemetry::integration::qt::Opening::descriptorOnly());
 	port.close();
-	port.connectTo(current.path());
+	port.setTarget(current.path());
+	port.open(telemetry::integration::qt::Opening::descriptorOnly());
 	CHECK(await([&] {
 		return admitted.count() == 1;
 	}));
@@ -717,7 +724,8 @@ void lowBaudDeadlines()
 	CHECK(shortField.fieldReads == 0);
 	CHECK(bootstrapClient.connectSerial(bootstrap.path(), 1200));
 	shortPort.setTimeout(80);
-	shortPort.connectTo(shortBootstrap.path(), 1200);
+	shortPort.setTarget(shortBootstrap.path(), 1200);
+	shortPort.open(telemetry::integration::qt::Opening::descriptorOnly());
 	CHECK(await(
 	    [&] {
 		    return !shortCompleted.isEmpty() && !shortErrors.isEmpty();

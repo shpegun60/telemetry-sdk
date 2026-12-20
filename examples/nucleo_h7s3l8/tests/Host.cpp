@@ -138,7 +138,7 @@ std::array<std::byte, 32> readRequest(std::uint32_t session, std::uint32_t id)
 	return frame;
 }
 
-// The host's discovery under session, as SerialTransport::connectToWithEncoded()
+// The host's discovery under session, as SerialTransport::open(Opening::encoded())
 // makes it: a LIST from cursor 0 starts the connection, session.bin takes the
 // session. (It reads the descriptor too; the board does not require it.)
 void open(Harness& h, std::uint32_t session)

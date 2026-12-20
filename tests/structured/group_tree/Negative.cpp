@@ -204,6 +204,14 @@ inline constexpr ts::detail::FieldCatalogTable catalogs{ts::detail::tableGroup("
 inline constexpr ts::detail::ServiceCatalogTable<> noServices{};
 inline constexpr ts::detail::CatalogModel flat{catalogs, ts::detail::emptyCommands, noServices};
 inline constexpr auto handle = ts::endpoint<flat, "g/x">;
+#elif CASE == 36
+// An index past std::size_t used to wrap to element 1 (2^64 + 1 on a 64-bit size_t).
+inline const auto value = ts::read<model, "adc/Status.raw[18446744073709551617]">();
+#elif CASE == 37
+// The same for the handle, and for 2^32 + 1 where size_t is 32 bits wide.
+inline constexpr auto handle = ts::endpoint<model, "adc/Status.raw[4294967297]">;
+#elif CASE == 38
+inline constexpr auto handle = ts::endpoint<model, "adc/Status.raw[18446744073709551617]">;
 #elif CASE == 104
 // The flat form keeps any UTF-8: path characters and names past 64 bytes.
 inline constexpr ts::FieldTable rows{ts::field<&read<float>>("a.b[0]/" NAME65)};

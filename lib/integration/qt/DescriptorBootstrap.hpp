@@ -59,20 +59,14 @@ public:
 	DescriptorBootstrap(const DescriptorBootstrap&) = delete;
 	DescriptorBootstrap& operator=(const DescriptorBootstrap&) = delete;
 
-	void reset(bool requireReadMany = false)
+	void reset()
 	{
 		clear();
-		discovery_.reset(requireReadMany);
+		discovery_.reset();
 	}
 
-	// Optional named TCP profile. Both control/capability files must be present
-	// together; their absence retains the Descriptor-only legacy contract.
-	void resetOptionalReadMany(std::uint32_t requestedSession)
-	{
-		clear();
-		discovery_.resetOptionalReadMany(requestedSession);
-	}
-
+	// The optional named TCP profiles, ReadMany and Batch, each admitted when the
+	// device lists it; see files::DescriptorDiscovery::resetOptionalEncoded().
 	void resetOptionalEncoded(std::uint32_t requestedSession)
 	{
 		clear();
@@ -81,10 +75,10 @@ public:
 
 	// A serial link opens whatever profile the device lists; see
 	// files::DescriptorDiscovery::resetSerial().
-	void resetSerial(std::uint32_t requestedSession, bool requireReadMany = false)
+	void resetSerial(std::uint32_t requestedSession)
 	{
 		clear();
-		discovery_.resetSerial(requestedSession, requireReadMany);
+		discovery_.resetSerial(requestedSession);
 	}
 
 	// Whether the device chose the session (the epoch profile on a serial

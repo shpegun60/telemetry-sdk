@@ -38,10 +38,11 @@ target_link_libraries(application PRIVATE Telemetry::qt_serial_transport)
 #include <integration/qt/SerialTransport.hpp>
 
 telemetry::integration::qt::SerialTransport transport;
-transport.connectTo(portName, 115200);
+transport.setTarget(portName, 115200);
+transport.open(telemetry::integration::qt::Opening::descriptorOnly());
 // Or admit the device's Encoded profile under a session of the host's:
 // session.bin when the device lists it, else the epoch profile's own session.
-transport.connectToWithEncoded(portName, 115200, nextSession);
+transport.open(telemetry::integration::qt::Opening::encoded(nextSession));
 ```
 
 After `descriptorReceived()`, the session to send under is the one
