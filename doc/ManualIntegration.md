@@ -44,7 +44,14 @@ JSON): take the SDK sources and the list from the same revision, and install aga
    GNU C++*, add every entry of `include_directories` as a file-system path (`lib`,
    `lib/boost_pfr/include`, `lib/magic_enum`, …), each prefixed with the SDK folder. Tick *Add to all
    configurations*.
-4. **Definitions.** The same page, *Symbols*: every entry of `definitions` (none today). The
+4. **Definitions.** The same page, *Symbols*: every entry of `definitions` (none today). Project-wide
+   switches do not go there by default: they live in the project's own `telemetry_config.hpp`
+   (defaults and every switch: [`lib/telemetry/Config.hpp`](../lib/telemetry/Config.hpp)), found on the
+   include path like `lwipopts.h` or `FreeRTOSConfig.h`. Put its folder on the include path of
+   **every** configuration (Debug and Release in CubeIDE) and of every unit. A unit whose include path
+   misses it silently takes the defaults, and since every value joins the structured ABI tag, units built
+   with different settings then fail to link where compiled SDK code is linked. A compile definition
+   (`-D`) also works; setting one switch both ways is a compile error. The
    program may add its own; the NUCLEO example sets `TINY_DELEGATE_ENABLE_HEAP_FALLBACK=0` to forbid
    the delegate's heap fallback.
 5. **Compiler settings.** *C/C++ Build > Settings > MCU GCC C++ Compiler > Language standard:* ISO

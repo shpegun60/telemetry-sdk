@@ -1,6 +1,6 @@
 # Encoded Mixed Batch
 
-Build the SDK with `batch_client;batch_server;encoded_backend`, install it, then:
+Build the SDK with `dynamic_client;batch_server;encoded_backend`, install it, then:
 
 ```sh
 cmake -S examples/batch -B /tmp/telemetry-batch-example \

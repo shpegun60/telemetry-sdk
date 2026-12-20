@@ -5,6 +5,36 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-20: 38 CMake components instead of 49, and none of them heavier
+
+The components that only staged one header, or that a program takes together with
+its neighbour, are folded. Selecting a component alone still adds no object code
+and no dependency on Qt, a Model or Resource that it did not have: every folded
+part is a header, and a Cortex-M7 program that selects one builds to the same
+`.text`, `.rodata`, `.data`, `.bss` and stack frames as before (the table is in the
+pull request). `find_package(Telemetry COMPONENTS ...)` and `TELEMETRY_COMPONENTS`
+still accept the old names, and `Telemetry::<old>` is the same target as
+`Telemetry::<new>`, so no build has to change at once; the new names are the ones the
+documents and tests use.
+
+| Old name | Now |
+| --- | --- |
+| `read_many_static_client`, `batch_static_client` | `client` |
+| `read_many_client`, `batch_client` | `dynamic_client` |
+| `read_many_workbench`, `batch_workbench` | `workbench` |
+| `resource_wire` | `resource` |
+| `encoded_wire`, `rpc_wire`, `identity_wire`, `modbus_wire`, `values_wire` | `wire` |
+
+What a selection now also sees, as headers only: `client` the other typed header and
+`wire`; `dynamic_client` and `workbench` the ReadMany and Mixed Batch headers and,
+through `client`, `wire`. Declined: `files_workbench` into `workbench` (it needs
+`files_client` and so the Resource headers), `tcp_wire`, `link`, `tcp_link`,
+`values_reader` and the servers, each of which would give a consumer a dependency it
+does not have. The dead header-filter patterns of `core` (`client`, `protocol`) and
+`resource` (`telemetry`) are gone; `resource` now ships `resource/protocol/Wire.hpp`
+and `Packets.hpp`, so only `Protocol.hpp` stays with `resource_protocol`. The one table
+of components is [Independent modules](Modules.md#components).
+
 ## 2026-12-20: One way to open a transport: a target, then an opening
 
 `SessionTransport::open` takes an `Opening` instead of an integer. `Opening` is made only
