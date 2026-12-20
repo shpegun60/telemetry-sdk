@@ -31,7 +31,7 @@ The tool is checked on built images, against the host server and from an
 installed SDK by [tests/modbus_map](../tests/modbus_map/README.md).
 
 MB-1c's SDK part is built: the host parser `wire/ModbusMapWire.hpp`
-(component `modbus_wire`, checked by tests/modbus_server) and
+(component `wire`, checked by tests/modbus_server) and
 `ConnectionSession`'s `modbusMapState()`, `modbusMap()` and
 `modbusMapProblem()` ([QtConnectionSession.md](QtConnectionSession.md#the-devices-modbus-map)),
 checked over TCP by tests/device_files (`ModbusMap.cpp`).

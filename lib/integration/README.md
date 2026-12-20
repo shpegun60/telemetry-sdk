@@ -8,38 +8,9 @@ select a transport, Qt, an operating system or a second execution queue.
 
 ## Choose an adapter
 
-Headers below are included using the shown paths. Their implementation files
-remain under `lib/integration`.
-
-| CMake component | Public header | Direct component dependencies | Use |
-| --- | --- | --- | --- |
-| `dynamic_client` | `integration/dynamic/DynamicClient.hpp` | `runtime`, `client` | Runtime endpoint checks over the existing DeviceClient FIFO |
-| `read_many_client` | `integration/read_many/Client.hpp` | `dynamic_client`, `encoded_wire` | Optional scalar Encoded batch over that same FIFO |
-| `read_many_static_client` | `integration/read_many/StaticClient.hpp` | `client`, `encoded_wire` | Typed scalar ReadMany without RuntimeSchema over the existing FIFO |
-| `batch_client` | `integration/batch/Client.hpp` | `dynamic_client`, `encoded_wire` | Optional ordered mixed operations over the same FIFO |
-| `batch_static_client` | `integration/batch/StaticClient.hpp` | `client`, `encoded_wire` | Typed mixed operations with caller-owned DTO storage over the same FIFO |
-| `batch_server` | `integration/encoded/BatchDispatcher.hpp` | `core`, `encoded_wire`, `encoded_server` | Global preflight and independent per-item outcomes for Mixed Batch |
-| `read_many_workbench` | `integration/read_many/Workbench.hpp` | `workbench`, `read_many_client` | Background read values without replacing the selected snapshot or draft |
-| `batch_workbench` | `integration/batch/Workbench.hpp` | `workbench`, `batch_client` | Optional mixed requests through the same private FIFO; accepted mutations retire old editor/snapshots |
-| `inspector` | `integration/inspector/InspectorModel.hpp` | `dynamic_client` | Read-only discovery and one owned selected-Field snapshot |
-| `workbench` | `integration/workbench/WorkbenchModel.hpp` | `inspector` | Fixed-storage Field editing and one Write/Refresh workflow on the same FIFO |
-| `encoded_backend` | `integration/encoded/Backend.hpp`, `integration/encoded/RetryingBackend.hpp` | `client`, `encoded_wire` | Client-side TEQ1 packets, with optional explicit retries |
-| `rpc_backend` | `integration/rpc/Backend.hpp` | `client`, `rpc_client` | Adapt the existing one-mailbox RPC engine to DeviceClient |
-| `encoded_server` | `integration/encoded/Dispatcher.hpp` | `core`, `encoded_wire` | Validate a TEQ1 envelope and invoke the existing core dispatcher |
-| `resource_adapter` | `integration/telemetry/v3/DescriptorFile.hpp`, `integration/telemetry/v3/ValuesFile.hpp` | `core`, `resource` | Publish Descriptor and live Values through the file API |
-| `rpc_server` | `integration/telemetry/v3/RpcMailbox.hpp` | `core`, `resource`, `rpc_wire` | One deferred RPC mailbox provider |
-| `rpc_sessions` | `integration/telemetry/v3/RpcSessionPool.hpp` | `rpc_server`, `resource_protocol` | Independently owned mailboxes and Resource packet routing |
-| `tcp_server` | `integration/tcp/Server.hpp` | `encoded_server`, `resource_protocol` | Frame Resource/TEQ1 streams in caller-owned storage |
-| `tcp_encoded_profile` | `integration/tcp/EncodedProfile.hpp` | `tcp_server`, `batch_server` | Optional TRM1/TBM1 discovery with one write-once Resource session |
-| `device_server` | `integration/tcp/DeviceServer.hpp` | `tcp_encoded_profile`, `resource_adapter` | A Model served over TCP in one object: descriptor, profile, the application's files, optional pushes, with `.modbus` a Modbus server's `modbus.bin`; a new connection on the same object |
-| `modbus_server` | `integration/modbus/Server.hpp` | `core`, `resource` | A Modbus server over a map of the Model (function codes 01-06, 15, 16; Modbus TCP framing) and its `/telemetry/modbus.bin`; no heap ([Modbus map](../../doc/ModbusMap.md)) |
-| `files_client` | `integration/files/Client.hpp`, `Discovery.hpp` | `client`, `resource_wire`, `encoded_wire` | The device's files over the client's one queue: list, stat, write, a FileReader that reads in pieces and a FileWriter that writes a whole file in pieces or saves one, both with progress and cancel; and `DescriptorDiscovery`, the discovery before admission (descriptor, session, capability files) without Qt or heap, for a client on a microcontroller as for the Qt transports |
-| `files_workbench` | `integration/files/Workbench.hpp` | `files_client`, `workbench` | The same over the Workbench's existing FIFO and its gate |
-| `link` | `integration/link/Framer.hpp` | `resource_wire` | Qt-free contract for where one medium's reply frames start and end |
-| `tcp_link` | `integration/tcp/ProfileFramer.hpp` | `link`, `tcp_wire` | The TCP profile's client framer: no extra wire bytes, FrameReader in owned storage |
-| `qt_transport` | `integration/qt/DeviceTransport.hpp`, `DescriptorBootstrap.hpp`, `Link.hpp`, `LinkTransport.hpp` | `client`, `resource_wire`, `encoded_wire`, `link`, `files_client`, Qt Core | Optional host transport boundary; discovery (`DescriptorBootstrap`, the Qt face of `files::DescriptorDiscovery`) and exchange over any Link and Framer |
-| `qt_device_server` | `integration/qt/DeviceListener.hpp` | `device_server`, Qt Network | Optional, on a computer: a TCP port for a `DeviceServer`, one client at a time ([how](tcp/README.md#from-a-computer-devicelistener)) |
-| `qt_serial_transport` | `integration/qt/SerialTransport.hpp` | `qt_transport`, Qt SerialPort | Optional UART adapter with privately built COBS framing |
+Every CMake component, its public headers, what it depends on and what it is for are
+in one table: [Components](../../doc/Modules.md#components). Headers are included using
+the paths shown there. Their implementation files remain under `lib/integration`.
 
 Client adapters, the runtime client, Inspector and TCP integration use
 `telemetry::integration::<adapter>`. The Descriptor/Values/RPC file providers
@@ -97,7 +68,7 @@ components' headers and dependencies.
 | Native TCP stream/server | `tcp_server` |
 | DynamicClient, Inspector, FieldWrite Workbench | `dynamic_client`, `inspector`, `workbench` |
 | The native RPC engine without DeviceClient | `rpc_client` |
-| Mixed Batch client, server | `batch_client`, `batch_server` |
+| Mixed Batch client, server | `dynamic_client`, `batch_server` |
 
 A project without CMake takes the sources and include directories of the same
 components from the list CMake generates ([manual integration](../../doc/ManualIntegration.md)).

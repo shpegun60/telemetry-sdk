@@ -82,7 +82,7 @@ if (server.closed()) endpoint.end();            // the session's end
 ```
 
 `SubscriptionEndpoint` (component `resource_adapter`, beside the device's
-other files; its wire, `SubscribeWire.hpp`, is in `encoded_wire`) takes
+other files; its wire, `SubscribeWire.hpp`, is in `wire`) takes
 ReadMany's 32 Fields a subscription; `BasicSubscriptionEndpoint<N>` takes N,
 and its capability says so:
 
@@ -124,7 +124,7 @@ old subscription is before that answer on the stream.
 `watch(paths, options, callback)` is the same by the Fields' paths, with each
 push decoded. Under it,
 [read_many::BasicWatchPaths](../lib/integration/read_many/Watch.hpp)
-(`read_many_client`, no allocation) is the step between paths and the wire:
+(`dynamic_client`, no allocation) is the step between paths and the wire:
 - `resolve(schema, paths)` gives the ids to subscribe to, or refuses a path
   by its position: misspelt, a Command, or a value the device cannot push.
 - `values(schema, items)` reads a push's items as decoded values, each with

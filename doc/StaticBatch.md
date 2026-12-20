@@ -7,12 +7,12 @@ All adapter calls and storage access are owner-only, including when the core
 client uses a locking queue policy. This is not a ThreadSafeClient producer API.
 
 ```cmake
-find_package(Telemetry REQUIRED COMPONENTS batch_static_client encoded_backend)
+find_package(Telemetry REQUIRED COMPONENTS client encoded_backend)
 target_link_libraries(application PRIVATE
-    Telemetry::batch_static_client Telemetry::encoded_backend)
+    Telemetry::client Telemetry::encoded_backend)
 ```
 
-Select the CMake components `batch_static_client` and `encoded_backend`.
+Select the CMake components `client` (it was `batch_static_client`) and `encoded_backend`.
 
 ## Prepare typed items, then submit once
 

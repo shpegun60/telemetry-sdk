@@ -32,9 +32,9 @@ Typed null callbacks are refused before queue reservation or transmission;
 ordinary functors with a false bool conversion remain callable. These checks
 also preserve recovery/admission/closed status priority.
 
-The separate optional `read_many_workbench` component adds
-`integration/read_many/Workbench.hpp`; the base Workbench and the lighter
-`read_many_client` component do not import that header. It supplies overloads of
+The `workbench` component also carries (it was the separate `read_many_workbench`)
+`integration/read_many/Workbench.hpp`; the base Workbench and `dynamic_client`
+do not import that header. It supplies overloads of
 `bindReadMany` and `readMany` for an existing Workbench, plus `readFieldValue`
 returning a borrowed `DynamicResult` for explicit single-Field fallback. All use
 its one private DynamicClient/FIFO and preserve the selected snapshot, Field
@@ -51,7 +51,7 @@ response preservation, reentrant callback moves/destructors, revocation during
 ownership, prepared timeout/recovery priority and typed-null callback rejection.
 The same suite runs with C/C++ allocation traps and their positive controls.
 
-`tests/modules/run.py` additionally seals every exported `read_many_client`
+`tests/modules/run.py` additionally seals every exported `dynamic_client`
 header and rejects Native, Codec, Resource, RPC, backend and Workbench dependencies.
 Other modules reject this optional client header. Base DynamicClient still
 rejects wire dependencies. The generic old dispatcher links without new source

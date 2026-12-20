@@ -14,7 +14,7 @@ Select the modules needed by the application and install into an external prefix
 
 ```sh
 cmake -S /path/to/telemetry-sdk -B /external/sdk-build -G Ninja \
-  '-DTELEMETRY_COMPONENTS=read_many_static_client;batch_static_client;encoded_backend' \
+  '-DTELEMETRY_COMPONENTS=client;encoded_backend' \
   -DCMAKE_INSTALL_PREFIX=/external/sdk-prefix
 cmake --build /external/sdk-build --target install
 ```
@@ -23,12 +23,13 @@ The consumer uses only the installed prefix:
 
 ```cmake
 find_package(Telemetry 0.1.0 CONFIG REQUIRED COMPONENTS
-    read_many_static_client batch_static_client encoded_backend)
-target_link_libraries(my_app PRIVATE Telemetry::read_many_static_client
-    Telemetry::batch_static_client Telemetry::encoded_backend)
+    client encoded_backend)
+target_link_libraries(my_app PRIVATE Telemetry::client Telemetry::encoded_backend)
 ```
 
 Pass `-DCMAKE_PREFIX_PATH=/external/sdk-prefix` when configuring the consumer.
+The components, what each brings and the old names of those folded into others are
+in the one table in [Independent modules](Modules.md#components).
 Include paths, `Telemetry::` targets and C++ namespaces retain their existing
 names. Package selection accepts the same major and minor version with an
 installed patch at least as new as the requested patch. For example, an installed

@@ -105,7 +105,7 @@ def main():
                 flags += ' -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer'
                 common += ['-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined']
             common += ['-DCMAKE_CXX_FLAGS='+flags]
-            components = 'batch_client;batch_server;encoded_backend' + ('' if args.arm else ';rpc_backend;rpc_sessions')
+            components = 'dynamic_client;batch_server;encoded_backend' + ('' if args.arm else ';rpc_backend;rpc_sessions')
             run(opt+'-package-configure', [tools['cmake'], '-S', ROOT, '-B', package, *common,
                 '-DTELEMETRY_COMPONENTS='+components, '-DCMAKE_INSTALL_PREFIX='+str(prefix)])
             run(opt+'-package-build', [tools['cmake'], '--build', package, '-j2'])
