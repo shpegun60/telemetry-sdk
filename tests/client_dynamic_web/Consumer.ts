@@ -13,9 +13,9 @@ const model = parseDescriptor(new Uint8Array(64));
 client.admit(model, new Uint8Array(64), 1);
 const writable = client.bind('FieldWrite', 65536);
 if (writable.status === Status.Ok) {
-	client.writeFieldPreserving(writable.endpoint, {number : 42}, new Uint8Array(41));
+	client.writePreserving(writable.endpoint, {number : 42}, new Uint8Array(41));
 	// @ts-expect-error A preserving write requires original binary value bytes.
-	client.writeFieldPreserving(writable.endpoint, {number : 42}, 41);
+	client.writePreserving(writable.endpoint, {number : 42}, 41);
 }
 
 export function preservedPayload(schema: RuntimeSchema, typeId: number, value: unknown,
@@ -28,7 +28,7 @@ export function preservedPayload(schema: RuntimeSchema, typeId: number, value: u
 encodeValuePreserving(model, 14, {}, 'original bytes');
 const selected = client.bind('FieldRead', 65536);
 if (selected.status === Status.Ok) {
-	client.readField(selected.endpoint).then(result => {
+	client.read(selected.endpoint).then(result => {
 		if (result.valueStatus === ValueStatus.Ok && typeof result.value === 'object' &&
 		    result.value !== null && 'number' in result.value &&
 		    typeof result.value.number === 'number') {
@@ -59,12 +59,12 @@ const forgedEndpoint = {
 	responseType : 14
 };
 // @ts-expect-error Endpoint identity cannot be forged from public fields.
-client.readField(forgedEndpoint);
+client.read(forgedEndpoint);
 // @ts-expect-error Preserving writes retain the same private endpoint identity requirement.
-client.writeFieldPreserving({...forgedEndpoint, operation : 'FieldWrite' as const}, {},
+client.writePreserving({...forgedEndpoint, operation : 'FieldWrite' as const}, {},
                             new Uint8Array(41));
 // @ts-expect-error Dynamic APIs use opaque endpoints, not raw IDs.
-client.readField(65536);
+client.read(65536);
 new DynamicClient({
 	backend : new EncodedBackend(() => {
 	                             }),

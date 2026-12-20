@@ -429,7 +429,7 @@ struct WireDevice {
 
 	WireDevice()
 	{
-		CHECK(client.admitDescriptor(RawCodec::header, 1) == cl::Status::Ok);
+		CHECK(client.admit(RawCodec::header, 1) == cl::Status::Ok);
 	}
 
 	~WireDevice()

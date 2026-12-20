@@ -124,7 +124,7 @@ struct Harness {
 		const auto parsed = rt::RuntimeSchema::parse(bytes, schemaWorkspace);
 		check(static_cast<bool>(parsed), "RuntimeSchema parses the Model's descriptor");
 		schema = parsed.schema;
-		check(staticClient.admitDescriptor(api::schema::descriptorHeader, 17) == cl::Status::Ok,
+		check(staticClient.admit(api::schema::descriptorHeader, 17) == cl::Status::Ok,
 		      "static admission");
 		check(dynamicClient.admit(schema, bytes.first(64), 17) == cl::Status::Ok,
 		      "dynamic admission");

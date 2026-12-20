@@ -29,7 +29,7 @@ static void ordered() noexcept
 	CHECK(bt::batch(h.client, bound.binding, request, storage, [&](const auto& result) noexcept {
 		++calls;
 		CHECK(storage.busy() && result.operation.succeeded());
-		CHECK(result.valueStatus == bt::StaticValueStatus::Ok);
+		CHECK(result.valueStatus == bt::ValueStatus::Ok);
 		const auto write = result.template get<0>();
 		const auto read = result.template get<1>();
 		const auto command = result.template get<2>();
@@ -43,8 +43,7 @@ static void ordered() noexcept
 		CHECK(read->valueIf() == std::addressof(read->value()));
 		// A1: get<I>(result) is result.get<I>(); one value status for both.
 		CHECK(get<1>(result) && get<1>(result)->valueIf() == read->valueIf());
-		static_assert(
-		    std::is_same_v<bt::StaticValueStatus, ::telemetry::client::StaticValueStatus>);
+		static_assert(std::is_same_v<bt::ValueStatus, ::telemetry::client::ValueStatus>);
 		exact(read->value(), 1000);
 		CHECK(command && command->operation.executed() && !command->hasValue());
 		CHECK(counter && counter->hasValue() && counter->value() == (37u ^ 0x55u));
@@ -117,7 +116,7 @@ static void zeroWire() noexcept
 	unsigned calls = 0;
 	CHECK(bt::batch(h.client, bound.binding, request, storage, [&](const auto& result) noexcept {
 		++calls;
-		CHECK(result.operation.succeeded() && result.valueStatus == bt::StaticValueStatus::Ok);
+		CHECK(result.operation.succeeded() && result.valueStatus == bt::ValueStatus::Ok);
 		CHECK(result.template get<0>() && result.template get<0>()->operation.executed());
 		CHECK(result.template get<1>() && result.template get<1>()->operation.executed());
 		CHECK(result.template get<2>() && !result.template get<2>()->hasValue());
@@ -142,7 +141,7 @@ static void zeroWire() noexcept
 struct Observed {
 	unsigned calls = 0;
 	cl::Status status = cl::Status::Busy;
-	bt::StaticValueStatus valueStatus = bt::StaticValueStatus::NoValue;
+	bt::ValueStatus valueStatus = bt::ValueStatus::NoValue;
 	bool item = false, value = false;
 
 	template<class T>
@@ -314,7 +313,7 @@ static void malformedLast() noexcept
 		    bt::batch(h.client, bound.binding, request, storage, [&](const auto& result) noexcept {
 			    ++calls;
 			    CHECK(result.operation.succeeded() &&
-			          result.valueStatus == bt::StaticValueStatus::InvalidPayload);
+			          result.valueStatus == bt::ValueStatus::InvalidPayload);
 			    const auto earlier = result.template get<0>();
 			    const auto later = result.template get<1>();
 			    CHECK(!earlier || !earlier->hasValue());
@@ -323,13 +322,13 @@ static void malformedLast() noexcept
 			    CHECK(!later || later->valueIf() == nullptr);
 			    if (earlier) {
 				    auto copied = *earlier;
-				    copied.valueStatus = bt::StaticValueStatus::Ok;
+				    copied.valueStatus = bt::ValueStatus::Ok;
 				    CHECK(!copied.hasValue());
 				    CHECK(copied.valueIf() == nullptr);
 			    }
 			    if (later) {
 				    auto copied = *later;
-				    copied.valueStatus = bt::StaticValueStatus::Ok;
+				    copied.valueStatus = bt::ValueStatus::Ok;
 				    CHECK(!copied.hasValue());
 				    CHECK(copied.valueIf() == nullptr);
 			    }
@@ -343,10 +342,10 @@ static void malformedLast() noexcept
 				    // Batch's bytes are not given as the item's.
 				    CHECK(earlier.operation.status == cl::Status::MalformedReply &&
 				          !earlier.operation.succeeded() && earlier.operation.payload.empty() &&
-				          earlier.valueStatus == bt::StaticValueStatus::InvalidPayload);
+				          earlier.valueStatus == bt::ValueStatus::InvalidPayload);
 				    CHECK(later.operation.status == cl::Status::MalformedReply &&
 				          !later.operation.succeeded() && later.operation.payload.empty() &&
-				          later.valueStatus == bt::StaticValueStatus::InvalidPayload);
+				          later.valueStatus == bt::ValueStatus::InvalidPayload);
 			    }
 		    }));
 		const auto packet = h.offered();
@@ -439,7 +438,7 @@ struct ReenterOwnership {
 	void operator()(const T& result) noexcept
 	{
 		++state->calls;
-		CHECK(result.operation.succeeded() && result.valueStatus == bt::StaticValueStatus::Ok);
+		CHECK(result.operation.succeeded() && result.valueStatus == bt::ValueStatus::Ok);
 		CHECK(result.template get<0>() && result.template get<0>()->operation.succeeded());
 		state->attempt();
 	}
@@ -497,7 +496,7 @@ static void codecReentry() noexcept
 		const auto bound = bt::bindBatch(h.client, h.backend, h.capability, request);
 		hookOwner = &h;
 		auto invalidate = +[]() noexcept {
-			hookOwner->client.invalidateAdmission();
+			hookOwner->client.invalidate();
 		};
 		if (duringDecode)
 			HookCodec::decodeHook = invalidate;
@@ -507,13 +506,12 @@ static void codecReentry() noexcept
 		const auto submitted =
 		    bt::batch(h.client, bound.binding, request, storage, [&](const auto& result) noexcept {
 			    ++calls;
-			    CHECK(result.operation.succeeded() &&
-			          result.valueStatus == bt::StaticValueStatus::Stale);
+			    CHECK(result.operation.succeeded() && result.valueStatus == bt::ValueStatus::Stale);
 			    CHECK(result.template get<0>() && result.template get<0>()->operation.succeeded());
 			    CHECK(result.template get<1>() && !result.template get<1>()->hasValue());
 			    CHECK(result.template get<1>()->valueIf() == nullptr);
 			    auto copied = *result.template get<1>();
-			    copied.valueStatus = bt::StaticValueStatus::Ok;
+			    copied.valueStatus = bt::ValueStatus::Ok;
 			    CHECK(!copied.hasValue());
 			    CHECK(copied.valueIf() == nullptr);
 		    });
@@ -572,9 +570,9 @@ static void bindingRefusals() noexcept
 	CHECK(bt::batch(h.client, bound.binding, changed, storage, [](const auto&) noexcept {
 	      }).status == cl::Status::InvalidArgument);
 	CHECK(!storage.busy() && native::traceCount == 0 && h.client.pending() == 0);
-	h.client.invalidateAdmission();
+	h.client.invalidate();
 	CHECK(h.client.confirmQuiescence({17, true, true, true}));
-	CHECK(h.client.admitDescriptor(api::schema::descriptorHeader, 18) == cl::Status::Ok);
+	CHECK(h.client.admit(api::schema::descriptorHeader, 18) == cl::Status::Ok);
 	CHECK(bt::batch(h.client, bound.binding, request, storage, [](const auto&) noexcept {
 	      }).status == cl::Status::NotAdmitted);
 	CHECK(!storage.busy() && h.client.pending() == 0);
@@ -620,7 +618,7 @@ static void sameFifoAndFailures() noexcept
 	CHECK(bt::batch(
 	    errors.client, errorBinding.binding, failed, errorStore, [&](const auto& result) noexcept {
 		    ++calls;
-		    CHECK(result.operation.succeeded() && result.valueStatus == bt::StaticValueStatus::Ok);
+		    CHECK(result.operation.succeeded() && result.valueStatus == bt::ValueStatus::Ok);
 		    const auto command = result.template get<0>();
 		    const auto service = result.template get<1>();
 		    const auto unavailable = result.template get<2>();
@@ -685,8 +683,7 @@ static void repeated() noexcept
 	CHECK(bound &&
 	      bt::batch(h.client, bound.binding, request, storage, [&](const auto& result) noexcept {
 		      ++calls;
-		      CHECK(result.operation.succeeded() &&
-		            result.valueStatus == bt::StaticValueStatus::Ok);
+		      CHECK(result.operation.succeeded() && result.valueStatus == bt::ValueStatus::Ok);
 		      [&]<std::size_t... I>(std::index_sequence<I...>) noexcept {
 			      (
 			          [&] {
@@ -787,7 +784,7 @@ static void callableKindsAndClosedRecovery() noexcept
 	    50));
 	const auto packet = recovering.offered();
 	CHECK(recovering.client.prepareHandoff(packet.session, packet.requestId));
-	recovering.client.invalidateAdmission();
+	recovering.client.invalidate();
 	recovering.now = 50;
 	recovering.backend.process(50);
 	CHECK(recovering.backend.recoveryRequired() && storage.busy());

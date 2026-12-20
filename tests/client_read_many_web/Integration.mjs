@@ -52,7 +52,7 @@ const bind = selected => {
 	return b.binding;
 };
 try {
-	truth(client.openSession(17, declared));
+	truth(client.admit(declared, 17));
 	const selected = Array.from({length : 32}, (_, i) => scalar[`F${String(i).padStart(2, '0')}`]);
 	const all = bind(selected);
 	const values = await client.readMany(all);

@@ -55,7 +55,7 @@ int main()
 		if (action == "OPEN") {
 			unsigned generation;
 			input >> generation;
-			(void)client.admitDescriptor(af::Codec::header, generation);
+			(void)client.admit(af::Codec::header, generation);
 		} else if (action == "SUB") {
 			std::string tag;
 			unsigned op, value, timeout;
@@ -107,7 +107,7 @@ int main()
 		} else if (action == "CONFIRM") {
 			unsigned generation;
 			input >> generation;
-			(void)client.confirmSessionClosed(generation);
+			(void)client.confirmQuiescence({generation, true, true, true});
 		} else if (action == "RESET") {
 			backend.opened = false;
 			backend.cancel(cl::Status::SessionLost);

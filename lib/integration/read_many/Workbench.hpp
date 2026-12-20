@@ -163,7 +163,7 @@ public:
 		const auto frozen = binding;
 		const FlagScope publication{publishing(owner)};
 		Completion<W, std::decay_t<F>> completion{owner, std::forward<F>(callback)};
-		return owner.readOnlyClient().readField(frozen, std::move(completion), timeout);
+		return owner.readOnlyClient().read(frozen, std::move(completion), timeout);
 	}
 };
 } // namespace detail

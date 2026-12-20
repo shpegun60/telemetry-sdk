@@ -113,7 +113,7 @@ public:
 		Completion<W, std::decay_t<F>> completion{owner, std::forward<F>(callback)};
 		const auto submitted =
 		    operation == client::Operation::FieldWrite
-		        ? client.writeField(binding, payload, std::move(completion), timeout)
+		        ? client.write(binding, payload, std::move(completion), timeout)
 		    : operation == client::Operation::Command
 		        ? client.command(binding, payload, std::move(completion), timeout)
 		        : client.service(binding, payload, std::move(completion), timeout);

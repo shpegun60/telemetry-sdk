@@ -1,5 +1,5 @@
 // Inferred generated DTO/tuple API. Negative controls must remain strict TypeScript errors. MIT.
-import {DeviceClient, EncodedBackend, Batch, BatchValueStatus} from './runtime/Client.js';
+import {DeviceClient, EncodedBackend, Batch, ValueStatus} from './runtime/Client.js';
 import {control, matchesHeader} from './sdk/device.js';
 const F = control, C = control, S = control;
 const client = new DeviceClient({
@@ -27,25 +27,25 @@ const pending = client.batch(
 pending.then(result => {
 	if (!result.items)
 		return;
-	if (result.items[1].valueStatus === BatchValueStatus.Ok) {
+	if (result.items[1].valueStatus === ValueStatus.Ok) {
 		const n: number = result.items[1].value;
 		void n;
 		// @ts-expect-error Counter is a number, not an aggregate.
 		const wrong: control.types.Config = result.items[1].value;
 		void wrong;
 	}
-	if (result.items[3].valueStatus === BatchValueStatus.Ok) {
+	if (result.items[3].valueStatus === ValueStatus.Ok) {
 		const large: bigint = result.items[3].value.large;
 		void large;
 		// @ts-expect-error Exact U64 must not silently become Number.
 		const rounded: number = result.items[3].value.large;
 		void rounded;
 	}
-	if (result.items[7].valueStatus === BatchValueStatus.Ok) {
+	if (result.items[7].valueStatus === ValueStatus.Ok) {
 		const flag: boolean = result.items[7].value;
 		void flag;
 	}
-	if (result.items[1].valueStatus === BatchValueStatus.Stale) {
+	if (result.items[1].valueStatus === ValueStatus.Stale) {
 		// @ts-expect-error Stale values are absent even if the operation succeeded.
 		const stale: number = result.items[1].value;
 		void stale;

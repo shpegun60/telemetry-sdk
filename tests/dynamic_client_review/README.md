@@ -7,7 +7,7 @@ completion, deadline precedence, reentrant callbacks and per-request evidence
 reset. Compile-time checks require every typed overload to remain available on
 the default static policy and unavailable on a runtime-only policy.
 
-Direct `invalidateAdmission()` cases run with both the default static policy and
+Direct `invalidate()` cases run with both the default static policy and
 an independently current custom policy. Repeated revocation invokes no callback
 or backend cancellation itself and rejects submissions and handoffs. Subsequent
 owner processing drains queued work without starting it. Active cases distinguish

@@ -271,8 +271,7 @@ static Surface staticSequence()
 	Port port;
 	Surface surface{"cpp-static"};
 	cl::DeviceClient<api::client::CodecPolicy, 4, 4096, 256> client{port.backend, port.clock};
-	CHECK(client.admitDescriptor(api::client::CodecPolicy::descriptorHeader(), 17) ==
-	      cl::Status::Ok);
+	CHECK(client.admit(api::client::CodecPolicy::descriptorHeader(), 17) == cl::Status::Ok);
 	const auto written = data(1111), configured = data(37), echoed = data(99),
 	           batchValue = data(888), final = data(55);
 	CHECK(client.write(api::control::Config, written, [&](const auto& result) noexcept {
@@ -351,19 +350,19 @@ static Surface staticSequence()
 	// A2: the device answered, so the read is Ok; its value could not be read.
 	CHECK(client.read(api::control::Config, [&](const auto& result) noexcept {
 		CHECK(result.status == cl::Status::Ok && result.succeeded() && !result.hasValue());
-		CHECK(result.valueStatus == cl::StaticValueStatus::InvalidPayload);
+		CHECK(result.valueStatus == cl::ValueStatus::InvalidPayload);
 		surface.records[6].capture(result, false, label(result.valueStatus));
 	}));
 	port.corrupt = true;
 	port.exchange(client, surface.records[6]);
 	CHECK(bt::batch(client, batch.binding, request, storage, [&](const auto& result) noexcept {
 		complete(surface.records[7], result);
-		CHECK(result.valueStatus == bt::StaticValueStatus::Stale);
+		CHECK(result.valueStatus == bt::ValueStatus::Stale);
 		for (const auto& item : surface.records[7].items)
 			CHECK(!item.hasValue);
 	}));
 	port.exchange(client, surface.records[7], [&]() noexcept {
-		client.invalidateAdmission();
+		client.invalidate();
 	});
 	client.close();
 	client.process(port.now);
@@ -372,8 +371,7 @@ static Surface staticSequence()
 	{
 		Port lost;
 		cl::DeviceClient<api::client::CodecPolicy, 4, 4096, 256> second{lost.backend, lost.clock};
-		CHECK(second.admitDescriptor(api::client::CodecPolicy::descriptorHeader(), 17) ==
-		      cl::Status::Ok);
+		CHECK(second.admit(api::client::CodecPolicy::descriptorHeader(), 17) == cl::Status::Ok);
 		CHECK(second.write(api::control::Config, data(777), [&](const auto& result) noexcept {
 			CHECK(result.status == cl::Status::OutcomeUnknown);
 			surface.records[8].capture(result, false, label(result.valueStatus));

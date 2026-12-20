@@ -40,7 +40,7 @@ static void functionReferences()
 	af::Backend backend;
 	Client client{backend, af::clock};
 	functionCalls = 0;
-	CHECK(client.admitDescriptor(af::Codec::header, 1) == cl::Status::Ok);
+	CHECK(client.admit(af::Codec::header, 1) == cl::Status::Ok);
 	// Pass function references by name, without converting them to pointers.
 	CHECK(client.read(af::Field{}, typedFunction));
 	client.process(0);
@@ -68,7 +68,7 @@ static void nullCallbacks()
 	const cl::RequestView request{cl::Operation::FieldRead, 42, {}, 4};
 	// Argument checks precede queue reservation, just like an invalid timeout.
 	CHECK(client.submitEncoded(request, raw).status == cl::Status::InvalidArgument);
-	CHECK(client.admitDescriptor(af::Codec::header, 1) == cl::Status::Ok);
+	CHECK(client.admit(af::Codec::header, 1) == cl::Status::Ok);
 	CHECK(client.read(af::Field{}, number).status == cl::Status::InvalidArgument);
 	const auto constNumber = number;
 	const auto constRaw = raw;
@@ -122,7 +122,7 @@ static void lifecycle()
 		                ++callbacks;
 	                })
 	          .status == cl::Status::NotAdmitted);
-	CHECK(client.admitDescriptor(af::Codec::header, 1) == cl::Status::Ok);
+	CHECK(client.admit(af::Codec::header, 1) == cl::Status::Ok);
 	std::array<unsigned, 4> order{};
 	auto read = client.read(af::Field{}, [&](const auto& result) noexcept {
 		CHECK(result.hasValue());
@@ -193,12 +193,12 @@ static void unreadableReply()
 	af::now = 0;
 	af::Backend backend;
 	Client client{backend, af::clock};
-	CHECK(client.admitDescriptor(af::Codec::header, 1) == cl::Status::Ok);
+	CHECK(client.admit(af::Codec::header, 1) == cl::Status::Ok);
 	unsigned calls = 0;
 	const auto unreadable = [&](const auto& result) noexcept {
 		++calls;
 		CHECK(result.status == cl::Status::Ok && result.succeeded());
-		CHECK(result.valueStatus == cl::StaticValueStatus::InvalidPayload && !result.hasValue());
+		CHECK(result.valueStatus == cl::ValueStatus::InvalidPayload && !result.hasValue());
 	};
 	// Too short for the Service's response.
 	CHECK(client.service(af::Service{}, 5U, unreadable));
@@ -217,7 +217,7 @@ static void unreadableReply()
 	// A reply that reads: Ok, its value.
 	CHECK(client.read(af::Field{}, [&](const auto& result) noexcept {
 		++calls;
-		CHECK(result.valueStatus == cl::StaticValueStatus::Ok && result.hasValue() &&
+		CHECK(result.valueStatus == cl::ValueStatus::Ok && result.hasValue() &&
 		      result.value() == 99);
 	}));
 	client.process(0);
@@ -228,7 +228,7 @@ static void unreadableReply()
 	CHECK(client.read(af::Field{}, [&](const auto& result) noexcept {
 		++calls;
 		CHECK(result.status == cl::Status::Timeout &&
-		      result.valueStatus == cl::StaticValueStatus::NoValue);
+		      result.valueStatus == cl::ValueStatus::NoValue);
 	}));
 	client.process(0);
 	backend.finish(0, cl::Status::Timeout);
@@ -243,7 +243,7 @@ static void cancellationAndTime()
 	af::now = UINT32_MAX - 3;
 	af::Backend backend;
 	Client client{backend, af::clock};
-	CHECK(client.admitDescriptor(af::Codec::header, 1) == cl::Status::Ok);
+	CHECK(client.admit(af::Codec::header, 1) == cl::Status::Ok);
 	unsigned callbacks = 0;
 	auto first = client.read(af::Field{}, [&](const auto& r) noexcept {
 		CHECK(r.status == cl::Status::Cancelled);
@@ -327,7 +327,7 @@ static void reentrant()
 	af::now = 0;
 	af::Backend backend;
 	Client client{backend, af::clock};
-	CHECK(client.admitDescriptor(af::Codec::header, 1) == cl::Status::Ok);
+	CHECK(client.admit(af::Codec::header, 1) == cl::Status::Ok);
 	bool executing = false;
 	unsigned destroyed = 0, callbacks = 0;
 	auto first = client.read(
@@ -380,8 +380,8 @@ static void boundedPoolAndSchema()
 	cl::DeviceClient<af::Codec, 8, 4> client{backend, af::clock};
 	auto bad = af::Codec::header;
 	bad[63] = std::byte{1};
-	CHECK(client.admitDescriptor(bad, 1) == cl::Status::NotAdmitted);
-	CHECK(client.admitDescriptor(af::Codec::header, 1) == cl::Status::Ok);
+	CHECK(client.admit(bad, 1) == cl::Status::NotAdmitted);
+	CHECK(client.admit(af::Codec::header, 1) == cl::Status::Ok);
 	unsigned callbacks = 0, value = 7;
 	auto one = client.write(af::Field{}, value, [&](const auto&) noexcept {
 		++callbacks;
@@ -436,7 +436,7 @@ static void transportGates()
 	af::now = 0;
 	GateBackend backend;
 	Client client{backend, af::clock};
-	CHECK(client.admitDescriptor(af::Codec::header, 1) == cl::Status::Ok);
+	CHECK(client.admit(af::Codec::header, 1) == cl::Status::Ok);
 	unsigned callbacks = 0;
 	CHECK(client.command(
 	    af::Command{}, 1U,
@@ -497,7 +497,7 @@ static void mpsc()
 	using Locked =
 	    cl::DeviceClient<af::Codec, 32, 128, 64, 64, alignof(std::max_align_t), std::mutex>;
 	Locked owner{backend, af::clock};
-	CHECK(owner.admitDescriptor(af::Codec::header, 1) == cl::Status::Ok);
+	CHECK(owner.admit(af::Codec::header, 1) == cl::Status::Ok);
 	std::atomic<unsigned> wakes{0}, completed{0}, accepted{0}, producersDone{0}, wrongThread{0};
 	const auto ownerId = std::this_thread::get_id();
 	cl::ThreadSafeClient facade{owner,
@@ -579,7 +579,7 @@ static void failedEncodingCloseWake()
 	using Locked =
 	    cl::DeviceClient<RejectingCodec, 1, 4, 64, 64, alignof(std::max_align_t), std::mutex>;
 	Locked owner{backend, af::clock};
-	CHECK(owner.admitDescriptor(af::Codec::header, 1) == cl::Status::Ok);
+	CHECK(owner.admit(af::Codec::header, 1) == cl::Status::Ok);
 	std::atomic<unsigned> wakes{0}, callbacks{0};
 	cl::ThreadSafeClient facade{owner,
 	                            +[](void* p) noexcept {

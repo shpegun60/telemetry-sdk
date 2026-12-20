@@ -20,7 +20,7 @@
 namespace telemetry::integration::batch {
 namespace static_wire = ::telemetry::protocol::encoded::batch;
 
-using StaticValueStatus = ::telemetry::client::StaticValueStatus;
+using ValueStatus = ::telemetry::client::ValueStatus;
 
 namespace detail {
 struct StaticBatchAccess;
@@ -196,11 +196,11 @@ template<class T>
 class StaticBatchItemView {
 public:
 	client::ResultView operation{};
-	StaticValueStatus valueStatus = StaticValueStatus::NoValue;
+	ValueStatus valueStatus = ValueStatus::NoValue;
 
 	[[nodiscard]] bool hasValue() const noexcept
 	{
-		return !std::is_void_v<T> && valueStatus == StaticValueStatus::Ok && value_;
+		return !std::is_void_v<T> && valueStatus == ValueStatus::Ok && value_;
 	}
 
 	[[nodiscard]] decltype(auto) value() const noexcept
@@ -283,7 +283,7 @@ private:
 	std::optional<StaticBatchItems<I...>> prepared_{};
 	StaticBatchBinding<I...> binding_{};
 	std::tuple<detail::StaticSlot<typename I::Response>...> slots_{};
-	StaticValueStatus valueStatus_{};
+	ValueStatus valueStatus_{};
 	bool busy_ = false, haveResults_ = false;
 	friend struct detail::StaticBatchAccess;
 	friend class StaticBatchResult<Codec, I...>;
@@ -293,7 +293,7 @@ template<class Codec, class... I>
 class StaticBatchResult {
 public:
 	client::ResultView operation{};
-	StaticValueStatus valueStatus = StaticValueStatus::NoValue;
+	ValueStatus valueStatus = ValueStatus::NoValue;
 	static constexpr std::size_t count = sizeof...(I);
 	template<std::size_t Index>
 	[[nodiscard]] auto get() const noexcept;
@@ -449,8 +449,8 @@ struct StaticBatchAccess {
 	                     const client::ResultView& operation) noexcept
 	{
 		storage.haveResults_ = false;
-		storage.valueStatus_ = current(owner, storage.binding_) ? StaticValueStatus::NoValue
-		                                                        : StaticValueStatus::Stale;
+		storage.valueStatus_ =
+		    current(owner, storage.binding_) ? ValueStatus::NoValue : ValueStatus::Stale;
 		std::apply(
 		    [](auto&... slot) noexcept {
 			    ((slot.available = false), ...);
@@ -466,7 +466,7 @@ struct StaticBatchAccess {
 		  ++index),
 		 ...);
 		const auto parsed = static_wire::parseReply(operation.payload, expected);
-		storage.valueStatus_ = StaticValueStatus::InvalidPayload;
+		storage.valueStatus_ = ValueStatus::InvalidPayload;
 		if (operation.operation != client::Operation::Batch || !parsed)
 			return;
 		bool lengths = true;
@@ -488,7 +488,7 @@ struct StaticBatchAccess {
 			return;
 		storage.haveResults_ = true;
 		if (!current(owner, storage.binding_)) {
-			storage.valueStatus_ = StaticValueStatus::Stale;
+			storage.valueStatus_ = ValueStatus::Stale;
 			return;
 		}
 		bool valid = true;
@@ -506,12 +506,12 @@ struct StaticBatchAccess {
 		    },
 		    storage.slots_);
 		if (!current(owner, storage.binding_)) {
-			storage.valueStatus_ = StaticValueStatus::Stale;
+			storage.valueStatus_ = ValueStatus::Stale;
 			return;
 		}
 		if (!valid)
 			return;
-		storage.valueStatus_ = StaticValueStatus::Ok;
+		storage.valueStatus_ = ValueStatus::Ok;
 		std::apply(
 		    [](auto&... slot) noexcept {
 			    ((slot.available = slot.operation.succeeded()), ...);
@@ -651,16 +651,15 @@ struct StaticBatchAccess {
 
 	template<class T>
 	[[nodiscard]] static StaticBatchItemView<T> view(const StaticSlot<T>& slot,
-	                                                 StaticValueStatus overall) noexcept
+	                                                 ValueStatus overall) noexcept
 	{
 		StaticBatchItemView<T> result;
 		result.operation = slot.operation;
 		result.valueStatus =
-		    overall == StaticValueStatus::Ok
-		        ? (!std::is_void_v<T> && slot.available ? StaticValueStatus::Ok
-		                                                : StaticValueStatus::NoValue)
+		    overall == ValueStatus::Ok
+		        ? (!std::is_void_v<T> && slot.available ? ValueStatus::Ok : ValueStatus::NoValue)
 		        : overall;
-		if (overall == StaticValueStatus::Ok && slot.available && !std::is_void_v<T>)
+		if (overall == ValueStatus::Ok && slot.available && !std::is_void_v<T>)
 			result.value_ = &slot;
 		result.published_ = true;
 		return result;
@@ -680,8 +679,7 @@ auto StaticBatchResult<Codec, I...>::get() const noexcept
 		absent.operation.payload = {}; // The whole Batch's bytes, not this item's.
 		if (absent.operation.succeeded())
 			absent.operation.status = client::Status::MalformedReply;
-		absent.valueStatus =
-		    valueStatus == StaticValueStatus::Ok ? StaticValueStatus::NoValue : valueStatus;
+		absent.valueStatus = valueStatus == ValueStatus::Ok ? ValueStatus::NoValue : valueStatus;
 		return absent;
 	}
 	return detail::StaticBatchAccess::view(std::get<Index>(storage_->slots_), valueStatus);

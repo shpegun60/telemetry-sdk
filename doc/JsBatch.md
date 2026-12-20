@@ -6,7 +6,7 @@ bindings infer request and response types; handwritten bindings use the same
 operation/size/codec contracts. RuntimeSchema and a UI are not required.
 
 ```ts
-import {Batch, BatchValueStatus, DeviceClient, EncodedBackend}
+import {Batch, ValueStatus, DeviceClient, EncodedBackend}
     from './generated/js/client.js';
 import {control, matchesHeader} from './generated/js/device.js';
 
@@ -26,7 +26,7 @@ async function update(draft: control.types.Config, tbm1: Uint8Array) {
     const written = result.items?.[0];
     if (written?.succeeded) console.log('Write confirmed');
     const readback = result.items?.[1];
-    if (readback?.valueStatus === BatchValueStatus.Ok)
+    if (readback?.valueStatus === ValueStatus.Ok)
         console.log(readback.value.number); // Inferred device DTO, not local draft.
 }
 ```

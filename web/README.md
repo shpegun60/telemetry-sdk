@@ -59,7 +59,7 @@ When an original floating leaf and its edited value are both NaN, its exact
 original wire bits are retained. A finite edit uses ordinary encoding. Invalid
 old Bool representations, lengths or new values refuse the whole operation;
 neither caller buffer is modified. Plain `encodeValue` keeps its existing behavior.
-`DynamicClient.writeFieldPreserving(endpoint, edited, originalPayload, timeoutMs)`
+`DynamicClient.writePreserving(endpoint, edited, originalPayload, timeoutMs)`
 uses this codec through the same admission, FIFO and handoff path. The caller
 must retain the corresponding FieldRead payload for the intended DTO/session.
 

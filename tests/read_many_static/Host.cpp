@@ -29,7 +29,7 @@ static void mixedScalars() noexcept
 	CHECK(body.ids[12] == 0x1000du);
 	h.send(packet);
 	CHECK(observed.calls == 1 && observed.status == cl::Status::Ok);
-	CHECK(observed.valueStatus == rm::StaticValueStatus::Ok && observed.count == 13);
+	CHECK(observed.valueStatus == rm::ValueStatus::Ok && observed.count == 13);
 	constexpr std::array<std::uint64_t, 12> expected{1,
 	                                                 UINT8_MAX,
 	                                                 0x80,
@@ -80,7 +80,7 @@ static void arbitrarySelection() noexcept
 		CHECK((parsed.ids[i] >> 16) == (index < 16 ? 2u : 3u));
 	}
 	h.send(packet);
-	CHECK(observed.calls == 1 && observed.valueStatus == rm::StaticValueStatus::Ok);
+	CHECK(observed.calls == 1 && observed.valueStatus == rm::ValueStatus::Ok);
 	for (std::size_t i = 0; i < Count; ++i) {
 		const auto index = (i * 7 + 5) % 32;
 		CHECK(observed.ids[i] == scalarEndpoints[index].id);
@@ -118,7 +118,7 @@ static void sameFifo() noexcept
 		// same item; true, for it came from the reply.
 		CHECK(get<0>(result) && get<0>(result)->hasValue() &&
 		      get<0>(result)->value() == native::word(31) && &*get<0>(result) == &get<0>(result));
-		static_assert(std::is_same_v<rm::StaticValueStatus, cl::StaticValueStatus>);
+		static_assert(std::is_same_v<rm::ValueStatus, cl::ValueStatus>);
 		order[completed++] = 2;
 	}));
 	CHECK(h.client.read(api::ordinary::Value, [&](const auto& result) noexcept {
@@ -186,7 +186,7 @@ static void refusals() noexcept
 	CHECK(rm::bindReadMany(h.client, other, h.capability, two).status == cl::Status::Unsupported);
 	en::EncodedBackend disabled{tx, rx, h.clock};
 	cl::DeviceClient<api::client::CodecPolicy> disabledClient{disabled, h.clock};
-	CHECK(disabledClient.admitDescriptor(api::schema::descriptorHeader, 17) == cl::Status::Ok);
+	CHECK(disabledClient.admit(api::schema::descriptorHeader, 17) == cl::Status::Ok);
 	CHECK(rm::bindReadMany(disabledClient, disabled, h.capability, two).status ==
 	      cl::Status::Unsupported);
 	CHECK(h.client.pending() == 0 && !h.client.nextPacket() && native::owner.calls() == 0);
@@ -324,7 +324,7 @@ static void malformed() noexcept
 		CHECK(written);
 		h.deliver(packet, written.written);
 		CHECK(observed.calls == 1 && observed.status == cl::Status::Ok);
-		CHECK(observed.valueStatus == rm::StaticValueStatus::InvalidPayload);
+		CHECK(observed.valueStatus == rm::ValueStatus::InvalidPayload);
 		CHECK(!observed.present[0] && !observed.present[1]);
 		// No item of a reply that cannot be read whole (A2, G3), not even
 		// its id and status - a noncanonical value (0) parses but decodes
@@ -359,7 +359,7 @@ static void perItemStatuses() noexcept
 		CHECK(written);
 		h.deliver(packet, written.written);
 		CHECK(observed.calls == 1 && observed.status == cl::Status::Ok);
-		CHECK(observed.valueStatus == rm::StaticValueStatus::Ok);
+		CHECK(observed.valueStatus == rm::ValueStatus::Ok);
 		CHECK(observed.present[0] && observed.values[0] == native::word(0));
 		CHECK(!observed.present[1] && observed.statuses[1] == static_cast<sw::ItemStatus>(status));
 		h.stop();
@@ -448,7 +448,7 @@ static void bindingOwnershipAndSessions() noexcept
 		observed.record(result);
 	}));
 	h.send(h.offered());
-	CHECK(observed.calls == 2 && observed.valueStatus == rm::StaticValueStatus::Ok);
+	CHECK(observed.calls == 2 && observed.valueStatus == rm::ValueStatus::Ok);
 	// A5 (G4): the same wire session again, after the evidence. The client's
 	// own generation rises, so the binding made under the first 18 is refused,
 	// and one made now reads.
@@ -469,7 +469,7 @@ static void bindingOwnershipAndSessions() noexcept
 		observed.record(result);
 	}));
 	h.send(h.offered());
-	CHECK(observed.calls == 3 && observed.valueStatus == rm::StaticValueStatus::Ok);
+	CHECK(observed.calls == 3 && observed.valueStatus == rm::ValueStatus::Ok);
 	h.stop();
 	CHECK(rm::readMany(h.client, current.binding, [&observed](const auto& result) noexcept {
 		      observed.record(result);
@@ -505,12 +505,11 @@ static void handwrittenAndDecodeReentry() noexcept
 		hookOwner = &h;
 		if (revoke)
 			HookCodec::hook = +[]() noexcept {
-				hookOwner->client.invalidateAdmission();
+				hookOwner->client.invalidate();
 			};
 		h.send(h.offered());
 		CHECK(observed.calls == 1 && observed.status == cl::Status::Ok);
-		CHECK(observed.valueStatus ==
-		      (revoke ? rm::StaticValueStatus::Stale : rm::StaticValueStatus::Ok));
+		CHECK(observed.valueStatus == (revoke ? rm::ValueStatus::Stale : rm::ValueStatus::Ok));
 		CHECK(observed.present[0] == !revoke && observed.present[1] == !revoke);
 		if (!revoke)
 			CHECK(observed.values[0] == native::word(0) && observed.values[1] == 1);
@@ -570,7 +569,7 @@ struct InvalidateOnMove {
 	InvalidateOnMove(InvalidateOnMove&& other) noexcept : probe(other.probe)
 	{
 		if (++probe->moves == probe->triggerMove)
-			probe->owner->client.invalidateAdmission();
+			probe->owner->client.invalidate();
 	}
 
 	~InvalidateOnMove() noexcept
@@ -666,7 +665,7 @@ static void floatingBits() noexcept
 			observed.record(result);
 		}));
 		h.send(h.offered());
-		CHECK(observed.calls == 1 && observed.valueStatus == rm::StaticValueStatus::Ok);
+		CHECK(observed.calls == 1 && observed.valueStatus == rm::ValueStatus::Ok);
 		CHECK(observed.present[0] && observed.values[0] == f32[i]);
 		CHECK(observed.present[1] && observed.values[1] == f64[i]);
 	}
@@ -734,7 +733,7 @@ struct ReentrantField {
 		if (close)
 			owner->client.close();
 		else
-			owner->client.invalidateAdmission();
+			owner->client.invalidate();
 		return true;
 	}
 };
@@ -768,7 +767,7 @@ static void pureRecoveryGate() noexcept
 	    50));
 	const auto packet = h.offered();
 	CHECK(h.client.prepareHandoff(packet.session, packet.requestId));
-	h.client.invalidateAdmission(); // FIFO's stored admission state is NotAdmitted.
+	h.client.invalidate(); // FIFO's stored admission state is NotAdmitted.
 	CHECK(h.client.submissionStatus() == cl::Status::NotAdmitted);
 	h.now = 50;
 	h.backend.process(h.now); // Native backend timeout; core process has not synchronized it.
