@@ -25,8 +25,8 @@ success branch as the failure branch. Write `client.admit(...) !== Status.Ok`.
 JS Dynamic `admit(schema, header, session)` passes the same status through. Two
 refusals changed to say what C++ Dynamic says: a session of `0` or out of range was
 `NotAdmitted` and is now `InvalidArgument`; a header that does not match the schema
-was `InvalidArgument` and is now `NotAdmitted` (a schema object that is not a parsed
-`RuntimeSchema` stays `InvalidArgument`).
+was `InvalidArgument` and is now `NotAdmitted`, and so is a schema that is not a
+parsed `RuntimeSchema` (C++ Dynamic: `!schema.valid()`).
 
 Return types of the session lifecycle, per client (only `admit` differed):
 
