@@ -129,6 +129,11 @@ bool ConnectionStorage::receivePacket(const QByteArray& bytes, quint32 session, 
 
 void ConnectionStorage::closeAndDrain()
 {
+	// Once: a completion callback that deletes its session reaches this again
+	// from inside the drain it runs in, where nothing could progress.
+	if (closed)
+		return;
+	closed = true;
 	// Never progress TX here. onReply enforces the existing absolute deadline;
 	// queued readback from a successful Write is closed before another handoff.
 	for (const auto& reply : replies)

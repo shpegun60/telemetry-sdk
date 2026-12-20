@@ -328,7 +328,9 @@ public:
 
 	// Cancels a request of this session's queue that has not been sent yet; its
 	// callback then reports Cancelled on the owner loop's next turn. False when
-	// there is nothing to cancel.
+	// there is nothing to cancel, and for a request already handed to the
+	// transport: it completes or times out, and no connection goes into
+	// recovery because of a cancel.
 	bool cancel(client::RequestHandle handle) noexcept;
 
 	// A raw Resource List, Stat, Read, Write or Save on this session's one
@@ -440,7 +442,8 @@ public:
 			    callable(result);
 		    },
 		    timeoutMs);
-		scope.mutation = bool(submitted) && mutation;
+		scope.accepted = bool(submitted);
+		scope.mutation = scope.accepted && mutation;
 		// Written on the owner loop's next turn, not the timer's next tick.
 		return pumpAfter(submitted);
 	}
@@ -472,7 +475,7 @@ public:
 			if (!callback)
 				return {client::Status::InvalidArgument, {}};
 		const auto binding =
-		    read_many::bindReadMany(owner->inspector, owner->backend, *owner->readMany, ids);
+		    read_many::bindReadMany(owner->inspector, owner->backend, *owner->readMany, ids, true);
 		if (!binding)
 			return {binding.status, {}};
 		return pumpAfter(read_many::readMany(
@@ -481,7 +484,7 @@ public:
 		        const read_many::ReadManyResult& result) mutable noexcept {
 			    callable(result);
 		    },
-		    timeoutMs));
+		    timeoutMs, true));
 	}
 
 	template<class F>
@@ -512,7 +515,7 @@ public:
 		        const dynamic::DynamicResult& result) mutable noexcept {
 			    callable(result);
 		    },
-		    timeoutMs));
+		    timeoutMs, true));
 	}
 
 	// A Field, a Command or a Service by its path, resolved once against this
@@ -584,45 +587,53 @@ public:
 
 		// Reads the Field; a member's path gives the member's value. The
 		// callback gets a DynamicResult; toVariant(result.value) is the value
-		// in Qt's shapes.
+		// in Qt's shapes. A read is never refused because a write or a call is
+		// still out. Refused before anything is sent, problem says why.
 		template<class F>
-		client::Submission read(F&& callback, std::uint32_t timeoutMs = 30000) const noexcept
+		client::Submission read(F&& callback, std::uint32_t timeoutMs = 30000,
+		                        QString* problem = nullptr) const noexcept
 		{
 			client::Status status;
 			auto owner = current(status);
 			if (!owner)
-				return {status, {}};
+				return refused(status, problem);
 			if (category_ != descriptor::Category::Field)
-				return {client::Status::InvalidArgument, {}};
+				return refusedPath(dynamic::PathStatus::WrongKind, "read", problem);
 			if (!member_)
-				return session_->readFieldValue(id_, std::forward<F>(callback), timeoutMs);
-			return session_->readFieldValue(
-			    id_,
-			    [owner, leaf = leaf_, offset = offset_, size = size_,
-			     fn = std::forward<F>(callback)](
-			        const dynamic::DynamicResult& whole) mutable noexcept {
-				    dynamic::DynamicResult part{whole.operation, whole.valueStatus, {}};
-				    if (whole.hasValue()) {
-					    const auto bytes = whole.value.bytes();
-					    const auto view =
-					        bytes && offset + size <= bytes.value.size()
-					            ? owner->schema.view(leaf, bytes.value.subspan(offset, size))
-					            : runtime::Result<runtime::DynamicValueView>{
-					                  runtime::Status::InvalidPayload, {}};
-					    part.valueStatus =
-					        view ? dynamic::ValueStatus::Ok : dynamic::ValueStatus::InvalidPayload;
-					    if (view)
-						    part.value = view.value;
-				    }
-				    fn(part);
-			    },
-			    timeoutMs);
+				return explained(
+				    session_->readFieldValue(id_, std::forward<F>(callback), timeoutMs), problem,
+				    false);
+			return explained(
+			    session_->readFieldValue(
+			        id_,
+			        [owner, leaf = leaf_, offset = offset_, size = size_,
+			         fn = std::forward<F>(callback)](
+			            const dynamic::DynamicResult& whole) mutable noexcept {
+				        dynamic::DynamicResult part{whole.operation, whole.valueStatus, {}};
+				        if (whole.hasValue()) {
+					        const auto bytes = whole.value.bytes();
+					        const auto view =
+					            bytes && offset + size <= bytes.value.size()
+					                ? owner->schema.view(leaf, bytes.value.subspan(offset, size))
+					                : runtime::Result<runtime::DynamicValueView>{
+					                      runtime::Status::InvalidPayload, {}};
+					        part.valueStatus = view ? dynamic::ValueStatus::Ok
+					                                : dynamic::ValueStatus::InvalidPayload;
+					        if (view)
+						        part.value = view.value;
+				        }
+				        fn(part);
+			        },
+			        timeoutMs),
+			    problem, false);
 		}
 
 		// Writes the whole Field from value. Refused before anything is sent -
 		// InvalidArgument, or ReadOnly for a Field the device does not let a
 		// host write - with problem saying why: a Command, a member, a value
-		// that does not fit the Field's type.
+		// that does not fit the Field's type. One change is out at a time: a
+		// second write or call is refused with Busy ("another change is still
+		// on its way") until the first has completed.
 		template<class F>
 		client::Submission write(const QVariant& value, F&& callback,
 		                         std::uint32_t timeoutMs = 30000, QString* problem = nullptr) const
@@ -641,8 +652,9 @@ public:
 			QByteArray bytes;
 			if (!encodeValue(owner->schema, type_, value, bytes, problem))
 				return {client::Status::InvalidArgument, {}};
-			return session_->submitOperation(owner, client::Operation::FieldWrite, id_, bytes,
-			                                 std::forward<F>(callback), timeoutMs);
+			return explained(session_->submitOperation(owner, client::Operation::FieldWrite, id_,
+			                                           bytes, std::forward<F>(callback), timeoutMs),
+			                 problem, true);
 		}
 
 		// Calls the Command or the Service with request (nothing for one that
@@ -660,11 +672,13 @@ public:
 			QByteArray bytes;
 			if (!encodeValue(owner->schema, type_, request, bytes, problem))
 				return {client::Status::InvalidArgument, {}};
-			return session_->submitOperation(owner,
-			                                 category_ == descriptor::Category::Command
-			                                     ? client::Operation::Command
-			                                     : client::Operation::Service,
-			                                 id_, bytes, std::forward<F>(callback), timeoutMs);
+			return explained(session_->submitOperation(owner,
+			                                           category_ == descriptor::Category::Command
+			                                               ? client::Operation::Command
+			                                               : client::Operation::Service,
+			                                           id_, bytes, std::forward<F>(callback),
+			                                           timeoutMs),
+			                 problem, true);
 		}
 
 		template<class F>
@@ -682,6 +696,10 @@ public:
 		client::Submission refused(client::Status status, QString* problem) const;
 		client::Submission refusedPath(dynamic::PathStatus status, std::string_view method,
 		                               QString* problem) const;
+		// A refusal of the session itself, with words when problem is empty:
+		// change is a write or a call.
+		client::Submission explained(client::Submission submitted, QString* problem,
+		                             bool change) const;
 
 		QPointer<ConnectionSession> session_;
 		std::weak_ptr<ConnectionStorage> storage_;
@@ -801,14 +819,14 @@ private:
 			    callable(result);
 		    },
 		    timeoutMs);
-		scope.mutation = bool(submitted);
+		scope.accepted = scope.mutation = bool(submitted);
 		return pumpAfter(submitted);
 	}
 	struct Impl;
 
 	struct SubmissionScope {
 		std::shared_ptr<Impl> state;
-		bool mutation = false;
+		bool mutation = false, accepted = false;
 		explicit SubmissionScope(ConnectionSession&) noexcept;
 		~SubmissionScope();
 	};
