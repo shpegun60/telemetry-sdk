@@ -389,6 +389,7 @@ export declare class RpcBackend implements Backend {
     confirmSessionClosed(generation: number): boolean;
     execute(request: WireRequest, context: BackendContext): Promise<WireResult>;
     private run;
+    private yieldTurn;
     private delay;
     private attempt;
 }
