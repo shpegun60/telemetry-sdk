@@ -1401,6 +1401,11 @@ jobs:
           python3 -B tests/read_many_serial/run.py --build-dir "$RUNNER_TEMP/read-many-serial" \
             --cobs-root "$GITHUB_WORKSPACE/build/dependencies/cobs" --qt-prefix "$QT_ROOT_DIR" \
             --cxx clang++-18 --sanitize --cmake cmake --ninja ninja
+      - name: Sanitized serial transport against its golden trace over PTYs
+        run: |
+          python3 -B tests/serial_trace/run.py --build-dir "$RUNNER_TEMP/serial-trace" \
+            --cobs-root "$GITHUB_WORKSPACE/build/dependencies/cobs" --qt-prefix "$QT_ROOT_DIR" \
+            --cxx clang++-18 --sanitize --cmake cmake --ninja ninja
       - name: Retain source, tool, build and runtime evidence
         if: always()
         uses: actions/upload-artifact@v4

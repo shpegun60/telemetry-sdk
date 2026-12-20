@@ -1,0 +1,456 @@
+statics limits maxBody=2048 minBaud=1200 maxBaud=4000000
+statics exchangeTimeoutMs request=0 response=0 baud=115200 margin=0 -> 2
+statics exchangeTimeoutMs request=20 response=2048 baud=115200 margin=5000 -> 5182
+statics exchangeTimeoutMs request=20 response=2048 baud=1200 margin=5000 -> 22400
+statics exchangeTimeoutMs request=32 response=36 baud=9600 margin=5000 -> 5084
+statics exchangeTimeoutMs request=32 response=2032 baud=9600 margin=5000 -> 7171
+statics exchangeTimeoutMs request=2048 response=2048 baud=115200 margin=100 -> 458
+statics exchangeTimeoutMs request=2048 response=2048 baud=4000000 margin=0 -> 11
+statics exchangeTimeoutMs request=2049 response=0 baud=115200 margin=0 -> 0
+statics exchangeTimeoutMs request=0 response=2049 baud=115200 margin=0 -> 0
+statics exchangeTimeoutMs request=1 response=1 baud=1199 margin=0 -> 0
+statics exchangeTimeoutMs request=1 response=1 baud=4000001 margin=0 -> 0
+statics exchangeTimeoutMs request=2048 response=2048 baud=1200 margin=0 -> 34367
+statics state fresh ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer=
+statics stage before ready=0
+statics sendStaged before ready=0
+statics state target set ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:COM6" peer=
+statics state target blank ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer=
+statics end
+open-failures absent port
+open-failures event transportError "Cannot open serial port: No such file or directory"
+open-failures state after ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer=
+open-failures blank port
+open-failures event transportError "Cannot open serial port: Device is not open"
+open-failures state after ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer=
+open-failures baud below the minimum
+open-failures event transportError "Cannot open serial port: Device is not open"
+open-failures state after ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer=
+open-failures baud above the maximum
+open-failures event transportError "Cannot open serial port: Device is not open"
+open-failures state after ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer=
+open-failures zero session
+open-failures event transportError "Encoded serial discovery requires a nonzero session"
+open-failures state after ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer=
+open-failures open without a target
+open-failures event transportError "Cannot open serial port: Device is not open"
+open-failures state after ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer=
+open-failures end
+healthy state fresh ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer=
+healthy connect session=5 baud=115200
+healthy event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+healthy wire (delimiter)
+healthy wire 020b02010101010101010103076000
+healthy wire 02070202010101035dc000
+healthy wire 020f0203010101010101010101010103062800
+healthy wire 02070302010101035c3c00
+healthy wire 0216030401010101010101010101010301040205010103f9eb00
+healthy wire 02070302020101035c7800
+healthy wire 020f0303020101010101010101010103ffef00
+healthy wire 02070302030101035d8400
+healthy wire 020f0303030101010101010101010103022c00
+healthy state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+healthy canStage=1
+healthy stage=1 canStage=0
+healthy sendStaged=1
+healthy event packetAccepted session=5 id=1
+healthy event packetReceived session=5 id=1 arrival=set bytes=54455131010104000500000001000000000000000400000004000000000000002a000000
+healthy wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
+healthy state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+healthy canStage=1
+healthy stage=1 canStage=0
+healthy sendStaged=1
+healthy event packetAccepted session=5 id=2
+healthy event packetReceived session=5 id=2 arrival=set bytes=54455131010104000500000002000000000000000400000004000000000000002a000000
+healthy wire 0222065445513101020402050101020201010101010101010101020401010101010103e3d900
+healthy state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+healthy stage a reply=0
+healthy stage a response too large=0
+healthy stage a short frame=0
+healthy stage then discard=1
+healthy sendStaged after discard=0
+healthy state after close ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+healthy open session=6
+healthy event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+healthy wire (delimiter)
+healthy wire 020b02010101010101010103076000
+healthy wire 02070202010101035dc000
+healthy wire 020f0203010101010101010101010103062800
+healthy wire 02070302010101035c3c00
+healthy wire 0216030401010101010101010101010301040206010103f9af00
+healthy wire 02070302020101035c7800
+healthy wire 020f0303020101010101010101010103ffef00
+healthy wire 02070302030101035d8400
+healthy wire 020f0303030101010101010101010103022c00
+healthy state after open ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202060000000623377743efb9b4 batch=54424d3101200101ffffffff060000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+healthy canStage=1
+healthy stage=1 canStage=0
+healthy sendStaged=1
+healthy event packetAccepted session=6 id=1
+healthy event packetReceived session=6 id=1 arrival=set bytes=54455131010104000600000001000000000000000400000004000000000000002a000000
+healthy wire 0222065445513101020402060101020101010101010101010101020401010101010103431500
+healthy state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202060000000623377743efb9b4 batch=54424d3101200101ffffffff060000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+healthy state end ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+healthy end
+full-readmany-required connect session=5 baud=115200
+full-readmany-required event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+full-readmany-required wire (delimiter)
+full-readmany-required wire 020b02010101010101010103076000
+full-readmany-required wire 02070202010101035dc000
+full-readmany-required wire 020f0203010101010101010101010103062800
+full-readmany-required wire 02070302010101035c3c00
+full-readmany-required wire 0216030401010101010101010101010301040205010103f9eb00
+full-readmany-required wire 02070302020101035c7800
+full-readmany-required wire 020f0303020101010101010101010103ffef00
+full-readmany-required wire 02070302030101035d8400
+full-readmany-required wire 020f0303030101010101010101010103022c00
+full-readmany-required state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+full-readmany-required canStage=1
+full-readmany-required stage=1 canStage=0
+full-readmany-required sendStaged=1
+full-readmany-required event packetAccepted session=5 id=1
+full-readmany-required event packetReceived session=5 id=1 arrival=set bytes=54455131010104000500000001000000000000000400000004000000000000002a000000
+full-readmany-required wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
+full-readmany-required state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+full-readmany-required end
+readmany-without-batch connect session=5 baud=115200
+readmany-without-batch event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+readmany-without-batch wire (delimiter)
+readmany-without-batch wire 020b02010101010101010103076000
+readmany-without-batch wire 02070202010101035dc000
+readmany-without-batch wire 020f0203010101010101010101010103062800
+readmany-without-batch wire 02070302010101035c3c00
+readmany-without-batch wire 0216030401010101010101010101010301040205010103f9eb00
+readmany-without-batch wire 02070302020101035c7800
+readmany-without-batch wire 020f0303020101010101010101010103ffef00
+readmany-without-batch state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+readmany-without-batch canStage=1
+readmany-without-batch stage=1 canStage=0
+readmany-without-batch sendStaged=1
+readmany-without-batch event packetAccepted session=5 id=1
+readmany-without-batch event packetReceived session=5 id=1 arrival=set bytes=54455131010104000500000001000000000000000400000004000000000000002a000000
+readmany-without-batch wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
+readmany-without-batch state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+readmany-without-batch end
+descriptor-only connect session=5 baud=115200
+descriptor-only event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+descriptor-only wire (delimiter)
+descriptor-only wire 020b02010101010101010103076000
+descriptor-only wire 02070202010101035dc000
+descriptor-only wire 020f0203010101010101010101010103062800
+descriptor-only state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+descriptor-only canStage=1
+descriptor-only stage=1 canStage=0
+descriptor-only sendStaged=1
+descriptor-only event packetAccepted session=5 id=1
+descriptor-only event packetReceived session=5 id=1 arrival=set bytes=54455131010104000500000001000000000000000400000004000000000000002a000000
+descriptor-only wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
+descriptor-only state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+descriptor-only end
+descriptor-only-readmany-required connect session=5 baud=115200
+descriptor-only-readmany-required event transportError "Invalid serial Descriptor discovery reply"
+descriptor-only-readmany-required wire (delimiter)
+descriptor-only-readmany-required wire 020b02010101010101010103076000
+descriptor-only-readmany-required state after connect ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+descriptor-only-readmany-required end
+epoch connect session=5 baud=115200
+epoch event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+epoch wire (delimiter)
+epoch wire 020b02010101010101010103076000
+epoch wire 02070202010101035dc000
+epoch wire 020f0203010101010101010101010103062800
+epoch wire 02070302010101035c3c00
+epoch wire 020f0303010101010101010101010103fbeb00
+epoch state after connect ready=1 canStage=1 quiescent=0 epoch=1 readMany=54524d310120010182000202070000000623377743efb9b4 batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+epoch canStage=1
+epoch stage=1 canStage=0
+epoch sendStaged=1
+epoch event packetAccepted session=7 id=1
+epoch event packetReceived session=7 id=1 arrival=set bytes=54455131010104000700000001000000000000000400000004000000000000002a000000
+epoch wire 02220654455131010204020701010201010101010101010101010204010101010101031e8000
+epoch state after exchange ready=1 canStage=1 quiescent=0 epoch=1 readMany=54524d310120010182000202070000000623377743efb9b4 batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+epoch state after close ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+epoch end
+epoch-optional connect session=5 baud=115200
+epoch-optional event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+epoch-optional wire (delimiter)
+epoch-optional wire 020b02010101010101010103076000
+epoch-optional wire 02070202010101035dc000
+epoch-optional wire 020f0203010101010101010101010103062800
+epoch-optional wire 02070302010101035c3c00
+epoch-optional wire 020f0303010101010101010101010103fbeb00
+epoch-optional state after connect ready=1 canStage=1 quiescent=0 epoch=1 readMany=54524d310120010182000202070000000623377743efb9b4 batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+epoch-optional canStage=1
+epoch-optional stage=1 canStage=0
+epoch-optional sendStaged=1
+epoch-optional event packetAccepted session=7 id=1
+epoch-optional event packetReceived session=7 id=1 arrival=set bytes=54455131010104000700000001000000000000000400000004000000000000002a000000
+epoch-optional wire 02220654455131010204020701010201010101010101010101010204010101010101031e8000
+epoch-optional state after exchange ready=1 canStage=1 quiescent=0 epoch=1 readMany=54524d310120010182000202070000000623377743efb9b4 batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+epoch-optional end
+broken-profile connect session=5 baud=115200
+broken-profile event transportError "Invalid serial Descriptor discovery reply"
+broken-profile wire (delimiter)
+broken-profile wire 020b02010101010101010103076000
+broken-profile state after connect ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+broken-profile end
+silent-mid-discovery connect session=5 baud=115200
+silent-mid-discovery event transportError "Serial exchange timed out"
+silent-mid-discovery wire (delimiter)
+silent-mid-discovery wire 020b02010101010101010103076000
+silent-mid-discovery wire 02070202010101035dc000
+silent-mid-discovery wire 020f0203010101010101010101010103062800
+silent-mid-discovery state after connect ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+silent-mid-discovery deadline budget=5182ms firedInsideWindow=1
+silent-mid-discovery end
+silent-exchange connect session=5 baud=115200
+silent-exchange event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+silent-exchange wire (delimiter)
+silent-exchange wire 020b02010101010101010103076000
+silent-exchange wire 02070202010101035dc000
+silent-exchange wire 020f0203010101010101010101010103062800
+silent-exchange wire 02070302010101035c3c00
+silent-exchange wire 0216030401010101010101010101010301040205010103f9eb00
+silent-exchange wire 02070302020101035c7800
+silent-exchange wire 020f0303020101010101010101010103ffef00
+silent-exchange wire 02070302030101035d8400
+silent-exchange wire 020f0303030101010101010101010103022c00
+silent-exchange state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+silent-exchange canStage=1
+silent-exchange stage=1 canStage=0
+silent-exchange sendStaged=1
+silent-exchange event packetAccepted session=5 id=1
+silent-exchange event transportError "Serial exchange timed out"
+silent-exchange wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
+silent-exchange state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+silent-exchange deadline budget=5007ms firedInsideWindow=1
+silent-exchange state after timeout ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+silent-exchange end
+silent-exchange-9600 connect session=5 baud=9600
+silent-exchange-9600 event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+silent-exchange-9600 wire (delimiter)
+silent-exchange-9600 wire 020b02010101010101010103076000
+silent-exchange-9600 wire 02070202010101035dc000
+silent-exchange-9600 wire 020f0203010101010101010101010103062800
+silent-exchange-9600 wire 02070302010101035c3c00
+silent-exchange-9600 wire 0216030401010101010101010101010301040205010103f9eb00
+silent-exchange-9600 wire 02070302020101035c7800
+silent-exchange-9600 wire 020f0303020101010101010101010103ffef00
+silent-exchange-9600 wire 02070302030101035d8400
+silent-exchange-9600 wire 020f0303030101010101010101010103022c00
+silent-exchange-9600 state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+silent-exchange-9600 canStage=1
+silent-exchange-9600 stage=1 canStage=0
+silent-exchange-9600 sendStaged=1
+silent-exchange-9600 event packetAccepted session=5 id=1
+silent-exchange-9600 event transportError "Serial exchange timed out"
+silent-exchange-9600 wire 022206544551310102040205010102010101010101010101010103d007010101010103dd8500
+silent-exchange-9600 state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+silent-exchange-9600 deadline budget=7171ms firedInsideWindow=1
+silent-exchange-9600 end
+explicit-timeout connect session=5 baud=115200
+explicit-timeout event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+explicit-timeout wire (delimiter)
+explicit-timeout wire 020b02010101010101010103076000
+explicit-timeout wire 02070202010101035dc000
+explicit-timeout wire 020f0203010101010101010101010103062800
+explicit-timeout wire 02070302010101035c3c00
+explicit-timeout wire 0216030401010101010101010101010301040205010103f9eb00
+explicit-timeout wire 02070302020101035c7800
+explicit-timeout wire 020f0303020101010101010101010103ffef00
+explicit-timeout wire 02070302030101035d8400
+explicit-timeout wire 020f0303030101010101010101010103022c00
+explicit-timeout state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+explicit-timeout canStage=1
+explicit-timeout stage=1 canStage=0
+explicit-timeout sendStaged=1
+explicit-timeout event packetAccepted session=5 id=1
+explicit-timeout event transportError "Serial exchange timed out"
+explicit-timeout wire 022206544551310102040205010102010101010101010101010103d007010101010103dd8500
+explicit-timeout state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+explicit-timeout deadline budget=300ms firedInsideWindow=1
+explicit-timeout end
+malformed-discovery connect session=5 baud=115200
+malformed-discovery event transportError "Invalid serial Descriptor discovery reply"
+malformed-discovery wire (delimiter)
+malformed-discovery wire 020b02010101010101010103076000
+malformed-discovery wire 02070202010101035dc000
+malformed-discovery state after connect ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+malformed-discovery end
+malformed-encoded connect session=5 baud=115200
+malformed-encoded event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+malformed-encoded wire (delimiter)
+malformed-encoded wire 020b02010101010101010103076000
+malformed-encoded wire 02070202010101035dc000
+malformed-encoded wire 020f0203010101010101010101010103062800
+malformed-encoded wire 02070302010101035c3c00
+malformed-encoded wire 0216030401010101010101010101010301040205010103f9eb00
+malformed-encoded wire 02070302020101035c7800
+malformed-encoded wire 020f0303020101010101010101010103ffef00
+malformed-encoded wire 02070302030101035d8400
+malformed-encoded wire 020f0303030101010101010101010103022c00
+malformed-encoded state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+malformed-encoded canStage=1
+malformed-encoded stage=1 canStage=0
+malformed-encoded sendStaged=1
+malformed-encoded event packetAccepted session=5 id=1
+malformed-encoded event transportError "Invalid serial Encoded reply"
+malformed-encoded wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
+malformed-encoded state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+malformed-encoded end
+damaged-frame connect session=5 baud=115200
+damaged-frame event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+damaged-frame wire (delimiter)
+damaged-frame wire 020b02010101010101010103076000
+damaged-frame wire 02070202010101035dc000
+damaged-frame wire 020f0203010101010101010101010103062800
+damaged-frame wire 02070302010101035c3c00
+damaged-frame wire 0216030401010101010101010101010301040205010103f9eb00
+damaged-frame wire 02070302020101035c7800
+damaged-frame wire 020f0303020101010101010101010103ffef00
+damaged-frame wire 02070302030101035d8400
+damaged-frame wire 020f0303030101010101010101010103022c00
+damaged-frame state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+damaged-frame canStage=1
+damaged-frame stage=1 canStage=0
+damaged-frame sendStaged=1
+damaged-frame event packetAccepted session=5 id=1
+damaged-frame event transportError "Serial exchange timed out"
+damaged-frame wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
+damaged-frame state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+damaged-frame end
+closes-mid-discovery connect session=5 baud=115200
+closes-mid-discovery event transportError "Serial driver reported a transport error"
+closes-mid-discovery wire (delimiter)
+closes-mid-discovery wire 020b02010101010101010103076000
+closes-mid-discovery wire 02070202010101035dc000
+closes-mid-discovery state after connect ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+closes-mid-discovery state settled ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+closes-mid-discovery end
+closes-instead-of-answering connect session=5 baud=115200
+closes-instead-of-answering event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+closes-instead-of-answering wire (delimiter)
+closes-instead-of-answering wire 020b02010101010101010103076000
+closes-instead-of-answering wire 02070202010101035dc000
+closes-instead-of-answering wire 020f0203010101010101010101010103062800
+closes-instead-of-answering wire 02070302010101035c3c00
+closes-instead-of-answering wire 0216030401010101010101010101010301040205010103f9eb00
+closes-instead-of-answering wire 02070302020101035c7800
+closes-instead-of-answering wire 020f0303020101010101010101010103ffef00
+closes-instead-of-answering wire 02070302030101035d8400
+closes-instead-of-answering wire 020f0303030101010101010101010103022c00
+closes-instead-of-answering state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+closes-instead-of-answering canStage=1
+closes-instead-of-answering stage=1 canStage=0
+closes-instead-of-answering sendStaged=1
+closes-instead-of-answering event packetAccepted session=5 id=1
+closes-instead-of-answering event transportError "Serial driver reported a transport error"
+closes-instead-of-answering wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
+closes-instead-of-answering state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+closes-instead-of-answering state settled ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+closes-instead-of-answering end
+closes-after-reply connect session=5 baud=115200
+closes-after-reply event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+closes-after-reply wire (delimiter)
+closes-after-reply wire 020b02010101010101010103076000
+closes-after-reply wire 02070202010101035dc000
+closes-after-reply wire 020f0203010101010101010101010103062800
+closes-after-reply wire 02070302010101035c3c00
+closes-after-reply wire 0216030401010101010101010101010301040205010103f9eb00
+closes-after-reply wire 02070302020101035c7800
+closes-after-reply wire 020f0303020101010101010101010103ffef00
+closes-after-reply wire 02070302030101035d8400
+closes-after-reply wire 020f0303030101010101010101010103022c00
+closes-after-reply state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+closes-after-reply canStage=1
+closes-after-reply stage=1 canStage=0
+closes-after-reply sendStaged=1
+closes-after-reply event packetAccepted session=5 id=1
+closes-after-reply event transportError "Serial driver reported a transport error"
+closes-after-reply wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
+closes-after-reply state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+closes-after-reply state settled ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+closes-after-reply end
+short-write-in-discovery connect session=5 baud=115200
+short-write-in-discovery event transportError "Serial Resource transmission refused or incomplete"
+short-write-in-discovery wire (delimiter)
+short-write-in-discovery state after connect ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+short-write-in-discovery end
+short-write-in-exchange connect session=5 baud=115200
+short-write-in-exchange event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+short-write-in-exchange wire (delimiter)
+short-write-in-exchange wire 020b02010101010101010103076000
+short-write-in-exchange wire 02070202010101035dc000
+short-write-in-exchange wire 020f0203010101010101010101010103062800
+short-write-in-exchange wire 02070302010101035c3c00
+short-write-in-exchange wire 0216030401010101010101010101010301040205010103f9eb00
+short-write-in-exchange wire 02070302020101035c7800
+short-write-in-exchange wire 020f0303020101010101010101010103ffef00
+short-write-in-exchange wire 02070302030101035d8400
+short-write-in-exchange wire 020f0303030101010101010101010103022c00
+short-write-in-exchange state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+short-write-in-exchange canStage=1
+short-write-in-exchange stage=1 canStage=0
+short-write-in-exchange sendStaged=0
+short-write-in-exchange event transportError "Serial frame transmission refused or incomplete"
+short-write-in-exchange state settled ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+short-write-in-exchange end
+close-while-awaiting connect session=5 baud=115200
+close-while-awaiting event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+close-while-awaiting wire (delimiter)
+close-while-awaiting wire 020b02010101010101010103076000
+close-while-awaiting wire 02070202010101035dc000
+close-while-awaiting wire 020f0203010101010101010101010103062800
+close-while-awaiting wire 02070302010101035c3c00
+close-while-awaiting wire 0216030401010101010101010101010301040205010103f9eb00
+close-while-awaiting wire 02070302020101035c7800
+close-while-awaiting wire 020f0303020101010101010101010103ffef00
+close-while-awaiting wire 02070302030101035d8400
+close-while-awaiting wire 020f0303030101010101010101010103022c00
+close-while-awaiting state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+close-while-awaiting stage=1
+close-while-awaiting sendStaged=1
+close-while-awaiting state closed ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+close-while-awaiting end
+reconnect-while-open connect session=5 baud=115200
+reconnect-while-open event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+reconnect-while-open wire (delimiter)
+reconnect-while-open wire 020b02010101010101010103076000
+reconnect-while-open wire 02070202010101035dc000
+reconnect-while-open wire 020f0203010101010101010101010103062800
+reconnect-while-open wire 02070302010101035c3c00
+reconnect-while-open wire 0216030401010101010101010101010301040205010103f9eb00
+reconnect-while-open wire 02070302020101035c7800
+reconnect-while-open wire 020f0303020101010101010101010103ffef00
+reconnect-while-open wire 02070302030101035d8400
+reconnect-while-open wire 020f0303030101010101010101010103022c00
+reconnect-while-open state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+reconnect-while-open canStage=1
+reconnect-while-open stage=1 canStage=0
+reconnect-while-open sendStaged=1
+reconnect-while-open event packetAccepted session=5 id=1
+reconnect-while-open event packetReceived session=5 id=1 arrival=set bytes=54455131010104000500000001000000000000000400000004000000000000002a000000
+reconnect-while-open wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
+reconnect-while-open state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+reconnect-while-open connect session=8 baud=115200
+reconnect-while-open event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+reconnect-while-open wire (delimiter)
+reconnect-while-open wire 020b02010101010101010103076000
+reconnect-while-open wire 02070202010101035dc000
+reconnect-while-open wire 020f0203010101010101010101010103062800
+reconnect-while-open wire 02070302010101035c3c00
+reconnect-while-open wire 0216030401010101010101010101010301040208010103fb4700
+reconnect-while-open wire 02070302020101035c7800
+reconnect-while-open wire 020f0303020101010101010101010103ffef00
+reconnect-while-open wire 02070302030101035d8400
+reconnect-while-open wire 020f0303030101010101010101010103022c00
+reconnect-while-open state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202080000000623377743efb9b4 batch=54424d3101200101ffffffff080000000623377743efb9b4 target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+reconnect-while-open canStage=1
+reconnect-while-open stage=1 canStage=0
+reconnect-while-open sendStaged=1
+reconnect-while-open event packetAccepted session=8 id=1
+reconnect-while-open event packetReceived session=8 id=1 arrival=set bytes=54455131010104000800000001000000000000000400000004000000000000002a000000
+reconnect-while-open wire 02220654455131010204020801010201010101010101010101010204010101010101036f4000
+reconnect-while-open state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202080000000623377743efb9b4 batch=54424d3101200101ffffffff080000000623377743efb9b4 target="" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+reconnect-while-open end
+trace complete
