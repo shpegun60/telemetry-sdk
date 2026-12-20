@@ -388,6 +388,12 @@ public:
 		                 &port_, [this](QByteArray bytes) {
 			                 discovered_ = std::move(bytes);
 		                 });
+		// A device whose files are listed but whose descriptor is unusable no longer
+		// closes the connection (files-only); this check needs the descriptor.
+		QObject::connect(&port_, &telemetry::integration::qt::SessionTransport::filesOnlyReached,
+		                 &port_, [this] {
+			                 failure_ = QStringLiteral("The device's descriptor is not usable");
+		                 });
 		QObject::connect(&port_, &telemetry::integration::qt::DeviceTransport::transportError,
 		                 &port_, [this](const QString& error) {
 			                 failure_ = error;

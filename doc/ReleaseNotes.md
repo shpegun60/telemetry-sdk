@@ -22,7 +22,11 @@ files but its descriptor cannot be used, the session stays open for the files
 (`filesOnly()`, `filesOnlyReached()`) instead of failing, Resource requests can be
 staged and their replies are delivered, `discoveryProgressed()` reports the descriptor
 being read, and a device's push is delivered as `pushReceived()` instead of ending the
-connection. Resource frames still have to fit the serial profile's 2048-byte body.
+connection. Resource frames still have to fit the serial profile's 2048-byte body. A program
+that drives `SerialTransport` directly and waits for `descriptorReceived()` or
+`transportError()` must also handle `filesOnlyReached()`: a device with a listed but
+unusable descriptor used to end in `transportError()` and now ends there. The
+`read_many_uart` example does.
 
 For `LinkTransport` subclasses: `Options` carries a `Texts` member (the wording of the
 failures; the defaults are TCP's), `Link::writesWholeFrames()` marks a medium that fails
