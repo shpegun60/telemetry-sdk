@@ -5,5 +5,5 @@ isEmpty(TELEMETRY_WIRE_PRI_INCLUDED) {
     CONFIG += c++20
     INCLUDEPATH += $$PWD/..
     HEADERS += $$PWD/EncodedWire.hpp $$PWD/ReadManyWire.hpp $$PWD/BatchWire.hpp $$PWD/IdentityWire.hpp $$PWD/RpcWire.hpp \
-        $$PWD/SubscribeWire.hpp $$PWD/Bytes.hpp
+        $$PWD/SubscribeWire.hpp
 }

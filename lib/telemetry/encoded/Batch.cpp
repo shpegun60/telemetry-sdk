@@ -4,7 +4,6 @@
  * @author Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT
  */
 #include <telemetry/encoded/Batch.hpp>
-#include <wire/Bytes.hpp>
 #include <algorithm>
 #include <array>
 
@@ -12,6 +11,35 @@ namespace telemetry {
 namespace {
 using Input = std::span<const std::byte>;
 using Output = std::span<std::byte>;
+
+template<class T>
+void store(Output output, std::size_t offset, T value) noexcept
+{
+	for (std::size_t i = 0; i < sizeof(T); ++i)
+		output[offset + i] = std::byte((static_cast<std::uint64_t>(value) >> (8 * i)) & 0xffu);
+}
+
+std::uint32_t scalarBytes(ScalarCode code) noexcept
+{
+	switch (code) {
+		case ScalarCode::Bool:
+		case ScalarCode::U8:
+		case ScalarCode::S8:
+			return 1;
+		case ScalarCode::U16:
+		case ScalarCode::S16:
+			return 2;
+		case ScalarCode::U32:
+		case ScalarCode::S32:
+		case ScalarCode::F32:
+			return 4;
+		case ScalarCode::U64:
+		case ScalarCode::S64:
+		case ScalarCode::F64:
+			return 8;
+	}
+	return 0;
+}
 
 // Walk trusted native-model metadata without decoding native objects or using
 // RuntimeSchema. Only Bool rejects raw bit patterns; enums are open and floats
@@ -204,7 +232,7 @@ BatchEncodedResult batchEncoded(ModelView model, std::span<const BatchEncodedIte
 	    scratch > workspace.storage().size() - workspace.used())
 		return {DispatchStatus::WorkspaceTooSmall};
 
-	wire_bytes::storeLe(output, 0, static_cast<std::uint16_t>(items.size()));
+	store(output, 0, static_cast<std::uint16_t>(items.size()));
 	std::size_t cursor = 2;
 	for (std::size_t i = 0; i < items.size(); ++i) {
 		const auto& item = items[i];
@@ -217,12 +245,12 @@ BatchEncodedResult batchEncoded(ModelView model, std::span<const BatchEncodedIte
 		     !validType(model.types, plans[i].responseType, destination, true))) {
 			result = {item.operation, DispatchStatus::InternalError};
 		}
-		wire_bytes::storeLe(output, cursor, item.id);
+		store(output, cursor, item.id);
 		output[cursor + 4] = std::byte(static_cast<std::uint8_t>(item.operation));
 		output[cursor + 5] = std::byte(static_cast<std::uint8_t>(result.dispatch));
 		output[cursor + 6] = std::byte{result.endpointStatus};
 		output[cursor + 7] = std::byte{0};
-		wire_bytes::storeLe(output, cursor + 8, static_cast<std::uint16_t>(result.written));
+		store(output, cursor + 8, static_cast<std::uint16_t>(result.written));
 		output[cursor + 10] = output[cursor + 11] = std::byte{0};
 		cursor += 12 + result.written;
 	}

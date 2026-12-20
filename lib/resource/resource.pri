@@ -4,7 +4,6 @@ isEmpty(RESOURCE_PRI_INCLUDED) {
     CONFIG -= c++11 c++14 c++17
     CONFIG += c++20
     INCLUDEPATH += $$PWD/..
-    HEADERS += $$files($$PWD/*.hpp, true) \
-        $$PWD/../wire/Bytes.hpp
+    HEADERS += $$files($$PWD/*.hpp, true)
     SOURCES += $$PWD/protocol/Protocol.cpp
 }

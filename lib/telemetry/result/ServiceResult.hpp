@@ -22,10 +22,10 @@
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
+#include <memory>
+#include <new>
 #include <type_traits>
 #include <utility>
-
-#include "EngagedResult.hpp"
 
 namespace telemetry {
 
@@ -59,19 +59,15 @@ inline void requireFailure(ServiceStatus status) noexcept
 // - successFrom(): Construct final response.
 // - success(): Store small response.
 // - failure(): Store failure status.
-// - ServiceResult(): Preserve result state (EngagedResult).
-// - operator=(): Replace result state (EngagedResult).
-// - ~ServiceResult(): Destroy active response (EngagedResult).
+// - ServiceResult(): Preserve result state.
+// - operator=(): Replace result state.
+// - ~ServiceResult(): Destroy active response.
 // - status(): Read application status.
 // - hasValue(), operator bool(): Check response lifetime.
 // - value(): Access active response.
 // - valueOrNull(): Borrow lvalue pointer.
 template<class T>
-class ServiceResult
-    : public result_detail::EngagedResult<T, ServiceStatus, ServiceStatus::Ok, false> {
-	using Base = result_detail::EngagedResult<T, ServiceStatus, ServiceStatus::Ok, false>;
-	using SuccessTag = result_detail::SuccessTag;
-
+class ServiceResult {
 	static_assert(!std::is_void_v<T> && !std::is_reference_v<T> && !std::is_const_v<T> &&
 	                  !std::is_volatile_v<T>,
 	              "ServiceResult payload must be a mutable object; use the void specialization");
@@ -109,19 +105,139 @@ public:
 		return ServiceResult{status};
 	}
 
+	ServiceResult(const ServiceResult& other) : status_(other.status_)
+	{
+		if (other.hasValue())
+			::new (static_cast<void*>(std::addressof(payload_.value))) T(other.payload_.value);
+	}
+
+	ServiceResult(ServiceResult&& other) noexcept(std::is_nothrow_move_constructible_v<T>)
+	    : status_(other.status_)
+	{
+		if (other.hasValue())
+			::new (static_cast<void*>(std::addressof(payload_.value)))
+			    T(std::move(other.payload_.value));
+	}
+
+	ServiceResult& operator=(const ServiceResult& other)
+	{
+		if (this == std::addressof(other))
+			return *this;
+		if (hasValue() && other.hasValue()) {
+			payload_.value = other.payload_.value;
+		} else if (hasValue()) {
+			std::destroy_at(std::addressof(payload_.value));
+		} else if (other.hasValue()) {
+			::new (static_cast<void*>(std::addressof(payload_.value))) T(other.payload_.value);
+		}
+		status_ = other.status_;
+		return *this;
+	}
+
+	ServiceResult&
+	operator=(ServiceResult&& other) noexcept(std::is_nothrow_move_constructible_v<T> &&
+	                                          std::is_nothrow_move_assignable_v<T>)
+	{
+		if (this == std::addressof(other))
+			return *this;
+		if (hasValue() && other.hasValue()) {
+			payload_.value = std::move(other.payload_.value);
+		} else if (hasValue()) {
+			std::destroy_at(std::addressof(payload_.value));
+		} else if (other.hasValue()) {
+			::new (static_cast<void*>(std::addressof(payload_.value)))
+			    T(std::move(other.payload_.value));
+		}
+		status_ = other.status_;
+		return *this;
+	}
+
+	~ServiceResult()
+	{
+		if (hasValue())
+			std::destroy_at(std::addressof(payload_.value));
+	}
+
+	[[nodiscard]] ServiceStatus status() const noexcept
+	{
+		return status_;
+	}
+
+	[[nodiscard]] bool hasValue() const noexcept
+	{
+		return status_ == ServiceStatus::Ok;
+	}
+
 	// if (result), as every other handle result reads.
 	[[nodiscard]] explicit operator bool() const noexcept
 	{
-		return this->hasValue();
+		return hasValue();
 	}
 
+	// Precondition: hasValue() is true. The pointer form is safe on failures.
+	[[nodiscard]] T& value() & noexcept
+	{
+		return payload_.value;
+	}
+
+	[[nodiscard]] const T& value() const& noexcept
+	{
+		return payload_.value;
+	}
+
+	[[nodiscard]] T&& value() && noexcept
+	{
+		return std::move(payload_.value);
+	}
+
+	[[nodiscard]] T* valueOrNull() & noexcept
+	{
+		return hasValue() ? std::addressof(payload_.value) : nullptr;
+	}
+
+	[[nodiscard]] const T* valueOrNull() const& noexcept
+	{
+		return hasValue() ? std::addressof(payload_.value) : nullptr;
+	}
+
+	// Keep value() && for move-out. Borrowing an owned pointer needs a named
+	// result, even when the caller intends to use it only in this expression.
+	T* valueOrNull() && noexcept = delete;
+	const T* valueOrNull() const&& noexcept = delete;
+
 private:
-	explicit ServiceResult(ServiceStatus status) noexcept : Base(status)
+	// Selects direct success-payload construction in final storage.
+	struct SuccessTag {};
+
+	// The inert member starts the union lifetime without initializing T.
+	// Constructors/assignment explicitly start or end T's lifetime as status
+	// crosses the success boundary; the union destructor must not repeat it.
+	// Public methods:
+	// - Payload(): Start inert member.
+	// - ~Payload(): Defer response destruction.
+	union Payload {
+		char empty;
+		T value;
+
+		constexpr Payload() noexcept : empty{}
+		{}
+
+		~Payload()
+		{}
+	};
+
+	explicit ServiceResult(ServiceStatus status) noexcept : status_(status)
 	{}
 
 	template<class Factory>
-	ServiceResult(SuccessTag tag, Factory&& factory) : Base(tag, std::forward<Factory>(factory))
-	{}
+	ServiceResult(SuccessTag, Factory&& factory) : status_(ServiceStatus::Ok)
+	{
+		::new (static_cast<void*>(std::addressof(payload_.value)))
+		    T(std::forward<Factory>(factory)());
+	}
+
+	ServiceStatus status_;
+	Payload payload_;
 };
 
 // Status-only Service outcome. hasValue() means success here; it never implies
@@ -160,7 +276,7 @@ public:
 
 	[[nodiscard]] constexpr explicit operator bool() const noexcept
 	{
-		return this->hasValue();
+		return hasValue();
 	}
 
 private:

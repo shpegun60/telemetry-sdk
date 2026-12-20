@@ -213,7 +213,7 @@ static void retriesAndPending() noexcept
 	                        repeat.requestId));
 	packet = h.client.nextPacket();
 	CHECK(packet.bytes[13] == std::byte{1});
-	CHECK(::telemetry::wire_bytes::loadLe<resource::Cursor>(packet.bytes, 5) ==
+	CHECK(pc::detail::load<resource::Cursor>(packet.bytes, 5) ==
 	      ::telemetry::protocol::rpc::rpcCursor(1, 24));
 	CHECK(h.client.onSendAccepted(packet.generation, packet.requestId));
 	const auto finalAck = resource::protocol::process(h.files.view(), packet.bytes, h.response);
@@ -231,7 +231,7 @@ static void retriesAndPending() noexcept
 	CHECK(device.services == 1);
 	packet = h.client.nextPacket();
 	CHECK(packet.bytes[0] == std::byte(resource::protocol::Op::Read));
-	CHECK(::telemetry::wire_bytes::loadLe<resource::Cursor>(packet.bytes, 5) == 0);
+	CHECK(pc::detail::load<resource::Cursor>(packet.bytes, 5) == 0);
 	h.receive(packet);
 	CHECK(h.client.completed() && device.services == 1);
 	Config result{};
@@ -271,7 +271,7 @@ static void deadlinesAndGeneration() noexcept
 	CHECK(h.client.startSession(2, UINT32_MAX - 1) == CS::Ok);
 	CHECK(h.client.beginCommand(resetCommand) == CS::Ok);
 	p = h.client.nextPacket();
-	CHECK(::telemetry::wire_bytes::loadLe<std::uint32_t>(p.bytes, 24) == UINT32_MAX);
+	CHECK(pc::detail::load<std::uint32_t>(p.bytes, 24) == UINT32_MAX);
 	h.client.reset();
 	CHECK(h.client.status() == CS::Cancelled);
 	CHECK(h.client.beginCommand(resetCommand) == CS::TransactionIdsExhausted);
@@ -402,18 +402,17 @@ static void largeRequest() noexcept
 	for (unsigned fragment = 0; fragment != 2; ++fragment) {
 		const auto p = client.nextPacket();
 		CHECK(bool(p));
-		const auto count = ::telemetry::wire_bytes::loadLe<std::uint16_t>(p.bytes, 14);
+		const auto count = pc::detail::load<std::uint16_t>(p.bytes, 14);
 		CHECK(count == (fragment == 0 ? 65535 : 4489));
 		CHECK(p.bytes[13] == std::byte(fragment == 1));
-		CHECK(::telemetry::wire_bytes::loadLe<resource::Cursor>(p.bytes, 5) ==
+		CHECK(pc::detail::load<resource::Cursor>(p.bytes, 5) ==
 		      (fragment == 0 ? 0 : ::telemetry::protocol::rpc::rpcCursor(1, offset)));
 		std::copy_n(p.bytes.begin() + 16, count, captured.begin() + offset);
 		CHECK(client.onSendAccepted(1, p.requestId));
 		offset += count;
 		std::array<std::byte, 14> ack{};
-		::telemetry::wire_bytes::storeLe(Output{ack}, 1,
-		                                 ::telemetry::protocol::rpc::rpcCursor(1, offset));
-		::telemetry::wire_bytes::storeLe(Output{ack}, 9, std::uint32_t(count));
+		pc::detail::store(Output{ack}, 1, ::telemetry::protocol::rpc::rpcCursor(1, offset));
+		pc::detail::store(Output{ack}, 9, std::uint32_t(count));
 		ack[13] = std::byte(fragment == 1);
 		CHECK(client.onReply(ack, 1, p.requestId));
 	}
@@ -469,18 +468,17 @@ static void readRetryAndRepresentation() noexcept
 	const auto read = scalar.client.nextPacket();
 	CHECK(scalar.client.onSendAccepted(1, read.requestId));
 	std::array<std::byte, 48> encoded{};
-	::telemetry::wire_bytes::storeLe(Output{encoded}, 1,
-	                                 ::telemetry::protocol::rpc::rpcCursor(1, 36));
+	pc::detail::store(Output{encoded}, 1, ::telemetry::protocol::rpc::rpcCursor(1, 36));
 	encoded[9] = std::byte{1};
-	::telemetry::wire_bytes::storeLe(Output{encoded}, 10, std::uint16_t{36});
-	::telemetry::wire_bytes::storeLe(Output{encoded}, 12, std::uint32_t{0x53505254});
-	::telemetry::wire_bytes::storeLe(Output{encoded}, 16, std::uint16_t{1});
-	::telemetry::wire_bytes::storeLe(Output{encoded}, 20, std::uint32_t{1});
-	::telemetry::wire_bytes::storeLe(Output{encoded}, 28, std::uint32_t{4});
+	pc::detail::store(Output{encoded}, 10, std::uint16_t{36});
+	pc::detail::store(Output{encoded}, 12, std::uint32_t{0x53505254});
+	pc::detail::store(Output{encoded}, 16, std::uint16_t{1});
+	pc::detail::store(Output{encoded}, 20, std::uint32_t{1});
+	pc::detail::store(Output{encoded}, 28, std::uint32_t{4});
 	encoded[32] = std::byte(Op::FieldRead);
 	encoded[33] = std::byte(State::Ready);
-	::telemetry::wire_bytes::storeLe(Output{encoded}, 36, std::uint32_t{24});
-	::telemetry::wire_bytes::storeLe(Output{encoded}, 40, std::uint32_t{24});
+	pc::detail::store(Output{encoded}, 36, std::uint32_t{24});
+	pc::detail::store(Output{encoded}, 40, std::uint32_t{24});
 	CHECK(ts::encode(3.5f, Output{encoded}.subspan(44)) == ts::CodecStatus::Ok);
 	CHECK(scalar.client.onReply(encoded, 1, read.requestId));
 	std::uint32_t wrong = 123;
@@ -593,13 +591,12 @@ static void headerOnlyReady() noexcept
 		CHECK(h.client.onReply(header, 1, packet.requestId));
 		CHECK(h.client.state() == ClientState::ReadReady && h.client.resultBytes().empty());
 		packet = h.client.nextPacket();
-		CHECK(::telemetry::wire_bytes::loadLe<resource::Cursor>(packet.bytes, 5) ==
+		CHECK(pc::detail::load<resource::Cursor>(packet.bytes, 5) ==
 		      ::telemetry::protocol::rpc::rpcCursor(1, 32));
 		if (zeroProgress) {
 			CHECK(h.client.onSendAccepted(1, packet.requestId));
 			std::array<std::byte, 12> empty{};
-			::telemetry::wire_bytes::storeLe(Output{empty}, 1,
-			                                 ::telemetry::protocol::rpc::rpcCursor(1, 32));
+			pc::detail::store(Output{empty}, 1, ::telemetry::protocol::rpc::rpcCursor(1, 32));
 			CHECK(h.client.onReply(empty, 1, packet.requestId));
 			CHECK(h.client.diagnostic().cause == CS::MalformedReply &&
 			      h.client.status() == CS::OutcomeUnknown);

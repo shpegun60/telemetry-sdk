@@ -9,7 +9,6 @@
 #pragma once
 
 #include <cstdint>
-#include <type_traits>
 
 namespace telemetry {
 
@@ -39,70 +38,6 @@ enum class ScalarCode : std::uint8_t {
 	F32,
 	F64
 };
-
-// Bytes one scalar takes on the wire; 0 for a value that is no ScalarCode.
-// What an invalid code means is each caller's own rule, so each states it.
-[[nodiscard]] constexpr std::uint32_t scalarBytes(ScalarCode code) noexcept
-{
-	switch (code) {
-		case ScalarCode::Bool:
-		case ScalarCode::U8:
-		case ScalarCode::S8:
-			return 1;
-		case ScalarCode::U16:
-		case ScalarCode::S16:
-			return 2;
-		case ScalarCode::U32:
-		case ScalarCode::S32:
-		case ScalarCode::F32:
-			return 4;
-		case ScalarCode::U64:
-		case ScalarCode::S64:
-		case ScalarCode::F64:
-			return 8;
-	}
-	return 0;
-}
-
-// True for the signed integers; false for everything else, an invalid code too.
-[[nodiscard]] constexpr bool isSigned(ScalarCode code) noexcept
-{
-	return code == ScalarCode::S8 || code == ScalarCode::S16 || code == ScalarCode::S32 ||
-	       code == ScalarCode::S64;
-}
-
-// Calls f(std::type_identity<T>{}) with the C++ type of a valid code (bool,
-// the sized integers, float, double) and returns its result; an invalid code
-// returns onInvalid(). The two must agree on a return type.
-template<class F, class Invalid>
-constexpr decltype(auto) visitScalar(ScalarCode code, F&& f, Invalid&& onInvalid)
-{
-	switch (code) {
-		case ScalarCode::Bool:
-			return f(std::type_identity<bool>{});
-		case ScalarCode::U8:
-			return f(std::type_identity<std::uint8_t>{});
-		case ScalarCode::S8:
-			return f(std::type_identity<std::int8_t>{});
-		case ScalarCode::U16:
-			return f(std::type_identity<std::uint16_t>{});
-		case ScalarCode::S16:
-			return f(std::type_identity<std::int16_t>{});
-		case ScalarCode::U32:
-			return f(std::type_identity<std::uint32_t>{});
-		case ScalarCode::S32:
-			return f(std::type_identity<std::int32_t>{});
-		case ScalarCode::U64:
-			return f(std::type_identity<std::uint64_t>{});
-		case ScalarCode::S64:
-			return f(std::type_identity<std::int64_t>{});
-		case ScalarCode::F32:
-			return f(std::type_identity<float>{});
-		case ScalarCode::F64:
-			return f(std::type_identity<double>{});
-	}
-	return onInvalid();
-}
 
 // Fixed structural ceilings bound compile-time metadata and expanded value
 // traversal. They are format/library limits, not application parameter ranges

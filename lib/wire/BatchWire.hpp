@@ -7,7 +7,6 @@
 #define TELEMETRY_PROTOCOL_BATCH_WIRE_HPP
 #pragma once
 
-#include "Bytes.hpp"
 #include "EncodedWire.hpp"
 #include <array>
 
@@ -87,6 +86,31 @@ struct ReplyResult {
 };
 
 namespace detail {
+template<class T>
+[[nodiscard]] constexpr T load(Input input, std::size_t offset) noexcept
+{
+	std::uint64_t value = 0;
+	for (std::size_t i = 0; i < sizeof(T); ++i)
+		value |= std::uint64_t{std::to_integer<std::uint8_t>(input[offset + i])} << (8 * i);
+	return static_cast<T>(value);
+}
+
+template<class T>
+constexpr void store(Output output, std::size_t offset, T value) noexcept
+{
+	for (std::size_t i = 0; i < sizeof(T); ++i)
+		output[offset + i] = std::byte((static_cast<std::uint64_t>(value) >> (8 * i)) & 0xffu);
+}
+
+[[nodiscard]] inline bool overlap(Input a, Input b) noexcept
+{
+	if (a.empty() || b.empty())
+		return false;
+	const auto first = reinterpret_cast<std::uintptr_t>(a.data());
+	const auto second = reinterpret_cast<std::uintptr_t>(b.data());
+	return first <= second ? second - first < a.size() : first - second < b.size();
+}
+
 [[nodiscard]] constexpr bool operationValid(Operation operation) noexcept
 {
 	const auto value = static_cast<unsigned>(operation);
@@ -144,7 +168,7 @@ namespace detail {
 {
 	if (input.size() < 2 || input.size() > maxRequestPayload)
 		return false;
-	const auto count = wire_bytes::loadLe<std::uint16_t>(input, 0);
+	const auto count = detail::load<std::uint16_t>(input, 0);
 	if (itemLimit == 0 || itemLimit > maxItems || count == 0 || count > itemLimit)
 		return false;
 	std::size_t cursor = 2;
@@ -153,7 +177,7 @@ namespace detail {
 			return false;
 		const auto operation = static_cast<Operation>(std::to_integer<unsigned>(input[cursor + 4]));
 		if (operation != Operation::FieldRead || input[cursor + 5] != std::byte{0} ||
-		    wire_bytes::loadLe<std::uint16_t>(input, cursor + 6) != 0)
+		    detail::load<std::uint16_t>(input, cursor + 6) != 0)
 			return false;
 	}
 	return cursor == input.size();
@@ -163,13 +187,13 @@ namespace detail {
 {
 	if (input.size() != capabilityBytes)
 		return {Status::InvalidLength};
-	if (wire_bytes::loadLe<std::uint32_t>(input, 0) != capabilityMagic ||
-	    input[4] != std::byte{1} || input[6] != std::byte{1} || input[7] != std::byte{1})
+	if (detail::load<std::uint32_t>(input, 0) != capabilityMagic || input[4] != std::byte{1} ||
+	    input[6] != std::byte{1} || input[7] != std::byte{1})
 		return {};
 	const Capability value{
-	    wire_bytes::loadLe<std::uint32_t>(input, 12), wire_bytes::loadLe<std::uint64_t>(input, 16),
-	    std::to_integer<std::uint8_t>(input[5]), wire_bytes::loadLe<std::uint16_t>(input, 8),
-	    wire_bytes::loadLe<std::uint16_t>(input, 10)};
+	    detail::load<std::uint32_t>(input, 12), detail::load<std::uint64_t>(input, 16),
+	    std::to_integer<std::uint8_t>(input[5]), detail::load<std::uint16_t>(input, 8),
+	    detail::load<std::uint16_t>(input, 10)};
 	return valid(value) ? CapabilityResult{Status::Ok, value} : CapabilityResult{};
 }
 
@@ -179,13 +203,13 @@ namespace detail {
 		return {Status::InvalidHeader};
 	if (output.size() < capabilityBytes)
 		return {Status::BufferTooSmall};
-	wire_bytes::storeLe(output, 0, capabilityMagic);
+	detail::store(output, 0, capabilityMagic);
 	output[4] = output[6] = output[7] = std::byte{1};
 	output[5] = std::byte{value.itemLimit};
-	wire_bytes::storeLe(output, 8, value.requestLimit);
-	wire_bytes::storeLe(output, 10, value.replyLimit);
-	wire_bytes::storeLe(output, 12, value.session);
-	wire_bytes::storeLe(output, 16, value.fingerprint);
+	detail::store(output, 8, value.requestLimit);
+	detail::store(output, 10, value.replyLimit);
+	detail::store(output, 12, value.session);
+	detail::store(output, 16, value.fingerprint);
 	return {Status::Ok, capabilityBytes};
 }
 
@@ -196,7 +220,7 @@ namespace detail {
 		return {Status::Truncated};
 	if (input.size() > maxRequestPayload)
 		return {Status::InvalidLength};
-	const auto count = wire_bytes::loadLe<std::uint16_t>(input, 0);
+	const auto count = detail::load<std::uint16_t>(input, 0);
 	if (itemLimit == 0 || itemLimit > maxItems || count == 0 || count > itemLimit)
 		return {Status::InvalidHeader};
 	RequestResult result{Status::Ok, {}, count};
@@ -205,11 +229,11 @@ namespace detail {
 		if (input.size() - cursor < 8)
 			return {Status::Truncated};
 		const auto operation = static_cast<Operation>(std::to_integer<unsigned>(input[cursor + 4]));
-		const auto length = wire_bytes::loadLe<std::uint16_t>(input, cursor + 6);
+		const auto length = detail::load<std::uint16_t>(input, cursor + 6);
 		if (!detail::operationValid(operation) || input[cursor + 5] != std::byte{0} ||
 		    (operation == Operation::FieldRead && length != 0))
 			return {Status::InvalidHeader};
-		const auto id = wire_bytes::loadLe<std::uint32_t>(input, cursor);
+		const auto id = detail::load<std::uint32_t>(input, cursor);
 		cursor += 8;
 		if (length > input.size() - cursor)
 			return {Status::Truncated};
@@ -234,18 +258,18 @@ namespace detail {
 	if (output.size() < needed)
 		return {Status::BufferTooSmall};
 	const auto destination = output.first(needed);
-	if (wire_bytes::overlaps(destination, std::as_bytes(items)))
+	if (detail::overlap(destination, std::as_bytes(items)))
 		return {Status::InvalidHeader};
 	for (const auto& item : items)
-		if (wire_bytes::overlaps(destination, item.payload))
+		if (detail::overlap(destination, item.payload))
 			return {Status::InvalidHeader};
-	wire_bytes::storeLe(output, 0, static_cast<std::uint16_t>(items.size()));
+	detail::store(output, 0, static_cast<std::uint16_t>(items.size()));
 	std::size_t cursor = 2;
 	for (const auto& item : items) {
-		wire_bytes::storeLe(output, cursor, item.id);
+		detail::store(output, cursor, item.id);
 		output[cursor + 4] = std::byte(static_cast<std::uint8_t>(item.operation));
 		output[cursor + 5] = std::byte{0};
-		wire_bytes::storeLe(output, cursor + 6, static_cast<std::uint16_t>(item.payload.size()));
+		detail::store(output, cursor + 6, static_cast<std::uint16_t>(item.payload.size()));
 		cursor += 8;
 		if (!item.payload.empty())
 			std::memcpy(output.data() + cursor, item.payload.data(), item.payload.size());
@@ -265,7 +289,7 @@ namespace detail {
 		return {Status::Truncated};
 	if (input.size() > maxReplyPayload)
 		return {Status::InvalidLength};
-	const auto count = wire_bytes::loadLe<std::uint16_t>(input, 0);
+	const auto count = detail::load<std::uint16_t>(input, 0);
 	if (count != expected.size())
 		return {Status::InvalidHeader};
 	ReplyResult result{Status::Ok, {}, count};
@@ -273,11 +297,11 @@ namespace detail {
 	for (std::size_t i = 0; i < count; ++i) {
 		if (input.size() - cursor < 12)
 			return {Status::Truncated};
-		const auto id = wire_bytes::loadLe<std::uint32_t>(input, cursor);
+		const auto id = detail::load<std::uint32_t>(input, cursor);
 		const auto operation = static_cast<Operation>(std::to_integer<unsigned>(input[cursor + 4]));
 		const auto dispatch = std::to_integer<std::uint8_t>(input[cursor + 5]);
 		const auto endpoint = std::to_integer<std::uint8_t>(input[cursor + 6]);
-		const auto length = wire_bytes::loadLe<std::uint16_t>(input, cursor + 8);
+		const auto length = detail::load<std::uint16_t>(input, cursor + 8);
 		if (id != expected[i].id || operation != expected[i].operation ||
 		    input[cursor + 7] != std::byte{0} || input[cursor + 10] != std::byte{0} ||
 		    input[cursor + 11] != std::byte{0} ||

@@ -6,6 +6,5 @@ isEmpty(TELEMETRY_RUNTIME_PRI_INCLUDED) {
     INCLUDEPATH += $$clean_path($$PWD/../..)
     HEADERS += $$files($$PWD/*.hpp, true) \
         $$PWD/../descriptor/Format.hpp \
-        $$PWD/../type/WireTypes.hpp \
-        $$PWD/../../wire/Bytes.hpp
+        $$PWD/../type/WireTypes.hpp
 }

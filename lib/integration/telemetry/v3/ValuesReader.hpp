@@ -22,7 +22,6 @@
 
 #include <integration/telemetry/v3/ValuesFormat.hpp>
 #include <telemetry/runtime/RuntimeSchema.hpp>
-#include <wire/Bytes.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -58,6 +57,17 @@ struct ValuesEntry {
 	std::uint32_t offset = 0;
 };
 
+namespace values_detail {
+inline std::uint64_t little(std::span<const std::byte> bytes, std::size_t at,
+                            std::size_t width) noexcept
+{
+	std::uint64_t value = 0;
+	for (std::size_t i = 0; i < width; ++i)
+		value |= static_cast<std::uint64_t>(bytes[at + i]) << (8 * i);
+	return value;
+}
+} // namespace values_detail
+
 // The header alone: which descriptor the snapshot needs (its fingerprint).
 inline ValuesProblem readValuesHeader(std::span<const std::byte> bytes, ValuesHeader& out) noexcept
 {
@@ -67,11 +77,11 @@ inline ValuesProblem readValuesHeader(std::span<const std::byte> bytes, ValuesHe
 	for (std::size_t i = 0; i < valuesMagic.size(); ++i)
 		if (bytes[i] != valuesMagic[i])
 			return ValuesProblem::Magic;
-	out.major = ::telemetry::wire_bytes::loadLe<std::uint16_t>(bytes, 4);
-	out.minor = ::telemetry::wire_bytes::loadLe<std::uint16_t>(bytes, 6);
-	out.fieldCount = ::telemetry::wire_bytes::loadLe<std::uint32_t>(bytes, 8);
-	out.totalBytes = ::telemetry::wire_bytes::loadLe<std::uint32_t>(bytes, 12);
-	out.fingerprint = ::telemetry::wire_bytes::loadLe<std::uint64_t>(bytes, 16);
+	out.major = static_cast<std::uint16_t>(values_detail::little(bytes, 4, 2));
+	out.minor = static_cast<std::uint16_t>(values_detail::little(bytes, 6, 2));
+	out.fieldCount = static_cast<std::uint32_t>(values_detail::little(bytes, 8, 4));
+	out.totalBytes = static_cast<std::uint32_t>(values_detail::little(bytes, 12, 4));
+	out.fingerprint = values_detail::little(bytes, 16, 8);
 	if (out.major != valuesMajor || out.minor != valuesMinor)
 		return ValuesProblem::Version;
 	if (out.totalBytes != bytes.size())
