@@ -112,7 +112,7 @@ every generated type or compiler.
 
 ## Reproduce and limits
 
-See [runner commands](../tests/codegen/README.md), [CMake/qmake examples](../examples/codegen_cpp/README.md)
+See [runner commands](../tests/codegen/README.md), [CMake examples](../examples/codegen_cpp/README.md)
 and [CLI](CodeGenerator.md). Logs, generated artifacts, input/tool hashes, stack
 reports and measurements belong in the supplied external build directory.
 The final GCC receipt compares source/tool byte snapshots before and after all

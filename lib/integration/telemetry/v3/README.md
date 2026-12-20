@@ -7,24 +7,21 @@ immutable descriptor and live native values. `v3` names their binary wire
 format 3.0; this is the unified Model adapter, including borrowed Field
 outputs. Optional RpcMailbox uses its separate RPC wire v1.0 for deferred
 encoded endpoint calls. The independent Bind/Exchange control protocol stays
-an application example. There is no separate `.pri` here or telemetry
+an application example. There is no telemetry
 dependency in the generic resource core.
 
 ## Optional RPC modules
 
-| Component | Role | qmake selection | Contract and example |
+| Component | Role | CMake component | Contract and example |
 | --- | --- | --- | --- |
-| `RpcMailbox` | One incoming deferred transaction | `resource_telemetry_rpc` | [Wire/state contract](../../../../doc/RpcMailboxV1.md), [server example](../../../../examples/rpc_mailbox/README.md) |
-| `RpcSessionPool<N>` | Bounded ownership of N existing mailboxes | `resource_telemetry_rpc_sessions` | [Session API](../../../../doc/RpcSessionsV1.md), [four clients](../../../../examples/rpc_multi_session/README.md) |
+| `RpcMailbox` | One incoming deferred transaction | `rpc_server` | [Wire/state contract](../../../../doc/RpcMailboxV1.md), [server example](../../../../examples/rpc_mailbox/README.md) |
+| `RpcSessionPool<N>` | Bounded ownership of N existing mailboxes | `rpc_sessions` | [Session API](../../../../doc/RpcSessionsV1.md), [four clients](../../../../examples/rpc_multi_session/README.md) |
 
-The Integration manifest includes the selected server's Telemetry dependencies.
-The independent client runtime uses `telemetry_client_rpc` in its own
-`client/client.pri`; see the [client API](../../../../doc/RpcClientV1.md).
-Server applications select the desired flags before including
-`integration/integration.pri`. Descriptor/Values still use
-`resource_telemetry`. Repeated manifest inclusion adds no duplicate sources.
-The [qmake fixture](../../../../tests/structured/resources/README.md) builds all
-eight maintained combinations and checks the actual source/object selections.
+Each component includes the selected server's Telemetry dependencies.
+The independent client runtime is the component `rpc_client`; see the
+[client API](../../../../doc/RpcClientV1.md).
+Server applications select the desired components. Descriptor/Values still use
+`resource_adapter`.
 
 The client has no local Model or mailbox dependency. The pool copies only its
 bindings; each mailbox owns separate caller-provided request/result storage.
@@ -262,7 +259,7 @@ file reads or encoded endpoint operations.
 
 The former Bind/Binding/Exchange implementation now lives in the explicitly
 selected [protocol example](../../../../examples/structured_protocol/README.md).
-It is not compiled or exposed by `resource.pri`.
+It is not compiled or exposed by the `resource` components.
 
 ## Optional RpcMailbox
 
@@ -327,32 +324,22 @@ the currently retained admitted session. The complete
 [host example](../../../../examples/rpc_mailbox/README.md) demonstrates file
 registration, external generation checks, ACK ordering, retry and reply decode.
 
-## qmake
+## Component selection
 
-Select each provider explicitly through `lib/integration/integration.pri`.
-It includes the selected providers' Telemetry and Resource dependencies; the
-generic Resource manifest has no Telemetry selections or PFR dependency.
+Select each provider explicitly. A component includes the selected provider's Telemetry
+and Resource dependencies; the generic Resource component has no Telemetry selections
+or PFR dependency.
 
-| CONFIG selection | Compiled resource provider source |
+| CMake component | Compiled resource provider source |
 | --- | --- |
-| Neither flag | None |
-| `resource_telemetry` | `lib/integration/telemetry/v3/detail/Values.cpp` for DescriptorFile/ValuesFile |
-| `resource_telemetry_rpc` | `lib/integration/telemetry/v3/RpcMailbox.cpp` for RpcMailbox |
-| Both flags | Both provider sources |
+| Neither | None |
+| `resource_adapter` | `lib/integration/telemetry/v3/detail/Values.cpp` for DescriptorFile/ValuesFile |
+| `rpc_server` | `lib/integration/telemetry/v3/RpcMailbox.cpp` for RpcMailbox |
+| Both | Both provider sources |
 
-For DescriptorFile and ValuesFile:
-
-```qmake
-CONFIG += resource_telemetry
-include(path/to/lib/integration/integration.pri)
-```
-
-For RpcMailbox alone, use `CONFIG += resource_telemetry_rpc` in the same
-explicit include sequence. To expose all three providers, set
-`CONFIG += resource_telemetry resource_telemetry_rpc` before including
-`integration.pri`. RPC does not require the Descriptor/Values flag, and
-Descriptor/Values consumers do not compile `RpcMailbox.cpp`.
+RPC does not require the Descriptor/Values component, and
+Descriptor/Values consumers do not compile `RpcMailbox.cpp`. A project without CMake
+takes the same files from the generated list ([manual integration](../../../../doc/ManualIntegration.md)).
 
 Integration selects the compiled Model adapter, ABI and generic protocol sources
 needed by each provider. Telemetry and Resource do not include Integration.
-Repeated manifest includes do not duplicate the selected sources.

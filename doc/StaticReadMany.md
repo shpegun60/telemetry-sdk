@@ -11,8 +11,7 @@ target_link_libraries(application PRIVATE
     Telemetry::read_many_static_client Telemetry::encoded_backend)
 ```
 
-For qmake, select `CONFIG += telemetry_read_many_static_client
-telemetry_encoded_backend` before including `lib/integration/integration.pri`.
+Select the CMake components `read_many_static_client` and `encoded_backend`.
 
 ## Bind once, read asynchronously
 

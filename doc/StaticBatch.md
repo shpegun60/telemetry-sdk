@@ -12,8 +12,7 @@ target_link_libraries(application PRIVATE
     Telemetry::batch_static_client Telemetry::encoded_backend)
 ```
 
-For qmake, select `CONFIG += telemetry_batch_static_client
-telemetry_encoded_backend` before including `lib/integration/integration.pri`.
+Select the CMake components `batch_static_client` and `encoded_backend`.
 
 ## Prepare typed items, then submit once
 

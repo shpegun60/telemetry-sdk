@@ -124,7 +124,7 @@ std::meta не є залежністю MCU. Factory/shape rules не розши�
 | Descriptor/fingerprint/values byte contract і одноразове читання live token | [descriptor](../tests/structured/descriptor/README.md), [resources](../tests/structured/resources/README.md) |
 | Traversal, As conversion, runtime bounds, borrowed lifetime | [traversal](../tests/structured/traversal/README.md), новий [freeze contract](../tests/structured/freeze/README.md) |
 | JS/Qt client без ручного serializer для кожного DTO, optional packet layer поза core | [client](../tests/structured/client/README.md), [examples](../examples/structured_client/README.md), [exchange](../tests/structured/exchange/README.md) |
-| Public API/wire/dependency pins, чисті `.pri` consumers | [freeze suite](../tests/structured/freeze/README.md), qmake qualification/client та core-only/v3 resource selections |
+| Public API/wire/dependency pins, чисті consumers | [freeze suite](../tests/structured/freeze/README.md), qualification/client та core-only/v3 resource selections (qmake consumers removed 2026-12-20) |
 | Історичний Stage 15 MCU gate, whole-call-chain stack/cycles | [Archived H7S results](evidence/pre-unification/stage14/RESULTS.md), [195-input receipt](evidence/pre-unification/stage14/receipt.json) |
 | Current final-source MCU/Descriptor/Values/Bind-Exchange qualification | [Final qualification](StructuredTelemetryV3FinalQualification.md), [current H7S results](../tests/structured/mcu/h7s/RESULTS.md) |
 

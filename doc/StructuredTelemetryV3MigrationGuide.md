@@ -31,10 +31,10 @@ API не надаються. Нове підключення починайте 
 | --- | --- |
 | `lib/telemetry_structured/Structured.hpp` | `<telemetry/Telemetry.hpp>` із `lib` в include paths |
 | `telemetry::structured` | `telemetry`; `namespace ts = telemetry` може бути application alias |
-| `structured.pri` | `lib/telemetry/telemetry.pri` |
+| `structured.pri` | CMake component `core` (qmake support ended) |
 | `lib/resource/structured/` | `<integration/telemetry/v3/...>` |
 | `resource::structured` | `resource::telemetry::v3` |
-| `resource_structured`, `resource_telemetry_v3` | Явний `CONFIG += resource_telemetry` перед `lib/integration/integration.pri` |
+| `resource_structured`, `resource_telemetry_v3` | CMake-компонент `resource_adapter` |
 | `telemetry_no_json`, старий JSON/v2 backend | Configuration прибрана; consumer використовує native API чи v3 codec |
 | `web/telemetryStructured.js` | `web/telemetry.js` |
 
@@ -44,10 +44,10 @@ API не надаються. Нове підключення починайте 
 Resource packet layer додає `lib/resource/protocol/Protocol.cpp`; v3 Values
 provider — `lib/integration/telemetry/v3/detail/Values.cpp`.
 
-Integration qmake manifest вибирає provider sources та їхні Telemetry/Resource
-dependencies; generic resource manifest не підключає telemetry назад. Optional
-[protocol.pri](../examples/structured_protocol/protocol.pri) додається явно.
-Повні portable/qmake/CMake кроки й готовий project наведені у
+Компонент `resource_adapter` вибирає provider sources та їхні Telemetry/Resource
+dependencies; generic resource component не підключає telemetry назад. Optional
+Bind/Exchange у `examples/structured_protocol` додається явно.
+Повні portable/CMake кроки й готовий project наведені у
 [GettingStarted](user/GettingStarted.md#крок-2-підключіть-source-та-include-paths)
 та [device example](../examples/device_integration/README.md).
 

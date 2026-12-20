@@ -58,8 +58,8 @@ filesystem/protocol та Descriptor/Values providers. Повні host прикл
 | `magic_enum.hpp` | `lib/magic_enum` |
 | `resource/Resource.hpp` | `lib` |
 
-Шляхи задаються відносно вашого build project, а не документа. Для qmake
-використайте відповідний `.pri`. Якщо компілюєте вручну, виконайте повну
+Шляхи задаються відносно вашого build project, а не документа. Для проєкту без CMake
+візьміть згенерований [список](../ManualIntegration.md). Якщо компілюєте вручну, виконайте повну
 команду з [GettingStarted](GettingStarted.md), щоб перевірити paths окремо
 від інтеграції з IDE.
 
@@ -82,8 +82,8 @@ override не є виправленням. Розділіть DTO на звич�
 ## Compiler каже, що немає span / concepts / consteval
 
 Перевірте language mode **C++20 у кожній translation unit**, включно з library
-`.cpp`. Сучасний compiler із C++17 mode теж відхилить цей API. У qmake
-manifests C++20 задається автоматично; власний build має задати його сам.
+`.cpp`. Сучасний compiler із C++17 mode теж відхилить цей API. У CMake
+C++20 задається автоматично; власний build має задати його сам.
 
 ## Linker не знаходить readFieldEncoded / callServiceEncoded
 

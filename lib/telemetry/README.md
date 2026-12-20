@@ -339,20 +339,14 @@ and enum facts; explicit enum dictionaries can replace automatic names.
 `TypeRegistry` deduplicates exact C++ types and records structural metadata;
 it carries no live owner addresses, values, units, limits or defaults.
 
-For qmake:
+A project without CMake takes the sources and include directories from the list CMake generates
+([Adding the SDK to a project without CMake](../../doc/ManualIntegration.md)).
 
-```qmake
-include(path/to/lib/telemetry/telemetry.pri)
-# Optional descriptor.bin / values.bin providers:
-CONFIG += resource_telemetry
-include(path/to/lib/integration/integration.pri)
-```
-
-`telemetry.pri` selects C++20 after including its dependencies and adds
+The CMake component `core` selects C++20 and adds
 `abi/StructuredAbi.cpp` and `model/Adapter.cpp` once. A manual build using the
 compiled adapter links those two objects. Header-only native calls and direct
-index calls do not require either object. Integration adds its compiled values
-adapter through `integration.pri`, including the selected adapter's Telemetry
+index calls do not require either object. The component `resource_adapter` adds its compiled values
+adapter, including the selected adapter's Telemetry
 and Resource dependencies. Generic resources do not select it implicitly.
 
 Modules exchanging in-memory views can call

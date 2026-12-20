@@ -5,10 +5,9 @@ This directory contains the header and MIT license from
 commit `813acab020fe9ef28fe7024989fb8d99c09a1b43`, with the local owning-assignment
 correction described below. The license remains unchanged.
 
-`delegate.pri` adds the header and its include directory to a qmake consumer.
 Telemetry's compact Getter/Setter implementation does not depend on this header.
-Its `DelegateRefSlot` and `DelegateSlot` do use it; `telemetry.pri` includes this
-dependency for the complete public umbrella. No Qt dependency, separate
+Its `DelegateRefSlot` and `DelegateSlot` do use it; the CMake component `core`
+brings this dependency for the complete public umbrella. No Qt dependency, separate
 compilation or machine-specific path is required.
 
 The bundled header SHA-256 is

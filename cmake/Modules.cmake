@@ -207,6 +207,11 @@ install(CODE [=[
 ]=])
 install(CODE "${_telemetry_path_guard}")
 
+# What a project without CMake needs is read from the same calls that build
+# the CMake targets: the include root a staged header set has in the source
+# tree, and the sources a target compiles (ManualIntegration.cmake writes it).
+include("${CMAKE_CURRENT_LIST_DIR}/ManualIntegrationRecord.cmake")
+
 # Copy only a component's public headers; never export the repository's lib root.
 function(telemetry_headers target module prefix source)
     set(_stage "${CMAKE_CURRENT_BINARY_DIR}/module-headers/${module}")
@@ -223,6 +228,8 @@ function(telemetry_headers target module prefix source)
         file(MAKE_DIRECTORY "${_parent}")
         configure_file("${source}/${_header}" "${_stage}/${prefix}/${_header}" COPYONLY)
     endforeach()
+    file(RELATIVE_PATH _source_relative "${PROJECT_SOURCE_DIR}" "${source}")
+    _telemetry_manual_include_root(${module} "${_source_relative}" "${prefix}")
     target_include_directories(${target} INTERFACE
         $<BUILD_INTERFACE:${_stage}>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/telemetry-${module}>)
@@ -234,6 +241,7 @@ function(telemetry_header target module path relative)
     get_filename_component(_parent "${_stage}/${relative}" DIRECTORY)
     file(MAKE_DIRECTORY "${_parent}")
     configure_file("${PROJECT_SOURCE_DIR}/${path}" "${_stage}/${relative}" COPYONLY)
+    _telemetry_manual_include_root(${module} "${path}" "${relative}")
     target_include_directories(${target} INTERFACE
         $<BUILD_INTERFACE:${_stage}>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/telemetry-${module}>)
@@ -469,8 +477,12 @@ foreach(_module IN LISTS _telemetry_modules)
     elseif(_module STREQUAL "host")
         telemetry_header(${_target} ${_module} lib/telemetry/Host.hpp telemetry/Host.hpp)
     endif()
+    _telemetry_manual_record_sources(${_module} ${_target})
     install(TARGETS ${_target} EXPORT TelemetryTargets ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 endforeach()
+# The file list for a project without CMake, written from what the loop above
+# just recorded (doc/ManualIntegration.md). Never edited by hand.
+include("${CMAKE_CURRENT_LIST_DIR}/ManualIntegration.cmake")
 if(qt_serial_transport IN_LIST _telemetry_selected)
     install(FILES "${COBS_ROOT}/LICENSE" DESTINATION ${CMAKE_INSTALL_DATADIR}/telemetry/dependencies/cobs)
 endif()

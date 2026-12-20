@@ -446,7 +446,7 @@ model.serviceIndex().callEncoded(id, input, output, workspace);
 Compiled Model adapter приймає `ModelView` за значенням і позичає його
 таблиці. Чотири вільні functions потребують `model/Adapter.cpp`.
 `abi/StructuredAbi.cpp` потрібний для explicit `requireStructuredAbi()`;
-qmake manifest додає обидва sources. Exact layout tag у adapter symbol та
+компонент `core` додає обидва sources. Exact layout tag у adapter symbol та
 explicit guard — різні linked boundaries, а не runtime checks кожного packet.
 Прямі index/header-defined native операції цих object files самі не потребують.
 
@@ -602,10 +602,9 @@ final WRITE ACK. На одному multiplexed transport pairing/serialization
 залишається application contract; нових полів у Resource/RPC wire немає.
 
 Optional [RpcMailbox](../RpcMailboxV1.md) використовує той самий packet
-processor і file array. Його qmake source обирається окремим
-`CONFIG += resource_telemetry_rpc`; Descriptor/Values `resource_telemetry`
-не компілює mailbox. Після вибору прапорців підключіть
-`lib/integration/integration.pri`, який додає Telemetry і Resource dependencies.
+processor і file array. Його source обирається окремим
+CMake-компонентом `rpc_server`; Descriptor/Values `resource_adapter`
+не компілює mailbox. Компонент `rpc_server` додає Telemetry і Resource dependencies.
 Повний [host example](../../examples/rpc_mailbox/README.md)
 публікує `/telemetry/rpc.bin`, складає RPC request у caller-owned bytes,
 передає їх через `client::makeWrite()`, а потім починає READ із zero та
@@ -665,9 +664,8 @@ requestId, operation та packed endpoint ID; fingerprint не додаєтьс�
 належать транспорту. Не подавайте `model.view()` temporary у Bind.
 
 Для цієї частини додайте `examples` до include path і явно компілюйте
-`examples/structured_protocol/Bind.cpp` та `Exchange.cpp`, або включіть
-`examples/structured_protocol/protocol.pri`. Звичайні telemetry/resource
-manifests ці handlers не підключають.
+`examples/structured_protocol/Bind.cpp` та `Exchange.cpp`. Звичайні telemetry/resource
+компоненти ці handlers не підключають.
 
 Exchange підтримує FieldWrite, Command і Service; Field reading можна
 робити прямим encoded доступом або Values. Correlation не є deduplication:
@@ -680,10 +678,11 @@ Exchange підтримує FieldWrite, Command і Service; Field reading мож
 Для resource packets додайте `lib/resource/protocol/Protocol.cpp`.
 Encoded приклад потребує також include directories `lib/boost_pfr/include`,
 `lib/magic_enum` та `lib/telemetry/model/Adapter.cpp` для чотирьох ModelView calls.
-Explicit ABI guard додає `lib/telemetry/abi/StructuredAbi.cpp`; звичайний qmake
-manifest і maintained приклади включають обидва sources. Direct catalog-index
+Explicit ABI guard додає `lib/telemetry/abi/StructuredAbi.cpp`; компонент `core`
+і maintained приклади включають обидва sources. Direct catalog-index
 encoded operations не потребують compiled adapter. Values додає свій
-`lib/integration/telemetry/v3/detail/Values.cpp`. `.pri` manifests описані у
+`lib/integration/telemetry/v3/detail/Values.cpp`. Список sources для проєкту без CMake генерує CMake:
+[Manual integration](../ManualIntegration.md); див. також
 [resource README](../../lib/resource/README.md) та
 [telemetry README](../../lib/telemetry/README.md).
 

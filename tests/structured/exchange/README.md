@@ -3,7 +3,7 @@
 The API correction of 2026-10-03 moved the implementation to
 `examples/structured_protocol` and namespace `example::structured_protocol`.
 This suite still exercises the same packet contract. Telemetry/resource core
-and their `.pri` files do not select or require this protocol. Packet-only
+and their CMake components do not select or require this protocol. Packet-only
 statuses are owned by the example; endpoint statuses remain in telemetry.
 The hardware figures/receipt below were refreshed on 2026-10-03 against
 the protocol-relocation snapshot. They predate the final `telemetry` namespace
@@ -33,9 +33,7 @@ python3 tests/structured/exchange/run.py --arm --cxx arm-none-eabi-g++ --build-d
 has its own log. The runner counts successful commands and expected rejections;
 these are not counts of individual C++ assertions. CI runs the full default
 runner, including host/sanitized/null-check jobs, ARM and retained board evidence.
-The core-only/v3 qmake provider test excludes example sources. The separate
-`qmake.pro` selects the example twice to check idempotent inclusion and calls
-both compiled handlers; an omitted source therefore fails to link.
+The example's sources are compiled only by this runner, never by a library component.
 
 ## Coverage
 

@@ -99,12 +99,12 @@ CMake-проєкт натомість бере компонент `device` і л
 `Adapter.cpp` реалізує чотири compiled encoded операції. Native виклики
 через handles і шляхи залишаються template API. `StructuredAbi.cpp` потрібний для ABI
 boundary, коли він використовується. Не додавайте ті самі sources двічі
-через власний список і `.pri` одночасно.
+через власний список і згенерований список одночасно.
 
 Local Native та direct catalog index calls не потребують цих `.cpp` самі
 по собі. [NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp) лінкується
 без compiled sources. Explicit `requireStructuredAbi()` — окрема залежність
-від `StructuredAbi.cpp`; стандартний `.pri` вже включає його. Header-only calls
+від `StructuredAbi.cpp`; компонент `core` вже включає його. Header-only calls
 все одно мають compile-time type/reflection dependencies; це не Flash-size обіцянка.
 
 Додаткові модулі підключаються за потреби:
@@ -118,22 +118,12 @@ Local Native та direct catalog index calls не потребують цих `.
 | Optional RPC mailbox | `<integration/telemetry/v3/RpcMailbox.hpp>`, `lib/integration/telemetry/v3/RpcMailbox.cpp`, разом із telemetry sources |
 | Optional Bind/Exchange example | `examples/structured_protocol/Bind.cpp` та `Exchange.cpp`, разом з telemetry sources |
 
-Для qmake достатньо manifests:
-
-```qmake
-include(path/to/telemetry/lib/telemetry/telemetry.pri)
-
-# Лише якщо потрібні telemetry Descriptor/Values files.
-CONFIG += resource_telemetry
-# Окремо, лише для RPC; можна обрати незалежно від Descriptor/Values.
-# CONFIG += resource_telemetry_rpc
-include(path/to/telemetry/lib/integration/integration.pri)
-```
-
-Integration manifest додає залежності вибраних providers. Для generic files без
-telemetry providers підключайте лише `lib/resource/resource.pri` без цих прапорців.
-Descriptor/Values-only збірка з `resource_telemetry` не компілює RPC source.
-Для native telemetry без files достатньо `lib/telemetry/telemetry.pri`.
+Для проєкту без CMake список sources, include directories і definitions для
+обраних компонентів генерує CMake (компоненти `core`, `resource_adapter`,
+`rpc_server` тощо); покрокова інструкція для STM32CubeIDE:
+[Adding the SDK to a project without CMake](../ManualIntegration.md).
+Descriptor/Values-only збірка (`resource_adapter`) не компілює RPC source.
+Для native telemetry без files достатньо компонента `core`.
 Є [готовий CMake example](../../examples/device_integration/CMakeLists.txt);
 це build прикладу, а не вимога переводити вашу прошивку на CMake.
 

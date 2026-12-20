@@ -24,6 +24,7 @@
 [JS/TS connection Session](ConnectionSession.md) ·
 [Optional structural metadata](GeneratedMetadata.md) ·
 [Installed SDK packages](SDKPackages.md) ·
+[A project without CMake (STM32CubeIDE)](ManualIntegration.md) ·
 [Optional Qt transport components](QtTransport.md) ·
 [Typed C++ Mixed Batch](StaticBatch.md) ·
 [Mixed Encoded Batch](MixedBatchEncoded.md) ·

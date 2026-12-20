@@ -8,7 +8,6 @@ Generated files and logs must be outside the checkout. Nothing accesses a board.
 python3 -B tests/batch/run.py --build-dir /tmp/telemetry-batch-gcc --cxx g++
 python3 -B tests/batch/run.py --build-dir /tmp/telemetry-batch-sanitized --cxx clang++-18 --sanitize
 python3 -B tests/batch/run.py --build-dir /tmp/telemetry-batch-arm --cxx arm-none-eabi-g++ --arm
-python3 -B tests/batch/qmake.py --build-dir /tmp/telemetry-batch-qmake --qmake qmake6
 ```
 
 Host execution covers canonical capability/request/reply bodies, whole-request
@@ -46,10 +45,6 @@ Flash deltas, total peak stack or physical MCU results.
 installed files, source inputs and generated artifacts. A successful run checks
 that neither the installed SDK nor source inputs changed during execution.
 
-The qmake runner separately checks nine source inventories, including static
-client selection/repeated includes and late
-opt-in, repeated includes, standalone server inclusion and combined ReadMany /
-Mixed Batch selection. It does not compile those qmake configurations. The
-independent module runner in `tests/modules` also checks that `batch_client`
+The independent module runner in `tests/modules` also checks that `batch_client`
 compiles without Telemetry Core and that `batch_server` has no Client/Resource
 dependency.
