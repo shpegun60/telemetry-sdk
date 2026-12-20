@@ -95,6 +95,27 @@ const record = (result, dynamic, request, reply) => {
 	};
 };
 
+// Four refused admissions on fresh clients: a header the descriptor does not match,
+// session 0, a second admission without confirmQuiescence(), a closed client.
+function refusals(dynamic)
+{
+	const make = () => {
+		const backend = EncodedBackend.fromExchange(async () => new Uint8Array(0));
+		return dynamic ? new DynamicClient({backend, timeoutMs : 5000})
+		               : new DeviceClient({backend, matchesHeader, timeoutMs : 5000});
+	};
+	const admit = (client, h, session) =>
+	    dynamic ? client.admit(schema, h, session) : client.admit(h, session);
+	const a = make(), b = make();
+	const wrong = new Uint8Array(64);
+	const out = [ admit(a, wrong, 17), admit(a, header, 0) ];
+	equal(admit(a, header, 17), Status.Ok);
+	out.push(admit(a, header, 17));
+	b.close();
+	out.push(admit(b, header, 17));
+	return out;
+}
+
 async function sequence(dynamic)
 {
 	await native('reset');
@@ -120,7 +141,7 @@ async function sequence(dynamic)
 	if (dynamic)
 		equal(client.admit(schema, header, 17), Status.Ok);
 	else
-		truth(client.admit(header, 17));
+		equal(client.admit(header, 17), Status.Ok);
 	const bind = (operation, id) => {
 		const result = client.bind(operation, id);
 		equal(result.status, Status.Ok);
@@ -195,7 +216,7 @@ async function sequence(dynamic)
 	if (dynamic)
 		equal(second.admit(schema, header, 17), Status.Ok);
 	else
-		truth(second.admit(header, 17));
+		equal(second.admit(header, 17), Status.Ok);
 	if (dynamic) {
 		const bound = second.bind('FieldWrite', 65536);
 		equal(bound.status, Status.Ok);
@@ -214,7 +235,8 @@ async function sequence(dynamic)
 	return {
 		name : dynamic ? 'js-dynamic' : 'js-static',
 		records : results.map((r, i) => record(r, dynamic, sent[i], replies[i])),
-		state
+		state,
+		refusals : refusals(dynamic)
 	};
 }
 
@@ -333,6 +355,9 @@ try {
 	equal(surfaces.map(s => s.name), [ 'cpp-static', 'cpp-dynamic', 'js-static', 'js-dynamic' ]);
 	for (const surface of surfaces) {
 		equal(surface.state, expectedState);
+		// One refused admission says the same in all four clients.
+		equal(surface.refusals,
+		      [ Status.NotAdmitted, Status.InvalidArgument, Status.Busy, Status.Closed ]);
 		equal(surface.records.map(r => r.operation), [ 1, 4, 2, 3, 5, 6, 4, 6, 1 ]);
 		equal(surface.records.map(r => r.hasValue),
 		      [ false, true, false, true, true, true, false, false, false ]);

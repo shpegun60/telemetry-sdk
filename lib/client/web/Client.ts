@@ -504,31 +504,50 @@ export class DeviceClient {
 	// Caller opens a fresh physical session and supplies its admitted descriptor header.
 	// One re-admission rule (A5, G4): session is the wire session, non-zero and free
 	// to repeat; every admission after the first needs confirmQuiescence() first.
-	admit(header: ByteInput, session: number): boolean
+	// Returns Status.Ok, or the reason the admission was refused, the same values
+	// the other clients give: Closed (close()d), RecoveryRequired, Busy (a
+	// confirmation, request or missing confirmQuiescence() in the way),
+	// InvalidArgument (session not a non-zero u32, header not bytes) and
+	// NotAdmitted (a header the descriptor identity refuses).
+	admit(header: ByteInput, session: number): ClientStatus
 	{
-		if (this.stopped || this.confirming || this.recoveryRequired || this.pending.length ||
-		    this.invocation || !this.quiescent || !u32(session) || session === 0)
-			return false;
+		const gate = (): ClientStatus => this.stopped          ? Status.Closed
+		                                 : this.recoveryRequired ? Status.RecoveryRequired
+		                                 : this.confirming || this.pending.length ||
+		                                           this.invocation || !this.quiescent
+		                                     ? Status.Busy
+		                                     : Status.Ok;
+		const refused = gate();
+		if (refused !== Status.Ok)
+			return refused;
+		if (!u32(session) || session === 0)
+			return Status.InvalidArgument;
 		let matches = false;
 		let declared: Uint8Array;
 		try {
 			declared = bytes(header).slice();
+		} catch {
+			return Status.InvalidArgument;
+		}
+		try {
 			matches = declared.length === 64 && this.identity(declared);
 		} catch {
-			return false;
+			return Status.NotAdmitted;
 		}
 		// The identity callback may synchronously close, admit or enqueue on this client.
-		if (!matches || this.stopped || this.confirming || this.recoveryRequired ||
-		    this.pending.length || this.invocation || !this.quiescent)
-			return false;
-		this.fingerprint = new DataView(declared!.buffer).getBigUint64(16, true);
+		const changed = gate();
+		if (changed !== Status.Ok)
+			return changed;
+		if (!matches)
+			return Status.NotAdmitted;
+		this.fingerprint = new DataView(declared.buffer).getBigUint64(16, true);
 		this.epoch = session;
 		++this.admissions;
 		this.quiescent = false;
 		this.nextId = 1;
 		this.admitted = true;
 		this.revoked = false;
-		return true;
+		return Status.Ok;
 	}
 
 	// Assertion by the application: old transport and remote retained session are closed/drained.

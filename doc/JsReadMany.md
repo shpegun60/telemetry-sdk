@@ -23,7 +23,7 @@ const client = new DeviceClient({backend, matchesHeader});
 
 async function readSelected(freshSession: number, observedHeader: Uint8Array,
                             trm1Bytes: Uint8Array) {
-    if (!client.admit(observedHeader, freshSession)) return;
+    if (client.admit(observedHeader, freshSession) !== Status.Ok) return;
 
     // Discover TRM1 through the application's Resource bootstrap before binding.
     const selected = client.bindReadMany(trm1Bytes,

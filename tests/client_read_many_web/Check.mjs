@@ -111,7 +111,7 @@ function fixture(options = {})
 	};
 	const client = new DeviceClient(
 	    {backend, clock, matchesHeader : () => true, timeoutMs : 100, maxPending : 4, ...options});
-	truth(client.admit(header, 1));
+	equal(client.admit(header, 1), Status.Ok);
 	return {client, clock, backend, started, disable : () => supported = false};
 }
 
@@ -141,10 +141,10 @@ equal(ReadManyStatus.Unavailable, 3);
 	const old = bound(f);
 	equal(f.client.generation, 1);
 	f.client.resetSession();
-	equal(f.client.admit(header, 1), false);
+	equal(f.client.admit(header, 1), Status.Busy);
 	truth(f.client.confirmQuiescence(
 	    {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
-	truth(f.client.admit(header, 1));
+	equal(f.client.admit(header, 1), Status.Ok);
 	equal([ f.client.session, f.client.generation ], [ 1, 2 ]);
 	equal((await f.client.readMany(old)).status, Status.NotAdmitted);
 	equal(f.started.length, 0);
@@ -339,7 +339,7 @@ for (const mutate of [b => b.subarray(1),
 	equal((await f.client.readMany(b)).status, Status.NotAdmitted);
 	truth(f.client.confirmQuiescence(
 	    {session : 1, txReleased : true, oldFramesExcluded : true, remoteSessionClosed : true}));
-	truth(f.client.admit(header, 2));
+	equal(f.client.admit(header, 2), Status.Ok);
 	equal((await f.client.readMany(b)).status, Status.NotAdmitted);
 }
 // Every body failure occurs before the first decoder, including a malformed last scalar.
@@ -488,7 +488,7 @@ for (const action of ['close', 'reset', 'readmit']) {
 					          oldFramesExcluded : true,
 					          remoteSessionClosed : true
 				          }));
-				          truth(f.client.admit(header, 2));
+				          equal(f.client.admit(header, 2), Status.Ok);
 			          }
 		          }
 		          return 42;
@@ -605,7 +605,7 @@ for (const operation of [1, 2, 3, 4, 5]) {
 				oldFramesExcluded : true,
 				remoteSessionClosed : true
 			}));
-			truth(f.client.admit(header, 2));
+			equal(f.client.admit(header, 2), Status.Ok);
 		}
 		return 0;
 	};

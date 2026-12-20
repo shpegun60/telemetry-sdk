@@ -69,7 +69,7 @@ const staticClient =
     new DeviceClient({backend : backend(), matchesHeader, timeoutMs : 5000, maxPending : 16});
 const dynamicClient = new DynamicClient({backend : backend(), timeoutMs : 5000, maxPending : 16});
 try {
-	truth(staticClient.admit(header, 17));
+	equal(staticClient.admit(header, 17), Status.Ok);
 	equal(dynamicClient.admit(schema, header, 17), Status.Ok);
 	equal(dynamicClient.schema, schema);
 	equal(dynamicClient.session, 17);
