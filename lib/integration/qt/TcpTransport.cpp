@@ -17,7 +17,7 @@ constexpr auto frameBytes =
 TcpTransport::TcpTransport(QObject* parent)
     : LinkTransport(std::make_unique<TcpLink>(2 * frameBytes),
                     std::make_unique<telemetry::integration::tcp::ProfileFramer>(),
-                    Options{60000, QStringLiteral("TCP")}, parent),
+                    Options{60000, QStringLiteral("TCP"), {}}, parent),
       tcp_(static_cast<TcpLink&>(link()))
 {}
 
