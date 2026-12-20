@@ -1,6 +1,6 @@
 /* Identical immutable values exposed by scalar or alternative aggregate Models. MIT. */
-#ifndef TELEMETRY_EXAMPLES_READ_COMPARISON_DATA_MODEL_HPP
-#define TELEMETRY_EXAMPLES_READ_COMPARISON_DATA_MODEL_HPP
+#ifndef TELEMETRY_TESTS_READ_MANY_DATA_MODEL_HPP
+#define TELEMETRY_TESTS_READ_MANY_DATA_MODEL_HPP
 #pragma once
 #include <telemetry/Telemetry.hpp>
 #include <telemetry/descriptor/Descriptor.hpp>
@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <utility>
 
-namespace read_comparison {
+namespace read_many_data {
 namespace ts = telemetry;
 inline constexpr auto data = [] {
 	std::array<std::uint32_t, 32> result{};
@@ -95,5 +95,5 @@ struct DataModel {
 
 using All8 = DataModel<8, 1>;
 using Sparse8of32 = DataModel<32, 4>;
-} // namespace read_comparison
+} // namespace read_many_data
 #endif

@@ -26,10 +26,6 @@ The [descriptor discovery suite](files_discovery/README.md) runs the discovery
 before admission without Qt, against a real `DeviceServer` with the heap
 trapped, and holds its Cortex-M7 object to code and stack budgets.
 
-The [read comparison](read_comparison/README.md) checks existing individual,
-aggregate and ValuesFile paths against the same values, with actual COBS byte
-accounting and observation-only host timings.
-
 The optional [Mixed Batch suite](batch/README.md) checks ordered Read/Write/Command/
 Service operations, global preflight, independent item results, explicit repeated
 execution, no-heap, relocated SDK consumers and offline Cortex-M7 roots. It uses
@@ -233,8 +229,6 @@ native little/big-endian targets and compares complete canonical wire files.
 It also executes resource client request/reply byte goldens, malformed-input
 controls and client/server round trips on both targets.
 [Source conventions](../tools/source_style/README.md) are checked in CI too.
-[ReadMany mapping checks](read_many_mapping/README.md) qualify experimental compact
-frames and a padded Service, allocation traps and separate installed ARM roots.
 [Production ReadMany checks](read_many/README.md) exercise the optional C++ Encoded
 mapping, real DynamicClient FIFO/lifecycle, relocated packages and allocation controls.
 

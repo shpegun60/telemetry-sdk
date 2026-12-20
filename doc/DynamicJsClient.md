@@ -116,5 +116,4 @@ result projections also prevent rebinding. `close()` is irreversible; `drained`
 includes logical/physical completion and these publication scopes.
 
 See the [native all-six-operation and lifecycle qualification](../tests/client_dynamic_web/README.md),
-[underlying client ownership](../lib/client/web/README.md), and
-[SDK/UX delivery boundary](SdkUxRoadmap.md). This component has no DOM, Qt or UI.
+[underlying client ownership](../lib/client/web/README.md). This component has no DOM, Qt or UI.

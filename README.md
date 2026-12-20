@@ -2,8 +2,7 @@
 
 Для host JS/TS почніть із [Connection Session](doc/ConnectionSession.md):
 `connectStatic({sdk, transport})` або `connectDynamic({transport})` керують
-підключенням і чинною FIFO. [Перевірений план спрощення SDK/UX](doc/HostApiRoadmap.md)
-відділяє готовий Session API від наступних етапів GUI.
+підключенням і чинною FIFO.
 
 Оберіть точку входу за своїм завданням:
 
@@ -17,7 +16,7 @@
 | Виконати Command через універсальну форму аргументів | [Command Workbench: аргументи та Execute](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#command-arguments-and-execute) |
 | Викликати Service і переглянути відповідь без Generated SDK | [Service Workbench: Request та Response](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#service-requests-and-responses) |
 | Виконати кілька Read / Write / Command / Service одним Encoded-запитом | [Mixed Batch: контракт і повтори](doc/MixedBatchEncoded.md), [готовий host-приклад](examples/batch/README.md) |
-| Порівняти читання окремих полів, aggregate Field та ValuesFile | [Вимірювальний приклад](examples/read_comparison/README.md) |
+| Порівняти читання окремих полів, aggregate Field та ValuesFile | [Виміряні результати](doc/ReadManyEvidence.md) |
 | Підключити NUCLEO-H7S3L8 через UART/DMA | [Прошивка плати](examples/nucleo_h7s3l8/README.md), [serial-збірка Inspector](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#nucleo-h7s3l8-through-st-link-serial) |
 | Підключити окремі модулі до CMake або qmake | [Модулі, залежності та build targets](doc/Modules.md) |
 
