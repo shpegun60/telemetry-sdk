@@ -25,7 +25,7 @@ being read, and a device's push is delivered as `pushReceived()` instead of endi
 connection. Resource frames still have to fit the serial profile's 2048-byte body. A program
 that drives `SerialTransport` directly and waits for `descriptorReceived()` or
 `transportError()` must also handle `filesOnlyReached()`: a device with a listed but
-unusable descriptor used to end in `transportError()` and now ends there. The
+unusable descriptor used to end in `transportError()` and now ends in `filesOnlyReached()`. The
 `read_many_uart` example does.
 
 For `LinkTransport` subclasses: `Options` carries a `Texts` member (the wording of the
