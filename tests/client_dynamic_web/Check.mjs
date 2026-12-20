@@ -106,7 +106,7 @@ const readManyReply = (id, payload) => {
 	equal(new DataView(changed.buffer, changed.byteOffset).getBigUint64(16, true),
 	      model.fingerprint);
 	truth(!matchesDescriptorHeader(model, changed));
-	equal(f.client.admit(model, changed, 18), Status.InvalidArgument);
+	equal(f.client.admit(model, changed, 18), Status.NotAdmitted);
 	equal(f.client.admit({...model}, header, 18), Status.InvalidArgument);
 	equal(f.started.length, 0);
 	equal(f.client.pendingCount, 0);

@@ -119,7 +119,7 @@ export class DynamicClient {
         try {
             const header = ownBytes(observedHeader);
             if (!matchesDescriptorHeader(model, header))
-                return Status.InvalidArgument;
+                return Status.NotAdmitted;
             if (revision !== this.#revision || this.#closed)
                 return this.#closed ? Status.Closed : Status.NotAdmitted;
             this.#candidate = { model };
