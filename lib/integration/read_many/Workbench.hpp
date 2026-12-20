@@ -46,15 +46,18 @@ private:
 	}
 
 	template<class W>
-	[[nodiscard]] static client::Status gate(const W& owner) noexcept
+	[[nodiscard]] static client::Status gate(const W& owner, bool operationMayBeOut) noexcept
 	{
 		const auto status = owner.readOnlyGate();
 		if (status != client::Status::Ok)
 			return status;
-		// A read neither selects a Field nor changes a draft, and no phase of the
-		// Workbench - writing, refreshing, executing - is a reason to refuse it:
-		// it is refused only while a publication or a completion is running.
-		if (owner.publishing_ || owner.completionActive_)
+		// While an operation is out (Executing) a read through the session is
+		// not refused: one change is out at a time, never a reason to refuse a
+		// read. The Workbench's own execute, write and refresh still refuse it.
+		if (owner.publishing_ || owner.completionActive_ ||
+		    owner.phase_ == workbench::Phase::Writing ||
+		    owner.phase_ == workbench::Phase::Refreshing ||
+		    (owner.phase_ == workbench::Phase::Executing && !operationMayBeOut))
 			return client::Status::Busy;
 		return client::Status::Ok;
 	}
@@ -113,11 +116,11 @@ private:
 
 public:
 	template<class W, class B>
-	[[nodiscard]] static ReadManyBindingResult bind(W& owner, B& backend,
-	                                                wire::Capability capability,
-	                                                std::span<const std::uint32_t> ids) noexcept
+	[[nodiscard]] static ReadManyBindingResult
+	bind(W& owner, B& backend, wire::Capability capability, std::span<const std::uint32_t> ids,
+	     bool operationMayBeOut) noexcept
 	{
-		const auto status = gate(owner);
+		const auto status = gate(owner, operationMayBeOut);
 		if (status != client::Status::Ok)
 			return {status, {}};
 		const FlagScope publication{publishing(owner)};
@@ -129,11 +132,12 @@ public:
 
 	template<class W, class F>
 	[[nodiscard]] static client::Submission many(W& owner, const ReadManyBinding& binding,
-	                                             F&& callback, std::uint32_t timeout) noexcept
+	                                             F&& callback, std::uint32_t timeout,
+	                                             bool operationMayBeOut) noexcept
 	{
 		static_assert(std::is_nothrow_invocable_v<std::decay_t<F>&, const ReadManyResult&>,
 		              "Workbench ReadMany completion must be noexcept");
-		const auto status = gate(owner);
+		const auto status = gate(owner, operationMayBeOut);
 		if (status != client::Status::Ok)
 			return {status, {}};
 		if (!ReadManyAccess::current(owner.readOnlyClient(), binding))
@@ -148,11 +152,12 @@ public:
 
 	template<class W, class F>
 	[[nodiscard]] static client::Submission field(W& owner, const dynamic::EndpointBinding& binding,
-	                                              F&& callback, std::uint32_t timeout) noexcept
+	                                              F&& callback, std::uint32_t timeout,
+	                                              bool operationMayBeOut) noexcept
 	{
 		static_assert(std::is_nothrow_invocable_v<std::decay_t<F>&, const dynamic::DynamicResult&>,
 		              "Workbench Field value completion must be noexcept");
-		const auto status = gate(owner);
+		const auto status = gate(owner, operationMayBeOut);
 		if (status != client::Status::Ok)
 			return {status, {}};
 		if (!owner.readOnlyClient().isCurrent(binding))
@@ -175,28 +180,30 @@ public:
 // explicitly select 768 bytes for a small GUI callback, leaving defaults intact.
 template<std::size_t N, std::size_t P, std::size_t S, std::size_t C, class B>
     requires std::is_convertible_v<B*, client::Backend*>
-[[nodiscard]] ReadManyBindingResult bindReadMany(workbench::WorkbenchModel<N, P, S, C>& owner,
-                                                 B& backend, wire::Capability capability,
-                                                 std::span<const std::uint32_t> ids) noexcept
+[[nodiscard]] ReadManyBindingResult
+bindReadMany(workbench::WorkbenchModel<N, P, S, C>& owner, B& backend, wire::Capability capability,
+             std::span<const std::uint32_t> ids, bool operationMayBeOut = false) noexcept
 {
-	return detail::WorkbenchAccess::bind(owner, backend, capability, ids);
+	return detail::WorkbenchAccess::bind(owner, backend, capability, ids, operationMayBeOut);
 }
 
 template<std::size_t N, std::size_t P, std::size_t S, std::size_t C, class F>
-[[nodiscard]] client::Submission readMany(workbench::WorkbenchModel<N, P, S, C>& owner,
-                                          const ReadManyBinding& binding, F&& callback,
-                                          std::uint32_t timeoutMs = 30000) noexcept
+[[nodiscard]] client::Submission
+readMany(workbench::WorkbenchModel<N, P, S, C>& owner, const ReadManyBinding& binding, F&& callback,
+         std::uint32_t timeoutMs = 30000, bool operationMayBeOut = false) noexcept
 {
-	return detail::WorkbenchAccess::many(owner, binding, std::forward<F>(callback), timeoutMs);
+	return detail::WorkbenchAccess::many(owner, binding, std::forward<F>(callback), timeoutMs,
+	                                     operationMayBeOut);
 }
 
 template<std::size_t N, std::size_t P, std::size_t S, std::size_t C, class F>
 [[nodiscard]] client::Submission readFieldValue(workbench::WorkbenchModel<N, P, S, C>& owner,
                                                 const dynamic::EndpointBinding& binding,
-                                                F&& callback,
-                                                std::uint32_t timeoutMs = 30000) noexcept
+                                                F&& callback, std::uint32_t timeoutMs = 30000,
+                                                bool operationMayBeOut = false) noexcept
 {
-	return detail::WorkbenchAccess::field(owner, binding, std::forward<F>(callback), timeoutMs);
+	return detail::WorkbenchAccess::field(owner, binding, std::forward<F>(callback), timeoutMs,
+	                                      operationMayBeOut);
 }
 } // namespace telemetry::integration::read_many
 #endif // TELEMETRY_INTEGRATION_READ_MANY_WORKBENCH_HPP

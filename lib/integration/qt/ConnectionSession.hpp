@@ -475,7 +475,7 @@ public:
 			if (!callback)
 				return {client::Status::InvalidArgument, {}};
 		const auto binding =
-		    read_many::bindReadMany(owner->inspector, owner->backend, *owner->readMany, ids);
+		    read_many::bindReadMany(owner->inspector, owner->backend, *owner->readMany, ids, true);
 		if (!binding)
 			return {binding.status, {}};
 		return pumpAfter(read_many::readMany(
@@ -484,7 +484,7 @@ public:
 		        const read_many::ReadManyResult& result) mutable noexcept {
 			    callable(result);
 		    },
-		    timeoutMs));
+		    timeoutMs, true));
 	}
 
 	template<class F>
@@ -515,7 +515,7 @@ public:
 		        const dynamic::DynamicResult& result) mutable noexcept {
 			    callable(result);
 		    },
-		    timeoutMs));
+		    timeoutMs, true));
 	}
 
 	// A Field, a Command or a Service by its path, resolved once against this
