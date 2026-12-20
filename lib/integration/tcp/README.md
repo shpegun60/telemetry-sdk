@@ -32,7 +32,8 @@ namespace tcp = telemetry::integration::tcp;
 tcp::DeviceServer<model, {.files = 1, .pushFields = 32}> server{
     resource::file("/logs/events.csv", eventLog)};
 
-std::span<const std::byte> held;                // bytes received and not yet taken
+std::array<std::span<const std::byte>, 4> queue;  // chunks received and not yet taken, oldest first
+std::size_t queued = 0;                           // each chunk's storage stays valid until taken
 
 void flush() {                                    // sends what is due and waits
     for (auto out = server.outgoing(nowMs(), socketWritable()); !out.empty();
@@ -44,14 +45,19 @@ void flush() {                                    // sends what is due and waits
 
 void pump() {                                     // after every receive and from the main loop
     flush();
-    while (!held.empty()) {
-        const auto fed = server.receive(held);    // at most one request
-        held = held.subspan(fed.consumed);
+    while (queued != 0) {
+        const auto fed = server.receive(queue[0]);   // at most one request
+        queue[0] = queue[0].subspan(fed.consumed);
         flush();
+        if (queue[0].empty()) {                   // taken: the next chunk follows it
+            for (std::size_t i = 1; i < queued; ++i)
+                queue[i - 1] = queue[i];
+            --queued;
+        }
         if (fed.status == tcp::Status::Blocked)
-            return;                               // a reply waits: the rest stays in `held`
-        if (fed.status != tcp::Status::Ready) {
-            held = {};                            // NeedMore: wait for bytes; else closed
+            return;                               // a reply waits: the rest stays queued
+        if (fed.status != tcp::Status::Ready && fed.status != tcp::Status::NeedMore) {
+            queued = 0;                           // closed: drop what is left
             return;
         }
     }
@@ -59,12 +65,15 @@ void pump() {                                     // after every receive and fro
 
 void accepted() {                                 // each new connection, before its bytes
     server.accept();
-    held = {};
+    queued = 0;
 }
 
-void received(std::span<const std::byte> chunk) { // chunk stays valid until `held` is empty
-    held = chunk;
+bool received(std::span<const std::byte> chunk) { // false: full, offer it again after pump()
+    if (queued == queue.size())
+        return false;
+    queue[queued++] = chunk;                      // after what is held, never instead of it
     pump();
+    return true;
 }
 ```
 <!-- loop:end -->
@@ -73,8 +82,8 @@ void received(std::span<const std::byte> chunk) { // chunk stays valid until `he
 clock, "the socket can take bytes" and the copy into the transport.
 [Loop.cpp](../../../examples/device_server_loop/Loop.cpp) holds this block
 byte for byte beside fake ones, and `tests/docs/run.py` compiles it, runs it
-(one chunk with two requests, the socket not writable: both are answered once
-it is) and fails when the README and the file differ.
+(two requests in one chunk and a third in the next, the socket not writable:
+all three are answered once it is) and fails when the README and the file differ.
 
 - `outgoing()` gives the reply to the last request first, else a push that is
   due, else nothing; the same bytes come back until `sent()`. With
@@ -82,8 +91,12 @@ it is) and fails when the README and the file differ.
   skipped and the host counts it missed.
 - `receive()` takes one request at a time. While a reply waits it takes no
   bytes (`Blocked`); keep the rest and feed it after `sent()` - the loop above
-  keeps it in `held` and `pump()` offers it again, from the main loop, once
-  the socket is writable. Dropping it would lose a pipelined request.
+  keeps it in `queue` and `pump()` offers it again, from the main loop, once
+  the socket is writable. A chunk that arrives meanwhile goes in the queue
+  after it, never in its place; when the queue is full `received()` returns
+  false and the transport must hold the chunk back (lwIP: keep the pbuf,
+  do not call `tcp_recved()`) and offer it again after `pump()`. Dropping
+  either would lose a pipelined request.
 - `accept()` starts a new connection on the same objects: no session, no
   subscription, nothing pending. A firmware's static object therefore serves
   every connection, not only the first.

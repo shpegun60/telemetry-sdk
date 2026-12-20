@@ -72,7 +72,8 @@ namespace tcp = telemetry::integration::tcp;
 tcp::DeviceServer<model, {.files = 1, .pushFields = 32}> server{
     resource::file("/logs/events.csv", eventLog)};
 
-std::span<const std::byte> held;                // bytes received and not yet taken
+std::array<std::span<const std::byte>, 4> queue;  // chunks received and not yet taken, oldest first
+std::size_t queued = 0;                           // each chunk's storage stays valid until taken
 
 void flush() {                                    // sends what is due and waits
     for (auto out = server.outgoing(nowMs(), socketWritable()); !out.empty();
@@ -84,14 +85,19 @@ void flush() {                                    // sends what is due and waits
 
 void pump() {                                     // after every receive and from the main loop
     flush();
-    while (!held.empty()) {
-        const auto fed = server.receive(held);    // at most one request
-        held = held.subspan(fed.consumed);
+    while (queued != 0) {
+        const auto fed = server.receive(queue[0]);   // at most one request
+        queue[0] = queue[0].subspan(fed.consumed);
         flush();
+        if (queue[0].empty()) {                   // taken: the next chunk follows it
+            for (std::size_t i = 1; i < queued; ++i)
+                queue[i - 1] = queue[i];
+            --queued;
+        }
         if (fed.status == tcp::Status::Blocked)
-            return;                               // a reply waits: the rest stays in `held`
-        if (fed.status != tcp::Status::Ready) {
-            held = {};                            // NeedMore: wait for bytes; else closed
+            return;                               // a reply waits: the rest stays queued
+        if (fed.status != tcp::Status::Ready && fed.status != tcp::Status::NeedMore) {
+            queued = 0;                           // closed: drop what is left
             return;
         }
     }
@@ -99,12 +105,15 @@ void pump() {                                     // after every receive and fro
 
 void accepted() {                                 // each new connection, before its bytes
     server.accept();
-    held = {};
+    queued = 0;
 }
 
-void received(std::span<const std::byte> chunk) { // chunk stays valid until `held` is empty
-    held = chunk;
+bool received(std::span<const std::byte> chunk) { // false: full, offer it again after pump()
+    if (queued == queue.size())
+        return false;
+    queue[queued++] = chunk;                      // after what is held, never instead of it
     pump();
+    return true;
 }
 // loop:end
 // clang-format on
@@ -135,27 +144,31 @@ int main()
 	CHECK(server.fault() == tcp::DeviceServerFault::None);
 	accepted();
 	writable = false;
-	received(two);
-	CHECK(replies == 0);     // nothing could be sent yet
-	CHECK(held.size() == 9); // the second request was kept, not dropped
+	CHECK(received(two));
+	CHECK(replies == 0);                          // nothing could be sent yet
+	CHECK(queued == 1 && queue[0].size() == 9);   // the second request was kept, not dropped
+	// A third request arrives in another chunk while the second still waits.
+	std::array<std::byte, 9> third{};
+	third[0] = std::byte{1};
+	CHECK(received(third) && replies == 0 && queued == 2);
 	writable = true;
-	pump();              // the main loop's next turn
-	CHECK(replies == 2); // both requests were answered
-	CHECK(held.empty());
+	pump();                                       // the main loop's next turn
+	CHECK(replies == 3);                          // all three requests were answered
+	CHECK(queued == 0);
 
 	// With a writable socket the same chunk is answered in one call.
 	accepted();
 	replies = 0;
 	received(two);
-	CHECK(replies == 2 && held.empty());
+	CHECK(replies == 2 && queued == 0);
 
 	// A request split over two chunks needs no help from the loop.
 	accepted();
 	replies = 0;
 	received(std::span<const std::byte>(two).first(4));
-	CHECK(replies == 0 && held.empty());
+	CHECK(replies == 0 && queued == 0);
 	received(std::span<const std::byte>(two).subspan(4, 5));
-	CHECK(replies == 1 && held.empty());
+	CHECK(replies == 1 && queued == 0);
 
 	std::printf("Device server loop guide: %u checks passed\n", checks);
 	return failures == 0 ? 0 : 1;
