@@ -34,12 +34,17 @@ what the producer writes and what the three decoders read. No board is used.
   variants with a later advisory and an application tag, reading the same
   limits.
 - [`Negative.cpp`](Negative.cpp), compiled: `CASE=0` holds the accepted forms
-  and must build; each of 18 refused cases must fail with its own message - a
+  and must build; each of 25 refused cases must fail with its own message - a
   misspelt member, a range on a `bool`, a unit on an enum, a bound that does
   not fit, low above high, a unit too long or with a control character, a
   default outside its range, a limit written twice, and the Field options on
   a `bool`, a struct, out of range or reversed, a step of zero and a step on
-  a `bool`.
+  a `bool`; an enum default that is no entry of its dictionary (in a struct, in
+  an array inside a struct, and as a Field option); a 64-bit bound of exactly
+  2^63 or 2^64; and a step of 2^63. Built with `TELEMETRY_VALUE_LIMITS=0`,
+  `Producer.cpp` also holds a Field with options to the size of the same Field
+  without them. The group-tree suite holds the path indices that overflow
+  `std::size_t` (host and ARM).
 
 ```sh
 python3 tests/value_limits/run.py --cxx g++ --build-dir /tmp/value-limits

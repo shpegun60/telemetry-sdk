@@ -50,6 +50,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <limits>
 #include <optional>
 #include <string_view>
 #include <tuple>
@@ -236,6 +237,12 @@ consteval std::size_t pathMemberIndex() noexcept
 		return 0;
 }
 
+// A build error: the index in a path does not fit std::size_t.
+[[noreturn]] inline void pathIndexDoesNotFit() noexcept
+{
+	std::abort();
+}
+
 // The digits after '[': their end, and their decimal value.
 template<EndpointPath P, std::size_t Pos>
 consteval std::size_t digitsEnd() noexcept
@@ -250,8 +257,12 @@ template<EndpointPath P, std::size_t Pos>
 consteval std::size_t digitsValue() noexcept
 {
 	std::size_t value = 0;
-	for (auto at = Pos; at < digitsEnd<P, Pos>(); ++at)
-		value = value * 10 + static_cast<std::size_t>(P.view()[at] - '0');
+	for (auto at = Pos; at < digitsEnd<P, Pos>(); ++at) {
+		const auto digit = static_cast<std::size_t>(P.view()[at] - '0');
+		if (value > (std::numeric_limits<std::size_t>::max() - digit) / 10u)
+			pathIndexDoesNotFit();
+		value = value * 10u + digit;
+	}
 	return value;
 }
 

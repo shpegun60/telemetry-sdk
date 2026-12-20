@@ -36,6 +36,9 @@ REFUSALS = {
     9: 'limitWrittenTwice', 10: 'range\\(\\) takes a Field of a number', 11: 'unit\\(\\) takes a Field of a number',
     12: "A struct Field's defaults are its type's", 13: 'boundDoesNotFitType', 14: 'defaultOutsideRange',
     15: 'unitNotValid', 16: 'rangeLowAboveHigh', 17: 'stepNotPositive', 18: 'step\\(\\) takes a Field of a number',
+    19: 'enumDefaultNotInDictionary', 20: 'enumDefaultNotInDictionary', 21: 'enumDefaultNotInDictionary',
+    22: 'enumDefaultNotInDictionary', 23: 'boundDoesNotFitType', 24: 'boundDoesNotFitType',
+    25: 'boundDoesNotFitType',
 }
 
 
