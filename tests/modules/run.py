@@ -104,7 +104,9 @@ for _module in MODULES:
                             'integration/qt/SerialTransport.hpp',
                             'integration/qt/SessionTransport.hpp',
                             'integration/qt/DeviceListener.hpp',
-                            'integration/serial/Profile.hpp')
+                            'integration/serial/Profile.hpp',
+                            'integration/serial/CobsFramer.hpp',
+                            'integration/qt/SerialLink.hpp')
     if _module != 'batch_static_client':
         FORBIDDEN[_module] += ('integration/batch/StaticClient.hpp',)
     if _module != 'read_many_static_client':
