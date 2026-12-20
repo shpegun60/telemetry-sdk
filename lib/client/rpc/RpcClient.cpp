@@ -67,7 +67,7 @@ RpcClientStatus RpcClient::startSession(std::uint32_t generation,
 {
 	if (active())
 		return RpcClientStatus::Busy;
-	if (generation == 0 || generation <= generation_)
+	if (generation == 0)
 		return RpcClientStatus::InvalidGeneration;
 	generation_ = generation;
 	transactionId_ = lastTransactionId;

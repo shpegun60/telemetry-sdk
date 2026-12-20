@@ -112,7 +112,7 @@ static void operations() noexcept
 	const auto previous = h.client.resultBytes();
 	std::array<std::byte, 5> retained{};
 	std::copy(previous.begin(), previous.end(), retained.begin());
-	CHECK(h.client.startSession(1) == CS::InvalidGeneration);
+	CHECK(h.client.startSession(0) == CS::InvalidGeneration);
 	CHECK(h.client.resultBytes().size() == 5 &&
 	      std::equal(retained.begin(), retained.end(), previous.begin()));
 	CHECK(h.client.beginCommand(resetCommand) == CS::Ok);
@@ -266,8 +266,12 @@ static void deadlinesAndGeneration() noexcept
 	h.client.loseSession(1);
 	CHECK(h.client.status() == CS::OutcomeUnknown &&
 	      h.client.diagnostic().cause == CS::SessionLost);
-	CHECK(h.client.startSession(1) == CS::InvalidGeneration);
+	CHECK(h.client.startSession(0) == CS::InvalidGeneration);
 	CHECK(h.client.status() == CS::OutcomeUnknown);
+	// A wire session may repeat or go down once the caller has the evidence.
+	CHECK(h.client.startSession(1) == CS::Ok);
+	CHECK(h.client.startSession(2, UINT32_MAX - 1) == CS::Ok);
+	CHECK(h.client.startSession(1, UINT32_MAX - 1) == CS::Ok);
 	CHECK(h.client.startSession(2, UINT32_MAX - 1) == CS::Ok);
 	CHECK(h.client.beginCommand(resetCommand) == CS::Ok);
 	p = h.client.nextPacket();

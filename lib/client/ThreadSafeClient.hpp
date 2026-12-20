@@ -71,6 +71,14 @@ public:
 		return r;
 	}
 
+	template<class... Args>
+	Submission submitResource(Args&&... args) noexcept
+	{
+		auto r = client_.submitResource(std::forward<Args>(args)...);
+		wake();
+		return r;
+	}
+
 	bool cancel(RequestHandle handle) noexcept
 	{
 		const bool r = client_.cancel(handle);
