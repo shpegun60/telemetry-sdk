@@ -60,9 +60,9 @@ int main()
 	check(outgoing.requestId == UINT32_MAX && outgoing.generation == 2);
 	check(client.onSendAccepted(2, UINT32_MAX));
 	std::array<std::byte, 14> ack{};
-	resource::protocol::client::detail::store(resource::Output{ack}, 1,
-	                                          ::telemetry::protocol::rpc::rpcCursor(1, 24));
-	resource::protocol::client::detail::store(resource::Output{ack}, 9, std::uint32_t{24});
+	::telemetry::wire_bytes::storeLe(resource::Output{ack}, 1,
+	                                 ::telemetry::protocol::rpc::rpcCursor(1, 24));
+	::telemetry::wire_bytes::storeLe(resource::Output{ack}, 9, std::uint32_t{24});
 	ack[13] = std::byte{1};
 	check(client.onReply(ack, 2, UINT32_MAX));
 	check(!client.nextPacket());

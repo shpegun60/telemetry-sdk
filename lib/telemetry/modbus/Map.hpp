@@ -64,6 +64,7 @@
 #include <telemetry/model/TreePath.hpp>
 #include <telemetry/type/Descriptor.hpp>
 #include <telemetry/type/WireTypes.hpp>
+#include <wire/Bytes.hpp>
 #include <algorithm>
 #include <bit>
 #include <array>
@@ -323,32 +324,21 @@ struct RangeEntry {
 	ScalarCode code = ScalarCode::U8;
 };
 
+// Bytes of a scalar's value; 1 for a code that is none (it never reaches here).
 constexpr std::uint32_t scalarSize(ScalarCode code) noexcept
 {
-	switch (code) {
-		case ScalarCode::U16:
-		case ScalarCode::S16:
-			return 2;
-		case ScalarCode::U32:
-		case ScalarCode::S32:
-		case ScalarCode::F32:
-			return 4;
-		case ScalarCode::U64:
-		case ScalarCode::S64:
-		case ScalarCode::F64:
-			return 8;
-		default:
-			return 1;
-	}
+	const auto bytes = scalarBytes(code);
+	return bytes != 0 ? bytes : 1u;
 }
 
+// Up to size bytes at `at` as little-endian bits; the bytes the area lacks read as zero.
 constexpr std::uint64_t areaBits(std::span<const std::byte> area, std::size_t at,
                                  std::uint32_t size) noexcept
 {
-	std::uint64_t bits = 0;
-	for (std::uint32_t i = 0; i < size && at + i < area.size(); ++i)
-		bits |= std::uint64_t(std::to_integer<std::uint8_t>(area[at + i])) << (8 * i);
-	return bits;
+	if (at >= area.size())
+		return 0;
+	const std::size_t left = area.size() - at;
+	return wire_bytes::loadLeBits(area.subspan(at, size < left ? size : left));
 }
 
 // The value of the Range attribute in an attribute area, or an empty span.

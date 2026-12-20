@@ -13,6 +13,8 @@
 #define TELEMETRY_PROTOCOL_ENCODED_WIRE_HPP
 #pragma once
 
+#include "Bytes.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -81,21 +83,6 @@ struct BuildResult {
 };
 
 namespace detail {
-[[nodiscard]] constexpr std::uint32_t load32(std::span<const std::byte> bytes,
-                                             std::size_t offset) noexcept
-{
-	std::uint32_t value = 0;
-	for (unsigned i = 0; i < 4; ++i)
-		value |= std::uint32_t(std::to_integer<unsigned>(bytes[offset + i])) << (8 * i);
-	return value;
-}
-
-constexpr void store32(std::span<std::byte> bytes, std::size_t offset, std::uint32_t value) noexcept
-{
-	for (unsigned i = 0; i < 4; ++i)
-		bytes[offset + i] = std::byte((value >> (8 * i)) & 0xffu);
-}
-
 [[nodiscard]] constexpr bool validDispatch(std::uint8_t value) noexcept
 {
 	return value == 0 || (value >= 4 && value <= 9);
@@ -169,7 +156,7 @@ constexpr void store32(std::span<std::byte> bytes, std::size_t offset, std::uint
 {
 	if (frame.size() < headerBytes)
 		return {Status::Truncated};
-	if (detail::load32(frame, 0) != magic)
+	if (wire_bytes::loadLe<std::uint32_t>(frame, 0) != magic)
 		return {Status::InvalidMagic};
 	if (frame[4] != std::byte{version})
 		return {Status::InvalidVersion};
@@ -181,11 +168,11 @@ constexpr void store32(std::span<std::byte> bytes, std::size_t offset, std::uint
 	Header header{flags == 1,
 	              static_cast<Operation>(std::to_integer<unsigned>(frame[6])),
 	              std::to_integer<std::uint8_t>(frame[7]),
-	              detail::load32(frame, 8),
-	              detail::load32(frame, 12),
-	              detail::load32(frame, 16),
-	              detail::load32(frame, 20),
-	              detail::load32(frame, 24),
+	              wire_bytes::loadLe<std::uint32_t>(frame, 8),
+	              wire_bytes::loadLe<std::uint32_t>(frame, 12),
+	              wire_bytes::loadLe<std::uint32_t>(frame, 16),
+	              wire_bytes::loadLe<std::uint32_t>(frame, 20),
+	              wire_bytes::loadLe<std::uint32_t>(frame, 24),
 	              std::to_integer<std::uint8_t>(frame[28])};
 	const auto status = validate(header);
 	if (status != Status::Ok)
@@ -208,16 +195,16 @@ constexpr void store32(std::span<std::byte> bytes, std::size_t offset, std::uint
 	// The destination may cover the native Header object. Preserve all source
 	// fields before publishing bytes, including its bool representation.
 	const Header value = header;
-	detail::store32(output, 0, magic);
+	wire_bytes::storeLe<std::uint32_t>(output, 0, magic);
 	output[4] = std::byte{version};
 	output[5] = std::byte(value.reply ? 1 : 0);
 	output[6] = std::byte(static_cast<std::uint8_t>(value.operation));
 	output[7] = std::byte{value.dispatch};
-	detail::store32(output, 8, value.session);
-	detail::store32(output, 12, value.requestId);
-	detail::store32(output, 16, value.endpoint);
-	detail::store32(output, 20, value.payloadBytes);
-	detail::store32(output, 24, value.expectedResponseBytes);
+	wire_bytes::storeLe<std::uint32_t>(output, 8, value.session);
+	wire_bytes::storeLe<std::uint32_t>(output, 12, value.requestId);
+	wire_bytes::storeLe<std::uint32_t>(output, 16, value.endpoint);
+	wire_bytes::storeLe<std::uint32_t>(output, 20, value.payloadBytes);
+	wire_bytes::storeLe<std::uint32_t>(output, 24, value.expectedResponseBytes);
 	output[28] = std::byte{value.endpointStatus};
 	output[29] = output[30] = output[31] = std::byte{0};
 	return Status::Ok;

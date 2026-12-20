@@ -191,9 +191,9 @@ public:
 		const bool finalWrite =
 		    request.size() >= protocol::wire::writeRequestHeaderSize &&
 		    request[0] == std::byte(protocol::Op::Write) && request[13] == std::byte{1} &&
-		    protocol::client::detail::load<FileIndex>(request, 1) == binding.rpcFile;
+		    ::telemetry::wire_bytes::loadLe<FileIndex>(request, 1) == binding.rpcFile;
 		const std::uint32_t submitted =
-		    finalWrite ? protocol::client::detail::load<std::uint16_t>(request, 14) : 0;
+		    finalWrite ? ::telemetry::wire_bytes::loadLe<std::uint16_t>(request, 14) : 0;
 		if (finalWrite && slot.serial == UINT32_MAX)
 			return {RpcSessionStatus::Exhausted};
 		const auto before = binding.mailbox->state();

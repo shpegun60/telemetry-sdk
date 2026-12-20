@@ -18,6 +18,7 @@
 #define TELEMETRY_PROTOCOL_SUBSCRIBE_WIRE_HPP
 #pragma once
 
+#include "Bytes.hpp"
 #include "EncodedWire.hpp"
 #include "ReadManyWire.hpp"
 
@@ -63,25 +64,6 @@ enum class Mode : std::uint8_t {
 };
 
 inline constexpr std::uint8_t modeEvery = 1, modeChanged = 2; // capability bits
-
-namespace detail {
-template<class T>
-[[nodiscard]] constexpr T load(Input bytes, std::size_t offset) noexcept
-{
-	T value = 0;
-	for (std::size_t i = 0; i < sizeof(T); ++i)
-		value =
-		    static_cast<T>(value | (T(std::to_integer<unsigned>(bytes[offset + i])) << (8 * i)));
-	return value;
-}
-
-template<class T>
-constexpr void store(Output bytes, std::size_t offset, T value) noexcept
-{
-	for (std::size_t i = 0; i < sizeof(T); ++i)
-		bytes[offset + i] = std::byte((value >> (8 * i)) & 0xffu);
-}
-} // namespace detail
 
 // What a device's subscribe.bin offers, read before subscribing.
 struct Capability {
@@ -137,7 +119,7 @@ struct SubscriptionResult {
 
 	[[nodiscard]] constexpr std::uint32_t id(std::size_t index) const noexcept
 	{
-		return detail::load<std::uint32_t>(idBytes, 4 * index);
+		return wire_bytes::loadLe<std::uint32_t>(idBytes, 4 * index);
 	}
 };
 
@@ -185,7 +167,7 @@ struct ItemsResult {
 
 		[[nodiscard]] constexpr read_many::ItemView operator*() const noexcept
 		{
-			return {detail::load<std::uint32_t>(records_, cursor_),
+			return {wire_bytes::loadLe<std::uint32_t>(records_, cursor_),
 			        static_cast<read_many::ItemStatus>(
 			            std::to_integer<std::uint8_t>(records_[cursor_ + 4])),
 			        records_.subspan(cursor_ + 8, length())};
@@ -213,7 +195,7 @@ struct ItemsResult {
 	private:
 		[[nodiscard]] constexpr std::size_t length() const noexcept
 		{
-			return detail::load<std::uint16_t>(records_, cursor_ + 6);
+			return wire_bytes::loadLe<std::uint16_t>(records_, cursor_ + 6);
 		}
 
 		Input records_{};
@@ -261,13 +243,13 @@ struct ItemsResult {
 		return {Status::InvalidField};
 	if (output.size() < capabilityBytes)
 		return {Status::BufferTooSmall};
-	detail::store<std::uint32_t>(output, 0, magic);
-	detail::store<std::uint16_t>(output, 4, version);
-	detail::store<std::uint16_t>(output, 6, capability.maxItems);
-	detail::store<std::uint32_t>(output, 8, capability.minPeriodMs);
-	detail::store<std::uint32_t>(output, 12, capability.minLeaseMs);
-	detail::store<std::uint32_t>(output, 16, capability.maxLeaseMs);
-	detail::store<std::uint16_t>(output, 20, capability.pushBytes);
+	wire_bytes::storeLe<std::uint32_t>(output, 0, magic);
+	wire_bytes::storeLe<std::uint16_t>(output, 4, version);
+	wire_bytes::storeLe<std::uint16_t>(output, 6, capability.maxItems);
+	wire_bytes::storeLe<std::uint32_t>(output, 8, capability.minPeriodMs);
+	wire_bytes::storeLe<std::uint32_t>(output, 12, capability.minLeaseMs);
+	wire_bytes::storeLe<std::uint32_t>(output, 16, capability.maxLeaseMs);
+	wire_bytes::storeLe<std::uint16_t>(output, 20, capability.pushBytes);
 	output[22] = std::byte{capability.modes};
 	output[23] = std::byte{0};
 	return {Status::Ok, capabilityBytes};
@@ -279,14 +261,14 @@ struct ItemsResult {
 		return {Status::Truncated};
 	if (input.size() != capabilityBytes)
 		return {Status::InvalidLength};
-	if (detail::load<std::uint32_t>(input, 0) != magic)
+	if (wire_bytes::loadLe<std::uint32_t>(input, 0) != magic)
 		return {Status::InvalidMagic};
-	if (detail::load<std::uint16_t>(input, 4) != version)
+	if (wire_bytes::loadLe<std::uint16_t>(input, 4) != version)
 		return {Status::InvalidVersion};
 	const Capability capability{
-	    detail::load<std::uint16_t>(input, 6),  detail::load<std::uint32_t>(input, 8),
-	    detail::load<std::uint32_t>(input, 12), detail::load<std::uint32_t>(input, 16),
-	    detail::load<std::uint16_t>(input, 20), std::to_integer<std::uint8_t>(input[22])};
+	    wire_bytes::loadLe<std::uint16_t>(input, 6),  wire_bytes::loadLe<std::uint32_t>(input, 8),
+	    wire_bytes::loadLe<std::uint32_t>(input, 12), wire_bytes::loadLe<std::uint32_t>(input, 16),
+	    wire_bytes::loadLe<std::uint16_t>(input, 20), std::to_integer<std::uint8_t>(input[22])};
 	if (input[23] != std::byte{0} || !valid(capability))
 		return {Status::InvalidField};
 	return {Status::Ok, capability};
@@ -338,17 +320,17 @@ template<class Id>
 	const auto bytes = subscriptionBytes(count);
 	if (output.size() < bytes)
 		return {Status::BufferTooSmall};
-	detail::store<std::uint32_t>(output, 0, magic);
-	detail::store<std::uint16_t>(output, 4, version);
+	wire_bytes::storeLe<std::uint32_t>(output, 0, magic);
+	wire_bytes::storeLe<std::uint16_t>(output, 4, version);
 	output[6] = std::byte{static_cast<std::uint8_t>(subscription.mode)};
 	output[7] = std::byte{0};
-	detail::store<std::uint32_t>(output, 8, subscription.periodMs);
-	detail::store<std::uint32_t>(output, 12, subscription.heartbeatMs);
-	detail::store<std::uint32_t>(output, 16, subscription.leaseMs);
-	detail::store<std::uint16_t>(output, 20, static_cast<std::uint16_t>(count));
-	detail::store<std::uint16_t>(output, 22, std::uint16_t{0});
+	wire_bytes::storeLe<std::uint32_t>(output, 8, subscription.periodMs);
+	wire_bytes::storeLe<std::uint32_t>(output, 12, subscription.heartbeatMs);
+	wire_bytes::storeLe<std::uint32_t>(output, 16, subscription.leaseMs);
+	wire_bytes::storeLe<std::uint16_t>(output, 20, static_cast<std::uint16_t>(count));
+	wire_bytes::storeLe<std::uint16_t>(output, 22, std::uint16_t{0});
 	for (std::size_t i = 0; i < count; ++i)
-		detail::store<std::uint32_t>(output, subscriptionHeaderBytes + 4 * i, ids[i]);
+		wire_bytes::storeLe<std::uint32_t>(output, subscriptionHeaderBytes + 4 * i, ids[i]);
 	return {Status::Ok, bytes};
 }
 
@@ -356,18 +338,18 @@ template<class Id>
 {
 	if (input.size() < subscriptionHeaderBytes)
 		return {Status::Truncated};
-	if (detail::load<std::uint32_t>(input, 0) != magic)
+	if (wire_bytes::loadLe<std::uint32_t>(input, 0) != magic)
 		return {Status::InvalidMagic};
-	if (detail::load<std::uint16_t>(input, 4) != version)
+	if (wire_bytes::loadLe<std::uint16_t>(input, 4) != version)
 		return {Status::InvalidVersion};
 	SubscriptionResult result{Status::Ok};
 	auto& subscription = result.subscription;
 	subscription.mode = static_cast<Mode>(std::to_integer<std::uint8_t>(input[6]));
-	subscription.periodMs = detail::load<std::uint32_t>(input, 8);
-	subscription.heartbeatMs = detail::load<std::uint32_t>(input, 12);
-	subscription.leaseMs = detail::load<std::uint32_t>(input, 16);
-	const auto count = detail::load<std::uint16_t>(input, 20);
-	if (input[7] != std::byte{0} || detail::load<std::uint16_t>(input, 22) != 0 ||
+	subscription.periodMs = wire_bytes::loadLe<std::uint32_t>(input, 8);
+	subscription.heartbeatMs = wire_bytes::loadLe<std::uint32_t>(input, 12);
+	subscription.leaseMs = wire_bytes::loadLe<std::uint32_t>(input, 16);
+	const auto count = wire_bytes::loadLe<std::uint16_t>(input, 20);
+	if (input[7] != std::byte{0} || wire_bytes::loadLe<std::uint16_t>(input, 22) != 0 ||
 	    count > wireMaxItems)
 		return {Status::InvalidField};
 	if (input.size() != subscriptionBytes(count))
@@ -392,16 +374,16 @@ template<class Id>
 		return {Status::InvalidField};
 	if (output.size() < headerBytes + bodyBytes)
 		return {Status::BufferTooSmall};
-	detail::store<std::uint32_t>(output, 0, encoded::magic);
+	wire_bytes::storeLe<std::uint32_t>(output, 0, encoded::magic);
 	output[4] = std::byte{encoded::version};
 	output[5] = std::byte{pushFlags};
 	output[6] = std::byte{pushOperation};
 	output[7] = std::byte{0};
-	detail::store<std::uint32_t>(output, 8, session);
-	detail::store<std::uint32_t>(output, 12, sequence);
-	detail::store<std::uint32_t>(output, 16, std::uint32_t{0});
-	detail::store<std::uint32_t>(output, 20, bodyBytes);
-	detail::store<std::uint32_t>(output, 24, std::uint32_t{0});
+	wire_bytes::storeLe<std::uint32_t>(output, 8, session);
+	wire_bytes::storeLe<std::uint32_t>(output, 12, sequence);
+	wire_bytes::storeLe<std::uint32_t>(output, 16, std::uint32_t{0});
+	wire_bytes::storeLe<std::uint32_t>(output, 20, bodyBytes);
+	wire_bytes::storeLe<std::uint32_t>(output, 24, std::uint32_t{0});
 	for (std::size_t i = 28; i < headerBytes; ++i)
 		output[i] = std::byte{0};
 	return {Status::Ok, headerBytes + bodyBytes};
@@ -410,7 +392,8 @@ template<class Id>
 // Whether a frame is a push (flags 2): a host routes it apart from replies.
 [[nodiscard]] constexpr bool isPush(Input frame) noexcept
 {
-	return frame.size() >= headerBytes && detail::load<std::uint32_t>(frame, 0) == encoded::magic &&
+	return frame.size() >= headerBytes &&
+	       wire_bytes::loadLe<std::uint32_t>(frame, 0) == encoded::magic &&
 	       frame[5] == std::byte{pushFlags};
 }
 
@@ -418,15 +401,15 @@ template<class Id>
 {
 	if (frame.size() < headerBytes)
 		return {Status::Truncated};
-	if (detail::load<std::uint32_t>(frame, 0) != encoded::magic)
+	if (wire_bytes::loadLe<std::uint32_t>(frame, 0) != encoded::magic)
 		return {Status::InvalidMagic};
 	if (frame[4] != std::byte{encoded::version})
 		return {Status::InvalidVersion};
-	const auto session = detail::load<std::uint32_t>(frame, 8);
-	const auto sequence = detail::load<std::uint32_t>(frame, 12);
-	const auto bodyBytes = detail::load<std::uint32_t>(frame, 20);
-	bool zeros = frame[7] == std::byte{0} && detail::load<std::uint32_t>(frame, 16) == 0 &&
-	             detail::load<std::uint32_t>(frame, 24) == 0;
+	const auto session = wire_bytes::loadLe<std::uint32_t>(frame, 8);
+	const auto sequence = wire_bytes::loadLe<std::uint32_t>(frame, 12);
+	const auto bodyBytes = wire_bytes::loadLe<std::uint32_t>(frame, 20);
+	bool zeros = frame[7] == std::byte{0} && wire_bytes::loadLe<std::uint32_t>(frame, 16) == 0 &&
+	             wire_bytes::loadLe<std::uint32_t>(frame, 24) == 0;
 	for (std::size_t i = 28; i < headerBytes; ++i)
 		zeros = zeros && frame[i] == std::byte{0};
 	if (frame[5] != std::byte{pushFlags} || frame[6] != std::byte{pushOperation} || !zeros ||
@@ -445,7 +428,7 @@ parseItems(Input body, std::span<const std::uint32_t> subscribed, Mode mode) noe
 {
 	if (body.size() < 2)
 		return {Status::Truncated};
-	const auto count = detail::load<std::uint16_t>(body, 0);
+	const auto count = wire_bytes::loadLe<std::uint16_t>(body, 0);
 	if (count > subscribed.size() || (mode == Mode::Every && count != subscribed.size()))
 		return {Status::InvalidField};
 	ItemsResult result{Status::Ok, count, body.subspan(2)};
@@ -453,9 +436,9 @@ parseItems(Input body, std::span<const std::uint32_t> subscribed, Mode mode) noe
 	for (std::size_t i = 0; i < count; ++i) {
 		if (body.size() - cursor < 8)
 			return {Status::Truncated};
-		const auto id = detail::load<std::uint32_t>(body, cursor);
+		const auto id = wire_bytes::loadLe<std::uint32_t>(body, cursor);
 		const auto status = std::to_integer<unsigned>(body[cursor + 4]);
-		const auto length = detail::load<std::uint16_t>(body, cursor + 6);
+		const auto length = wire_bytes::loadLe<std::uint16_t>(body, cursor + 6);
 		while (next < subscribed.size() && subscribed[next] != id)
 			++next;
 		if (next == subscribed.size() ||
@@ -481,7 +464,7 @@ parseItems(Input body, std::span<const std::uint32_t> subscribed, Mode mode) noe
 {
 	if (body.size() < 2)
 		return {Status::Truncated};
-	const auto count = detail::load<std::uint16_t>(body, 0);
+	const auto count = wire_bytes::loadLe<std::uint16_t>(body, 0);
 	if (count > wireMaxItems)
 		return {Status::InvalidField};
 	ItemsResult result{Status::Ok, count, body.subspan(2)};
@@ -490,7 +473,7 @@ parseItems(Input body, std::span<const std::uint32_t> subscribed, Mode mode) noe
 		if (body.size() - cursor < 8)
 			return {Status::Truncated};
 		const auto status = std::to_integer<unsigned>(body[cursor + 4]);
-		const auto length = detail::load<std::uint16_t>(body, cursor + 6);
+		const auto length = wire_bytes::loadLe<std::uint16_t>(body, cursor + 6);
 		if (status > static_cast<unsigned>(read_many::ItemStatus::ReadError) ||
 		    body[cursor + 5] != std::byte{0} ||
 		    (status == 0 ? (length != 1 && length != 2 && length != 4 && length != 8)

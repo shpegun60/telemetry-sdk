@@ -49,6 +49,7 @@ They do not own a request FIFO; asynchronous JS/TS operations use `lib/client/we
 | Portable client | `client/DeviceClient.hpp` | `telemetry::client` |
 | Native RPC engine | `client/rpc/RpcClient.hpp` | `telemetry::client::rpc` |
 | Shared TEQ1/RPC contracts | `wire/EncodedWire.hpp`, `wire/RpcWire.hpp` | `telemetry::protocol::encoded`, `telemetry::protocol::rpc` |
+| Little-endian loads and stores, sign extension, byte-range overlap | `wire/Bytes.hpp` | `telemetry::wire_bytes` |
 | Device identity file (`/telemetry/identity.bin`) | `wire/IdentityWire.hpp` | `telemetry::protocol::identity` |
 | Values file layout (`/telemetry/values.bin`) | `integration/telemetry/v3/ValuesFormat.hpp` | `resource::telemetry::v3` |
 | Values file read on a host, against its descriptor | `integration/telemetry/v3/ValuesReader.hpp` | `resource::telemetry::v3` |

@@ -41,6 +41,8 @@
 #define TELEMETRY_PROTOCOL_MODBUS_MAP_WIRE_HPP
 #pragma once
 
+#include "Bytes.hpp"
+
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -145,15 +147,6 @@ struct Entry {
 };
 
 namespace detail {
-inline std::uint64_t little(std::span<const std::byte> bytes, std::size_t at,
-                            std::size_t size) noexcept
-{
-	std::uint64_t value = 0;
-	for (std::size_t i = 0; i < size; ++i)
-		value |= std::uint64_t(std::to_integer<std::uint8_t>(bytes[at + i])) << (8 * i);
-	return value;
-}
-
 // The size of an entry of the map's version.
 inline std::size_t entrySize(std::span<const std::byte> bytes) noexcept
 {
@@ -168,19 +161,19 @@ inline Entry entryAt(std::span<const std::byte> bytes, std::uint32_t index) noex
 	const auto size = detail::entrySize(bytes);
 	const auto at = headerBytes + size * std::size_t(index);
 	Entry entry;
-	entry.table = static_cast<Table>(detail::little(bytes, at, 1));
-	entry.registers = static_cast<std::uint8_t>(detail::little(bytes, at + 1, 1));
-	entry.address = static_cast<std::uint16_t>(detail::little(bytes, at + 2, 2));
-	entry.packedId = static_cast<std::uint32_t>(detail::little(bytes, at + 4, 4));
-	entry.byteOffset = static_cast<std::uint32_t>(detail::little(bytes, at + 8, 4));
-	entry.scalarCode = static_cast<std::uint8_t>(detail::little(bytes, at + 12, 1));
-	entry.servedCode = static_cast<std::uint8_t>(detail::little(bytes, at + 13, 1));
-	entry.access = static_cast<std::uint8_t>(detail::little(bytes, at + 14, 1));
-	entry.origin = static_cast<std::uint8_t>(detail::little(bytes, at + 15, 1));
-	entry.scale = std::bit_cast<double>(detail::little(bytes, at + 16, 8));
+	entry.table = static_cast<Table>(wire_bytes::loadLe<std::uint8_t>(bytes, at));
+	entry.registers = wire_bytes::loadLe<std::uint8_t>(bytes, at + 1);
+	entry.address = wire_bytes::loadLe<std::uint16_t>(bytes, at + 2);
+	entry.packedId = wire_bytes::loadLe<std::uint32_t>(bytes, at + 4);
+	entry.byteOffset = wire_bytes::loadLe<std::uint32_t>(bytes, at + 8);
+	entry.scalarCode = wire_bytes::loadLe<std::uint8_t>(bytes, at + 12);
+	entry.servedCode = wire_bytes::loadLe<std::uint8_t>(bytes, at + 13);
+	entry.access = wire_bytes::loadLe<std::uint8_t>(bytes, at + 14);
+	entry.origin = wire_bytes::loadLe<std::uint8_t>(bytes, at + 15);
+	entry.scale = std::bit_cast<double>(wire_bytes::loadLe<std::uint64_t>(bytes, at + 16));
 	if (size == entryBytes) {
-		entry.category = static_cast<Category>(detail::little(bytes, at + 24, 1));
-		entry.part = static_cast<Part>(detail::little(bytes, at + 25, 1));
+		entry.category = static_cast<Category>(wire_bytes::loadLe<std::uint8_t>(bytes, at + 24));
+		entry.part = static_cast<Part>(wire_bytes::loadLe<std::uint8_t>(bytes, at + 25));
 	}
 	return entry;
 }
@@ -196,21 +189,22 @@ inline Problem parse(std::span<const std::byte> bytes, Header& out) noexcept
 	if (std::to_integer<char>(bytes[0]) != 'T' || std::to_integer<char>(bytes[1]) != 'M' ||
 	    std::to_integer<char>(bytes[2]) != 'B' || std::to_integer<char>(bytes[3]) != '1')
 		return Problem::Magic;
-	const auto version = detail::little(bytes, 4, 1);
+	const auto version = wire_bytes::loadLe<std::uint8_t>(bytes, 4);
 	if (version != 1 && version != 2)
 		return Problem::Version;
 	const auto size = detail::entrySize(bytes);
-	if (detail::little(bytes, 7, 1) != 0 || detail::little(bytes, 10, 2) != 0 ||
-	    detail::little(bytes, 5, 1) > 1)
+	if (wire_bytes::loadLe<std::uint8_t>(bytes, 7) != 0 ||
+	    wire_bytes::loadLe<std::uint16_t>(bytes, 10) != 0 ||
+	    wire_bytes::loadLe<std::uint8_t>(bytes, 5) > 1)
 		return Problem::Reserved;
 	Header header;
 	header.version = static_cast<std::uint8_t>(version);
-	header.wordOrder = static_cast<std::uint8_t>(detail::little(bytes, 5, 1));
-	header.unitId = static_cast<std::uint8_t>(detail::little(bytes, 6, 1));
-	header.tcpPort = static_cast<std::uint16_t>(detail::little(bytes, 8, 2));
-	header.entryCount = static_cast<std::uint32_t>(detail::little(bytes, 12, 4));
-	header.fingerprint = detail::little(bytes, 16, 8);
-	header.mapHash = detail::little(bytes, 24, 8);
+	header.wordOrder = wire_bytes::loadLe<std::uint8_t>(bytes, 5);
+	header.unitId = wire_bytes::loadLe<std::uint8_t>(bytes, 6);
+	header.tcpPort = wire_bytes::loadLe<std::uint16_t>(bytes, 8);
+	header.entryCount = wire_bytes::loadLe<std::uint32_t>(bytes, 12);
+	header.fingerprint = wire_bytes::loadLe<std::uint64_t>(bytes, 16);
+	header.mapHash = wire_bytes::loadLe<std::uint64_t>(bytes, 24);
 	if (bytes.size() != headerBytes + size * std::size_t(header.entryCount))
 		return Problem::Size;
 	std::uint64_t hash = fnvBasis;

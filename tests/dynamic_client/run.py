@@ -105,7 +105,7 @@ def main():
         run('compiler', [compiler, '--version'])
         run('python', [sys.executable, '--version'])
         standalone = run('standalone-dependencies', flags + ['-MM', HERE / 'Standalone.cpp'])
-        if re.search(r'(?:^|[/\\])(?:resource|reflection|boost_pfr|magic_enum|wire)[/\\]', standalone):
+        if re.search(r'(?:^|[/\\])(?:(?:resource|reflection|boost_pfr|magic_enum)[/\\]|wire[/\\](?!Bytes\.hpp))', standalone):
             raise RuntimeError('DynamicClient has an unwanted Native, transport or Resource dependency')
         dependencies = [standalone, run('host-dependencies', native + ['-MM', HERE / 'Host.cpp']),
                         run('gates-dependencies', native + ['-MM', HERE / 'Gates.cpp']),

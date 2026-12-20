@@ -265,46 +265,32 @@ template<class T>
 		plainBytes(static_cast<std::make_unsigned_t<I>>(number), out);
 		return sizeof(I);
 	};
-	switch (scalar->scalarCode) {
-		case ScalarCode::Bool:
-			if constexpr (!std::is_same_v<T, bool>) {
-				return 0; // a number is not a bool
-			} else {
-				out[0] = value ? std::byte{1} : std::byte{0};
-				return 1;
-			}
-		case ScalarCode::U8:
-			return integer(std::uint8_t{});
-		case ScalarCode::S8:
-			return integer(std::int8_t{});
-		case ScalarCode::U16:
-			return integer(std::uint16_t{});
-		case ScalarCode::S16:
-			return integer(std::int16_t{});
-		case ScalarCode::U32:
-			return integer(std::uint32_t{});
-		case ScalarCode::S32:
-			return integer(std::int32_t{});
-		case ScalarCode::U64:
-			return integer(std::uint64_t{});
-		case ScalarCode::S64:
-			return integer(std::int64_t{});
-		case ScalarCode::F32:
-			if constexpr (std::is_same_v<T, bool>) {
-				return 0;
-			} else {
-				plainBytes(std::bit_cast<std::uint32_t>(static_cast<float>(value)), out);
-				return 4;
-			}
-		case ScalarCode::F64:
-			if constexpr (std::is_same_v<T, bool>) {
-				return 0;
-			} else {
-				plainBytes(std::bit_cast<std::uint64_t>(static_cast<double>(value)), out);
-				return 8;
-			}
-	}
-	return 0;
+	return visitScalar(
+	    scalar->scalarCode,
+	    [&]<class Tag>(Tag) -> std::size_t {
+		    using S = typename Tag::type;
+		    if constexpr (std::is_same_v<S, bool>) {
+			    if constexpr (!std::is_same_v<T, bool>) {
+				    return 0; // a number is not a bool
+			    } else {
+				    out[0] = value ? std::byte{1} : std::byte{0};
+				    return 1;
+			    }
+		    } else if constexpr (std::is_floating_point_v<S>) {
+			    if constexpr (std::is_same_v<T, bool>) {
+				    return 0;
+			    } else {
+				    using Bits = std::conditional_t<sizeof(S) == 4, std::uint32_t, std::uint64_t>;
+				    plainBytes(std::bit_cast<Bits>(static_cast<S>(value)), out);
+				    return sizeof(S);
+			    }
+		    } else {
+			    return integer(S{});
+		    }
+	    },
+	    [] {
+		    return std::size_t{0};
+	    });
 }
 } // namespace detail
 
