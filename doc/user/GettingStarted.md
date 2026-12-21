@@ -96,8 +96,11 @@ in an STM32CubeIDE project, add one file instead of a list of sources:
 lib/telemetry/DeviceSources.cpp
 ```
 
-It compiles every source needed. With `-ffunction-sections -fdata-sections
--Wl,--gc-sections` only what the device uses reaches the firmware. A CMake
+It compiles every source needed; the project also needs the three include
+directories above and the C++ conversion described in
+[the CubeIDE steps](../ManualIntegration.md#2-add-it-to-stm32cubeide). With
+`-ffunction-sections -fdata-sections -Wl,--gc-sections` only what the device
+uses reaches the firmware. A CMake
 project takes the component `device` instead and links `Telemetry::device`.
 
 `Adapter.cpp` implements the four compiled encoded operations. Native calls
@@ -126,7 +129,9 @@ More modules are added when needed:
 For a project without CMake, CMake generates the list of sources, include
 directories and definitions for the chosen components (the components `core`,
 `resource_adapter`, `rpc_server` and so on); the step-by-step instruction for
-STM32CubeIDE is [Adding the SDK to a project without CMake](../ManualIntegration.md).
+STM32CubeIDE is [Adding the SDK to a project without CMake](../ManualIntegration.md)
+(it starts with the step a Cube-generated C project needs before it builds any `.cpp`, and ends with
+the sizes measured on a NUCLEO-H7S3L8 project).
 A Descriptor/Values-only build (`resource_adapter`) does not compile the RPC
 source. Native telemetry without files needs only the `core` component.
 There is a

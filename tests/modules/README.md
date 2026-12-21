@@ -17,6 +17,13 @@ python3 -B tests/modules/run.py --build-dir /external/modules-tcp --modules tcp_
 python3 -B tests/modules/run.py --build-dir /external/modules-tcp-arm --modules tcp_server --cxx arm-none-eabi-g++ --arm
 ```
 
+Every module's installed headers are also compiled one by one: each header the component installs
+gets a translation unit that includes only it, built against the relocated package with the
+component's own `find_package` and `Telemetry::<module>` target (`header-alone/` in the build
+directory), with the same flags and, in the `--arm` run, the Cortex-M7 flags. The vendored
+`boost::pfr` and `magic_enum` trees (`telemetry-reflection`) are skipped. A failing header names the
+file in the log; the fix is the include the header lacks or the header its component fails to install.
+
 Header cleanup controls run before the module matrix. Fresh output, install-time
 prefix overrides, DESTDIR on POSIX, internal directory links, a symlinked prefix
 and owned leaf links must succeed. Intermediate links escaping the build or
