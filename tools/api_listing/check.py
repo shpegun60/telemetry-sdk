@@ -60,10 +60,18 @@ def esm():
         lines.append("export " + name + " " + target["default"] + " " + target["types"])
         declaration = (ROOT / target["types"]).read_text(encoding="utf-8")
         declaration = re.sub(r"/\*.*?\*/", "", declaration, flags=re.S)
+        scope = []  # the enclosing opening lines: a member is listed with the types around it
         for line in declaration.splitlines():
             line = re.sub(r"\s+", " ", re.sub(r"//.*", "", line)).strip()
-            if line:
-                lines.append("dts " + target["types"] + " " + line)
+            if not line:
+                continue
+            net = line.count("{") - line.count("}")
+            if net < 0:
+                del scope[net:]
+            if re.sub(r"[}>);,\s]", "", line):
+                lines.append("dts " + target["types"] + " " + " > ".join(scope + [line]))
+            if net > 0:
+                scope.extend([line] * net)
     return lines
 
 
