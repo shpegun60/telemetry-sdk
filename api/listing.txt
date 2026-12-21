@@ -47,10 +47,10 @@ header telemetry-common/common/OwnerSlot.hpp
 header telemetry-common/common/SlotCallable.hpp
 header telemetry-common/common/SlotTraits.hpp
 header telemetry-common/common/Target.hpp
+header telemetry-codec/telemetry/Config.hpp
 header telemetry-codec/telemetry/codec/Codec.hpp
 header telemetry-codec/telemetry/codec/StoragePolicy.hpp
 header telemetry-codec/telemetry/codec/Workspace.hpp
-header telemetry-codec/telemetry/Config.hpp
 header telemetry-codec/telemetry/reflection/Aggregate.hpp
 header telemetry-codec/telemetry/reflection/Callable.hpp
 header telemetry-codec/telemetry/reflection/Enum.hpp
@@ -68,6 +68,8 @@ header telemetry-codec/telemetry/result/ServiceCallResult.hpp
 header telemetry-codec/telemetry/result/ServiceResult.hpp
 header telemetry-codec/telemetry/type/Traits.hpp
 header telemetry-codec/telemetry/type/WireTypes.hpp
+header telemetry-core/telemetry/Config.hpp
+header telemetry-core/telemetry/Telemetry.hpp
 header telemetry-core/telemetry/abi/StructuredAbi.hpp
 header telemetry-core/telemetry/codec/Codec.hpp
 header telemetry-core/telemetry/codec/StoragePolicy.hpp
@@ -75,7 +77,6 @@ header telemetry-core/telemetry/codec/Workspace.hpp
 header telemetry-core/telemetry/command/Command.hpp
 header telemetry-core/telemetry/command/CommandCatalogs.hpp
 header telemetry-core/telemetry/command/CommandTable.hpp
-header telemetry-core/telemetry/Config.hpp
 header telemetry-core/telemetry/core/Id.hpp
 header telemetry-core/telemetry/core/Operation.hpp
 header telemetry-core/telemetry/descriptor/Descriptor.hpp
@@ -110,7 +111,6 @@ header telemetry-core/telemetry/result/ServiceResult.hpp
 header telemetry-core/telemetry/service/Service.hpp
 header telemetry-core/telemetry/service/ServiceCatalogs.hpp
 header telemetry-core/telemetry/service/ServiceTable.hpp
-header telemetry-core/telemetry/Telemetry.hpp
 header telemetry-core/telemetry/type/Descriptor.hpp
 header telemetry-core/telemetry/type/Registry.hpp
 header telemetry-core/telemetry/type/Traits.hpp
@@ -128,10 +128,10 @@ header telemetry-resource/resource/ChunkWriter.hpp
 header telemetry-resource/resource/File.hpp
 header telemetry-resource/resource/FileSystem.hpp
 header telemetry-resource/resource/FileView.hpp
-header telemetry-resource/resource/protocol/Packets.hpp
-header telemetry-resource/resource/protocol/Wire.hpp
 header telemetry-resource/resource/Resource.hpp
 header telemetry-resource/resource/Types.hpp
+header telemetry-resource/resource/protocol/Packets.hpp
+header telemetry-resource/resource/protocol/Wire.hpp
 header telemetry-resource_protocol/resource/protocol/Protocol.hpp
 header telemetry-wire/integration/telemetry/v3/ValuesFormat.hpp
 header telemetry-wire/wire/BatchWire.hpp

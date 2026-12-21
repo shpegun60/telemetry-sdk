@@ -10,6 +10,7 @@ changed doc/ReleaseNotes.md in the same pull request.
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 """
 import argparse
+import difflib
 import json
 import os
 from pathlib import Path
@@ -44,9 +45,9 @@ def headers(cmake, build):
     lines = ["component " + name for name in modules]
     for name in modules:
         stage = build / "tree/module-headers" / name
-        for path in sorted(stage.rglob("*")) if stage.is_dir() else []:
-            relative = path.relative_to(stage).as_posix()
-            if path.is_file() and "detail/" not in relative and not relative.startswith("boost/") \
+        found = [path for path in stage.rglob("*") if path.is_file()] if stage.is_dir() else []
+        for relative in sorted(path.relative_to(stage).as_posix() for path in found):
+            if "detail/" not in relative and not relative.startswith("boost/") \
                     and relative != "magic_enum.hpp":
                 lines.append("header telemetry-" + name + "/" + relative)
     return lines
@@ -101,7 +102,9 @@ def main():
         print("wrote", LISTING, len(new), "lines")
         return 0
     if not LISTING.is_file() or LISTING.read_text(encoding="utf-8") != text:
+        committed = LISTING.read_text(encoding="utf-8").splitlines() if LISTING.is_file() else []
         print("api/listing.txt is stale: run tools/api_listing/check.py --write and commit it")
+        print("\n".join(list(difflib.unified_diff(committed, new, "committed", "regenerated", lineterm=""))[:40]))
         return 1
     base = args.base
     if not base and os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
