@@ -612,6 +612,36 @@ def check_default_install(args, out, run, extra_config, flags):
             'paths_with_spaces': True, 'executed': not args.arm}
 
 
+def check_each_header_alone(args, directory, relocated, module, flags, extra_config, run):
+    """Compile every header the component installs as the only include of its own translation unit.
+
+    The vendored boost::pfr and magic_enum trees (component `reflection`) are not the SDK's own
+    headers and some of their detail headers are not meant to stand alone; they are skipped.
+    The component's own find_package and target supply the include path and the flags; the
+    installed copy is the only place the headers are read from.
+    """
+    only = directory / 'header-alone'
+    only.mkdir(parents=True)
+    headers = sorted(path.relative_to(parent).as_posix() for parent in (relocated / 'include').iterdir()
+                     if parent.name.startswith('telemetry-') and parent.name != 'telemetry-reflection'
+                     for path in parent.rglob('*')
+                     if path.is_file() and path.suffix in ('.hpp', '.h'))
+    code = ['cmake_minimum_required(VERSION 3.20)', 'project(HeaderAlone LANGUAGES CXX)',
+            'find_package(Telemetry REQUIRED COMPONENTS ' + module + ')',
+            'add_library(each OBJECT)', 'target_link_libraries(each PRIVATE Telemetry::' + module + ')']
+    for index, header in enumerate(headers):
+        name = 'unit_' + str(index) + '.cpp'
+        (only / name).write_text('#include <' + header + '>\n', encoding='utf-8')
+        code.append('target_sources(each PRIVATE ' + name + ')')
+    (only / 'CMakeLists.txt').write_text('\n'.join(code) + '\n', encoding='utf-8')
+    tree = only / 'build'
+    run([args.cmake, '-S', only, '-B', tree, '-G', 'Ninja', '-DCMAKE_CXX_COMPILER=' + args.cxx,
+         '-DCMAKE_CXX_FLAGS=' + flags, '-DCMAKE_PREFIX_PATH=' + str(relocated), *extra_config],
+        module + '-header-alone-configure')
+    run([args.cmake, '--build', tree, '-j2', '--', '-k', '0'], module + '-header-alone-build')
+    return len(headers)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build-dir', required=True, type=Path)
@@ -699,6 +729,7 @@ def main():
                     ('boost/pfr.hpp', 'lib/boost_pfr/LICENSE_1_0.txt', 'dependencies/boost_pfr/LICENSE_1_0.txt')):
                 if header in headers:
                     licenses.append((source, installed_license))
+            check_each_header_alone(args, directory, relocated, module, flags, extra_config, run)
             for source, installed_license in licenses:
                 installed_license = relocated / 'share/telemetry' / installed_license
                 if not installed_license.is_file() or installed_license.read_bytes() != (ROOT / source).read_bytes():
@@ -749,7 +780,7 @@ def main():
                             'tcp_server': 'dispatchEncoded', 'batch_server': 'dispatchEncoded'}[module]
                 if expected not in text:
                     raise RuntimeError('Link rejection did not identify the missing module: ' + text)
-            report['modules'][module] = {'headers': len(headers), 'negative_includes': len(FORBIDDEN[module]),
+            report['modules'][module] = {'headers': len(headers), 'headers_alone': True, 'negative_includes': len(FORBIDDEN[module]),
                                           'relocated_consumer': True, 'executed': not args.arm}
             print(module + ': passed', flush=True)
         report['source_sha256_after'] = snapshot()
