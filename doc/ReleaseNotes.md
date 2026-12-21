@@ -30,6 +30,12 @@ CI fetches the base and fails otherwise. A change inside a signature that no com
 consumer uses (a default argument, a narrowed template) is not in the listing and stays
 the reviewer's.
 
+**What the listing does not guard.** [api/listing.txt](../api/listing.txt) guards only against
+part of the incompatible interface changes; it does not guarantee compatible behaviour. Behaviour
+is held by the regression suites, which stay as important as before: the four-surface
+`tests/sdk_conformance`, the `tests/client_web` traces, `tests/docs` and the Cortex-M7
+compile-and-link job in CI.
+
 **`ValueStatus::InvalidPayload` is 4, with 3 reserved - frozen and confirmed.** 3 was the
 Dynamic client's `TypeMismatch`, which no client produced. The number stays 4 because
 recordings and the client's JSON export already store it; renumbering would misread them.
