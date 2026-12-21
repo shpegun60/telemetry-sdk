@@ -1,50 +1,51 @@
-# Таблиці, каталоги й IDs
+# Tables, catalogs and IDs
 
-Автори: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
+Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
-[API Overview](APIOverview.md) · [Посібник](README.md) · [Native reference](NativeApi.md) ·
-[API шпаргалка](API-CHEATSHEET.md) · [Архітектура](../Architecture.md)
+[API Overview](APIOverview.md) · [Guide](README.md) · [Native reference](NativeApi.md) ·
+[API cheat sheet](API-CHEATSHEET.md) · [Architecture](../Architecture.md)
 
-> **Internal: ця сторінка описує catalog engine під деревом груп, а не public API.**
-> Пристрій описують деревом груп (`ts::group(name, items...)`, `Model{branches...}`)
-> і адресують endpoints шляхом і handles
+> **Internal: this page describes the catalog engine under the group tree, not a public API.**
+> A device is described by a tree of groups (`ts::group(name, items...)`,
+> `Model{branches...}`) and endpoints are addressed by path and handles
 > ([Model: group tree](Model.md#group-tree-модель-із-файлів-гілок),
-> [одна операція в чотирьох місцях](APIOverview.md#одна-операція-в-чотирьох-місцях)).
-> `FieldCatalogTable`, `CommandCatalogTable`, `ServiceCatalogTable`, `group(name, table)`,
-> `emptyFields`, `emptyCommands`, `makeId` і `CatalogModel` живуть у `telemetry::detail`;
-> їх називають лише власні перевірки engine. Публічні тут лише local tables
-> (`FieldTable`, `CommandTable`, `ServiceTable`) і runtime-ID доступ, який
-> `model.fields()`, `commands()` і `services()` дають до catalogs моделі. Група
-> дерева — це рядок кожного catalog, а `ts::idOf<model, "path">()` дає PackedId
-> ([WireV3: PackedId](../WireV3.md#packedid)). [Міграція](../StructuredTelemetryV3MigrationGuide.md#one-way-the-group-tree-paths-and-handles).
+> [one operation in four places](APIOverview.md#one-operation-in-four-places)).
+> `FieldCatalogTable`, `CommandCatalogTable`, `ServiceCatalogTable`,
+> `group(name, table)`, `emptyFields`, `emptyCommands`, `makeId` and
+> `CatalogModel` live in `telemetry::detail`; only the engine's own checks name
+> them. Public here are only the local tables (`FieldTable`, `CommandTable`,
+> `ServiceTable`) and the runtime-ID access that `model.fields()`, `commands()`
+> and `services()` give to the model's catalogs. A group of the tree is a row of
+> each catalog, and `ts::idOf<model, "path">()` gives the PackedId
+> ([WireV3: PackedId](../WireV3.md#packedid)). [Migration](../StructuredTelemetryV3MigrationGuide.md#one-way-the-group-tree-paths-and-handles).
 
-Необов'язковий рівень над catalogs — [Model](Model.md). Local native access
-не потребує catalogs або Model; global native IDs потребують catalogs, але
-також не Model. Canonical byte operations і caller-owned scratch описує
+The optional level over catalogs is the [Model](Model.md). Local native access
+needs no catalogs or Model; global native IDs need catalogs but no Model either.
+Canonical byte operations and caller-owned scratch are described in
 [Codec and Workspace](CodecAndWorkspace.md).
 
-Definition описує один endpoint. Local table зберігає definitions у
-порядку оголошення; catalog table групує named local tables. Ці об'єкти
-дають compile-time typed виклик і checked runtime selection до тих самих
-callbacks. Повний приклад із усіма families —
-[Native.cpp](../../examples/user_guide/Native.cpp); multi-file розкладка —
-[Api.cpp](../../examples/device_integration/Api.cpp).
-Почніть із [NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp), якщо
-потрібні тільки C++ read/write/call без Model, Workspace та encoded dispatch.
+A definition describes one endpoint. A local table keeps definitions in their
+declaration order; a catalog table groups named local tables. These objects give
+a compile-time typed call and checked runtime selection to the same callbacks.
+The complete example with every family is
+[Native.cpp](../../examples/user_guide/Native.cpp); a multi-file layout,
+[Api.cpp](../../examples/device_integration/Api.cpp). Start with
+[NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp) when you need only C++
+read, write and call without a Model, Workspace or encoded dispatch.
 
-## Навігація
+## Navigation
 
-- [Як пов'язані об'єкти](#як-повязані-обєкти)
-- [Оголосити таблиці та каталоги](#оголосити-таблиці-та-каталоги)
-- [Local table API](#local-table-api)
-- [Catalog table API](#catalog-table-api)
-- [Побудувати та перевірити IDs](#побудувати-та-перевірити-ids)
-- [Обійти definitions або metadata](#обійти-definitions-або-metadata)
+- [How the objects connect](#how-the-objects-connect)
+- [Declare tables and catalogs](#declare-tables-and-catalogs)
+- [The local table API](#the-local-table-api)
+- [The catalog table API](#the-catalog-table-api)
+- [Build and check IDs](#build-and-check-ids)
+- [Walk definitions or metadata](#walk-definitions-or-metadata)
 - [Runtime indexes](#runtime-indexes)
-- [Lifetime та порядок declarations](#lifetime-та-порядок-declarations)
-- [Приклади й наступний крок](#приклади-й-наступний-крок)
+- [Lifetime and the order of declarations](#lifetime-and-the-order-of-declarations)
+- [Examples and the next step](#examples-and-the-next-step)
 
-## Як пов'язані об'єкти
+## How the objects connect
 
 ```mermaid
 flowchart LR
@@ -60,18 +61,19 @@ flowchart LR
     M --> R[One reachable TypeRegistry]
 ```
 
-Field, Command і Service мають окремі table/catalog/index families.
-Table не зберігає копії live device values. Catalog не створює нові
-owners; group позичає named lvalue local table. Model формує спільний
-structural registry, а callable access лишається у declarations/indexes.
-Runtime Index має encoded доступ без Model. Самостійний Codec не потребує
-навіть definitions, а generic Resource не залежить від цього ланцюжка.
+Fields, Commands and Services have separate table, catalog and index families.
+A table keeps no copies of live device values. A catalog creates no new owners;
+a group borrows a named lvalue local table. The Model forms the shared
+structural registry, and callable access stays in the declarations and indexes.
+A runtime Index has encoded access without a Model. The standalone Codec does
+not even need definitions, and the generic Resource does not depend on this
+chain.
 
-## Оголосити таблиці та каталоги
+## Declare tables and catalogs
 
-Нижче повні declarations простого consumer; statements у наступних
-фрагментах використовують ці named objects. Для runnable `main` і всієї
-перевірки використайте [Native.cpp](../../examples/user_guide/Native.cpp).
+Below are the complete declarations of a simple consumer; the statements in the
+following fragments use these named objects. For a runnable `main` and the whole
+check use [Native.cpp](../../examples/user_guide/Native.cpp).
 
 ```cpp
 #include <telemetry/Telemetry.hpp>
@@ -101,62 +103,64 @@ inline constexpr ts::ServiceTable localServices{ts::service<&snapshot>("Snapshot
 inline constexpr ts::FieldCatalogTable fields{ts::group("state", localFields)};
 inline constexpr ts::CommandCatalogTable commands{ts::group("control", localCommands)};
 inline constexpr ts::ServiceCatalogTable services{ts::group("queries", localServices)};
-// Необов'язково для native викликів: спільний registry / ModelView adapter.
+// Optional for native calls: the shared registry / ModelView adapter.
 inline constexpr ts::Model model{fields, commands, services};
 } // namespace table_demo
 ```
 
-Порядок entry у local table визначає Position. Порядок `group` у catalog
-визначає Group. Reordering змінює IDs і descriptor навіть при незмінних
-callback names. Для кожної категорії ведіть власні named Position/Group
-constants; не переносіть local enum прямо у runtime packed-ID API.
+The order of entries in a local table decides the Position. The order of
+`group` in a catalog decides the Group. Reordering changes IDs and the
+descriptor even with unchanged callback names. Keep your own named Position and
+Group constants for each category; do not carry a local enum straight into the
+runtime packed-ID API.
 
-## Local table API
+## The local table API
 
-`Position` далі — compile-time index чи local scoped enum position.
-`position` — runtime integral/local enum input. Typed `get` повертає
-const reference на concrete definition.
+`Position` below is a compile-time index or a local scoped enum position.
+`position` is a runtime integral or local enum input. A typed `get` returns a
+const reference to the concrete definition.
 
-| Family | Signature / call form | Результат і дія |
+| Family | Signature / call form | Result and action |
 | --- | --- | --- |
-| Field | `read<Position>()` | Exact owning/borrowed getter result |
-| Field | `write<Position>(value)` | Exact setter input; `WriteResult` |
-| Field | `readAs<To, Position>()`, `readAs<To>(position)` | Owning `optional<To>` із checked numeric/exact structural access |
-| Field | `readAsResult<To, Position>()`, `readAsResult<To>(position)` | Owning `FieldReadResult<To>` з причиною відмови |
-| Field | `readBorrowed<T, Position>()`, `readBorrowed<T>(position)` | Exact borrowed getter, `BorrowedValue<T>` без copy/conversion |
-| Field | `writeAs<Position>(value)`, `writeAs(position, value)` | Checked conversion до endpoint T; `WriteResult` |
+| Field | `read<Position>()` | The exact owning or borrowed getter result |
+| Field | `write<Position>(value)` | The exact setter input; `WriteResult` |
+| Field | `readAs<To, Position>()`, `readAs<To>(position)` | An owning `optional<To>` with checked numeric or exact structural access |
+| Field | `readAsResult<To, Position>()`, `readAsResult<To>(position)` | An owning `FieldReadResult<To>` with the reason of a refusal |
+| Field | `readBorrowed<T, Position>()`, `readBorrowed<T>(position)` | The exact borrowed getter, `BorrowedValue<T>` without a copy or conversion |
+| Field | `writeAs<Position>(value)`, `writeAs(position, value)` | A checked conversion to the endpoint's T; `WriteResult` |
 | Command | `call<Position>()`, `call<Position>(request)` | `CommandResult` |
-| Command | `call(position[, request])` | Рекомендований runtime `CommandCallStatus` |
-| Command | Low-level `callRaw(position[, request])` | `NativeCallResult<CommandResult>` із checked exact selection |
-| Service | `call<Position>()`, `call<Position>(request)` | Exact owning/borrowed Service result |
-| Service | `call<Response>(position[, request])` | Рекомендований owning `ServiceCallResult<Response>`, також для `void` |
-| Service | `callBorrowed<Response>(position[, request])` | Рекомендований `BorrowedServiceCallResult<Response>` const view |
-| Service | Low-level `callRaw<Result>(position[, request])` | `NativeCallResult<Result>` із exact Request/Result |
-| Усі | `get<Position>()` | Concrete definition; endpoint не виконується |
-| Усі | `forEach(visitor)` | Ordered typed visitor на кожну definition |
-| Усі | `forEachWhile(visitor)` | Exact-`bool` visitor; false зупиняє обхід, результат означає повний прохід |
-| Усі | `visit(position, visitor)` | `bool` знайдено; visitor отримує concrete definition |
-| Усі | `size()`, `empty()`, `data()`, `begin()`, `end()` | Erased rows/metadata; callbacks не викликаються |
-| Усі | `operator[](std::size_t)` | Unchecked erased row; caller забезпечує index < size |
+| Command | `call(position[, request])` | The recommended runtime `CommandCallStatus` |
+| Command | The low-level `callRaw(position[, request])` | `NativeCallResult<CommandResult>` with checked exact selection |
+| Service | `call<Position>()`, `call<Position>(request)` | The exact owning or borrowed Service result |
+| Service | `call<Response>(position[, request])` | The recommended owning `ServiceCallResult<Response>`, also for `void` |
+| Service | `callBorrowed<Response>(position[, request])` | The recommended `BorrowedServiceCallResult<Response>` const view |
+| Service | The low-level `callRaw<Result>(position[, request])` | `NativeCallResult<Result>` with the exact Request and Result |
+| All | `get<Position>()` | The concrete definition; the endpoint does not run |
+| All | `forEach(visitor)` | An ordered typed visitor on each definition |
+| All | `forEachWhile(visitor)` | An exact-`bool` visitor; false stops the walk, the result means a whole pass |
+| All | `visit(position, visitor)` | `bool` found; the visitor receives the concrete definition |
+| All | `size()`, `empty()`, `data()`, `begin()`, `end()` | Erased rows and metadata; no callbacks run |
+| All | `operator[](std::size_t)` | An unchecked erased row; the caller ensures index < size |
 
-Для runtime ID використовуйте Command `call`, owning Service `call<Response>`
-і borrowed Service `callBorrowed<Response>`. Service має один `hasValue()` /
-explicit `bool` для routing **та** application success, один `value()` та
-спільний `ServiceCallStatus`. Command повертає один `CommandCallStatus`.
-Exact Request/Response/ownership mismatch дає `SignatureMismatch` до callback;
-invalid/absent ID дає `NotFound`. Borrowed lifetime/synchronization rules
-збережено, response copy/move чи heap фасад не додає.
-Signatures та mapping: [Flat runtime API](FlatNative.md).
+For a runtime ID use the Command `call`, the owning Service `call<Response>` and
+the borrowed Service `callBorrowed<Response>`. A Service has one `hasValue()` /
+explicit `bool` for routing **and** application success, one `value()` and a
+shared `ServiceCallStatus`. A Command returns one `CommandCallStatus`. An exact
+Request, Response or ownership mismatch gives `SignatureMismatch` before the
+callback; an invalid or absent ID gives `NotFound`. The borrowed lifetime and
+synchronization rules are kept, and the facade adds no response copy, move or
+heap. Signatures and the mapping: [flat runtime API](FlatNative.md).
 
-Збережені low-level Command `callRaw` і Service `callRaw<Result>` підтримують один exact
-native Request та exact result wrapper caller. `NotFound` означає invalid або
-absent position/ID; `SignatureMismatch` — інший declared Request/Result без
-callback. Selection `Ok` доставляє endpoint result, також `Busy`/`Unavailable`;
-outer `hasValue()` не є Service payload `hasValue()`. Для custom typed branches
-лишається `visit`; для bytes — encoded index. Getter ownership і result
-handling описані в [Native API](NativeApi.md).
+The low-level Command `callRaw` and Service `callRaw<Result>` take one exact
+native Request and the caller's exact result wrapper. `NotFound` means an
+invalid or absent position or ID; `SignatureMismatch` another declared Request
+or Result, without the callback. A selection `Ok` delivers the endpoint's
+result, `Busy` and `Unavailable` too; the outer `hasValue()` is not the Service
+payload's `hasValue()`. For custom typed branches there is `visit`; for bytes,
+the encoded index. Getter ownership and result handling are in the
+[Native API](NativeApi.md).
 
-Фрагмент application function після declarations вище:
+A fragment of an application function after the declarations above:
 
 ```cpp
 void useLocalTable() {
@@ -166,62 +170,64 @@ void useLocalTable() {
     const auto resetStatus = localCommands.call<0>();
     const auto reply = localServices.call<0>();
     if (value && written == ts::WriteResult::Applied &&
-        resetStatus == ts::CommandResult::Executed && reply.hasValue()) {
+        resetStatus == ts::CommandResult::Executed && reply) {
         const auto observed = reply.value().count;
         (void)observed;
     }
 }
 ```
 
-## Catalog table API
+## The catalog table API
 
-`Id` — compile-time packed u32 ID; `id` — runtime integral packed ID.
-У table Position local; у catalog Id global. Signatures не вимагають
-пошуку за name.
+`Id` is a compile-time packed u32 ID; `id` a runtime integral packed ID. In a
+table a Position is local; in a catalog an Id is global. The signatures need no
+lookup by name.
 
-| Family | Signature / call form | Результат |
+| Family | Signature / call form | Result |
 | --- | --- | --- |
-| Field | `read<Id>()`, `write<Id>(value)` | Exact getter result / `WriteResult` |
-| Field | `readAs<To, Id>()`, `readAs<To>(id)` | Owning `optional<To>` |
-| Field | `readAsResult<To, Id>()`, `readAsResult<To>(id)` | Owning `FieldReadResult<To>` з причиною відмови |
-| Field | `readBorrowed<T, Id>()`, `readBorrowed<T>(id)` | Exact `BorrowedValue<T>` |
-| Field | `writeAs<Id>(value)`, `writeAs(id, value)` | Checked `WriteResult` |
-| Command | `call<Id>(request)` або `call<Id>()` | `CommandResult` |
-| Command | `call(id[, request])` | Рекомендований runtime `CommandCallStatus` |
-| Command | Low-level `callRaw(id[, request])` | `NativeCallResult<CommandResult>` |
-| Service | `call<Id>(request)` або `call<Id>()` | Endpoint-specific Service result |
-| Service | `call<Response>(id[, request])` | Рекомендований owning `ServiceCallResult<Response>` |
-| Service | `callBorrowed<Response>(id[, request])` | Рекомендований borrowed `BorrowedServiceCallResult<Response>` |
-| Service | Low-level `callRaw<Result>(id[, request])` | `NativeCallResult<Result>` |
-| Усі | `get<Id>()` | Concrete definition у вибраній local table |
-| Усі | `forEach(visitor)` | Group name та concrete definition |
-| Усі | `forEachWhile(visitor)` | Group name та concrete definition; exact-`bool` continuation |
-| Усі | `forEachEntry(visitor)` | Packed ID, group name та borrowed erased row |
-| Усі | `forEachEntryWhile(visitor)` | Erased row visitor з exact-`bool` continuation |
-| Усі | `visit(id, visitor)` | `bool` selection, concrete definition |
-| Усі | `index()` | Copyable borrowed FieldIndex/CommandIndex/ServiceIndex |
-| Усі | `size()`, `empty()`, range-for, `operator[]` | Metadata груп; `size()` рахує groups, не endpoints |
+| Field | `read<Id>()`, `write<Id>(value)` | The exact getter result / `WriteResult` |
+| Field | `readAs<To, Id>()`, `readAs<To>(id)` | An owning `optional<To>` |
+| Field | `readAsResult<To, Id>()`, `readAsResult<To>(id)` | An owning `FieldReadResult<To>` with the reason of a refusal |
+| Field | `readBorrowed<T, Id>()`, `readBorrowed<T>(id)` | The exact `BorrowedValue<T>` |
+| Field | `writeAs<Id>(value)`, `writeAs(id, value)` | A checked `WriteResult` |
+| Command | `call<Id>(request)` or `call<Id>()` | `CommandResult` |
+| Command | `call(id[, request])` | The recommended runtime `CommandCallStatus` |
+| Command | The low-level `callRaw(id[, request])` | `NativeCallResult<CommandResult>` |
+| Service | `call<Id>(request)` or `call<Id>()` | The endpoint-specific Service result |
+| Service | `call<Response>(id[, request])` | The recommended owning `ServiceCallResult<Response>` |
+| Service | `callBorrowed<Response>(id[, request])` | The recommended borrowed `BorrowedServiceCallResult<Response>` |
+| Service | The low-level `callRaw<Result>(id[, request])` | `NativeCallResult<Result>` |
+| All | `get<Id>()` | The concrete definition in the chosen local table |
+| All | `forEach(visitor)` | The group's name and the concrete definition |
+| All | `forEachWhile(visitor)` | The group's name and the concrete definition; exact-`bool` continuation |
+| All | `forEachEntry(visitor)` | The packed ID, the group's name and a borrowed erased row |
+| All | `forEachEntryWhile(visitor)` | An erased-row visitor with exact-`bool` continuation |
+| All | `visit(id, visitor)` | A `bool` selection, the concrete definition |
+| All | `index()` | A copyable borrowed FieldIndex/CommandIndex/ServiceIndex |
+| All | `size()`, `empty()`, range-for, `operator[]` | The groups' metadata; `size()` counts groups, not endpoints |
 
-Compile-time Group/Position поза actual tables відхиляється при compilation.
-Runtime `visit` повертає false без visitor для invalid ID. `forEach` і `visit`
-ігнорують callback result; `bool` selection від `visit` не є endpoint result.
+A compile-time Group or Position outside the actual tables is rejected at
+compilation. A runtime `visit` returns false without the visitor for an invalid
+ID. `forEach` and `visit` ignore the callback's result; the `bool` selection of
+`visit` is not the endpoint's result.
 
-## Побудувати та перевірити IDs
+## Build and check IDs
 
-`PackedId` — u32; старші 16 bits — Group, молодші — Position. Field,
-Command і Service мають окремі spaces: той самий numeric ID може існувати
-в усіх трьох із різним змістом.
+A `PackedId` is a u32; the high 16 bits are the Group, the low the Position.
+Fields, Commands and Services have separate spaces: the same numeric ID may exist
+in all three with different meanings.
 
-| API | Контракт |
+| API | Contract |
 | --- | --- |
-| `makeId<Group, Position>()` | Compile-time width validation компонентів |
-| `makeId(group, position)` | Packing valid 16-bit components; wider inputs перевіряються до narrowing |
-| `tryMakeId(group, position)` | `optional<PackedId>`; refusal для negative/>65535 components |
-| `groupOf(id)`, `indexOf(id)` | Decompose valid u32 ID; invalid input порушує контракт |
-| `tryGroupOf(id)`, `tryIndexOf(id)` | Optional decomposition для external input |
-| `catalog.index().find(id)` | Pointer на row або nullptr; перевіряє існування Group/Position |
+| `makeId<Group, Position>()` | A compile-time width check of the components |
+| `makeId(group, position)` | Packs valid 16-bit components; wider inputs are checked before narrowing |
+| `tryMakeId(group, position)` | `optional<PackedId>`; a refusal for negative or >65535 components |
+| `groupOf(id)`, `indexOf(id)` | Decompose a valid u32 ID; an invalid input breaks the contract |
+| `tryGroupOf(id)`, `tryIndexOf(id)` | Optional decomposition for an outside input |
+| `catalog.index().find(id)` | A pointer to the row or nullptr; checks that the Group and Position exist |
 
-Width check не перевіряє існування endpoint. Фрагмент із declarations вище:
+A width check does not check that an endpoint exists. A fragment with the
+declarations above:
 
 ```cpp
 void selectCount(std::uint64_t group, std::uint64_t position) {
@@ -237,17 +243,19 @@ void selectCount(std::uint64_t group, std::uint64_t position) {
 }
 ```
 
-## Обійти definitions або metadata
+<a id="обійти-definitions-або-metadata"></a>
 
-Typed traversal зберігає exact native type. Звичайний visitor приймає
-definition; templated visitor додатково дістає compile-time position.
-Catalog visitor отримує group name та definition, і може мати `<G, I>`.
+## Walk definitions or metadata
 
-`forEachWhile` приймає ті самі typed signatures. Visitor повертає саме `bool`:
-`true` продовжує, `false` зупиняє наступні invocations у всіх наступних groups.
-Метод повертає `true` після повного обходу, також для порожньої table/catalog;
-повернений visitor-ом `false` дає результат `false`, навіть на останньому row.
-Усі typed branches мають компілюватися незалежно від runtime зупинки.
+Typed traversal keeps the exact native type. An ordinary visitor takes the
+definition; a templated visitor also gets the compile-time position. A catalog
+visitor receives the group's name and the definition, and may have `<G, I>`.
+
+`forEachWhile` takes the same typed signatures. The visitor returns exactly a
+`bool`: `true` continues, `false` stops the following invocations in all
+following groups. The method returns `true` after a whole walk, an empty table
+or catalog included; a `false` returned by the visitor gives `false`, even on the
+last row. All typed branches must compile whatever the runtime stop.
 
 ```cpp
 void inspectDefinitions() {
@@ -272,7 +280,7 @@ void inspectDefinitions() {
 }
 ```
 
-Range-for дає erased metadata rows. Він не читає live values:
+Range-for gives erased metadata rows. It reads no live values:
 
 ```cpp
 void inspectRows() {
@@ -288,12 +296,13 @@ void inspectRows() {
 }
 ```
 
-Для плоского обходу catalog та його runtime index мають `forEachEntry`.
-Callback отримує `(PackedId, std::string_view, const Entry&)`; `Entry` —
-`FieldEntry`, `CommandEntry` чи `ServiceEntry` відповідної family. Rows ідуть
-у порядку group/entry declaration; порожні groups пропускаються, ID зберігає
-actual group position. Callback result ігнорується. `forEachEntryWhile` має
-таку саму signature та exact-`bool` continuation, як typed `forEachWhile`.
+For a flat walk a catalog and its runtime index have `forEachEntry`. The
+callback receives `(PackedId, std::string_view, const Entry&)`; `Entry` is the
+family's `FieldEntry`, `CommandEntry` or `ServiceEntry`. Rows go in the group
+and entry declaration order; empty groups are skipped, and the ID keeps the
+actual group position. The callback's result is ignored. `forEachEntryWhile`
+has the same signature and exact-`bool` continuation as the typed
+`forEachWhile`.
 
 ```cpp
 void inspectFlatRows() {
@@ -307,46 +316,46 @@ void inspectFlatRows() {
 }
 ```
 
-Visitors позичають original definitions/rows, не копіюються і не викликають
-endpoint самі по собі. Table/catalog traversal потребує lvalue; copyable
-runtime index можна використати як temporary, доки backing tables живуть.
+Visitors borrow the original definitions and rows, are not copied and do not run
+an endpoint by themselves. Table and catalog traversal needs an lvalue; a
+copyable runtime index can be used as a temporary while the backing tables live.
 
-Visitor exceptions, якщо вони увімкнені, передаються caller. Endpoint
-callbacks лишаються `noexcept`. Не обробляйте erased raw function pointers
-як checked API: відповідні `readEncoded`/`writeEncoded`/`executeEncoded`/
-`callEncoded` methods виконують required buffer checks.
+Visitor exceptions, when they are enabled, propagate to the caller. Endpoint
+callbacks stay `noexcept`. Do not treat erased raw function pointers as a
+checked API: the matching `readEncoded`/`writeEncoded`/`executeEncoded`/
+`callEncoded` methods make the buffer checks needed.
 
 ## Runtime indexes
 
-`index()` є тільки у `FieldCatalogTable`, `CommandCatalogTable` і
-`ServiceCatalogTable`, а не в local tables. Цей шлях не потребує Model.
-У local table виберіть erased row через `operator[]` після власної перевірки
-position, потім викличте його checked encoded method.
+`index()` exists only in `FieldCatalogTable`, `CommandCatalogTable` and
+`ServiceCatalogTable`, not in local tables. This path needs no Model. In a local
+table choose an erased row with `operator[]` after your own position check, then
+call its checked encoded method.
 
-| Index | Checked method | Input/output |
+| Index | Checked method | Input / output |
 | --- | --- | --- |
-| `FieldIndex` | `readEncoded(id, output, workspace)` | `EncodedReadResult` із dispatch та written |
-| `FieldIndex` | `writeEncoded(id, input, workspace)` | `EncodedWriteResult` із dispatch і endpoint status |
+| `FieldIndex` | `readEncoded(id, output, workspace)` | `EncodedReadResult` with the dispatch and written |
+| `FieldIndex` | `writeEncoded(id, input, workspace)` | `EncodedWriteResult` with the dispatch and the endpoint's status |
 | `CommandIndex` | `executeEncoded(id, input, workspace)` | `EncodedCommandResult` |
 | `ServiceIndex` | `callEncoded(id, input, output, workspace)` | `EncodedCallResult` |
-| Усі | `find(id)`, `count()`, `catalogs()` | Lookup pointer; число groups; borrowed metadata array |
-| Усі | `forEachEntry(visitor)`, `forEachEntryWhile(visitor)` | Flat borrowed rows у packed-ID порядку; continuation лише в `While` |
+| All | `find(id)`, `count()`, `catalogs()` | A lookup pointer; the number of groups; a borrowed metadata array |
+| All | `forEachEntry(visitor)`, `forEachEntryWhile(visitor)` | Flat borrowed rows in packed-ID order; continuation only in `While` |
 
-Index copy позичає ті самі backing rows; він не подовжує lifetime чи
-серіалізує owners. [Encoded.cpp](../../examples/user_guide/Encoded.cpp)
-показує альтернативний compiled Model adapter і перевірку результатів.
-Усі buffer/status/build contracts зведені в
+A copy of an index borrows the same backing rows; it does not extend a lifetime
+or serialize owners. [Encoded.cpp](../../examples/user_guide/Encoded.cpp) shows
+the alternative compiled Model adapter and the checks of results. All the
+buffer, status and build contracts are gathered in the
 [Encoded API](Model.md#encoded-api-catalog-index-або-modelview).
 
-## Lifetime та порядок declarations
+## Lifetime and the order of declarations
 
-Local tables і catalog tables **noncopyable/nonmovable**. Runtime
-contexts/indexes можуть вказувати на їхні власні arrays/definitions.
-Names, owner/callable/slot storage, local tables і catalogs мають жити
-довше за всі views і операції consumers. APIs, які позичають table storage
-(`get`, traversal, metadata pointers та `index()`), вимагають lvalue backing
-tables; жодний returned view не може подовжити lifetime object,
-прихованого всередині application helper.
+Local tables and catalog tables are **noncopyable and nonmovable**. Runtime
+contexts and indexes may point at their own arrays and definitions. Names, the
+owner, callable or slot storage, local tables and catalogs must outlive all the
+consumers' views and operations. The APIs that borrow table storage (`get`,
+traversal, metadata pointers and `index()`) need lvalue backing tables; no
+returned view can extend the lifetime of an object hidden inside an application
+helper.
 
 ```text
 owner / callable / slot storage
@@ -356,17 +365,18 @@ owner / callable / slot storage
     → consumers
 ```
 
-Можна тримати tables/catalogs у integration `.cpp` і віддати public
-facade functions або `ModelView`. Consumer compile-time `read<Id>`
-потребує concrete declaration; erased `ModelView` дає runtime access.
-Такий facade показує [device integration](../../examples/device_integration/README.md).
+Tables and catalogs can stay in an integration `.cpp` and expose public facade
+functions or a `ModelView`. A consumer's compile-time `read<Id>` needs the
+concrete declaration; an erased `ModelView` gives runtime access. The
+[device integration](../../examples/device_integration/README.md) shows such a
+facade.
 
-## Приклади й наступний крок
+## Examples and the next step
 
-| Задача | Повна програма / guide |
+| Task | Complete program / guide |
 | --- | --- |
-| Всі exact/As/traversal/slot форми | [Native.cpp](../../examples/user_guide/Native.cpp), [Native API](NativeApi.md) |
-| Приховати tables за `.hpp/.cpp` facade | [Api.hpp](../../examples/device_integration/Api.hpp), [Api.cpp](../../examples/device_integration/Api.cpp) |
-| Додати structural metadata та encoded operations | [Architecture](../Architecture.md), [Encoded.cpp](../../examples/user_guide/Encoded.cpp) |
-| Віддати descriptor/values як файли | [Descriptor and Values](DescriptorAndValues.md) |
-| Run/build commands | [Example README](../../examples/user_guide/README.md), [example checks](../../tests/docs/README.md) |
+| Every exact, As, traversal and slot form | [Native.cpp](../../examples/user_guide/Native.cpp), [Native API](NativeApi.md) |
+| Hide tables behind a `.hpp/.cpp` facade | [Api.hpp](../../examples/device_integration/Api.hpp), [Api.cpp](../../examples/device_integration/Api.cpp) |
+| Add structural metadata and encoded operations | [Architecture](../Architecture.md), [Encoded.cpp](../../examples/user_guide/Encoded.cpp) |
+| Serve the descriptor and values as files | [Descriptor and Values](DescriptorAndValues.md) |
+| Run and build commands | [Example README](../../examples/user_guide/README.md), [example checks](../../tests/docs/README.md) |

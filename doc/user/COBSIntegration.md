@@ -1,46 +1,52 @@
-# COBS поверх Telemetry та resource
+# COBS over Telemetry and resources
 
-Автори: Ruslan Kovtun (shpegun60), codexAi. [MIT](../../LICENSE).
+Authors: Ruslan Kovtun (shpegun60), codexAi. [MIT](../../LICENSE).
 
 [API Overview](APIOverview.md) · [Codec](CodecAndWorkspace.md) · [Resource](Resources.md)
 
-Цей розділ показує, як використати
-[`shpegun60/cobs`](https://github.com/shpegun60/cobs) для framing власних
-telemetry/resource повідомлень. Повна програма та команди збірки — у
-[COBS integration example](../../examples/cobs_integration/README.md).
-Операції вашого протоколу — у [TransportWalkthrough](TransportWalkthrough.md).
+This page shows how to use [`shpegun60/cobs`](https://github.com/shpegun60/cobs)
+to frame your own telemetry and resource messages. The complete program and the
+build commands are in the [COBS integration example](../../examples/cobs_integration/README.md).
+Your protocol's operations are in [TransportWalkthrough](TransportWalkthrough.md).
 
-## Два різні завдання
+A device that serves the SDK's own hosts over a UART does not need a protocol
+of its own: `tcp::DeviceServer::receiveFrame()` takes each COBS frame whole and
+answers with the same `session.bin` profile as over TCP, and the Qt serial host
+and the CLI speak it ([lib/integration/tcp/README.md](../../lib/integration/tcp/README.md#the-ready-way-deviceserver),
+the NUCLEO-H7S3L8 demo in `examples/nucleo_h7s3l8`). This page is for your own
+route over COBS.
 
-| Шар | Що робить | Хто визначає формат |
+## Two different tasks
+
+| Layer | What it does | Who defines the format |
 | --- | --- | --- |
-| Telemetry codec | C++ value ↔ canonical bytes, без padding | Поточний wire v3: фіксовані scalar widths, LE, bool 0/1, структурний порядок members |
-| Application protocol | Вибирає Read/Write/Command/Service або files, задає IDs і statuses | Ваш застосунок; тут використано готовий Direct/Resource приклад |
-| Resource protocol | LIST/STAT/READ/WRITE/SAVE для u32 file index | [Resource packet contract](../../lib/resource/protocol/README.md) |
-| COBS endpoint | Збирає bytes у packets, додає length/CRC/encoding/delimiter та керує blocks | Погоджений `cobs::Format` обох peers |
-| Byte transport | Передає/приймає chunks, повідомляє фізичну втрату bytes та TX completion | UART/TCP/інший driver вашого застосунку |
+| The telemetry codec | A C++ value to canonical bytes and back, without padding | The current wire v3: fixed scalar widths, LE, bool 0/1, the members' structural order |
+| The application protocol | Chooses Read/Write/Command/Service or files, sets IDs and statuses | Your application; here a ready Direct/Resource example is used |
+| The resource protocol | LIST/STAT/READ/WRITE/SAVE for a u32 file index | The [resource packet contract](../../lib/resource/protocol/README.md) |
+| The COBS endpoint | Assembles bytes into packets, adds length, CRC, encoding and the delimiter, and manages blocks | The `cobs::Format` both peers agree on |
+| The byte transport | Sends and receives chunks, reports a physical loss of bytes and TX completion | Your application's UART, TCP or other driver |
 
-LE не означає «лише little-endian процесор». Наприклад, число
-`0x12345678` завжди має wire bytes `78 56 34 12`. Little-endian target може
-зробити fixed-size `memcpy`; на big-endian target codec явно складає або
-розкладає байти. Це compile-time вибір, без runtime endian branch.
-Floating-point payload має IEEE binary32/binary64 representation, bool —
-окремий byte 0/1. C++ padding не передається. Непідтримувані representations
-відхиляє Type model; «будь-який C++ об'єкт» не є wire value.
+LE does not mean "a little-endian processor only". For example, the number
+`0x12345678` always has the wire bytes `78 56 34 12`. A little-endian target can
+do a fixed-size `memcpy`; on a big-endian target the codec assembles and splits
+the bytes explicitly. This is a compile-time choice, with no runtime endian
+branch. A floating-point payload has the IEEE binary32/binary64 representation,
+a bool a separate byte 0/1. C++ padding is not carried. The Type model rejects
+unsupported representations; "any C++ object" is not a wire value.
 
-Наш serializer залишається тим самим оптимізованим codec. COBS не
-замінює reflection, TypeRegistry або canonical value encoding. Його
-`append_le/read_le` зручно використовувати для **вашого packet header**,
-а DTO кодувати через `telemetry::encode/decode`.
+Our serializer stays the same optimized codec. COBS does not replace
+reflection, the TypeRegistry or canonical value encoding. Its
+`append_le/read_le` are convenient for **your packet header**, and DTOs are
+encoded with `telemetry::encode/decode`.
 
-Standalone codec також можна використати у власному COBS packet без
-Field/Command/Service, Model чи filesystem. Тип payload у такому разі
-визначає ваш application protocol; [Codec guide](CodecAndWorkspace.md)
-показує encode та всі три decode-форми. Наведений нижче runnable приклад
-обирає Model для route Direct і filesystem для route Resource — це його
-application composition, а не обов'язкова залежність COBS framing.
+The standalone codec can also be used in your own COBS packet without a Field,
+Command or Service, a Model or a filesystem. The payload's type is then decided
+by your application protocol; the [Codec guide](CodecAndWorkspace.md) shows
+encode and all three decode forms. The runnable example below chooses a Model
+for the Direct route and a filesystem for the Resource route - that is its
+application composition, not a dependency of COBS framing.
 
-## Архітектура
+## Architecture
 
 ```mermaid
 flowchart TD
@@ -56,12 +62,12 @@ flowchart TD
     I --> J[TX completion + poll]
 ```
 
-Файли тут опціональні: route Direct звертається прямо до Model. Route
-Resource потрібен лише для файлів. `DescriptorFile` та `ValuesFile` можна
-додати до filesystem так само, як власні version/settings/log providers;
-це пояснює [DescriptorAndValues](DescriptorAndValues.md).
+Files are optional here: the Direct route reaches the Model directly. The
+Resource route is needed only for files. `DescriptorFile` and `ValuesFile` can
+be added to the filesystem like your own version, settings or log providers;
+[DescriptorAndValues](DescriptorAndValues.md) explains it.
 
-## 1. Обрати bounded storage і wire format
+## 1. Choose bounded storage and the wire format
 
 ```cpp
 #include <cobs/Cobs.h>
@@ -72,172 +78,173 @@ using Link = cobs::Endpoint<wire::Pool<8, 2>,
 Link link;
 ```
 
-Це фрагмент декларації; повна working програма є у прикладі. Pool числа
-8 та 2 означають кількість RX/TX blocks, а 128 — корисні payload bytes.
-Length, CRC та encoder headroom не треба вручну віднімати від 128.
-У прикладі length займає 1 byte, CRC — 2 bytes. Інший Format може мати
-іншу length width; клієнт і Device повинні використовувати погоджені
-налаштування. CRC не визначається автоматично.
+This is a fragment of a declaration; the complete working program is in the
+example. The Pool's numbers 8 and 2 are the counts of RX and TX blocks, and 128
+the useful payload bytes. The length, the CRC and the encoder's headroom need
+not be subtracted from 128 by hand. In the example the length takes 1 byte and
+the CRC 2 bytes. Another Format may have another length width; the client and
+the Device must use agreed settings. The CRC is not detected automatically.
 
-Pool дає bounded storage без heap. Вибір `wire::Heap` — явне рішення
-застосунку. Telemetry tables і filesystem від цього не змінюються.
-Endpoint не переміщується й живе довше за свої Message/Packet handles.
-У firmware розмістіть endpoints/pools у стабільному storage, розмір якого
-включено до RAM budget; host приклад не обіцяє малий сумарний task stack.
+A Pool gives bounded storage without a heap. Choosing `wire::Heap` is an
+explicit application decision. Telemetry tables and the filesystem do not
+change with it. An endpoint does not move and outlives its Message and Packet
+handles. In firmware put the endpoints and pools in stable storage counted in
+the RAM budget; the host example promises no small total task stack.
 
-## 2. Прив'язати ваш byte transport
+## 2. Bind your byte transport
 
-Endpoint потребує двох callbacks:
+An endpoint needs two callbacks:
 
-| Callback | Значення |
+| Callback | Meaning |
 | --- | --- |
-| `bool send(span<const uint8_t>)` | true: transport позичив **саме ці bytes**; false: нічого не позичив |
-| `bool busy()` | true: transport ще може читати позичені bytes; false: більше їх не торкається |
+| `bool send(span<const uint8_t>)` | true: the transport borrowed **exactly these bytes**; false: it borrowed nothing |
+| `bool busy()` | true: the transport may still read the borrowed bytes; false: it no longer touches them |
 
-Приклад `Transport` у [main.cpp](../../examples/cobs_integration/main.cpp)
-зберігає borrowed span до `finish()`. У справжньому UART це відповідає
-часу до підтвердженого завершення/зупинки TX DMA. Callback не повертає
-false, якщо DMA вже почала читати buffer. Обидва callbacks синхронні,
-`noexcept`, без повторного входу в той самий endpoint.
+The example's `Transport` in [main.cpp](../../examples/cobs_integration/main.cpp)
+keeps the borrowed span until `finish()`. On a real UART that is the time until
+TX DMA has confirmed completion or stopped. The callback does not return false
+once DMA has started reading the buffer. Both callbacks are synchronous,
+`noexcept`, and do not re-enter the same endpoint.
 
 ```cpp
-// Фрагмент: transport і link вже створені та залишаються живими.
+// A fragment: transport and link are already made and stay alive.
 const bool bound = link.bind(
     Link::Sender{tiny::bind<&Transport::send>(transport)},
     Link::BusyQuery{tiny::bind<&Transport::busy>(transport)});
 ```
 
-`bind()` відхиляє неповну pair; перевіряйте результат. Driver/transport
-живе довше за останній TX borrow, а переобв'язування не дозволяється
-під час active transfer. STM32 UART glue має власний
+`bind()` rejects an incomplete pair; check its result. The driver or transport
+outlives the last TX borrow, and rebinding is not allowed during an active
+transfer. The STM32 UART glue has its own
 [COBS integration guide](https://github.com/shpegun60/cobs/blob/2e0abf260848fcb74e4a57b37532188047759643/doc/INTEGRATION.md).
-Бібліотека telemetry не включає HAL чи UART driver.
+The telemetry library includes no HAL or UART driver.
 
-## 3. Побудувати application packet
+## 3. Build an application packet
 
-Поточний приклад відділяє route від operation:
+The current example separates the route from the operation:
 
-| Route | Body після route |
+| Route | The body after the route |
 | --- | --- |
 | 1 Direct | `u8 operation, u32 LE packedId, canonical payload` |
-| 2 Resource | Complete generic LIST/STAT/READ/WRITE/SAVE packet |
+| 2 Resource | A complete generic LIST/STAT/READ/WRITE/SAVE packet |
 
-Для Field read у нашому Device Period має ID 0:
+For a Field read, Period has ID 0 in our Device:
 
 ```cpp
 auto message = link.make_message();
-// Повна програма перевіряє message і результат КОЖНОГО append.
+// The complete program checks the message and the result of EVERY append.
 const bool ok = message
     && message.append_le(std::uint8_t{1}) // Direct route.
     && message.append_le(std::uint8_t{1}) // Read operation.
     && message.append_le(std::uint32_t{0});
 ```
 
-Для Write body після header містить `telemetry::encode(value, bytes)`.
-Передайте отримані bytes через `append_bytes()`, як `appendValue()` у
-прикладі. Не використовуйте `append_native(struct)` та не надсилайте
-`sizeof(Request)` bytes із пам'яті: це поверне platform padding/native
-representation у ваш wire. `wire::read_le` читає scalar header з перевіркою
-bounds; struct/array payload читає telemetry codec за його Type.
+For a Write, the body after the header holds `telemetry::encode(value, bytes)`.
+Pass the bytes obtained through `append_bytes()`, as `appendValue()` in the
+example does. Do not use `append_native(struct)` and do not send
+`sizeof(Request)` bytes from memory: that puts platform padding and the native
+representation back into your wire. `wire::read_le` reads a scalar header with
+a bounds check; the telemetry codec reads a struct or array payload by its Type.
 
-Відсутність length prefix у цьому body навмисна. COBS уже framing layer;
-не пропускайте його decoded Packet повторно через length-prefix
-`StreamReceiver` із device_integration.
+The absence of a length prefix in this body is deliberate. COBS is already the
+framing layer; do not pass its decoded Packet again through the length-prefix
+`StreamReceiver` of device_integration.
 
-## 4. Відправити й зберегти ownership
+## 4. Send and keep ownership
 
-| SendResult | Значення | Дія застосунку |
+| SendResult | Meaning | The application's action |
 | --- | --- | --- |
-| Sent | Endpoint забрав TX block; Message порожній | Чекати завершення borrow та викликати poll |
-| Busy | Message ще володіє block; transport недоступний | Зберегти pending Message та повторити після звільнення TX |
-| Unbound | Sender/busy pair не прив'язана | Налаштувати transport |
-| Failed | Старт transfer відхилено; prepared Message збережено | Розібрати причину; не вважати bytes доставленими |
-| Invalid | Message порожній, чужий або має неприйнятний layout | Виправити побудову/ownership |
+| Sent | The endpoint took the TX block; the Message is empty | Wait for the borrow to end and call poll |
+| Busy | The Message still owns the block; the transport is unavailable | Keep a pending Message and retry once TX is free |
+| Unbound | The sender/busy pair is not bound | Set up the transport |
+| Failed | Starting the transfer was refused; the prepared Message is kept | Find the reason; do not count the bytes as delivered |
+| Invalid | The Message is empty, foreign or has an unacceptable layout | Fix the construction or ownership |
 
-`Sent` не є підтвердженням виконання setter/Command у Device. Таке
-підтвердження містить **application reply**. За Busy не знищуйте Message
-і не створюйте нескінченну pending queue. Один retained Message або bounded
-черга є рішенням application layer.
+`Sent` is not a confirmation that a setter or Command ran on the Device. The
+**application reply** carries that confirmation. On Busy do not destroy the
+Message and do not create an unbounded pending queue. One retained Message or a
+bounded queue is a decision of the application layer.
 
-Викликайте `link.poll(now)` після того, як transport припинив читати
-TX bytes. Poll повертає block у storage. Не обнуляйте або звільняйте його
-вручну. Message, що вже пішов у Sent, не можна повторно append/send.
+Call `link.poll(now)` after the transport has stopped reading the TX bytes.
+Poll returns the block to storage. Do not zero or free it by hand. A Message
+that has already gone out as Sent cannot be appended to or sent again.
 
-## 5. Прийняти chunks та виконати одну операцію
+## 5. Take chunks and run one operation
 
 ```cpp
-// Фрагмент application/task loop; response building показано у roundTrip().
+// A fragment of the application or task loop; roundTrip() shows building the response.
 link.consume(rxChunk);
 while (auto packet = link.pop_packet()) {
     const auto completeBody = std::as_bytes(packet.data());
     const auto reply = app::api::onCompletePacket(completeBody, replyBuffer);
-    // Закодувати лише replyBuffer[0..reply.written) у новий COBS Message.
-    // За Busy зберегти Message до наступного кроку TX.
+    // Encode only replyBuffer[0..reply.written) into a new COBS Message.
+    // On Busy keep the Message until the next TX step.
 }
 ```
 
-Packet — immutable RAII handle. Його bytes живі, поки handle і underlying
-endpoint живі. У прикладі handler синхронно декодує request та викликає
-Device, тож після його повернення request Packet можна відпустити.
-Він не передає borrowed request span у відкладену Command queue: owner
-повинен зберегти власний Request, якщо повертає Accepted.
+A Packet is an immutable RAII handle. Its bytes live while the handle and the
+underlying endpoint live. In the example the handler decodes the request
+synchronously and calls the Device, so the request Packet can be released once
+it returns. It does not pass the borrowed request span to a deferred Command
+queue: the owner must keep its own Request if it returns Accepted.
 
-COBS builder копіює `append_bytes()` до свого block. Після успішного append
-локальний replyBuffer можна використати повторно; transport далі позичає
-TX block endpoint. Неповний RX chunk не викликає telemetry callback.
-Один `consume()` може завершити кілька packets — тому потрібен while.
+The COBS builder copies `append_bytes()` into its block. After a successful
+append the local replyBuffer can be reused; the transport then borrows the
+endpoint's TX block. An incomplete RX chunk runs no telemetry callback. One
+`consume()` may complete several packets - hence the while.
 
-Серіалізуйте consume/pop/send/poll/bind і telemetry/resource handler
-на відповідному execution context. Host приклад не виконує callbacks
-у ISR. У UART ISR driver збирає/позначає bytes, а application task
-обробляє готові chunks та бізнес-логіку за driver contract.
+Serialize consume, pop, send, poll and bind and the telemetry or resource
+handler in the matching execution context. The host example runs no callbacks
+in an ISR. On a UART the ISR driver collects or marks the bytes, and the
+application task handles the ready chunks and the business logic by the
+driver's contract ([which calls may run in an interrupt](ApplicationIntegration.md#what-may-run-in-an-interrupt)).
 
-## 6. Фізична втрата та відновлення межі
+## 6. Physical loss and recovering the boundary
 
-На підтверджену втрату bytes викликайте `notify_gap()`. Endpoint відкидає
-незавершений frame та чекає delimiter, щоб відновити boundary. Готові
-queued packets зберігаються. **Короткий chunk, UART IDLE або тимчасова
-відсутність bytes самі по собі не є gap.**
+On a confirmed loss of bytes call `notify_gap()`. The endpoint drops the
+unfinished frame and waits for a delimiter to recover the boundary. Ready queued
+packets are kept. **A short chunk, UART IDLE or a temporary absence of bytes is
+not a gap by itself.**
 
-У host прикладі спочатку подаються лише перші bytes frame, потім gap,
-потім його delimiter `00`, і лише тоді новий цілий frame. Якщо після gap
-втрачений також delimiter, перший наступний frame може слугувати межею
-resynchronization; його не можна обіцяти як доставлений packet.
+In the host example only the first bytes of a frame are given first, then a gap,
+then its delimiter `00`, and only then a new whole frame. If the delimiter was
+lost after the gap too, the first following frame may serve as the
+resynchronization boundary; it cannot be promised as a delivered packet.
 
-## 7. Файли й Descriptor/Values
+## 7. Files and Descriptor/Values
 
-Resource route передає `packet.data()` після route у
-`resource::protocol::process(files.view(), ...)`. Для власного файла
-додається лише provider і `resource::file(path, provider)` — COBS endpoint
-не знає шляху та не шукає файл. Приклад перевіряє LIST, STAT, version READ
-і partial Note WRITE через ті самі COBS endpoints.
+The Resource route passes `packet.data()` after the route to
+`resource::protocol::process(files.view(), ...)`. A file of your own needs only
+a provider and `resource::file(path, provider)` - the COBS endpoint does not
+know the path and does not look the file up. The example checks LIST, STAT, a
+version READ and a partial Note WRITE through the same COBS endpoints.
 
-Для generic READ залиште місце на route та 12-byte response header.
-У 128-byte application body це максимум 115 bytes data. Descriptor
-допускає byte chunks; Values потребує місця на цілий token, тому
-перевірте `maxTokenSize()` проти цієї capacity. Деталі:
+For a generic READ leave room for the route and the 12-byte response header. In
+a 128-byte application body that is at most 115 bytes of data. The Descriptor
+allows byte chunks; Values needs room for a whole token, so check
+`maxTokenSize()` against this capacity. Details:
 [Resources](Resources.md), [Descriptor/Values](DescriptorAndValues.md),
 [wire v3](../WireV3.md).
 
-COBS не виконує Bind і не порівнює descriptor fingerprint. За потреби
-application body може бути окремим Bind/Exchange packet замість нашого
-Direct/Resource route. Тоді явно використайте
+COBS does no Bind and does not compare the descriptor's fingerprint. When
+needed, the application body can be a separate Bind/Exchange packet instead of
+our Direct/Resource route. Then use the
 [structured_protocol example](../../examples/structured_protocol/README.md)
-і його packet sizes; не змішуйте headers та operation codes двох прикладів.
+explicitly, with its packet sizes; do not mix the headers and operation codes of
+the two examples.
 
-## Перевірки та межі
+## Checks and limits
 
-[COBS runner](../../tests/cobs/run.py) перевіряє реальні endpoints, CRC,
-ownership і 368 виконаних умов. Окремий тест змінює один payload byte,
-зберігаючи COBS blocks, length і delimiter: receiver повідомляє CRC failure,
-не передає packet у application і приймає наступний правильний frame.
-Перевірено також усі 128 application bytes в обох напрямках, embedded zeros,
-відмову для 129 bytes та звільнення borrowed TX/RX blocks.
-Sanitizers виконуються на Linux;
-ARM mode перевіряє компіляцію/лінкування. Реальне UART DMA виконання цього
-telemetry прикладу тут не заявлене.
+The [COBS runner](../../tests/cobs/run.py) checks real endpoints, the CRC,
+ownership and 368 executed conditions. A separate test changes one payload byte
+while keeping the COBS blocks, the length and the delimiter: the receiver
+reports a CRC failure, does not pass the packet to the application and takes the
+next correct frame. All 128 application bytes in both directions, embedded
+zeros, the refusal of 129 bytes and the release of borrowed TX and RX blocks are
+checked too. Sanitizers run on Linux; ARM mode checks compiling and linking.
+Real UART DMA execution of this telemetry example is not claimed here.
 
-[Cross-endian runner](../../tests/structured/codec/endian.py) запускає
-одні й ті самі codec/resource/Descriptor/Values програми на little-endian
-host та справжньому s390x target під QEMU. Це окрема перевірка endian
-незалежності, не вимір ARM продуктивності й не hardware qualification.
+The [cross-endian runner](../../tests/structured/codec/endian.py) runs the same
+codec, resource, Descriptor and Values programs on a little-endian host and on a
+real s390x target under QEMU. That is a separate check of endian independence,
+not a measurement of ARM performance and not a hardware qualification.

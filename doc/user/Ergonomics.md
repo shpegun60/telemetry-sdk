@@ -1,53 +1,56 @@
-# Runtime native API та зручний обхід
+# The runtime native API and convenient traversal
 
-[API Overview](APIOverview.md) · [Посібник](README.md) · [Fields](Fields.md) · [Commands](Commands.md) ·
-[Services](Services.md) · [Runtime без nested results](FlatNative.md) · [Каталоги](TablesAndCatalogs.md) ·
-[Повна runnable програма](../../examples/user_guide/Ergonomics.cpp)
+[API Overview](APIOverview.md) · [Guide](README.md) · [Fields](Fields.md) · [Commands](Commands.md) ·
+[Services](Services.md) · [Runtime without nested results](FlatNative.md) · [Catalogs](TablesAndCatalogs.md) ·
+[The complete runnable program](../../examples/user_guide/Ergonomics.cpp)
 
-> **Одна форма — дерево груп, шляхи й handles.** У Model із груп той самий
-> endpoint оголошують усередині `ts::group(...)` і викликають за шляхом:
-> `ts::endpoint<model, "adc/Config">` далі `.read()`, або `ts::read<model, "adc/Config">()`. Шлях однаковий на пристрої, у Static C++, TS/JS і Dynamic
-> клієнті: [одна операція в чотирьох місцях](APIOverview.md#одна-операція-в-чотирьох-місцях).
-> Плоску форму з catalog tables, публічний `makeId` і typed доступ за ID
-> [прибрано](APIOverview.md#прибрано): runtime ID обробляють `model.fields()`,
-> `model.commands()` і `model.services()`, а catalogs позначають саме їх. Signatures,
-> results і lifetime rules самих Field, Command і Service від форми Model не залежать.
+> **One form - a tree of groups, paths and handles.** In a Model of groups the
+> same endpoint is declared inside `ts::group(...)` and called by its path:
+> `ts::endpoint<model, "adc/Config">` then `.read()`, or
+> `ts::read<model, "adc/Config">()`. The path is the same on the device, in
+> Static C++, in TS/JS and in the Dynamic client:
+> [one operation in four places](APIOverview.md#one-operation-in-four-places).
+> The flat form with catalog tables, a public `makeId` and typed access by ID are
+> [gone](APIOverview.md#gone): runtime IDs are handled by `model.fields()`,
+> `model.commands()` and `model.services()`, and the catalogs here mean those.
+> The signatures, results and lifetime rules of Fields, Commands and Services do
+> not depend on the Model's form.
 
-Цей розділ збирає типові операції, для яких не потрібно писати власний typed
-visitor. Всі доповнення працюють із поточними таблицями, positional IDs і
-bindings; encoded wire v3 та правила володіння залишаються спільними.
-Native access нижче не потребує Model або Workspace objects. Початок із
-local tables — [NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp);
-повні public headers і залежності — [Native reference](NativeApi.md).
+This page gathers the usual operations that need no typed visitor of your own.
+They all work with the current tables, positional IDs and bindings; the encoded
+wire v3 and the ownership rules stay shared. The native access below needs no
+Model or Workspace objects. A start with local tables is
+[NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp); the complete public
+headers and dependencies are in the [Native reference](NativeApi.md).
 
-## Вибрати API за завданням
+## Choose an API by task
 
-| Потрібно | API | Результат |
+| Need | API | Result |
 | --- | --- | --- |
-| Прочитати й явно скопіювати/перетворити | `fields.readAs<T>(id)` | `optional<T>` |
-| Те саме з причиною відмови | `fields.readAsResult<T>(id)` | `FieldReadResult<T>` |
-| Отримати const view існуючого значення | `fields.readBorrowed<T>(id)` | `BorrowedValue<T>` |
-| Явно перетворити input і записати Field | `fields.writeAs(id, value)` | `WriteResult` |
-| Виконати Command із native Request | `commands.call(id, request)` | `CommandCallStatus` |
-| Викликати owning Service | `services.call<Reply>(id, request)` | `ServiceCallResult<Reply>` |
-| Позичити response Service | `services.callBorrowed<Reply>(id, request)` | `BorrowedServiceCallResult<Reply>` |
-| Service без response payload | `services.call<void>(id[, request])` | `ServiceCallResult<void>` |
-| Окремо прочитати Command routing та application status | Low-level `commands.callRaw(id, request)` | `NativeCallResult<CommandResult>` |
-| Окремо прочитати Service routing та application result | Low-level `services.callRaw<Result>(id, request)` | `NativeCallResult<Result>` |
-| Обійти typed definitions до зупинки | `table.forEachWhile(visitor)` | `bool`: повний обхід |
-| Обійти плоскі erased rows із ID | `catalogs.forEachEntry(visitor)` | `void` |
-| Те саме до зупинки | `catalogs.forEachEntryWhile(visitor)` | `bool`: повний обхід |
+| Read and explicitly copy or convert | `fields.readAs<T>(id)` | `optional<T>` |
+| The same, with the reason of a refusal | `fields.readAsResult<T>(id)` | `FieldReadResult<T>` |
+| A const view of an existing value | `fields.readBorrowed<T>(id)` | `BorrowedValue<T>` |
+| Explicitly convert the input and write a Field | `fields.writeAs(id, value)` | `WriteResult` |
+| Run a Command with a native Request | `commands.call(id, request)` | `CommandCallStatus` |
+| Call an owning Service | `services.call<Reply>(id, request)` | `ServiceCallResult<Reply>` |
+| Borrow a Service's response | `services.callBorrowed<Reply>(id, request)` | `BorrowedServiceCallResult<Reply>` |
+| A Service without a response payload | `services.call<void>(id[, request])` | `ServiceCallResult<void>` |
+| Read a Command's routing and application status apart | The low-level `commands.callRaw(id, request)` | `NativeCallResult<CommandResult>` |
+| Read a Service's routing and application result apart | The low-level `services.callRaw<Result>(id, request)` | `NativeCallResult<Result>` |
+| Walk typed definitions until a stop | `table.forEachWhile(visitor)` | `bool`: the whole walk |
+| Walk flat erased rows with their IDs | `catalogs.forEachEntry(visitor)` | `void` |
+| The same, until a stop | `catalogs.forEachEntryWhile(visitor)` | `bool`: the whole walk |
 
-Для local table замість packed `id` передається local position, включно зі
-scoped position enum. Existing `call<Position/Id>()`, `read<Position/Id>()`,
-`readAs`, `writeAs`, `forEach` і `visit` зберігають свої контракти.
-Field `readAs/readAsResult/writeAs` допускають лише documented checked numeric
-conversions або exact structural T. Command/Service dispatch натомість
-вимагає exact Request/Response/ownership; схожі structs або conversion
-members не роблять signatures сумісними. Це різні операції, а не одна
-generic система implicit conversions.
+For a local table a local position is passed instead of a packed `id`, a scoped
+position enum included. The existing `call<Position/Id>()`,
+`read<Position/Id>()`, `readAs`, `writeAs`, `forEach` and `visit` keep their
+contracts. A Field's `readAs/readAsResult/writeAs` allow only the documented
+checked numeric conversions or the exact structural T. Command and Service
+dispatch instead needs the exact Request, Response and ownership; similar
+structs or conversion members do not make signatures compatible. These are
+different operations, not one generic system of implicit conversions.
 
-## Runtime виклик з одним result
+## A runtime call with one result
 
 ```cpp
 const auto status = commands.call(id, Configure{25});
@@ -62,45 +65,47 @@ if (config)
     use(config.value());
 ```
 
-Для no-request endpoint пропустіть request argument. Owning та borrowed
-Service results мають один `hasValue()` / explicit `bool` і один `value()`:
-успіх означає successful routing **та** application success. `status()` дає
-`ServiceCallStatus`, а `valueOrNull()` повертає null при будь-якій відмові.
-Для `void` є success-only `value()` без payload, але немає `valueOrNull()`.
-`CommandCallStatus` охоплює application outcomes, `NotFound` і
-`SignatureMismatch`; `Accepted` не встановлює completion.
+For a no-request endpoint leave the request argument out. Owning and borrowed
+Service results have one `hasValue()` / explicit `bool` and one `value()`:
+success means successful routing **and** application success. `status()` gives
+a `ServiceCallStatus`, and `valueOrNull()` returns null on any refusal. `void`
+has a success-only `value()` without a payload and no `valueOrNull()`.
+`CommandCallStatus` covers the application's outcomes, `NotFound` and
+`SignatureMismatch`; `Accepted` does not establish completion.
 
-Request, response та owning/borrowed policy мають збігатися точно; mismatch
-не викликає callback. Фасад не додає owning response copy/move чи heap.
-Borrowed `value()` дає `const T&` із попередніми lifetime/synchronization rules.
-Повні статуси та runnable приклад: [Flat runtime API](FlatNative.md).
+The request, the response and the owning or borrowed policy must match exactly;
+a mismatch does not run the callback. The facade adds no owning response copy or
+move and no heap. A borrowed `value()` gives a `const T&` with the same lifetime
+and synchronization rules. The complete statuses and a runnable example are in
+the [flat runtime API](FlatNative.md).
 
-## Low-level native routing та application result
+## Low-level native routing and application result
 
-Наступні форми збережено без змін для окремого доступу до routing та
-application outcome. Для звичайного runtime виклику використовуйте flat API вище.
+These forms give separate access to routing and the application's outcome. For
+an ordinary runtime call use the flat API above.
 
 ```cpp
 auto r = commands.callRaw(id, Configure{25});
 if (r.status() == telemetry::NativeCallStatus::Ok) {
     const telemetry::CommandResult outcome = r.value();
-    // outcome може бути Executed, Accepted, Busy, Unavailable тощо.
+    // outcome may be Executed, Accepted, Busy, Unavailable and so on.
 }
 ```
 
-`NativeCallStatus` має три значення:
+`NativeCallStatus` has three values:
 
-| Status | Значення | Callback |
+| Status | Meaning | Callback |
 | --- | --- | --- |
-| `Ok` | Exact endpoint result доставлений | Розв'язання binding виконано |
-| `NotFound` | Неприпустима/відсутня позиція чи packed ID | Не викликається |
-| `SignatureMismatch` | Row існує, але Request/Result відрізняється | Не викликається |
+| `Ok` | The exact endpoint result was delivered | The binding was resolved |
+| `NotFound` | An invalid or absent position or packed ID | Not called |
+| `SignatureMismatch` | The row exists, but the Request or Result differs | Not called |
 
-`hasValue()` зовнішнього result означає доставлений **результат endpoint**, а
-не успішну прикладну дію. Порожній slot повертає outer `Ok` з inner
-`CommandResult::Unavailable` або `ServiceStatus::Unavailable`.
+The outer result's `hasValue()` means the **endpoint's result** was delivered,
+not that the application's action succeeded. An empty slot returns the outer
+`Ok` with the inner `CommandResult::Unavailable` or
+`ServiceStatus::Unavailable`.
 
-Для Service Result задається явно, включно з ownership:
+For a Service the Result is given explicitly, ownership included:
 
 ```cpp
 auto owning = services.callRaw<telemetry::ServiceResult<Reply>>(id, request);
@@ -108,30 +113,32 @@ auto borrowed = services.callRaw<telemetry::BorrowedServiceResult<Big>>(id, requ
 auto noPayload = services.callRaw<telemetry::ServiceResult<void>>(notifyId);
 ```
 
-Це три окремі сценарії; потрібна row має відповідати exact Request та Result.
-Різні structs однакової форми не взаємозамінні; числових конверсій у call<Reply> і callRaw
-немає. Для Command без Request використайте `commands.callRaw(id)`.
+These are three separate cases; the row needed must match the exact Request and
+Result. Different structs of the same shape are not interchangeable; there are
+no numeric conversions in `call<Reply>` and `callRaw`. For a Command without a
+Request use `commands.callRaw(id)`.
 
-`NativeCallResult<Result>::successFrom(factory)` конструює Result безпосередньо
-у кінцевому union storage. Failure не конструює Result. Великий owning result
-все одно займає свій розмір у вибраному caller storage: native виклик не
-приховує heap або Workspace. Для великих відповідей callback зберігає
-`ServiceResult<T>::successFrom(factory)`; encoded storage budget не змінено.
-Explicit copy/move result користувачем залишається explicit copy/move.
-Будь-який pointer на owned payload потребує живого named result.
-`ServiceResult`, `NativeCallResult`, `FieldReadResult` та owning flat Service
-result мають lvalue-only `valueOrNull()`: `&&` / `const&&` overloads видалені.
-Owning Field `operator->()` має те саме обмеження, навіть для immediate-use
-temporary expression. Збережіть result, перевірте success, потім отримайте
-pointer чи використайте arrow. `value()` і Field `operator*()` зберігають
-попередні return categories та rvalue move-out; отримана reference не продовжує
-lifetime. Це source contract без додаткових runtime checks або storage.
-Borrowed wrappers не володіють зовнішнім T: їхній temporary pointer access
-лишається допустимим за lifetime contract backing object.
-Пояснення pointer levels — [Services](Services.md#low-level-exact-runtime-callraw),
-owning Field lifetime — [Fields](Fields.md#runtime-borrowed-read-та-причина-відмови).
+`NativeCallResult<Result>::successFrom(factory)` constructs the Result directly
+in its final union storage. A failure constructs no Result. A large owning
+result still takes its size in the caller's chosen storage: a native call hides
+no heap or Workspace. For large responses the callback keeps
+`ServiceResult<T>::successFrom(factory)`; the encoded storage budget is
+unchanged. An explicit copy or move of a result by the user stays an explicit
+copy or move. Any pointer to an owned payload needs a live named result.
+`ServiceResult`, `NativeCallResult`, `FieldReadResult` and the owning flat
+Service result have an lvalue-only `valueOrNull()`: the `&&` / `const&&`
+overloads are deleted. An owning Field's `operator->()` has the same limit, even
+for an immediate-use temporary expression. Keep the result, check success, then
+take the pointer or use the arrow. `value()` and the Field's `operator*()` keep
+their return categories and the rvalue move-out; the reference obtained does
+not extend the lifetime. This is a source contract with no extra runtime checks
+or storage. Borrowed wrappers do not own the outside T: their temporary pointer
+access stays fine under the backing object's lifetime contract. The pointer
+levels are explained in [Services](Services.md#low-level-exact-runtime-callraw),
+an owning Field's lifetime in
+[Fields](Fields.md#runtime-borrowed-read-та-причина-відмови).
 
-## Borrowed Field та причина невдалого owning read
+## A borrowed Field and the reason an owning read failed
 
 ```cpp
 auto config = fields.readBorrowed<Config>(id);
@@ -143,26 +150,27 @@ if (!result.hasValue())
     report(result.status());
 ```
 
-`readBorrowed<T>` вимагає exact declared `T` і getter з `const T&`. Runtime
-невідповідність чи owning getter дає empty view **до getter**; static selection
-має diagnostic. Конверсій, object copy та Workspace lease немає. View не
-подовжує lifetime і не фіксує snapshot: зміна owner змінює видимі дані.
+`readBorrowed<T>` needs the exact declared `T` and a getter with `const T&`. A
+runtime mismatch or an owning getter gives an empty view **before the getter**;
+static selection has a diagnostic. There are no conversions, no object copy and
+no Workspace lease. A view does not extend a lifetime and takes no snapshot: a
+change by the owner changes the data seen.
 
-`readAsResult<T>` повертає owning result; status:
+`readAsResult<T>` returns an owning result; its status:
 
-| Status | Причина |
+| Status | Reason |
 | --- | --- |
-| `Ok` | Значення отримано |
-| `NotFound` | Позиції/ID немає |
-| `TypeMismatch` | Structural types несумісні |
-| `Unavailable` | Getter/binding недоступний |
-| `ConversionFailed` | Checked numeric conversion відхилена |
+| `Ok` | The value was obtained |
+| `NotFound` | No such position or ID |
+| `TypeMismatch` | The structural types are incompatible |
+| `Unavailable` | The getter or binding is unavailable |
+| `ConversionFailed` | The checked numeric conversion was refused |
 
-Getter викликається один раз. Type mismatch перевіряється до availability;
-для failure `T` не конструюється. Wrapper резервує місце для owning `T`, тому
-для великого існуючого об'єкта використайте borrowed form, якщо копія не потрібна.
+The getter runs once. A type mismatch is checked before availability; on a
+failure `T` is not constructed. The wrapper reserves room for an owning `T`, so
+for a large existing object use the borrowed form when a copy is not needed.
 
-## Обхід із ID та зупинка
+## Traversal with IDs, and a stop
 
 ```cpp
 fields.forEachEntry([](telemetry::PackedId id, std::string_view group,
@@ -172,35 +180,38 @@ fields.forEachEntry([](telemetry::PackedId id, std::string_view group,
 
 bool completed = fields.forEachWhile([](std::string_view group,
                                         const auto& definition) -> bool {
-    return inspect(group, definition); // false завершує весь обхід.
+    return inspect(group, definition); // false ends the whole walk.
 });
 ```
 
-Flat callbacks отримують metadata rows, не typed definitions чи live values.
-Ті самі `forEachEntry`/`forEachEntryWhile` є у `FieldIndex`, `CommandIndex` та
-`ServiceIndex`: наприклад, `model.view().fields.forEachEntry(visitor)`.
-Порядок — group, потім row; packed ID формується із цих позицій. Empty groups
-пропускаються. Сам обхід не викликає getter/Command/Service.
+Flat callbacks receive metadata rows, not typed definitions or live values. The
+same `forEachEntry`/`forEachEntryWhile` are in `FieldIndex`, `CommandIndex` and
+`ServiceIndex`: for example, `model.view().fields.forEachEntry(visitor)`. The
+order is group, then row; the packed ID is made of these positions. Empty groups
+are skipped. The walk itself runs no getter, Command or Service.
 
-`forEachWhile` зберігає звичайні callbacks та optional `<Position>` або
-`<Group, Position>` форми typed visitor. Callback має повертати саме `bool`.
-`true` result означає повний обхід, `false` — requested stop; empty table
-дає `true`. Зупинка припиняє runtime invocation, але всі typed branches все
-одно інстанціюються. Existing `forEach` продовжує ігнорувати callback result.
+`forEachWhile` keeps ordinary callbacks and the optional `<Position>` or
+`<Group, Position>` forms of the typed visitor. The callback must return exactly
+a `bool`. A `true` result means the whole walk, `false` a requested stop; an
+empty table gives `true`. A stop ends runtime invocation, but every typed branch
+is still instantiated. The existing `forEach` goes on ignoring the callback's
+result.
 
-## Розміри caller-owned буферів
+## The sizes of caller-owned buffers
 
-Це окреме питання **encoded/transport** access, не вимога native API вище.
-`Model::maxCommandRequestWireSize()`, `maxServiceRequestWireSize()`,
-`maxServiceResponseWireSize()` і `maxScratch()` та їхні compile-time/runtime
-contracts наведені в [Model API](Model.md#model-api). Вони описують одну
-операцію без transport framing; nested operations потребують окремого
-одночасного storage budget. Для resource envelopes використовуйте constants
-та builders із [resource client API](../../lib/resource/protocol/README.md#bounded-client-api).
+This is a separate question of **encoded or transport** access, not a
+requirement of the native API above. `Model::maxCommandRequestWireSize()`,
+`maxServiceRequestWireSize()`, `maxServiceResponseWireSize()` and
+`maxScratch()` and their compile-time and runtime contracts are in the
+[Model API](Model.md#model-api). They describe one operation without transport
+framing; nested operations need a separate simultaneous storage budget. For
+resource envelopes use the constants and builders of the
+[resource client API](../../lib/resource/protocol/README.md#bounded-client-api).
 
-## Перевірка
+## Checks
 
-[Ergonomic runner](../../tests/ergonomics/README.md) перевіряє native selection,
-borrowing, числові відмови, strict traversal callbacks, resource client parsing,
-128/256 targets та individual ARM stack frames для великих response. ARM
-compile/disassembly не є виміром циклів на платі.
+The [ergonomic runner](../../tests/ergonomics/README.md) checks native
+selection, borrowing, numeric refusals, strict traversal callbacks, resource
+client parsing, 128 and 256 targets, and individual ARM stack frames for large
+responses. ARM compile and disassembly are not a measurement of cycles on a
+board.

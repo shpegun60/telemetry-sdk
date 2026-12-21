@@ -1,44 +1,48 @@
-# Descriptor і живі Values
+# The Descriptor and live Values
 
-Автори: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
+Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
-[API Overview](APIOverview.md) · [Посібник](README.md) · [Resource files](Resources.md) ·
+[API Overview](APIOverview.md) · [Guide](README.md) · [Resource files](Resources.md) ·
 [V3 provider API](../../lib/integration/telemetry/v3/README.md) · [Wire v3.1](../WireV3.md)
 
-Перед providers прочитайте [Model](Model.md); для payload/scratch capacities
-та lifetime leases є окремий [Codec and Workspace](CodecAndWorkspace.md).
+Before the providers read [Model](Model.md); payload and scratch capacities and
+the leases' lifetime have their own page, [Codec and Workspace](CodecAndWorkspace.md).
 
-Descriptor повідомляє consumer, які types, catalogs і endpoints має Model.
-Values передає live Field values у тому самому порядку. Це два read-only
-providers для незалежного `resource` filesystem; вони не є transport чи
-сховищем application state. Повні Model/provider declarations є у
-[client Device.hpp](../../examples/structured_client/Device.hpp).
+The Descriptor tells a consumer which types, catalogs and endpoints a Model has.
+Values carries the live Field values in the same order. These are two read-only
+providers for an independent `resource` filesystem; they are not a transport or
+a store of the application's state. The complete Model and provider declarations
+are in the [client Device.hpp](../../examples/structured_client/Device.hpp).
 
-Це optional integration для вже наявної Model. Для власного byte/storage file
-почніть із [generic Resource](Resources.md); для одного endpoint payload
-використайте [encoded API](Model.md#encoded-api-catalog-index-або-modelview).
-Descriptor/Values providers не потрібні для native access або standalone codec.
+This is an optional integration for an existing Model. For a byte or storage
+file of your own start with the [generic Resource](Resources.md); for one
+endpoint's payload use the [encoded API](Model.md#encoded-api-catalog-index-або-modelview).
+Descriptor and Values providers are not needed for native access or the
+standalone codec. A device on `tcp::DeviceServer` already serves
+`/telemetry/descriptor.bin` (and `values.bin` when it lists it) without these
+declarations of your own.
 
-`Descriptor.hpp` і `DescriptorFile.hpp` реалізовані в headers. Values READ
-додатково потребує compiled
+`Descriptor.hpp` and `DescriptorFile.hpp` are implemented in headers. A Values
+READ also needs the compiled
 [detail/Values.cpp](../../lib/integration/telemetry/v3/detail/Values.cpp).
-Generic packet доступ також потребує `Protocol.cpp`. Повний список include/link
-inputs для application наведено у
+Generic packet access needs `Protocol.cpp` too. The whole list of include and
+link inputs for an application is in
 [GettingStarted](GettingStarted.md#крок-2-підключіть-source-та-include-paths).
 
-## Навігація
+## Navigation
 
-- [Об'єкти та залежності](#обєкти-та-залежності)
-- [Streaming або packed Descriptor](#streaming-або-packed-descriptor)
-- [Descriptor API](#descriptor-api)
-- [Зареєструвати Descriptor та Values як файли](#зареєструвати-descriptor-та-values-як-файли)
-- [Values API та розміри buffers](#values-api-та-розміри-buffers)
-- [Порційне читання і snapshot](#порційне-читання-і-snapshot)
-- [Fingerprint та зміни моделі](#fingerprint-та-зміни-моделі)
-- [Lifetime, concurrency та помилки](#lifetime-concurrency-та-помилки)
-- [Клієнти й приклади](#клієнти-й-приклади)
+- [Objects and dependencies](#objects-and-dependencies)
+- [A streaming or a packed Descriptor](#a-streaming-or-a-packed-descriptor)
+- [The Descriptor API](#the-descriptor-api)
+- [Register the Descriptor and Values as files](#register-the-descriptor-and-values-as-files)
+- [The Values API and buffer sizes](#the-values-api-and-buffer-sizes)
+- [Reading in portions, and snapshots](#reading-in-portions-and-snapshots)
+- [The fingerprint and changes of the model](#the-fingerprint-and-changes-of-the-model)
+- [Lifetime, concurrency and errors](#lifetime-concurrency-and-errors)
+- [JavaScript: Number and exact bits](#javascript-number-and-exact-bits)
+- [Clients and examples](#clients-and-examples)
 
-## Об'єкти та залежності
+## Objects and dependencies
 
 ```mermaid
 flowchart TD
@@ -56,14 +60,17 @@ flowchart TD
     F --> C[Local read or resource packet transport]
 ```
 
-Descriptor construction, reading і hashing не викликають getters.
-Values constructor/size/STAT також не читають live state. Getter викликає
-тільки explicit Values READ, коли достатньо output/scratch для token.
-Services і Commands описані в descriptor, але Values містить лише Fields.
+Descriptor construction, reading and hashing run no getters. The Values
+constructor, size and STAT do not read live state either. Only an explicit
+Values READ runs a getter, when the output and the scratch are enough for the
+token. Services and Commands are described in the descriptor, but Values holds
+only Fields.
 
-## Streaming або packed Descriptor
+<a id="streaming-або-packed-descriptor"></a>
 
-Фрагмент після current `model` declaration із
+## A streaming or a packed Descriptor
+
+A fragment after the current `model` declaration from
 [Device.hpp](../../examples/structured_client/Device.hpp):
 
 ```cpp
@@ -82,87 +89,88 @@ inline constexpr auto descriptorBytes = ::telemetry::descriptor::packDescriptor<
 inline constexpr rs::DescriptorFile packedDescriptor{descriptorBytes};
 ```
 
-Обидві форми віддають ті самі canonical bytes і fingerprint. Streaming
-Descriptor має segment index; `Descriptor::indexBytes` показує його розмір.
-Packed variant створює `std::array<byte, descriptor.size()>` під час
-compilation; якщо streaming object більше не потрібний, остаточно
-linked program може залишити лише byte array. Actual sections/Flash size
-перевіряються у вашому build; automatic універсальної економії немає.
+Both forms serve the same canonical bytes and fingerprint. A streaming
+Descriptor has a segment index; `Descriptor::indexBytes` shows its size. The
+packed variant makes a `std::array<byte, descriptor.size()>` at compile time;
+when the streaming object is no longer needed, the finally linked program may
+keep only the byte array. The actual sections and Flash size are checked in
+your build; there is no automatic universal saving.
 
-`packDescriptor` потребує valid constexpr Descriptor. Runtime Descriptor
-перевіряйте через `valid()`/`error()` перед опублікуванням provider.
-DescriptorFile позичає конкретний lvalue source: packed
-`std::array<std::byte, N>` або об'єкт з exact const/noexcept operations
-`std::uint32_t size() const noexcept` і
+`packDescriptor` needs a valid constexpr Descriptor. Check a runtime Descriptor
+with `valid()`/`error()` before publishing a provider. A DescriptorFile borrows
+a concrete lvalue source: a packed `std::array<std::byte, N>` or an object with
+the exact const noexcept operations `std::uint32_t size() const noexcept` and
 `telemetry::descriptor::ReadResult read(telemetry::descriptor::Cursor, telemetry::descriptor::Output) const noexcept`.
-Тому source може бути streaming Descriptor, named DescriptorView чи власний
-сумісний immutable provider. Source і вся borrowed metadata живуть довше
-за DescriptorFile та reads. Temporary source, включно з результатом
-`descriptor.view()`, відхиляється; спочатку збережіть view у named lvalue.
+So the source may be a streaming Descriptor, a named DescriptorView or a
+compatible immutable provider of your own. The source and all borrowed metadata
+outlive the DescriptorFile and its reads. A temporary source, the result of
+`descriptor.view()` included, is rejected; keep the view in a named lvalue first.
 
-Packed array та canonical Descriptor/DescriptorView використовують byte-offset
-READ. Для custom streaming source wrapper делегує `read()` разом із cursor/error
-semantics source; DescriptorFile не перевіряє довільні bytes як valid schema.
+A packed array and a canonical Descriptor or DescriptorView use a byte-offset
+READ. For a custom streaming source the wrapper delegates `read()` with the
+source's cursor and error semantics; a DescriptorFile does not check arbitrary
+bytes as a valid schema.
 
-Увесь `output` span для Descriptor READ має бути disjoint від immutable source
-та його borrowed metadata: packed array, tables і names. Це caller precondition
-для packed та canonical streaming форм, навіть коли READ запише лише частину
-span. Використовуйте окремий transport/output buffer. Runtime alias-check тут
-немає: запис у backing descriptor вже порушував би його immutability, а
-`memmove` не робив би таку зміну дозволеною. Custom streaming source також
-зберігає власні preconditions `read()`.
+The whole `output` span of a Descriptor READ must be disjoint from the immutable
+source and its borrowed metadata: the packed array, tables and names. This is a
+caller precondition for the packed and canonical streaming forms, even when the
+READ writes only part of the span. Use a separate transport or output buffer.
+There is no runtime alias check here: a write into the backing descriptor would
+already break its immutability, and `memmove` would not make such a change
+allowed. A custom streaming source keeps its own `read()` preconditions too.
 
-## Descriptor API
+## The Descriptor API
 
-The builder and view belong to `telemetry::descriptor`; direct reads use
+The builder and the view belong to `telemetry::descriptor`; direct reads use
 `ReadStatus`. Only `DescriptorFile` maps these outcomes to `resource::Status`.
-Integration contains the file adapter and live Values, with no Descriptor facade
-or former include entry points.
+Integration holds the file adapter and live Values, with no Descriptor facade or
+former include entry points.
 
-| Object / API | Тип і значення |
+| Object / API | Type and meaning |
 | --- | --- |
-| `::telemetry::descriptor::Descriptor{model}` | Metadata/offset index і cached fingerprint для Model |
-| `descriptor.valid()` | `bool`: model metadata прийнята |
-| `descriptor.error()` | `DescriptorError`, причина відмови construction |
-| `descriptor.size()` | `uint32_t`, повний canonical descriptor byte count |
-| `descriptor.fingerprint()` | `uint64_t`, cached FNV-1a identity |
-| `descriptor.fieldIndex()` | Borrowed FieldIndex, без getter call |
-| `descriptor.view()` | Borrowed DescriptorView, лише із lvalue descriptor |
-| `descriptor.read(cursor, output)` | `telemetry::descriptor::ReadResult`, byte-offset READ |
-| `Descriptor::segmentCount` / `indexBytes` | Compile-time число emission segments без sentinel; byte size index включає один sentinel: `(segmentCount + 1) * sizeof(Segment)` |
-| `::telemetry::descriptor::packDescriptor<descriptor>()` | Consteval packed byte array |
-| `rs::DescriptorFile{source}` | Read-only generic resource provider |
-| `descriptorFile.size()` / `read(cursor, output)` | FileSize / ReadResult; ті самі byte-offset правила |
-| `DescriptorView::size/fingerprint/error/read` | Runtime borrowed facade; owner Descriptor живе довше |
+| `::telemetry::descriptor::Descriptor{model}` | A metadata and offset index and the cached fingerprint for a Model |
+| `descriptor.valid()` | `bool`: the model's metadata was accepted |
+| `descriptor.error()` | `DescriptorError`, why construction was refused |
+| `descriptor.size()` | `uint32_t`, the whole canonical descriptor's byte count |
+| `descriptor.fingerprint()` | `uint64_t`, the cached FNV-1a identity |
+| `descriptor.fieldIndex()` | A borrowed FieldIndex, no getter call |
+| `descriptor.view()` | A borrowed DescriptorView, only from an lvalue descriptor |
+| `descriptor.read(cursor, output)` | `telemetry::descriptor::ReadResult`, a byte-offset READ |
+| `Descriptor::segmentCount` / `indexBytes` | The compile-time count of emission segments without the sentinel; the index's byte size includes one sentinel: `(segmentCount + 1) * sizeof(Segment)` |
+| `::telemetry::descriptor::packDescriptor<descriptor>()` | A consteval packed byte array |
+| `rs::DescriptorFile{source}` | A read-only generic resource provider |
+| `descriptorFile.size()` / `read(cursor, output)` | FileSize / ReadResult; the same byte-offset rules |
+| `DescriptorView::size/fingerprint/error/read` | A runtime borrowed facade; the owning Descriptor outlives it |
 
-Explicit profile для `Descriptor<Fields, Commands, Services, Profile>`
-змінює technical parser/model ceilings у підтриманому profile interface.
-Він не додає business limits чи unsupported wire types.
-Default 11 constants і descriptor layout описані у
+An explicit profile for `Descriptor<Fields, Commands, Services, Profile>` changes
+the technical parser and model ceilings in the supported profile interface. It
+adds no business limits and no unsupported wire types; the ranges, units and
+defaults an application writes are attributes ([Value limits](ValueLimits.md)).
+The default 11 constants and the descriptor's layout are in
 [Wire v3.1](../WireV3.md#default-technical-ceilings).
 
-`DescriptorError` має окремий domain від resource/dispatch status:
+`DescriptorError` has its own domain, apart from resource and dispatch statuses:
 
-| Enumerator | Значення |
+| Enumerator | Meaning |
 | --- | --- |
-| `None` | Metadata прийнята |
-| `InvalidName` | Неприйнятне ім'я, UTF-8 чи name length |
-| `DuplicateName` | Catalog name повторюється у своїй category або endpoint name у своєму catalog; v3.1: two types share one type name (fix: give one `TypeReflection<T>` with `typeName("...")`, or remove it with `noTypeName()`) |
-| `TooLarge` | Загальний descriptor byte size перевищує `Profile::maxDescriptorBytes` |
-| `MetadataMismatch` | Неконсистентні type/endpoint metadata чи emission index |
+| `None` | The metadata was accepted |
+| `InvalidName` | An unacceptable name, UTF-8 or name length |
+| `DuplicateName` | A catalog name repeats in its category, or an endpoint name in its catalog; v3.1: two types share one type name (fix: give one `TypeReflection<T>` with `typeName("...")`, or remove it with `noTypeName()`) |
+| `TooLarge` | The descriptor's total byte size exceeds `Profile::maxDescriptorBytes` |
+| `MetadataMismatch` | Inconsistent type or endpoint metadata, or emission index |
 
-Invalid constexpr Descriptor дає construction diagnostic. Runtime Descriptor
-повертає error, `size()==0`, `fingerprint()==0` і READ `InvalidData`;
-не публікуйте його як valid schema. Factory name contract перевіряється також
-у declaration factories, до Descriptor construction.
+An invalid constexpr Descriptor gives a construction diagnostic. A runtime
+Descriptor returns the error, `size()==0`, `fingerprint()==0` and READ
+`InvalidData`; do not publish it as a valid schema. The factory name contract is
+also checked in the declaration factories, before Descriptor construction.
 
-Type/count/profile ceilings, які відомі зі static Model shape, перевіряються
-через `static_assert`; вони не перетворюються на runtime `TooLarge`.
+Type, count and profile ceilings known from the static Model's shape are checked
+with `static_assert`; they do not become a runtime `TooLarge`.
 
-## Зареєструвати Descriptor та Values як файли
+## Register the Descriptor and Values as files
 
-Integration fragment після stable Model declarations; повний executable
-consumer має також include/link sources з
+An integration fragment after stable Model declarations; a complete executable
+consumer also has the include and link sources from
 [GettingStarted](GettingStarted.md#крок-2-підключіть-source-та-include-paths):
 
 ```cpp
@@ -185,186 +193,197 @@ inline constexpr auto files = resource::filesystem(
     resource::file("/telemetry/values.bin", values));
 ```
 
-Paths — application choice. Filesystem не створює data files на носії;
-providers формують bytes під час READ. DescriptorFile і ValuesFile
-не мають WRITE. Для зміни endpoint використайте native або encoded
-Field write, Command чи Service. Для custom writable file потрібний
-окремий [provider](Resources.md).
+The paths are the application's choice. The filesystem creates no data files on
+a medium; the providers form bytes during a READ. DescriptorFile and ValuesFile
+have no WRITE. To change an endpoint use a native or encoded Field write, a
+Command or a Service. A custom writable file needs a separate
+[provider](Resources.md).
 
-## Values API та розміри buffers
+## The Values API and buffer sizes
 
-| API | Контракт |
+| API | Contract |
 | --- | --- |
-| `rs::ValuesFile{descriptor, workspace}` | Копіює Field index, offsets і fingerprint; Workspace — borrowed lvalue |
-| `values.size()` | FileSize: `24 + sum(1 + wireSize<T>)`; без getters |
-| `values.fingerprint()` | Той самий cached descriptor hash |
-| `values.fieldCount()` | Число Field tokens, без Commands/Services |
-| `values.maxTokenSize()` | Найбільше `1 + wireSize<T>`; потрібна READ payload capacity |
-| `values.requiredWorkspace()` | Найбільший read scratch requirement з alignment margin |
+| `rs::ValuesFile{descriptor, workspace}` | Copies the Field index, offsets and fingerprint; the Workspace is a borrowed lvalue |
+| `values.size()` | FileSize: `24 + sum(1 + wireSize<T>)`; no getters |
+| `values.fingerprint()` | The same cached descriptor hash |
+| `values.fieldCount()` | The number of Field tokens, without Commands and Services |
+| `values.maxTokenSize()` | The largest `1 + wireSize<T>`; the READ payload capacity needed |
+| `values.requiredWorkspace()` | The largest read scratch requirement with an alignment margin |
 | `values.read(cursor, output)` | ReadResult; whole-token progression |
-| `model.maxFieldScratch()` | Scratch bound Fields для integration storage |
-| `model.maxScratch()` | Scratch bound однієї Field/Command/Service operation |
+| `model.maxFieldScratch()` | The Fields' scratch bound for integration storage |
+| `model.maxScratch()` | The scratch bound of one Field, Command or Service operation |
 
-Scratch, wire payload і transport envelope — три різні розміри. Local
-payload-object budget 32 B не обмежує packet до 32 B. Borrowed getter
-може читатися без owning DTO scratch, але setter того самого Field
-ще може потребувати decoded native object.
+Scratch, wire payload and the transport envelope are three different sizes. The
+local payload-object budget of 32 B does not limit a packet to 32 B. A borrowed
+getter can be read without an owning DTO scratch, but the same Field's setter
+may still need a decoded native object.
 
-Output payload READ має вміщати `maxTokenSize()`; protocol reply header
-і зовнішнє framing додаються окремо. Для максимального token 4097 B
-transport із READ payload 512 B дасть BufferTooSmall на цьому Field.
-Збільшення числа READ calls не розділить token. Descriptor bytes можна
-читати малими chunks довільного розміру.
+A READ's output payload must hold `maxTokenSize()`; the protocol's reply header
+and the outer framing are added separately. For a largest token of 4097 B, a
+transport with a READ payload of 512 B gives BufferTooSmall on that Field. More
+READ calls do not split a token. Descriptor bytes can be read in small chunks of
+any size.
 
-До EOF потрібна ненульова capacity також для progress header. Навіть коли
-Fields немає й `maxTokenSize()==0`, Values містить свій 24-byte header.
+Before EOF a nonzero capacity is needed for the progress header too. Even with
+no Fields and `maxTokenSize()==0`, Values has its 24-byte header.
 
-Generic resource protocol v1 додатково обмежує один READ payload до
-`resource::protocol::wire::maxPayloadSize == 65535` B. При його використанні
-перевірте `values.maxTokenSize()` проти цієї межі під час integration/startup:
-token понад 65535 B не вміститься навіть у більший response buffer. Прямий
-`values.read(cursor, output)` не має цього packet-envelope обмеження; для
-такого великого Field application обирає відповідний спосіб передачі.
+The generic resource protocol v1 also limits one READ payload to
+`resource::protocol::wire::maxPayloadSize == 65535` B. When you use it, check
+`values.maxTokenSize()` against this limit at integration or start-up: a token
+over 65535 B does not fit even a larger response buffer. A direct
+`values.read(cursor, output)` has no such packet-envelope limit; for such a
+large Field the application chooses a fitting way to carry it.
 
-## Порційне читання і snapshot
+## Reading in portions, and snapshots
 
-Descriptor cursor — byte offset; READ може закінчитися всередині record
-чи string. Values cursor дозволяє positions усередині immutable 24-byte
-header, початок token або EOF. Середина token — InvalidCursor.
-Header може бути partial, value token — цілий.
+A Descriptor cursor is a byte offset; a READ may end inside a record or a
+string. A Values cursor allows positions inside the immutable 24-byte header,
+the start of a token or EOF. The middle of a token is InvalidCursor. The header
+may be partial, a value token is whole.
 
-До token provider перевіряє output та required scratch, викликає getter
-один раз, кодує повний payload і лише тоді просуває cursor. При
-Unavailable status payload лишається fixed-size zero bytes, які consumer
-не трактує як value. EOF повертає written=0/eof=true без getters.
+Before a token the provider checks the output and the scratch needed, runs the
+getter once, encodes the whole payload and only then moves the cursor on. On an
+Unavailable status the payload stays fixed-size zero bytes, which a consumer
+does not treat as a value. EOF returns written=0 / eof=true without getters.
 
-Owning `T` дає snapshot одного Field. Borrowed `const T&` кодується з
-existing object, який application тримає живим і стабільним протягом
-операції. Різні Field tokens можуть бути отримані в різні моменти.
-Для coherent multi-field результату поверніть одну coherent aggregate
-або забезпечте зовнішню serialization/snapshot policy.
+An owning `T` gives a snapshot of one Field. A borrowed `const T&` is encoded
+from an existing object the application keeps alive and stable for the
+operation. Different Field tokens may be taken at different moments. For a
+coherent multi-field result return one coherent aggregate, or provide an outside
+serialization or snapshot policy.
 
-Client reading algorithm:
+A client's reading algorithm:
 
-1. Знайти descriptor/Values indexes за paths через LIST, якщо filesystem
-   ordering не є вашим application contract.
-2. Прочитати весь descriptor, перевірити version, offsets, counts,
-   references, canonical sizes, technical ceilings і fingerprint.
-3. Почати Values cursor=0, зі span capacity ≥ 1 та ≥ maxTokenSize і envelope budget.
-4. Прийняти рівно written bytes та продовжити з returned next.
-5. Після збору Values header звірити його fingerprint із cached descriptor
-   перед інтерпретацією tokens. Fingerprint належить header файла; READ packet
-   envelope не повторює його. Завершити на eof; обробити status і відсутність progress.
+1. Find the descriptor and Values indexes by their paths through LIST, unless
+   the filesystem's ordering is your application contract.
+2. Read the whole descriptor; check the version, offsets, counts, references,
+   canonical sizes, technical ceilings and the fingerprint.
+3. Start Values at cursor=0, with a span capacity ≥ 1 and ≥ maxTokenSize, and
+   an envelope budget.
+4. Take exactly the written bytes and continue from the returned next.
+5. Once the Values header is gathered, compare its fingerprint with the cached
+   descriptor's before interpreting tokens. The fingerprint belongs to the
+   file's header; a READ packet envelope does not repeat it. End at eof; handle
+   the status and an absence of progress.
 
-## Fingerprint та зміни моделі
+## The fingerprint and changes of the model
 
-Fingerprint — FNV-1a-64 canonical immutable descriptor. Він включає
-names, shape, endpoint order/capabilities і enum dictionary. It also covers
-type names and attribute areas, so a renamed type or switching
+The fingerprint is the FNV-1a-64 of the canonical immutable descriptor. It
+includes names, shape, endpoint order and capabilities and the enum dictionary.
+It also covers type names and attribute areas, so a renamed type or switching
 `TELEMETRY_TYPE_NAMES` changes the fingerprint; names off gives a descriptor
-that is still v3.1, without names. Live values,
-owner/callback pointers і slot Ready/empty state не входять.
-Slot rebind, Field mutation чи owning→borrowed output з тією самою
-canonical shape не змінює descriptor bytes.
+that is still v3.1, without names. Live values, owner and callback pointers and
+a slot's Ready or empty state are not included. A slot rebind, a Field mutation
+or an owning-to-borrowed output change with the same canonical shape does not
+change the descriptor's bytes.
 
-Fingerprint пов'язує descriptor та Values. Це не checksum live values
-і не connection state. Application вирішує, коли refresh descriptor:
-при connection, новому firmware/model або явній mismatch відмові.
-Offline export має зберігати обидва files. Новий descriptor змінився
-після reordering/name/type/capability зміни — consumer оновлює schema.
+The fingerprint ties the descriptor and Values together. It is not a checksum of
+live values and not connection state. The application decides when to refresh
+the descriptor: on a connection, new firmware or a new model, or an explicit
+mismatch refusal. An offline export must keep both files. A new descriptor
+changed after a reordering, a name, type or capability change - the consumer
+updates its schema.
 
-Hash обчислюється один раз під час Descriptor construction, у constexpr
-declaration — на compile time. Fingerprint bytes у header під час hashing
-вважаються нульовими; подальші reads повертають уже cached identity.
-Шляхи та declaration order зовнішнього resource filesystem не входять у
-цей descriptor hash. Generic LIST/STAT/READ/WRITE/SAVE packet не додає fingerprint;
-за потреби одноразове peer узгодження належить application, наприклад
-[Bind/Exchange](../../examples/structured_protocol/README.md).
+The hash is computed once at Descriptor construction, at compile time in a
+constexpr declaration. The fingerprint bytes in the header count as zero during
+hashing; later reads return the identity already cached. The paths and
+declaration order of the outside resource filesystem are not part of this
+descriptor hash. A generic LIST/STAT/READ/WRITE/SAVE packet adds no
+fingerprint; a one-time agreement between peers, when needed, belongs to the
+application, for example [Bind/Exchange](../../examples/structured_protocol/README.md).
 
-## Lifetime, concurrency та помилки
+## Lifetime, concurrency and errors
 
-Descriptor borrow underlying tables/names; DescriptorView additionally
-borrow owning Descriptor. DescriptorFile borrow source. ValuesFile не
-borrow сам Descriptor: він копіює FieldIndex/fingerprint, але underlying
-tables/names і Workspace лишаються external storage.
+A Descriptor borrows the underlying tables and names; a DescriptorView also
+borrows the owning Descriptor. A DescriptorFile borrows its source. A ValuesFile
+does not borrow the Descriptor itself: it copies the FieldIndex and the
+fingerprint, but the underlying tables and names and the Workspace stay external
+storage.
 
-Parallel operations через shared Workspace, включно з копіями одного
-ValuesFile, потребують зовнішнього lock або окремих provider/workspace
-instances. Names/metadata незмінні, owner state синхронізується application.
-Output не перекриває Workspace, коли Values має scratch-backed Field.
+Parallel operations through a shared Workspace, copies of one ValuesFile
+included, need an outside lock or separate provider and Workspace instances.
+Names and metadata do not change; the owner's state is synchronized by the
+application. The output does not overlap the Workspace when Values has a
+scratch-backed Field.
 
-**Увесь** Values READ output span має бути disjoint від live application
-objects: provider записує header, status і payload. Payload overlap guard
-окремого Field не перевіряє surrounding bytes. Це caller contract також
-для header-only read; він потрібний, щоб не змінити owner до getter/encoding.
+**The whole** Values READ output span must be disjoint from live application
+objects: the provider writes the header, a status and the payload. The payload
+overlap guard of one Field does not check the surrounding bytes. This caller
+contract holds for a header-only read too; it keeps the owner from being changed
+before its getter or encoding.
 
-Descriptor/DescriptorFile source і metadata лишаються immutable. Destination
-не може перезаписувати packed source bytes або borrowed metadata; packed
-DescriptorFile read використовує `memcpy`. Дозволений protocol request/reply
-overlap не дозволяє overlap response з provider source storage.
+The Descriptor or DescriptorFile source and metadata stay immutable. A
+destination may not overwrite packed source bytes or borrowed metadata; a packed
+DescriptorFile read uses `memcpy`. The allowed protocol request/reply overlap
+does not allow a response to overlap the provider's source storage.
 
 | Result | Meaning |
 | --- | --- |
-| Descriptor invalid/error | Відхилені metadata/profile; provider не публікується як valid schema |
-| `BufferTooSmall` | Немає місця для потрібного progress / whole Values token |
-| `InvalidCursor` | Cursor не є valid offset або token boundary |
-| `InvalidData` | Заборонений output/scratch overlap для Values |
-| `InternalError` | Values Workspace configuration не дозволяє operation |
-| Values token `Unavailable` | Binding/target unavailable; token fixed-size, без value |
+| Descriptor invalid/error | The metadata or profile was rejected; the provider is not published as a valid schema |
+| `BufferTooSmall` | No room for the progress needed / a whole Values token |
+| `InvalidCursor` | The cursor is not a valid offset or token boundary |
+| `InvalidData` | A forbidden output/scratch overlap for Values |
+| `InternalError` | The Values Workspace configuration does not allow the operation |
+| A Values token `Unavailable` | The binding or target is unavailable; the token is fixed-size, without a value |
 
-Якщо до problem token уже завершено prefix, Values повертає prefix Ok
-і next саме цього token; наступний READ дістається до problem без повторів
-уже викликаних getters. Dispatch/resource/token statuses мають різні domains.
+When a prefix is already finished before the problem token, Values returns the
+prefix as Ok and the next of exactly that token; the next READ reaches the
+problem without repeating getters already run. Dispatch, resource and token
+statuses have different domains.
 
-## JavaScript: Number та точні біти
+<a id="javascript-number-та-точні-біти"></a>
 
-[JS client](../../web/telemetry.js) читає F32/F64 через `DataView` у явному
-little-endian порядку й повертає JavaScript `Number`. Це числовий API:
+## JavaScript: Number and exact bits
 
-| Wire type / випадок | JS contract |
+The [JS client](../../web/telemetry.js) reads F32/F64 through a `DataView` in an
+explicit little-endian order and returns a JavaScript `Number`. This is a
+numeric API:
+
+| Wire type / case | JS contract |
 | --- | --- |
-| F32 finite value | Decode дає точне binary32 значення як Number; encode округлює Number до binary32 і відхиляє finite overflow |
-| F64 finite value | Number зберігає binary64 значення |
-| `-0`, `+Infinity`, `-Infinity` | Категорія і знак зберігаються; для negative zero використовуйте `Object.is(value, -0)` |
-| NaN | Decode/encode зберігають числову категорію NaN; точні payload, sign та signaling/quiet bits не гарантуються |
-| U32/S32 | Точні 32-bit integers як Number |
-| U64/S64 | Точні 64-bit integers як BigInt |
+| A finite F32 value | Decode gives the exact binary32 value as a Number; encode rounds the Number to binary32 and rejects a finite overflow |
+| A finite F64 value | A Number keeps the binary64 value |
+| `-0`, `+Infinity`, `-Infinity` | The category and sign are kept; for negative zero use `Object.is(value, -0)` |
+| NaN | Decode and encode keep the numeric category NaN; the exact payload, sign and signaling/quiet bits are not guaranteed |
+| U32/S32 | Exact 32-bit integers as a Number |
+| U64/S64 | Exact 64-bit integers as a BigInt |
 
-Наприклад, F32 bytes `01 00 80 7f` означають signaling NaN із bits
-`0x7f800001`. Після `decodeValue()` → `encodeValue()` JS engine може
-повернути інший NaN, зокрема quiet NaN. Жоден конкретний NaN bit pattern
-після Number round-trip не є частиною контракту. Перевіряйте
-`Number.isNaN(value)` замість порівняння з `NaN`.
+For example, the F32 bytes `01 00 80 7f` mean a signaling NaN with the bits
+`0x7f800001`. After `decodeValue()` and `encodeValue()` a JS engine may return
+another NaN, a quiet NaN among others. No particular NaN bit pattern after a
+Number round trip is part of the contract. Check `Number.isNaN(value)` instead
+of comparing with `NaN`.
 
-Для точного пересилання IEEE-754 representation зберігайте й передавайте
-отримані bytes без float decode/encode:
+To forward an IEEE-754 representation exactly, keep and pass the bytes received
+without a float decode and encode:
 
 ```js
-const wireBytes = receivedPayload.slice(); // Власна копія потрібних payload bytes.
-const value = ts.decodeFieldValue(model, fieldId, wireBytes); // Для UI / обчислень.
-// Transport передає wireBytes, коли потрібне побайтове відтворення оригіналу.
+const wireBytes = receivedPayload.slice(); // Your own copy of the payload bytes needed.
+const value = ts.decodeFieldValue(model, fieldId, wireBytes); // For the UI / calculations.
+// The transport passes wireBytes when the original must be reproduced byte by byte.
 ```
 
-Інший явний application contract — оголосити raw representation як
-`std::uint32_t` / `std::uint64_t` payload замість F32/F64. У JS це U32 Number
-або U64 BigInt; відповідний integer codec зберігає всі bits, включно з NaN
-payload. Це інший wire type, його не слід підміняти лише на стороні клієнта.
-Самі файли, ресурсні READ replies і transport bytes не змінюють float bits;
-обмеження стосується саме перетворення на Number. C++ canonical codec передає
-наявну floating representation через `std::bit_cast` без JS-перетворення.
+Another explicit application contract is to declare the raw representation as a
+`std::uint32_t` / `std::uint64_t` payload instead of F32/F64. In JS that is a
+U32 Number or a U64 BigInt; the matching integer codec keeps every bit, a NaN
+payload included. That is another wire type and should not be swapped on the
+client side alone. The files, resource READ replies and transport bytes
+themselves do not change float bits; the limit is about converting to a Number.
+The C++ canonical codec carries the existing floating representation through
+`std::bit_cast`, without a JS conversion.
 
-[Client tests](../../tests/structured/client/Check.mjs) перевіряють finite
-extrema, subnormal values, negative zero, infinities та кілька positive/negative
-signaling/quiet NaN patterns для F32/F64. Для NaN вони вимагають числову
-категорію, а для U32/U64 relay — точну рівність отриманих bytes.
+The [client tests](../../tests/structured/client/Check.mjs) check finite extrema,
+subnormal values, negative zero, infinities and several positive and negative
+signaling and quiet NaN patterns for F32/F64. For NaN they require the numeric
+category, and for a U32/U64 relay exact equality of the bytes received.
 
-## Клієнти й приклади
+## Clients and examples
 
-| Задача | Повний source / перевірка |
+| Task | Complete source / check |
 | --- | --- |
-| Mixed reflected DTOs, immutable descriptor та Values | [Device.hpp](../../examples/structured_client/Device.hpp), [client README](https://github.com/shpegun60/telemetry-ux/blob/a336b8c2984d5adf235b0791b545a37d3da3cc8b/examples/structured_client/README.md) |
-| Незалежний JS parser/codec, U64/S64 BigInt і shape-driven payload | [Client API](../../tests/structured/client/README.md), [telemetry.js](../../web/telemetry.js) |
-| Provider internals, exact default/profile contracts | [V3 README](../../lib/integration/telemetry/v3/README.md) |
-| Exact bytes/header/record/fingerprint reference | [Wire v3.1](../WireV3.md) |
-| Host, sanitizer, ARM та H7S доказові межі | [Descriptor checks](../../tests/structured/descriptor/README.md), [Values checks](../../tests/structured/resources/README.md) |
-| Receive framing, LIST і file transfer | [Transport walkthrough](TransportWalkthrough.md) |
+| Mixed reflected DTOs, an immutable descriptor and Values | [Device.hpp](../../examples/structured_client/Device.hpp), [client README](https://github.com/shpegun60/telemetry-ux/blob/a336b8c2984d5adf235b0791b545a37d3da3cc8b/examples/structured_client/README.md) |
+| An independent JS parser and codec, U64/S64 BigInt and shape-driven payloads | [Client API](../../tests/structured/client/README.md), [telemetry.js](../../web/telemetry.js) |
+| Provider internals, the exact default and profile contracts | [V3 README](../../lib/integration/telemetry/v3/README.md) |
+| The exact bytes, header, record and fingerprint reference | [Wire v3.1](../WireV3.md) |
+| The limits of the host, sanitizer, ARM and H7S evidence | [Descriptor checks](../../tests/structured/descriptor/README.md), [Values checks](../../tests/structured/resources/README.md) |
+| Receive framing, LIST and file transfer | [Transport walkthrough](TransportWalkthrough.md) |

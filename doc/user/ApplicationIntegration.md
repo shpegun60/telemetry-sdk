@@ -1,118 +1,118 @@
-# Підключити telemetry до наявного застосунку
+# Connecting telemetry to an existing application
 
 [User guide](README.md) · [Documentation index](../README.md) · [API cheatsheet](API-CHEATSHEET.md)
 
-Автори: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
+Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
-> **Одна форма — дерево груп, шляхи й handles.** Новий код кладе definitions
-> у `ts::group(name, items...)`, монтує гілки в `Model{branches...}` і
-> звертається до endpoints через `ts::endpoint<model, "path">` та
+> **One form - a tree of groups, paths and handles.** New code puts definitions
+> in `ts::group(name, items...)`, mounts the branches in `Model{branches...}` and
+> reaches endpoints through `ts::endpoint<model, "path">` and
 > `ts::read/write/call<model, "path">()`
 > ([Model: group tree](Model.md#group-tree-модель-із-файлів-гілок),
-> [одна операція в чотирьох місцях](APIOverview.md#одна-операція-в-чотирьох-місцях)).
-> Плоску форму з catalogs і публічний `makeId` [прибрано](APIOverview.md#прибрано);
-> runtime ID обробляють `model.fields()`, `commands()` і `services()`. Правила
-> owners, bindings, slots, validation і synchronization від форми Model не залежать.
+> [one operation in four places](APIOverview.md#one-operation-in-four-places)).
+> The flat form with catalogs and a public `makeId` are [gone](APIOverview.md#gone);
+> runtime IDs are handled by `model.fields()`, `commands()` and `services()`. The
+> rules for owners, bindings, slots, validation and synchronization do not depend
+> on the Model's form.
 
-Цей маршрут починається там, де у прошивці вже є об'єкти з даними та методами.
-Він пояснює, де оголосити таблиці, хто володіє даними, як обрати binding і як
-обробити результат. Для першої збірки прочитайте
-[Початок роботи](GettingStarted.md); для повного переліку сигнатур —
+This route starts where the firmware already has objects with data and methods.
+It explains where to declare the tables, who owns the data, how to choose a
+binding and how to handle a result. For a first build read
+[First integration](GettingStarted.md); for the whole list of signatures, the
 [Native API](NativeApi.md).
 
-Фрагменти нижче не є окремими програмами. `Device`, `Settings`, `Snapshot`,
-`Query`, `Position`, `device`, `localFields`, `localServices` та каталоги
-`fields`, `commands`, `services` взяті з повного
-[Native.cpp](../../examples/user_guide/Native.cpp). Скорочення
-`namespace ts = telemetry;` і стандартні заголовки слід додати у свій файл.
-Порівнюйте фрагмент із відповідною частиною прикладу; альтернативні declarations
-не потрібно вставляти одночасно.
+The fragments below are not separate programs. `Device`, `Settings`,
+`Snapshot`, `Query`, `Position`, `device`, `localFields`, `localServices` and
+the catalogs `fields`, `commands`, `services` come from the complete
+[Native.cpp](../../examples/user_guide/Native.cpp). Add the shorthand
+`namespace ts = telemetry;` and the standard headers to your own file. Compare a
+fragment with the matching part of the example; alternative declarations are
+not meant to be pasted at once.
 
-## Навігація
+## Navigation
 
-- [1. Визначте межу між модулем і доступом до нього](#1-визначте-межу-між-модулем-і-доступом-до-нього)
-- [2. Побудуйте об'єкти у порядку їхнього життя](#2-побудуйте-обєкти-у-порядку-їхнього-життя)
-- [3. Оберіть binding для вже наявного callback](#3-оберіть-binding-для-вже-наявного-callback)
-- [4. Якщо object або callback з'являється після таблиці, використайте slot](#4-якщо-object-або-callback-зявляється-після-таблиці-використайте-slot)
-- [5. Вирішіть, чи caller отримує копію, чи позичає дані](#5-вирішіть-чи-caller-отримує-копію-чи-позичає-дані)
-- [6. Перевіряйте прикладні значення всередині callback](#6-перевіряйте-прикладні-значення-всередині-callback)
-- [7. Виберіть спосіб синхронізації з задачами прошивки](#7-виберіть-спосіб-синхронізації-з-задачами-прошивки)
-- [8. Обробіть результат перед використанням даних](#8-обробіть-результат-перед-використанням-даних)
-- [9. Для runtime ID використовуйте явний тип або typed visitor](#9-для-runtime-id-використовуйте-явний-тип-або-typed-visitor)
-- [10. Для обходу розрізняйте metadata й операції](#10-для-обходу-розрізняйте-metadata-й-операції)
-- [11. Для enum із пропусками задайте словник до оголошення endpoint](#11-для-enum-із-пропусками-задайте-словник-до-оголошення-endpoint)
-- [12. Закрийте declarations фасадом свого модуля](#12-закрийте-declarations-фасадом-свого-модуля)
+- [1. Set the boundary between a module and access to it](#1-set-the-boundary-between-a-module-and-access-to-it)
+- [2. Build the objects in the order they live](#2-build-the-objects-in-the-order-they-live)
+- [3. Choose a binding for an existing callback](#3-choose-a-binding-for-an-existing-callback)
+- [4. If an object or callback appears after the table, use a slot](#4-if-an-object-or-callback-appears-after-the-table-use-a-slot)
+- [5. Decide whether the caller gets a copy or borrows the data](#5-decide-whether-the-caller-gets-a-copy-or-borrows-the-data)
+- [6. Check the application's values inside the callback](#6-check-the-applications-values-inside-the-callback)
+- [7. Choose how to synchronize with the firmware's tasks](#7-choose-how-to-synchronize-with-the-firmwares-tasks)
+- [8. Handle the result before using the data](#8-handle-the-result-before-using-the-data)
+- [9. For a runtime ID use an explicit type or a typed visitor](#9-for-a-runtime-id-use-an-explicit-type-or-a-typed-visitor)
+- [10. In traversal tell metadata from operations](#10-in-traversal-tell-metadata-from-operations)
+- [11. For an enum with gaps, give its dictionary before the endpoint](#11-for-an-enum-with-gaps-give-its-dictionary-before-the-endpoint)
+- [12. Close the declarations behind your module's facade](#12-close-the-declarations-behind-your-modules-facade)
 
-## 1. Визначте межу між модулем і доступом до нього
+## 1. Set the boundary between a module and access to it
 
-Залиште вимірювання, конфігурацію та виконання дій у тому модулі, який уже ними
-керує. Telemetry викликає його звичайні C++ методи синхронно, у контексті caller.
-Таблиця сама не переходить у задачу вимірювання і не чекає завершення відкладеної
-дії.
+Keep measurement, configuration and actions in the module that already runs
+them. Telemetry calls its ordinary C++ methods synchronously, in the caller's
+context. A table does not move into the measurement task by itself and does not
+wait for a deferred action to finish.
 
-| Що треба відкрити | Що має надати ваш модуль | Оголошення |
+| What to expose | What your module provides | Declaration |
 | --- | --- | --- |
-| Значення для читання | Getter `T()` або `const T&()` | Field |
-| Значення для читання і запису | Getter та setter `WriteResult(T)` або `WriteResult(const T&)` | Field із setter |
-| Дію без відповіді з даними | `CommandResult()` або `CommandResult(Request)` / `CommandResult(const Request&)` | Command |
-| Запит із відповіддю | Метод без аргументів або з одним Request, що повертає Response чи result wrapper | Service |
+| A value to read | A getter `T()` or `const T&()` | Field |
+| A value to read and write | A getter and a setter `WriteResult(T)` or `WriteResult(const T&)` | Field with a setter |
+| An action without a data reply | `CommandResult()` or `CommandResult(Request)` / `CommandResult(const Request&)`, or `void` for always Executed | Command |
+| A request with a reply | A method without arguments or with one Request, returning a Response or a result wrapper | Service |
 
-Усі endpoint callbacks мають бути `noexcept`. У Command і Service Request,
-якщо він є, має бути підтримуваною aggregate-структурою. Service Response із
-даними також є aggregate; для дії без payload дозволений `void`.
-Число, bool, enum, `std::array` і підтримувана aggregate-структура можуть бути
-значенням Field. Параметри, яких кілька, об'єднайте в один Request:
+Every endpoint callback must be `noexcept`. A Command's and a Service's Request,
+when there is one, must be a supported aggregate struct. A Service's Response
+with data is an aggregate too; an action without a payload may be `void`. A
+number, a bool, an enum, `std::array` and a supported aggregate struct can be a
+Field's value. Several parameters are joined in one Request:
 
 ```cpp
 struct Query { std::uint16_t channel; };
-// Метод Device у Native.cpp:
+// A method of Device in Native.cpp:
 // ts::ServiceResult<Snapshot> query(const Query& request) const noexcept;
 ```
 
-Інтерфейс модуля лишається придатним для прямого C++ використання. Перевірку
-стану приладу та допустимості зміни робіть у цьому інтерфейсі, щоб локальний
-виклик і звернення через транспорт отримували однакове рішення.
+The module's interface stays usable from plain C++. Check the instrument's state
+and whether a change is acceptable in that interface, so a local call and a call
+through a transport get the same decision.
 
-## 2. Побудуйте об'єкти у порядку їхнього життя
+## 2. Build the objects in the order they live
 
-Практичний порядок: application object → named callbacks/slots → local tables
-→ catalogs → Model → transport adapter. Знищення відбувається у зворотному
-порядку, після завершення всіх звернень.
+A practical order: the application object → named callbacks and slots → local
+tables → catalogs → the Model → the transport adapter. They are destroyed in the
+reverse order, after every access has finished.
 
-| Об'єкт | Що він зберігає | Що має залишатися доступним |
+| Object | What it keeps | What must stay reachable |
 | --- | --- | --- |
-| `Device` та його дані | Стан застосунку | На весь час викликів і використання borrowed outputs |
-| Definition | Binding; адреса імені | Owner, callable або slot відповідного binding |
-| Local table | Definitions і записи для runtime доступу | Позичені ними owners/callables/slots та імена |
-| Catalog table | Групи, що посилаються на local tables | Самі named local tables |
-| `Model` | Tables своїх груп і internal catalogs; спільний опис типів | Гілки `ts::group`, owners і slots |
-| `ModelView`, Index, metadata view | Позичені адреси | Таблиці та інші об'єкти, з яких створено view |
+| `Device` and its data | The application's state | For as long as calls and borrowed outputs are used |
+| A definition | A binding; a name's address | The owner, callable or slot of that binding |
+| A local table | Definitions and records for runtime access | The owners, callables, slots and names they borrow |
+| A catalog table | Groups referring to local tables | The named local tables themselves |
+| `Model` | The tables of its groups and internal catalogs; the shared description of types | The `ts::group` branches, owners and slots |
+| `ModelView`, Index, metadata view | Borrowed addresses | The tables and other objects the view was made from |
 
-Для прошивки зі сталим набором модулів зручно розмістити ці objects у одному
-integration `.cpp`, у порядку оголошення. Рядкові літерали дають іменам достатній
-час життя. Якщо object створюється пізніше, оголосіть slot до таблиці та
-прив'яжіть object під час запуску модуля — це показано у кроці 4.
+For firmware with a fixed set of modules it is convenient to put these objects
+in one integration `.cpp`, in declaration order. String literals give names a
+long enough life. When an object is created later, declare a slot before the
+table and bind the object when the module starts - step 4 shows it.
 
 ```cpp
-// Native.cpp будує ті самі endpoints більшим деревом груп.
+// Native.cpp builds the same endpoints with a larger group tree.
 inline Device device;
 inline constexpr ts::Model model{ts::group("meter",
     ts::field<&Device::readVoltage, &Device::writeVoltage>("Voltage", device))};
-inline constexpr auto& fields = model.fields(); // runtime-ID доступ
+inline constexpr auto& fields = model.fields(); // runtime-ID access
 ```
 
-Це скорочена модель з одним Field; наступні фрагменти відповідають endpoints
-із `Native.cpp`.
-Таблиці й slots не можна копіювати або переміщувати. Не збирайте view із
-локальної таблиці функції та не повертайте його після виходу з цієї функції.
-`Model` приймає named lvalue catalogs. Він не зберігає копію всіх поточних
-значень: getter виконається тоді, коли caller попросить значення.
+This is a shortened model with one Field; the following fragments match the
+endpoints in `Native.cpp`. Tables and slots cannot be copied or moved. Do not
+build a view from a function's local table and do not return it from that
+function. A `Model` takes named lvalue catalogs. It keeps no copy of all current
+values: a getter runs when a caller asks for the value.
 
-## 3. Оберіть binding для вже наявного callback
+## 3. Choose a binding for an existing callback
 
-Якщо функція або метод відомі при компіляції, передайте їх template-аргументом.
-Якщо function pointer обирається під час запуску, використайте parameter form.
-Named callable з власним станом передається як lvalue та позичається.
+When a function or method is known at compile time, pass it as a template
+argument. When a function pointer is chosen at start-up, use the parameter form.
+A named callable with its own state is passed as an lvalue and borrowed.
 
 ```cpp
 auto freeField = ts::field<&readFree, &writeFree>("Free");
@@ -127,38 +127,40 @@ auto getter = [owner = &device]() noexcept -> float { return owner->readVoltage(
 auto closureField = ts::field("Closure", getter);
 ```
 
-У цьому локальному фрагменті `getter` має жити довше за `closureField` і всі
-таблиці, до яких Field потрапить. Не передавайте тимчасову lambda із capture
-у binding, який її позичає. Captureless lambda може безпечно задавати function
-pointer; lambda зі станом потребує named lvalue або owning slot.
+In this local fragment `getter` must outlive `closureField` and every table the
+Field goes into. Do not pass a temporary capturing lambda to a binding that
+borrows it. A captureless lambda can safely give a function pointer; a lambda
+with state needs a named lvalue or an owning slot. A Field bound straight to a
+variable, `ts::field("Gain", gain)`, is in
+[Fields bound to variables](FieldsBoundToVariables.md).
 
-Метод отримує реальний object, наприклад `device`, а не pointer на нього.
-`std::ref(device)` / `std::cref(device)` також підтримуються там, де метод
-допускає відповідну const-форму; wrapper не подовжує час життя object.
-Для overloaded або generic callable зробіть невеликий adapter із явними
-параметрами та return type, щоб сигнатура endpoint була однозначна.
+A method receives the real object, for example `device`, not a pointer to it.
+`std::ref(device)` / `std::cref(device)` are supported too where the method
+allows the matching const form; the wrapper does not extend the object's life.
+For an overloaded or generic callable write a small adapter with explicit
+parameters and a return type, so the endpoint's signature is unambiguous.
 
-Для Command та Service обираються ті самі форми binding:
+Commands and Services take the same binding forms:
 
 ```cpp
 auto reset = ts::command<&Device::reset>("Reset", device);
 auto query = ts::service<&Device::query>("Query", device);
 ```
 
-## 4. Якщо object або callback з'являється після таблиці, використайте slot
+## 4. If an object or callback appears after the table, use a slot
 
-Slot дозволяє оголосити стабільну таблицю до запуску драйвера або модуля.
-Сигнатура endpoint уже відома; `bind` змінює тільки target.
+A slot lets you declare a stable table before a driver or module starts. The
+endpoint's signature is already known; `bind` changes only the target.
 
-| Slot | Коли обрати | Хто володіє target |
+| Slot | When to choose it | Who owns the target |
 | --- | --- | --- |
-| `OwnerSlot<Device>` | Метод відомий, Device буде готовий пізніше | Застосунок; slot позичає Device |
-| `FunctionSlot<float() noexcept>` | Потрібно обрати free function | Slot зберігає function pointer |
-| `ContextFunctionSlot<float() noexcept>` | Function pointer працює з окремим context | Context позичений |
-| `DelegateRefSlot<float() noexcept>` | Потрібно обрати метод або named callable без копії | Owner/callable позичений |
-| `DelegateSlot<float() noexcept, 32>` | Slot має зберігати власну closure | Slot володіє closure у своєму storage |
+| `OwnerSlot<Device>` | The method is known, the Device will be ready later | The application; the slot borrows the Device |
+| `FunctionSlot<float() noexcept>` | A free function must be chosen | The slot keeps the function pointer |
+| `ContextFunctionSlot<float() noexcept>` | A function pointer works with a separate context | The context is borrowed |
+| `DelegateRefSlot<float() noexcept>` | A method or a named callable must be chosen without a copy | The owner or callable is borrowed |
+| `DelegateSlot<float() noexcept, 32>` | The slot must keep its own closure | The slot owns the closure in its storage |
 
-Оголосіть slots один раз, до таблиці, наприклад у integration `.cpp`:
+Declare the slots once, before the table, for example in the integration `.cpp`:
 
 ```cpp
 ts::OwnerSlot<Device> owner;
@@ -176,7 +178,7 @@ const ts::FieldTable lateFields{
 };
 ```
 
-Після того як `device` готовий, виконайте прив'язки:
+Once `device` is ready, bind them:
 
 ```cpp
 owner.bind(device);
@@ -190,73 +192,74 @@ owned.bind([bias = 0.5f, owner = &device]() noexcept -> float {
 });
 
 const auto value = lateFields.read<0>();
-owner.reset(); // Наступне lateFields.read<0>() поверне empty optional.
+owner.reset(); // The next lateFields.read<0>() returns an empty optional.
 ```
 
-`ContextFunctionSlot` має сигнатуру без context; bound function додатково
-отримує перший аргумент `void*`. `reference.bind(getter)` може позичити named
-closure із кроку 3. `owned.bind(...)` копіює lvalue або переміщує rvalue
-closure; її розмір має вміститися у вибрані `Bytes` та `Align`. Heap fallback
-для завеликої closure тут немає.
+A `ContextFunctionSlot` has a signature without the context; the bound function
+also receives a first `void*` argument. `reference.bind(getter)` can borrow the
+named closure from step 3. `owned.bind(...)` copies an lvalue or moves an
+rvalue closure; its size must fit the chosen `Bytes` and `Align`. There is no
+heap fallback for a closure that is too large.
 
-Owning slot володіє closure, а захоплений `&device` усе ще є позиченим object.
-Усі п'ять slots мають `available()`, `bind()` і `reset()`. Порожній getter дає
-empty optional/view, setter і Command — `Unavailable`, Service —
-`ServiceStatus::Unavailable`. Зміна target не змінює тип endpoint або ID.
+An owning slot owns its closure, and a captured `&device` is still a borrowed
+object. All five slots have `available()`, `bind()` and `reset()`. An empty
+getter gives an empty optional or view, a setter and a Command `Unavailable`, a
+Service `ServiceStatus::Unavailable`. Changing the target does not change the
+endpoint's type or ID.
 
-Перед reset/rebind зупиніть нові звернення і дочекайтеся завершення поточного.
-Callback owning slot не повинен скидати або замінювати власний slot під час
-виконання. Докладні варіанти binding наведені у
+Before a reset or rebind, stop new calls and wait for the current one to end. A
+callback of an owning slot must not reset or replace its own slot while it runs.
+The binding variants in detail are in the
 [slot README](../../lib/telemetry/slot/README.md).
 
-## 5. Вирішіть, чи caller отримує копію, чи позичає дані
+## 5. Decide whether the caller gets a copy or borrows the data
 
-Return type callback визначає політику результату. Для невеликого значення
-зручно повернути `T`. Для великого, вже готового і стабільного object можна
-повернути `const T&`.
+The callback's return type decides the result's policy. For a small value it is
+convenient to return `T`. For a large object that is already ready and stable,
+return `const T&`.
 
-| Callback output | Результат Field | Результат Service |
+| Callback output | Field result | Service result |
 | --- | --- | --- |
-| `T` | `std::optional<T>` | `ServiceResult<T>` для aggregate Response |
-| `const T&` | `BorrowedValue<T>` | `BorrowedServiceResult<T>` для aggregate Response |
-| `ServiceResult<T>` | — | Owning response зі статусом |
-| `BorrowedServiceResult<T>` | — | Borrowed response зі статусом |
-| `void` / `ServiceResult<void>` | — | `ServiceResult<void>`, тільки статус |
+| `T` | `std::optional<T>` | `ServiceResult<T>` for an aggregate Response |
+| `const T&` | `BorrowedValue<T>` | `BorrowedServiceResult<T>` for an aggregate Response |
+| `ServiceResult<T>` | - | An owning response with a status |
+| `BorrowedServiceResult<T>` | - | A borrowed response with a status |
+| `void` / `ServiceResult<void>` | - | `ServiceResult<void>`, a status only |
 
-У повному прикладі два getters читають ті самі settings різними способами:
+In the complete example two getters read the same settings in different ways:
 
 ```cpp
 const auto copy = localFields.read<Position::SettingsCopy>();
 const auto view = localFields.read<Position::SettingsView>();
 if (copy) {
-    const Settings saved = *copy; // Окрема копія.
+    const Settings saved = *copy; // A separate copy.
     (void)saved;
 }
 if (view) {
-    const Settings& current = view.value(); // Позичені device.settings.
+    const Settings& current = view.value(); // The borrowed device.settings.
     (void)current;
 }
 
 const auto owning = localFields.readAs<Settings, Position::SettingsView>();
 ```
 
-`readAs<T>` завжди повертає owning `optional<T>`, навіть для borrowed getter.
-Копія borrowed result копіює лише посилання; вона не знімає snapshot і не
-подовжує час життя даних. Не повертайте reference на локальну змінну callback.
-Raw pointer та mutable `T&` outputs не підтримуються як endpoint payload.
-Для доступу до готового object використовуйте саме `const T&`.
+`readAs<T>` always returns an owning `optional<T>`, even for a borrowed getter.
+Copying a borrowed result copies only the reference; it takes no snapshot and
+does not extend the data's life. Do not return a reference to a callback's local
+variable. Raw pointer and mutable `T&` outputs are not supported as an endpoint
+payload. To give access to a ready object use `const T&`.
 
-Враховуйте пам'ять caller: велика owning структура займає місце у native
-result і може впливати на stack. Для owning Service Response використовуйте
-`ServiceResult<T>::successFrom(factory)`, коли хочете сформувати результат
-без окремої попередньої копії. Для borrowed response caller має гарантувати
-стабільність даних до останнього читання, а transport — до кінця encoding.
+Mind the caller's memory: a large owning struct takes room in the native result
+and may affect the stack. For an owning Service Response use
+`ServiceResult<T>::successFrom(factory)` when you want to form the result
+without a separate preliminary copy. For a borrowed response the caller must
+keep the data stable until the last read, and the transport until encoding ends.
 
-## 6. Перевіряйте прикладні значення всередині callback
+## 6. Check the application's values inside the callback
 
-Підтримуваний C++ тип ще не означає, що прилад приймає будь-яке його значення.
-У `Native.cpp` setter перевіряє finite value, допустимий діапазон та стан
-owner **до** зміни даних:
+A supported C++ type does not mean the instrument accepts any of its values. In
+`Native.cpp` the setter checks a finite value, the allowed range and the owner's
+state **before** changing the data:
 
 ```cpp
 ts::WriteResult Device::writeVoltage(float value) noexcept {
@@ -268,80 +271,85 @@ ts::WriteResult Device::writeVoltage(float value) noexcept {
 }
 ```
 
-Це альтернативна форма визначення методу, який уже оголошений у `Device`,
-а не додаткове визначення поверх inline-методу прикладу.
-Для структури конфігурації спочатку перевірте всі потрібні поля й їхні
-поєднання; застосуйте зміну лише після успіху. Setter отримує той самий `T`
-або `const T&`, який визначив getter. Валідація, синхронізація з драйвером і
-правила зміни стану належать вашому модулю.
+This is an alternative form of defining a method already declared in `Device`,
+not an additional definition over the example's inline method. For a
+configuration struct, first check every field needed and their combinations;
+apply the change only after success. A setter receives the same `T` or
+`const T&` the getter defines. Validation, synchronization with the driver and
+the rules for changing state belong to your module.
 
-Command має розрізняти `Executed` і `Accepted`: друге означає, що owner
-прийняв дію, наприклад у свою чергу, але її завершення ще не встановлено.
-Service може відмовити без створення Response:
+A Command must tell `Executed` from `Accepted`: the second means the owner took
+the action, for example into its queue, but its completion is not yet
+established. A Service can refuse without creating a Response:
 
 ```cpp
 if (request.channel >= 3)
     return ts::ServiceResult<Snapshot>::failure(ts::ServiceStatus::InvalidArgument);
 ```
 
-Цей фрагмент є частиною `Device::query`. Передавати `Ok` у `failure(...)`
-не можна. Окремих declaration-параметрів для units, limits, defaults або
-persistence у поточному API немає.
+This fragment is part of `Device::query`. `Ok` must not be passed to
+`failure(...)`. The allowed range, unit and default the client shows are options
+of the declaration (`.range()`, `.unit()`, `.defaultValue()`,
+[Value limits](ValueLimits.md)); they advise, and the setter still decides.
+Persistence is not a parameter of this API.
 
-## 7. Виберіть спосіб синхронізації з задачами прошивки
+## 7. Choose how to synchronize with the firmware's tasks
 
-Для кожного endpoint визначте, яка задача може його викликати і яка змінює
-дані. Синхронізуйте одночасні callbacks, запис даних, а також bind/reset і
-знищення target. `noexcept` та `const` метод не дають такого захисту.
+For each endpoint decide which task may call it and which changes the data.
+Synchronize concurrent callbacks, data writes, and bind/reset and the target's
+destruction. `noexcept` and a `const` method give no such protection.
 
-| Ситуація у застосунку | Практична інтеграція |
+| Situation in the application | Practical integration |
 | --- | --- |
-| Усі звернення й оновлення виконує одна задача | Викликайте таблицю у цій задачі; передайте туди отриманий запит |
-| Getter має повернути узгоджену малу структуру іншій задачі | Owner копіює її під власним lock і повертає owning aggregate |
-| Треба відкрити великий готовий блок | Публікуйте стабільний snapshot; утримуйте його на весь час borrowed читання/encoding |
-| Зміна виконується тільки у задачі драйвера | Callback передає власну копію запиту через чергу застосунку і повертає належний статус |
-| Модуль може зупинитися або бути замінений | Припиніть нові виклики, дочекайтеся активних, виконайте reset, потім знищуйте object |
+| One task makes every call and update | Call the table in that task; pass the received request to it |
+| A getter must return a coherent small struct to another task | The owner copies it under its own lock and returns an owning aggregate |
+| A large ready block must be exposed | Publish a stable snapshot; hold it for the whole borrowed read or encoding |
+| A change runs only in the driver's task | The callback passes its own copy of the request through the application's queue and returns the right status |
+| The module may stop or be replaced | Stop new calls, wait for the active ones, reset, then destroy the object |
 
-Owning getter теж має прочитати вихідну структуру узгоджено: копіювання під
-час незахищеного запису іншою задачею не є коректним snapshot. Читання кількох
-Fields поспіль може бачити різні моменти вимірювання. Якщо Voltage, Current
-та стан мають належати одному кадру, сформуйте їх у один `Snapshot` і відкрийте
-його як Field або Service Response.
+An owning getter must also read its source struct coherently: copying during an
+unprotected write by another task is not a correct snapshot. Reading several
+Fields in a row may see different moments of measurement. If Voltage, Current
+and the state must belong to one frame, form them in one `Snapshot` and expose
+it as a Field or a Service Response.
 
-Для borrowed getter lock, який звільняється перед `return`, не захищає
-подальше читання caller. Потрібен стабільний published object або зовнішня
-охорона на всю операцію. `volatile` не замінює цього правила. Дані регістрів
-і atomic storage переносіть у звичайні підтримувані значення у своєму модулі.
+For a borrowed getter, a lock released before `return` does not protect the
+caller's further reading. A stable published object or an outside guard over the
+whole operation is needed. `volatile` does not replace this rule. Move register
+data and atomic storage into ordinary supported values in your module.
 
-Callback із `const Request&` не повинен зберігати його адресу для відкладеної
-дії. Скопіюйте потрібні дані у власний storage/чергу. Якщо native borrowed
-Response посилається на Request, сам Request має жити до кінця використання
-Response. Тимчасовий аргумент у `call(Query{0})` такого часу життя не надає.
+A callback with `const Request&` must not keep its address for a deferred
+action. Copy the data needed into your own storage or queue. If a native
+borrowed Response refers to the Request, the Request itself must live until the
+Response is used. A temporary argument in `call(Query{0})` does not live that
+long.
 
-### Що можна викликати з переривання
+<a id="що-можна-викликати-з-переривання"></a>
 
-Нічого з того, що виконує getters, setters чи кодує відповідь. Переривання
-лише збирає bytes чи frame і кладе їх у чергу; owner loop (задача або головний
-цикл) викликає решту.
+### What may run in an interrupt
 
-| Виклик | З переривання | Чому |
+Nothing that runs getters or setters or encodes a reply. An interrupt only
+collects bytes or a frame and queues them; the owner loop (a task or the main
+loop) calls the rest.
+
+| Call | From an interrupt | Why |
 | --- | --- | --- |
-| `Server::receive()`, `receiveFrame()`, `DeviceServer::receive()`, `receiveFrame()` | ні | виконують getters, setters, Commands і кодують відповідь |
-| `SubscriptionEndpoint::pump()` | ні | читає Fields, які пушить |
-| handles, `ts::read/write/call`, `read/write/call` таблиць | ні | виконують callbacks застосунку; guard із mutex заблокує |
-| копіювання прийнятих bytes у власний ring buffer | так | лише пам'ять застосунку |
-| `outgoing()` / `sent()` після завершення DMA | ні, у owner loop | змінюють стан того самого server |
+| `Server::receive()`, `receiveFrame()`, `DeviceServer::receive()`, `receiveFrame()` | no | they run getters, setters and Commands and encode the reply |
+| `SubscriptionEndpoint::pump()` | no | it reads the Fields it pushes |
+| handles, `ts::read/write/call`, the tables' `read/write/call` | no | they run the application's callbacks; a guard with a mutex would deadlock |
+| copying received bytes into your own ring buffer | yes | only the application's memory |
+| `outgoing()` / `sent()` after DMA completes | no, in the owner loop | they change the same server's state |
 
-`TELEMETRY_ASSERT_OWNER()` ([Config.hpp](../../lib/telemetry/Config.hpp))
-викликається на початку `receive()`, `receiveFrame()` і `pump()`. За
-замовчуванням він порожній і не дає жодного байта. Проєкт може визначити його в
-`telemetry_config.hpp`, щоб перевіряти, де ці виклики виконуються:
+`TELEMETRY_ASSERT_OWNER()` ([Config.hpp](../../lib/telemetry/Config.hpp)) runs
+at the start of `receive()`, `receiveFrame()` and `pump()`. By default it is
+empty and costs no byte. A project can define it in `telemetry_config.hpp` to
+check where these calls run:
 
 ```cpp
 #define TELEMETRY_ASSERT_OWNER() configASSERT(xPortIsInsideInterrupt() == pdFALSE)
 ```
 
-## 8. Обробіть результат перед використанням даних
+## 8. Handle the result before using the data
 
 ```cpp
 const auto measured = localFields.read<Position::Voltage>();
@@ -352,11 +360,11 @@ if (measured) {
 
 const auto written = localFields.write<Position::Voltage>(240.0f);
 if (written == ts::WriteResult::Applied) {
-    // Модуль застосував запис.
+    // The module applied the write.
 }
 
 const auto reply = localServices.call<1>(Query{0});
-if (reply.hasValue()) {
+if (reply) {
     const Snapshot& snapshot = reply.value();
     (void)snapshot;
 } else {
@@ -365,29 +373,29 @@ if (reply.hasValue()) {
 }
 ```
 
-Для owning `ServiceResult<T>` використовуйте `hasValue()`/`status()`;
-optional-style `if (reply)`, `*reply` та `reply->member` у нього немає.
-Borrowed wrappers мають `bool`, `*` та `->`. `value()` потребує успішного
-результату; `valueOrNull()` дає nullable pointer без читання відсутнього payload.
+An owning `ServiceResult<T>` reads `if (reply)` (the same as `hasValue()`) and
+`status()`; it has no `*reply` or `reply->member`. Borrowed wrappers have
+`bool`, `*` and `->`. `value()` needs a successful result; `valueOrNull()` gives
+a nullable pointer without reading a missing payload.
 
-| Операція | Що перевірити |
+| Operation | What to check |
 | --- | --- |
-| Field `read()` / `readAs()` | Чи є значення; empty не означає нуль |
-| Запис Field | `Applied`; окремо покажіть `ReadOnly`, `InvalidValue`, `Busy`, `Unavailable`, `NotFound` |
-| Command | `Executed` чи `Accepted`; відмову обробіть за `CommandResult` |
-| Service | `hasValue()` та `ServiceStatus`; для void response — `status()` |
-| Encoded операція | Спочатку `dispatch`, потім endpoint status і `written`, якщо вони є |
+| Field `read()` / `readAs()` | Whether there is a value; empty does not mean zero |
+| A Field write | `Applied`; show `ReadOnly`, `InvalidValue`, `Busy`, `Unavailable`, `NotFound` apart |
+| Command | `Executed` or `Accepted`; handle a refusal by its `CommandResult` |
+| Service | `if (reply)` and the `ServiceStatus`; for a void response, `status()` |
+| An encoded operation | First `dispatch`, then the endpoint's status and `written`, where they exist |
 
-`visit(...) == true` означає вибір definition, а не успіх її операції.
-Так само `DispatchStatus::Ok` із endpoint `Busy` означає, що запит дійшов
-до owner, який штатно відмовив. Розділення цих рівнів показане у
-[Транспорті та ресурсах](TransportAndResources.md).
+`visit(...) == true` means a definition was chosen, not that its operation
+succeeded. Likewise `DispatchStatus::Ok` with an endpoint `Busy` means the
+request reached the owner, which refused in the normal way. These levels are
+told apart in [Transport and resources](TransportAndResources.md).
 
-## 9. Для runtime ID використовуйте явний тип або typed visitor
+## 9. For a runtime ID use an explicit type or a typed visitor
 
-Коли endpoint відомий у цьому місці коду, використовуйте handle або шлях
-(`voltage.read()`, `ts::write<model, "meter/Voltage">(value)`). Runtime доступ потрібен для
-загального редактора, диспетчера чи обраного користувачем ID.
+When the endpoint is known at this point in the code, use a handle or a path
+(`voltage.read()`, `ts::write<model, "meter/Voltage">(value)`). Runtime access is
+for a generic editor, a dispatcher or an ID the user chose.
 
 ```cpp
 const auto id = ts::idOf<model, "meter/Voltage">(); // or a runtime ID from a packet
@@ -395,30 +403,31 @@ const auto voltage = fields.readAs<double>(id);
 const auto status = fields.writeAs(id, 240);
 ```
 
-Numeric `readAs`/`writeAs` виконують перевірене перетворення, а struct/array
-потребують точного C++ типу. Невдале перетворення запису не викликає setter;
-setter усе одно перевіряє прикладні правила. Runtime `readAs` повертає empty
-при відсутньому ID, недоступному getter або несумісному типі/перетворенні.
-`writeAs` повертає `WriteResult`.
+Numeric `readAs`/`writeAs` make a checked conversion, and structs and arrays
+need the exact C++ type. A failed write conversion does not run the setter; the
+setter still checks the application's rules. A runtime `readAs` returns empty
+for a missing ID, an unavailable getter or an incompatible type or conversion.
+`writeAs` returns a `WriteResult`.
 
-Для runtime ID і відомого exact Request використайте `commands.call(id, request)`;
-форма без Request — `commands.call(id)`. Результат — один `CommandCallStatus`.
-Owning Service викликається через `services.call<Response>(id[, request])`,
-borrowed — через `services.callBorrowed<Response>(id[, request])`; один `bool`
-або `hasValue()` перевіряє routing та application success. `Response = void`
-підтримується в owning формі. Request і Response не перетворюються з іншої
-структури: потрібен exact native тип та відповідна owning/borrowed policy.
+For a runtime ID and a known exact Request use `commands.call(id, request)`;
+the form without a Request is `commands.call(id)`. The result is one
+`CommandCallStatus`. An owning Service is called with
+`services.call<Response>(id[, request])`, a borrowed one with
+`services.callBorrowed<Response>(id[, request])`; one `bool` or `hasValue()`
+checks routing and application success. `Response = void` is supported in the
+owning form. The Request and Response are not converted from another struct:
+the exact native type and the matching owning or borrowed policy are needed.
 
-Для окремих routing/application результатів залишаються Command `callRaw(...)`
-та Service `callRaw<ServiceResult<Response>>(...)` / borrowed result wrapper.
-Local tables мають ті самі форми з position замість packed ID. Повний contract —
-[Flat runtime API](FlatNative.md).
+For separate routing and application results there are Command `callRaw(...)`
+and Service `callRaw<ServiceResult<Response>>(...)` / the borrowed result
+wrapper. Local tables have the same forms with a position in place of a packed
+ID. The whole contract is the [flat runtime API](FlatNative.md).
 
-`visit` зручний для custom handling кількох heterogeneous shapes. Ось
-альтернативний native виклик лише Command з Request `Query`:
+`visit` suits custom handling of several heterogeneous shapes. Here is an
+alternative native call of only a Command with the Request `Query`:
 
 ```cpp
-const auto runtimeId = ts::idOf<model, "control/Select">(); // Select у Native.cpp: 2:2.
+const auto runtimeId = ts::idOf<model, "control/Select">(); // Select in Native.cpp: 2:2.
 ts::CommandResult result = ts::CommandResult::NotFound;
 bool invoked = false;
 const bool found = model.commands().visit(runtimeId, [&](const auto& definition) {
@@ -428,49 +437,51 @@ const bool found = model.commands().visit(runtimeId, [&](const auto& definition)
         result = definition.call(Query{0});
     }
 });
-// found: ID існує. invoked: цей adapter підтримує його Request.
-// result: відповідь callback, якщо invoked == true.
+// found: the ID exists. invoked: this adapter supports its Request.
+// result: the callback's reply, if invoked == true.
 ```
 
-Visitor компілюється для кожної definition каталогу; `if constexpr` прибирає
-несумісні виклики. Для Service аналогічно перевірте `Definition::Request`
-і `Definition::Response`, а потім прочитайте result wrapper вибраної гілки.
-Коли транспорт уже має bytes Request/Response, використовуйте encoded API
-з [Encoded.cpp](../../examples/user_guide/Encoded.cpp).
+The visitor is compiled for each definition of the catalog; `if constexpr`
+removes incompatible calls. For a Service check `Definition::Request` and
+`Definition::Response` likewise, then read the chosen branch's result wrapper.
+When the transport already has the Request's or Response's bytes, use the
+encoded API from [Encoded.cpp](../../examples/user_guide/Encoded.cpp).
 
-Глобальний ID містить позицію групи та позицію entry. Field, Command і Service
-мають окремі простори ID. Перестановка груп або definitions змінює ці позиції;
-зберігайте порядок як частину інтерфейсу, якщо зовнішній consumer зберігає IDs.
+A global ID holds the group's position and the entry's position. Fields,
+Commands and Services have separate ID spaces. Reordering groups or definitions
+changes these positions; keep the order as part of the interface when an outside
+consumer stores IDs.
 
-## 10. Для обходу розрізняйте metadata й операції
+## 10. In traversal tell metadata from operations
 
-Range-for потрібен, щоб показати назви та можливості. `forEach` дає concrete
-definition із її C++ типом, коли ви хочете зробити однакову дію з усіма Fields:
+Range-for is for showing names and capabilities. `forEach` gives a concrete
+definition with its C++ type, when you want to do the same thing with every
+Field:
 
 ```cpp
 std::size_t readable = 0;
 localFields.forEach([&](const auto& definition) {
-    const auto value = definition.read(); // Getter викликаємо явно.
+    const auto value = definition.read(); // The getter is called explicitly.
     if (value) ++readable;
 });
 
 for (const auto& catalog : fields) {
     for (std::uint32_t i = 0; i < catalog.count; ++i) {
         const char* name = catalog.entries[i].name;
-        (void)name; // Наприклад, додати до списку endpoint у застосунку.
+        (void)name; // For example, add it to the application's list of endpoints.
     }
 }
 ```
 
-`forEach` сам не читає даних і не виконує Command/Service. Range-for також
-не викликає callbacks. Range-for каталогу обходить групи; вкладений цикл —
-їхні entries. Повернення `false` із visitor не зупиняє `forEach`.
-Не використовуйте обхід Command як автоматичне виконання всіх дій.
+`forEach` itself reads no data and runs no Command or Service. Range-for does
+not run callbacks either. A catalog's range-for walks its groups; the nested loop
+their entries. Returning `false` from the visitor does not stop `forEach`. Do
+not use a traversal of Commands as an automatic run of every action.
 
-## 11. Для enum із пропусками задайте словник до оголошення endpoint
+## 11. For an enum with gaps, give its dictionary before the endpoint
 
-У `Native.cpp` режим `Standby = 3000` лежить поза стандартним automatic scan
-`-128..127`. Явна specialization додає всі потрібні коди:
+In `Native.cpp` the mode `Standby = 3000` lies outside the standard automatic
+scan `-128..127`. An explicit specialization adds every code needed:
 
 ```cpp
 namespace telemetry::reflection {
@@ -481,48 +492,49 @@ template <> struct EnumReflection<guide::Mode> {
 }
 ```
 
-Це specialization повного прикладу; у своєму проєкті оголосіть її один раз
-після enum, до першого endpoint/model, який використовує enum. Для власних
-назв є `enumEntries(enumEntry(code, u8"Назва"), ...)`; цю форму показує
-`guide::Label` у тому самому прикладі.
+This is the complete example's specialization; in your project declare it once
+after the enum, before the first endpoint or model that uses the enum. For names
+of your own there is `enumEntries(enumEntry(code, u8"Name"), ...)`; `guide::Label`
+in the same example shows that form.
 
-Словник описує коди для consumer. Він не відхиляє автоматично інші числові
-значення underlying type. Якщо дозволені лише певні режими, setter або
-Command/Service має перевірити їх явно. Для вкладеної структури й enum Model
-сам збере доступні типи; окремий ручний список member-типів не потрібен.
+The dictionary describes the codes for a consumer. It does not reject other
+numeric values of the underlying type by itself. When only certain modes are
+allowed, the setter, Command or Service must check them explicitly. For a nested
+struct and an enum the Model gathers the types reachable itself; no separate
+hand-written list of member types is needed.
 
-## 12. Закрийте declarations фасадом свого модуля
+## 12. Close the declarations behind your module's facade
 
-Зовнішнім модулям прошивки часто потрібні дві-три звичайні функції, а не тип
-великих heterogeneous таблиць. Тримайте object, bindings, local tables,
-catalogs і Model у integration `.cpp`. У public header оголосіть потрібні
-application types та функції; `.cpp` викликає точний `read/write/call` і
-повертає їхній результат.
+Other firmware modules often need two or three ordinary functions, not the type
+of large heterogeneous tables. Keep the object, bindings, local tables, catalogs
+and the Model in the integration `.cpp`. In the public header declare the
+application types and functions needed; the `.cpp` calls the exact
+`read/write/call` and returns its result.
 
-Фасад також є зручним місцем для правила «всі звернення тільки з цієї задачі»
-або зовнішньої охорони на всю borrowed/encoded операцію. Якщо він віддає
-`ModelView` транспорту, backing tables мають жити до завершення роботи цього
-транспорту. Повернення view не переносить володіння.
+The facade is also a convenient place for a rule like "every call only from this
+task" or for an outside guard over a whole borrowed or encoded operation. If it
+gives a `ModelView` to a transport, the backing tables must live until that
+transport is done. Returning a view does not transfer ownership.
 
-У повному [device integration](../../examples/device_integration/README.md)
-[Api.hpp](../../examples/device_integration/Api.hpp) оголошує звичайні функції
-`app::api::readPeriod`, `writePeriod`, `readDisplay` і `writeDisplay`.
-[Api.cpp](../../examples/device_integration/Api.cpp) тримає групу `device` та
-викликає handles (`period.read()`, `period.write(value)`). Consumer включає `Api.hpp`:
+In the complete [device integration](../../examples/device_integration/README.md)
+[Api.hpp](../../examples/device_integration/Api.hpp) declares the ordinary
+functions `app::api::readPeriod`, `writePeriod`, `readDisplay` and
+`writeDisplay`. [Api.cpp](../../examples/device_integration/Api.cpp) keeps the
+group `device` and calls handles (`period.read()`, `period.write(value)`). A
+consumer includes `Api.hpp`:
 
 ```cpp
 std::uint32_t period = 0;
 if (app::api::readPeriod(period)) {
     const auto result = app::api::writePeriod(period);
-    // Обробити WriteResult у коді застосунку.
+    // Handle the WriteResult in the application's code.
     (void)result;
 }
 ```
 
-`onCompletePacket` у тому самому фасаді обслуговує runtime packets, а
-`StreamReceiver::feed` відділяє framing від declarations.
-Для роботи з усіма binding forms і результатами вже є
-[Native.cpp](../../examples/user_guide/Native.cpp); для підключення packet
-adapter — [Encoded.cpp](../../examples/user_guide/Encoded.cpp).
-Команди збирання та запуску готових програм наведені у
-[README прикладів](../../examples/user_guide/README.md).
+`onCompletePacket` in the same facade serves runtime packets, and
+`StreamReceiver::feed` keeps framing apart from the declarations. Every binding
+form and result is already in [Native.cpp](../../examples/user_guide/Native.cpp);
+connecting a packet adapter is in [Encoded.cpp](../../examples/user_guide/Encoded.cpp).
+The commands to build and run the ready programs are in the
+[examples README](../../examples/user_guide/README.md).

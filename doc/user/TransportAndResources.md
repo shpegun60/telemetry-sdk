@@ -1,67 +1,76 @@
-# Файли ресурсів, пакети та encoded доступ
+<a id="файли-ресурсів-пакети-та-encoded-доступ"></a>
 
-[Посібник](README.md) · [API Overview](APIOverview.md) · [Resource files](Resources.md) ·
+# Resource files, packets and encoded access
+
+[Guide](README.md) · [API Overview](APIOverview.md) · [Resource files](Resources.md) ·
 [Descriptor and Values](DescriptorAndValues.md) · [Wire v3.1](../WireV3.md) ·
 [Transport walkthrough](TransportWalkthrough.md)
 
-Готовий [COBS integration](COBSIntegration.md) використовує upstream
-`cobs::Endpoint` зі sibling repository; повний host project та його перевірки
-описані у [README прикладу](../../examples/cobs_integration/README.md).
+The ready [COBS integration](COBSIntegration.md) uses the upstream
+`cobs::Endpoint` from the sibling repository; the complete host project and its
+checks are described in the [example README](../../examples/cobs_integration/README.md).
 
-Окремий [Resource API guide](Resources.md) пояснює provider/FileView
-signatures та transfer results; [Descriptor/Values](DescriptorAndValues.md)
-пояснює Model providers і whole-token reads. Тут зібрано повний шлях
-від files і encoded operations до packet/transport integration.
+The separate [Resource API guide](Resources.md) explains the provider and
+FileView signatures and the transfer results; [Descriptor/Values](DescriptorAndValues.md)
+explains the Model providers and whole-token reads. This page collects the
+whole path from files and encoded operations to packet and transport
+integration.
 
-Автори: Ruslan Kovtun (shpegun60), codexAi. MIT.
+Authors: Ruslan Kovtun (shpegun60), codexAi. MIT.
 
-Нативні оголошення Field/Command/Service описані в
-[NativeApi.md](NativeApi.md). Ця сторінка показує, як передати їхні значення
-байтами, додати власні файли та підключити обробку до транспорту.
-Усі наведені обробники синхронні. Вони не створюють UART, TCP-з'єднання,
-задачу, чергу або сховище.
+The native Field/Command/Service declarations are described in
+[NativeApi.md](NativeApi.md). This page shows how to pass their values as
+bytes, add files of your own and connect the handling to a transport. All the
+handlers shown are synchronous. They create no UART, no TCP connection, no
+task, no queue and no storage.
 
-## Навігація
+<a id="навігація"></a>
 
-- [Який інтерфейс потрібен](#який-інтерфейс-потрібен)
-- [Додати файли та встановити шляхи](#додати-файли-та-встановити-шляхи)
-- [Перебрати файли та отримати FileView](#перебрати-файли-та-отримати-fileview)
-- [Готові байти: BytesFile та JSON](#готові-байти-bytesfile-та-json)
-- [Власний provider із читанням та записом](#власний-provider-із-читанням-та-записом)
-- [LIST, STAT, READ та WRITE через generic protocol](#list-stat-read-та-write-через-generic-protocol)
-- [UART/TCP: спочатку повний packet](#uarttcp-спочатку-повний-packet)
-- [Прямі encoded операції Model без файлового шару](#прямі-encoded-операції-model-без-файлового-шару)
-- [Encoded без Model: catalog indexes](#encoded-без-model-catalog-indexes)
-- [Wire значення та перевірка результатів](#wire-значення-та-перевірка-результатів)
-- [Workspace, локальний бюджет та borrowed response](#workspace-локальний-бюджет-та-borrowed-response)
-- [DescriptorFile та ValuesFile у тій самій таблиці](#descriptorfile-та-valuesfile-у-тій-самій-таблиці)
-- [RpcMailbox через Resource WRITE/READ](#rpcmailbox-через-resource-writeread)
-- [Коли потрібен приклад Bind/Exchange](#коли-потрібен-приклад-bindexchange)
-- [Збірка та що перевіряють приклади](#збірка-та-що-перевіряють-приклади)
+## Navigation
 
-## Який інтерфейс потрібен
+- [Which interface you need](#which-interface-you-need)
+- [Adding files and setting paths](#adding-files-and-setting-paths)
+- [Iterating files and getting a FileView](#iterating-files-and-getting-a-fileview)
+- [Ready bytes: BytesFile and JSON](#ready-bytes-bytesfile-and-json)
+- [A custom provider with read and write](#a-custom-provider-with-read-and-write)
+- [LIST, STAT, READ and WRITE through the generic protocol](#list-stat-read-and-write-through-the-generic-protocol)
+- [UART/TCP: a whole packet first](#uarttcp-a-whole-packet-first)
+- [Direct encoded Model operations without the file layer](#direct-encoded-model-operations-without-the-file-layer)
+- [Encoded without a Model: catalog indexes](#encoded-without-a-model-catalog-indexes)
+- [Wire values and checking the results](#wire-values-and-checking-the-results)
+- [Workspace, the local budget and a borrowed response](#workspace-the-local-budget-and-a-borrowed-response)
+- [DescriptorFile and ValuesFile in the same table](#descriptorfile-and-valuesfile-in-the-same-table)
+- [RpcMailbox through Resource WRITE/READ](#rpcmailbox-through-resource-writeread)
+- [When the Bind/Exchange example is needed](#when-the-bindexchange-example-is-needed)
+- [Building and what the examples check](#building-and-what-the-examples-check)
 
-| Потреба | Інтерфейс | Що вибирає адресат |
+<a id="який-інтерфейс-потрібен"></a>
+
+## Which interface you need
+
+| Need | Interface | What the addressee selects |
 | --- | --- | --- |
-| Прочитати/змінити C++ значення всередині програми | Нативні таблиці з [Native API](NativeApi.md) | Позиція або packed ID та точний тип |
-| Передати одне значення/виклик як байти без Model | Family catalog `index().readEncoded/writeEncoded/executeEncoded/callEncoded` | Операція, packed ID, payload |
-| Передати те саме через compiled boundary | `readFieldEncoded`, `writeFieldEncoded`, `executeCommandEncoded`, `callServiceEncoded` з `ModelView` | Операція, u32 packed ID, payload |
-| Надати набір файлів із власними шляхами | `resource::filesystem(file(path, provider), ...)` | u32 індекс файла |
-| Передати файлові операції як пакети | `resource::protocol::process(view, request, response)` | LIST/STAT/READ/WRITE/SAVE |
-| Прочитати опис Model та всі його Fields | `resource::telemetry::v3::DescriptorFile` і `ValuesFile` | Файли, додані в звичайну таблицю ресурсів |
-| Зібрати RPC request, виконати один encoded dispatch і прочитати result | Optional `resource::telemetry::v3::RpcMailbox` | Resource file index, transaction ID, operation та endpoint ID |
-| Узгодити Model перед керівними викликами | Окремий приклад Bind/Exchange | Контекст підключення, який належить транспорту |
+| Read/change a C++ value inside the program | The native tables of the [Native API](NativeApi.md) | A position or packed ID and the exact type |
+| Pass one value or call as bytes without a Model | Family catalog `index().readEncoded/writeEncoded/executeEncoded/callEncoded` | The operation, the packed ID, the payload |
+| Pass the same through the compiled boundary | `readFieldEncoded`, `writeFieldEncoded`, `executeCommandEncoded`, `callServiceEncoded` from a `ModelView` | The operation, the u32 packed ID, the payload |
+| Offer a set of files with paths of your own | `resource::filesystem(file(path, provider), ...)` | The u32 file index |
+| Pass file operations as packets | `resource::protocol::process(view, request, response)` | LIST/STAT/READ/WRITE/SAVE |
+| Read the Model's description and all its Fields | `resource::telemetry::v3::DescriptorFile` and `ValuesFile` | Files added to the ordinary resource table |
+| Assemble an RPC request, run one encoded dispatch and read the result | The optional `resource::telemetry::v3::RpcMailbox` | The resource file index, the transaction ID, the operation and the endpoint ID |
+| Agree on the Model before control calls | The separate Bind/Exchange example | The connection context, which belongs to the transport |
 
-Індекс файла і telemetry packed ID — різні адресні простори. Файловий
-`WRITE` викликає `provider.write()`. `ValuesFile` і `DescriptorFile` мають
-тільки читання; зміну Field, Command та Service маршрутизують до encoded
-endpoint indexes, compiled ModelView adapter або optional RpcMailbox.
+A file index and a telemetry packed ID are different address spaces. A file
+`WRITE` calls `provider.write()`. `ValuesFile` and `DescriptorFile` are
+read-only; a change of a Field, Command or Service is routed to the encoded
+endpoint indexes, the compiled ModelView adapter or the optional RpcMailbox.
 
-## Додати файли та встановити шляхи
+<a id="додати-файли-та-встановити-шляхи"></a>
 
-Повний приклад із локальним доступом, JSON-текстом, частковим записом і
-пакетами — [Resources.cpp](../../examples/user_guide/Resources.cpp).
-Він використовує тільки загальну resource бібліотеку:
+## Adding files and setting paths
+
+A complete example with local access, JSON text, a partial write and packets
+is [Resources.cpp](../../examples/user_guide/Resources.cpp). It uses only the
+general resource library:
 
 ```cpp
 #include <resource/Resource.hpp>
@@ -74,41 +83,43 @@ inline constinit const auto files = resource::filesystem(
     resource::file("/device/version.bin", version));
 ```
 
-`file("/your/path", provider)` одночасно визначає шлях і прив'язує живий
-об'єкт. Наступний `file(...)` додає наступний індекс. Окремої реєстрації
-шляхів, `init()` для таблиці чи створення каталогів немає. Ім'я файла не
-вибирає накопичувач: RAM, Flash, SD-картку чи генерацію байтів реалізує
-provider.
+`file("/your/path", provider)` both defines the path and binds a live object.
+The next `file(...)` adds the next index. There is no separate registration of
+paths, no `init()` for the table and no creation of directories. A file name
+does not select a storage device: RAM, Flash, an SD card or the generation of
+bytes is implemented by the provider.
 
-Шлях є плоскою міткою. `/logs/state.json` можна показати клієнту як папки,
-але ядро не обходить дерево. Шлях починається з `/`, не закінчується `/`,
-не має порожніх компонентів, `.`/`..`, зворотного слеша або ASCII control
-байтів. У таблиці не може бути двох однакових шляхів. Невалідна constexpr
-або constinit декларація не компілюється; невірна runtime декларація
-порушує контракт і завершується `abort()`.
+A path is a flat label. `/logs/state.json` can be shown to a client as
+folders, but the core does not walk a tree. A path starts with `/`, does not
+end with `/`, has no empty components, `.`/`..`, backslash or ASCII control
+bytes. A table cannot hold two identical paths. An invalid constexpr or
+constinit declaration does not compile; an invalid runtime declaration
+violates the contract and ends in `abort()`.
 
-Стабільний рядковий літерал — простий спосіб задати шлях. `std::string_view`
-і lvalue `std::string` також позичені: їхній текст повинен залишитися за
-тією самою адресою. Зберігайте текст шляхів незмінним: construction
-перевіряє його один раз. `file()` відхиляє тимчасові provider та owning рядки.
-Створення `string_view` вручну не подовжує життя його джерела.
+A stable string literal is the simplest way to give a path. A `std::string_view`
+and an lvalue `std::string` are also borrowed: their text has to stay at the
+same address. Keep the path text unchanged: construction checks it once.
+`file()` rejects a temporary provider and owning strings. Creating a
+`string_view` by hand does not extend the life of its source.
 
-`FileIndex` — u32 позиція, починаючи з нуля. Зміна порядку декларацій
-змінює індекси. Клієнт може отримати поточний порядок через LIST; core не
-робить lookup за шляхом. `path(index)` повертає порожній view для невірного
-індексу; `stat/read/write` повертають `InvalidFile`. Статус `FileStat`
-відрізняє порожній файл від відсутнього.
+`FileIndex` is a u32 position starting from zero. Changing the order of the
+declarations changes the indexes. A client can get the current order through
+LIST; the core does no lookup by path. `path(index)` returns an empty view for
+an invalid index; `stat/read/write` return `InvalidFile`. The `FileStat`
+status distinguishes an empty file from an absent one.
 
-`FileSystem<N>` володіє масивом дескрипторів. Provider, його дані і тексти
-шляхів залишаються у застосунку. `file()` повертає opaque immutable
-`FileEntry`: його path, provider context та operation table приватні.
-Публічний доступ до metadata й операцій дають FileSystem та FileView.
-`files.view()` дає `FileSystemView`, який
-позичає саме цю таблицю. Не знищуйте та не переміщуйте таблицю під час
-використання view. Одержання view з тимчасової таблиці відхилене. Копія view
-не копіює provider і не подовжує його життя.
+`FileSystem<N>` owns the array of descriptors. The provider, its data and the
+path texts remain in the application. `file()` returns an opaque immutable
+`FileEntry`: its path, provider context and operation table are private.
+Public access to the metadata and the operations is given by FileSystem and
+FileView. `files.view()` gives a `FileSystemView`, which borrows exactly this
+table. Do not destroy or move the table while a view is in use. Obtaining a
+view from a temporary table is rejected. A copy of a view does not copy the
+provider and does not extend its life.
 
-## Перебрати файли та отримати FileView
+<a id="перебрати-файли-та-отримати-fileview"></a>
+
+## Iterating files and getting a FileView
 
 ```cpp
 for (const auto file : files) {
@@ -116,7 +127,7 @@ for (const auto file : files) {
     const auto path = file.path();
     const bool canRead = file.readable();
     const bool canWrite = file.writable();
-    // Показати index/path. Provider ще не викликався.
+    // Show index/path. No provider has been called yet.
     (void)index;
     (void)path;
     (void)canRead;
@@ -125,9 +136,9 @@ for (const auto file : files) {
 
 const auto view = files.view();
 for (const auto file : view) {
-    const auto stat = file.stat(); // Тепер явно питаємо поточний size/flags.
+    const auto stat = file.stat(); // Now we explicitly ask for the current size/flags.
     if (stat.status == resource::Status::Ok) {
-        // Використати stat.size та stat.flags.
+        // Use stat.size and stat.flags.
     }
 }
 
@@ -138,38 +149,38 @@ if (selected) {
 }
 ```
 
-`size()` таблиці/view — кількість файлів, `empty()` — чи немає записів.
-Це не сумарний обсяг даних; байтовий розмір окремого файла повертає
-`file.stat().size`. `FileView` має `index()`, `path()`, `valid()`, explicit
-bool, constexpr `readable()`/`writable()` та `stat/read/write`.
-Capability methods перевіряють тільки наявність callback, без виклику
-provider. Вони не гарантують готовність storage чи успіх операції.
-Отримання facade за `view[index]` перевіряє
-bounds: відсутній запис дає `valid()==false`, порожній path та
-false в обох capabilities; операції дають `InvalidFile`, а `index()`
-зберігає запитаний індекс.
+`size()` of a table or view is the number of files, `empty()` tells whether
+there are no entries. It is not the total amount of data; the byte size of an
+individual file is returned by `file.stat().size`. `FileView` has `index()`,
+`path()`, `valid()`, an explicit bool, the constexpr `readable()`/`writable()`
+and `stat/read/write`. The capability methods check only that a callback
+exists, without calling the provider. They do not guarantee that the storage
+is ready or that an operation will succeed. Obtaining a facade with
+`view[index]` checks the bounds: an absent entry gives `valid()==false`, an
+empty path and false in both capabilities; the operations give `InvalidFile`,
+and `index()` keeps the requested index.
 
-`begin/end` дають forward iterators, які повертають невеликий FileView
-за значенням. Перебір, `index()`, `path()` і `valid()` читають тільки
-дескриптор; те саме стосується `readable()`/`writable()`.
-Provider `size/read/write` викликаються лише через явні
-операції. Тому можна будувати список імен без читання SD-картки чи
-getter telemetry. [Resources.cpp](../../examples/user_guide/Resources.cpp)
-перевіряє це лічильником звернень до `size()`.
+`begin/end` give forward iterators that return a small FileView by value.
+Iteration, `index()`, `path()` and `valid()` read only the descriptor; the same
+holds for `readable()`/`writable()`. The provider's `size/read/write` are
+called only through explicit operations. So a list of names can be built
+without reading the SD card or a telemetry getter.
+[Resources.cpp](../../examples/user_guide/Resources.cpp) checks this with a
+counter of calls to `size()`.
 
-FileView/iterator позичають descriptor table напряму, а не маленький
-об'єкт FileSystemView. `for (auto file : files.view())` допустимий:
-тимчасовий view не володіє таблицею. FileSystemView також є
-`std::ranges::borrowed_range`. Це дозволяє зберігати iterator, одержаний
-з тимчасового view, тільки поки **underlying FileSystem, paths та providers**
-живі. Тимчасовий owning FileSystem не перетворюється на довгоживучу
-таблицю; його `view/begin/end/operator[]` для rvalue відхилені.
-Не розіменовуйте end і не збільшуйте його далі.
+A FileView or iterator borrows the descriptor table directly, not the small
+FileSystemView object. `for (auto file : files.view())` is valid: the
+temporary view does not own the table. FileSystemView is also a
+`std::ranges::borrowed_range`. This lets you keep an iterator obtained from a
+temporary view, but only while the **underlying FileSystem, the paths and the
+providers** are alive. A temporary owning FileSystem does not turn into a
+long-lived table; its `view/begin/end/operator[]` are rejected for an rvalue.
+Do not dereference end and do not advance it further.
 
-У тестовому прикладі runtime facade
-[DeviceResources.hpp](../../tests/resources/fixtures/resources/DeviceResources.hpp) надає
-`device::resources::files()` із типом `resource::FileSystemView`.
-Transport/UI може перебрати цей view без telemetry templates:
+In the test example, the runtime facade
+[DeviceResources.hpp](../../tests/resources/fixtures/resources/DeviceResources.hpp)
+provides `device::resources::files()` of the type `resource::FileSystemView`.
+A transport or UI can walk this view without telemetry templates:
 
 ```cpp
 for (const auto file : device::resources::files()) {
@@ -178,19 +189,22 @@ for (const auto file : device::resources::files()) {
 }
 ```
 
-Додайте include цього application header для такого коду. Це функція demo,
-а не глобальна registry бібліотеки. Вона позичає статичну таблицю
-Descriptor/Values providers із DeviceResources.cpp.
-Імена індексів demo містяться в `device::resources::fileIds::Descriptor`
-та `device::resources::fileIds::Values`.
+Add the include of this application header for such code. This is a demo
+function, not a global registry of the library. It borrows the static table of
+Descriptor/Values providers from DeviceResources.cpp. The demo's index names
+are in `device::resources::fileIds::Descriptor` and
+`device::resources::fileIds::Values`.
 
-## Готові байти: BytesFile та JSON
+<a id="готові-байти-bytesfile-та-json"></a>
 
-`BytesFile` — read-only provider над byte span або живим масивом
-`std::byte`. Він не копіює байти і не виділяє пам'ять. Конструктор приймає
-стабільні C-масиви/std::array та явні byte spans; owning тимчасові масиви,
-conversion wrappers і приховані braced джерела відхиляються. Явний span
-має власний контракт життя backing storage.
+## Ready bytes: BytesFile and JSON
+
+`BytesFile` is a read-only provider over a byte span or a live array of
+`std::byte`. It does not copy the bytes and does not allocate memory. The
+constructor accepts stable C arrays/std::array and explicit byte spans;
+owning temporary arrays, conversion wrappers and hidden braced sources are
+rejected. An explicit span has a contract of its own for the lifetime of the
+backing storage.
 
 ```cpp
 inline constexpr char text[] = "{\"ready\":true}";
@@ -200,24 +214,27 @@ inline constinit const auto textFiles = resource::filesystem(
     resource::file("/status.json", json));
 ```
 
-Тут саме застосунок підготував JSON і виключив кінцевий NUL. Розширення
-`.json` не запускає серіалізацію telemetry і не встановлює HTTP Content-Type.
-За потреби це робить HTTP адаптер застосунку. Для змінного JSON provider
-генерує або бере стабільний buffer і визначає його актуальний `size()`.
-Під час зміни buffer застосунок забезпечує узгодженість читання.
+Here the application itself prepared the JSON and excluded the terminating
+NUL. The `.json` extension does not start telemetry serialization and does not
+set an HTTP Content-Type. If needed, the application's HTTP adapter does that.
+For a changing JSON, the provider generates the text or takes a stable buffer
+and determines its current `size()`. While the buffer changes, the application
+ensures the consistency of the read.
 
-У `BytesFile` курсор — байтовий offset. На EOF читання дає
-`Ok`, `written=0`, `eof=true`; за EOF — `InvalidCursor`; порожній output
-до EOF — `BufferTooSmall`. Великий u64 offset перевіряється перед
-звуженням. Розмір source повинен поміститися в u32. Копія provider позичає
-ті самі байти; вона не створює snapshot. Читання допускає overlap з
-mutable source через `memmove`; такий output змінить backing bytes, тому
-для збереження source використовуйте окремий buffer.
+In a `BytesFile` the cursor is a byte offset. At EOF a read gives `Ok`,
+`written=0`, `eof=true`; past EOF, `InvalidCursor`; an empty output before EOF,
+`BufferTooSmall`. A large u64 offset is checked before narrowing. The size of
+the source must fit in u32. A copy of the provider borrows the same bytes; it
+creates no snapshot. A read allows overlap with a mutable source through
+`memmove`; such an output will change the backing bytes, so to keep the source
+use a separate buffer.
 
-## Власний provider із читанням та записом
+<a id="власний-provider-із-читанням-та-записом"></a>
 
-Потрібен звичайний клас із точними `noexcept` сигнатурами. Базового класу
-або macro реєстрації немає:
+## A custom provider with read and write
+
+An ordinary class with the exact `noexcept` signatures is needed. There is no
+base class and no registration macro:
 
 ```cpp
 resource::FileSize size() const noexcept;
@@ -227,64 +244,71 @@ resource::WriteResult write(resource::Cursor cursor,
                             resource::Input input, bool final) noexcept;
 ```
 
-`size()` потрібен завжди; принаймні один із `read`/`write` повинен існувати.
-Пропущений `write` робить файл read-only, пропущений `read` — write-only.
-Capabilities обчислюються з наявних callbacks, а `stat()` питає актуальний
-розмір. Provider може мати власний startup; готовність SD-драйвера чи
-application state не створюється таблицею ресурсів.
+`size()` is always required; at least one of `read`/`write` must exist. A
+missing `write` makes the file read-only, a missing `read` makes it
+write-only. The capabilities are computed from the callbacks that exist, and
+`stat()` asks for the current size. A provider may have a startup of its own;
+the readiness of an SD driver or of application state is not created by the
+resource table.
 
-`Cursor` — u64 непрозоре значення provider. Core не збільшує його і не
-порівнює з `size()`. Для byte provider це offset; для іншого формату це
-може бути sequence/state token. Нуль починає передачу. Далі клієнт
-передає `result.next`, а не самостійно обчислену позицію.
+`Cursor` is a u64 opaque value of the provider. The core does not increment it
+and does not compare it with `size()`. For a byte provider it is an offset;
+for another format it may be a sequence or state token. Zero starts a
+transfer. After that the client passes `result.next`, not a position it
+computed itself.
 
-| Результат | Що перевіряє клієнт |
+| Result | What the client checks |
 | --- | --- |
-| `ReadResult{status, next, written, eof}` | Статус; використовувати лише перші `written` байтів; продовжити з `next` до `eof` |
-| `WriteResult{status, next, consumed, complete}` | Статус; відкинути лише `consumed` байтів input; продовжити з `next`; `complete` є підтвердженням provider |
-| `FileStat{status, size, flags}` | Статус перед читанням розміру/capabilities |
+| `ReadResult{status, next, written, eof}` | The status; use only the first `written` bytes; continue from `next` until `eof` |
+| `WriteResult{status, next, consumed, complete}` | The status; drop only `consumed` bytes of the input; continue from `next`; `complete` is the provider's confirmation |
+| `FileStat{status, size, flags}` | The status before reading the size/capabilities |
 
-`FileSize`, `written` і `consumed` — u32; `next` — u64 Cursor. Якщо provider
-обчислює count у `std::size_t`, перевірте span/storage bounds і можливість
-представити count у u32 перед перетворенням. Простий cast не перевіряє
-переповнення; для малого фіксованого buffer його місткість уже задає межу.
+`FileSize`, `written` and `consumed` are u32; `next` is the u64 Cursor. If the
+provider computes a count in `std::size_t`, check the span and storage bounds
+and that the count can be represented in u32 before converting. A plain cast
+does not check for overflow; for a small fixed buffer its capacity already
+sets the bound.
 
-На `Ok` count не перевищує наданий span. Незавершена операція повинна
-передати байти або змінити курсор. `Ok/0` з тим самим курсором і
-`eof=false`/`complete=false` не означає «повторіть пізніше»; це порушення
-контракту. Поверніть відповідний статус, наприклад `BufferTooSmall`.
-Завершена операція з нульовим count є нормальною.
+On `Ok` the count does not exceed the span provided. An unfinished operation
+has to pass bytes or change the cursor. `Ok/0` with the same cursor and
+`eof=false`/`complete=false` does not mean "repeat later"; it is a contract
+violation. Return a suitable status, for example `BufferTooSmall`. A finished
+operation with a zero count is normal.
 
-На помилці provider повертає вхідний курсор, нульовий count та false
-завершення. Клієнт відкидає output цієї операції. Уже зроблені побічні
-ефекти запису core не відкочує: provider повинен визначити це сам.
-Spans із аргументів `read()`/`write()` діють протягом одного синхронного
-виклику; callback не зберігає їх для подальшої роботи.
+On an error the provider returns the input cursor, a zero count and false
+completion. The client discards the output of that operation. Side effects of
+a write that were already made are not rolled back by the core: the provider
+has to define that itself. The spans from the arguments of `read()`/`write()`
+are valid during one synchronous call; a callback does not keep them for
+later.
 
-`final=true` позначає останню частину submitted input, але не гарантує,
-що provider прийняв її всю. Якщо `consumed < input.size()`, повторно
-подайте suffix із тим самим `final=true` та поверненим курсором.
-Порожній final input може завершити передачу. `complete` — окреме
-підтвердження; семантику запису на Flash чи застосування settings задає
-provider. У [Resources.cpp](../../examples/user_guide/Resources.cpp)
-RAM provider бере максимум два байти: трьохбайтовий final input потребує
-двох викликів. Клієнт перевіряє progress на кожному кроці.
+`final=true` marks the last part of the submitted input, but does not
+guarantee that the provider accepted all of it. If `consumed < input.size()`,
+submit the suffix again with the same `final=true` and the returned cursor. An
+empty final input can end a transfer. `complete` is a separate confirmation;
+the semantics of a write to Flash or of applying settings are set by the
+provider. In [Resources.cpp](../../examples/user_guide/Resources.cpp) the RAM
+provider takes at most two bytes: a three-byte final input needs two calls.
+The client checks progress at every step.
 
-## LIST, STAT, READ та WRITE через generic protocol
+<a id="list-stat-read-та-write-через-generic-protocol"></a>
+
+## LIST, STAT, READ and WRITE through the generic protocol
 
 ```cpp
 #include <resource/protocol/Protocol.hpp>
 auto reply = resource::protocol::process(files.view(), completeRequest,
                                          responseBuffer);
-// У транспорт відправляється тільки responseBuffer[0 .. reply.written).
+// Only responseBuffer[0 .. reply.written) is sent to the transport.
 ```
 
-`Reply{status, written}` — локальний C++ результат, не packet struct.
-Функція сама пише packet байтами в `responseBuffer`. Не передавайте весь
-buffer із невикористаним хвостом або memory representation `Reply`.
+`Reply{status, written}` is a local C++ result, not a packet struct. The
+function writes the packet bytes into `responseBuffer` itself. Do not pass the
+whole buffer with its unused tail, or the memory representation of `Reply`.
 
-Усі числа в packet little-endian. u8 bool — тільки 0 або 1. Після
-path/data немає NUL. Пакет має точну довжину; зайві байти також є помилкою.
+All numbers in a packet are little-endian. A u8 bool is only 0 or 1. There is
+no NUL after the path or data. A packet has an exact length; extra bytes are
+also an error.
 
 | Op | Request | Response |
 | --- | --- | --- |
@@ -294,128 +318,138 @@ path/data немає NUL. Пакет має точну довжину; зайв�
 | WRITE=4 | `u8 op, u32 index, u64 cursor, u8 final, u16 dataSize, data[]` | `u8 status, u64 next, u32 consumed, u8 complete` |
 | SAVE=5 | `u8 op, u32 index, u64 cursor` | `u8 status, u64 next, u8 complete` |
 
-LIST повертає `[u16 pathLength][path bytes]` для кожного цілого запису.
-Його cursor — порядковий індекс наступного файла, а не cursor provider.
-LIST не викликає `size()` або читання provider. STAT питає поточний size.
-READ/WRITE використовують provider cursor і його правила progress.
+LIST returns `[u16 pathLength][path bytes]` for every whole entry. Its cursor
+is the ordinal index of the next file, not a provider cursor. LIST calls
+neither `size()` nor a provider read. STAT asks for the current size.
+READ/WRITE use the provider cursor and its progress rules.
 
-Розміри request: LIST 9, STAT 5, READ 13, WRITE `16 + dataSize`, SAVE 13 байтів.
-Response header LIST/READ має 12 байтів, STAT — 6, WRITE — 14, SAVE — 10.
-SAVE asks a Savable provider to persist the file, repeated from `next` until `complete`.
-READ payload не перевищує 65535 байтів. Цілий LIST path разом із u16
-length повинен поміститися в 65535, тому максимум path — 65533 байти.
-Core дозволяє довші локальні шляхи; packet LIST поверне `InvalidData`
-при старті на такому записі. Додаткові правила paging є в
-[protocol README](../../lib/resource/protocol/README.md).
+Request sizes: LIST 9, STAT 5, READ 13, WRITE `16 + dataSize`, SAVE 13 bytes.
+The response header is 12 bytes for LIST/READ, 6 for STAT, 14 for WRITE and 10
+for SAVE. SAVE asks a Savable provider to persist the file, repeated from
+`next` until `complete`. A READ payload does not exceed 65535 bytes. A whole
+LIST path together with its u16 length has to fit in 65535, so the maximum
+path is 65533 bytes. The core allows longer local paths; a LIST packet will
+return `InvalidData` on starting at such an entry. Additional paging rules are
+in the [protocol README](../../lib/resource/protocol/README.md).
 
-Неправильний packet, невірний final byte чи невідома операція можуть
-отримати однобайтову відповідь `InvalidData`. Якщо нормальний response
-header не поміщається, `Reply{BufferTooSmall, 0}` не викликає provider.
-Клієнт перевіряє `written` перед розбором відповіді та не припускає, що
-будь-яка помилка має звичайний envelope. Result provider із неможливим
-count/status/progress перетворюється на `InternalError`.
+A malformed packet, a wrong final byte or an unknown operation may get a
+one-byte `InvalidData` response. If a normal response header does not fit,
+`Reply{BufferTooSmall, 0}` does not call the provider. The client checks
+`written` before parsing the response and does not assume that every error has
+the usual envelope. A provider result with an impossible count, status or
+progress is turned into `InternalError`.
 
-Resource статуси: `Ok`, `InvalidFile`, `NotReadable`, `NotWritable`,
-`InvalidCursor`, `CursorExpired`, `BufferTooSmall`, `InvalidData`,
-`InternalError`. Їхні wire коди 0..8 за цим порядком фіксовані.
-`Readable=1`, `Writable=2`, `Savable=4`; read/write файл має flags=3.
+The Resource statuses are `Ok`, `InvalidFile`, `NotReadable`, `NotWritable`,
+`InvalidCursor`, `CursorExpired`, `BufferTooSmall`, `InvalidData` and
+`InternalError`. Their wire codes 0..8 are fixed in that order. `Readable=1`,
+`Writable=2`, `Savable=4`; a read/write file has flags=3.
 
-### Клієнт: зібрати request і перевірити response
+<a id="клієнт-зібрати-request-і-перевірити-response"></a>
 
-`<resource/protocol/Packets.hpp>` надає header-only API у
-`resource::protocol::client`. Усі builders приймають caller-owned `Output`
-першим аргументом:
+### Client: build a request and check the response
+
+`<resource/protocol/Packets.hpp>` provides a header-only API in
+`resource::protocol::client`. All the builders take a caller-owned `Output` as
+the first argument:
 
 ```cpp
 namespace client = resource::protocol::client;
 std::array<std::byte, resource::protocol::wire::readRequestSize> request{};
 auto built = client::makeRead(request, fileIndex, cursor);
 if (built.status == client::BuildStatus::Ok) {
-    // Передайте тільки request[0 .. built.written).
-    // Транспорт повертає один повністю зібраний receivedPacket.
+    // Pass only request[0 .. built.written).
+    // The transport returns one fully assembled receivedPacket.
     auto parsed = client::parseRead(receivedPacket);
     if (parsed && !parsed.shortError && parsed.response.status == resource::Status::Ok) {
-        consume(parsed.response.data); // До повторного використання receive buffer.
+        consume(parsed.response.data); // Before the receive buffer is reused.
         cursor = parsed.response.next;
     }
 }
 ```
 
-| Builder | Решта аргументів |
+| Builder | The remaining arguments |
 | --- | --- |
-| `makeList(output, cursor)` | LIST cursor |
-| `makeStat(output, index)` | індекс файла |
-| `makeRead(output, index, cursor)` | індекс і provider cursor |
-| `makeWrite(output, index, cursor, data, final)` | індекс, cursor, `Input`, final |
+| `makeList(output, cursor)` | The LIST cursor |
+| `makeStat(output, index)` | The file index |
+| `makeRead(output, index, cursor)` | The index and the provider cursor |
+| `makeWrite(output, index, cursor, data, final)` | The index, the cursor, an `Input`, final |
 
-Результат усіх builders — `BuildResult{BuildStatus status, size_t written}`.
-`Ok` означає готовий prefix для транспорту. `BufferTooSmall` і
-`PayloadTooLarge` мають `written=0` та залишають output незмінним.
-WRITE приймає не більш як 65535 байтів. Arrays, fixed spans та dynamic spans
-працюють через той самий перевірений API. Розміри packet доступні як
-constexpr у `resource::protocol::wire` з `Wire.hpp`.
+The result of all the builders is `BuildResult{BuildStatus status, size_t written}`.
+`Ok` means a ready prefix for the transport. `BufferTooSmall` and
+`PayloadTooLarge` have `written=0` and leave the output unchanged. WRITE
+accepts no more than 65535 bytes. Arrays, fixed spans and dynamic spans work
+through the same checked API. The packet sizes are available as constexpr in
+`resource::protocol::wire` from `Wire.hpp`.
 
-`parseList(reply)`, `parseStat(reply)`, `parseRead(reply)` і
-`parseWrite(reply, submittedBytes)` перевіряють точну довжину, status codes,
-flags, boolean bytes та declared counts. LIST перевіряє всі length-prefixed
-paths, їхній синтаксис і максимальну довжину 65533. Для WRITE передайте
-довжину payload саме того request, на який прийшла відповідь: parser
-перевіряє `consumed <= submittedBytes <= 65535`.
+`parseList(reply)`, `parseStat(reply)`, `parseRead(reply)` and
+`parseWrite(reply, submittedBytes)` check the exact length, the status codes,
+the flags, the boolean bytes and the declared counts. LIST checks all the
+length-prefixed paths, their syntax and the maximum length of 65533. For WRITE
+pass the payload length of exactly the request the response answers: the
+parser checks `consumed <= submittedBytes <= 65535`.
 
-`ParseResult::parsing` (`Ok`/`Malformed`) відокремлений від remote
-`response.status`. `if (parsed)` перевіряє лише правильність розбору;
-provider може відповісти помилкою у коректному packet. Один байт
-`InvalidData` теж є коректною відповіддю на неправильний request і має
-`shortError=true`. У ньому значущий лише `response.status`: cursor, counts
-та completion fields не були передані. Однобайтний `Ok` чи інший status
-parser відхиляє. Caller перевіряє cursor progress та completion з урахуванням
-попереднього request; READ/WRITE cursor може бути opaque.
+`ParseResult::parsing` (`Ok`/`Malformed`) is kept separate from the remote
+`response.status`. `if (parsed)` checks only that the parse was correct; a
+provider may answer with an error in a correct packet. A single `InvalidData`
+byte is also a correct response to a malformed request and has
+`shortError=true`. In it only `response.status` is meaningful: the cursor,
+counts and completion fields were not transmitted. A one-byte `Ok` or another
+status is rejected by the parser. The caller checks cursor progress and
+completion with the earlier request in mind; a READ/WRITE cursor may be
+opaque.
 
-**Parsed views позичають received packet.** `ReadReply::data`, кожен
-`std::string_view` із `ListReply::paths` та його iterators дійсні, поки
-receive buffer живий і незмінний. Скористайтеся ними до отримання наступного
-packet у цей buffer. Копія parsed result чи path view не копіює bytes.
-Клієнт не виділяє пам'ять і не повертає owning packet.
+**Parsed views borrow the received packet.** `ReadReply::data`, every
+`std::string_view` from `ListReply::paths` and its iterators are valid while
+the receive buffer is alive and unchanged. Use them before the next packet is
+received into this buffer. A copy of a parsed result or of a path view does
+not copy the bytes. The client allocates no memory and returns no owning
+packet.
 
-Повний runnable приклад із локальним обміном packet:
+A complete runnable example with a local packet exchange:
 [ResourceClient.cpp](../../examples/user_guide/ResourceClient.cpp).
 
-## UART/TCP: спочатку повний packet
+<a id="uarttcp-спочатку-повний-packet"></a>
 
-`resource::protocol::process` приймає **один уже зібраний packet**.
-Він не зберігає недочитані байти між викликами. Один TCP `recv()` може
-дати частину packet або кілька packet разом. UART DMA/IRQ callback також
-не визначає його межу. Не передавайте такий fragment відразу в process.
+## UART/TCP: a whole packet first
 
-Нижній шар застосунку визначає межі, обмежує накопичення, збирає повний
-packet і виділяє кожен packet окремо. Він також володіє framing, перевіркою
-цілісності, timeout, прийомом/відправленням і disconnect. Бібліотека не
-надає прихованого `PacketAssembler` чи готового socket/UART driver.
-В [Resources.cpp](../../examples/user_guide/Resources.cpp) тільки
-демонструється копіювання двох відомих fragments у buffer; довжина
-packet відома harness заздалегідь. Справжній транспорт мусить визначити
-цю довжину сам до виклику process.
+`resource::protocol::process` accepts **one already assembled packet**. It
+does not keep unread bytes between calls. One TCP `recv()` may give part of a
+packet or several packets together. A UART DMA/IRQ callback does not define
+its boundary either. Do not pass such a fragment straight into process.
 
-`written=0` означає відсутність packet для відправлення. Після одержання
-відповіді транспорт може потребувати кількох send/DMA операцій, щоб
-передати всі `written` байти. Buffer та його contents залишаються
-живими до завершення фізичної передачі. Наступний request не використовує
-цей самий output, поки передача ще читає його.
+The application's lower layer defines the boundaries, limits the accumulation,
+assembles a complete packet and allocates each packet separately. It also owns
+the framing, the integrity check, the timeout, receiving and sending, and the
+disconnect. The library offers no hidden `PacketAssembler` and no ready socket
+or UART driver. [Resources.cpp](../../examples/user_guide/Resources.cpp) only
+demonstrates copying two known fragments into a buffer; the packet length is
+known to the harness in advance. A real transport has to determine this length
+itself before calling process.
 
-Повторний WRITE знову викликає provider. Timeout не доводить, що попередній
-запис не відбувся. Політику повторів, повторюваність операції та облік
-результату визначає застосунок. RpcMailbox має власні правила збережених
-duplicate requests; generic core не переносить їх на інші providers.
+`written=0` means there is no packet to send. After obtaining the response the
+transport may need several send/DMA operations to transmit all `written`
+bytes. The buffer and its contents stay alive until the physical transmission
+ends. The next request does not use this same output while the transmission is
+still reading it.
 
-## Прямі encoded операції Model без файлового шару
+A repeated WRITE calls the provider again. A timeout does not prove that the
+previous write did not happen. The retry policy, the repeatability of the
+operation and the accounting of the result are defined by the application.
+RpcMailbox has its own rules for stored duplicate requests; the generic core
+does not carry them over to other providers.
 
-Коли transport уже має операцію, точний u32 ID та payload, файли не потрібні.
-Encoded access має два шляхи: direct catalog indexes без Model або compiled
-adapter із coherent ModelView. Canonical methods/results/build requirements —
-у [Model: Encoded API](Model.md#encoded-api-catalog-index-або-modelview).
-Повний [Encoded.cpp](../../examples/user_guide/Encoded.cpp) оголошує
-Device, Field/Command/Service tables, catalogs, Model, Workspace та
-реальний `onCompletePacket`, який маршрутизує байти до цих API:
+<a id="прямі-encoded-операції-model-без-файлового-шару"></a>
+
+## Direct encoded Model operations without the file layer
+
+When the transport already has an operation, an exact u32 ID and a payload,
+files are not needed. Encoded access has two paths: direct catalog indexes
+without a Model, or a compiled adapter with a coherent ModelView. The
+canonical methods, results and build requirements are in
+[Model: Encoded API](Model.md#encoded-api-catalog-index-або-modelview). The
+full [Encoded.cpp](../../examples/user_guide/Encoded.cpp) declares a Device,
+Field/Command/Service tables, catalogs, a Model, a Workspace and a real
+`onCompletePacket` that routes bytes to these APIs:
 
 ```cpp
 namespace ts = telemetry;
@@ -425,16 +459,17 @@ auto command = ts::executeCommandEncoded(model.view(), id, input, workspace);
 auto service = ts::callServiceEncoded(model.view(), id, input, output, workspace);
 ```
 
-`id` має тип `telemetry::PackedId` (`uint32_t`), output —
-`std::span<std::byte>`, input — `std::span<const std::byte>`, workspace —
-`telemetry::Workspace&`. Старші 16 біт ID — catalog position, молодші —
-entry position. Кожна родина має свій простір IDs: Field 0, Command 0 та
-Service 0 можуть одночасно існувати й означати різні callbacks.
-Порядок declarations визначає identity; імена чи TypeId не підмінюють її.
-До передачі ширшого зовнішнього числа в u32 adapter перевірте, що воно
-поміщається, щоб не обрізати адресу до іншого endpoint.
+`id` has the type `telemetry::PackedId` (`uint32_t`), output is
+`std::span<std::byte>`, input is `std::span<const std::byte>`, and workspace
+is `telemetry::Workspace&`. The upper 16 bits of the ID are the catalog
+position, the lower ones the entry position. Each family has its own ID space:
+Field 0, Command 0 and Service 0 can exist at once and mean different
+callbacks. The order of declarations defines the identity; names or a TypeId
+do not stand in for it. Before passing a wider external number into the u32 of
+the adapter, check that it fits, so that the address is not truncated to a
+different endpoint.
 
-Той самий checked доступ є в runtime indexes:
+The same checked access exists in the runtime indexes:
 
 ```cpp
 model.fieldIndex().readEncoded(id, output, workspace);
@@ -443,23 +478,28 @@ model.commandIndex().executeEncoded(id, input, workspace);
 model.serviceIndex().callEncoded(id, input, output, workspace);
 ```
 
-Compiled Model adapter приймає `ModelView` за значенням і позичає його
-таблиці. Чотири вільні functions потребують `model/Adapter.cpp`.
-`abi/StructuredAbi.cpp` потрібний для explicit `requireStructuredAbi()`;
-компонент `core` додає обидва sources. Exact layout tag у adapter symbol та
-explicit guard — різні linked boundaries, а не runtime checks кожного packet.
-Прямі index/header-defined native операції цих object files самі не потребують.
+The compiled Model adapter takes a `ModelView` by value and borrows its
+tables. The four free functions need `model/Adapter.cpp`.
+`abi/StructuredAbi.cpp` is needed for the explicit `requireStructuredAbi()`;
+the `core` component adds both sources. The exact layout tag in the adapter
+symbol and the explicit guard are different linked boundaries, not runtime
+checks of every packet. The direct index and header-defined native operations
+do not need these object files themselves.
 
-У прикладі застосунок вибрав свій header: `u8 operation + u32 LE ID`,
-потім native payload. Це **тільки формат прикладу**, а не wire protocol
-telemetry чи resource LIST/STAT/READ/WRITE/SAVE. `onCompletePacket` отримує
-повний packet; UART/TCP framing він не реалізує. Повернений `guide::Reply`
-є локальним результатом. Реальний transport явно кодує свій response
-header/status і передає лише успішно записаний payload.
+In the example the application chose its own header: `u8 operation + u32 LE
+ID`, then the native payload. This is **only the example's format**, not the
+telemetry wire protocol or the resource LIST/STAT/READ/WRITE/SAVE.
+`onCompletePacket` receives a complete packet; it does not implement UART/TCP
+framing. The returned `guide::Reply` is a local result. A real transport
+encodes its own response header and status explicitly and passes on only the
+payload that was successfully written.
 
-## Encoded без Model: catalog indexes
+<a id="encoded-без-model-catalog-indexes"></a>
 
-Transport може отримати тільки потрібні family indexes із application facade:
+## Encoded without a Model: catalog indexes
+
+A transport can take just the family indexes it needs from the application
+facade:
 
 ```cpp
 // Fragments: catalogs, input/output spans and Workspace are already alive.
@@ -469,93 +509,105 @@ auto command = commands.index().executeEncoded(id, input, workspace);
 auto service = services.index().callEncoded(id, input, output, workspace);
 ```
 
-`fields`, `commands` і `services` тут — **catalog tables**. Local
-`FieldTable`/`CommandTable`/`ServiceTable` не мають `index()`. Index — невеликий
-copyable borrowed view; facade може повернути його, якщо arrays/owners мають
-стабільний довший lifetime. Model чи registry не створюються заради цього call.
-Endpoint selection і canonical bytes ті самі, що у compiled adapter; transport
-так само визначає framing та response envelope. Вибір між шляхами — про module
-boundary/metadata requirements, а не про інший протокол чи інші callbacks.
+`fields`, `commands` and `services` here are **catalog tables**. A local
+`FieldTable`/`CommandTable`/`ServiceTable` has no `index()`. An index is a
+small copyable borrowed view; a facade may return it if the arrays and owners
+have a stable, longer lifetime. No Model or registry is created for this call.
+The endpoint selection and the canonical bytes are the same as in the compiled
+adapter; the transport likewise defines the framing and the response envelope.
+The choice between the paths is about module boundary and metadata
+requirements, not about a different protocol or different callbacks.
 
-Без Model required scratch можна взяти з entry metadata після `index.find(id)`;
-перевірте pointer перед dereference. Field має окремі read/write requirements,
-Command і Service — `scratchBytes`. Для direct index `Adapter.cpp` не потрібний;
-manual explicit ABI guard залишається окремим рішенням module integration.
+Without a Model, the scratch needed can be taken from the entry metadata after
+`index.find(id)`; check the pointer before dereferencing. A Field has separate
+read and write requirements, a Command and a Service have `scratchBytes`. For a
+direct index `Adapter.cpp` is not needed; the manual explicit ABI guard stays a
+separate module-integration decision.
 
-## Wire значення та перевірка результатів
+<a id="wire-значення-та-перевірка-результатів"></a>
 
-Canonical payload shape, exact-length codec та standalone decode forms описані у
-[Codec and Workspace](CodecAndWorkspace.md#wire-shape). Чотири різні encoded
-results, fields/status meaning і refusal ordering мають один reference у
+## Wire values and checking the results
+
+The canonical payload shape, the exact-length codec and the standalone decode
+forms are described in [Codec and Workspace](CodecAndWorkspace.md#wire-shape).
+The four different encoded results, the meaning of their fields and statuses,
+and the refusal ordering have a single reference in
 [Model](Model.md#encoded-результати-й-порядок-перевірок).
 
-Transport спочатку перевіряє `dispatch`, і тільки при `Ok` — `endpointStatus`,
-якщо відповідний result його має. Field read має лише dispatch і written;
-Field write та Command не мають written. Для read/Service передавайте тільки
-reported payload prefix; status header належить вашому envelope, а не canonical
-T. Не відправляйте memory representation C++ result struct.
+The transport checks `dispatch` first, and only on `Ok` the `endpointStatus`,
+if the result in question has one. A Field read has only dispatch and written;
+a Field write and a Command have no written. For a read or a Service, pass on
+only the reported payload prefix; the status header belongs to your envelope,
+not to the canonical T. Do not send the memory representation of a C++ result
+struct.
 
-`Ok + WriteResult::InvalidValue` означає прикладну відмову після decode, тому
-її не слід показувати клієнту як malformed packet. Bad bool чи length mismatch
-відхиляються перед callback; borrowed response overlap може бути виявлений
-пізніше, після getter/Service invocation. Успішний void Service і Service
-refusal обидва можуть мати written=0: count не заміняє status check.
-`CommandResult::Accepted` не створює library queue: queue і встановлення
-завершення належать callback/owner застосунку.
+`Ok + WriteResult::InvalidValue` means an application refusal after decode, so
+it should not be shown to the client as a malformed packet. A bad bool or a
+length mismatch is rejected before the callback; a borrowed-response overlap
+may be detected later, after the getter or Service invocation. A successful
+void Service and a Service refusal can both have written=0: the count does not
+replace the status check. `CommandResult::Accepted` creates no library queue:
+the queue and the establishing of completion belong to the application's
+callback or owner.
 
-## Workspace, локальний бюджет та borrowed response
+<a id="workspace-локальний-бюджет-та-borrowed-response"></a>
 
-Default local budget, shared Service Request/Result storage та overlap rules
-описані у [Codec and Workspace](CodecAndWorkspace.md#local-object-budget).
-Для transport scratch не є RX/TX buffer; його lifetime не задає lifetime
-відправленого packet. Model дає fresh-operation bound:
+## Workspace, the local budget and a borrowed response
+
+The default local budget, the shared Service Request/Result storage and the
+overlap rules are described in
+[Codec and Workspace](CodecAndWorkspace.md#local-object-budget). For a
+transport, scratch is not an RX/TX buffer; its lifetime does not set the
+lifetime of the packet sent. The Model gives a fresh-operation bound:
 
 ```cpp
 inline std::array<std::byte, model.maxScratch()> storage;
 inline telemetry::Workspace workspace{storage};
 ```
 
-Це достатній bound з урахуванням alignment для однієї encoded операції.
-Nested/concurrent операціям потрібна пам'ять для всіх живих leases або
-окремі Workspaces. Лізи звільняються у зворотному порядку. Buffer і
-Workspace позичені, доступ до них та owner state серіалізує застосунок.
-Wire buffers мають бути disjoint із Workspace, коли operation використовує
-scratch. Повністю local endpoint Workspace не використовує. Configuration
-macros мають бути однаковими в усіх translation units.
+This is a sufficient bound, alignment included, for one encoded operation.
+Nested or concurrent operations need memory for all live leases, or separate
+Workspaces. Leases are released in reverse order. The buffer and the Workspace
+are borrowed; the application serializes access to them and to the owner
+state. The wire buffers have to be disjoint from the Workspace when the
+operation uses scratch. A fully local endpoint does not use the Workspace. The
+configuration macros have to be the same in all translation units.
 
-Getter `const T&` і Service `const Response&` чи
-`BorrowedServiceResult<Response>` кодують існуючий const об'єкт. Вони
-не копіюють цей response в Workspace. Borrowed Service витрачає payload
-бюджет на request; статус/view не є response storage. Для fallible borrowed
-Service використовуйте `success(existingObject)` або `failure(status)`.
-Для великого owning response використовуйте
-`ServiceResult<T>::successFrom(factory)`; `success(value)` призначений
-для response до 256 native байтів.
+A getter `const T&` and a Service `const Response&` or
+`BorrowedServiceResult<Response>` encode an existing const object. They do not
+copy this response into the Workspace. A borrowed Service spends the payload
+budget on the request; the status and the view are not response storage. For a
+fallible borrowed Service use `success(existingObject)` or `failure(status)`.
+For a large owning response use `ServiceResult<T>::successFrom(factory)`;
+`success(value)` is meant for responses of up to 256 native bytes.
 
-У [Encoded.cpp](../../examples/user_guide/Encoded.cpp) `Report` має
-64 wire байти. Owning `CopyReport` потребує Workspace; borrowed `ViewReport`
-працює з порожнім Workspace при малому Query. Обидва мають однаковий
-canonical response layout. Змінна `report` у Device живе весь час, коли
-callback/encoder читає її; повернення посилання на локальний temporary
-цього контракту не виконає.
+In [Encoded.cpp](../../examples/user_guide/Encoded.cpp) the `Report` has 64
+wire bytes. The owning `CopyReport` needs a Workspace; the borrowed
+`ViewReport` works with an empty Workspace for a small Query. Both have the
+same canonical response layout. The `report` variable in Device lives the
+whole time the callback or encoder reads it; returning a reference to a local
+temporary would not meet this contract.
 
-Borrowed output мусить бути disjoint із повним native об'єктом, включно
-з padding. Адреса стає відомою після getter/callback, тому такий overlap
-може бути відхилений уже після його побічних ефектів. Transport envelope
-теж не повинен записуватися поверх цього об'єкта. Borrowed view не
-захоплює snapshot і не дає міжпольової coherence. Докладніше —
+A borrowed output has to be disjoint from the full native object, padding
+included. The address becomes known after the getter or callback, so such an
+overlap may be rejected only after its side effects. The transport envelope
+must not be written over this object either. A borrowed view captures no
+snapshot and gives no cross-field coherence. More in
 [BorrowedNativeValues.md](../BorrowedNativeValues.md).
 
-Це також precondition для **повного** Values READ або Exchange output,
-включно з token/status/packet headers. Перевірка borrowed payload prefix у
-getter thunk не захищає caller від запису власного envelope поверх live object.
-Exchange header не можна розміщувати поверх borrowed response, навіть коли
-сам payload span disjoint. Тримайте окремий TX buffer до завершення send/DMA.
+This is also a precondition for the **whole** Values READ or Exchange output,
+the token, status and packet headers included. Checking the borrowed payload
+prefix in the getter thunk does not protect the caller from writing its own
+envelope over a live object. An Exchange header must not be placed over a
+borrowed response, even when the payload span itself is disjoint. Keep a
+separate TX buffer until the send/DMA completes.
 
-## DescriptorFile та ValuesFile у тій самій таблиці
+<a id="descriptorfile-та-valuesfile-у-тій-самій-таблиці"></a>
 
-Додайте providers до звичайного `filesystem(...)` поруч із власними
-файлами. Шляхи задає застосунок:
+## DescriptorFile and ValuesFile in the same table
+
+Add the providers to an ordinary `filesystem(...)` next to your own files. The
+paths are set by the application:
 
 ```cpp
 namespace rs = resource::telemetry::v3;
@@ -568,81 +620,91 @@ inline constinit const auto telemetryFiles = resource::filesystem(
     resource::file("/telemetry/values.bin", valuesFile));
 ```
 
-`v3` називає wire 3.0 поточної Model. Descriptor містить типи, catalogs,
-Fields/Commands/Services та cached fingerprint. Metadata і names залишаються
-незмінними; owners і slot targets у fingerprint не входять. Для constexpr
-Model packed bytes є способом зберегти готовий descriptor у Flash;
-streaming Descriptor також підтримується для startup metadata.
+`v3` names wire 3.0 of the current Model. The Descriptor holds the types,
+catalogs, Fields/Commands/Services and the cached fingerprint. The metadata
+and names stay unchanged; owners and slot targets are not part of the
+fingerprint. For a constexpr Model, packed bytes are a way to keep a ready
+descriptor in Flash; a streaming Descriptor is also supported for startup
+metadata.
 
-Values містить 24-byte header із fingerprint і потім для кожного Field
-`u8 status + wireSize<T> bytes`. Token має поміститися **цілим**. Status
-Unavailable має zero payload, який не декодується як значення.
-Це coherent returned value одного getter, але не спільний snapshot усієї
-Model. Provider не викликає getter для token, який не поміститься.
-Валідний Values cursor — позиція в header, початок token або EOF;
-payload interior дає `InvalidCursor`.
+Values holds a 24-byte header with the fingerprint and then, for every Field,
+`u8 status + wireSize<T> bytes`. A token has to fit **whole**. A status of
+Unavailable has a zero payload, which is not decoded as a value. This is a
+coherent returned value of a single getter, but not a shared snapshot of the
+whole Model. The provider does not call a getter for a token that will not
+fit. A valid Values cursor is a position in the header, the start of a token
+or EOF; the interior of a payload gives `InvalidCursor`.
 
-Перевірте `valuesFile.maxTokenSize()` проти output capacity та protocol
-65535-byte payload limit. Більший token не фрагментується цим provider;
-повторення того самого too-small READ не дасть progress. Для Values
-використовується тільки read scratch; `requiredWorkspace()` може бути
-нульовим, навіть якщо великий Field setter потребує decoded storage.
-Underlying tables/metadata та Workspace мають жити протягом усіх читань.
-Формат і lifetime подробиці — у
-[v3 provider README](../../lib/integration/telemetry/v3/README.md).
+Check `valuesFile.maxTokenSize()` against the output capacity and the
+protocol's 65535-byte payload limit. A larger token is not fragmented by this
+provider; repeating the same too-small READ makes no progress. For Values only
+read scratch is used; `requiredWorkspace()` may be zero even if a large Field
+setter needs decoded storage. The underlying tables, the metadata and the
+Workspace have to live through all the reads. The format and lifetime details
+are in the [v3 provider README](../../lib/integration/telemetry/v3/README.md).
 
-## RpcMailbox через Resource WRITE/READ
+<a id="rpcmailbox-через-resource-writeread"></a>
 
-Готовий [RpcClient](../RpcClientV1.md) автоматизує request header, exact-byte
-retry, status polling і typed decode без TCP/UART залежності. Application
-доставляє повні відповідні replies з local generation/request ticket.
-Для N серверних каналів [RpcSessionPool](../RpcSessionsV1.md) вибирає окремий
-mailbox/filesystem і відкриває callback gate після підтвердження відповідного
-final WRITE ACK. На одному multiplexed transport pairing/serialization
-залишається application contract; нових полів у Resource/RPC wire немає.
+## RpcMailbox through Resource WRITE/READ
 
-Optional [RpcMailbox](../RpcMailboxV1.md) використовує той самий packet
-processor і file array. Його source обирається окремим
-CMake-компонентом `rpc_server`; Descriptor/Values `resource_adapter`
-не компілює mailbox. Компонент `rpc_server` додає Telemetry і Resource dependencies.
-Повний [host example](../../examples/rpc_mailbox/README.md)
-публікує `/telemetry/rpc.bin`, складає RPC request у caller-owned bytes,
-передає їх через `client::makeWrite()`, а потім починає READ із zero та
-перевіряє його через `client::parseRead()`. Внутрішні RPC state/statuses —
-окремий шар від зовнішнього Resource status. Client зіставляє transaction ID,
-operation та endpoint, перевіряє Ready, потім dispatch і endpoint status,
-і лише після цього декодує payload canonical codec-ом.
+The ready [RpcClient](../RpcClientV1.md) automates the request header,
+exact-byte retry, status polling and typed decode, with no TCP/UART
+dependency. The application delivers the complete matching replies together
+with a local generation/request ticket. For N server channels, an
+[RpcSessionPool](../RpcSessionsV1.md) selects a separate mailbox/filesystem
+and opens the callback gate after the matching final WRITE ACK is confirmed.
+On a single multiplexed transport, pairing and serialization remain an
+application contract; there are no new fields in the Resource/RPC wire.
 
-У mailbox немає peer identity або wire session ID. Ingress записує свій
-`connectionGeneration` разом із peer у metadata **кожного** queued packet;
-owner відсікає невідповідні peer/generation до Resource processor. Нове
-з'єднання отримує нове generation, і descriptor fingerprint узгоджується
-перед admission. Generation лишається поза wire. Одне очищення черги не
-захищає від старого кадру, який ingress поставить із затримкою.
+The optional [RpcMailbox](../RpcMailboxV1.md) uses the same packet processor
+and file array. Its source is chosen by the separate CMake component
+`rpc_server`; the Descriptor/Values `resource_adapter` does not compile the
+mailbox. The `rpc_server` component adds the Telemetry and Resource
+dependencies. The complete [host example](../../examples/rpc_mailbox/README.md)
+publishes `/telemetry/rpc.bin`, assembles an RPC request in caller-owned
+bytes, passes it through `client::makeWrite()`, then starts a READ from zero
+and checks it through `client::parseRead()`. The internal RPC state and
+statuses are a layer separate from the outer Resource status. The client
+matches the transaction ID, operation and endpoint, checks Ready, then the
+dispatch and endpoint status, and only then decodes the payload with the
+canonical codec.
 
-Owner періодично передає `process(nowMs)` application clock. Для останнього
-WRITE він спочатку формує та віддає ACK transport-у, а вже наступним кроком
-дозволяє `process()` виконати Pending request. ACK не чекає callback або
-підтвердження доставки. `complete=true` означає seal, а disconnect/reset
-може скасувати Pending без dispatch. Running callback не переривається;
-`resetSession()` у Running є no-op, тому owner повторює reset після повернення.
+The mailbox has no peer identity or wire session ID. The ingress writes its
+own `connectionGeneration` together with the peer into the metadata of
+**every** queued packet; the owner drops a mismatching peer/generation before
+the Resource processor. A new connection gets a new generation, and the
+descriptor fingerprint is agreed before admission. The generation stays off
+the wire. A single queue clear does not protect against an old frame that the
+ingress enqueues with a delay.
 
-Збережені bytes дозволяють підтвердити identical retry без нового callback
-в одному admitted session. Після disconnect/reset deduplication history
-втрачається. Якщо результат не отриманий, outcome може бути невідомим;
-повтор неідемпотентної операції в новому сеансі може повторити ефект. Цю
-невизначеність вирішує application. Mailbox не додає mutex, heap, task чи
-паралельну обробку до синхронного Model adapter.
+The owner periodically passes `process(nowMs)` the application clock. For the
+last WRITE it first forms the ACK and hands it to the transport, and only the
+next step lets `process()` run the Pending request. The ACK does not wait for
+the callback or for a delivery confirmation. `complete=true` means a seal, and
+a disconnect or reset may cancel the Pending request without a dispatch. A
+running callback is not interrupted; `resetSession()` while Running is a no-op,
+so the owner repeats the reset after the return.
 
-## Коли потрібен приклад Bind/Exchange
+The stored bytes allow an identical retry to be confirmed without a new
+callback within one admitted session. After a disconnect or reset the
+deduplication history is lost. If the result was not received, the outcome may
+be unknown; repeating a non-idempotent operation in a new session may repeat
+its effect. The application resolves this uncertainty. The mailbox adds no
+mutex, no heap, no task and no parallel processing to the synchronous Model
+adapter.
 
-[examples/structured_protocol](../../examples/structured_protocol/README.md)
-є готовим окремим прикладом control packet handlers. Він включається
-явно і не є вимогою native, encoded або local resource операцій.
+<a id="коли-потрібен-приклад-bindexchange"></a>
 
-Transport зберігає `Binding` на admitted connection та окремий Workspace.
-Bind порівнює wire version і descriptor fingerprint один раз для
-поточної immutable Model. Він позичає **іменований живий `ModelView`**:
+## When the Bind/Exchange example is needed
+
+[examples/structured_protocol](../../examples/structured_protocol/README.md) is
+a ready, separate example of control packet handlers. It is included
+explicitly and is not a requirement of native, encoded or local resource
+operations.
+
+The transport keeps a `Binding` per admitted connection and a separate
+Workspace. Bind compares the wire version and the descriptor fingerprint once
+for the current immutable Model. It borrows a **named live `ModelView`**:
 
 ```cpp
 #include <structured_protocol/Bind.hpp>
@@ -656,39 +718,42 @@ auto call = example::structured_protocol::Exchange::process(
     peer, completeExchangePacket, exchangeOutput, workspace);
 ```
 
-Bind має `TSBN/TSBA`, Exchange — `TSRQ/TSRP`. Exchange передає correlation
-requestId, operation та packed endpoint ID; fingerprint не додається до
-кожного виклику. Перевіряйте status і відправляйте тільки `written` байти.
-`peer.reset()` при disconnect/model replacement скидає agreement; очищення
-старих queued frames, admission, serialization та generation правила
-належать транспорту. Не подавайте `model.view()` temporary у Bind.
+Bind has `TSBN/TSBA`, Exchange has `TSRQ/TSRP`. Exchange carries a correlation
+requestId, the operation and the packed endpoint ID; the fingerprint is not
+added to every call. Check the status and send only the `written` bytes.
+`peer.reset()` on a disconnect or model replacement discards the agreement;
+clearing old queued frames, admission, serialization and the generation rules
+belong to the transport. Do not pass a `model.view()` temporary to Bind.
 
-Для цієї частини додайте `examples` до include path і явно компілюйте
-`examples/structured_protocol/Bind.cpp` та `Exchange.cpp`. Звичайні telemetry/resource
-компоненти ці handlers не підключають.
+For this part add `examples` to the include path and explicitly compile
+`examples/structured_protocol/Bind.cpp` and `Exchange.cpp`. The ordinary
+telemetry/resource components do not pull these handlers in.
 
-Exchange підтримує FieldWrite, Command і Service; Field reading можна
-робити прямим encoded доступом або Values. Correlation не є deduplication:
-повторний packet знову виконує callback. Приклад не створює прихованої
-черги повторів, persistent owner або транзакцій.
+Exchange supports FieldWrite, Command and Service; Field reading can be done
+by direct encoded access or Values. Correlation is not deduplication: a
+repeated packet runs the callback again. The example creates no hidden retry
+queue, no persistent owner and no transactions.
 
-## Збірка та що перевіряють приклади
+<a id="збірка-та-що-перевіряють-приклади"></a>
 
-Загальний resource core потребує тільки `-std=c++20 -Ilib`.
-Для resource packets додайте `lib/resource/protocol/Protocol.cpp`.
-Encoded приклад потребує також include directories `lib/boost_pfr/include`,
-`lib/magic_enum` та `lib/telemetry/model/Adapter.cpp` для чотирьох ModelView calls.
-Explicit ABI guard додає `lib/telemetry/abi/StructuredAbi.cpp`; компонент `core`
-і maintained приклади включають обидва sources. Direct catalog-index
-encoded operations не потребують compiled adapter. Values додає свій
-`lib/integration/telemetry/v3/detail/Values.cpp`. Список sources для проєкту без CMake генерує CMake:
-[Manual integration](../ManualIntegration.md); див. також
-[resource README](../../lib/resource/README.md) та
+## Building and what the examples check
+
+The general resource core needs only `-std=c++20 -Ilib`. For resource packets
+add `lib/resource/protocol/Protocol.cpp`. The encoded example also needs the
+include directories `lib/boost_pfr/include` and `lib/magic_enum`, and
+`lib/telemetry/model/Adapter.cpp` for the four ModelView calls. The explicit
+ABI guard adds `lib/telemetry/abi/StructuredAbi.cpp`; the `core` component and
+the maintained examples include both sources. Direct catalog-index encoded
+operations do not need the compiled adapter. Values adds its own
+`lib/integration/telemetry/v3/detail/Values.cpp`. For a project without CMake,
+CMake generates the list of sources: [Manual integration](../ManualIntegration.md);
+see also the [resource README](../../lib/resource/README.md) and the
 [telemetry README](../../lib/telemetry/README.md).
 
-Обидва [user guide приклади](../../examples/user_guide/README.md) —
-самостійні host програми. Resources перевіряє table/provider binding,
-partial writes, чотири resource operations, malformed input і недостатню
-reply capacity. Encoded виконує routing по ID, business refusal окремо від
-bad bool, повторний Command, Workspace preflight і owning/borrowed Service.
-Це виконання прикладів на host, а не measurement UART/TCP або MCU.
+Both [user guide examples](../../examples/user_guide/README.md) are
+self-contained host programs. Resources checks the table/provider binding,
+partial writes, the four resource operations, malformed input and insufficient
+reply capacity. Encoded performs routing by ID, a business refusal separately
+from a bad bool, a repeated Command, the Workspace preflight and an
+owning/borrowed Service. This is the running of the examples on a host, not a
+UART/TCP or MCU measurement.

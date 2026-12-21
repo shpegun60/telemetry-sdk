@@ -1,52 +1,54 @@
-# Commands: прикладні дії та їхній результат
+# Commands: application actions and their result
 
 [API Overview](APIOverview.md) · [Native reference](NativeApi.md) ·
-[Native-only приклад](../../examples/user_guide/NativeOnly.cpp)
+[Native-only example](../../examples/user_guide/NativeOnly.cpp)
 
-> **Одна форма — дерево груп, шляхи й handles.** У Model із груп той самий
-> endpoint оголошують усередині `ts::group(...)` і викликають за шляхом:
-> `ts::endpoint<model, "adc/Reset">` далі `.call()`, або `ts::call<model, "adc/Reset">()`. Шлях однаковий на пристрої, у Static C++, TS/JS і Dynamic
-> клієнті: [одна операція в чотирьох місцях](APIOverview.md#одна-операція-в-чотирьох-місцях).
-> Плоску форму з catalog tables, публічний `makeId` і typed доступ за ID
-> [прибрано](APIOverview.md#прибрано): runtime ID обробляють `model.fields()`,
-> `model.commands()` і `model.services()`, а catalogs позначають саме їх. Signatures,
-> results і lifetime rules самих Field, Command і Service від форми Model не залежать.
+> **One form - a tree of groups, paths and handles.** In a Model of groups the
+> same endpoint is declared inside `ts::group(...)` and called by its path:
+> `ts::endpoint<model, "adc/Reset">` and then `.call()`, or `ts::call<model, "adc/Reset">()`. The path is the same on the device, in Static C++, in TS/JS and in the Dynamic
+> client: [one operation in four places](APIOverview.md#одна-операція-в-чотирьох-місцях).
+> The flat form with catalog tables, the public `makeId` and typed access by ID
+> are [gone](APIOverview.md#прибрано): runtime IDs are handled by `model.fields()`,
+> `model.commands()` and `model.services()`, and the catalogs mean exactly those. The signatures,
+> results and lifetime rules of Field, Command and Service themselves do not depend on the form of the Model.
 
-`Command` відкриває дію: скинути лічильник, застосувати повний configuration
-block, вибрати канал, почати збереження або передати роботу прикладній черзі.
-Callback повертає `telemetry::CommandResult` - або нічого: callback з `void`
-(наприклад, уже наявний `void resetCounters() noexcept`) після виконання
-відповідає `Executed`, обгортка не потрібна. Command не має response payload;
-якщо потрібні дані у відповіді, використовуйте [Service](Services.md).
+A `Command` opens an action: reset a counter, apply a complete configuration
+block, select a channel, start saving, or hand work to the application's queue.
+The callback returns `telemetry::CommandResult` - or nothing: a `void` callback
+(for example an existing `void resetCounters() noexcept`) answers `Executed`
+after it runs, and no wrapper is needed. A Command has no response payload; if
+the reply must carry data, use a [Service](Services.md).
 
-Request — або відсутній, або одна ordinary aggregate struct. Її C++-члени
-визначають форму canonical payload. Перевірка діапазонів, допустимих режимів,
-стану пристрою та можливості виконати дію належить callback. Library не
-створює task, queue, asynchronous completion tracking чи retry policy.
+The Request is either absent or one ordinary aggregate struct. Its C++ members
+define the shape of the canonical payload. Checking ranges, permitted modes, the
+device state and whether the action can be done belongs to the callback. The
+library creates no task, queue, asynchronous completion tracking or retry policy.
 
-Це довідник поточного C++20 API. `ts` у прикладах означає
-`namespace ts = telemetry;`. Загальний include —
+This is a reference for the current C++20 API. In the examples `ts` means
+`namespace ts = telemetry;`. The common include is
 [`<telemetry/Telemetry.hpp>`](../../lib/telemetry/Telemetry.hpp).
-Declarations складаються з name та binding; прикладна семантика не
-записується в structural descriptor.
+A declaration consists of a name and a binding; the application's semantics are
+not written into the structural descriptor.
 
-Native declaration/local table не потребують Model або Workspace; catalogs
-додають global IDs. Публічні family headers —
-[`<telemetry/command/CommandTable.hpp>`](../../lib/telemetry/command/CommandTable.hpp) і
+A native declaration or local table needs no Model or Workspace; catalogs add
+global IDs. The public family headers are
+[`<telemetry/command/CommandTable.hpp>`](../../lib/telemetry/command/CommandTable.hpp) and
 [`<telemetry/command/CommandCatalogs.hpp>`](../../lib/telemetry/command/CommandCatalogs.hpp).
-Це не прибирає compile-time type/reflection validation чи транзитивні headers;
-дивіться [Native access dependencies](NativeApi.md).
+This does not remove the compile-time type and reflection validation or the
+transitive headers; see [Native access dependencies](NativeApi.md).
 
-Для runtime ID використовуйте `commands.call(id[, request])`: результат —
-один `CommandCallStatus`, що охоплює routing та application outcome.
-Static `call<Id>()`, callback `CommandResult` і low-level `callRaw` збережено
-без змін. Повний опис: [Flat runtime API](FlatNative.md).
+For a runtime ID use `commands.call(id[, request])`: the result is a single
+`CommandCallStatus` that covers the routing and the application outcome. The
+static `call<Id>()`, the callback `CommandResult` and the low-level `callRaw` are
+kept unchanged. The full description is in the [Flat runtime API](FlatNative.md).
 
-## 1. Повний приклад
+<a id="1-повний-приклад"></a>
 
-Приклад показує no-request action, один validated configuration request,
-global packed ID та encoded dispatch. Build requirements ті самі, що в
-[runnable guide examples](../../examples/user_guide/README.md).
+## 1. A complete example
+
+The example shows an action with no request, one validated configuration
+request, a global packed ID and encoded dispatch. The build requirements are the
+same as in the [runnable guide examples](../../examples/user_guide/README.md).
 
 ```cpp
 #include <telemetry/Telemetry.hpp>
@@ -115,200 +117,217 @@ int main() {
 }
 ```
 
-Callback перевіряє обидва члени до mutation. Codec прийме representable
-unknown `Mode` code, але callback відхилить його. Native та encoded paths
-викликають ту саму business function і отримують однаковий application status.
+The callback checks both members before it mutates anything. The codec accepts a
+representable unknown `Mode` code, but the callback refuses it. The native and
+encoded paths call the same business function and get the same application
+status.
 
-Повні runnable приклади:
+Complete runnable examples:
 [Native.cpp](../../examples/user_guide/Native.cpp),
-[Encoded.cpp](../../examples/user_guide/Encoded.cpp) та
+[Encoded.cpp](../../examples/user_guide/Encoded.cpp) and
 [Device integration](../../examples/device_integration/README.md).
 
-## 2. Підтримувані callback signatures
+<a id="2-підтримувані-callback-signatures"></a>
 
-| Форма | Сигнатура | Native call |
+## 2. Supported callback signatures
+
+| Form | Signature | Native call |
 | --- | --- | --- |
-| Без request | `CommandResult reset() noexcept` | `definition.call()` |
+| No request | `CommandResult reset() noexcept` | `definition.call()` |
 | Request by value | `CommandResult configure(Configure value) noexcept` | `definition.call(value)` |
 | Request by const reference | `CommandResult configure(const Configure& value) noexcept` | `definition.call(value)` |
-| Const owner method | `CommandResult Owner::check(const Query&) const noexcept` | Borrowed const owner, якщо дія дозволяє const method |
-| Lvalue-qualified owner method | `CommandResult Owner::configure(const Configure&) & noexcept` | Borrowed live lvalue owner |
+| Const owner method | `CommandResult Owner::check(const Query&) const noexcept` | A borrowed const owner, if the action allows a const method |
+| Lvalue-qualified owner method | `CommandResult Owner::configure(const Configure&) & noexcept` | A borrowed live lvalue owner |
 
-`Request` виводиться з сигнатури. No-argument callback має `Request = void`
-(`telemetry::Void` — alias `void`); empty aggregate request усе ще є struct,
-а не Void. Request struct може містити fixed scalars, supported scoped enums,
-`std::array` та nested aggregates. `std::array` чи scalar як весь request
-не приймається: загорніть його в struct з meaningful member name.
+`Request` is deduced from the signature. A no-argument callback has
+`Request = void` (`telemetry::Void` is an alias of `void`); an empty aggregate
+request is still a struct, not Void. A Request struct may contain fixed scalars,
+supported scoped enums, `std::array` and nested aggregates. A `std::array` or a
+scalar as the whole request is not accepted: wrap it in a struct with a
+meaningful member name.
 
-Callback повертає exact `telemetry::CommandResult` by value. Не підтримуються
-`void`, `bool`, integer або reference як заміна result; два чи більше arguments;
-mutable/rvalue reference request, pointer request, volatile payload, variadic
-або throwing callback, volatile owner method та rvalue-qualified owner method.
-Request by value або exact const lvalue reference є єдиними shape forms.
+The callback returns the exact `telemetry::CommandResult` by value. Not
+supported as a substitute for the result: `void`, `bool`, an integer or a
+reference; two or more arguments; a mutable or rvalue reference request, a
+pointer request, a volatile payload, a variadic or throwing callback, a volatile
+owner method and an rvalue-qualified owner method. The request by value or by
+exact const lvalue reference are the only shape forms.
 
-Кілька business arguments об'єднуйте в одну request struct:
-`struct Configure { std::uint32_t periodMs; Mode mode; };`.
-Це одна operation з одним typed input. Command не інтерпретує positional
-parameter lists, JSON values або generic scalar containers.
+Combine several business arguments into one request struct:
+`struct Configure { std::uint32_t periodMs; Mode mode; };`. This is one
+operation with one typed input. A Command does not interpret positional
+parameter lists, JSON values or generic scalar containers.
 
-## 3. Усі форми declaration і target storage
+<a id="3-усі-форми-declaration-і-target-storage"></a>
 
-Фабрика — `telemetry::command`; її результат — `CommandDefinition<Binding>`.
-Name та inferred request shape залишаються незмінними при slot rebinding.
+## 3. All declaration forms and target storage
 
-| Форма | Приклад | Що retained |
+The factory is `telemetry::command`; its result is `CommandDefinition<Binding>`.
+The name and the inferred request shape stay unchanged when a slot is rebound.
+
+| Form | Example | What is retained |
 | --- | --- | --- |
-| Known free function | `command<&resetFree>("Reset")` | Target у binding type |
-| Known owner method | `command<&Device::configure>("Configure", device)` | Borrowed object address та method target |
-| Owner wrapper | `command<&Device::configure>("Configure", std::ref(device))` | Borrowed underlying owner |
-| Const owner wrapper | `command<&Device::check>("Check", std::cref(device))` | Borrowed const owner для compatible const method |
-| Rebindable owner | `command<&Device::configure>("Configure", ownerSlot)` | Borrowed `OwnerSlot<Device>` |
-| Runtime function pointer | `command("Reset", &resetFree)` | Копія exact function pointer |
-| Capture-free lambda | `command("Reset", []() noexcept { return ts::CommandResult::Executed; })` | Копія converted native function pointer |
-| Named functor | `command("Configure", functor)` | Borrowed callable lvalue |
-| Named capturing closure | `command("Configure", closure)` | Borrowed closure lvalue |
-| Callable wrapper | `command("Configure", std::ref(closure))` | Borrowed underlying callable |
-| Callable slot | `command("Configure", configureSlot)` | Borrowed stable slot address |
+| Known free function | `command<&resetFree>("Reset")` | The target in the binding type |
+| Known owner method | `command<&Device::configure>("Configure", device)` | A borrowed object address and the method target |
+| Owner wrapper | `command<&Device::configure>("Configure", std::ref(device))` | The borrowed underlying owner |
+| Const owner wrapper | `command<&Device::check>("Check", std::cref(device))` | A borrowed const owner for a compatible const method |
+| Rebindable owner | `command<&Device::configure>("Configure", ownerSlot)` | A borrowed `OwnerSlot<Device>` |
+| Runtime function pointer | `command("Reset", &resetFree)` | A copy of the exact function pointer |
+| Capture-free lambda | `command("Reset", []() noexcept { return ts::CommandResult::Executed; })` | A copy of the converted native function pointer |
+| Named functor | `command("Configure", functor)` | A borrowed callable lvalue |
+| Named capturing closure | `command("Configure", closure)` | A borrowed closure lvalue |
+| Callable wrapper | `command("Configure", std::ref(closure))` | The borrowed underlying callable |
+| Callable slot | `command("Configure", configureSlot)` | A borrowed stable slot address |
 
-Direct owner — actual live object або compatible derived object. Pointer
-та smart-pointer variables не є owner binding; передайте перевірений
-`*pointer`, якщо object lifetime гарантовано, або використовуйте `OwnerSlot`.
-Constness зберігається. Temporary object, converting proxy та temporary
-capturing closure відхиляються на factory boundary. Для Field/Command
-explicit owner/callable type parameters не використовуються: factory має
-вивести actual argument category сама.
+A direct owner is an actual live object or a compatible derived object. Pointer
+and smart-pointer variables are not an owner binding; pass the checked
+`*pointer` if the object's lifetime is guaranteed, or use an `OwnerSlot`.
+Constness is preserved. A temporary object, a converting proxy and a temporary
+capturing closure are rejected at the factory boundary. For Field and Command
+explicit owner or callable type parameters are not used: the factory has to
+deduce the actual argument category itself.
 
-Runtime function pointer копіюється; зміна вихідної pointer variable після
-declaration не змінює target. Named callable не копіюється. Capture-free
-temporary lambda може бути перетворена й збережена як exact pointer.
-Overloaded method оберіть explicit member-pointer cast; generic/overloaded
-functor обгорніть typed lambda або передайте через exact callable slot.
-Callback та pointer conversion повинні бути nothrow.
+A runtime function pointer is copied; changing the source pointer variable after
+the declaration does not change the target. A named callable is not copied. A
+capture-free temporary lambda may be converted and stored as an exact pointer.
+For an overloaded method choose it with an explicit member-pointer cast; wrap a
+generic or overloaded functor in a typed lambda or pass it through an exact
+callable slot. The callback and the pointer conversion must be nothrow.
 
-Factory не приймає units, limits чи default arguments: діапазон, unit і
-default аргументів беруться з `TypeReflection<Request>::limits` request struct
-([Value limits](ValueLimits.md)). Name — non-null, nonempty valid UTF-8 C-string із bounded
-length. Name memory borrowed та immutable. Invalid factory name є
-definition contract violation: constexpr diagnostic або runtime `abort`.
-Duplicate names перевіряє descriptor у межах відповідного catalog, а
-runtime command lookup використовує declaration positions.
+The factory accepts no units, limits or default arguments: the range, unit and
+default of the arguments are taken from the request struct's
+`TypeReflection<Request>::limits` ([Value limits](ValueLimits.md)). The name is
+a non-null, nonempty valid UTF-8 C string of bounded length. The name memory is
+borrowed and immutable. An invalid factory name is a definition contract
+violation: a constexpr diagnostic or a runtime `abort`. Duplicate names are
+checked by the descriptor within the matching catalog, and the runtime command
+lookup uses declaration positions.
 
-### Slot signatures та bind forms
+<a id="slot-signatures-та-bind-forms"></a>
 
-No-request command slot має `CommandResult() noexcept`; command із request —
-`CommandResult(Configure) noexcept` або
+### Slot signatures and bind forms
+
+A no-request command slot has `CommandResult() noexcept`; a command with a
+request has `CommandResult(Configure) noexcept` or
 `CommandResult(const Configure&) noexcept`.
 
 | Slot | Bind API / declaration | Ownership |
 | --- | --- | --- |
-| `OwnerSlot<Device>` | `slot.bind(device)`; `command<&Device::configure>("Configure", slot)` | Borrowed owner |
-| `FunctionSlot<Signature>` | `slot.bind(&configureFree)`; `command("Configure", slot)` | Exact pointer snapshot |
-| `ContextFunctionSlot<Signature>` | `slot.bind(callback, context)` | Callback actual signature починається з `void*`; context borrowed |
-| `DelegateRefSlot<Signature>` | `bind<&freeFunction>()`, `bind<&Device::configure>(device)`, `bind(namedCallable)` | Borrowed callable/owner або free function target |
-| `DelegateSlot<Signature, Bytes, Align>` | `bind([&device](const Configure& r) noexcept { return device.configure(r); })` | Owned inline closure |
+| `OwnerSlot<Device>` | `slot.bind(device)`; `command<&Device::configure>("Configure", slot)` | A borrowed owner |
+| `FunctionSlot<Signature>` | `slot.bind(&configureFree)`; `command("Configure", slot)` | An exact pointer snapshot |
+| `ContextFunctionSlot<Signature>` | `slot.bind(callback, context)` | The callback's actual signature begins with `void*`; the context is borrowed |
+| `DelegateRefSlot<Signature>` | `bind<&freeFunction>()`, `bind<&Device::configure>(device)`, `bind(namedCallable)` | A borrowed callable or owner, or a free function target |
+| `DelegateSlot<Signature, Bytes, Align>` | `bind([&device](const Configure& r) noexcept { return device.configure(r); })` | An owned inline closure |
 
-Default owned capacity — 32 bytes, alignment — `alignof(std::max_align_t)`.
-Bind copies lvalue closures або moves rvalue closures; construction/movement/
-destruction та invocation nothrow. Target має fit в inline storage;
-oversized target не переходить на heap. Owned closure не володіє її
-reference-captured owners. Усі slots noncopyable/nonmovable і borrowed
-definition зберігає stable slot address.
+The default owned capacity is 32 bytes, the alignment `alignof(std::max_align_t)`.
+Bind copies lvalue closures or moves rvalue closures; construction, movement,
+destruction and invocation are nothrow. The target has to fit the inline storage;
+an oversized target does not move to the heap. An owned closure does not own the
+owners it captures by reference. All slots are noncopyable and nonmovable, and a
+borrowed definition keeps the stable slot address.
 
-Усі slots мають `reset`, `available`, `explicit operator bool`, `get`.
-Callable slot `invoke` вимагає engaged target; safe endpoint call спочатку
-перевіряє availability. Function/context snapshots є copied values; delegate
-snapshots є views без lifetime extension. Bind/reset/destruction мають бути
-serialized із call. Owned callback не може reset/replace власний slot
-під час свого виконання. Повні overloads і signature resolution —
+All slots have `reset`, `available`, `explicit operator bool` and `get`. A
+callable slot's `invoke` requires an engaged target; a safe endpoint call checks
+availability first. Function and context snapshots are copied values; delegate
+snapshots are views with no lifetime extension. Bind, reset and destruction must
+be serialized with the call. An owned callback must not reset or replace its own
+slot while it runs. The full overloads and signature resolution are in the
 [runtime slots](../../lib/telemetry/slot/README.md).
 
-## 4. CommandDefinition та exact native call
+<a id="4-commanddefinition-та-exact-native-call"></a>
 
-| API | Тип | Призначення |
+## 4. CommandDefinition and the exact native call
+
+| API | Type | Purpose |
 | --- | --- | --- |
-| `Request` | Aggregate type або `void` | Inferred native request |
-| `name()` | `const char*` | Borrowed declaration name |
-| `call()` | `CommandResult` | Виклик no-request command |
-| `call(request)` | `CommandResult` | Exact request type, category forwarded |
+| `Request` | An aggregate type or `void` | The inferred native request |
+| `name()` | `const char*` | The borrowed declaration name |
+| `call()` | `CommandResult` | Calls a no-request command |
+| `call(request)` | `CommandResult` | The exact request type, category forwarded |
 
-Argument type після зняття cv/ref має точно збігатися з `Request`; implicit
-numeric чи user-defined conversion до іншої struct не приймається. Const
-request lvalue й request rvalue дозволені, якщо callback signature callable
-з ними. Mutable request reference як callback declaration не підтримується.
-У Command немає `read`, `write`, `readAs`, `writeAs` або conversion call API.
+After stripping cv and ref, the argument type has to match `Request` exactly; an
+implicit numeric or user-defined conversion to another struct is not accepted. A
+const request lvalue and a request rvalue are allowed if the callback signature
+is callable with them. A mutable request reference as a callback declaration is
+not supported. A Command has no `read`, `write`, `readAs`, `writeAs` or
+conversion call API.
 
-Target snapshots один раз: availability check та invocation використовують
-той самий selected target. Empty slot, empty owner slot, null runtime function
-pointer або відсутній linked weak target повертає native `Unavailable` без
-application callback. Direct known owner object не одержує runtime null-owner
-check: його lifetime є precondition.
+The target is snapshotted once: the availability check and the invocation use the
+same selected target. An empty slot, an empty owner slot, a null runtime function
+pointer or a missing linked weak target returns native `Unavailable` without an
+application callback. A direct known owner object gets no runtime null-owner
+check: its lifetime is a precondition.
 
-Native `call` повертає callback status напряму. Shape/arity/type errors
-відомого native call дають compile-time diagnostic; вони не перетворюються
-на runtime `ArgumentCountMismatch`. Callback може використати цей supported
-status для своєї прикладної семантики. Encoded length mismatch натомість є
-`DispatchStatus::InvalidPayload`.
+A native `call` returns the callback's status directly. Shape, arity and type
+errors of a known native call give a compile-time diagnostic; they do not turn
+into a runtime `ArgumentCountMismatch`. A callback may use this supported status
+for its own application semantics. An encoded length mismatch, on the other hand,
+is `DispatchStatus::InvalidPayload`.
 
-## 5. Tables, catalogs, ID та traversal
+<a id="5-tables-catalogs-id-та-traversal"></a>
 
-`CommandTable` зберігає різні declarations у declaration order і генерує
-їхні erased rows. Local position — zero-based integer або scoped enum.
-`model.commands()` — catalogs моделі (internal engine під деревом); group
-position — pre-order позиція групи дерева.
+## 5. Tables, catalogs, IDs and traversal
 
-| API | Результат | Призначення |
+`CommandTable` stores distinct declarations in declaration order and generates
+their erased rows. A local position is a zero-based integer or scoped enum.
+`model.commands()` is the model's catalogs (the internal engine under the tree);
+a group position is the pre-order position of a group in the tree.
+
+| API | Result | Purpose |
 | --- | --- | --- |
-| `local.get<Position>()` | `const CommandDefinition&` | Exact declaration |
-| `local.call<Position>()` | `CommandResult` | No-request native action |
-| `local.call<Position>(request)` | `CommandResult` | Exact typed native request |
-| `local.call(position)`, `call(position, request)` | `CommandCallStatus` | Рекомендований runtime виклик з одним outcome |
-| `local.callRaw(position)`, `callRaw(position, request)` | `NativeCallResult<CommandResult>` | Low-level routing та application status окремо |
-| `model.commands().call(id)`, `call(id, request)` | `CommandCallStatus` | Рекомендований runtime packed-ID виклик |
-| `model.commands().callRaw(id)`, `callRaw(id, request)` | `NativeCallResult<CommandResult>` | Low-level routing та application status окремо |
-| `size()`, `empty()` | `size_t`, `bool` | Local entry count / catalog group count |
-| `data()`, `begin()`, `end()` | Borrowed row pointers | Erased iteration без execution |
+| `local.get<Position>()` | `const CommandDefinition&` | The exact declaration |
+| `local.call<Position>()` | `CommandResult` | A no-request native action |
+| `local.call<Position>(request)` | `CommandResult` | An exact typed native request |
+| `local.call(position)`, `call(position, request)` | `CommandCallStatus` | The recommended runtime call with a single outcome |
+| `local.callRaw(position)`, `callRaw(position, request)` | `NativeCallResult<CommandResult>` | Low-level: routing and application status separately |
+| `model.commands().call(id)`, `call(id, request)` | `CommandCallStatus` | The recommended runtime packed-ID call |
+| `model.commands().callRaw(id)`, `callRaw(id, request)` | `NativeCallResult<CommandResult>` | Low-level: routing and application status separately |
+| `size()`, `empty()` | `size_t`, `bool` | The local entry count / the catalog group count |
+| `data()`, `begin()`, `end()` | Borrowed row pointers | Erased iteration without execution |
 | `operator[](i)` | `const CommandEntry&` / `const CommandCatalog&` | Unchecked; requires `i < size()` |
-| `forEach(visitor)` | `void` | Typed traversal усіх declarations у порядку |
-| `forEachWhile(visitor)` | `bool` | Typed traversal до exact-`bool` false |
-| `model.commands().forEachEntry(visitor)` | `void` | Packed ID, group name та erased CommandEntry |
-| `model.commands().forEachEntryWhile(visitor)` | `bool` | Erased обхід до exact-`bool` false |
+| `forEach(visitor)` | `void` | Typed traversal of all declarations in order |
+| `forEachWhile(visitor)` | `bool` | Typed traversal until an exact-`bool` false |
+| `model.commands().forEachEntry(visitor)` | `void` | The packed ID, the group name and the erased CommandEntry |
+| `model.commands().forEachEntryWhile(visitor)` | `bool` | An erased walk until an exact-`bool` false |
 | `visit(position_or_id, visitor)` | `bool` | Checked typed runtime selection |
-| `model.commandIndex()` | `CommandIndex` | Copyable borrowed runtime index |
+| `model.commandIndex()` | `CommandIndex` | A copyable borrowed runtime index |
 
-Local table не має `index()`. Для local encoded access використовуйте
-checked method обраної `CommandEntry`; для global external ID —
-`model.commandIndex().executeEncoded`. Typed доступу за compile-time packed ID
-(`call<Id>()`) немає: його дає шлях або handle.
+A local table has no `index()`. For local encoded access use the checked method
+of the chosen `CommandEntry`; for a global external ID use
+`model.commandIndex().executeEncoded`. There is no typed access by a compile-time
+packed ID (`call<Id>()`): a path or a handle provides it.
 
-`PackedId` — u32: high 16 bits group, low 16 bits entry.
-`ts::idOf<model, "control/Configure">()` дає другий command групи. Command, Field та
-Service мають окремі logical ID spaces: однакове числове ID допустиме в
-різних families, і transport operation має обрати потрібну family.
-Endpoint names не замінюють IDs. Reordering declarations змінює identity.
+`PackedId` is a u32: the high 16 bits are the group, the low 16 bits the entry.
+`ts::idOf<model, "control/Configure">()` gives the group's second command.
+Command, Field and Service have separate logical ID spaces: the same numeric ID
+is allowed in different families, and the transport operation must select the
+family. Endpoint names do not replace IDs. Reordering declarations changes the
+identity.
 
-Static API invalid position дає diagnostic. Runtime global APIs
-приймають integral packed ID, не local scoped enum, і перевіряють original
-width до conversion: negative ID та value ширше u32 відхиляються. Публічного
-`makeId` немає. `tryGroupOf`/`tryIndexOf` перевіряють packed range й
-повертають optional components; `groupOf`/`indexOf` вимагають valid range.
-Lookup окремо перевіряє існування catalog/row.
+In the static API an invalid position gives a diagnostic. The runtime global APIs
+accept an integral packed ID, not a local scoped enum, and check the original
+width before conversion: a negative ID and a value wider than u32 are refused.
+There is no public `makeId`. `tryGroupOf`/`tryIndexOf` check the packed range and
+return optional components; `groupOf`/`indexOf` require a valid range. Lookup
+checks separately that the catalog and the row exist.
 
-Local `forEach` приймає `visitor(definition)` або optional typed
-`operator()<Position>(definition)`. Global `forEach` приймає
-`visitor(catalogName, definition)` або
-`operator()<Group, Entry>(catalogName, definition)`. Обидва `visit`
-передають лише `visitor(definition)`, без catalogName. Callback return
-ігнорується: boolean `visit` означає selection, а не execution success.
-Traversal сам по собі не викликає command; command виконається тільки тоді,
-коли ваш visitor викличе `definition.call`.
-`forEachWhile` підтримує ті самі typed visitor forms; `forEachEntry` передає
-metadata, не виконує Command. While-result true означає повний обхід, включно
-з empty table, false — requested stop. Деталі:
+A local `forEach` accepts `visitor(definition)` or an optional typed
+`operator()<Position>(definition)`. A global `forEach` accepts
+`visitor(catalogName, definition)` or
+`operator()<Group, Entry>(catalogName, definition)`. Both `visit`s pass only
+`visitor(definition)`, without catalogName. The callback's return is ignored: a
+boolean `visit` means selection, not execution success. Traversal by itself does
+not call a command; a command runs only when your visitor calls
+`definition.call`. `forEachWhile` supports the same typed visitor forms;
+`forEachEntry` passes metadata and does not run the Command. A while-result of
+true means a full walk, an empty table included, false a requested stop. Details:
 [Tables and catalogs](TablesAndCatalogs.md#обійти-definitions-або-metadata).
 
-### Typed call з runtime ID
+<a id="typed-call-з-runtime-id"></a>
 
-Рекомендована форма повертає один status:
+### A typed call from a runtime ID
+
+The recommended form returns one status:
 
 ```cpp
 const Configure request{40, Mode::Measuring};
@@ -318,27 +337,32 @@ assert(status == ts::CommandCallStatus::Executed);
 assert(localCommands.call(0) == ts::CommandCallStatus::Executed);
 ```
 
-`CommandCallStatus` зберігає всі defined application outcomes: `Executed`,
+`CommandCallStatus` keeps all defined application outcomes: `Executed`,
 `Accepted`, `NotFound`, `Unavailable`, `ArgumentCountMismatch`, `InvalidValue`,
-`Busy`, `Failed`; routing mismatch додає `SignatureMismatch`. Неприпустимий
-або відсутній ID дає `NotFound`; wrong Request/no-request форма дає
-`SignatureMismatch` до callback. Empty compatible slot дає `Unavailable`.
-Невизначений numeric callback code відображається у `Failed`; low-level
-`callRaw` нижче зберігає його raw value. Enum `CommandResult` і wire values
-не змінюються. `Accepted` означає прийняту роботу, без встановленого completion.
-Обидві runtime форми вимагають lvalue table/catalog та перевіряють width
-до narrowing. Детальні mapping rules: [Flat runtime API](FlatNative.md).
+`Busy`, `Failed`; a routing mismatch adds `SignatureMismatch`. An invalid or
+absent ID gives `NotFound`; a wrong Request or no-request form gives
+`SignatureMismatch` before the callback. An empty compatible slot gives
+`Unavailable`. An undefined numeric callback code maps to `Failed`; the low-level
+`callRaw` below keeps its raw value. The `CommandResult` enum and the wire values
+do not change. `Accepted` means the work was accepted, with no completion
+established. Both runtime forms require an lvalue table or catalog and check the
+width before narrowing. The detailed mapping rules are in the
+[Flat runtime API](FlatNative.md).
 
-### Low-level routing та application status
+<a id="low-level-routing-та-application-status"></a>
 
-`callRaw(position_or_id[, request])` обирає runtime Command і повертає
-`NativeCallResult<CommandResult>`. Request має точно збігатися з declared
-`Request` після зняття cv/ref; conversions між structs чи numeric members
-не виконуються. Форму без request можна застосувати тільки до `Request = void`.
-Невідповідність дає `SignatureMismatch` до callback і slot availability check.
+### Low-level routing and application status
 
-Для `Configure` із першого повного прикладу visitor можна замінити direct
-runtime call. Раніше selection і endpoint status оброблялися окремо:
+`callRaw(position_or_id[, request])` selects the runtime Command and returns
+`NativeCallResult<CommandResult>`. The request has to match the declared
+`Request` exactly after stripping cv and ref; no conversions between structs or
+numeric members are made. The form without a request can be applied only to
+`Request = void`. A mismatch gives `SignatureMismatch` before the callback and
+before the slot availability check.
+
+For `Configure` from the first complete example the visitor can be replaced by a
+direct runtime call. Before, the selection and the endpoint status were handled
+separately:
 
 ```cpp
 ts::CommandResult outcome = ts::CommandResult::NotFound;
@@ -353,12 +377,12 @@ const bool selected = commands.visit(id, [&](const auto& definition) {
 });
 ```
 
-Усі generated visitor branches повинні компілюватися, тому `if constexpr`
-відділяє exact request types. `selected == false` залишить `NotFound`;
-`selected == true` ще не означає `Executed`. Traversal visitors не повинні
-бути noexcept, але endpoint callback signatures — повинні.
+All the generated visitor branches have to compile, so `if constexpr` separates
+the exact request types. `selected == false` leaves `NotFound`; `selected ==
+true` does not yet mean `Executed`. Traversal visitors need not be noexcept, but
+the endpoint callback signatures must be.
 
-Та сама операція через збережений low-level `callRaw`:
+The same operation through the stored low-level `callRaw`:
 
 ```cpp
 const Configure request{40, Mode::Measuring};
@@ -374,157 +398,166 @@ assert(reset.hasValue() && reset.value() == ts::CommandResult::Executed);
 
 | `NativeCallStatus` | Meaning |
 | --- | --- |
-| `Ok` | Exact endpoint result доставлено; application status читається через `value()` |
-| `NotFound` | Position/ID invalid на original width або group/row відсутня |
-| `SignatureMismatch` | Row існує, але exact Request або no-request форма не збігається |
+| `Ok` | The exact endpoint result was delivered; the application status is read through `value()` |
+| `NotFound` | The position or ID is invalid at its original width, or the group or row is absent |
+| `SignatureMismatch` | The row exists, but the exact Request or the no-request form does not match |
 
-`result.hasValue()` означає доставку `CommandResult`, а не `Executed`.
-`Busy`, `InvalidValue` та `Unavailable` збережено у `result.value()` при
-selection `Ok`; наприклад empty declared slot дає `Ok + Unavailable`.
-`value()` вимагає selection `Ok`; `valueOrNull()` повертає null на failure.
-Pointer вказує на `CommandResult`, який належить outer result: named result
-має жити до останнього pointer use. `valueOrNull()` доступний лише для `&` /
-`const&`; overloads `&&` / `const&&` явно видалені, також для immediate-use
-виклику на temporary. `value()` зберігає попередні return categories й дозволяє
-move-out із rvalue result. Для Command зазвичай достатньо скопіювати невеликий
-enum через `auto outcome = result.value();`. Pointer guard є compile-time
-обмеженням і не додає runtime checks чи storage.
-Ці native selection statuses не є encoded dispatch чи wire codes.
+`result.hasValue()` means the `CommandResult` was delivered, not that it is
+`Executed`. `Busy`, `InvalidValue` and `Unavailable` are kept in `result.value()`
+when the selection is `Ok`; for example an empty declared slot gives `Ok +
+Unavailable`. `value()` requires the selection `Ok`; `valueOrNull()` returns null
+on a failure. The pointer points at the `CommandResult` that belongs to the outer
+result: a named result has to live until the last use of the pointer.
+`valueOrNull()` is available only for `&` / `const&`; the `&&` / `const&&`
+overloads are explicitly deleted, also for an immediate-use call on a temporary.
+`value()` keeps the earlier return categories and allows a move-out from an
+rvalue result. For a Command it is usually enough to copy the small enum through
+`auto outcome = result.value();`. The pointer guard is a compile-time restriction
+and adds no runtime checks or storage. These native selection statuses are not
+encoded dispatch or wire codes.
 
-Local input приймає integer або scoped position enum; packed ID — integral.
-Negative/wide input перевіряється до narrowing. Методи вимагають lvalue
-table/catalog; names, slots та owners зберігають свої borrowed lifetimes.
-`callRaw` виконується синхронно і не додає queue чи request ownership.
+The local input accepts an integer or a scoped position enum; the packed ID is
+integral. A negative or wide input is checked before narrowing. The methods
+require an lvalue table or catalog; names, slots and owners keep their borrowed
+lifetimes. `callRaw` runs synchronously and adds no queue or request ownership.
 
-Typed `visit` лишається варіантом для кількох request types, custom result
-handling або доступу до definition. Static `call<Position/Id>` не змінюється;
-encoded bytes викликаються через `executeEncoded`. Runnable coverage:
+The typed `visit` remains the variant for several request types, custom result
+handling or access to the definition. The static `call<Position/Id>` does not
+change; encoded bytes are called through `executeEncoded`. Runnable coverage:
 [NativeCalls.cpp](../../tests/ergonomics/NativeCalls.cpp).
 
-`RootTypes` містить один request type на кожну Command у порядку оголошення,
-включно з `Void` для команд без запиту; повтори зберігаються.
-`RegistryRootTypes` прибирає повтори, зберігаючи перше входження, і служить
-лише compile-time входом Registry. Каталог має обидва aliases; positional
-roots охоплюють усі групи. `staticSize` рахує рядки локальної таблиці або
-групи каталогу, а `TypeStorage<Registry>` має TypeId для кожної команди.
-Це structural metadata, не active requests. `model.view().commandTypeId(id)` повертає
-optional request TypeId; Void request має registry Void type.
-TypeId та packed endpoint ID є різними identities.
+`RootTypes` holds one request type per Command in declaration order, with `Void`
+for commands without a request; repeats are kept. `RegistryRootTypes` removes the
+repeats, keeping the first occurrence, and serves only as the Registry's
+compile-time input. The catalog has both aliases; the positional roots cover all
+groups. `staticSize` counts the rows of a local table or of a catalog group, and
+`TypeStorage<Registry>` has a TypeId for every command. This is structural
+metadata, not active requests. `model.view().commandTypeId(id)` returns the
+optional request TypeId; a Void request has the registry's Void type. A TypeId
+and a packed endpoint ID are different identities.
 
 ## 6. Encoded execution
 
-Transport має спершу встановити межу повного request. Потім передайте його
-canonical payload і Workspace. Вхідний payload не містить library-owned
-operation/header/session: ці поля обробляє application adapter.
-Byte contract — [WireV3](../WireV3.md), receive/reply приклад —
-[TransportWalkthrough](TransportWalkthrough.md).
+The transport has to establish the boundary of the whole request first. Then pass
+its canonical payload and a Workspace. The input payload contains no
+library-owned operation, header or session: the application adapter handles those
+fields. The byte contract is [WireV3](../WireV3.md); the receive and reply
+example is the [TransportWalkthrough](TransportWalkthrough.md).
 
-| API | Результат | Значення |
+| API | Result | Meaning |
 | --- | --- | --- |
-| `CommandEntry::executeEncoded(input, workspace)` | `EncodedCommandResult` | Checked operation однієї row |
-| `CommandIndex::find(id)` | `const CommandEntry*` | Checked lookup; nullptr для invalid/absent ID |
-| `CommandIndex::executeEncoded(id, input, workspace)` | `EncodedCommandResult` | Lookup та checked execution |
-| `CommandIndex::catalogs()`, `count()` | Catalog pointer, `uint32_t` | Borrowed catalogs та group count |
-| `executeCommandEncoded(modelView, id, input, workspace)` | `EncodedCommandResult` | Compiled erased Model adapter |
+| `CommandEntry::executeEncoded(input, workspace)` | `EncodedCommandResult` | The checked operation of one row |
+| `CommandIndex::find(id)` | `const CommandEntry*` | Checked lookup; nullptr for an invalid or absent ID |
+| `CommandIndex::executeEncoded(id, input, workspace)` | `EncodedCommandResult` | Lookup and checked execution |
+| `CommandIndex::catalogs()`, `count()` | A catalog pointer, `uint32_t` | The borrowed catalogs and the group count |
+| `executeCommandEncoded(modelView, id, input, workspace)` | `EncodedCommandResult` | The compiled erased Model adapter |
 
-`CommandEntry` містить `name`, `requestWireBytes`, `scratchBytes`, `context`
-та raw `invoke` pointer. Raw pointer потребує всіх checks checked method;
-application code має використовувати `executeEncoded`. Hand-built index
-вимагає live coherent catalog pointers/count: lookup не validates їхню
-пам'ять. Index/table views позичають backing storage.
+`CommandEntry` holds `name`, `requestWireBytes`, `scratchBytes`, `context` and the
+raw `invoke` pointer. The raw pointer needs all the checks of the checked method;
+application code should use `executeEncoded`. A hand-built index requires live
+coherent catalog pointers and a count: the lookup does not validate their memory.
+Index and table views borrow the backing storage.
 
-Input length має бути точно `requestWireBytes`; no-request command вимагає
-empty input. Empty struct також має zero wire bytes, але native API все ще
-приймає struct object. Invalid bool representation та unsupported byte length
-відхиляються до target invocation. Enum dictionary не фільтрує
-representable unknown codes — їх перевіряє business callback.
+The input length has to be exactly `requestWireBytes`; a no-request command
+requires an empty input. An empty struct also has zero wire bytes, but the native
+API still accepts a struct object. An invalid bool representation and an
+unsupported byte length are refused before the target is invoked. The enum
+dictionary does not filter representable unknown codes - the business callback
+checks them.
 
-Small decoded request розміщується local за compile-time storage policy;
-large request використовує aligned Workspace lease. `scratchBytes` включає
-worst-case alignment, а `model.maxCommandScratch()` достатній для однієї
-операції зі fresh Workspace. Якщо scratch потрібен, input span не може
-overlap Workspace storage. Lease lifetime обмежений викликом; callback,
-що ставить work у queue, має скопіювати потрібні request data до своєї
-owned storage. Він не може зберегти reference на decoded request після return.
+A small decoded request is placed locally by the compile-time storage policy; a
+large request uses an aligned Workspace lease. `scratchBytes` includes the
+worst-case alignment, and `model.maxCommandScratch()` is enough for one operation
+from a fresh Workspace. If scratch is needed, the input span must not overlap the
+Workspace storage. The lease's lifetime is limited to the call; a callback that
+puts work in a queue has to copy the request data it needs into its own storage.
+It cannot keep a reference to the decoded request after it returns.
 
-## 7. Результати й порядок handling
+<a id="7-результати-й-порядок-handling"></a>
+
+## 7. Results and the order of handling
 
 | `CommandResult` | Code | Meaning |
 | --- | --- | --- |
-| `Executed` | 0 | Application виконала дію синхронно |
-| `Accepted` | 1 | Application прийняла роботу, наприклад у власну queue; завершення не встановлено |
-| `NotFound` | 2 | Supported application outcome; runtime index absence окремо є dispatch NotFound |
-| `Unavailable` | 3 | Native binding unavailable або application не надає дію зараз |
-| `ArgumentCountMismatch` | 4 | Supported callback outcome; native signature errors є compile-time errors |
-| `InvalidValue` | 5 | Business validation відхилила request |
-| `Busy` | 6 | Application зараз зайнята |
-| `Failed` | 7 | Application виконання завершилося невдачею |
+| `Executed` | 0 | The application did the action synchronously |
+| `Accepted` | 1 | The application accepted the work, for example into its own queue; completion is not established |
+| `NotFound` | 2 | A supported application outcome; the absence of a runtime index entry is separately dispatch NotFound |
+| `Unavailable` | 3 | The native binding is unavailable or the application does not offer the action now |
+| `ArgumentCountMismatch` | 4 | A supported callback outcome; native signature errors are compile-time errors |
+| `InvalidValue` | 5 | Business validation refused the request |
+| `Busy` | 6 | The application is busy now |
+| `Failed` | 7 | The application's execution ended in failure |
 
 | `DispatchStatus` | Code | Encoded meaning |
 | --- | --- | --- |
-| `Ok` | 0 | Callback status доставлено, у тому числі application refusal |
-| `NotFound` | 4 | Invalid/absent packed ID |
-| `InvalidPayload` | 5 | Length, representation або scratch overlap refusal |
-| `BufferTooSmall` | 6 | Shared dispatch code; Command payload API не має output span і його не генерує |
-| `WorkspaceTooSmall` | 7 | Немає aligned storage для decoded request |
-| `InternalError` | 8 | Callback повернув невизначений CommandResult code |
-| `Unavailable` | 9 | Binding target не resolved до invocation |
+| `Ok` | 0 | The callback status was delivered, an application refusal included |
+| `NotFound` | 4 | An invalid or absent packed ID |
+| `InvalidPayload` | 5 | A length, representation or scratch-overlap refusal |
+| `BufferTooSmall` | 6 | A shared dispatch code; the Command payload API has no output span and does not produce it |
+| `WorkspaceTooSmall` | 7 | No aligned storage for the decoded request |
+| `InternalError` | 8 | The callback returned an undefined CommandResult code |
+| `Unavailable` | 9 | The binding target was not resolved before the invocation |
 
-`EncodedCommandResult` містить `dispatch` та `endpointStatus`; response bytes
-і `written` у ньому відсутні. Спочатку перевірте dispatch. Тільки `Ok`
-дозволяє інтерпретувати endpointStatus. `Ok + Busy/InvalidValue/Failed`
-показує application refusal, а не codec failure. Definition/static calls та
-low-level `callRaw` зберігають raw callback status; flat runtime `call` застосовує
-mapping до `CommandCallStatus`. Encoded execution перевіряє,
-що callback status є одним із defined enumerators.
+`EncodedCommandResult` holds `dispatch` and `endpointStatus`; it has no response
+bytes and no `written`. Check the dispatch first. Only `Ok` allows interpreting
+endpointStatus. `Ok + Busy/InvalidValue/Failed` shows an application refusal, not
+a codec failure. Definition and static calls and the low-level `callRaw` keep the
+raw callback status; the flat runtime `call` applies the mapping to
+`CommandCallStatus`. Encoded execution checks that the callback status is one of
+the defined enumerators.
 
-`Accepted` не означає завершення. Збережіть queued request у application-owned
-memory, відкрийте окремий Field або Service для progress/result, якщо він
-потрібний. Library не видає ticket, не очікує worker і не переводить
-Accepted у Executed.
+`Accepted` does not mean completion. Keep the queued request in
+application-owned memory and open a separate Field or Service for progress or
+result if one is needed. The library issues no ticket, does not wait for a worker
+and does not turn Accepted into Executed.
 
-Виконання callback не є rollback transaction. Якщо callback вже змінив state
-перед тим, як повернути `Failed` чи unknown status, encoded boundary не
-відкотить ці зміни. Щоб request був all-or-nothing на рівні application,
-validate усі члени та потрібні ресурси до першої mutation.
+A callback's execution is not a rollback transaction. If the callback has already
+changed state before it returned `Failed` or an unknown status, the encoded
+boundary does not roll those changes back. For a request to be all-or-nothing at
+the application level, validate all members and the needed resources before the
+first mutation.
 
-## 8. Lifetime, threads та повторні запити
+<a id="8-lifetime-threads-та-повторні-запити"></a>
 
-Owner, callable lvalue, name memory, slot, local table та catalog повинні
-залишатися живими за stable addresses. Local/catalog tables
-noncopyable/nonmovable; row contexts можуть pointing у table-owned binding.
-Borrowing `data`, `get`, traversal та `index` APIs require lvalue table.
-Copied ModelView/CommandIndex не подовжує backing lifetime.
+## 8. Lifetime, threads and repeated requests
 
-Native request живе щонайменше весь call. Encoded decoded request живе до
-кінця operation; borrowed references не переносяться в asynchronous queue.
-Bind/reset, owner mutation, calls та destruction мають бути externally
-serialized. Library не додає locks або deferred deletion.
+The owner, the callable lvalue, the name memory, the slot, the local table and the
+catalog have to stay alive at stable addresses. Local and catalog tables are
+noncopyable and nonmovable; row contexts may point into a table-owned binding.
+The borrowing `data`, `get`, traversal and `index` APIs require an lvalue table.
+A copied ModelView or CommandIndex does not extend the backing lifetime.
 
-Один `call` означає одну спробу callback execution. Повтор того самого
-canonical packet викликає command знову. Після transport timeout outcome
-може бути невідомим: request міг виконатися, а reply — не надійти. Correlation,
-repeat suppression, sequence policy та reconnect behavior має визначити
-ваш adapter. Readiness/Bind із
-[structured protocol example](../../examples/structured_protocol/README.md)
-є optional transport-owned policy, не стан Command.
+A native request lives at least the whole call. An encoded decoded request lives
+to the end of the operation; borrowed references are not carried into an
+asynchronous queue. Bind and reset, owner mutation, calls and destruction have to
+be externally serialized. The library adds no locks or deferred deletion.
 
-## 9. Джерела та runnable evidence
+One `call` means one attempt at running the callback. Repeating the same
+canonical packet calls the command again. After a transport timeout the outcome
+may be unknown: the request may have run while the reply never arrived.
+Correlation, repeat suppression, sequence policy and reconnect behavior have to
+be defined by your adapter. The Readiness/Bind from the
+[structured protocol example](../../examples/structured_protocol/README.md) is an
+optional transport-owned policy, not a state of the Command.
 
-- [CommandDefinition та factories](../../lib/telemetry/command/Command.hpp).
-- [CommandTable та CommandEntry](../../lib/telemetry/command/CommandTable.hpp).
-- [CommandCatalogTable та CommandIndex](../../lib/telemetry/command/CommandCatalogs.hpp).
+<a id="9-джерела-та-runnable-evidence"></a>
+
+## 9. Sources and runnable evidence
+
+- [CommandDefinition and the factories](../../lib/telemetry/command/Command.hpp).
+- [CommandTable and CommandEntry](../../lib/telemetry/command/CommandTable.hpp).
+- [CommandCatalogTable and CommandIndex](../../lib/telemetry/command/CommandCatalogs.hpp).
 - [Native statuses](../../lib/telemetry/result/EndpointStatus.hpp),
   [encoded results](../../lib/telemetry/result/EndpointResults.hpp),
   [compiled adapter](../../lib/telemetry/model/Adapter.hpp).
-- [Native.cpp](../../examples/user_guide/Native.cpp): free/method/callable
-  bindings, exact requests, global call та typed visitor.
+- [Native.cpp](../../examples/user_guide/Native.cpp): free, method and callable
+  bindings, exact requests, the global call and the typed visitor.
 - [Encoded.cpp](../../examples/user_guide/Encoded.cpp): repeated command
-  execution, malformed payload refusal та application counters.
-- [Device.cpp](../../examples/device_integration/Device.cpp) і
+  execution, a malformed-payload refusal and application counters.
+- [Device.cpp](../../examples/device_integration/Device.cpp) and
   [Api.cpp](../../examples/device_integration/Api.cpp): business validation
-  окремо від tables, framed packet assembly та complete request routing.
-- [Fields](Fields.md) для current state й [Services](Services.md) для
-  request/response та application status з data payload.
+  apart from the tables, framed packet assembly and complete request routing.
+- [Fields](Fields.md) for current state and [Services](Services.md) for
+  request/response and an application status with a data payload.
 
 Authors: Ruslan Kovtun (shpegun60), codexAi. [MIT](../../LICENSE).

@@ -1,128 +1,132 @@
-# Питання та діагностика під час інтеграції
+# Questions and diagnostics during integration
 
 [User guide](README.md) · [Documentation index](../README.md) · [API cheatsheet](API-CHEATSHEET.md)
 
-Це доповнення до [першої інтеграції](GettingStarted.md). Починайте з того,
-що бачите у compiler, status або відповіді transport, і перевіряйте конкретний
-контракт нижче.
+This adds to the [first integration](GettingStarted.md). Start from what you see
+in the compiler, a status or the transport's reply, and check the contract below.
 
-## Навігація
+## Navigation
 
-- [Що готове використовувати, а що треба додати у своєму застосунку?](#що-готове-використовувати-а-що-треба-додати-у-своєму-застосунку)
-- [Не знаходиться telemetry/Telemetry.hpp або boost/pfr.hpp](#не-знаходиться-telemetrytelemetryhpp-або-boostpfrhpp)
-- [Compiler каже, що немає span / concepts / consteval](#compiler-каже-що-немає-span--concepts--consteval)
-- [Linker не знаходить readFieldEncoded / callServiceEncoded](#linker-не-знаходить-readfieldencoded--callserviceencoded)
-- [field() або command() видає великий template diagnostic](#field-або-command-видає-великий-template-diagnostic)
-- [Великий Model упирається в compiler depth або memory limit](#великий-model-упирається-в-compiler-depth-або-memory-limit)
-- [Чому не можна передати Command два аргументи?](#чому-не-можна-передати-command-два-аргументи)
-- [У UI приходить double, а setter приймає float](#у-ui-приходить-double-а-setter-приймає-float)
-- [readAs<T>(id) повертає порожній результат](#readastid-повертає-порожній-результат)
-- [Чому однакові ID працюють у різних сімействах?](#чому-однакові-id-працюють-у-різних-сімействах)
-- [WorkspaceTooSmall або BufferTooSmall](#workspacetoosmall-або-buffertoosmall)
-- [Чому не серіалізується packed struct або memory dump?](#чому-не-серіалізується-packed-struct-або-memory-dump)
-- [Можна додати string, vector, pointer, довільний клас?](#можна-додати-string-vector-pointer-довільний-клас)
-- [field() має unit/default/limits аргументи?](#field-має-unitdefaultlimits-аргументи)
-- [Callback повернув Busy / InvalidValue, а dispatch — Ok](#callback-повернув-busy--invalidvalue-а-dispatch--ok)
-- [Я додав /settings.bin. Де він створився на Flash?](#я-додав-settingsbin-де-він-створився-на-flash)
-- [BytesFile є writable або telemetry ValuesFile приймає WRITE?](#bytesfile-є-writable-або-telemetry-valuesfile-приймає-write)
-- [Навіщо cursor u64, якщо ID u32?](#навіщо-cursor-u64-якщо-id-u32)
-- [TCP/UART надіслав половину packet або кілька packets одразу](#tcpuart-надіслав-половину-packet-або-кілька-packets-одразу)
-- [Чи буде Command виконана двічі після retry?](#чи-буде-command-виконана-двічі-після-retry)
-- [Дані змінюються іншою task під час encode](#дані-змінюються-іншою-task-під-час-encode)
-- [Що читати далі?](#що-читати-далі)
+- [What is ready to use, and what does my application add?](#what-is-ready-to-use-and-what-does-my-application-add)
+- [telemetry/Telemetry.hpp or boost/pfr.hpp is not found](#telemetrytelemetryhpp-or-boostpfrhpp-is-not-found)
+- [The compiler says there is no span / concepts / consteval](#the-compiler-says-there-is-no-span--concepts--consteval)
+- [The linker does not find readFieldEncoded / callServiceEncoded](#the-linker-does-not-find-readfieldencoded--callserviceencoded)
+- [field() or command() gives a long template diagnostic](#field-or-command-gives-a-long-template-diagnostic)
+- [A large Model hits a compiler depth or memory limit](#a-large-model-hits-a-compiler-depth-or-memory-limit)
+- [Why can a Command not take two arguments?](#why-can-a-command-not-take-two-arguments)
+- [The UI sends a double and the setter takes a float](#the-ui-sends-a-double-and-the-setter-takes-a-float)
+- [readAs<T>(id) returns an empty result](#readastid-returns-an-empty-result)
+- [Why do equal IDs work in different families?](#why-do-equal-ids-work-in-different-families)
+- [WorkspaceTooSmall or BufferTooSmall](#workspacetoosmall-or-buffertoosmall)
+- [Why is a packed struct or a memory dump not serialized?](#why-is-a-packed-struct-or-a-memory-dump-not-serialized)
+- [Can I add a string, a vector, a pointer, any class?](#can-i-add-a-string-a-vector-a-pointer-any-class)
+- [Does field() take unit, default or limits arguments?](#does-field-take-unit-default-or-limits-arguments)
+- [The callback returned Busy / InvalidValue, and dispatch is Ok](#the-callback-returned-busy--invalidvalue-and-dispatch-is-ok)
+- [I added /settings.bin. Where was it created on Flash?](#i-added-settingsbin-where-was-it-created-on-flash)
+- [Is BytesFile writable, or does the telemetry ValuesFile take a WRITE?](#is-bytesfile-writable-or-does-the-telemetry-valuesfile-take-a-write)
+- [Why a u64 cursor when the ID is u32?](#why-a-u64-cursor-when-the-id-is-u32)
+- [TCP or UART delivered half a packet, or several at once](#tcp-or-uart-delivered-half-a-packet-or-several-at-once)
+- [Will a Command run twice after a retry?](#will-a-command-run-twice-after-a-retry)
+- [Another task changes the data during encode](#another-task-changes-the-data-during-encode)
+- [What to read next?](#what-to-read-next)
 
-## Що готове використовувати, а що треба додати у своєму застосунку?
+## What is ready to use, and what does my application add?
 
-Готові native Field/Command/Service declarations, таблиці, каталоги, Model,
-type registry, codec, bounded encoded operations, slots, generic resource
-filesystem/protocol та Descriptor/Values providers. Повні host приклади
-і ARM compile/link/codegen перевіряються у CI.
+Ready: native Field, Command and Service declarations, tables, catalogs, the
+Model, the type registry, the codec, bounded encoded operations, slots, the
+generic resource filesystem and protocol, the Descriptor and Values providers,
+and the device server `tcp::DeviceServer` for a TCP stream or COBS frames. The
+complete host examples and the ARM compile, link and codegen checks run in CI.
 
-Ваш застосунок надає device methods, прикладні правила, storage provider для
-своїх файлів, transport framing, receive/send, connection state й синхронізацію.
-Прив'язка getter до telemetry не запускає ADC, task або TCP server.
+Your application provides the device's methods, the application's rules, a
+storage provider for its files, the transport's sockets or UART,
+connection state and synchronization. Binding a getter to telemetry does not
+start an ADC, a task or a TCP server.
 
-Підтвердження готовності конкретної ревізії дивіться у
+The evidence for a particular revision is in
 [CI](https://github.com/shpegun60/telemetry-sdk/actions/workflows/ci.yml),
-[qualification](../StructuredTelemetryV3FinalQualification.md) та
-[image evidence](../../tests/resources/evidence/README.md). Апаратні звіти
-мають власні source identities. Підключений прилад із вашими callbacks треба
-перевірити у вашій інтеграції.
+the [qualification](../StructuredTelemetryV3FinalQualification.md) and the
+[image evidence](../../tests/resources/evidence/README.md). Hardware reports
+carry their own source identities. A connected instrument with your callbacks
+has to be checked in your integration.
 
-## Не знаходиться telemetry/Telemetry.hpp або boost/pfr.hpp
+## telemetry/Telemetry.hpp or boost/pfr.hpp is not found
 
-| Missing include | Що додати в include paths |
+| Missing include | What to add to the include paths |
 | --- | --- |
-| `telemetry/Telemetry.hpp` | `lib`, не `lib/telemetry` |
+| `telemetry/Telemetry.hpp` | `lib`, not `lib/telemetry` |
 | `boost/pfr.hpp` | `lib/boost_pfr/include` |
 | `magic_enum.hpp` | `lib/magic_enum` |
 | `resource/Resource.hpp` | `lib` |
 
-Шляхи задаються відносно вашого build project, а не документа. Для проєкту без CMake
-візьміть згенерований [список](../ManualIntegration.md). Якщо компілюєте вручну, виконайте повну
-команду з [GettingStarted](GettingStarted.md), щоб перевірити paths окремо
-від інтеграції з IDE.
+The paths are relative to your build project, not to this document. For a project
+without CMake take the generated [list](../ManualIntegration.md). When you compile by hand, run the complete command
+from [GettingStarted](GettingStarted.md) to check the paths apart from the
+IDE's integration.
 
-## Великий Model упирається в compiler depth або memory limit
+## A large Model hits a compiler depth or memory limit
 
-Спочатку розрізніть число endpoints, root occurrences і unique exact types.
-Поточні tables і catalogs скорочують повторені roots через `RegistryRootTypes`
-перед побудовою Model registry; positional `RootTypes` зберігає всі endpoints.
-Одна велика local table усе одно створює великий `std::tuple`. Поділіть таблиці за
-модулями, повторно використовуйте exact DTO для спільного контракту і не включайте
-повний application Model у кожний runtime consumer.
+First tell apart the number of endpoints, root occurrences and unique exact
+types. The current tables and catalogs reduce repeated roots through
+`RegistryRootTypes` before the Model's registry is built; the positional
+`RootTypes` keeps every endpoint. One large local table still makes one large
+`std::tuple`. Split tables by module, reuse an exact DTO for a shared contract,
+and do not include the whole application Model in every runtime consumer.
 
-Порівняння і відтворювані команди є в [Scalability](../Scalability.md).
-Explicit compiler budget override — окреме виміряне рішення, яке не усуває
-потреби в compiler memory/time та Flash/RAM. Не збільшуйте числа без визначення
-точного diagnostic. Для pinned C++20 PFR aggregate201 вже перевищує backend
-capacity200, хоча normalized `maxStructMembers` дорівнює 256; тут compiler-depth
-override не є виправленням. Розділіть DTO на звичайні вкладені aggregates.
+The comparison and reproducible commands are in [Scalability](../Scalability.md).
+An explicit compiler budget override is a separate, measured decision that does
+not remove the need for compiler memory and time or Flash and RAM. Do not raise
+numbers without the exact diagnostic. For the pinned C++20 PFR, aggregate201
+already exceeds the backend's capacity200 although the normalized
+`maxStructMembers` is 256; a compiler-depth override is not the fix there.
+Split the DTO into ordinary nested aggregates.
 
-## Compiler каже, що немає span / concepts / consteval
+## The compiler says there is no span / concepts / consteval
 
-Перевірте language mode **C++20 у кожній translation unit**, включно з library
-`.cpp`. Сучасний compiler із C++17 mode теж відхилить цей API. У CMake
-C++20 задається автоматично; власний build має задати його сам.
+Check the language mode, **C++20 in every translation unit**, the library's
+`.cpp` files included. A modern compiler in C++17 mode rejects this API too.
+CMake sets C++20 itself; your own build has to set it.
 
-## Linker не знаходить readFieldEncoded / callServiceEncoded
+## The linker does not find readFieldEncoded / callServiceEncoded
 
-Додайте `lib/telemetry/model/Adapter.cpp` і
-`lib/telemetry/abi/StructuredAbi.cpp`. Вони мають збиратися тим самим compiler,
-ABI options та `TELEMETRY_STRUCTURED_LOCAL_BYTES`, що й application modules.
-ABI symbol із довгим template tag не треба замінювати власною порожньою
-функцією: він може вказувати на різні settings між modules.
+Add `lib/telemetry/model/Adapter.cpp` and `lib/telemetry/abi/StructuredAbi.cpp`.
+They must be built with the same compiler, ABI options and
+`TELEMETRY_STRUCTURED_LOCAL_BYTES` as the application's modules. Do not replace
+an ABI symbol with a long template tag by an empty function of your own: it may
+point at different settings between modules.
 
-Для missing `resource::protocol::process` додайте
-`lib/resource/protocol/Protocol.cpp`. Для live Values provider додайте
-`lib/integration/telemetry/v3/detail/Values.cpp`.
+For a missing `resource::protocol::process` add
+`lib/resource/protocol/Protocol.cpp`; for a live Values provider,
+`lib/integration/telemetry/v3/detail/Values.cpp`. A device on
+`tcp::DeviceServer` built without CMake avoids this list: add the one source
+`lib/telemetry/DeviceSources.cpp`.
 
-## field() або command() видає великий template diagnostic
+## field() or command() gives a long template diagnostic
 
-Прочитайте перший `static_assert` або constraint message. Потім звірте
-signature callback:
+Read the first `static_assert` or constraint message. Then compare the
+callback's signature:
 
-| Перевірка | Правильна форма |
+| Check | The right form |
 | --- | --- |
-| Getter | `T()` або `const T&()`, `noexcept` |
+| Getter | `T()` or `const T&()`, `noexcept` |
 | Setter | `WriteResult(T)` / `WriteResult(const T&)`, `noexcept` |
-| Command | `CommandResult()` / `CommandResult(Request)` / `CommandResult(const Request&)`, `noexcept` |
-| Service | 0/1 aggregate Request; aggregate/void Response або supported Service result wrapper, `noexcept` |
-| Owner | Живий object lvalue; `OwnerSlot<T>` для явного rebind |
-| Request | Один supported aggregate, а не список чисел і не raw pointer |
+| Command | `CommandResult()` / `CommandResult(Request)` / `CommandResult(const Request&)`, or `void` for always Executed, `noexcept` |
+| Service | 0 or 1 aggregate Request; an aggregate or void Response, or a supported Service result wrapper, `noexcept` |
+| Owner | A live object lvalue; `OwnerSlot<T>` for an explicit rebind |
+| Request | One supported aggregate, not a list of numbers and not a raw pointer |
 
-Setter не приймає інший canonical type лише тому, що два числа можуть
-перетворюватися. Наприклад, `float getter()` має setter із `float` або
-`const float&`. Перетворення значення користувача додається на рівні
-`writeAs`, а не через несумісну signature binding.
+A setter does not take another canonical type just because two numbers convert.
+For example, `float getter()` has a setter taking `float` or `const float&`. A
+conversion of the user's value is added at the level of `writeAs`, not through
+an incompatible binding signature.
 
-Не передавайте тимчасовий owner/capturing callable у borrowed binding.
-Створіть named object із достатнім lifetime або owning `DelegateSlot`.
-Форми, які library відхиляє, наведені у [Native API](NativeApi.md).
+Do not pass a temporary owner or a capturing callable to a borrowed binding.
+Make a named object that lives long enough, or an owning `DelegateSlot`. The
+forms the library rejects are in the [Native API](NativeApi.md).
 
-## Чому не можна передати Command два аргументи?
+## Why can a Command not take two arguments?
 
-У поточному API Command має нуль або один aggregate Request. Напишіть:
+In the current API a Command has zero or one aggregate Request. Write:
 
 ```cpp
 struct ConfigureRequest {
@@ -133,158 +137,172 @@ struct ConfigureRequest {
 telemetry::CommandResult configure(const ConfigureRequest& request) noexcept;
 ```
 
-Виклик отримує один `ConfigureRequest`. Function declaration вище не містить
-implementation; її потрібно реалізувати у своєму застосунку. Telemetry
-reflection розкладає members request для codec/descriptor автоматично.
+The call receives one `ConfigureRequest`. The declaration above has no
+implementation; your application implements it. Telemetry reflection lays the
+request's members out for the codec and the descriptor itself. A scalar
+argument without a struct is a question for the protocol review (PR-1).
 
-## У UI приходить double, а setter приймає float
+## The UI sends a double and the setter takes a float
 
-Для numeric Field використайте runtime `model.fields().writeAs(id, valueFromUi)`
-з ID від handle (`gain.id`) або з пакета. Значення буде перевірено перед
-conversion; відмова не викликає setter.
+For a numeric Field use the runtime `model.fields().writeAs(id, valueFromUi)`
+with an ID from a handle (`gain.id`) or a packet. The value is checked before
+the conversion; a refusal does not run the setter. A Qt host writes a
+`QVariant` through `ConnectionSession::endpoint(path).write(value)`, which
+checks the range and wholeness of a number, an enum's name and a struct's
+members before anything is sent.
 
-Command/Service потребує exact Request. Складіть його у своєму UI/application
-adapter і перевірте прикладні правила. Runtime Command `call(id, request)` та
-Service `call<Response>(id, request)` / `callBorrowed<Response>(id, request)`
-підтримуються, але не виконують numeric чи structural Request conversions.
-Їхній contract наведено у [Flat runtime API](FlatNative.md). Якщо дані вже
-прийшли у canonical wire form, використайте encoded operations.
+A Command or Service needs its exact Request. Assemble it in your UI or
+application adapter and check the application's rules. The runtime Command
+`call(id, request)` and Service `call<Response>(id, request)` /
+`callBorrowed<Response>(id, request)` are supported but make no numeric or
+structural Request conversions. Their contract is in the
+[flat runtime API](FlatNative.md). When the data already arrives in the
+canonical wire form, use the encoded operations.
 
-## `readAs<T>(id)` повертає порожній результат
+## `readAs<T>(id)` returns an empty result
 
-Перевірте окремо:
+Check each on its own:
 
-1. ID належить **Fields**, а не Commands/Services або файловому table.
-2. Group/entry існують; `fields.index().find(id)` повертає endpoint.
-3. `T` числовий і дозволяє checked conversion або exact structural type.
-4. Getter/slot доступний, а referenced owner живий.
+1. The ID belongs to **Fields**, not to Commands, Services or a file table.
+2. The group and entry exist; `fields.index().find(id)` returns the endpoint.
+3. `T` is numeric and allows a checked conversion, or is the exact structural type.
+4. The getter or slot is available, and the referenced owner is alive.
 
-Порожнє `optional` саме не розрізняє ці причини. Для transport diagnostics
-перевіряйте encoded `dispatch`; для application diagnostics можна спершу
-перевірити index і availability slot. Не замінюйте empty read значенням 0,
-якщо нуль має зміст реального вимірювання.
+An empty `optional` alone does not tell these reasons apart. For transport
+diagnostics check the encoded `dispatch`; for application diagnostics you can
+check the index and the slot's availability first. Do not replace an empty read
+with 0 when zero means a real measurement.
 
-## Чому однакові ID працюють у різних сімействах?
+## Why do equal IDs work in different families?
 
-Field, Command і Service мають незалежні packed ID spaces. Операція визначає
-сімейство; ID визначає group/entry всередині нього. `0` може бути valid Field,
-Command і Service одночасно. FileIndex також окремий — це позиція provider
-у filesystem. Запис за file index не стає автоматичним записом Field.
+Fields, Commands and Services have independent packed ID spaces. The operation
+decides the family; the ID decides the group and entry inside it. `0` can be a
+valid Field, Command and Service at once. A FileIndex is separate too - the
+provider's position in the filesystem. A write by file index does not become a
+Field write.
 
-## WorkspaceTooSmall або BufferTooSmall
+## WorkspaceTooSmall or BufferTooSmall
 
-| Status | Що збільшити / перевірити |
+| Status | What to enlarge or check |
 | --- | --- |
-| `DispatchStatus::WorkspaceTooSmall` | Caller scratch; для однієї Model operation bound — `model.maxScratch()` |
-| `DispatchStatus::BufferTooSmall` | Output span для response/value; достатньо canonical `wireSize<T>` для exact T |
-| `resource::Status::BufferTooSmall` | Read/LIST buffer з урахуванням цілого token/path і protocol header |
+| `DispatchStatus::WorkspaceTooSmall` | The caller's scratch; for one Model operation the bound is `model.maxScratch()` |
+| `DispatchStatus::BufferTooSmall` | The output span for the response or value; the canonical `wireSize<T>` is enough for an exact T |
+| `resource::Status::BufferTooSmall` | The READ or LIST buffer, counting a whole token or path and the protocol header |
 
-32 B local budget — storage policy encoded endpoint, не розмір packet.
-Малий local endpoint може працювати з empty Workspace; великий Request або
-owning result потребує його. `model.maxScratch()` не є receive buffer size
-і не розмір Response на wire.
+The 32 B local budget is the encoded endpoint's storage policy, not a packet
+size. A small local endpoint can work with an empty Workspace; a large Request
+or an owning result needs one. `model.maxScratch()` is not a receive buffer size
+and not the size of a Response on the wire. `ts::WorkspaceStorage<model.maxScratch()>`
+owns correctly aligned bytes for it.
 
-Один Workspace використовуйте для серіалізованих synchronous operations.
-Для parallel calls потрібні окремі buffers/Workspace або зовнішній lock.
-Backing bytes мусять жити довше за Workspace та всі активні leases.
+Use one Workspace for serialized synchronous operations. Parallel calls need
+separate buffers and Workspaces or an outside lock. The backing bytes must
+outlive the Workspace and every active lease.
 
-## Чому не серіалізується packed struct або memory dump?
+## Why is a packed struct or a memory dump not serialized?
 
-Codec працює зі звичайними C++ members і передає canonical little-endian
-values без native padding. У packed member адреса може не підходити для
-звичайного reference; такий тип не є supported reflected DTO.
+The codec works with ordinary C++ members and carries canonical little-endian
+values without native padding. A packed member's address may not suit an
+ordinary reference; such a type is not a supported reflected DTO.
 
-Перетворіть зовнішній packed packet у звичайний aligned aggregate, а далі
-передайте його telemetry. Для готового raw binary файла, який вам не потрібно
-розкладати на telemetry types, можна використати `resource::BytesFile`.
+Convert an outside packed packet to an ordinary aligned aggregate, then pass it
+to telemetry. For a ready raw binary file you do not need to lay out into
+telemetry types, a `resource::BytesFile` does.
 
-## Можна додати string, vector, pointer, довільний клас?
+## Can I add a string, a vector, a pointer, any class?
 
-Wire type model обмежений bool, підтримуваними числами, enum, fixed arrays,
-ordinary aggregates та void у відповідних місцях. `std::string`, `std::vector`,
-raw pointer і довільний private class не стають wire payload автоматично.
-Application class може бути owner methods; його response/request має бути
-supported DTO. Для власного file format реалізуйте provider, який працює з
-bytes. Повний список обмежень є у [Native API](NativeApi.md).
+The wire type model is limited to bool, the supported numbers, enums, fixed
+arrays, ordinary aggregates and void where it fits. `std::string`,
+`std::vector`, a raw pointer and an arbitrary private class do not become a
+wire payload by themselves. An application class can own the methods; its
+response and request must be supported DTOs. For a file format of your own,
+write a provider that works with bytes. The whole list of limits is in the
+[Native API](NativeApi.md).
 
-## field() має unit/default/limits аргументи?
+## Does field() take unit, default or limits arguments?
 
-Не аргументи, а опції після binding:
-`ts::field("Rate", rate).range(100, 10000).unit("Hz").defaultValue(1000)`. Для
-членів структури й аргументів Command/Service їх задає
-`TypeReflection<T>::limits` ([Value limits](ValueLimits.md)). У descriptor вони
-лише підказка клієнту: прикладну межу однаково перевіряє
-setter/Command/Service. Persistence реалізує application storage. Технічні
-`telemetry::Limits` обмежують складність і розмір type model, а не допустиму
-напругу чи струм.
+Not arguments, but options after the binding:
+`ts::field("Rate", rate).range(100, 10000).unit("Hz").defaultValue(1000)`. For a
+struct's members and a Command's or Service's arguments,
+`TypeReflection<T>::limits` sets them ([Value limits](ValueLimits.md)). In the
+descriptor they are only a hint to the client: the setter, Command or Service
+still checks the application's bound. Persistence is the application's
+storage. The technical `telemetry::Limits` bound the type model's complexity
+and size, not an acceptable voltage or current.
 
-## Callback повернув Busy / InvalidValue, а dispatch — Ok
+## The callback returned Busy / InvalidValue, and dispatch is Ok
 
-Це два різні рівні. `dispatch == Ok` означає, що library operation дійшла до
-endpoint result. `endpointStatus` повідомляє, чи application застосувала
-значення / виконала дію. Перевіряйте обидва; не відображайте «успіх», якщо
-setter повернув `Busy` або `InvalidValue`.
+These are two levels. `dispatch == Ok` means the library's operation reached
+the endpoint's result. `endpointStatus` says whether the application applied
+the value or performed the action. Check both; do not show "success" when the
+setter returned `Busy` or `InvalidValue`.
 
-Read-only Field може повернути `WriteResult::ReadOnly` без виклику setter.
-Encoded read має dispatch і byte count, без setter status. Service payload
-існує тільки при успішному Service result. Надсилайте рівно committed
-`written` bytes, а не весь response array.
+A read-only Field may return `WriteResult::ReadOnly` without running the
+setter. An encoded read has a dispatch and a byte count, no setter status. A
+Service's payload exists only with a successful Service result. Send exactly
+the committed `written` bytes, not the whole response array.
 
-## Я додав /settings.bin. Де він створився на Flash?
+## I added /settings.bin. Where was it created on Flash?
 
-`file("/settings.bin", provider)` реєструє path і callbacks. Воно не створює
-storage або файл у FatFs. State належить provider: RAM array, Flash backend,
-logger або serializer. Filesystem зберігає descriptors і маршрутизує за
-index; path залишається плоскою назвою.
+`file("/settings.bin", provider)` registers a path and callbacks. It creates no
+storage and no file in FatFs. The state is the provider's: a RAM array, a Flash
+backend, a logger or a serializer. The filesystem keeps descriptors and routes
+by index; the path stays a flat name.
 
-Для сталих read-only bytes використайте `BytesFile`. Для записуваного файла
-реалізуйте `size()` і `write()`; для читання — `read()`. Обидві операції
-повертають progress і cursor; partial transfer продовжується з повернутого
-`next`, не обов'язково з `cursor + count`.
+For constant read-only bytes use `BytesFile`. For a writable file implement
+`size()` and `write()`; for reading, `read()`. Both report progress and a
+cursor; a partial transfer continues from the returned `next`, not necessarily
+from `cursor + count`.
 
-## BytesFile є writable або telemetry ValuesFile приймає WRITE?
+## Is BytesFile writable, or does the telemetry ValuesFile take a WRITE?
 
-Ні. `BytesFile`, DescriptorFile і ValuesFile — read-only providers.
-`FileView::writable()` показує declared capability provider; `stat()` також
-повертає flags. Для зміни Field використайте `writeFieldEncoded` або native
-`write/writeAs`, а для власного settings file — writable provider.
+No. `BytesFile`, DescriptorFile and ValuesFile are read-only providers.
+`FileView::writable()` shows the provider's declared capability; `stat()`
+returns the flags too. To change a Field use `writeFieldEncoded` or the native
+`write/writeAs`, and for a settings file of your own a writable provider.
 
-## Навіщо cursor u64, якщо ID u32?
+## Why a u64 cursor when the ID is u32?
 
-Це різні речі. FileIndex/PackedId вибирає entry. Cursor — opaque state
-продовження read/write. Byte provider може використати offset; serializer
-може закодувати свій стан, logger — sequence. Generic resource core не
-перетворює cursor на byte offset і не підміняє повернутий provider cursor.
+They are different things. A FileIndex or PackedId chooses an entry. A cursor
+is the opaque state of continuing a read or write. A byte provider may use an
+offset; a serializer may encode its state, a logger a sequence. The generic
+resource core does not turn a cursor into a byte offset and does not substitute
+the cursor the provider returned.
 
-## TCP/UART надіслав половину packet або кілька packets одразу
+## TCP or UART delivered half a packet, or several at once
 
-Додайте application framing перед library processor. Receiver накопичує
-дані у bounded buffer, виділяє complete packets і викликає processor один
-раз на кожний із них. На disconnect/втраті framing state його потрібно
-очистити за правилами transport. Готовий приклад і формат його framing
-наведені у [transport walkthrough](TransportWalkthrough.md).
+Add application framing before the library's processor. The receiver gathers
+data in a bounded buffer, separates complete packets and calls the processor
+once for each. On a disconnect or lost framing its state is cleared by the
+transport's rules. `tcp::DeviceServer` does this for a TCP stream
+(`receive()`, which reports how much it took) and takes whole COBS frames on a
+UART (`receiveFrame()`). The ready example and its framing format are in the
+[transport walkthrough](TransportWalkthrough.md).
 
-## Чи буде Command виконана двічі після retry?
+## Will a Command run twice after a retry?
 
-Command може виконатися повторно, якщо ви знову передали packet у processor.
-Callback може відмовити або сам обробляти повтори; library не створює dedupe
-або exactly-once state. Request correlation і retry policy належать transport
-та application. Особливо врахуйте це для commands із побічною дією.
+A Command may run again if you hand the packet to the processor again. The
+callback may refuse or handle repeats itself; the library keeps no dedupe or
+exactly-once state. Request correlation and the retry policy belong to the
+transport and the application. Mind this especially for commands with side
+effects. The SDK's hosts do not retry device work unless you choose the
+`RetryingEncodedBackend`, which says it may run an endpoint again.
 
-## Дані змінюються іншою task під час encode
+## Another task changes the data during encode
 
-Серіалізуйте доступ, поверніть coherent snapshot за значенням або надайте
-stable borrowed object із lock, який охоплює весь encode. Lock тільки на
-час getter не захищає borrowed reference після повернення. Окремі atomic
-members не гарантують coherent multi-field snapshot.
-Практичні варіанти — у [ApplicationIntegration](ApplicationIntegration.md).
+Serialize access, return a coherent snapshot by value, or give a stable
+borrowed object under a lock that covers the whole encode. A lock held only
+during the getter does not protect a borrowed reference after it returns.
+Separate atomic members do not make a coherent multi-field snapshot. Practical
+options, and which calls may run in an interrupt, are in
+[ApplicationIntegration](ApplicationIntegration.md).
 
-## Що читати далі?
+## What to read next?
 
-| Потрібно | Документ |
+| Need | Document |
 | --- | --- |
-| Повторити першу working integration | [GettingStarted](GettingStarted.md) |
+| Repeat the first working integration | [GettingStarted](GettingStarted.md) |
 | Methods, business logic, slots, lifetime, concurrency | [ApplicationIntegration](ApplicationIntegration.md) |
-| Receive chunks → operation → reply, files | [TransportWalkthrough](TransportWalkthrough.md) |
-| Точні API signatures та всі supported binding forms | [NativeApi](NativeApi.md) |
-| Ресурсний wire contract та provider API | [TransportAndResources](TransportAndResources.md) |
+| Received chunks to an operation and a reply, files | [TransportWalkthrough](TransportWalkthrough.md) |
+| The exact API signatures and every supported binding form | [NativeApi](NativeApi.md) |
+| The resource wire contract and the provider API | [TransportAndResources](TransportAndResources.md) |

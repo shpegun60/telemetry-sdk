@@ -1,75 +1,80 @@
-# Model: дерево груп і structural types
+# Model: the group tree and structural types
 
-Автори: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
+Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
-[Посібник](README.md) · [API Overview](APIOverview.md) · [Таблиці й каталоги](TablesAndCatalogs.md) ·
-[Codec і Workspace](CodecAndWorkspace.md) · [Descriptor і Values](DescriptorAndValues.md)
+[Guide](README.md) · [API Overview](APIOverview.md) · [Tables and catalogs](TablesAndCatalogs.md) ·
+[Codec and Workspace](CodecAndWorkspace.md) · [Descriptor and Values](DescriptorAndValues.md)
 
-`Model` збирає дерево груп із Fields, Commands і Services та виводить із їхніх
-C++ типів один `TypeRegistry`. Він дає runtime indexes, спільні TypeIds і межі buffer/scratch
-для encoded operations. Значення пристрою залишаються у application owners;
-модель позичає каталоги, а registry описує лише структуру типів.
+`Model` assembles a tree of groups with Fields, Commands and Services and derives
+one `TypeRegistry` from their C++ types. It provides runtime indexes, shared
+TypeIds and buffer and scratch bounds for encoded operations. The device's values
+stay in the application's owners; the model borrows the catalogs, and the registry
+describes only the structure of the types.
 
-Це canonical сторінка побудови Model, reflection/type metadata та
-[encoded access](#encoded-api-catalog-index-або-modelview). Для локального
-native доступу до однієї local table Model не створюють. Standalone Codec і
-generic Resource — незалежні сценарії.
+This is the canonical page for building a Model, for reflection and type
+metadata, and for [encoded access](#encoded-api-a-catalog-index-or-a-modelview). For
+local native access to one local table no Model is created. The standalone Codec
+and the generic Resource are independent scenarios.
 
-**Одна форма — дерево груп.** `ts::group(name, items...)` і
-`Model{branches...}` описують пристрій, шляхи й handles адресують endpoints
-([нижче](#group-tree-модель-із-файлів-гілок)). Це єдиний шлях: плоску
-`Model{fields, commands, services}`, catalog tables, публічний `makeId` і
-typed доступ за ID прибрано ([міграція](../StructuredTelemetryV3MigrationGuide.md#one-way-the-group-tree-paths-and-handles)). Catalog engine під
-деревом внутрішній ([Tables and catalogs](TablesAndCatalogs.md)).
+**One form - a tree of groups.** `ts::group(name, items...)` and
+`Model{branches...}` describe the device, and paths and handles address the
+endpoints ([below](#group-tree-a-model-from-branch-files)). This is the only way: the
+flat `Model{fields, commands, services}`, the catalog tables, the public `makeId`
+and typed access by ID are gone ([migration](../StructuredTelemetryV3MigrationGuide.md#one-way-the-group-tree-paths-and-handles)). The catalog engine under the
+tree is internal ([Tables and catalogs](TablesAndCatalogs.md)).
 
-Поточна реалізація міститься у [GroupTree.hpp](../../lib/telemetry/model/GroupTree.hpp),
+The current implementation is in [GroupTree.hpp](../../lib/telemetry/model/GroupTree.hpp),
 [TreePath.hpp](../../lib/telemetry/model/TreePath.hpp), [Model.hpp](../../lib/telemetry/model/Model.hpp),
-[Registry.hpp](../../lib/telemetry/type/Registry.hpp) та
-[Descriptor.hpp](../../lib/telemetry/type/Descriptor.hpp). Ця сторінка описує
-наявний C++20 API.
+[Registry.hpp](../../lib/telemetry/type/Registry.hpp) and
+[Descriptor.hpp](../../lib/telemetry/type/Descriptor.hpp). This page describes the
+existing C++20 API.
 
-## Навігація
+<a id="навігація"></a>
 
-- [Group tree: модель із файлів гілок](#group-tree-модель-із-файлів-гілок)
-- [Ролі об'єктів](#ролі-обєктів)
+## Navigation
+
+- [Group tree: a model from branch files](#group-tree-a-model-from-branch-files)
+- [Roles of the objects](#roles-of-the-objects)
 - [Model API](#model-api)
-- [Typed access і runtime access](#typed-access-і-runtime-access)
-- [Encoded API: catalog index або ModelView](#encoded-api-catalog-index-або-modelview)
-- [Encoded результати й порядок перевірок](#encoded-результати-й-порядок-перевірок)
-- [Headers, compiled sources та ABI](#headers-compiled-sources-та-abi)
+- [Typed access and runtime access](#typed-access-and-runtime-access)
+- [Encoded API: a catalog index or a ModelView](#encoded-api-a-catalog-index-or-a-modelview)
+- [Encoded results and the order of checks](#encoded-results-and-the-order-of-checks)
+- [Headers, compiled sources and ABI](#headers-compiled-sources-and-abi)
 - [ModelView](#modelview)
-- [TypeRegistry і TypeDescriptor](#typeregistry-і-typedescriptor)
-- [Positional roots і registry roots](#positional-roots-і-registry-roots)
-- [Reflection та форма payload](#reflection-та-форма-payload)
-- [Порядок IDs і зміни declaration](#порядок-ids-і-зміни-declaration)
-- [Межі та порожні категорії](#межі-та-порожні-категорії)
-- [Lifetime, synchronization і ABI](#lifetime-synchronization-і-abi)
+- [TypeRegistry and TypeDescriptor](#typeregistry-and-typedescriptor)
+- [Positional roots and registry roots](#positional-roots-and-registry-roots)
+- [Reflection and the payload shape](#reflection-and-the-payload-shape)
+- [The order of IDs and declaration changes](#the-order-of-ids-and-declaration-changes)
+- [Limits and empty categories](#limits-and-empty-categories)
+- [Lifetime, synchronization and ABI](#lifetime-synchronization-and-abi)
 
-## Group tree: модель із файлів гілок
+<a id="group-tree-модель-із-файлів-гілок"></a>
 
-Пристрій із багатьма підсистемами описує кожну в окремому файлі гілки: один
-вираз без таблиць і IDs. Гілки монтуються в одну Model.
-`ts::group(name, items...)` приймає subgroups, Fields, Commands і Services у
-будь-якій суміші; група може бути порожньою і може монтувати іншу гілку.
-Повний приклад такого компонування, з класами, які нічого не знають про
-telemetry, — [group_tree](../../examples/group_tree/README.md).
+## Group tree: a model from branch files
+
+A device with many subsystems describes each in its own branch file: one
+expression with no tables and no IDs. The branches are mounted into one Model.
+`ts::group(name, items...)` accepts subgroups, Fields, Commands and Services in
+any mixture; a group may be empty and may mount another branch. A complete example
+of such a layout, with classes that know nothing about telemetry, is
+[group_tree](../../examples/group_tree/README.md).
 
 ```cpp
-// adc/AdcTelemetry.hpp - сам Adc.hpp нічого не знає про telemetry
+// adc/AdcTelemetry.hpp - Adc.hpp itself knows nothing about telemetry
 inline constexpr auto branch = ts::group("adc",
     ts::group("channel1", ts::field<&Adc::gain<0>, &Adc::setGain<0>>("Gain", instance)),
     ts::group("channel2", ts::field<&Adc::gain<1>, &Adc::setGain<1>>("Gain", instance)),
-    ts::field<&Adc::config, &Adc::setConfig>("Config", instance),   // тип adc::Config
+    ts::field<&Adc::config, &Adc::setConfig>("Config", instance),   // type adc::Config
     ts::command<&Adc::reset>("Reset", instance),
     ts::service<&Adc::calibrate>("Calibrate", instance));
 
-// Telemetry.hpp - єдина точка композиції
+// Telemetry.hpp - the single point of composition
 inline constexpr telemetry::Model model{adc::tlm::branch, metrology::tlm::branch};
 inline constexpr telemetry::descriptor::Descriptor descriptor{model};   // v3.1, GroupTree
 
-// Named handles: шлях перевіряється тут, один раз.
+// Named handles: the path is checked here, once.
 inline constexpr auto gain1 = telemetry::endpoint<model, "adc/channel1/Gain">;
-inline constexpr auto rate = telemetry::endpoint<model, "adc/Config.rateHz">; // лише читання
+inline constexpr auto rate = telemetry::endpoint<model, "adc/Config.rateHz">; // read only
 inline constexpr auto reset = telemetry::endpoint<model, "adc/Reset">;
 inline constexpr auto calibrate = telemetry::endpoint<model, "adc/Calibrate">;
 
@@ -80,120 +85,135 @@ reset.call();                            // CommandResult
 calibrate.call(adc::Reference{1.25f});   // ServiceResult<adc::Offset>
 ```
 
-- Дерево розгортається в pre-order під час компіляції: група, потім її
-  subgroups у порядку оголошення. Позиція групи є group-частиною кожного
-  PackedId у всіх трьох families (`adc` 0, `adc/channel1` 1, ...); entries
-  зберігають порядок оголошення всередині своєї family. Кожна family має
-  звичний catalog array, тепер по одному рядку на групу, порожньому там, де
-  група не має цієї family. Dispatch лишається O(1) через незмінний
-  `ModelView`, а structured ABI revision лишається 6.
-- Model володіє tables кожної групи й трьома внутрішніми catalogs; її не можна
-  копіювати чи переміщувати. `model.fields()`, `commands()` і `services()` дають
-  runtime-ID доступ і traversal ([нижче](#typed-access-і-runtime-access)).
-- Імена в дереві є сегментами шляху: без `/`, `.`, `[`, `]` і `\`, унікальні
-  серед усього, що містить група (subgroups і endpoints усіх трьох families).
-  Порушення будь-якого правила — build error у тому `ts::group`, що його
-  порушує. Стелі задає profile descriptor: `maxGroupDepth` 8 рівнів,
-  `maxNameBytes` 64, `maxPathBytes` 256.
+- The tree is expanded in pre-order at compile time: a group, then its subgroups
+  in declaration order. A group's position is the group part of every PackedId in
+  all three families (`adc` 0, `adc/channel1` 1, ...); entries keep declaration
+  order inside their family. Every family has the usual catalog array, now with
+  one row per group, empty where the group has no such family. Dispatch stays O(1)
+  through the unchanged `ModelView`, and the structured ABI revision stays 6.
+- The Model owns the tables of every group and the three internal catalogs; it
+  cannot be copied or moved. `model.fields()`, `commands()` and `services()` give
+  runtime-ID access and traversal ([below](#typed-access-and-runtime-access)).
+- Names in the tree are path segments: without `/`, `.`, `[`, `]` and `\`, and
+  unique among everything a group contains (subgroups and the endpoints of all
+  three families). Breaking any rule is a build error in the `ts::group` that
+  breaks it. The ceilings are set by the descriptor profile: `maxGroupDepth` 8
+  levels, `maxNameBytes` 64, `maxPathBytes` 256.
 
-### Шлях до endpoint
+<a id="шлях-до-endpoint"></a>
 
-Один запис шляху для всіх: групи та endpoint через `/`, далі `.member` і
-`[i]` за потреби: `adc/channel1/Gain`, `adc/Config.rateHz`,
-`adc/Status.raw[1]`, `metrology/Config`. Рядок групи не має кінцевого `/`.
-Той самий текст приймають ключі Dynamic clients, `RuntimeSchema::findEndpoint(path)`,
-`inspect` генератора і compile-time доступ пристрою нижче. У дереві імена не
-містять службових символів, тому шлях однозначний; плоский descriptor зберігає
-будь-який UTF-8 в іменах, і host екранує такі символи в шляху через `\`.
+### The path to an endpoint
+
+One notation for a path serves everyone: groups and the endpoint joined by `/`,
+then `.member` and `[i]` if needed: `adc/channel1/Gain`, `adc/Config.rateHz`,
+`adc/Status.raw[1]`, `metrology/Config`. A group string has no trailing `/`. The
+same text is accepted by the keys of Dynamic clients,
+`RuntimeSchema::findEndpoint(path)`, the generator's `inspect` and the device's
+compile-time access below. In the tree the names contain no special characters, so
+a path is unambiguous; a flat descriptor keeps any UTF-8 in names, and the host
+escapes such characters in a path with `\`.
 
 ### Named handles
 
-`telemetry::endpoint<model, "path">` розв'язує шлях один раз, там, де handle
-оголошено, і далі працює через крапку: `gain1.read()`, `gain1.write(2.5f)`,
-`reset.call()`. Model має бути `constexpr` зі static storage, тому handles
-оголошують після неї, у файлі композиції; файл гілки моделі не знає.
+`telemetry::endpoint<model, "path">` resolves the path once, where the handle is
+declared, and then works through a dot: `gain1.read()`, `gain1.write(2.5f)`,
+`reset.call()`. The Model has to be `constexpr` with static storage, so handles
+are declared after it, in the composition file; the branch file does not know the
+model.
 
-| Член handle | Значення |
+| Handle member | Meaning |
 | --- | --- |
-| `id` | `PackedId` endpoint, той самий, що дає `idOf<model, path>()` |
-| `kind` | `reflection::EndpointKind::Field`, `Command` або `Service` |
-| `member` | `true` для handle члена чи елемента Field |
-| `Value` | Тип, який вибирає `read()`: увесь Field або член; `void` для Command/Service |
-| `Definition` | Конкретна `FieldDefinition`, `CommandDefinition` чи `ServiceDefinition` із її `Value`, `Request`, `Response` |
-| `read()` | Field: те саме, що `read<model, path>()` |
-| `write(value)` | Лише цілий Field; тип значення перевіряється, як у `write<model, path>()` |
-| `call(args...)` | Command або Service з їхніми native arguments |
+| `id` | The endpoint's `PackedId`, the same as `idOf<model, path>()` gives |
+| `kind` | `reflection::EndpointKind::Field`, `Command` or `Service` |
+| `member` | `true` for a handle of a member or element of a Field |
+| `Value` | The type `read()` selects: the whole Field or a member; `void` for a Command or Service |
+| `Definition` | The concrete `FieldDefinition`, `CommandDefinition` or `ServiceDefinition` with its `Value`, `Request`, `Response` |
+| `read()` | Field: the same as `read<model, path>()` |
+| `write(value)` | Only a whole Field; the value type is checked as in `write<model, path>()` |
+| `call(args...)` | A Command or Service with their native arguments |
 
-- Шлях, що нічого не називає, називає групу, член не-struct або елемент за
-  межами масиву, — build error в рядку оголошення handle; trace показує шлях
-  як `EndpointPath<N>{"..."}`.
-- Handle — порожній object: PackedId і тип значення є частиною його типу.
-  Виклик компілюється в той самий код, що `read<model, path>()` і внутрішній
-  typed доступ engine за ID, і текст шляху не потрапляє в image. [Group-tree suite](../../tests/structured/group_tree/README.md)
-  порівнює ARM-код усіх трьох форм.
-- Handle члена (`"adc/Config.rateHz"`) лише читає: getter виконується для всього
-  Field, повертається вибрана частина в `std::optional`. `write()` на ньому —
-  build error, бо запис члена був би прихованим read-modify-write, а wire
-  записує цілі Fields. `read()` на Command, `write()` на Command чи Service і
-  `call()` на Field — так само build errors із поясненням.
-- Field без setter приймає `write()` і повертає `WriteResult::ReadOnly`, як і
-  `write<model, path>()`.
+- A path that names nothing, names a group, a member of a non-struct or an element
+  beyond an array is a build error in the handle's declaration line; the trace
+  shows the path as `EndpointPath<N>{"..."}`.
+- A handle is an empty object: the PackedId and the value type are part of its
+  type. A call compiles to the same code as `read<model, path>()` and the engine's
+  internal typed access by ID, and the path text does not reach the image. The
+  [group-tree suite](../../tests/structured/group_tree/README.md) compares the ARM
+  code of all three forms.
+- A member handle (`"adc/Config.rateHz"`) only reads: the getter runs for the
+  whole Field and the chosen part is returned in a `std::optional`. `write()` on
+  it is a build error, because a member write would be a hidden read-modify-write,
+  while the wire writes whole Fields. `read()` on a Command, `write()` on a
+  Command or Service and `call()` on a Field are likewise build errors with an
+  explanation.
+- A Field without a setter accepts `write()` and returns `WriteResult::ReadOnly`,
+  as `write<model, path>()` does.
 
-### Вільні функції шляху
+<a id="вільні-функції-шляху"></a>
 
-Для разового доступу без handle лишаються вільні функції з тим самим шляхом:
+### Free path functions
+
+For a one-off access without a handle the free functions remain, with the same
+path:
 
 ```cpp
 const auto gain = telemetry::read<model, "adc/channel1/Gain">();        // std::optional<float>
-const auto rate = telemetry::read<model, "adc/Config.rateHz">();        // член Field
-const auto status = telemetry::write<model, "adc/channel2/Gain">(2.5f); // лише цілі Fields
-const auto reset = telemetry::call<model, "adc/Reset">();               // Command або Service
-static_assert(model.idOf<"adc/channel1/Gain">() == 0x00010000u); // група 1, позиція 0
+const auto rate = telemetry::read<model, "adc/Config.rateHz">();        // a member of a Field
+const auto status = telemetry::write<model, "adc/channel2/Gain">(2.5f); // whole Fields only
+const auto reset = telemetry::call<model, "adc/Reset">();               // a Command or a Service
+static_assert(model.idOf<"adc/channel1/Gain">() == 0x00010000u); // group 1, position 0
 ```
 
-- `read<>` приймає Field, його член або елемент: виконує getter усього Field і
-  повертає вибрану частину в `std::optional`, не додаючи в image ні рядків,
-  ні таблиць. `write<>` приймає цілі Fields, `call<>` — Commands і Services.
-- C++20 не може прочитати імена об'єкта у його власній member function під
-  час компіляції, тому Model — template argument у `read`, `write`, `call`,
-  `idOf` та `endpoint`; `model.idOf<"...">()` — єдина member форма, consteval
-  виклик на constexpr model.
-- Публічного `makeId` і typed доступу за compile-time ID немає: ID відомого
-  endpoint дає `idOf<model, path>()` або `handle.id`. ID — позиція в одному descriptor;
-  клієнт зберігає його разом із fingerprint
+- `read<>` accepts a Field, its member or an element: it runs the getter of the
+  whole Field and returns the chosen part in a `std::optional`, adding neither
+  strings nor tables to the image. `write<>` accepts whole Fields, `call<>`
+  Commands and Services.
+- C++20 cannot read an object's names inside its own member function at compile
+  time, so the Model is a template argument in `read`, `write`, `call`, `idOf` and
+  `endpoint`; `model.idOf<"...">()` is the only member form, a consteval call on a
+  constexpr model.
+- There is no public `makeId` and no typed access by a compile-time ID: the ID of
+  a known endpoint is given by `idOf<model, path>()` or `handle.id`. An ID is a
+  position in one descriptor; a client keeps it together with the fingerprint
   ([WireV3: PackedId](../WireV3.md#packedid)).
 
-### Імена типів у дереві
+<a id="імена-типів-у-дереві"></a>
 
-Кожен enum і struct отримує ім'я автоматично: найближчий scope і власне ім'я
-типу. Тому два `Config` із різних гілок стають `adc::Config` і
-`metrology::Config`, без жодного рядка в файлах гілок. Override через
-`TypeReflection` пишуть у файлі гілки, якій належить тип, перед її group
-expression. Правила, override і вимкнення імен —
-[Fields: імена типів у descriptor](Fields.md#8-імена-типів-у-descriptor).
+### Type names in the tree
 
-### Ті самі шляхи в клієнтах
+Every enum and struct gets a name automatically: the nearest scope and the type's
+own name. So two `Config`s from different branches become `adc::Config` and
+`metrology::Config`, without a single line in the branch files. An override
+through `TypeReflection` is written in the file of the branch that owns the type,
+before its group expression. The rules, the override and turning names off are in
+[Fields: type names in the descriptor](Fields.md#8-імена-типів-у-descriptor).
 
-Static C++ клієнт (`device.read<"adc/Config">(cb)`, `device.adc.Config`),
-TS/JS (`await device.read('adc/Config')`) і Dynamic клієнт
-(`client.endpoint("adc/Config")`) приймають той самий шлях:
-[одна операція в чотирьох місцях](APIOverview.md#одна-операція-в-чотирьох-місцях).
+<a id="ті-самі-шляхи-в-клієнтах"></a>
 
-## Ролі об'єктів
+### The same paths in the clients
 
-| Об'єкт | Що він містить | Для чого потрібний |
+The Static C++ client (`device.read<"adc/Config">(cb)`, `device.adc.Config`),
+TS/JS (`await device.read('adc/Config')`) and the Dynamic client
+(`client.endpoint("adc/Config")`) accept the same path:
+[one operation in four places](APIOverview.md#одна-операція-в-чотирьох-місцях).
+
+<a id="ролі-обєктів"></a>
+
+## Roles of the objects
+
+| Object | What it holds | What it is for |
 | --- | --- | --- |
-| Application owner / callable / slot | Прикладний стан або callback target | Виконати getter, setter, Command чи Service |
-| `FieldDefinition`, `CommandDefinition`, `ServiceDefinition` | Ім'я та native binding | Зберегти точну C++ сигнатуру і target |
-| `ts::group(name, items...)` | Назву групи, definitions і підгрупи | Гілка дерева; шлях `group/.../endpoint` |
-| `Model{branches...}` | Розгорнуте дерево: tables кожної групи, три внутрішні catalogs і тип `Registry` | Зіставити всі endpoint types та runtime families; шляхи й handles |
-| `endpoint<model, "path">` | PackedId, family і тип значення в типі handle | Native `read()`, `write()`, `call()` без тексту шляху в image |
-| `model.fields()`, `commands()`, `services()` | Позичений доступ до catalogs моделі | Runtime-ID доступ (`visit`, `readAs<T>(id)`, `writeAs(id, v)`, `call(id)`, `call<Reply>(id)`, `callRaw`) і traversal |
-| Local table (`FieldTable`, ...) | Власні definitions і похідні runtime entries без Model | Typed position access та перевірений runtime selection |
-| `ModelView` | Позичені runtime indexes і паралельні TypeId catalogs | Передати повну модель до compiled adapter чи provider |
-| `TypeRegistry` | Статичні descriptors точних C++ типів | Призначити TypeIds і описати залежності типів |
-| `reflection` | Member, enum і callable facts | Перевірити payload shape та побудувати structural metadata |
-| Codec | Canonical bytes конкретного native payload | Encode або decode у existing object / scoped Workspace object |
+| Application owner / callable / slot | Application state or a callback target | Run a getter, setter, Command or Service |
+| `FieldDefinition`, `CommandDefinition`, `ServiceDefinition` | A name and a native binding | Keep the exact C++ signature and target |
+| `ts::group(name, items...)` | The group name, definitions and subgroups | A branch of the tree; the path `group/.../endpoint` |
+| `Model{branches...}` | The expanded tree: the tables of every group, three internal catalogs and the `Registry` type | Match all endpoint types and runtime families; paths and handles |
+| `endpoint<model, "path">` | The PackedId, the family and the value type in the handle's type | Native `read()`, `write()`, `call()` without path text in the image |
+| `model.fields()`, `commands()`, `services()` | Borrowed access to the model's catalogs | Runtime-ID access (`visit`, `readAs<T>(id)`, `writeAs(id, v)`, `call(id)`, `call<Reply>(id)`, `callRaw`) and traversal |
+| Local table (`FieldTable`, ...) | Its own definitions and derived runtime entries without a Model | Typed position access and checked runtime selection |
+| `ModelView` | Borrowed runtime indexes and parallel TypeId catalogs | Pass the whole model to a compiled adapter or provider |
+| `TypeRegistry` | Static descriptors of the exact C++ types | Assign TypeIds and describe type dependencies |
+| `reflection` | Member, enum and callable facts | Check the payload shape and build structural metadata |
+| Codec | The canonical bytes of a particular native payload | Encode or decode into an existing object / a scoped Workspace object |
 
 ```mermaid
 flowchart TD
@@ -213,134 +233,145 @@ flowchart TD
     A[Independent supported C++ DTO] --> K
 ```
 
-У дереві native виклик іде через handle або вільні функції шляху:
-`ts::endpoint<model, path>`, `ts::read/write/call<model, path>()`. Сам `Model`
-не має member `read<...>()`, `write<...>()` чи `call<...>()`, бо C++20 не може
-взяти constexpr model зі свого `this`; `model.idOf<"...">()` — єдина member
-форма.
+In the tree a native call goes through a handle or the free path functions:
+`ts::endpoint<model, path>`, `ts::read/write/call<model, path>()`. The `Model`
+itself has no member `read<...>()`, `write<...>()` or `call<...>()`, because C++20
+cannot take a constexpr model from its own `this`; `model.idOf<"...">()` is the
+only member form.
 
-| Сценарій | Мінімально потрібні об'єкти |
+| Scenario | Minimum objects needed |
 | --- | --- |
-| Native доступ за шляхом | Application owner/binding, `ts::group` і constexpr `Model` зі static storage |
-| Native runtime ID | Constexpr `Model`; `model.fields()`, `commands()` чи `services()` |
-| Native local position | Application owner/binding і local table, без Model |
-| Compiled encoded adapter | Узгоджений `ModelView`, wire buffers та Workspace; звичайний спосіб створення view — `model.view()` |
-| Standalone Codec | Supported native T та bytes; Workspace лише для new-object decode |
-| Generic Resource | Paths/providers і filesystem; telemetry tables та Model не потрібні |
+| Native access by path | An application owner or binding, `ts::group` and a constexpr `Model` with static storage |
+| Native runtime ID | A constexpr `Model`; `model.fields()`, `commands()` or `services()` |
+| Native local position | An application owner or binding and a local table, no Model |
+| Compiled encoded adapter | A coherent `ModelView`, wire buffers and a Workspace; the usual way to create a view is `model.view()` |
+| Standalone Codec | A supported native T and bytes; a Workspace only for a new-object decode |
+| Generic Resource | Paths, providers and a filesystem; telemetry tables and a Model are not needed |
 
-## Positional roots і registry roots
+<a id="positional-roots-і-registry-roots"></a>
 
-Таблиці й каталоги мають два різні compile-time списки:
+## Positional roots and registry roots
 
-`RootTypes` і `RegistryRootTypes` — публічні контракти для метаданих,
-призначені для авторів адаптерів і перевірок на етапі компіляції. Для читання, запису
-й викликів використовуйте шляхи й handles; для інформації про типи —
-`model.types()` і `Model::typeId<T>()`. `RegistryRootTypes` не визначає
-endpoint IDs, кількість рядків чи бізнес-логіку застосунку.
+Tables and catalogs have two different compile-time lists:
 
-| Alias | Порядок і кількість | Споживач |
+`RootTypes` and `RegistryRootTypes` are public metadata contracts meant for
+authors of adapters and compile-time checks. For reading, writing and calls use
+paths and handles; for type information use `model.types()` and
+`Model::typeId<T>()`. `RegistryRootTypes` does not define endpoint IDs, the number
+of rows or the application's business logic.
+
+| Alias | Order and count | Consumer |
 | --- | --- | --- |
-| `RootTypes` | Усі declared roots; повтори зберігаються | Positional metadata, кількість Field tokens у `ValuesFile` |
-| `RegistryRootTypes` | Унікальні normalized C++ типи; перше входження зберігається | Побудова `Model::Registry` |
+| `RootTypes` | All declared roots; repeats are kept | Positional metadata, the number of Field tokens in `ValuesFile` |
+| `RegistryRootTypes` | Unique normalized C++ types; the first occurrence is kept | Building `Model::Registry` |
 
-Field має один value root, Command — один request root, Service — пару
-request/response roots у порядку `Request0, Response0, Request1, Response1, ...`.
-`Void` також залишається у positional списку. У каталозі списки йдуть у порядку
-груп, а всередині груп — у порядку оголошення endpoints.
+A Field has one value root, a Command one request root, a Service a pair of
+request and response roots in the order `Request0, Response0, Request1,
+Response1, ...`. `Void` also stays in the positional list. In a catalog the lists
+go in group order, and inside groups in the order the endpoints are declared.
 
-Наприклад, 100 Fields одного типу мають `RootTypes::size == 100` і
-`RegistryRootTypes::size == 1`. Values зберігає всі 100 значень і 100 tokens
-плюс EOF; Registry описує спільний тип один раз. Кількість endpoints,
-packed IDs і positional TypeId arrays від дедуплікації не зменшуються.
+For example, 100 Fields of one type have `RootTypes::size == 100` and
+`RegistryRootTypes::size == 1`. Values keeps all 100 values and 100 tokens plus
+EOF; the Registry describes the shared type once. The number of endpoints, packed
+IDs and positional TypeId arrays is not reduced by the deduplication.
 
-Дедуплікація виконується в local table, потім між tables у каталозі.
-`Model` передає Registry ці скорочені списки в порядку Fields → Commands →
-Services. Registry, як і раніше, додає залежності перед типом-контейнером;
-однаковий wire shape не об'єднує різні C++ типи. TypeIds, canonical descriptor
-bytes і fingerprint тому не змінюються від самого скорочення повторених roots.
+Deduplication is done in the local table, then across tables in the catalog. The
+`Model` hands the Registry these reduced lists in the order Fields → Commands →
+Services. As before, the Registry adds dependencies before the container type; an
+identical wire shape does not merge different C++ types. So TypeIds, the canonical
+descriptor bytes and the fingerprint do not change from the reduction of repeated
+roots alone.
 
-Catalog-like adapter із колишнім `RootTypes` без `RegistryRootTypes` також
-приймається: Model виводить унікальні registry roots із його positional списку.
-Для адаптера з власним `RegistryRootTypes` цей alias має дотримуватися того
-самого порядку першого входження; він не може приховувати типи endpoints.
+A catalog-like adapter with the former `RootTypes` and no `RegistryRootTypes` is
+also accepted: the Model derives the unique registry roots from its positional
+list. For an adapter with its own `RegistryRootTypes` this alias has to follow the
+same order of first occurrence; it cannot hide endpoint types.
 
-Це оптимізація template computation. Вона не змінює runtime entry layouts,
-storage budget чи indexed dispatch і не гарантує побайтово однаковий ELF:
-конкретна спеціалізація `Model::Registry` та її symbol names можуть змінитися.
-Для великих проектів дивіться вимірювання й окремі compiler ceilings у
-[Scalability](../Scalability.md). Прямий `TypeRegistry<Roots...>` і далі приймає
-переданий користувачем список; hierarchical reduction стосується tables,
-catalogs і Model.
+This is an optimization of template computation. It does not change runtime entry
+layouts, the storage budget or indexed dispatch, and does not guarantee a
+byte-identical ELF: the particular specialization of `Model::Registry` and its
+symbol names may change. For large projects see the measurements and the separate
+compiler ceilings in [Scalability](../Scalability.md). A direct
+`TypeRegistry<Roots...>` still accepts the list the user passed; the hierarchical
+reduction concerns tables, catalogs and the Model.
 
 ## Model API
 
-| Виклик | Результат / дія |
+| Call | Result / action |
 | --- | --- |
-| `Model{branches...}` | Розгортає гілки `ts::group` під час компіляції й володіє їхніми tables; не копіюється й не переміщується |
-| `model.idOf<"path">()` | `consteval PackedId` endpoint за шляхом; хибний шлях дає compile error |
-| `model.fields()`, `model.commands()`, `model.services()` | Runtime-ID доступ і traversal: `visit(id, visitor)`, `readAs<T>(id)`, `writeAs(id, value)`, `call(id[, request])`, `call<Reply>(id[, request])`, `callRaw`, `forEach` |
-| `Model::Registry` | Тип повного registry, виведений із roots трьох families |
-| `model.types()` | `TypeRegistryView` на immutable type metadata; метод також доступний статично |
-| `model.typeId<T>()` | `consteval TypeId` точного нормалізованого C++ типу; відсутній тип дає compile error |
-| `model.fieldIndex()` | Позичений `FieldIndex` на runtime rows |
-| `model.commandIndex()` | Позичений `CommandIndex` на runtime rows |
-| `model.serviceIndex()` | Позичений `ServiceIndex` на runtime rows |
-| `model.view()` | Повний `ModelView` із indexes і matching TypeId catalogs |
-| `model.maxFieldScratch()` | Максимум read/write scratch серед Fields |
-| `model.maxCommandScratch()` | Максимум request scratch серед Commands |
-| `model.maxServiceScratch()` | Максимум одночасного request/result scratch серед Services |
-| `model.maxScratch()` | Максимум попередніх трьох меж для однієї encoded operation |
-| `model.maxFieldWireSize()` | Найбільший Field payload у canonical bytes |
-| `model.maxCommandRequestWireSize()` | Найбільший Command request у canonical bytes; no-request має 0 |
-| `model.maxServiceRequestWireSize()` | Найбільший Service request у canonical bytes; no-request має 0 |
-| `model.maxServiceResponseWireSize()` | Найбільший Service response payload у canonical bytes |
+| `Model{branches...}` | Expands the `ts::group` branches at compile time and owns their tables; not copyable or movable |
+| `model.idOf<"path">()` | A `consteval PackedId` of the endpoint by path; a wrong path gives a compile error |
+| `model.fields()`, `model.commands()`, `model.services()` | Runtime-ID access and traversal: `visit(id, visitor)`, `readAs<T>(id)`, `writeAs(id, value)`, `call(id[, request])`, `call<Reply>(id[, request])`, `callRaw`, `forEach` |
+| `Model::Registry` | The type of the full registry, derived from the roots of the three families |
+| `model.types()` | A `TypeRegistryView` of the immutable type metadata; the method is also available statically |
+| `model.typeId<T>()` | A `consteval TypeId` of the exact normalized C++ type; a missing type gives a compile error |
+| `model.fieldIndex()` | A borrowed `FieldIndex` of the runtime rows |
+| `model.commandIndex()` | A borrowed `CommandIndex` of the runtime rows |
+| `model.serviceIndex()` | A borrowed `ServiceIndex` of the runtime rows |
+| `model.view()` | A full `ModelView` with the indexes and the matching TypeId catalogs |
+| `model.maxFieldScratch()` | The maximum read/write scratch among the Fields |
+| `model.maxCommandScratch()` | The maximum request scratch among the Commands |
+| `model.maxServiceScratch()` | The maximum simultaneous request/result scratch among the Services |
+| `model.maxScratch()` | The maximum of the previous three bounds for one encoded operation |
+| `model.maxFieldWireSize()` | The largest Field payload in canonical bytes |
+| `model.maxCommandRequestWireSize()` | The largest Command request in canonical bytes; a no-request has 0 |
+| `model.maxServiceRequestWireSize()` | The largest Service request in canonical bytes; a no-request has 0 |
+| `model.maxServiceResponseWireSize()` | The largest Service response payload in canonical bytes |
 
-`maxScratch()` включає запас для вирівнювання byte span. Він достатній для
-однієї operation на Workspace без активних outer leases. Nested calls потребують
-суми всіх одночасно живих leases або окремих Workspaces. Межа не описує stack
-callback, compiler spills чи transport packet headers.
+`maxScratch()` includes a margin for aligning the byte span. It is sufficient for
+one operation per Workspace with no active outer leases. Nested calls need the sum
+of all the leases alive at once, or separate Workspaces. The bound does not
+describe the callback's stack, compiler spills or transport packet headers.
 
-Wire maxima є `constexpr` та рахують лише canonical payload bytes, без native
-padding і framing. Порожня family або лише no-request endpoints дають 0 для
-відповідної request межі.
+The wire maxima are `constexpr` and count only canonical payload bytes, without
+native padding and framing. An empty family, or only no-request endpoints, gives 0
+for the matching request bound.
 
-## Typed access і runtime access
+<a id="typed-access-і-runtime-access"></a>
 
-| Шлях | Приклад | Що перевіряється |
+## Typed access and runtime access
+
+| Path | Example | What is checked |
 | --- | --- | --- |
-| Handle або шлях | `gain1.read()`, `ts::read<model, "adc/Config.rateHz">()`, `ts::call<model, "adc/Reset">()` | Шлях, сімейство, тип значення й аргументи під час compilation |
-| Local typed Field | `localFields.read<0>()`, `localFields.write<0>(next)` | Position і точний native type під час compilation |
-| Runtime conversion | `model.fields().readAs<Config>(id)`, `model.fields().writeAs(id, next)` | Original integer width, bounds, exact structural type або checked numeric conversion |
-| Runtime Command і Service | `model.commands().call(id)`, `model.services().call<Response>(id, request)` | Bounds і request shape; flat outcome ([FlatNative](FlatNative.md)) |
-| Runtime typed selection | `model.fields().visit(id, visitor)` | Original integer width і catalog bounds перед borrowed definition callback |
-| Runtime erased operation | `model.fieldIndex().readEncoded(id, output, workspace)` | ID, wire capacity та scratch rules |
-| Compiled erased operation | `ts::readFieldEncoded(model.view(), id, output, workspace)` | Ті самі правила плюс exact ABI tag у linked symbol |
+| A handle or a path | `gain1.read()`, `ts::read<model, "adc/Config.rateHz">()`, `ts::call<model, "adc/Reset">()` | The path, the family, the value type and the arguments at compile time |
+| Local typed Field | `localFields.read<0>()`, `localFields.write<0>(next)` | The position and the exact native type at compile time |
+| Runtime conversion | `model.fields().readAs<Config>(id)`, `model.fields().writeAs(id, next)` | The original integer width, bounds, the exact structural type or a checked numeric conversion |
+| Runtime Command and Service | `model.commands().call(id)`, `model.services().call<Response>(id, request)` | Bounds and the request shape; a flat outcome ([FlatNative](FlatNative.md)) |
+| Runtime typed selection | `model.fields().visit(id, visitor)` | The original integer width and the catalog bounds before the borrowed definition callback |
+| Runtime erased operation | `model.fieldIndex().readEncoded(id, output, workspace)` | The ID, the wire capacity and the scratch rules |
+| Compiled erased operation | `ts::readFieldEncoded(model.view(), id, output, workspace)` | The same rules plus the exact ABI tag in the linked symbol |
 
-Для runtime Field conversions `model.fields()` має `readAs<To>(id)` та `writeAs(id, value)`.
-Невідповідний structural type не викликає getter/setter: читання повертає
-`nullopt`, запис — `InvalidValue`. Runtime numeric conversion завершується
-до application mutation. Повні сигнатури й ordering шаблонних аргументів є у
-[Fields](Fields.md) та [TablesAndCatalogs](TablesAndCatalogs.md).
+For runtime Field conversions `model.fields()` has `readAs<To>(id)` and
+`writeAs(id, value)`. A mismatched structural type does not call the getter or
+setter: a read returns `nullopt`, a write `InvalidValue`. A runtime numeric
+conversion finishes before the application mutates anything. The full signatures
+and the ordering of the template arguments are in [Fields](Fields.md) and
+[TablesAndCatalogs](TablesAndCatalogs.md).
 
-`forEach` і `visit` позичають definitions; вони не матеріалізують endpoint values
-автоматично. `visit` повертає `bool` вибору: `true` означає, що visitor отримав
-definition. Return value visitor і status окремого endpoint не визначають цей `bool`.
+`forEach` and `visit` borrow definitions; they do not materialize endpoint values
+automatically. `visit` returns the selection `bool`: `true` means the visitor
+received a definition. The visitor's return value and the status of a particular
+endpoint do not determine this `bool`.
 
-Точні encoded calls та їхні results описані наступним розділом. Native
-methods і conversions — у [Native API](NativeApi.md), [Fields](Fields.md),
-[Commands](Commands.md) та [Services](Services.md).
+The exact encoded calls and their results are described in the next section.
+The native methods and conversions are in the [Native API](NativeApi.md),
+[Fields](Fields.md), [Commands](Commands.md) and [Services](Services.md).
 
-## Encoded API: catalog index або ModelView
+<a id="encoded-api-catalog-index-або-modelview"></a>
 
-Encoded access працює з runtime endpoint ID та canonical payload bytes.
-Callback залишається тим самим, що у native definition; другого endpoint
-implementation або окремого runtime `EncodedApi` object немає. Framing,
-operation envelope, correlation і delivery визначає застосунок.
+## Encoded API: a catalog index or a ModelView
 
-### A. Runtime indexes моделі
+Encoded access works with a runtime endpoint ID and the canonical payload bytes.
+The callback stays the same as in the native definition; there is no second
+endpoint implementation and no separate runtime `EncodedApi` object. Framing, the
+operation envelope, correlation and delivery are decided by the application.
 
-`model.fieldIndex()`, `commandIndex()` і `serviceIndex()` (а також
-`model.view().fields`, `.commands`, `.services`) — copyable borrowed views:
+<a id="a-runtime-indexes-моделі"></a>
+
+### A. The model's runtime indexes
+
+`model.fieldIndex()`, `commandIndex()` and `serviceIndex()` (and also
+`model.view().fields`, `.commands`, `.services`) are copyable borrowed views:
 
 | Runtime view | Checked methods |
 | --- | --- |
@@ -348,21 +379,23 @@ operation envelope, correlation і delivery визначає застосуно�
 | `CommandIndex` | `executeEncoded(id, input, workspace)` |
 | `ServiceIndex` | `callEncoded(id, input, output, workspace)` |
 
-Index methods приймають integral ID та перевіряють original width до narrowing.
-Від'ємний, ширший за `PackedId` або absent group/entry дає `NotFound`.
-Сам lookup — bounds checks і пряме індексування; обходу назв немає.
-Group і entry — дві zero-based 16-bit positions. Families мають окремі ID spaces.
-TypeId описує тип і не використовується для вибору endpoint. Для checked
-encoded access до одного row local table без Model є
-`localFields[position].readEncoded(...)` / `writeEncoded(...)`,
-`localCommands[position].executeEncoded(...)` і
-`localServices[position].callEncoded(...)`; caller спершу забезпечує
-`position < localTable.size()`, бо `operator[]` не перевіряє bounds.
+The index methods accept an integral ID and check the original width before
+narrowing. A negative ID, one wider than `PackedId`, or an absent group or entry
+gives `NotFound`. The lookup itself is bounds checks and direct indexing; there is
+no walk over names. A group and an entry are two zero-based 16-bit positions. The
+families have separate ID spaces. A TypeId describes a type and is not used to
+select an endpoint. For checked encoded access to one row of a local table without
+a Model there are `localFields[position].readEncoded(...)` / `writeEncoded(...)`,
+`localCommands[position].executeEncoded(...)` and
+`localServices[position].callEncoded(...)`; the caller first ensures
+`position < localTable.size()`, because `operator[]` does not check bounds.
 
-### B. ModelView і compiled adapter
+<a id="b-modelview-і-compiled-adapter"></a>
 
-Якщо transport/module має повний `ModelView`, використовуйте
-чотири public functions із [Adapter.hpp](../../lib/telemetry/model/Adapter.hpp):
+### B. ModelView and the compiled adapter
+
+If the transport or module has a full `ModelView`, use the four public functions
+from [Adapter.hpp](../../lib/telemetry/model/Adapter.hpp):
 
 | Function | Result |
 | --- | --- |
@@ -379,163 +412,181 @@ auto command = ts::executeCommandEncoded(model.view(), id, input, workspace);
 auto service = ts::callServiceEncoded(model.view(), id, input, output, workspace);
 ```
 
-Ці calls працюють із payload span. Збір повного UART/TCP frame, connection state,
-request correlation та формування transport response виконує application layer;
-див. [Transport walkthrough](TransportWalkthrough.md).
+These calls work with a payload span. Assembling a whole UART or TCP frame, the
+connection state, request correlation and forming the transport response are done
+by the application layer; see the [Transport walkthrough](TransportWalkthrough.md).
 
-`ModelView` передається за значенням, але позичає arrays. Звичайний спосіб
-отримати coherent view — `model.view()`. Вільні functions приймають уже
-`PackedId` (`u32`): перед передаванням ширшого transport числа його треба перевірити
-самостійно, щоб implicit narrowing не вибрав інший endpoint. Це відрізняється
-від integral-template Index methods, які перевіряють original width самі.
+`ModelView` is passed by value but borrows the arrays. The usual way to get a
+coherent view is `model.view()`. The free functions already accept a `PackedId`
+(`u32`): before passing a wider transport number it has to be checked by hand, so
+that an implicit narrowing does not select another endpoint. This differs from
+the integral-template Index methods, which check the original width themselves.
 
-## Encoded результати й порядок перевірок
+<a id="encoded-результати-й-порядок-перевірок"></a>
 
-Ці C++ result structs не є wire headers. Їхні names, fields і типи різні:
+## Encoded results and the order of checks
 
-| Result | Fields | Як перевіряти |
+These C++ result structs are not wire headers. Their names, fields and types
+differ:
+
+| Result | Fields | How to check |
 | --- | --- | --- |
-| `EncodedReadResult` | `DispatchStatus dispatch`, `uint32_t written` | `dispatch == Ok`; payload займає тільки prefix `[0, written)`; application status немає |
-| `EncodedWriteResult` | `DispatchStatus dispatch`, `WriteResult endpointStatus` | Спершу dispatch, потім setter outcome; `written` немає |
-| `EncodedCommandResult` | `DispatchStatus dispatch`, `CommandResult endpointStatus` | Спершу dispatch, потім callback outcome; `written` немає |
-| `EncodedCallResult` | `DispatchStatus dispatch`, `ServiceStatus endpointStatus`, `uint32_t written` | Спершу dispatch, потім Service outcome і лише reported response prefix |
+| `EncodedReadResult` | `DispatchStatus dispatch`, `uint32_t written` | `dispatch == Ok`; the payload takes only the prefix `[0, written)`; there is no application status |
+| `EncodedWriteResult` | `DispatchStatus dispatch`, `WriteResult endpointStatus` | The dispatch first, then the setter outcome; no `written` |
+| `EncodedCommandResult` | `DispatchStatus dispatch`, `CommandResult endpointStatus` | The dispatch first, then the callback outcome; no `written` |
+| `EncodedCallResult` | `DispatchStatus dispatch`, `ServiceStatus endpointStatus`, `uint32_t written` | The dispatch first, then the Service outcome and only the reported response prefix |
 
-`endpointStatus` meaningful тільки при `dispatch == Ok`. Його initialized
-success value при dispatch failure не означає успішний callback. Service
-refusal може мати `dispatch == Ok`, `endpointStatus == Busy` і `written == 0`.
-Successful void Service теж має `written == 0`, тому саме count не визначає success.
+`endpointStatus` is meaningful only when `dispatch == Ok`. Its initialized success
+value on a dispatch failure does not mean a successful callback. A Service refusal
+may have `dispatch == Ok`, `endpointStatus == Busy` and `written == 0`. A
+successful void Service also has `written == 0`, so the count alone does not
+determine success.
 
 | `DispatchStatus` | Meaning |
 | --- | --- |
-| `Ok` | Encoded dispatch завершений; оцініть application status, якщо він є |
-| `NotFound` | Integral ID invalid або selected group/entry відсутній |
-| `InvalidPayload` | Невірна exact input length, bool representation або заборонений overlap |
-| `BufferTooSmall` | Output менший за advertised successful wire payload |
-| `WorkspaceTooSmall` | Required scratch/alignment reservation недоступні |
-| `Unavailable` | Compatible getter/setter/callback binding або slot unavailable |
-| `InternalError` | Невідомий Field/Command application status або порушення internal invariant |
+| `Ok` | Encoded dispatch finished; evaluate the application status, if there is one |
+| `NotFound` | The integral ID is invalid or the selected group or entry is absent |
+| `InvalidPayload` | A wrong exact input length, a bool representation or a forbidden overlap |
+| `BufferTooSmall` | The output is smaller than the advertised successful wire payload |
+| `WorkspaceTooSmall` | The required scratch or alignment reservation is unavailable |
+| `Unavailable` | A compatible getter, setter or callback binding or slot is unavailable |
+| `InternalError` | An unknown Field or Command application status or a broken internal invariant |
 
 | Operation | Input length | Output capacity |
 | --- | --- | --- |
-| Field read | Input відсутній | Не менше `FieldEntry::wireBytes`; решта span не належить reported payload |
-| Writable Field write | Рівно `wireBytes` | Payload output відсутній |
-| Command | Рівно `requestWireBytes`; void request — 0 | Payload output відсутній |
-| Service | Рівно `requestWireBytes`; void request — 0 | Не менше `responseWireBytes`, навіть якщо callback пізніше відмовить |
+| Field read | No input | Not less than `FieldEntry::wireBytes`; the rest of the span is not part of the reported payload |
+| Writable Field write | Exactly `wireBytes` | No payload output |
+| Command | Exactly `requestWireBytes`; a void request 0 | No payload output |
+| Service | Exactly `requestWireBytes`; a void request 0 | Not less than `responseWireBytes`, even if the callback later refuses |
 
-Порядок refusal важливий для transport diagnostics:
+The order of refusals matters for transport diagnostics:
 
-1. Index спочатку вибирає endpoint: `NotFound` перед span/scratch checks.
-2. Read-only Field write повертає `{Ok, ReadOnly}` до input validation.
-   Writable Field перевіряє exact input; Field read — output capacity.
-3. Command перевіряє exact input. Service перевіряє exact input, потім output
-   capacity, потім required Workspace overlap і remaining scratch capacity.
-4. Якщо decoded object leased, reservation capacity/alignment перевіряється
-   до bool validation. Для local object representation перевіряється без reservation.
-   Validation завершена до callback target resolution та invocation.
-5. Empty binding дає dispatch `Unavailable`. Engaged setter/Command/Service,
-   який сам повернув `Unavailable`, має dispatch `Ok` і application status
-   `Unavailable`. Field/Command unknown numeric callback code дає `InternalError`.
-6. Borrowed read/Service actual response address перевіряється проти output payload prefix
-   після getter/callback. Така overlap refusal не відкочує його побічних ефектів.
+1. The index first selects the endpoint: `NotFound` before the span and scratch
+   checks.
+2. A write to a read-only Field returns `{Ok, ReadOnly}` before the input
+   validation. A writable Field checks the exact input; a Field read checks the
+   output capacity.
+3. A Command checks the exact input. A Service checks the exact input, then the
+   output capacity, then the required Workspace overlap and the remaining scratch
+   capacity.
+4. If the decoded object is leased, the reservation's capacity and alignment are
+   checked before the bool validation. For a local object the representation is
+   checked without a reservation. The validation finishes before the callback
+   target is resolved and invoked.
+5. An empty binding gives dispatch `Unavailable`. An engaged setter, Command or
+   Service that itself returned `Unavailable` has dispatch `Ok` and application
+   status `Unavailable`. An unknown numeric callback code of a Field or Command
+   gives `InternalError`.
+6. The actual response address of a borrowed read or Service is checked against the
+   output payload prefix after the getter or callback. Such an overlap refusal does
+   not roll back its side effects.
 
-Для scratch користуйтеся `FieldEntry::readScratchBytes` / `writeScratchBytes`,
-`CommandEntry::scratchBytes` і `ServiceEntry::scratchBytes`, або Model maxima.
-Declared capability і requirements не змінюються від empty slot. Model bound
-достатній для однієї operation на fresh Workspace, не для всіх nested live objects.
+For scratch use `FieldEntry::readScratchBytes` / `writeScratchBytes`,
+`CommandEntry::scratchBytes` and `ServiceEntry::scratchBytes`, or the Model
+maxima. The declared capability and the requirements do not change with an empty
+slot. The Model bound is sufficient for one operation on a fresh Workspace, not
+for all the nested live objects.
 
-Length/capacity checks виконуються на public checked boundary. Внутрішні thin
-thunks уже знають exact extents і використовують shared codec kernel без
-повторного standalone preflight. Не викликайте raw operation pointers у entries
-як public API. Heap немає; local/Workspace storage policy та overlap rules
-мають один canonical опис у [Codec and Workspace](CodecAndWorkspace.md#local-object-budget).
-Fully local endpoint не звертається до Workspace, а використаний scratch має
-бути disjoint від wire buffers. Service input/output overlap дозволений, бо
-Request повністю decoded до response write.
+The length and capacity checks run at the public checked boundary. The internal
+thin thunks already know the exact extents and use the shared codec kernel without
+a repeated standalone preflight. Do not call the raw operation pointers in the
+entries as a public API. There is no heap; the local and Workspace storage policy
+and the overlap rules have one canonical description in
+[Codec and Workspace](CodecAndWorkspace.md#local-object-budget). A fully local
+endpoint does not touch the Workspace, and the scratch used has to be disjoint
+from the wire buffers. A Service's input and output may overlap, because the
+Request is fully decoded before the response is written.
 
-## Headers, compiled sources та ABI
+<a id="headers-compiled-sources-та-abi"></a>
 
-Простий public include — `<telemetry/Telemetry.hpp>`. Compiled API оголошено у
-`<telemetry/model/Adapter.hpp>`. C++20, `lib`, `lib/boost_pfr/include` і
-`lib/magic_enum` — build settings поточного reflection/type backend.
+## Headers, compiled sources and ABI
+
+The simple public include is `<telemetry/Telemetry.hpp>`. The compiled API is
+declared in `<telemetry/model/Adapter.hpp>`. C++20, `lib`, `lib/boost_pfr/include`
+and `lib/magic_enum` are the build settings of the current reflection and type
+backend.
 
 | Access | Compiled source dependency |
 | --- | --- |
-| Runtime index / checked local entry | Header-defined operation; `Adapter.cpp` не потрібний |
-| Чотири ModelView functions | `lib/telemetry/model/Adapter.cpp`; exact layout tag є частиною linked symbol |
-| Явний `requireStructuredAbi()` | `lib/telemetry/abi/StructuredAbi.cpp`, який визначає current specialization |
+| Runtime index / checked local entry | A header-defined operation; `Adapter.cpp` is not needed |
+| The four ModelView functions | `lib/telemetry/model/Adapter.cpp`; the exact layout tag is part of the linked symbol |
+| An explicit `requireStructuredAbi()` | `lib/telemetry/abi/StructuredAbi.cpp`, which defines the current specialization |
 
-Компонент `core` у стандартному compiled configuration додає обидва `.cpp`
-для зручності. Це не означає, що direct index потребує compiled adapter чи
-що кожний header-only TU автоматично посилається на ABI guard. Для власного
-module boundary guard викликають один раз із живого коду, який linker не
-видаляє; не додають його до кожного native/encoded hot call. Exact tag
-adapter автоматично захищає саме цей compiled boundary. Revision, layout
-і configuration macros мають збігатися між modules; див.
-[Lifetime, synchronization і ABI](#lifetime-synchronization-і-abi).
+The `core` component in the standard compiled configuration adds both `.cpp` files
+for convenience. This does not mean a direct index needs the compiled adapter, or
+that every header-only TU automatically refers to the ABI guard. For your own
+module boundary the guard is called once from live code the linker does not
+remove; it is not added to every native or encoded hot call. The adapter's exact
+tag automatically protects this compiled boundary. The revision, the layout and
+the configuration macros have to match between modules; see
+[Lifetime, synchronization and ABI](#lifetime-synchronization-and-abi).
 
-Повна програма compiled/transport шляху —
-[Encoded.cpp](../../examples/user_guide/Encoded.cpp). Runtime-ID операції
-того самого набору declarations є у
-[Native.cpp](../../examples/user_guide/Native.cpp). Framing приклади —
-[Transport walkthrough](TransportWalkthrough.md).
+The complete program of the compiled and transport path is
+[Encoded.cpp](../../examples/user_guide/Encoded.cpp). The runtime-ID operations of
+the same set of declarations are in [Native.cpp](../../examples/user_guide/Native.cpp).
+The framing examples are in the [Transport walkthrough](TransportWalkthrough.md).
 
 ## ModelView
 
-`ModelView` — copyable erased view. Він містить runtime indexes і TypeId catalogs
-для тих самих rows. Створюйте його через `model.view()`, щоб arrays і counts
-відповідали одне одному. Public data members потрібні також для exact ABI layout
-checks; library не перевіряє коректність довільно створених pointer/count pairs.
+`ModelView` is a copyable erased view. It holds the runtime indexes and the TypeId
+catalogs for the same rows. Create it through `model.view()` so that the arrays and
+counts match each other. The public data members are also needed for exact ABI
+layout checks; the library does not check the correctness of arbitrarily created
+pointer and count pairs.
 
-| API / member | Значення |
+| API / member | Meaning |
 | --- | --- |
-| `types` | `TypeRegistryView` із immutable descriptors |
-| `fields`, `commands`, `services` | Runtime indexes відповідних families |
-| `fieldTypes` / `fieldCatalogCount` | Паралельні Field value TypeId catalogs |
-| `commandTypes` / `commandCatalogCount` | Паралельні Command request TypeId catalogs |
-| `serviceTypes` / `serviceCatalogCount` | Паралельні request/response TypeId catalogs |
-| `fieldTypeId(id)` | `optional<TypeId>` для Field value |
-| `commandTypeId(id)` | `optional<TypeId>` для Command request; no-request Command має Void |
-| `serviceTypeIds(id)` | `optional<ServiceTypePair>` для Service request/response |
+| `types` | A `TypeRegistryView` of the immutable descriptors |
+| `fields`, `commands`, `services` | The runtime indexes of the matching families |
+| `fieldTypes` / `fieldCatalogCount` | The parallel Field value TypeId catalogs |
+| `commandTypes` / `commandCatalogCount` | The parallel Command request TypeId catalogs |
+| `serviceTypes` / `serviceCatalogCount` | The parallel request/response TypeId catalogs |
+| `fieldTypeId(id)` | An `optional<TypeId>` for a Field value |
+| `commandTypeId(id)` | An `optional<TypeId>` for a Command request; a no-request Command has Void |
+| `serviceTypeIds(id)` | An `optional<ServiceTypePair>` for a Service's request/response |
 
-TypeId lookup приймає integral packed ID, перевіряє його до narrowing і повертає
-`nullopt` для невідомих positions. Lookup metadata не викликає application callback.
-Копія `ModelView` позичає ті самі arrays і owners, не створюючи snapshot live state.
+A TypeId lookup accepts an integral packed ID, checks it before narrowing and
+returns `nullopt` for unknown positions. Looking up metadata does not call an
+application callback. A copy of `ModelView` borrows the same arrays and owners and
+creates no snapshot of live state.
 
-Runtime indexes також мають `forEachEntry(visitor)` і
-`forEachEntryWhile(visitor)`. Вони передають packed ID, group name та
-`const FieldEntry&`/`const CommandEntry&`/`const ServiceEntry&` у declaration
-order; callback не потребує concrete table type. `forEachEntry` ігнорує result,
-а `forEachEntryWhile` вимагає саме `bool`: false зупиняє прохід та повертає
-false; повний або порожній прохід повертає true. Ці виклики позичають rows
-та не виконують endpoint callbacks.
+The runtime indexes also have `forEachEntry(visitor)` and
+`forEachEntryWhile(visitor)`. They pass the packed ID, the group name and a
+`const FieldEntry&`/`const CommandEntry&`/`const ServiceEntry&` in declaration
+order; the callback needs no concrete table type. `forEachEntry` ignores the
+result, and `forEachEntryWhile` requires exactly `bool`: false stops the walk and
+returns false; a complete or empty walk returns true. These calls borrow rows and
+run no endpoint callbacks.
 
-## TypeRegistry і TypeDescriptor
+<a id="typeregistry-і-typedescriptor"></a>
 
-`TypeRegistry<Roots...>` можна використати окремо. Для metadata, яку передають
-разом із endpoints повного пристрою, використовуйте `Model::Registry`: local table
-не знає всіх roots і не може самостійно призначити matching global TypeIds.
+## TypeRegistry and TypeDescriptor
 
-| Registry API | Результат |
+`TypeRegistry<Roots...>` can be used on its own. For metadata that travels with the
+endpoints of a whole device use `Model::Registry`: a local table does not know all
+the roots and cannot assign matching global TypeIds itself.
+
+| Registry API | Result |
 | --- | --- |
-| `Registry::typeCount` | Кількість descriptors включно з builtins |
-| `Registry::recordsBytes` | Сумарний розмір wire type records для descriptor |
-| `Registry::typeId<T>()` | Compile-time position точного `remove_cvref_t<T>` |
-| `Registry::descriptor<Id>()` | Посилання на descriptor; неправильний Id відхиляється під час compilation |
-| `Registry::view()` | Позичений `TypeRegistryView` на static arrays |
-| `view.find(id)` | Pointer на descriptor або `nullptr` для невідомого TypeId |
+| `Registry::typeCount` | The number of descriptors, builtins included |
+| `Registry::recordsBytes` | The total size of the wire type records for the descriptor |
+| `Registry::typeId<T>()` | The compile-time position of the exact `remove_cvref_t<T>` |
+| `Registry::descriptor<Id>()` | A reference to the descriptor; a wrong Id is refused at compile time |
+| `Registry::view()` | A borrowed `TypeRegistryView` of the static arrays |
+| `view.find(id)` | A pointer to the descriptor, or `nullptr` for an unknown TypeId |
 
-`TypeRegistryView` має `data`, `count` і `recordsBytes`. `data` позичає immutable
-array із `count` descriptors; `recordsBytes` рахує type records, а не повний
-Descriptor file з його header, catalogs та endpoint records. `find` приймає вже
-типізований `TypeId` (`uint32_t`); якщо external число ширше, перевірте його
-діапазон до conversion у цей тип.
+`TypeRegistryView` has `data`, `count` and `recordsBytes`. `data` borrows an
+immutable array of `count` descriptors; `recordsBytes` counts the type records, not
+the whole Descriptor file with its header, catalogs and endpoint records. `find`
+accepts an already typed `TypeId` (`uint32_t`); if an external number is wider,
+check its range before converting it to this type.
 
-Built-in positions мають фіксований порядок:
+The built-in positions have a fixed order:
 `void`, `bool`, U8, S8, U16, S16, U32, S32, U64, S64, F32, F64.
-Власні roots додаються після них. Enum спершу додає underlying type, array —
-element type, struct — member types у declaration order, потім додається сам type.
-Повторний точний C++ тип додається один раз. Два різні aggregate types із тією
-самою формою залишаються двома registry entries.
+The user's roots are added after them. An enum first adds its underlying type, an
+array its element type, a struct its member types in declaration order, and then
+the type itself is added. A repeated exact C++ type is added once. Two different
+aggregate types with the same shape remain two registry entries.
 
 ```cpp
 // Standalone metadata fragment; Config, Query and Response are declared above.
@@ -546,82 +597,85 @@ static_assert(descriptor.kind == ts::TypeKind::Struct);
 static_assert(descriptor.wireBytes == ts::wireSize<Config>);
 ```
 
-| `TypeDescriptor` field | Для якого kind / що означає |
+| `TypeDescriptor` field | For which kind / what it means |
 | --- | --- |
-| `id`, `kind` | Для всіх types: registry position та structural kind |
-| `wireBytes` | Canonical value extent без native padding; Void має 0 |
-| `recordBytes` | Розмір descriptor type record разом із v3 record header |
+| `id`, `kind` | For all types: the registry position and the structural kind |
+| `wireBytes` | The canonical value extent without native padding; Void has 0 |
+| `recordBytes` | The size of the descriptor type record with the v3 record header |
 | `scalarCode` | Scalar: Bool, U8/S8 … F32/F64 |
-| `relatedTypeId` | Enum: underlying type; Array: element type |
-| `elementCount` | Array: fixed element count |
-| `memberData`, `memberCount` | Struct: declaration-order type/name records |
-| `enumData`, `enumCount` | Enum: numeric-code/name dictionary |
-| `member(index)` | Checked member pointer або `nullptr` |
-| `enumEntry(index)` | Checked enum-entry pointer або `nullptr` |
+| `relatedTypeId` | Enum: the underlying type; Array: the element type |
+| `elementCount` | Array: the fixed element count |
+| `memberData`, `memberCount` | Struct: the type and name records in declaration order |
+| `enumData`, `enumCount` | Enum: the numeric-code and name dictionary |
+| `member(index)` | A checked member pointer or `nullptr` |
+| `enumEntry(index)` | A checked enum-entry pointer or `nullptr` |
 
-`MemberDescriptor` містить `typeId` і позичений `name`. `EnumEntryDescriptor`
-містить `codeBits` і позичений `name`. Kind-specific counters і pointers
-описують лише відповідний kind; наприклад, scalar не має struct members.
+`MemberDescriptor` holds a `typeId` and a borrowed `name`. `EnumEntryDescriptor`
+holds `codeBits` and a borrowed `name`. The kind-specific counters and pointers
+describe only the matching kind; for example a scalar has no struct members.
 
-`EnumEntryDescriptor::codeBits` зберігає unsigned bit pattern underlying value
-у молодших `wireBytes` bytes, включно з negative signed codes.
-Descriptors не містять native field offsets чи owner addresses. Їхня задача —
-structural interpretation bytes. Діапазон, unit і default з'являються лише там,
-де їх записано, як advisory атрибути descriptor v3.1
+`EnumEntryDescriptor::codeBits` keeps the unsigned bit pattern of the underlying
+value in the low `wireBytes` bytes, negative signed codes included. Descriptors
+contain no native field offsets or owner addresses. Their task is the structural
+interpretation of bytes. The range, unit and default appear only where they are
+written, as advisory attributes of descriptor v3.1
 ([Value limits](ValueLimits.md)).
 
-## Reflection та форма payload
+<a id="reflection-та-форма-payload"></a>
 
-| Facade | Поточні public facts | Роль |
+## Reflection and the payload shape
+
+| Facade | Current public facts | Role |
 | --- | --- | --- |
-| [`Aggregate.hpp`](../../lib/telemetry/reflection/Aggregate.hpp) | `memberCount<T>`, `MemberType<I,T>`, `memberName<I,T>()`, `get<I>(object)` | Declaration-order aggregate members; `get` приймає lvalue та зберігає cv/ref |
-| [`Callable.hpp`](../../lib/telemetry/reflection/Callable.hpp) | `Function<Signature>`, `EndpointTraits<Kind,Signature>` | Exact result/arguments, arity, owner qualifiers, noexcept і owning/borrowed shape |
-| [`Enum.hpp`](../../lib/telemetry/reflection/Enum.hpp) | `Enum<E>`, `EnumReflection<E>`, `enumEntry`, `enumCodes`, `enumEntries` | Automatic або explicit dictionary normalized за underlying value |
-| [`Traits.hpp`](../../lib/telemetry/type/Traits.hpp) | `Type<T>`, `typeKind<T>`, `wireSize<T>`, `expandedNodes<T>` | Recursive representation, size, depth та traversal checks |
+| [`Aggregate.hpp`](../../lib/telemetry/reflection/Aggregate.hpp) | `memberCount<T>`, `MemberType<I,T>`, `memberName<I,T>()`, `get<I>(object)` | The members of an aggregate in declaration order; `get` accepts an lvalue and keeps cv/ref |
+| [`Callable.hpp`](../../lib/telemetry/reflection/Callable.hpp) | `Function<Signature>`, `EndpointTraits<Kind,Signature>` | The exact result and arguments, arity, owner qualifiers, noexcept and the owning/borrowed shape |
+| [`Enum.hpp`](../../lib/telemetry/reflection/Enum.hpp) | `Enum<E>`, `EnumReflection<E>`, `enumEntry`, `enumCodes`, `enumEntries` | An automatic or explicit dictionary normalized by the underlying value |
+| [`Traits.hpp`](../../lib/telemetry/type/Traits.hpp) | `Type<T>`, `typeKind<T>`, `wireSize<T>`, `expandedNodes<T>` | Recursive representation, size, depth and traversal checks |
 
-`Type<T>` нормалізує `T` через `remove_cvref_t`. У кожного supported type є
-`kind`, `wireSize`, `depth` і `expandedNodes`; variable templates вище дають
-короткий доступ до kind, wire size та node count. `void` має zero bytes, zero
-depth і zero nodes. Scalar та enum мають depth zero; array/struct додають
-один рівень до найбільшої вкладеної depth.
+`Type<T>` normalizes `T` through `remove_cvref_t`. Every supported type has a
+`kind`, `wireSize`, `depth` and `expandedNodes`; the variable templates above give
+short access to the kind, the wire size and the node count. `void` has zero bytes,
+zero depth and zero nodes. A scalar and an enum have depth zero; an array or struct
+adds one level to the largest nested depth.
 
-| Shape-specific `Type<T>` facts | Значення |
+| Shape-specific `Type<T>` facts | Meaning |
 | --- | --- |
-| Scalar: `code` | `ScalarCode` canonical representation |
-| Enum: `EnumType`, `Underlying` | Reflected dictionary facade та exact underlying integer type |
-| Array: `Element`, `count` | Exact element type та fixed extent |
-| Struct: `memberCount`, `Member<I>` | Declaration-order count та compile-time facts одного member |
-| Struct member: `Native`, `name`, `bytes`, `nodes`, `depth` | Member type, reflected name, wire extent і recursive bounds |
+| Scalar: `code` | The `ScalarCode` of the canonical representation |
+| Enum: `EnumType`, `Underlying` | The reflected dictionary facade and the exact underlying integer type |
+| Array: `Element`, `count` | The exact element type and the fixed extent |
+| Struct: `memberCount`, `Member<I>` | The declaration-order count and the compile-time facts of one member |
+| Struct member: `Native`, `name`, `bytes`, `nodes`, `depth` | The member type, the reflected name, the wire extent and the recursive bounds |
 
-`reflection::Function<Signature>` описує exact function type, function/member
-pointer, однозначний callable object або slot signature. Воно не обирає live
-slot target і не перевіряє його availability.
+`reflection::Function<Signature>` describes an exact function type, a function or
+member pointer, an unambiguous callable object or a slot signature. It does not
+choose a live slot target and does not check its availability.
 
-| `Function<Signature>` fact | Значення |
+| `Function<Signature>` fact | Meaning |
 | --- | --- |
-| `Result`, `Arguments` | Exact result type і `std::tuple` declared argument types зі збереженням cv/ref |
-| `Owner` | Declaring class для member pointer; `void` для free function/signature |
-| `arity`, `isMember` | Кількість declared arguments та наявність declaring owner |
-| `isConst`, `isVolatile` | Owner method qualifiers |
-| `refQualifier` | `RefQualifier::None`, `LValue` або `RValue` |
-| `isNoexcept`, `isVariadic` | Declared invocation qualifiers |
+| `Result`, `Arguments` | The exact result type and a `std::tuple` of the declared argument types with cv/ref kept |
+| `Owner` | The declaring class for a member pointer; `void` for a free function or signature |
+| `arity`, `isMember` | The number of declared arguments and whether there is a declaring owner |
+| `isConst`, `isVolatile` | The owner method's qualifiers |
+| `refQualifier` | `RefQualifier::None`, `LValue` or `RValue` |
+| `isNoexcept`, `isVariadic` | The declared invocation qualifiers |
 
-`reflection::EndpointTraits<Kind, Signature>` додає normalized endpoint shape.
-Public aliases — `Callable`, `Result`, `Arguments`, `RequestShape`, `Request`
-і `Response`; `Response` є `void` для Field/Command. Public facts — `kind`,
-`wrapsServiceResult`, `wrapsBorrowedServiceResult`, `borrowsResult` і
-`borrowsResponse`. RequestShape містить `type` та `supported`. Цей facade
-перевіряє спільні qualifier/arity правила, а Field/Command/Service factory
-додатково перевіряє свій status type і aggregate contract. Успішний
-`EndpointTraits` сам по собі не заміняє construction відповідної definition.
+`reflection::EndpointTraits<Kind, Signature>` adds the normalized endpoint shape.
+The public aliases are `Callable`, `Result`, `Arguments`, `RequestShape`, `Request`
+and `Response`; `Response` is `void` for a Field or Command. The public facts are
+`kind`, `wrapsServiceResult`, `wrapsBorrowedServiceResult`, `borrowsResult` and
+`borrowsResponse`. RequestShape holds `type` and `supported`. This facade checks
+the shared qualifier and arity rules, while the Field, Command and Service
+factory additionally checks its own status type and the aggregate contract. A
+successful `EndpointTraits` on its own does not replace constructing the matching
+definition.
 
-Для `reflection::Enum<E>` public alias — `Underlying`, public count —
-`entryCount`. `entryValue<I>()` повертає exact enum
-code, `entryName<I>()` — `string_view` його normalized name; неправильний static
-index відхиляється. `enumEntry(value, name)` створює один named entry;
-`enumEntries(...)` збирає словник із цих entries, а `enumCodes<...>()` використовує
-імена явно вибраних named enumerators. `enumEntries<E>()` задає explicit empty
-dictionary. Усі ці factories є `consteval`.
+For `reflection::Enum<E>` the public alias is `Underlying`, the public count
+`entryCount`. `entryValue<I>()` returns the exact enum code, `entryName<I>()` a
+`string_view` of its normalized name; a wrong static index is refused.
+`enumEntry(value, name)` creates one named entry; `enumEntries(...)` assembles a
+dictionary from such entries, and `enumCodes<...>()` uses the names of the
+explicitly chosen named enumerators. `enumEntries<E>()` sets an explicit empty
+dictionary. All these factories are `consteval`.
 
 ```cpp
 // Reflection fragment; Config and Device are declared in the full example.
@@ -635,102 +689,114 @@ static_assert(ts::Type<Config>::memberCount == 2);
 static_assert(ts::Type<Config>::depth == 1);
 ```
 
-Підтримуються fixed-width binary integers, `bool`, IEEE binary32/binary64,
-scoped enums із supported integer underlying type, `std::array` і
-standard-layout trivially copyable/destructible aggregates. Struct members
-мають бути mutable values; raw arrays, pointers, references, volatile members
-і packed member alignment не входять до підтриманого shape.
+Supported are fixed-width binary integers, `bool`, IEEE binary32/binary64, scoped
+enums with a supported integer underlying type, `std::array` and standard-layout
+trivially copyable and destructible aggregates. Struct members have to be mutable
+values; raw arrays, pointers, references, volatile members and packed member
+alignment are not part of the supported shape.
 
-Field getter повертає exact native `T` або `const T&`; setter — `WriteResult`.
-Command має нуль або один aggregate request і повертає `CommandResult`.
-Service request/response — aggregate або void; Service може повернути
-`ServiceResult<T>`, `BorrowedServiceResult<T>` чи exact `const T&`.
-Callbacks мають бути `noexcept`. Generic/overloaded callbacks можна адаптувати
-через slot із exact signature; [slot guide](../../lib/telemetry/slot/README.md)
-описує правила збереження mutable references.
+A Field getter returns the exact native `T` or `const T&`; the setter returns
+`WriteResult`. A Command has zero or one aggregate request and returns
+`CommandResult`. A Service's request and response are an aggregate or void; a
+Service may return `ServiceResult<T>`, `BorrowedServiceResult<T>` or an exact
+`const T&`. Callbacks have to be `noexcept`. Generic or overloaded callbacks can be
+adapted through a slot with an exact signature; the
+[slot guide](../../lib/telemetry/slot/README.md) describes the rules for keeping
+mutable references.
 
-Automatic member/enum names перевіряються як ASCII identifiers. Explicit endpoint
-і enum labels мають бути valid nonempty UTF-8 без embedded NUL.
-`EnumReflection<E>` потрібно specialize до першого використання `Enum<E>`.
-Навіть explicit empty dictionary залишає всі representable underlying codes
-допустимими для value codec: dictionary описує назви, а application validator
-визначає, які режими пристрій може прийняти.
+Automatic member and enum names are checked as ASCII identifiers. Explicit
+endpoint and enum labels have to be valid nonempty UTF-8 without an embedded NUL.
+`EnumReflection<E>` has to be specialized before the first use of `Enum<E>`. Even
+an explicit empty dictionary leaves all representable underlying codes acceptable
+to the value codec: the dictionary describes names, and the application's
+validator decides which modes the device can accept.
 
-## Порядок IDs і зміни declaration
+<a id="порядок-ids-і-зміни-declaration"></a>
 
-Endpoint ID містить group у старших 16 bits і local entry у молодших 16 bits
-([WireV3: PackedId](../WireV3.md#packedid)). У дереві group — позиція групи в
-pre-order, спільна для трьох families.
-Group/entry order та TypeId order є positional. У Model roots проходяться
-послідовно: Fields, Commands, Services; для Service request перед response.
+## The order of IDs and declaration changes
 
-Перестановка groups, entries або reflected members змінює structural meaning,
-навіть коли names не змінилися. Додавання раніше використаного нового type може
-зрушити наступні user TypeIds. Не зберігайте TypeId як незалежний permanent type
-номер: consumer має використовувати descriptor саме цієї моделі.
+An endpoint ID holds the group in the high 16 bits and the local entry in the low
+16 bits ([WireV3: PackedId](../WireV3.md#packedid)). In the tree the group is the
+group's pre-order position, shared by the three families. The group and entry
+order and the TypeId order are positional. In a Model the roots are walked in
+sequence: Fields, Commands, Services; for a Service the request before the
+response.
 
-Для descriptor agreement і fingerprint використовуйте
-[Descriptor і Values](DescriptorAndValues.md) та
+Reordering groups, entries or reflected members changes the structural meaning,
+even when the names have not changed. Adding a new type used earlier may shift the
+following user TypeIds. Do not keep a TypeId as an independent permanent type
+number: the consumer has to use the descriptor of this very model.
+
+For descriptor agreement and the fingerprint use
+[Descriptor and Values](DescriptorAndValues.md) and the
 [Bind/Exchange example](../../examples/structured_protocol/README.md).
-Binding/reset slot не змінює declared capability чи structural shape.
+Binding or resetting a slot does not change the declared capability or the
+structural shape.
 
-## Межі та порожні категорії
+<a id="межі-та-порожні-категорії"></a>
 
-| `Limits` member | Поточне значення | Meaning / де перевіряється |
+## Limits and empty categories
+
+| `Limits` member | Current value | Meaning / where it is checked |
 | --- | ---: | --- |
-| `maxTypeCount` | 4 096 | Type count включно з builtins; `TypeRegistry` |
-| `maxTypeDepth` | 32 | Type nesting depth; recursive `Type<T>` |
-| `maxStructMembers` | 256 | Struct members; `Type<T>` і reflection shape |
+| `maxTypeCount` | 4 096 | The type count including builtins; `TypeRegistry` |
+| `maxTypeDepth` | 32 | The type nesting depth; recursive `Type<T>` |
+| `maxStructMembers` | 256 | Struct members; `Type<T>` and the reflection shape |
 | `maxArrayElements` | 65 536 | Array elements; `Type<T>` |
 | `maxValueWireBytes` | 1 048 576 | Value wire bytes; `Type<T>` |
 | `maxExpandedValueNodes` | 262 144 | Expanded value nodes; `Type<T>` |
-| `maxDescriptorBytes` | 4 194 304 | Descriptor bytes; TypeRegistry type-record sum і serialized Descriptor validation |
-| `maxEnumEntriesTotal` | 65 536 | Загальна кількість enum entries; `TypeRegistry` |
-| `maxStringBytes` | 4 096 | Name string bytes; Name / reflection validation |
-| `maxCatalogCountTotal` | 65 536 | Загальна кількість catalogs у serialized descriptor; Descriptor validation |
-| `maxEndpointCountTotal` | 65 536 | Загальна кількість endpoints у serialized descriptor; Descriptor validation |
+| `maxDescriptorBytes` | 4 194 304 | Descriptor bytes; the TypeRegistry type-record sum and the serialized Descriptor validation |
+| `maxEnumEntriesTotal` | 65 536 | The total number of enum entries; `TypeRegistry` |
+| `maxStringBytes` | 4 096 | Name string bytes; Name and reflection validation |
+| `maxCatalogCountTotal` | 65 536 | The total number of catalogs in a serialized descriptor; Descriptor validation |
+| `maxEndpointCountTotal` | 65 536 | The total number of endpoints in a serialized descriptor; Descriptor validation |
 
-Local entries або catalog groups однієї family мають окрему positional межу
-65 536: її перевіряють table/catalog static assertions, оскільки кожний component
-packed ID має 16 bits.
+The local entries or catalog groups of one family have a separate positional
+bound of 65 536: the table and catalog static assertions check it, because every
+component of a packed ID has 16 bits.
 
-Це structural ceilings з [Limits](../../lib/telemetry/type/Traits.hpp).
-Descriptor providers також перевіряють власні aggregate endpoint/catalog і
-serialized-size limits; їхній `valid()` не замінює application value validation.
-Конкретний compile-time reflection backend та compiler мають підтримувати
-обраний shape.
+These are the structural ceilings from
+[Limits](../../lib/telemetry/type/WireTypes.hpp). The descriptor providers also
+check their own aggregate endpoint, catalog and serialized-size limits; their
+`valid()` does not replace the application's value validation. The particular
+compile-time reflection backend and the compiler have to support the chosen shape.
 
-У pinned C++20 Boost.PFR backend практична межа одного aggregate — **200 direct
-members**, хоча normalized ceiling `maxStructMembers` дорівнює 256. Nested DTOs
-можуть розділити більшу прикладну структуру. Compile-time вартість також залежить
-від кількості roots, exact DTO types і local table size; дивіться окремі
-[вимірювання масштабування](../Scalability.md). Acceptance ceilings не обіцяють
-успішну збірку за default compiler budgets чи вміщення у Flash кожного MCU.
+In the pinned C++20 Boost.PFR backend the practical limit of one aggregate is
+**200 direct members**, although the normalized ceiling `maxStructMembers` is 256.
+Nested DTOs can split a larger application struct. The compile-time cost also
+depends on the number of roots, the exact DTO types and the local table size; see
+the separate [scaling measurements](../Scalability.md). The acceptance ceilings do
+not promise a successful build within the default compiler budgets or a fit in the
+Flash of every MCU.
 
-Порожня група в дереві дозволена: `ts::group("spare")`; family, якої в
-групі немає, нічого не потребує. `Model{ts::group("spare")}` усе одно має
-built-in TypeRegistry, нуль runtime rows і `maxScratch() == 0`.
+An empty group in the tree is allowed: `ts::group("spare")`; a family the group
+does not have needs nothing. `Model{ts::group("spare")}` still has the built-in
+TypeRegistry, zero runtime rows and `maxScratch() == 0`.
 
-## Lifetime, synchronization і ABI
+<a id="lifetime-synchronization-і-abi"></a>
 
-Local tables і `Model` noncopyable/nonmovable: erased contexts або runtime
-views можуть посилатися на їхні внутрішні arrays. Names, owners, callable lvalues, slots
-і всі transitive references живуть довше за кожний виклик через ці views.
-Static registry arrays існують незалежно від lifetime конкретної копії Model.
+## Lifetime, synchronization and ABI
 
-Application layer забезпечує serialization bind/reset із calls і coherence
-live values. `ModelView` не робить atomic snapshot кількох Fields. Getter може
-повернути application snapshot або позичити стабільний aggregate; borrowed view
-не захищає aggregate від паралельного запису іншою task.
+Local tables and `Model` are noncopyable and nonmovable: erased contexts or
+runtime views may refer to their internal arrays. Names, owners, callable lvalues,
+slots and all transitive references outlive every call through these views. The
+static registry arrays exist independently of the lifetime of a particular copy of
+the Model.
 
-Compiled adapters включають
-[CurrentStructuredAbiTag](../../lib/telemetry/abi/StructuredAbi.hpp) у symbol name.
-Tag охоплює revision, layout і `TELEMETRY_STRUCTURED_LOCAL_BYTES`. Невідповідні
-separately built modules не зможуть залінкувати саме цей boundary. Для власного
-header-only module boundary із in-memory views можна явно викликати
-`ts::requireStructuredAbi()` та лінкувати `StructuredAbi.cpp`.
-Значення storage macro має бути однаковим у всіх translation units.
+The application layer provides serialization of bind and reset with the calls and
+the coherence of live values. `ModelView` does not take an atomic snapshot of
+several Fields. A getter may return an application snapshot or borrow a stable
+aggregate; a borrowed view does not protect the aggregate from a parallel write by
+another task.
 
-Далі: [Codec і Workspace](CodecAndWorkspace.md) пояснює exact spans, payload
-construction і status handling; [Descriptor і Values](DescriptorAndValues.md)
-показує, як передати structural metadata та live Field values consumer.
+The compiled adapters include
+[CurrentStructuredAbiTag](../../lib/telemetry/abi/StructuredAbi.hpp) in the symbol
+name. The tag covers the revision, the layout and `TELEMETRY_STRUCTURED_LOCAL_BYTES`.
+Separately built modules that do not match cannot link this very boundary. For
+your own header-only module boundary with in-memory views you can explicitly call
+`ts::requireStructuredAbi()` and link `StructuredAbi.cpp`. The value of the storage
+macro has to be the same in all translation units.
+
+Next: [Codec and Workspace](CodecAndWorkspace.md) explains the exact spans, payload
+construction and status handling; [Descriptor and Values](DescriptorAndValues.md)
+shows how to pass the structural metadata and the live Field values to a consumer.
