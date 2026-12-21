@@ -471,13 +471,18 @@ static std::string staticNegatives()
 		                  .raw("endpoint", "null")
 		                  .num("offered", offered(client)));
 	}
-	{ // N7: a Field read and a ReadMany cancelled by invalidate()
+	for (const bool closing : {false, true}) { // N7, N7b: cancelled by invalidate(), by close()
 		Port port;
 		Client client{port.backend, port.clock};
 		admitted(client);
 		const auto watch = rm::bindReadMany(client, port.backend, port.trm, fields());
 		CHECK(watch);
-		Seen read, many;
+		const auto first = data(1);
+		const auto request = bt::items(bt::write(api::control::Config, first));
+		bt::StaticBatchStorage<api::client::CodecPolicy, decltype(request)> storage;
+		const auto batch = bt::bindBatch(client, port.backend, port.tbm, request);
+		CHECK(batch);
+		Seen read, many, mixed;
 		CHECK(client.read(api::control::Config, [&](const auto& result) noexcept {
 			read = {code(result.status), label(result.valueStatus), result.hasValue()};
 		}));
@@ -485,11 +490,20 @@ static std::string staticNegatives()
 			many = {code(result.operation.status), label(result.valueStatus),
 			        result.template get<0>().hasValue() || result.template get<1>().hasValue()};
 		}));
-		client.invalidate();
+		CHECK(bt::batch(client, batch.binding, request, storage, [&](const auto& result) noexcept {
+			mixed = {code(result.operation.status), label(result.valueStatus), false};
+		}));
+		if (closing)
+			client.close();
+		else
+			client.invalidate();
 		for (unsigned i = 0; i < 4; ++i)
 			client.process(port.now);
 		CHECK(client.pending() == 0);
-		all.obj("n7", Obj{}.obj("read", read.brief()).obj("readMany", many.brief()));
+		all.obj(closing ? "n7b" : "n7", Obj{}
+		                                    .obj("read", read.brief())
+		                                    .obj("readMany", many.brief())
+		                                    .obj("batch", mixed.brief()));
 	}
 	{ // N8: a ReadMany reply whose items cannot be read whole
 		Port port;
@@ -833,14 +847,20 @@ static std::string dynamicNegatives(const Metadata& metadata)
 		                  .num("endpoint", code(old.status))
 		                  .num("offered", offered(client)));
 	}
-	{ // N7: a Field read and a ReadMany cancelled by invalidate()
+	for (const bool closing : {false, true}) { // N7, N7b: cancelled by invalidate(), by close()
 		Port port;
 		Client client{port.backend, port.clock};
 		admitted(client);
 		const auto read = bind(client, cl::Operation::FieldRead, 65536);
 		const auto watch = rm::bindReadMany(client, port.backend, port.trm, ids);
 		CHECK(watch);
-		Seen one, many;
+		const std::array<bt::Endpoint, 1> endpoints{{{cl::Operation::FieldWrite, 65536}}};
+		const auto batch = bt::bindBatch(client, port.backend, port.tbm, endpoints);
+		CHECK(batch);
+		const auto value = runtimeData(metadata.schema, 1);
+		const std::array<cl::Input, 1> payloads{value};
+		std::array<std::byte, 8192> scratch{};
+		Seen one, many, mixed;
 		CHECK(client.read(read, [&](const dy::DynamicResult& result) noexcept {
 			one = {code(result.operation.status), label(result.valueStatus), result.hasValue()};
 		}));
@@ -848,11 +868,21 @@ static std::string dynamicNegatives(const Metadata& metadata)
 			many = {code(result.operation.status), label(result.valueStatus),
 			        result.count && result.items[0].hasValue()};
 		}));
-		client.invalidate();
+		CHECK(bt::batch(
+		    client, batch.binding, payloads, scratch, [&](const bt::BatchResult& result) noexcept {
+			    mixed = {code(result.operation.status), label(result.valueStatus), false};
+		    }));
+		if (closing)
+			client.close();
+		else
+			client.invalidate();
 		for (unsigned i = 0; i < 4; ++i)
 			client.process(port.now);
 		CHECK(client.pending() == 0);
-		all.obj("n7", Obj{}.obj("read", one.brief()).obj("readMany", many.brief()));
+		all.obj(closing ? "n7b" : "n7", Obj{}
+		                                    .obj("read", one.brief())
+		                                    .obj("readMany", many.brief())
+		                                    .obj("batch", mixed.brief()));
 	}
 	{ // N8: a ReadMany reply whose items cannot be read whole
 		Port port;

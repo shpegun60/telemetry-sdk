@@ -401,13 +401,23 @@ async function negatives(dynamic)
 			offered : offered() - mark
 		};
 	}
-	{ // N7: a Field read and a ReadMany cancelled by invalidate()
+	for (const closing of [false, true]) { // N7, N7b: cancelled by invalidate(), by close()
 		const {client} = connected();
 		const watch = watchOf(client);
-		const pending = [ client.read(field(client, 'Config')), client.readMany(watch.binding) ];
-		client.invalidate();
-		const [read, many] = await Promise.all(pending);
-		out.n7 = {read : brief(read), readMany : brief(many, true)};
+		const pending = [
+			client.read(field(client, 'Config')), client.readMany(watch.binding), batchOf(client)
+		];
+		if (closing)
+			client.close();
+		else
+			client.invalidate();
+		const [read, many, mixed] = await Promise.all(pending);
+		out[closing ? 'n7b' : 'n7'] = {
+			read : brief(read),
+			readMany : brief(many, true),
+			batch :
+			    {...brief(mixed), hasValue : (mixed.items ?? []).some(i => i.value !== undefined)}
+		};
 	}
 	{ // N8: a ReadMany reply whose items cannot be read whole
 		const {client} = connected(mutate(answer => answer[answer.length - 1] = 2));
@@ -616,7 +626,8 @@ const expectedNegatives = name => {
 			endpoint : dynamic ? Status.NotAdmitted : null,
 			offered : 0
 		},
-		n7 : {read : cancelled, readMany : cancelled},
+		n7 : {read : cancelled, readMany : cancelled, batch : cancelled},
+		n7b : {read : cancelled, readMany : cancelled, batch : cancelled},
 		n8 : {result : unreadable, items : []},
 		n9 : {result : unreadable, items : Array(5).fill('InvalidPayload')},
 		n10 : {status : Status.Timeout, valueStatus : 'NoValue', hasValue : false},

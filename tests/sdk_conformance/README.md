@@ -99,7 +99,7 @@ all four to one table, `expectedNegatives`; the scenario's trace is not touched.
 | N4 | the same, a new read | `RecoveryRequired`, nothing sent |
 | N5 | `confirmQuiescence` with one flag false, then with all three; `admit` again; a read | `false`; `true`; `Ok`; `Ok` with the value, and the device's write count unchanged (no replay) |
 | N6 | after N5, a ReadMany binding, a Batch binding and (Dynamic) an endpoint of the first admission | `NotAdmitted` each, nothing sent; Static JS has no Batch or endpoint binding to go stale (`null`) |
-| N7 | a Field read and a ReadMany queued, then `invalidate()` | `Cancelled`, no value, value status `Stale` |
+| N7, N7b | a Field read, a ReadMany and a Batch queued, then `invalidate()` (N7) or `close()` (N7b) | `Cancelled`, no value, value status `Stale` (an explicit `cancel()` keeps `NoValue`; not a case here) |
 | N8 | a ReadMany reply whose envelope checks but whose Bool item is 2 | `Ok`, `InvalidPayload`, no item |
 | N9 | the same for a mixed Batch reply | `Ok`, `InvalidPayload`; every item carries `InvalidPayload` and no value |
 | N10 | a read whose only reply carries another operation's byte | `Timeout` at its deadline, no value |
@@ -136,6 +136,6 @@ python3 -B tests/sdk_conformance/run.py --build-dir /tmp/telemetry-sdk-conforman
 Use a fresh external directory. `--cmake` and `--ninja` accept explicit tool paths. The
 runner retains commands/logs, executed binary hashes, installed/generated file hashes,
 both normalized observations and source hashes before/after. Minimum counted results:
-679 native checks plus 390 for each JS/TS four-surface comparison (1459 per host profile).
+742 native checks plus 401 for each JS/TS four-surface comparison (1544 per host profile).
 No hardware is connected, reset or programmed; no ARM execution or total-stack/RAM claim
 is made by this host suite.
