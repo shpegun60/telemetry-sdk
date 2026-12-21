@@ -1,48 +1,55 @@
-# Services: typed request, response і application status
+<a id="services-typed-request-response-і-application-status"></a>
+
+# Services: typed request, response and application status
 
 [API Overview](APIOverview.md) · [Native reference](NativeApi.md) ·
-[Native-only приклад](../../examples/user_guide/NativeOnly.cpp)
+[Native-only example](../../examples/user_guide/NativeOnly.cpp)
 
-> **Одна форма — дерево груп, шляхи й handles.** У Model із груп той самий
-> endpoint оголошують усередині `ts::group(...)` і викликають за шляхом:
-> `ts::call<model, "adc/Calibrate">(adc::Reference{1.25f})` або handle `calibrate.call(request)`. Шлях однаковий на пристрої, у Static C++, TS/JS і Dynamic
-> клієнті: [одна операція в чотирьох місцях](APIOverview.md#одна-операція-в-чотирьох-місцях).
-> Плоску форму з catalog tables, публічний `makeId` і typed доступ за ID
-> [прибрано](APIOverview.md#прибрано): runtime ID обробляють `model.fields()`,
-> `model.commands()` і `model.services()`, а catalogs позначають саме їх. Signatures,
-> results і lifetime rules самих Field, Command і Service від форми Model не залежать.
+> **One form: a tree of groups, paths and handles.** In a Model built from
+> groups, the same endpoint is declared inside `ts::group(...)` and called by
+> its path: `ts::call<model, "adc/Calibrate">(adc::Reference{1.25f})` or the
+> handle `calibrate.call(request)`. The path is the same on the device, in
+> Static C++, in TS/JS and in the Dynamic client:
+> [one operation in four places](APIOverview.md#одна-операція-в-чотирьох-місцях).
+> The flat form with catalog tables, a public `makeId` and typed access by ID
+> was [removed](APIOverview.md#прибрано): runtime IDs are handled by
+> `model.fields()`, `model.commands()` and `model.services()`, and catalogs
+> label exactly those. The signatures, results and lifetime rules of Field,
+> Command and Service themselves do not depend on the shape of the Model.
 
-`Service` відкриває прикладну операцію з відповіддю: одержати snapshot,
-запитати дані каналу, прочитати large cached block, перевірити стан або
-обчислити результат за одним request. Callback має no request або одну
-aggregate struct; response також є aggregate struct або Void.
+A `Service` exposes an application operation with a response: get a snapshot,
+query a channel's data, read a large cached block, check a state or compute a
+result from a single request. A callback takes no request or one aggregate
+struct; the response is likewise an aggregate struct or Void.
 
-Definition та static `call<Id>()` повертають owning `ServiceResult<Response>`
-або borrowed `BorrowedServiceResult<Response>`. Для runtime ID рекомендовано
-`call<Response>(id[, request])` чи `callBorrowed<Response>(id[, request])`:
-один result із спільним native status; [Flat runtime API](FlatNative.md).
-У callbacks та encoded API application status відділений від
-encoded routing/codec status. Один і той самий callback працює для direct
-native call і transport adapter; connection/session/retry state Service
-не зберігає.
+A definition and the static `call<Id>()` return an owning
+`ServiceResult<Response>` or a borrowed `BorrowedServiceResult<Response>`. For
+a runtime ID, `call<Response>(id[, request])` or
+`callBorrowed<Response>(id[, request])` is recommended: one result with a
+shared native status; see the [Flat runtime API](FlatNative.md). In callbacks
+and in the encoded API the application status is kept apart from the encoded
+routing/codec status. The same callback serves a direct native call and a
+transport adapter; a Service keeps no connection, session or retry state.
 
-Це довідник поточного C++20 API. `ts` у прикладах означає
-`namespace ts = telemetry;`. Загальний include —
-[`<telemetry/Telemetry.hpp>`](../../lib/telemetry/Telemetry.hpp).
-Для current state без request дивіться [Fields](Fields.md), для action
-тільки зі status — [Commands](Commands.md).
+This is a reference for the current C++20 API. In the examples, `ts` means
+`namespace ts = telemetry;`. The general include is
+[`<telemetry/Telemetry.hpp>`](../../lib/telemetry/Telemetry.hpp). For current
+state without a request see [Fields](Fields.md); for an action with only a
+status see [Commands](Commands.md).
 
-Native definition/local table не потребують Model або Workspace; native
-global IDs додають catalogs. Публічні family headers —
-[`<telemetry/service/ServiceTable.hpp>`](../../lib/telemetry/service/ServiceTable.hpp) і
+A native definition or local table needs no Model or Workspace; native global
+IDs add catalogs. The public family headers are
+[`<telemetry/service/ServiceTable.hpp>`](../../lib/telemetry/service/ServiceTable.hpp) and
 [`<telemetry/service/ServiceCatalogs.hpp>`](../../lib/telemetry/service/ServiceCatalogs.hpp).
-Supported DTO та reflection requirements залишаються чинними;
-[Native reference](NativeApi.md) пояснює транзитивні залежності.
+The supported DTO and reflection requirements stay in force; the
+[Native reference](NativeApi.md) explains the transitive dependencies.
 
-## 1. Повний приклад owning та borrowed responses
+<a id="1-повний-приклад-owning-та-borrowed-responses"></a>
 
-Приклад використовує три response форми й exact encoded query. Build
-requirements ті самі, що в
+## 1. A complete example of owning and borrowed responses
+
+The example uses three response forms and an exact encoded query. The build
+requirements are the same as in the
 [runnable guide examples](../../examples/user_guide/README.md).
 
 ```cpp
@@ -118,201 +125,220 @@ int main() {
 }
 ```
 
-Plain `Reply` return автоматично стає successful owning result. Plain
-`const Reply&` стає successful borrowed result. Plain `void` стає
-`ServiceResult<void>::success()`. Explicit wrapper callback зберігає
-application refusal: `query` може повернути `Busy` чи `InvalidArgument`
-без жодного response object.
+A plain `Reply` return automatically becomes a successful owning result. A
+plain `const Reply&` becomes a successful borrowed result. A plain `void`
+becomes `ServiceResult<void>::success()`. An explicit wrapper callback keeps
+the application refusal: `query` can return `Busy` or `InvalidArgument` with
+no response object at all.
 
-Runnable examples із broader coverage:
+Runnable examples with broader coverage:
 [Native.cpp](../../examples/user_guide/Native.cpp),
 [Encoded.cpp](../../examples/user_guide/Encoded.cpp),
 [browser payload tools](https://github.com/shpegun60/telemetry-ux/blob/a336b8c2984d5adf235b0791b545a37d3da3cc8b/examples/structured_client/README.md).
 
-## 2. Request та response shapes
+<a id="2-request-та-response-shapes"></a>
 
-| Частина | Підтримувана форма | Meaning |
+## 2. Request and response shapes
+
+| Part | Supported form | Meaning |
 | --- | --- | --- |
 | No request | `Response operation() noexcept` | `Request = void`, native `call()` |
-| Request by value | `Response operation(Request value) noexcept` | Exact struct request |
-| Request by const reference | `Response operation(const Request& value) noexcept` | Exact struct request без writable reference |
-| Owning plain response | `Reply operation() noexcept` | Нормалізується до `ServiceResult<Reply>` із Ok |
-| Borrowed plain response | `const Reply& operation() noexcept` | Нормалізується до `BorrowedServiceResult<Reply>` із Ok |
-| Owning status wrapper | `ServiceResult<Reply> operation(const Query&) noexcept` | Callback визначає status та owning payload |
-| Borrowed status wrapper | `BorrowedServiceResult<Reply> operation(const Query&) noexcept` | Callback визначає status та borrowed view |
-| No response | `void operation() noexcept` | `ServiceResult<void>` із Ok |
-| Status-only response | `ServiceResult<void> operation(const Query&) noexcept` | Success/refusal без payload |
+| Request by value | `Response operation(Request value) noexcept` | An exact struct request |
+| Request by const reference | `Response operation(const Request& value) noexcept` | An exact struct request without a writable reference |
+| Owning plain response | `Reply operation() noexcept` | Normalized to `ServiceResult<Reply>` with Ok |
+| Borrowed plain response | `const Reply& operation() noexcept` | Normalized to `BorrowedServiceResult<Reply>` with Ok |
+| Owning status wrapper | `ServiceResult<Reply> operation(const Query&) noexcept` | The callback sets the status and the owning payload |
+| Borrowed status wrapper | `BorrowedServiceResult<Reply> operation(const Query&) noexcept` | The callback sets the status and the borrowed view |
+| No response | `void operation() noexcept` | `ServiceResult<void>` with Ok |
+| Status-only response | `ServiceResult<void> operation(const Query&) noexcept` | Success or refusal without a payload |
 
-`Request` та `Reply` — ordinary supported aggregate structs із fixed
-scalars, supported scoped enums, `std::array` або nested aggregates.
-Scalar/array як весь request чи response не дозволяється: обгорніть його
-в struct, наприклад `struct Measurement { float voltage; };` або
-`struct Samples { std::array<float, 16> values; };`.
-No-request/no-response `telemetry::Void` є alias `void`. Empty struct
-залишається struct, хоч її wire payload може мати zero bytes.
+`Request` and `Reply` are ordinary supported aggregate structs with fixed
+scalars, supported scoped enums, `std::array` or nested aggregates. A scalar
+or an array as the whole request or response is not allowed: wrap it in a
+struct, for example `struct Measurement { float voltage; };` or
+`struct Samples { std::array<float, 16> values; };`. The no-request /
+no-response `telemetry::Void` is an alias of `void`. An empty struct remains a
+struct, although its wire payload may have zero bytes.
 
-Не підтримуються pointers, mutable/rvalue reference request, volatile
-payload, два чи більше arguments, variadic/throwing callback, volatile
-owner method, rvalue-qualified owner method, mutable-reference/rvalue-reference
-response або reference на result wrapper. Result wrapper має бути повернутий
-exactly by value: `ServiceResult<Reply>` чи `BorrowedServiceResult<Reply>`.
-Plain response має бути unqualified `Reply`, exact `const Reply&` або void.
+Not supported are pointers, a mutable or rvalue-reference request, a volatile
+payload, two or more arguments, a variadic or throwing callback, a volatile
+owner method, an rvalue-qualified owner method, a mutable-reference or
+rvalue-reference response, and a reference to a result wrapper. A result
+wrapper has to be returned exactly by value: `ServiceResult<Reply>` or
+`BorrowedServiceResult<Reply>`. A plain response has to be an unqualified
+`Reply`, an exact `const Reply&`, or void.
 
-`std::optional<Reply>` не є service outcome protocol. Перетворіть прикладний
-optional у `ServiceResult<Reply>::success` / `failure` всередині callback.
-`CommandResult` не є заміною service status; використовуйте
-`ServiceResult<void>` для operation з application refusal без response.
+`std::optional<Reply>` is not a service outcome protocol. Turn an application
+optional into `ServiceResult<Reply>::success` / `failure` inside the callback.
+`CommandResult` is not a replacement for the service status; use
+`ServiceResult<void>` for an operation with an application refusal and no
+response.
 
-Request exact type перевіряється на native call: implicit conversion до
-іншої aggregate не виконується. У Service немає `readAs`, `writeAs` чи
-generic numeric request conversion. Виконайте бажаний conversion/validation
-у application adapter перед формуванням Request.
+The exact Request type is checked on a native call: no implicit conversion to
+another aggregate is made. A Service has no `readAs`, no `writeAs` and no
+generic numeric request conversion. Do the conversion or validation you want
+in the application adapter before forming the Request.
 
-## 3. Усі declaration та binding forms
+<a id="3-усі-declaration-та-binding-forms"></a>
 
-Фабрика `telemetry::service` створює `ServiceDefinition<Binding>` із inferred
-Request/Response. Name plus binding — повний endpoint declaration.
+## 3. All declaration and binding forms
 
-| Форма | Приклад | Target/lifetime |
+The factory `telemetry::service` creates a `ServiceDefinition<Binding>` with
+the Request/Response inferred. A name plus a binding is a complete endpoint
+declaration.
+
+| Form | Example | Target/lifetime |
 | --- | --- | --- |
-| Known free function | `service<&queryFree>("Query")` | Exact function у binding type |
-| Known owner method | `service<&Device::query>("Query", device)` | Borrowed actual owner |
-| Const owner | `service<&Device::query>("Query", constDevice)` | Compatible const method |
-| Owner wrapper | `service<&Device::query>("Query", std::cref(device))` | Borrowed underlying object |
-| Rebindable owner | `service<&Device::query>("Query", ownerSlot)` | Borrowed `OwnerSlot<Device>` |
-| Runtime function pointer | `service("Query", &queryFree)` | Exact pointer copied into binding |
-| Capture-free lambda | `service("Ping", []() noexcept {})` | Copied converted function pointer |
-| Named functor | `service("Query", functor)` | Borrowed callable lvalue |
-| Named capturing lambda | `service("Query", closure)` | Borrowed closure lvalue |
-| Callable wrapper | `service("Query", std::ref(closure))` | Borrowed underlying callable |
-| Callable slot | `service("Query", querySlot)` | Borrowed stable slot address |
+| Known free function | `service<&queryFree>("Query")` | The exact function in the binding type |
+| Known owner method | `service<&Device::query>("Query", device)` | A borrowed actual owner |
+| Const owner | `service<&Device::query>("Query", constDevice)` | A compatible const method |
+| Owner wrapper | `service<&Device::query>("Query", std::cref(device))` | A borrowed underlying object |
+| Rebindable owner | `service<&Device::query>("Query", ownerSlot)` | A borrowed `OwnerSlot<Device>` |
+| Runtime function pointer | `service("Query", &queryFree)` | The exact pointer copied into the binding |
+| Capture-free lambda | `service("Ping", []() noexcept {})` | The converted function pointer, copied |
+| Named functor | `service("Query", functor)` | A borrowed callable lvalue |
+| Named capturing lambda | `service("Query", closure)` | A borrowed closure lvalue |
+| Callable wrapper | `service("Query", std::ref(closure))` | A borrowed underlying callable |
+| Callable slot | `service("Query", querySlot)` | A borrowed stable slot address |
 
-Method owner може бути exact object або compatible derived object;
-cv/base adjustment не створює temporary. Pointer/smart-pointer variables
-не приймаються як owner: передайте перевірений live `*pointer` або `OwnerSlot`.
-Temporary owner, proxy conversion до owner та temporary capturing callable
-не може стати borrowed endpoint. Service factory має окремі guards також
-для explicit owner type та braced arguments; prefer звичайну deduction.
+A method owner may be the exact object or a compatible derived object; a
+cv/base adjustment creates no temporary. Pointer and smart-pointer variables
+are not accepted as an owner: pass a checked live `*pointer` or an
+`OwnerSlot`. A temporary owner, a proxy conversion to an owner and a temporary
+capturing callable cannot become a borrowed endpoint. The Service factory also
+has separate guards for an explicit owner type and for braced arguments;
+prefer ordinary deduction.
 
-Const owner/callable зберігає constness: binding має бути noexcept-invocable
-на фактичному об'єкті. Noexcept lvalue-qualified methods підтримуються.
-Overloaded method потребує вибору exact member pointer. Ordinary class
-callable має мати однозначну signature; generic/overloaded callable можна
-resolve exact slot signature або обгорнути typed lambda adapter.
-Runtime pointer копіюється: зміна source pointer variable не rebind definition.
+A const owner or callable keeps its constness: the binding has to be
+noexcept-invocable on the actual object. Noexcept lvalue-qualified methods are
+supported. An overloaded method needs an exact member pointer chosen. An
+ordinary class callable must have an unambiguous signature; a generic or
+overloaded callable can
+resolve against the exact slot signature or be wrapped in a typed lambda
+adapter. A runtime pointer is copied: changing the source pointer variable
+does not rebind the definition.
 
-Name storage borrowed і immutable. Non-null, nonempty valid UTF-8 name має
-fit string ceiling. Invalid factory name — constexpr construction diagnostic
-або runtime `abort`, а не ServiceStatus. Descriptor перевіряє duplicate names
-у відповідних scopes; native/encoded endpoint lookup використовує positions.
-Factory не додає units, limits чи defaults: діапазон, unit і default request
-беруться з `TypeReflection<Request>::limits` ([Value limits](ValueLimits.md)).
+Name storage is borrowed and immutable. A non-null, non-empty, valid UTF-8
+name has to fit the string ceiling. An invalid factory name is a constexpr
+construction diagnostic or a runtime `abort`, not a ServiceStatus. The
+descriptor checks duplicate names within the respective scopes; native and
+encoded endpoint lookup uses positions. The factory adds no units, limits or
+defaults: the range, unit and default of a request come from
+`TypeReflection<Request>::limits` ([Value limits](ValueLimits.md)).
 
-### Slot форми для різних response contracts
+<a id="slot-форми-для-різних-response-contracts"></a>
 
-Signature може бути `Reply(const Query&) noexcept`,
-`ServiceResult<Reply>(const Query&) noexcept`,
-`const Reply&() noexcept`, `BorrowedServiceResult<Reply>() noexcept`,
-`void() noexcept` або `ServiceResult<void>(const Query&) noexcept`.
-Slot не змінює declared return contract.
+### Slot forms for different response contracts
+
+The signature can be `Reply(const Query&) noexcept`,
+`ServiceResult<Reply>(const Query&) noexcept`, `const Reply&() noexcept`,
+`BorrowedServiceResult<Reply>() noexcept`, `void() noexcept` or
+`ServiceResult<void>(const Query&) noexcept`. A slot does not change the
+declared return contract.
 
 | Slot | Bind API | Ownership |
 | --- | --- | --- |
-| `OwnerSlot<Device>` | `bind(device)`; `service<&Device::query>("Query", slot)` | Borrowed owner |
-| `FunctionSlot<Signature>` | `bind(&queryFree)` | Exact native function pointer |
-| `ContextFunctionSlot<Signature>` | `bind(callback, context)` | Extra first `void*` callback argument; borrowed context |
-| `DelegateRefSlot<Signature>` | `bind<&freeFunction>()`, `bind<&Device::query>(device)`, `bind(namedCallable)` | Borrowed owner/callable або free target |
-| `DelegateSlot<Signature, Bytes, Align>` | `bind([&device](const Query& q) noexcept { return device.query(q); })` | Owned bounded inline closure |
+| `OwnerSlot<Device>` | `bind(device)`; `service<&Device::query>("Query", slot)` | A borrowed owner |
+| `FunctionSlot<Signature>` | `bind(&queryFree)` | The exact native function pointer |
+| `ContextFunctionSlot<Signature>` | `bind(callback, context)` | An extra first `void*` callback argument; a borrowed context |
+| `DelegateRefSlot<Signature>` | `bind<&freeFunction>()`, `bind<&Device::query>(device)`, `bind(namedCallable)` | A borrowed owner/callable or a free target |
+| `DelegateSlot<Signature, Bytes, Align>` | `bind([&device](const Query& q) noexcept { return device.query(q); })` | An owned bounded inline closure |
 
-Default owned capacity — 32 bytes; default alignment —
-`alignof(std::max_align_t)`. Owning bind copies lvalue closure або moves
-rvalue closure, включаючи compatible move-only closures. Construction,
-movement, destruction та invocation nothrow; target має fit size/alignment
-і не переходить на heap. Referenced captures залишаються borrowed.
+The default owned capacity is 32 bytes; the default alignment is
+`alignof(std::max_align_t)`. An owning bind copies an lvalue closure or moves
+an rvalue closure, compatible move-only closures included. Construction,
+movement, destruction and invocation are nothrow; the target has to fit the
+size and alignment and does not move to the heap. Referenced captures remain
+borrowed.
 
-Усі slots noncopyable/nonmovable та мають `reset`, `available`, `get` і
-explicit bool. Callable slots мають `invoke` з engaged-target precondition;
-checked Service call спершу перевіряє selected target. Function/context
-snapshots — values, delegate snapshots — borrowed views. Slot bind/reset,
-owner destruction і invocation serialized зовні; owned callback не може
-знищити/rebind власний executing closure. Exact signature resolution та
-всі bind overloads описано в
+All slots are noncopyable and nonmovable and have `reset`, `available`, `get`
+and an explicit bool. Callable slots have `invoke` with an engaged-target
+precondition; the checked Service call first checks the selected target.
+Function and context snapshots are values, delegate snapshots are borrowed
+views. Slot bind/reset, owner destruction and invocation are serialized from
+outside; an owned callback cannot destroy or rebind its own executing closure.
+The exact signature resolution and all the bind overloads are described in the
 [runtime slot guide](../../lib/telemetry/slot/README.md).
 
-## 4. ServiceDefinition: API та normalizing rules
+<a id="4-servicedefinition-api-та-normalizing-rules"></a>
 
-| Member | Тип | Meaning |
+## 4. ServiceDefinition: the API and normalizing rules
+
+| Member | Type | Meaning |
 | --- | --- | --- |
-| `Request` | Struct або void | Native input shape |
-| `Response` | Struct або void | Payload type після result unwrapping |
-| `borrowsResponse` | `static constexpr bool` | Plain const-reference або borrowed wrapper |
-| `Result` | `ServiceResult<Response>` / `BorrowedServiceResult<Response>` | Native normalized result |
-| `name()` | `const char*` | Borrowed endpoint name |
-| `call()` | `Result` | No-request call |
-| `call(request)` | `Result` | Exact request call |
+| `Request` | Struct or void | The native input shape |
+| `Response` | Struct or void | The payload type after result unwrapping |
+| `borrowsResponse` | `static constexpr bool` | A plain const reference or a borrowed wrapper |
+| `Result` | `ServiceResult<Response>` / `BorrowedServiceResult<Response>` | The normalized native result |
+| `name()` | `const char*` | The borrowed endpoint name |
+| `call()` | `Result` | A no-request call |
+| `call(request)` | `Result` | An exact-request call |
 
-| Callback return | `call` result | Поведінка |
+| Callback return | `call` result | Behaviour |
 | --- | --- | --- |
-| `Response` | `ServiceResult<Response>` | Construct successful owned payload |
-| `const Response&` | `BorrowedServiceResult<Response>` | Successful view, без response copy |
-| `ServiceResult<Response>` | Same owning wrapper | Preserve application status/payload |
-| `BorrowedServiceResult<Response>` | Same borrowed wrapper | Preserve application status/view |
-| `void` | `ServiceResult<void>` | Callback completes, then return Ok |
-| `ServiceResult<void>` | Same status-only wrapper | Preserve application status |
+| `Response` | `ServiceResult<Response>` | Construct a successful owned payload |
+| `const Response&` | `BorrowedServiceResult<Response>` | A successful view, no response copy |
+| `ServiceResult<Response>` | The same owning wrapper | Preserve the application status and payload |
+| `BorrowedServiceResult<Response>` | The same borrowed wrapper | Preserve the application status and view |
+| `void` | `ServiceResult<void>` | The callback completes, then Ok is returned |
+| `ServiceResult<void>` | The same status-only wrapper | Preserve the application status |
 
-Unavailable binding повертає native failure із `ServiceStatus::Unavailable`
-до callback. Target snapshot робиться один раз і застосовується як до
-availability check, так і до invocation. Valid direct owner не потребує
-runtime null-owner check, але його lifetime обов'язковий.
+An unavailable binding returns a native failure with
+`ServiceStatus::Unavailable` before the callback. The target snapshot is taken
+once and applied both to the availability check and to the invocation. A valid
+direct owner needs no runtime null-owner check, but its lifetime is
+mandatory.
 
 ## 5. Owning ServiceResult
 
-`ServiceResult<T>` тримає status та optional active object у union. Object
-`T` існує рівно для status Ok. Failure не default-constructs response і не
-змушує створювати dummy data.
+`ServiceResult<T>` holds a status and an optional active object in a union.
+The object `T` exists exactly for status Ok. A failure does not
+default-construct a response and does not force you to create dummy data.
 
-| API | Результат/контракт | Meaning |
+| API | Result/contract | Meaning |
 | --- | --- | --- |
-| `ServiceResult<T>::success(value)` | Owning successful result | Convenient by-value payload, `sizeof(T) <= 256` |
-| `ServiceResult<T>::successFrom(factory)` | Owning successful result | Factory повертає exact `T`, construct у final result storage |
-| `ServiceResult<T>::failure(status)` | Failure без `T` | Status має бути defined non-Ok code |
-| `status()` | `ServiceStatus` | Application outcome |
+| `ServiceResult<T>::success(value)` | An owning successful result | A convenient by-value payload, `sizeof(T) <= 256` |
+| `ServiceResult<T>::successFrom(factory)` | An owning successful result | The factory returns the exact `T`, constructed in the final result storage |
+| `ServiceResult<T>::failure(status)` | A failure without `T` | The status has to be a defined non-Ok code |
+| `status()` | `ServiceStatus` | The application outcome |
 | `hasValue()` | `bool` | `status() == Ok` |
-| `value() &` | `T&` | Mutable owned payload, precondition engagement |
-| `value() const&` | `const T&` | Const owned payload, precondition engagement |
-| `value() &&` | `T&&` | Move доступ до owned payload, precondition engagement |
-| `value()` на const rvalue | `const T&` через `const&` overload | Наявна return category; lifetime result не подовжується |
-| `valueOrNull() &`, `valueOrNull() const&` | `T*` або `const T*` | Owned payload pointer на success, null на failure; result має лишатися живим |
-| `valueOrNull() &&`, `valueOrNull() const&&` | Видалені | Pointer із owning temporary не отримується |
-| Copy/move constructors і assignment | Owning state/payload operations | Copy/move payload коли він engaged; source move не автоматично failure |
-| Destructor | Ends owned `T` lifetime | Failure не destroys неіснуючий payload |
+| `value() &` | `T&` | The mutable owned payload, precondition: engaged |
+| `value() const&` | `const T&` | The const owned payload, precondition: engaged |
+| `value() &&` | `T&&` | Move access to the owned payload, precondition: engaged |
+| `value()` on a const rvalue | `const T&` through the `const&` overload | The existing return category; the result's lifetime is not extended |
+| `valueOrNull() &`, `valueOrNull() const&` | `T*` or `const T*` | A pointer to the owned payload on success, null on failure; the result must stay alive |
+| `valueOrNull() &&`, `valueOrNull() const&&` | Deleted | No pointer is obtained from an owning temporary |
+| Copy/move constructors and assignment | Owning state/payload operations | Copy/move the payload when it is engaged; a moved-from source does not automatically become a failure |
+| Destructor | Ends the owned `T` lifetime | A failure does not destroy a payload that does not exist |
 
-Owning `ServiceResult<T>` не має `operator bool`, `operator*` або
-`operator->`: використовуйте `hasValue`, `value` та `valueOrNull`.
-Payload destructor має бути noexcept. Wrapper copy/move properties залежать
-від payload operations; вони не є універсальною гарантією nothrow.
-Endpoint callback має завершуватися noexcept згідно із declaration contract.
+An owning `ServiceResult<T>` has no `operator bool`, `operator*` or
+`operator->`: use `hasValue`, `value` and `valueOrNull`. The payload
+destructor has to be noexcept. The copy/move properties of the wrapper depend
+on the payload operations; they are not a universal nothrow guarantee. The
+endpoint callback has to finish noexcept according to the declaration
+contract.
 
-Reference/pointer на owned payload не подовжує lifetime result. Для pointer
-зберігайте named owner:
+A reference or pointer to the owned payload does not extend the result's
+lifetime. For a pointer, keep a named owner:
 
 ```cpp
 auto response = localServices.call<0>();
 if (const auto* value = response.valueOrNull())
-    consume(*value); // response живий до завершення consume.
+    consume(*value); // response is alive until consume finishes.
 ```
 
-`ServiceResult<T>::valueOrNull()` має той самий lvalue-only contract, що й
-owning flat `ServiceCallResult<T>`: `&&` / `const&&` overloads явно видалені.
-Це навмисно відхиляє також immediate-use pointer access на temporary, який
-раніше міг бути коректним у межах full expression. Перевірка compile-time,
-без runtime checks чи зміни storage/layout. `value()` зберігає попередні
-return categories; для owning move-out спочатку перемістіть payload у власний
-object через `auto payload = std::move(response).value();`, а не зберігайте
-reference на temporary wrapper. Для const rvalue `ServiceResult<T>` наявний
-`value() const&` повертає `const T&`, а не додає новий move overload.
+`ServiceResult<T>::valueOrNull()` has the same lvalue-only contract as the
+owning flat `ServiceCallResult<T>`: the `&&` / `const&&` overloads are
+explicitly deleted. This also deliberately rejects an immediate-use pointer
+access on a temporary, which used to be correct within a full expression. The
+check is at compile time, with no runtime checks and no change to storage or
+layout. `value()` keeps its earlier return categories; to move an owning
+payload out, first move it into an object of your own with
+`auto payload = std::move(response).value();` rather than keeping a reference
+to a temporary wrapper. For a const rvalue `ServiceResult<T>` the existing
+`value() const&` returns `const T&`; no new move overload is added.
 
-Для великої відповіді створюйте payload прямо через `successFrom`:
+For a large response, create the payload directly through `successFrom`:
 
 ```cpp
 struct Block { std::array<std::uint32_t, 128> words; };
@@ -324,111 +350,119 @@ ts::ServiceResult<Block> makeBlock() noexcept {
 }
 ```
 
-`success(Block{})` для такого типу відхиляється compile-time convenient
-factory bound. Ця межа не є максимальною Service response size і не
-дорівнює encoded local-object budget. `successFrom` уникає implicit large
-by-value factory temporary; загальний callback stack залежить і від вашої
-реалізації. Plain `Block` callback return також normalizes через
-`successFrom` у Service adapter.
+`success(Block{})` for such a type is rejected at compile time by the bound on
+the convenient factory. This bound is not the maximum Service response size
+and does not equal the encoded local-object budget. `successFrom` avoids an
+implicit large by-value factory temporary; the total callback stack also
+depends on your implementation. A plain `Block` callback return is likewise
+normalized through `successFrom` in the Service adapter.
 
-`ServiceResult<void>` має тільки `success()`, `failure(status)`, `status()`
-та `hasValue()`. Тут `hasValue()` означає success, response object відсутній,
-wire response size zero. `failure(Ok)` та unknown failure status є contract
-violation й завершуються через `abort`.
+`ServiceResult<void>` has only `success()`, `failure(status)`, `status()` and
+`hasValue()`. Here `hasValue()` means success, there is no response object and
+the wire response size is zero. `failure(Ok)` and an unknown failure status
+are a contract violation and end in `abort`.
 
-## 6. BorrowedServiceResult і lifetime відповіді
+<a id="6-borrowedserviceresult-і-lifetime-відповіді"></a>
 
-`BorrowedServiceResult<T>` тримає status та `BorrowedValue<T>` const-view.
-Він не копіює, не переміщує й не destroys response object.
+## 6. BorrowedServiceResult and the response lifetime
+
+`BorrowedServiceResult<T>` holds a status and a `BorrowedValue<T>` const view.
+It does not copy, move or destroy the response object.
 
 | API | Meaning |
 | --- | --- |
-| `BorrowedServiceResult<T>::success(value)` | Borrow exact non-volatile `T` lvalue; temporary/proxy rejected |
-| `failure(status)` | Defined non-Ok status, empty view |
-| `status()` | Application outcome |
-| `hasValue()`, `explicit operator bool` | Response view engaged |
-| `valueOrNull()` | `const T*`; safe на failure |
-| `value()`, `operator*()` | `const T&`; requires engaged view |
-| `operator->()` | Borrowed const pointer; dereferencing requires engagement |
-| Copy/move wrapper | Копія view/status без lifetime extension |
+| `BorrowedServiceResult<T>::success(value)` | Borrow an exact non-volatile `T` lvalue; a temporary or proxy is rejected |
+| `failure(status)` | A defined non-Ok status, an empty view |
+| `status()` | The application outcome |
+| `hasValue()`, `explicit operator bool` | The response view is engaged |
+| `valueOrNull()` | `const T*`; safe on failure |
+| `value()`, `operator*()` | `const T&`; requires an engaged view |
+| `operator->()` | A borrowed const pointer; dereferencing requires engagement |
+| Copy/move wrapper | A copy of the view and status, with no lifetime extension |
 
-Borrowed payload має бути non-void aggregate для Service. Borrowed `void`
-не існує; status-only outcome використовує `ServiceResult<void>`.
-`failure(Ok)` або unknown status — contract violation.
+A borrowed payload has to be a non-void aggregate for a Service. A borrowed
+`void` does not exist; a status-only outcome uses `ServiceResult<void>`.
+`failure(Ok)` or an unknown status is a contract violation.
 
-Для native call referenced response має жити після return до останнього
-використання caller view. Це не snapshot: owner може змінити той самий
-object через інший шлях. Serializer потребує alive/stable response протягом
-усього encoding. Generic const-reference return не може вказувати на local
-callback variable, знищену на return.
+For a native call the referenced response has to live after the return until
+the caller's last use of the view. This is not a snapshot: the owner may
+change the same object through another path. The serializer needs an alive and
+stable response for the whole encoding. A generic const-reference return
+cannot point at a local callback variable destroyed on return.
 
-Borrowed response може посилатися на native caller request, якщо його
-lifetime достатній. Якщо callback повертає `const Request&`, виклик із
-temporary request створює view, що втратить object після завершення full
-expression. Для native persisted view використовуйте named request.
-Encoded callback може повернути reference на decoded request: request
-залишається живим до завершення response encoding, після чого цей reference
-не зберігається library і не може бути retained застосунком.
+A borrowed response may refer to the native caller's request if its lifetime
+suffices. If a callback returns `const Request&`, a call with a temporary
+request creates a view that loses its object when the full expression ends.
+For a native view that persists, use a named request. An encoded callback may
+return a reference to the decoded request: the request stays alive until the
+response encoding ends, after which the library does not keep this reference
+and the application cannot retain it.
 
-## 7. Table, catalog та positional IDs
+<a id="7-table-catalog-та-positional-ids"></a>
 
-`ServiceTable` володіє declarations і erased rows; local position —
-declaration order. `model.services()` — catalogs моделі (internal engine під
-деревом); pre-order позиція групи визначає high part global ID.
+## 7. Table, catalog and positional IDs
 
-| API | Тип/результат | Meaning |
+`ServiceTable` owns the declarations and the erased rows; the local position
+is the declaration order. `model.services()` is the model's catalogs (an
+internal engine under the tree); the pre-order position of the group sets the
+high part of the global ID.
+
+| API | Type/result | Meaning |
 | --- | --- | --- |
-| `local.get<Position>()` | `const ServiceDefinition&` | Exact declaration |
-| `local.call<Position>()`, `call<Position>(request)` | Definition `Result` | Static local typed call |
-| `local.call<Response>(position[, request])` | `ServiceCallResult<Response>` | Рекомендований owning runtime виклик; `Response` може бути `void` |
-| `local.callBorrowed<Response>(position[, request])` | `BorrowedServiceCallResult<Response>` | Рекомендований borrowed runtime виклик |
-| `local.callRaw<Result>(position[, request])` | `NativeCallResult<Result>` | Low-level exact result wrapper та routing окремо |
-| `model.services().call<Response>(id[, request])` | `ServiceCallResult<Response>` | Рекомендований owning runtime packed-ID виклик |
-| `model.services().callBorrowed<Response>(id[, request])` | `BorrowedServiceCallResult<Response>` | Рекомендований borrowed runtime packed-ID виклик |
-| `model.services().callRaw<Result>(id[, request])` | `NativeCallResult<Result>` | Low-level exact result wrapper та routing окремо |
-| `size()`, `empty()` | `size_t`, `bool` | Local entry count / catalog group count |
-| `data()`, `begin()`, `end()` | Borrowed row pointers | Erased rows/catalog iteration |
+| `local.get<Position>()` | `const ServiceDefinition&` | The exact declaration |
+| `local.call<Position>()`, `call<Position>(request)` | The definition's `Result` | A static local typed call |
+| `local.call<Response>(position[, request])` | `ServiceCallResult<Response>` | The recommended owning runtime call; `Response` may be `void` |
+| `local.callBorrowed<Response>(position[, request])` | `BorrowedServiceCallResult<Response>` | The recommended borrowed runtime call |
+| `local.callRaw<Result>(position[, request])` | `NativeCallResult<Result>` | Low-level: the exact result wrapper and the routing kept apart |
+| `model.services().call<Response>(id[, request])` | `ServiceCallResult<Response>` | The recommended owning runtime packed-ID call |
+| `model.services().callBorrowed<Response>(id[, request])` | `BorrowedServiceCallResult<Response>` | The recommended borrowed runtime packed-ID call |
+| `model.services().callRaw<Result>(id[, request])` | `NativeCallResult<Result>` | Low-level: the exact result wrapper and the routing kept apart |
+| `size()`, `empty()` | `size_t`, `bool` | The local entry count / the catalog group count |
+| `data()`, `begin()`, `end()` | Borrowed row pointers | Iteration over erased rows / catalogs |
 | `operator[](i)` | `const ServiceEntry&` / `const ServiceCatalog&` | Unchecked, `i < size()` required |
-| `forEach(visitor)` | `void` | Typed traversal, без implicit execution |
-| `forEachWhile(visitor)` | `bool` | Typed traversal до exact-`bool` false |
-| `model.services().forEachEntry(visitor)` | `void` | Packed ID, group name та erased ServiceEntry |
-| `model.services().forEachEntryWhile(visitor)` | `bool` | Erased обхід до exact-`bool` false |
-| `visit(position_or_id, visitor)` | `bool` | Checked typed selection; visitor return ignored |
-| `model.serviceIndex()` | `ServiceIndex` | Copyable borrowed runtime view |
+| `forEach(visitor)` | `void` | Typed traversal, with no implicit execution |
+| `forEachWhile(visitor)` | `bool` | Typed traversal until an exact-`bool` false |
+| `model.services().forEachEntry(visitor)` | `void` | The packed ID, the group name and the erased ServiceEntry |
+| `model.services().forEachEntryWhile(visitor)` | `bool` | Erased traversal until an exact-`bool` false |
+| `visit(position_or_id, visitor)` | `bool` | A checked typed selection; the visitor's return is ignored |
+| `model.serviceIndex()` | `ServiceIndex` | A copyable borrowed runtime view |
 
-Local table не має `index()`. `local[position].callEncoded` працює з
-erased row після вашого local bounds check; global external ID перевіряється
-через `model.serviceIndex().find/callEncoded`. Typed доступу за compile-time
-packed ID (`call<Id>()`) немає: його дає шлях або handle.
+A local table has no `index()`. `local[position].callEncoded` works with an
+erased row after your own local bounds check; a global external ID is checked
+through `model.serviceIndex().find/callEncoded`. There is no typed access by a
+compile-time packed ID (`call<Id>()`): a path or a handle provides it.
 
-`PackedId` — integer u32 з 16-bit group і 16-bit entry. Наприклад,
-`ts::idOf<model, "device/Query">()` — другий Service групи. Field/Command/Service
-ID spaces окремі; transport operation обирає family. Reordering declarations
-змінює IDs, а зміна slot target — ні. Names не шукаються при dispatch.
+`PackedId` is a u32 integer with a 16-bit group and a 16-bit entry. For
+example, `ts::idOf<model, "device/Query">()` is the second Service of the
+group. The Field, Command and Service ID spaces are separate; the transport
+operation selects the family. Reordering declarations changes the IDs;
+changing a slot target does not. Names are not looked up at dispatch.
 
-Local position може бути integer/scoped enum. Global packed ID має бути
-integral, не local enum. Static positions перевіряються compile-time;
-runtime original width перевіряється до narrowing, тому negative/wide
-input не wraps до валідного endpoint. Публічного `makeId` немає.
-`tryGroupOf`/`tryIndexOf` fallible; `groupOf`/`indexOf` вимагають valid u32.
-Range validity ще не означає, що catalog/row існує у вашій моделі.
+A local position may be an integer or a scoped enum. A global packed ID has to
+be integral, not a local enum. Static positions are checked at compile time;
+at run time the original width is checked before narrowing, so a negative or
+wide input does not wrap to a valid endpoint. There is no public `makeId`.
+`tryGroupOf`/`tryIndexOf` are fallible; `groupOf`/`indexOf` require a valid
+u32. Range validity does not yet mean the catalog or row exists in your model.
 
-Local `forEach` callback — ordinary `visitor(definition)` або optional
-`operator()<Position>(definition)`. Global `forEach` —
-`visitor(catalogName, definition)` або
-`operator()<Group, Entry>(catalogName, definition)`. Local/global `visit`
-обидва передають тільки `definition`. `visit` result означає selection,
-а не successful Service response. Visitors повинні компілюватися для всіх
-heterogeneous definitions; exact request/response branch обирайте через
-`if constexpr`.
-`forEachWhile` має ті самі typed callback forms, але вимагає exact `bool`;
-true означає повний обхід, false — requested stop. `forEachEntry` показує
-metadata без response invocation. Приклади й усі traversal contracts —
+A local `forEach` callback is an ordinary `visitor(definition)` or an optional
+`operator()<Position>(definition)`. A global `forEach` is
+`visitor(catalogName, definition)` or
+`operator()<Group, Entry>(catalogName, definition)`. The local and global
+`visit` both pass only the `definition`. The `visit` result means a selection,
+not a successful Service response. Visitors must compile for all the
+heterogeneous definitions; choose the exact request/response branch through
+`if constexpr`. `forEachWhile` has the same typed callback forms but requires
+an exact `bool`; true means a full traversal, false a requested stop.
+`forEachEntry` shows metadata without invoking a response. Examples and all
+the traversal contracts are in
 [Tables and catalogs](TablesAndCatalogs.md#обійти-definitions-або-metadata).
 
-### Runtime Service з одним result
+<a id="runtime-service-з-одним-result"></a>
 
-Для Query із першого повного прикладу:
+### A runtime Service with one result
+
+For the Query of the first complete example:
 
 ```cpp
 const Query request{1};
@@ -440,49 +474,54 @@ const auto borrowed = localServices.callBorrowed<Reply>(2);
 assert(borrowed && borrowed.valueOrNull() == &device.cached);
 const auto ping = localServices.call<void>(3);
 assert(ping);
-ping.value(); // Successful void operation; response object відсутній.
+ping.value(); // A successful void operation; there is no response object.
 ```
 
-`ServiceCallResult<T>` та `BorrowedServiceCallResult<T>` мають `hasValue()`,
-explicit `bool`, `status()` і `value()`. `bool` true лише при successful
-selection **та** application success. Спільний `ServiceCallStatus` має
-`Ok`, `NotFound`, `SignatureMismatch`, `Unavailable`, `Busy`, `InvalidArgument`,
-`Failed`. Nonvoid `valueOrNull()` safe на кожній відмові та повертає null.
-`value()` потребує success; новий фасад перевіряє цю precondition через `abort`.
+`ServiceCallResult<T>` and `BorrowedServiceCallResult<T>` have `hasValue()`,
+an explicit `bool`, `status()` and `value()`. `bool` is true only on a
+successful selection **and** application success. The shared
+`ServiceCallStatus` has `Ok`, `NotFound`, `SignatureMismatch`, `Unavailable`,
+`Busy`, `InvalidArgument` and `Failed`. A non-void `valueOrNull()` is safe on
+every refusal and returns null. `value()` needs success; the new facade checks
+this precondition through `abort`.
 
-Owning `ServiceCallResult<T>::valueOrNull()` доступний лише для `&` / `const&`;
-`&&` / `const&&` overloads видалені. Спочатку збережіть result у змінній:
-`const auto result = services.call<Reply>(id, request);`, а потім отримайте
-pointer через `result.valueOrNull()`. Pointer не продовжує lifetime result.
-Навіть immediate-use виклик accessor на owning temporary не компілюється.
-Це source contract без runtime checks чи зміни layout; owning `value() &&`
-для move-out лишається доступним. У borrowed фасаду accessor на temporary
-дозволений, але backing response повинен жити до останнього pointer use.
+The owning `ServiceCallResult<T>::valueOrNull()` is available only for `&` /
+`const&`; the `&&` / `const&&` overloads are deleted. First store the result
+in a variable: `const auto result = services.call<Reply>(id, request);`, and
+then obtain the pointer through `result.valueOrNull()`. The pointer does not
+extend the result's lifetime. Even an immediate-use call of the accessor on an
+owning temporary does not compile. This is a source contract with no runtime
+checks and no layout change; the owning `value() &&` for moving out remains
+available. For the borrowed facade the accessor on a temporary is allowed, but
+the backing response has to live until the last pointer use.
 
-Response template argument — exact unqualified aggregate або `void` для
-owning form. Borrowed form потребує nonvoid borrowed endpoint і повертає
-лише `const T&`; зміна owner видима через view. Request/Response/ownership
-mismatch дає `SignatureMismatch` до callback, також для empty slot.
-Binding unavailable чи application refusal дає false result без response.
-Фасад конструює існуючий nested result у final member storage, без додаткового
-response copy/move або heap. Existing borrowed lifetime/synchronization rules
-збережено. Повні signatures: [Flat runtime API](FlatNative.md).
+The Response template argument is an exact unqualified aggregate, or `void`
+for the owning form. The borrowed form needs a non-void borrowed endpoint and
+returns only a `const T&`; a change by the owner is visible through the view.
+A Request/Response/ownership mismatch gives `SignatureMismatch` before the
+callback, an empty slot included. An unavailable binding or an application
+refusal gives a false result with no response. The facade constructs the
+existing nested result in its final member storage, with no extra response
+copy or move and no heap. The existing borrowed lifetime and synchronization
+rules are kept. The full signatures are in the [Flat runtime API](FlatNative.md).
 
 ### Low-level exact runtime `callRaw`
 
-Наступний API збережено без змін для caller, якому потрібні окремі routing
-і application statuses. Static `call<Position/Id>()` та encoded API теж незмінні.
+The following API is kept unchanged for a caller that needs separate routing
+and application statuses. The static `call<Position/Id>()` and the encoded API
+are unchanged too.
 
-`callRaw<Result>(position_or_id[, request])` повертає `NativeCallResult<Result>`.
-`Result` має бути exact `ServiceResult<Response>`,
-`BorrowedServiceResult<Response>` або `ServiceResult<void>`, який повертає
-definition `call()`. Request теж exact після зняття cv/ref. Plain `Response`
-callback уже normalized до `ServiceResult<Response>`; caller запитує wrapper,
-а не сам `Response`. Owning та borrowed wrappers не взаємозамінні.
-Conversion чи універсального owning response container тут немає.
+`callRaw<Result>(position_or_id[, request])` returns `NativeCallResult<Result>`.
+`Result` has to be the exact `ServiceResult<Response>`,
+`BorrowedServiceResult<Response>` or `ServiceResult<void>` that the
+definition's `call()` returns. The Request is also exact after cv/ref is
+removed. A plain `Response` callback is already normalized to
+`ServiceResult<Response>`; the caller asks for the wrapper, not for the
+`Response` itself. Owning and borrowed wrappers are not interchangeable. There
+is no conversion and no universal owning response container here.
 
-Для Query із першого повного прикладу typed visitor раніше міг явно зберігати
-response і selection окремо:
+For the Query of the first complete example, a typed visitor could earlier
+keep the response and the selection apart explicitly:
 
 ```cpp
 using Result = ts::ServiceResult<Reply>;
@@ -497,7 +536,7 @@ const bool selected = services.visit(id, [&](const auto& definition) {
 });
 ```
 
-Для одного known Request/Result у low-level формі достатньо `callRaw`:
+For a single known Request/Result in the low-level form, `callRaw` is enough:
 
 ```cpp
 const Query request{1};
@@ -515,192 +554,215 @@ assert(ping.hasValue() && ping.value().hasValue());
 
 | `NativeCallStatus` | Meaning |
 | --- | --- |
-| `Ok` | Exact endpoint result доставлено, включно з application failure |
-| `NotFound` | Position/ID invalid на original width або group/row відсутня |
-| `SignatureMismatch` | Exact Request, no-request форма або Result wrapper не збігається |
+| `Ok` | The exact endpoint result was delivered, an application failure included |
+| `NotFound` | The position/ID is invalid at its original width, or the group/row is absent |
+| `SignatureMismatch` | The exact Request, the no-request form or the Result wrapper does not match |
 
-Shape checks передують callback та binding availability. `NotFound` і
-`SignatureMismatch` не викликають Service і не конструюють endpoint Result.
-Empty compatible slot дає selection `Ok`, всередині —
-`ServiceStatus::Unavailable` без response. `result.hasValue()` означає лише,
-що inner wrapper існує: це **не** `result.value().hasValue()` і не application
-success. Наприклад `Ok + ServiceStatus::Busy` має outer `hasValue() == true`,
-inner `hasValue() == false`. `value()` вимагає outer engagement;
-`valueOrNull()` повертає null для selection failure. Native selection statuses не є
-encoded dispatch або wire codes.
+The shape checks precede the callback and the binding availability check.
+`NotFound` and `SignatureMismatch` do not call the Service and do not
+construct an endpoint Result. An empty compatible slot gives the selection
+`Ok` and, inside, `ServiceStatus::Unavailable` with no response.
+`result.hasValue()` means only that the inner wrapper exists: it is **not**
+`result.value().hasValue()` and not application success. For example,
+`Ok + ServiceStatus::Busy` has the outer `hasValue() == true` and the inner
+`hasValue() == false`. `value()` requires the outer to be engaged;
+`valueOrNull()` returns null for a selection failure. The native selection
+statuses are not the encoded dispatch or wire codes.
 
-`NativeCallResult<Result>` **володіє Result wrapper**, навіть коли Result є
-`BorrowedServiceResult<T>`. Outer `valueOrNull()` вказує саме на цей wrapper;
-named outer result має жити до останнього використання pointer. Outer accessor
-доступний лише для `&` / `const&`, а `&&` / `const&&` явно видалені для обох
-видів inner wrapper. Це не змінює `NativeCallResult::value()`: mutable rvalue
-дає `Result&&`, const rvalue — наявний `const Result&&`.
-`result.value().valueOrNull()` натомість дістає pointer із inner wrapper:
-для owning `ServiceResult<T>` він позичає owned payload, а для
-`BorrowedServiceResult<T>` — зовнішній application T. У другому випадку
-lifetime T визначає owner, а не outer result. Не плутайте ці два pointer levels.
-Accessor самого `BorrowedServiceResult<T>` на temporary лишається допустимим,
-бо знищення borrowed wrapper не знищує зовнішній T. Це не подовжує lifetime
-response або Request, на який response може посилатися.
+`NativeCallResult<Result>` **owns the Result wrapper**, even when the Result is
+a `BorrowedServiceResult<T>`. The outer `valueOrNull()` points at this very
+wrapper; a named outer result has to live until the last use of the pointer.
+The outer accessor is available only for `&` / `const&`, and `&&` /
+`const&&` are explicitly deleted for both kinds of inner wrapper. This does
+not change `NativeCallResult::value()`: a mutable rvalue gives `Result&&`, a
+const rvalue the existing `const Result&&`. `result.value().valueOrNull()`, by
+contrast, takes the pointer from the inner wrapper: for an owning
+`ServiceResult<T>` it borrows the owned payload, and for a
+`BorrowedServiceResult<T>` the external application T. In the second case the
+lifetime of T is set by the owner, not by the outer result. Do not confuse
+these two pointer levels. The accessor of a `BorrowedServiceResult<T>` itself
+on a temporary stays allowed, because destroying a borrowed wrapper does not
+destroy the external T. This does not extend the lifetime of the response or of
+the Request that the response may refer to.
 
-`NativeCallResult<Result>::successFrom(factory)` вимагає exact `Result` і
-будує його прямо в final storage. Runtime dispatch повертає prvalue endpoint
-wrapper у це сховище, без additional move, optional accumulator чи dummy
-response. Owning result займає bytes власного payload; caller обирає, де
-тримати wrapper, і budgets callback stack. Borrowed wrapper позичає response
-за тим самим lifetime contract; callRaw не продовжує lifetime request/response.
-Encoded Workspace та local-object policy лишаються своїм окремим contract.
+`NativeCallResult<Result>::successFrom(factory)` requires the exact `Result`
+and builds it directly in the final storage. Runtime dispatch returns the
+prvalue endpoint wrapper into that storage, with no additional move, no
+optional accumulator and no dummy response. An owning result occupies the
+bytes of its own payload; the caller chooses where to keep the wrapper and
+budgets the callback stack. A borrowed wrapper borrows the response under the
+same lifetime contract; callRaw does not extend the lifetime of the request or
+response. The encoded Workspace and local-object policy remain a separate
+contract of their own.
 
-Runtime calls вимагають lvalue table/catalog і перевіряють input width до
-narrowing. Typed `visit` лишається варіантом для різних Request/Result або
-custom handling. Static `call<Position/Id>` зберігає свій exact API;
-wire bytes обробляються через `callEncoded`. Runnable coverage:
-[NativeCalls.cpp](../../tests/ergonomics/NativeCalls.cpp).
+Runtime calls require an lvalue table or catalog and check the input width
+before narrowing. A typed `visit` remains the option for different
+Request/Result pairs or custom handling. The static `call<Position/Id>` keeps
+its exact API; wire bytes are handled through `callEncoded`. Runnable
+coverage: [NativeCalls.cpp](../../tests/ergonomics/NativeCalls.cpp).
 
-`RootTypes` містить positional пари `Request0, Response0, Request1, Response1, ...`:
-два roots на кожен Service, включно з `Void`, зі збереженням повторів.
-`RegistryRootTypes` містить унікальні типи в порядку першого входження й
-використовується лише для побудови Registry. Каталог має обидва aliases й
-зберігає порядок груп та пар. `staticSize` рахує Services у локальній таблиці
-або групи каталогу, а `TypeStorage<Registry>` має pair для кожного Service.
-`ServiceTypePair` має `requestTypeId`
-та `responseTypeId`; `ServiceTypeCatalog` містить matching positional array.
-`model.view().serviceTypeIds(id)` повертає optional pair. `Model::typeId<T>()`
-та `model.types()` працюють із complete registry; TypeId не є endpoint ID.
+`RootTypes` holds the positional pairs `Request0, Response0, Request1,
+Response1, ...`: two roots for every Service, `Void` included, with repeats
+kept. `RegistryRootTypes` holds the unique types in order of first appearance
+and is used only to build the Registry. A catalog has both aliases and keeps
+the order of the groups and pairs. `staticSize` counts the Services in a local
+table or in a catalog group, and `TypeStorage<Registry>` has a pair for every
+Service. `ServiceTypePair` has `requestTypeId` and `responseTypeId`;
+`ServiceTypeCatalog` holds the matching positional array.
+`model.view().serviceTypeIds(id)` returns an optional pair. `Model::typeId<T>()`
+and `model.types()` work with the complete registry; a TypeId is not an
+endpoint ID.
 
-## 8. Erased encoded API та storage
+<a id="8-erased-encoded-api-та-storage"></a>
 
-| API | Результат | Meaning |
+## 8. The erased encoded API and storage
+
+| API | Result | Meaning |
 | --- | --- | --- |
-| `ServiceEntry::callEncoded(input, output, workspace)` | `EncodedCallResult` | Checked payload operation однієї row |
-| `ServiceIndex::find(id)` | `const ServiceEntry*` | Checked lookup, nullptr для invalid/absent ID |
-| `ServiceIndex::callEncoded(id, input, output, workspace)` | `EncodedCallResult` | Lookup та bounded call |
-| `ServiceIndex::catalogs()`, `count()` | Pointer, `uint32_t` | Borrowed catalog array та group count |
-| `callServiceEncoded(modelView, id, input, output, workspace)` | `EncodedCallResult` | Compiled ModelView boundary із exact ABI tag |
+| `ServiceEntry::callEncoded(input, output, workspace)` | `EncodedCallResult` | A checked payload operation of one row |
+| `ServiceIndex::find(id)` | `const ServiceEntry*` | A checked lookup, nullptr for an invalid or absent ID |
+| `ServiceIndex::callEncoded(id, input, output, workspace)` | `EncodedCallResult` | Lookup and a bounded call |
+| `ServiceIndex::catalogs()`, `count()` | A pointer, `uint32_t` | The borrowed catalog array and the group count |
+| `callServiceEncoded(modelView, id, input, output, workspace)` | `EncodedCallResult` | The compiled ModelView boundary with the exact ABI tag |
 
-`ServiceEntry` містить `context`, raw `invoke`, `name`, `requestWireBytes`,
-`responseWireBytes` та `scratchBytes`. Викликайте checked `callEncoded`,
-не raw pointer без preflight. Index з user-supplied catalog pointers/count
-вимагає coherent live backing rows; `find` перевіряє IDs, а не forged pointers.
+`ServiceEntry` holds `context`, the raw `invoke`, `name`, `requestWireBytes`,
+`responseWireBytes` and `scratchBytes`. Call the checked `callEncoded`, not a
+raw pointer without preflight. An Index built from user-supplied catalog
+pointers and a count requires coherent live backing rows; `find` checks IDs,
+not forged pointers.
 
-Input має мати exact request wire length. Output має вмістити всю successful
-response **до callback**, навіть якщо application callback потім відмовить.
-No-request input — empty span, Void response потребує zero payload capacity.
-Codec перевіряє native representation, включаючи canonical bool 0/1;
-application channel/range/mode checks залишаються callback policy.
+The input must have the exact request wire length. The output has to hold the
+whole successful response **before the callback**, even if the application
+callback then refuses. A no-request input is an empty span, and a Void
+response needs zero payload capacity. The codec checks the native
+representation, including a canonical bool 0/1; the application's channel,
+range and mode checks remain callback policy.
 
-Порядок boundary: lookup → input/output length checks → scratch overlap та
-capacity → decode complete request → select target → invoke → encode response.
-No application callback при length/representation/capacity preflight failure.
-Borrowed-response encoding може відхилити payload/native-object alias вже
-після callback; encoded failure не відкочує side effects, виконані callback.
+The boundary order: lookup → input/output length checks → scratch overlap and
+capacity → decode the complete request → select the target → invoke → encode
+the response. No application callback runs on a length, representation or
+capacity preflight failure. Encoding a borrowed response may refuse a
+payload/native-object alias only after the callback; an encoded failure does
+not roll back side effects the callback made.
 
-Input/output spans можуть overlap, включаючи partial overlap: decoded native
-request сформовано до першого output byte. Але якщо Service потребує
-Workspace, обидва supplied spans мають бути disjoint від Workspace storage.
-Borrowed response payload output має бути disjoint від referenced native
-object; тримайте transport buffers окремо від live owner objects.
+The input and output spans may overlap, partial overlap included: the decoded
+native request is formed before the first output byte. But if a Service needs
+a Workspace, both supplied spans must be disjoint from the Workspace storage.
+The output for a borrowed response payload has to be disjoint from the
+referenced native object; keep the transport buffers apart from live owner
+objects.
 
-Encoded storage policy використовує default local-object budget 32 bytes
-(`TELEMETRY_STRUCTURED_LOCAL_BYTES`), configurable узгоджено в усіх TUs.
-Request отримує local budget першим; actual owning result wrapper використовує
-залишок. Решта native objects створюється в aligned Workspace leases.
-Budget zero примушує owning/request object storage через Workspace.
-Void та borrowed response не потребують owning response object storage;
-borrowed response без large request може працювати з zero scratch.
+The encoded storage policy uses the default local-object budget of 32 bytes
+(`TELEMETRY_STRUCTURED_LOCAL_BYTES`), configurable consistently in all TUs.
+The Request gets the local budget first; the actual owning result wrapper uses
+the remainder. The other native objects are created in aligned Workspace
+leases. A zero budget forces the owning and request object storage through the
+Workspace. A Void or borrowed response needs no owning response object
+storage; a borrowed response without a large request can work with zero
+scratch.
 
-`scratchBytes` — сума required request/result reservations із worst-case
-alignment. `model.maxServiceScratch()` достатній для однієї fresh Workspace
-operation; `model.maxScratch()` включає всі endpoint families. Native object
-size, wire size та result-wrapper size відрізняються. Local budget не є
-bound повного call stack. Реальні callback frames та nested calls потребують
-окремого вимірювання.
+`scratchBytes` is the sum of the required request and result reservations at
+worst-case alignment. `model.maxServiceScratch()` is enough for one fresh
+Workspace operation; `model.maxScratch()` covers all endpoint families. The
+native object size, the wire size and the result-wrapper size differ. The
+local budget is not a bound on the full call stack. Real callback frames and
+nested calls need a measurement of their own.
 
-Request lease живе до response encoding; result lease звільняється перед
-request lease. Workspace і byte storage external, lease release — LIFO.
-Callback не може retain decoded request reference чи leased result після
-call return. Nested/concurrent operations потребують бюджету всіх live
-leases або separate Workspaces. Дивіться
-[Workspace](../../lib/telemetry/codec/Workspace.hpp) та
+The request lease lives until the response encoding; the result lease is
+released before the request lease. The Workspace and the byte storage are
+external, and lease release is LIFO. A callback cannot retain a decoded
+request reference or a leased result after the call returns. Nested or
+concurrent operations need a budget for all live leases, or separate
+Workspaces. See [Workspace](../../lib/telemetry/codec/Workspace.hpp) and
 [StoragePolicy](../../lib/telemetry/codec/StoragePolicy.hpp).
 
-## 9. Application status та dispatch status
+<a id="9-application-status-та-dispatch-status"></a>
+
+## 9. Application status and dispatch status
 
 | `ServiceStatus` | Code | Meaning |
 | --- | --- | --- |
-| `Ok` | 0 | Successful response або successful Void operation |
-| `InvalidArgument` | 1 | Callback відхилив business request |
-| `Unavailable` | 2 | Native binding unavailable або application data/operation відсутня |
-| `Busy` | 3 | Callback зараз не може виконати request |
-| `Failed` | 4 | Application operation завершилася невдачею |
+| `Ok` | 0 | A successful response or a successful Void operation |
+| `InvalidArgument` | 1 | The callback rejected the business request |
+| `Unavailable` | 2 | The native binding is unavailable, or application data or the operation is absent |
+| `Busy` | 3 | The callback cannot perform the request right now |
+| `Failed` | 4 | The application operation ended in failure |
 
 | `DispatchStatus` | Code | Encoded meaning |
 | --- | --- | --- |
-| `Ok` | 0 | Application status доставлено; refusal має zero payload |
-| `NotFound` | 4 | Invalid/absent endpoint ID |
-| `InvalidPayload` | 5 | Length, representation, scratch overlap або borrowed-response alias refusal |
-| `BufferTooSmall` | 6 | Output недостатній для declared successful response |
-| `WorkspaceTooSmall` | 7 | Немає достатнього aligned request/result storage |
-| `InternalError` | 8 | Internal result-construction invariant не виконано |
-| `Unavailable` | 9 | Binding target absent до callback |
+| `Ok` | 0 | The application status was delivered; a refusal has a zero payload |
+| `NotFound` | 4 | An invalid or absent endpoint ID |
+| `InvalidPayload` | 5 | A length, representation, scratch overlap or borrowed-response alias refusal |
+| `BufferTooSmall` | 6 | The output is insufficient for the declared successful response |
+| `WorkspaceTooSmall` | 7 | There is not enough aligned request/result storage |
+| `InternalError` | 8 | An internal result-construction invariant was not met |
+| `Unavailable` | 9 | The binding target was absent before the callback |
 
-`EncodedCallResult` має `dispatch`, `endpointStatus` та `written`.
-Спершу перевірте dispatch. При `Ok` endpointStatus meaningful:
+`EncodedCallResult` has `dispatch`, `endpointStatus` and `written`. Check
+dispatch first. On `Ok` the endpointStatus is meaningful:
 
-- `Ok + ServiceStatus::Ok` — response payload у `output[0..written)`;
-  written дорівнює declared response wire size, включаючи zero для Void
-  або empty response struct.
-- `Ok + InvalidArgument/Unavailable/Busy/Failed` — application refusal,
-  written zero, response payload відсутній.
-- `dispatch != Ok` — application result не доставлено; endpointStatus
-  default не є підтвердженням success, written zero.
+- `Ok + ServiceStatus::Ok`: the response payload is in `output[0..written)`;
+  written equals the declared response wire size, zero included for Void or an
+  empty response struct.
+- `Ok + InvalidArgument/Unavailable/Busy/Failed`: an application refusal,
+  written is zero, there is no response payload.
+- `dispatch != Ok`: the application result was not delivered; the default
+  endpointStatus is not a confirmation of success, written is zero.
 
-Default constructors полів encoded result не створюють готової successful
-відповіді. Відправляйте payload лише відповідно до returned dispatch/status/
-written. In-process result layout не є packet envelope; transport має
-encode власні status fields і correlation. Frozen canonical payload та
-descriptor визначає [WireV3](../WireV3.md), transport flow —
+The default constructors of the encoded result's fields do not create a
+ready successful reply. Send a payload only in accordance with the returned
+dispatch, status and written. The in-process result layout is not a packet
+envelope; the transport has to encode its own status fields and correlation.
+The frozen canonical payload and the descriptor are defined by
+[WireV3](../WireV3.md), the transport flow by
 [TransportWalkthrough](TransportWalkthrough.md).
 
-## 10. Lifetime, state та повторні запити
+<a id="10-lifetime-state-та-повторні-запити"></a>
 
-Owners, named callables, name memory, slots, local tables та catalogs
-borrowed і stable до останньої invocation/view use. Tables noncopyable/
-nonmovable: runtime contexts можуть borrow table-owned bindings.
-Borrowing `get`, row pointers, traversal та catalog `index` APIs require
-lvalue tables. ModelView/ServiceIndex копіює views, не ownership.
+## 10. Lifetime, state and repeated requests
 
-Externally serialize calls, owner mutation, slot bind/reset/destruction та
-Workspace access. Const method не робить underlying mutable state atomic.
-Plain owning response дає власний native object, але snapshot coherence
-його членів має забезпечити callback; borrowed response додатково вимагає
-стабільного об'єкта під час caller use/encoding. Жодного cross-Service
-transaction, lock або deferred target deletion library не додає.
+Owners, named callables, name memory, slots, local tables and catalogs are
+borrowed and stable until the last invocation or view use. Tables are
+noncopyable and nonmovable: runtime contexts may borrow table-owned bindings.
+The borrowing `get`, row pointers, traversal and catalog `index` APIs require
+lvalue tables. A ModelView/ServiceIndex copies views, not ownership.
 
-Повторний call повторно викликає callback. Request ID, timeout, caching,
-repeat suppression чи idempotency визначає transport/application. Після
-timeout operation outcome може бути невідомим; library не виконує retry.
-Queueing operation повинна копіювати request до власної memory; Service
-не тримає його після return. Status Busy/Failed не rollback вже виконаних
-application changes.
+Serialize calls, owner mutation, slot bind/reset/destruction and Workspace
+access externally. A const method does not make the underlying mutable state
+atomic. A plain owning response gives a native object of its own, but the
+snapshot coherence of its members has to be ensured by the callback; a
+borrowed response additionally requires a stable object during the caller's
+use and the encoding. The library adds no cross-Service transaction, no lock
+and no deferred target deletion.
 
-## 11. Джерела та runnable приклади
+A repeated call calls the callback again. A request ID, timeout, caching,
+repeat suppression or idempotency is defined by the transport or the
+application. After a timeout the outcome of the operation may be unknown; the
+library performs no retry. An operation that queues work has to copy the
+request into its own memory; a Service does not keep it after the return. A
+status of Busy or Failed does not roll back application changes already made.
 
-- [ServiceDefinition і factory overloads](../../lib/telemetry/service/Service.hpp).
-- [ServiceTable/ServiceEntry та encoding](../../lib/telemetry/service/ServiceTable.hpp).
+<a id="11-джерела-та-runnable-приклади"></a>
+
+## 11. Sources and runnable examples
+
+- [ServiceDefinition and the factory overloads](../../lib/telemetry/service/Service.hpp).
+- [ServiceTable/ServiceEntry and encoding](../../lib/telemetry/service/ServiceTable.hpp).
 - [ServiceCatalogTable/ServiceIndex](../../lib/telemetry/service/ServiceCatalogs.hpp).
 - [ServiceResult](../../lib/telemetry/result/ServiceResult.hpp),
   [BorrowedServiceResult](../../lib/telemetry/result/BorrowedServiceResult.hpp),
   [BorrowedValue](../../lib/telemetry/result/BorrowedValue.hpp).
 - [Native.cpp](../../examples/user_guide/Native.cpp): Query/Snapshot,
-  borrowed Settings, plain void, explicit status-only result та borrowed
-  response, що посилається на request.
-- [Encoded.cpp](../../examples/user_guide/Encoded.cpp): owning/borrowed
-  large Report, insufficient scratch без callback та application refusals.
+  borrowed Settings, a plain void, an explicit status-only result and a
+  borrowed response that refers to the request.
+- [Encoded.cpp](../../examples/user_guide/Encoded.cpp): an owning and a
+  borrowed large Report, insufficient scratch with no callback, and
+  application refusals.
 - [Browser payload tools](https://github.com/shpegun60/telemetry-ux/blob/a336b8c2984d5adf235b0791b545a37d3da3cc8b/examples/structured_client/README.md): exact
-  integer64, unknown enum codes, request editor і payload decoding.
+  integer64, unknown enum codes, the request editor and payload decoding.
 - [Device integration](../../examples/device_integration/README.md):
-  ordinary business types за runtime facade та serialized framed dispatch.
+  ordinary business types behind the runtime facade and serialized framed
+  dispatch.
 - [Fields](Fields.md), [Commands](Commands.md),
   [TransportWalkthrough](TransportWalkthrough.md).
 
