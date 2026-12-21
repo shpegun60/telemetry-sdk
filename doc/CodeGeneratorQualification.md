@@ -1,7 +1,7 @@
 # Code generator qualification, 2026-10-18
 
 Baseline: `2b58484b597226397b1cef28de885ba004ee4afd` on `main`.
-Generator version: `0.1.0`. No files under `lib/`, frozen goldens, historical
+Generator version: `1.0.0`. No files under `lib/`, frozen goldens, historical
 hardware receipts, Native/Encoded APIs or wire contracts were modified.
 The existing Python Descriptor parser was promoted with a compatibility facade.
 

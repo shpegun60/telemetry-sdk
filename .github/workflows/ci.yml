@@ -511,6 +511,9 @@ jobs:
           node-version: '22'
       - name: File comments and dual include guards
         run: python3 tools/source_style/check.py
+      - name: Frozen API listing
+        if: matrix.cxx == 'g++' && matrix.mode == 'release'
+        run: python3 tools/api_listing/check.py --build-dir "$RUNNER_TEMP/api-listing"
       - uses: actions/checkout@v4
         with:
           repository: shpegun60/cobs

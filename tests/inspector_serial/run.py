@@ -49,8 +49,8 @@ def sdk_identity(prefix):
         raise ValueError('--sdk-prefix must contain one installed Telemetry package and SDKMetadata.json')
     metadata = metadata_files[0]
     value = json.loads(metadata.read_text(encoding='utf-8'))
-    if (not isinstance(value, dict) or value.get('sdkVersion') != '0.1.0' or
-            value.get('descriptorWireVersion') != [3, 0] or
+    if (not isinstance(value, dict) or value.get('sdkVersion') != '1.0.0' or
+            value.get('descriptorWireVersion') != [3, 1] or
             any(type(n) is not int for n in value['descriptorWireVersion']) or
             type(value.get('encodedWireVersion')) is not int or value['encodedWireVersion'] != 1 or
             not isinstance(value.get('sourceRevision'), str) or

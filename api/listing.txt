@@ -1,0 +1,1159 @@
+component delegate
+component common
+component reflection
+component codec
+component core
+component runtime
+component resource
+component resource_protocol
+component wire
+component client
+component dynamic_client
+component inspector
+component workbench
+component files_client
+component files_workbench
+component resource_adapter
+component values_reader
+component encoded_server
+component batch_server
+component rpc_server
+component rpc_sessions
+component tcp_wire
+component tcp_server
+component tcp_encoded_profile
+component device_server
+component modbus_server
+component encoded_backend
+component rpc_client
+component rpc_backend
+component link
+component tcp_link
+component qt_transport
+component qt_serial_transport
+component qt_tcp_transport
+component qt_connection
+component qt_device_server
+component device
+component host
+header telemetry-delegate/delegate/tiny_delegate.hpp
+header telemetry-common/common/Compiler.hpp
+header telemetry-common/common/ContextFunctionSlot.hpp
+header telemetry-common/common/DelegateRefSlot.hpp
+header telemetry-common/common/DelegateSlot.hpp
+header telemetry-common/common/FunctionSlot.hpp
+header telemetry-common/common/Owner.hpp
+header telemetry-common/common/OwnerSlot.hpp
+header telemetry-common/common/SlotCallable.hpp
+header telemetry-common/common/SlotTraits.hpp
+header telemetry-common/common/Target.hpp
+header telemetry-codec/telemetry/codec/Codec.hpp
+header telemetry-codec/telemetry/codec/StoragePolicy.hpp
+header telemetry-codec/telemetry/codec/Workspace.hpp
+header telemetry-codec/telemetry/Config.hpp
+header telemetry-codec/telemetry/reflection/Aggregate.hpp
+header telemetry-codec/telemetry/reflection/Callable.hpp
+header telemetry-codec/telemetry/reflection/Enum.hpp
+header telemetry-codec/telemetry/reflection/Reflection.hpp
+header telemetry-codec/telemetry/reflection/TypeName.hpp
+header telemetry-codec/telemetry/result/BorrowedServiceResult.hpp
+header telemetry-codec/telemetry/result/BorrowedValue.hpp
+header telemetry-codec/telemetry/result/CommandCallStatus.hpp
+header telemetry-codec/telemetry/result/Dispatch.hpp
+header telemetry-codec/telemetry/result/EndpointResults.hpp
+header telemetry-codec/telemetry/result/EndpointStatus.hpp
+header telemetry-codec/telemetry/result/FieldReadResult.hpp
+header telemetry-codec/telemetry/result/NativeCallResult.hpp
+header telemetry-codec/telemetry/result/ServiceCallResult.hpp
+header telemetry-codec/telemetry/result/ServiceResult.hpp
+header telemetry-codec/telemetry/type/Traits.hpp
+header telemetry-codec/telemetry/type/WireTypes.hpp
+header telemetry-core/telemetry/abi/StructuredAbi.hpp
+header telemetry-core/telemetry/codec/Codec.hpp
+header telemetry-core/telemetry/codec/StoragePolicy.hpp
+header telemetry-core/telemetry/codec/Workspace.hpp
+header telemetry-core/telemetry/command/Command.hpp
+header telemetry-core/telemetry/command/CommandCatalogs.hpp
+header telemetry-core/telemetry/command/CommandTable.hpp
+header telemetry-core/telemetry/Config.hpp
+header telemetry-core/telemetry/core/Id.hpp
+header telemetry-core/telemetry/core/Operation.hpp
+header telemetry-core/telemetry/descriptor/Descriptor.hpp
+header telemetry-core/telemetry/descriptor/Format.hpp
+header telemetry-core/telemetry/descriptor/ReadResult.hpp
+header telemetry-core/telemetry/encoded/Dispatcher.hpp
+header telemetry-core/telemetry/encoded/ReadMany.hpp
+header telemetry-core/telemetry/field/Field.hpp
+header telemetry-core/telemetry/field/FieldCatalogs.hpp
+header telemetry-core/telemetry/field/FieldTable.hpp
+header telemetry-core/telemetry/modbus/Map.hpp
+header telemetry-core/telemetry/model/Adapter.hpp
+header telemetry-core/telemetry/model/Catalog.hpp
+header telemetry-core/telemetry/model/GroupTree.hpp
+header telemetry-core/telemetry/model/Model.hpp
+header telemetry-core/telemetry/model/TreePath.hpp
+header telemetry-core/telemetry/reflection/Aggregate.hpp
+header telemetry-core/telemetry/reflection/Callable.hpp
+header telemetry-core/telemetry/reflection/Enum.hpp
+header telemetry-core/telemetry/reflection/Reflection.hpp
+header telemetry-core/telemetry/reflection/TypeName.hpp
+header telemetry-core/telemetry/result/BorrowedServiceResult.hpp
+header telemetry-core/telemetry/result/BorrowedValue.hpp
+header telemetry-core/telemetry/result/CommandCallStatus.hpp
+header telemetry-core/telemetry/result/Dispatch.hpp
+header telemetry-core/telemetry/result/EndpointResults.hpp
+header telemetry-core/telemetry/result/EndpointStatus.hpp
+header telemetry-core/telemetry/result/FieldReadResult.hpp
+header telemetry-core/telemetry/result/NativeCallResult.hpp
+header telemetry-core/telemetry/result/ServiceCallResult.hpp
+header telemetry-core/telemetry/result/ServiceResult.hpp
+header telemetry-core/telemetry/service/Service.hpp
+header telemetry-core/telemetry/service/ServiceCatalogs.hpp
+header telemetry-core/telemetry/service/ServiceTable.hpp
+header telemetry-core/telemetry/Telemetry.hpp
+header telemetry-core/telemetry/type/Descriptor.hpp
+header telemetry-core/telemetry/type/Registry.hpp
+header telemetry-core/telemetry/type/Traits.hpp
+header telemetry-core/telemetry/type/ValueLimits.hpp
+header telemetry-core/telemetry/type/WireTypes.hpp
+header telemetry-runtime/telemetry/descriptor/Format.hpp
+header telemetry-runtime/telemetry/runtime/DynamicValueView.hpp
+header telemetry-runtime/telemetry/runtime/DynamicValueWriter.hpp
+header telemetry-runtime/telemetry/runtime/OwnedSchema.hpp
+header telemetry-runtime/telemetry/runtime/OwnedValue.hpp
+header telemetry-runtime/telemetry/runtime/RuntimeSchema.hpp
+header telemetry-runtime/telemetry/type/WireTypes.hpp
+header telemetry-resource/resource/BytesFile.hpp
+header telemetry-resource/resource/ChunkWriter.hpp
+header telemetry-resource/resource/File.hpp
+header telemetry-resource/resource/FileSystem.hpp
+header telemetry-resource/resource/FileView.hpp
+header telemetry-resource/resource/protocol/Packets.hpp
+header telemetry-resource/resource/protocol/Wire.hpp
+header telemetry-resource/resource/Resource.hpp
+header telemetry-resource/resource/Types.hpp
+header telemetry-resource_protocol/resource/protocol/Protocol.hpp
+header telemetry-wire/integration/telemetry/v3/ValuesFormat.hpp
+header telemetry-wire/wire/BatchWire.hpp
+header telemetry-wire/wire/EncodedWire.hpp
+header telemetry-wire/wire/IdentityWire.hpp
+header telemetry-wire/wire/ModbusMapWire.hpp
+header telemetry-wire/wire/ReadManyWire.hpp
+header telemetry-wire/wire/RpcWire.hpp
+header telemetry-wire/wire/SubscribeWire.hpp
+header telemetry-client/client/Backend.hpp
+header telemetry-client/client/ClientResult.hpp
+header telemetry-client/client/DeviceClient.hpp
+header telemetry-client/client/RequestQueue.hpp
+header telemetry-client/client/ThreadSafeClient.hpp
+header telemetry-client/integration/batch/StaticClient.hpp
+header telemetry-client/integration/read_many/StaticClient.hpp
+header telemetry-dynamic_client/integration/batch/Client.hpp
+header telemetry-dynamic_client/integration/dynamic/DynamicClient.hpp
+header telemetry-dynamic_client/integration/read_many/Client.hpp
+header telemetry-dynamic_client/integration/read_many/Watch.hpp
+header telemetry-inspector/integration/inspector/InspectorModel.hpp
+header telemetry-inspector/integration/inspector/SnapshotStore.hpp
+header telemetry-workbench/integration/batch/Workbench.hpp
+header telemetry-workbench/integration/read_many/Workbench.hpp
+header telemetry-workbench/integration/workbench/Operations.hpp
+header telemetry-workbench/integration/workbench/RequestEditor.hpp
+header telemetry-workbench/integration/workbench/WorkbenchModel.hpp
+header telemetry-files_client/integration/encoded/Subscriber.hpp
+header telemetry-files_client/integration/files/Client.hpp
+header telemetry-files_client/integration/files/Discovery.hpp
+header telemetry-files_client/telemetry/type/WireTypes.hpp
+header telemetry-files_workbench/integration/files/Workbench.hpp
+header telemetry-resource_adapter/integration/encoded/Subscription.hpp
+header telemetry-resource_adapter/integration/telemetry/v3/DescriptorFile.hpp
+header telemetry-resource_adapter/integration/telemetry/v3/IdentityFile.hpp
+header telemetry-resource_adapter/integration/telemetry/v3/ValuesFile.hpp
+header telemetry-values_reader/integration/telemetry/v3/ValuesReader.hpp
+header telemetry-encoded_server/integration/encoded/Dispatcher.hpp
+header telemetry-batch_server/integration/encoded/BatchDispatcher.hpp
+header telemetry-batch_server/telemetry/encoded/Batch.hpp
+header telemetry-rpc_server/integration/telemetry/v3/RpcMailbox.hpp
+header telemetry-rpc_sessions/integration/telemetry/v3/RpcSessionPool.hpp
+header telemetry-tcp_wire/integration/tcp/Framing.hpp
+header telemetry-tcp_server/integration/tcp/ReadManyProfile.hpp
+header telemetry-tcp_server/integration/tcp/Server.hpp
+header telemetry-tcp_encoded_profile/integration/tcp/EncodedProfile.hpp
+header telemetry-device_server/integration/tcp/DeviceServer.hpp
+header telemetry-modbus_server/integration/modbus/Server.hpp
+header telemetry-encoded_backend/integration/encoded/Backend.hpp
+header telemetry-encoded_backend/integration/encoded/RetryingBackend.hpp
+header telemetry-rpc_client/client/rpc/RpcClient.hpp
+header telemetry-rpc_backend/integration/rpc/Backend.hpp
+header telemetry-link/integration/link/Framer.hpp
+header telemetry-tcp_link/integration/tcp/ProfileFramer.hpp
+header telemetry-qt_transport/integration/qt/DescriptorBootstrap.hpp
+header telemetry-qt_transport/integration/qt/DeviceTransport.hpp
+header telemetry-qt_transport/integration/qt/Link.hpp
+header telemetry-qt_transport/integration/qt/LinkTransport.hpp
+header telemetry-qt_transport/integration/qt/SessionTransport.hpp
+header telemetry-qt_transport/telemetry/type/WireTypes.hpp
+header telemetry-qt_serial_transport/integration/qt/SerialTransport.hpp
+header telemetry-qt_tcp_transport/integration/qt/TcpLink.hpp
+header telemetry-qt_tcp_transport/integration/qt/TcpTransport.hpp
+header telemetry-qt_connection/integration/qt/ConnectionSession.hpp
+header telemetry-qt_connection/integration/qt/ConnectionStorage.hpp
+header telemetry-qt_connection/integration/qt/Values.hpp
+header telemetry-qt_device_server/integration/qt/DeviceListener.hpp
+header telemetry-device/telemetry/Device.hpp
+header telemetry-host/telemetry/Host.hpp
+export . ./web/index.js ./web/index.d.ts
+dts ./web/index.d.ts export * from '../lib/client/web/Client.js';
+dts ./web/index.d.ts export * from './Session.js';
+dts ./web/index.d.ts export {demoWebSocket, bindWebSocket} from './WebSocketConnection.js';
+dts ./web/index.d.ts export * from './push.js';
+dts ./web/index.d.ts export type {DemoWebSocketOptions} from './WebSocketConnection.js';
+dts ./web/index.d.ts export type {WebSocketDisconnect, WebSocketTransportOptions, WebSocketTransport} from './WebSocketTransport.js';
+export ./client ./lib/client/web/Client.js ./lib/client/web/Client.d.ts
+dts ./lib/client/web/Client.d.ts export declare const Status: Readonly<{
+dts ./lib/client/web/Client.d.ts readonly Ok: 0;
+dts ./lib/client/web/Client.d.ts readonly QueueFull: 1;
+dts ./lib/client/web/Client.d.ts readonly PayloadFull: 2;
+dts ./lib/client/web/Client.d.ts readonly NotAdmitted: 3;
+dts ./lib/client/web/Client.d.ts readonly ReadOnly: 4;
+dts ./lib/client/web/Client.d.ts readonly Closed: 5;
+dts ./lib/client/web/Client.d.ts readonly Cancelled: 6;
+dts ./lib/client/web/Client.d.ts readonly Timeout: 7;
+dts ./lib/client/web/Client.d.ts readonly SessionLost: 8;
+dts ./lib/client/web/Client.d.ts readonly OutcomeUnknown: 9;
+dts ./lib/client/web/Client.d.ts readonly MalformedReply: 10;
+dts ./lib/client/web/Client.d.ts readonly TransportError: 11;
+dts ./lib/client/web/Client.d.ts readonly CodecError: 12;
+dts ./lib/client/web/Client.d.ts readonly BufferTooSmall: 13;
+dts ./lib/client/web/Client.d.ts readonly InvalidArgument: 14;
+dts ./lib/client/web/Client.d.ts readonly Busy: 15;
+dts ./lib/client/web/Client.d.ts readonly RecoveryRequired: 16;
+dts ./lib/client/web/Client.d.ts readonly IdsExhausted: 17;
+dts ./lib/client/web/Client.d.ts readonly Unsupported: 18;
+dts ./lib/client/web/Client.d.ts }>;
+dts ./lib/client/web/Client.d.ts export type ClientStatus = typeof Status[keyof typeof Status];
+dts ./lib/client/web/Client.d.ts export type Operation = 'FieldWrite' | 'Command' | 'Service' | 'FieldRead' | 'ReadMany' | 'Batch';
+dts ./lib/client/web/Client.d.ts export declare const Operations: Readonly<{
+dts ./lib/client/web/Client.d.ts readonly FieldWrite: 1;
+dts ./lib/client/web/Client.d.ts readonly Command: 2;
+dts ./lib/client/web/Client.d.ts readonly Service: 3;
+dts ./lib/client/web/Client.d.ts readonly FieldRead: 4;
+dts ./lib/client/web/Client.d.ts readonly ReadMany: 5;
+dts ./lib/client/web/Client.d.ts readonly Batch: 6;
+dts ./lib/client/web/Client.d.ts }>;
+dts ./lib/client/web/Client.d.ts export type ByteInput = ArrayBuffer | ArrayBufferView;
+dts ./lib/client/web/Client.d.ts export interface ReadManyCapability {
+dts ./lib/client/web/Client.d.ts readonly itemLimit: number;
+dts ./lib/client/web/Client.d.ts readonly requestLimit: number;
+dts ./lib/client/web/Client.d.ts readonly replyLimit: number;
+dts ./lib/client/web/Client.d.ts readonly session: number;
+dts ./lib/client/web/Client.d.ts readonly fingerprint: bigint;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export declare function inspectReadManyCapability(input: ByteInput): ReadManyCapability | undefined;
+dts ./lib/client/web/Client.d.ts export interface ReadBinding<T> {
+dts ./lib/client/web/Client.d.ts readonly fingerprint: bigint;
+dts ./lib/client/web/Client.d.ts readonly operation: 'FieldRead';
+dts ./lib/client/web/Client.d.ts readonly id: number;
+dts ./lib/client/web/Client.d.ts readonly requestBytes: number;
+dts ./lib/client/web/Client.d.ts readonly responseBytes: number;
+dts ./lib/client/web/Client.d.ts readonly readManyScalar?: ReadManyScalar;
+dts ./lib/client/web/Client.d.ts decode(input: ByteInput): T;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export type ReadManyScalar = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+dts ./lib/client/web/Client.d.ts export interface ReadManyReadBinding<T> extends ReadBinding<T> {
+dts ./lib/client/web/Client.d.ts readonly readManyScalar: ReadManyScalar;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export type ReadManyField<T> = ReadManyReadBinding<T> | {
+dts ./lib/client/web/Client.d.ts readonly read: ReadManyReadBinding<T>;
+dts ./lib/client/web/Client.d.ts };
+dts ./lib/client/web/Client.d.ts export declare const ReadManyStatus: Readonly<{
+dts ./lib/client/web/Client.d.ts readonly Ok: 0;
+dts ./lib/client/web/Client.d.ts readonly NotFound: 1;
+dts ./lib/client/web/Client.d.ts readonly UnsupportedType: 2;
+dts ./lib/client/web/Client.d.ts readonly Unavailable: 3;
+dts ./lib/client/web/Client.d.ts readonly ReadError: 4;
+dts ./lib/client/web/Client.d.ts }>;
+dts ./lib/client/web/Client.d.ts export type ReadManyItem<T> = {
+dts ./lib/client/web/Client.d.ts readonly id: number;
+dts ./lib/client/web/Client.d.ts readonly status: 0;
+dts ./lib/client/web/Client.d.ts readonly value: T;
+dts ./lib/client/web/Client.d.ts readonly payload: Uint8Array;
+dts ./lib/client/web/Client.d.ts readonly valueStatus: 'Ok';
+dts ./lib/client/web/Client.d.ts } | {
+dts ./lib/client/web/Client.d.ts readonly id: number;
+dts ./lib/client/web/Client.d.ts readonly status: 1 | 2 | 3 | 4;
+dts ./lib/client/web/Client.d.ts readonly value?: never;
+dts ./lib/client/web/Client.d.ts readonly payload: Uint8Array;
+dts ./lib/client/web/Client.d.ts readonly valueStatus: 'NoValue';
+dts ./lib/client/web/Client.d.ts };
+dts ./lib/client/web/Client.d.ts type ReadManyValue<F> = F extends {
+dts ./lib/client/web/Client.d.ts readonly read: ReadBinding<infer T>;
+dts ./lib/client/web/Client.d.ts } ? T : F extends ReadBinding<infer T> ? T : never;
+dts ./lib/client/web/Client.d.ts export type ReadManyValues<F extends readonly ReadManyField<unknown>[]> = {
+dts ./lib/client/web/Client.d.ts readonly [K in keyof F]: ReadManyItem<ReadManyValue<F[K]>>;
+dts ./lib/client/web/Client.d.ts };
+dts ./lib/client/web/Client.d.ts declare const readManyTypes: unique symbol;
+dts ./lib/client/web/Client.d.ts export interface ReadManyBinding<T extends readonly unknown[]> {
+dts ./lib/client/web/Client.d.ts readonly session: number;
+dts ./lib/client/web/Client.d.ts readonly fingerprint: bigint;
+dts ./lib/client/web/Client.d.ts readonly count: number;
+dts ./lib/client/web/Client.d.ts readonly [readManyTypes]: T;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export type ReadManyBindingResult<T extends readonly unknown[]> = {
+dts ./lib/client/web/Client.d.ts readonly status: typeof Status.Ok;
+dts ./lib/client/web/Client.d.ts readonly binding: ReadManyBinding<T>;
+dts ./lib/client/web/Client.d.ts } | {
+dts ./lib/client/web/Client.d.ts readonly status: Exclude<ClientStatus, typeof Status.Ok>;
+dts ./lib/client/web/Client.d.ts readonly binding?: never;
+dts ./lib/client/web/Client.d.ts };
+dts ./lib/client/web/Client.d.ts export interface WriteBinding<T> {
+dts ./lib/client/web/Client.d.ts readonly fingerprint: bigint;
+dts ./lib/client/web/Client.d.ts readonly operation: 'FieldWrite';
+dts ./lib/client/web/Client.d.ts readonly id: number;
+dts ./lib/client/web/Client.d.ts readonly requestBytes: number;
+dts ./lib/client/web/Client.d.ts readonly responseBytes: number;
+dts ./lib/client/web/Client.d.ts encode(value: T): Uint8Array;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export interface CommandBinding<T> {
+dts ./lib/client/web/Client.d.ts readonly fingerprint: bigint;
+dts ./lib/client/web/Client.d.ts readonly operation: 'Command';
+dts ./lib/client/web/Client.d.ts readonly id: number;
+dts ./lib/client/web/Client.d.ts readonly requestBytes: number;
+dts ./lib/client/web/Client.d.ts readonly responseBytes: number;
+dts ./lib/client/web/Client.d.ts encode(value: T): Uint8Array;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export interface ServiceBinding<Q, R> {
+dts ./lib/client/web/Client.d.ts readonly fingerprint: bigint;
+dts ./lib/client/web/Client.d.ts readonly operation: 'Service';
+dts ./lib/client/web/Client.d.ts readonly id: number;
+dts ./lib/client/web/Client.d.ts readonly requestBytes: number;
+dts ./lib/client/web/Client.d.ts readonly responseBytes: number;
+dts ./lib/client/web/Client.d.ts readonly responseTypeId?: number;
+dts ./lib/client/web/Client.d.ts encode(value: Q): Uint8Array;
+dts ./lib/client/web/Client.d.ts decodeResponse(input: ByteInput): R;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export interface Field<T> {
+dts ./lib/client/web/Client.d.ts readonly read: ReadBinding<T>;
+dts ./lib/client/web/Client.d.ts readonly write?: WriteBinding<T>;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export type BatchOperation = 'FieldRead' | 'FieldWrite' | 'Command' | 'Service';
+dts ./lib/client/web/Client.d.ts export declare const ValueStatus: Readonly<{
+dts ./lib/client/web/Client.d.ts readonly Ok: "Ok";
+dts ./lib/client/web/Client.d.ts readonly NoValue: "NoValue";
+dts ./lib/client/web/Client.d.ts readonly InvalidPayload: "InvalidPayload";
+dts ./lib/client/web/Client.d.ts readonly Stale: "Stale";
+dts ./lib/client/web/Client.d.ts }>;
+dts ./lib/client/web/Client.d.ts export type ValueStatus = typeof ValueStatus[keyof typeof ValueStatus];
+dts ./lib/client/web/Client.d.ts declare const batchTypes: unique symbol;
+dts ./lib/client/web/Client.d.ts export interface BatchItem<T> {
+dts ./lib/client/web/Client.d.ts readonly operation: BatchOperation;
+dts ./lib/client/web/Client.d.ts readonly [batchTypes]: T;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export type BatchItemResult<T> = Omit<Result<T>, 'value' | 'valueStatus'> & {
+dts ./lib/client/web/Client.d.ts readonly id: number;
+dts ./lib/client/web/Client.d.ts } & ({
+dts ./lib/client/web/Client.d.ts readonly valueStatus: typeof ValueStatus.Ok;
+dts ./lib/client/web/Client.d.ts readonly value: T;
+dts ./lib/client/web/Client.d.ts } | {
+dts ./lib/client/web/Client.d.ts readonly valueStatus: Exclude<ValueStatus, typeof ValueStatus.Ok>;
+dts ./lib/client/web/Client.d.ts readonly value: undefined;
+dts ./lib/client/web/Client.d.ts });
+dts ./lib/client/web/Client.d.ts export type BatchItems<I extends readonly BatchItem<unknown>[]> = {
+dts ./lib/client/web/Client.d.ts readonly [K in keyof I]: BatchItemResult<I[K] extends BatchItem<infer T> ? T : never>;
+dts ./lib/client/web/Client.d.ts };
+dts ./lib/client/web/Client.d.ts type BatchRequest<B extends {
+dts ./lib/client/web/Client.d.ts encode: (value: never) => Uint8Array;
+dts ./lib/client/web/Client.d.ts }> = Parameters<B['encode']>[0];
+dts ./lib/client/web/Client.d.ts type BatchArguments<B extends {
+dts ./lib/client/web/Client.d.ts encode: (value: never) => Uint8Array;
+dts ./lib/client/web/Client.d.ts }> = [
+dts ./lib/client/web/Client.d.ts BatchRequest<B>
+dts ./lib/client/web/Client.d.ts ] extends [void] ? [value?: BatchRequest<B>] : [value: BatchRequest<B>];
+dts ./lib/client/web/Client.d.ts export interface BatchResult<T extends readonly unknown[]> extends Result<undefined> {
+dts ./lib/client/web/Client.d.ts readonly items: T | undefined;
+dts ./lib/client/web/Client.d.ts readonly valueStatus: ValueStatus;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export interface BatchPromise<T extends readonly unknown[]> extends Promise<BatchResult<T>> {
+dts ./lib/client/web/Client.d.ts readonly requestId: number;
+dts ./lib/client/web/Client.d.ts readonly session: number;
+dts ./lib/client/web/Client.d.ts cancel(): boolean;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export declare const Batch: Readonly<{
+dts ./lib/client/web/Client.d.ts items<const I extends readonly BatchItem<unknown>[]>(...items: I): I;
+dts ./lib/client/web/Client.d.ts read<T>(field: Field<T> | ReadBinding<T>): BatchItem<T>;
+dts ./lib/client/web/Client.d.ts write<T>(field: {
+dts ./lib/client/web/Client.d.ts readonly write: WriteBinding<T>;
+dts ./lib/client/web/Client.d.ts } | WriteBinding<T>, value: NoInfer<T>): BatchItem<undefined>;
+dts ./lib/client/web/Client.d.ts command<const B extends CommandBinding<never>>(binding: B, ...value: BatchArguments<NoInfer<B>>): BatchItem<undefined>;
+dts ./lib/client/web/Client.d.ts service<const B extends ServiceBinding<never, unknown>>(binding: B, ...value: BatchArguments<NoInfer<B>>): BatchItem<ReturnType<B["decodeResponse"]>>;
+dts ./lib/client/web/Client.d.ts }>;
+dts ./lib/client/web/Client.d.ts export interface Quiescence {
+dts ./lib/client/web/Client.d.ts readonly session: number;
+dts ./lib/client/web/Client.d.ts readonly txReleased: boolean;
+dts ./lib/client/web/Client.d.ts readonly oldFramesExcluded: boolean;
+dts ./lib/client/web/Client.d.ts readonly remoteSessionClosed: boolean;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export interface Result<T = undefined> {
+dts ./lib/client/web/Client.d.ts readonly status: ClientStatus;
+dts ./lib/client/web/Client.d.ts readonly operation: Operation;
+dts ./lib/client/web/Client.d.ts readonly session: number;
+dts ./lib/client/web/Client.d.ts readonly requestId: number;
+dts ./lib/client/web/Client.d.ts readonly dispatch: number;
+dts ./lib/client/web/Client.d.ts readonly endpointStatus: number;
+dts ./lib/client/web/Client.d.ts readonly succeeded: boolean;
+dts ./lib/client/web/Client.d.ts readonly accepted: boolean;
+dts ./lib/client/web/Client.d.ts readonly executed: boolean;
+dts ./lib/client/web/Client.d.ts readonly payload: Uint8Array;
+dts ./lib/client/web/Client.d.ts readonly value: T | undefined;
+dts ./lib/client/web/Client.d.ts readonly valueStatus: ValueStatus;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export interface RequestPromise<T> extends Promise<Result<T>> {
+dts ./lib/client/web/Client.d.ts readonly requestId: number;
+dts ./lib/client/web/Client.d.ts readonly session: number;
+dts ./lib/client/web/Client.d.ts cancel(): boolean;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export interface Clock {
+dts ./lib/client/web/Client.d.ts now(): number;
+dts ./lib/client/web/Client.d.ts setTimeout(callback: () => void, milliseconds: number): unknown;
+dts ./lib/client/web/Client.d.ts clearTimeout(handle: unknown): void;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export interface WireRequest {
+dts ./lib/client/web/Client.d.ts readonly operation: Operation;
+dts ./lib/client/web/Client.d.ts readonly endpointId: number;
+dts ./lib/client/web/Client.d.ts readonly session: number;
+dts ./lib/client/web/Client.d.ts readonly requestId: number;
+dts ./lib/client/web/Client.d.ts readonly payload: Uint8Array;
+dts ./lib/client/web/Client.d.ts readonly responseBytes: number;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export interface WireResult {
+dts ./lib/client/web/Client.d.ts readonly dispatch: number;
+dts ./lib/client/web/Client.d.ts readonly endpointStatus: number;
+dts ./lib/client/web/Client.d.ts readonly payload: Uint8Array;
+dts ./lib/client/web/Client.d.ts readonly released?: Promise<void>;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export interface ExchangeContext {
+dts ./lib/client/web/Client.d.ts readonly session: number;
+dts ./lib/client/web/Client.d.ts readonly requestId: number;
+dts ./lib/client/web/Client.d.ts readonly signal: AbortSignal;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export type Exchange = (packet: Uint8Array, context?: ExchangeContext) => ByteInput | Promise<ByteInput>;
+dts ./lib/client/web/Client.d.ts export interface BackendContext extends ExchangeContext {
+dts ./lib/client/web/Client.d.ts readonly clock: Clock;
+dts ./lib/client/web/Client.d.ts handoff(mayExecute: boolean): boolean;
+dts ./lib/client/web/Client.d.ts admissionRevoked?(): boolean;
+dts ./lib/client/web/Client.d.ts notSent?(): void;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export interface Backend {
+dts ./lib/client/web/Client.d.ts supports?(operation: Operation): boolean;
+dts ./lib/client/web/Client.d.ts execute(request: WireRequest, context: BackendContext): Promise<WireResult>;
+dts ./lib/client/web/Client.d.ts confirmSessionClosed?(generation: number): boolean;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export interface ClientOptions {
+dts ./lib/client/web/Client.d.ts readonly backend: Backend;
+dts ./lib/client/web/Client.d.ts readonly matchesHeader: (header: ByteInput) => boolean;
+dts ./lib/client/web/Client.d.ts readonly maxPending?: number;
+dts ./lib/client/web/Client.d.ts readonly maxPayloadBytes?: number;
+dts ./lib/client/web/Client.d.ts readonly timeoutMs?: number;
+dts ./lib/client/web/Client.d.ts readonly clock?: Clock;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export declare class DeviceClient {
+dts ./lib/client/web/Client.d.ts private readonly backend;
+dts ./lib/client/web/Client.d.ts private readonly identity;
+dts ./lib/client/web/Client.d.ts private readonly clock;
+dts ./lib/client/web/Client.d.ts private readonly limit;
+dts ./lib/client/web/Client.d.ts private readonly byteLimit;
+dts ./lib/client/web/Client.d.ts private readonly timeout;
+dts ./lib/client/web/Client.d.ts private pending;
+dts ./lib/client/web/Client.d.ts private active?;
+dts ./lib/client/web/Client.d.ts private invocation?;
+dts ./lib/client/web/Client.d.ts private epoch;
+dts ./lib/client/web/Client.d.ts private fingerprint;
+dts ./lib/client/web/Client.d.ts private admissions;
+dts ./lib/client/web/Client.d.ts private quiescent;
+dts ./lib/client/web/Client.d.ts private nextId;
+dts ./lib/client/web/Client.d.ts private payloadBytes;
+dts ./lib/client/web/Client.d.ts private recoveryEpoch;
+dts ./lib/client/web/Client.d.ts private stopped;
+dts ./lib/client/web/Client.d.ts private admitted;
+dts ./lib/client/web/Client.d.ts private revoked;
+dts ./lib/client/web/Client.d.ts private timer?;
+dts ./lib/client/web/Client.d.ts private scheduled;
+dts ./lib/client/web/Client.d.ts private pumping;
+dts ./lib/client/web/Client.d.ts private confirming;
+dts ./lib/client/web/Client.d.ts private readonly readManyBindings;
+dts ./lib/client/web/Client.d.ts constructor(options: ClientOptions);
+dts ./lib/client/web/Client.d.ts get session(): number;
+dts ./lib/client/web/Client.d.ts get generation(): number;
+dts ./lib/client/web/Client.d.ts get ready(): boolean;
+dts ./lib/client/web/Client.d.ts get recoveryRequired(): boolean;
+dts ./lib/client/web/Client.d.ts get recoveryGeneration(): number;
+dts ./lib/client/web/Client.d.ts get pendingCount(): number;
+dts ./lib/client/web/Client.d.ts get snapshotBytes(): number;
+dts ./lib/client/web/Client.d.ts get drained(): boolean;
+dts ./lib/client/web/Client.d.ts admit(header: ByteInput, session: number): ClientStatus;
+dts ./lib/client/web/Client.d.ts private confirmClosed;
+dts ./lib/client/web/Client.d.ts confirmQuiescence(proof: Quiescence): boolean;
+dts ./lib/client/web/Client.d.ts resetSession(): void;
+dts ./lib/client/web/Client.d.ts invalidate(): void;
+dts ./lib/client/web/Client.d.ts close(): void;
+dts ./lib/client/web/Client.d.ts read<T>(field: Field<T> | ReadBinding<T>, timeoutMs?: number): RequestPromise<T>;
+dts ./lib/client/web/Client.d.ts write<T>(field: Field<T> | WriteBinding<T>, value: T, timeoutMs?: number): RequestPromise<undefined>;
+dts ./lib/client/web/Client.d.ts command<T>(binding: CommandBinding<T>, value: T, timeoutMs?: number): RequestPromise<undefined>;
+dts ./lib/client/web/Client.d.ts service<Q, R>(binding: ServiceBinding<Q, R>, value: Q, timeoutMs?: number): RequestPromise<R>;
+dts ./lib/client/web/Client.d.ts bindReadMany<const F extends readonly ReadManyField<unknown>[]>(capability: ByteInput, fields: F): ReadManyBindingResult<ReadManyValues<F>>;
+dts ./lib/client/web/Client.d.ts readMany<T extends readonly unknown[]>(binding: ReadManyBinding<T>, timeoutMs?: number): RequestPromise<T>;
+dts ./lib/client/web/Client.d.ts batch<const I extends readonly BatchItem<unknown>[]>(capability: ByteInput, items: I, timeoutMs?: number): BatchPromise<BatchItems<I>>;
+dts ./lib/client/web/Client.d.ts private refusedBatch;
+dts ./lib/client/web/Client.d.ts private decodeBatch;
+dts ./lib/client/web/Client.d.ts private makeBatchResult;
+dts ./lib/client/web/Client.d.ts private optionalGate;
+dts ./lib/client/web/Client.d.ts private decodeReadMany;
+dts ./lib/client/web/Client.d.ts private refused;
+dts ./lib/client/web/Client.d.ts private enqueue;
+dts ./lib/client/web/Client.d.ts private makeResult;
+dts ./lib/client/web/Client.d.ts private schedule;
+dts ./lib/client/web/Client.d.ts process(): void;
+dts ./lib/client/web/Client.d.ts private cancel;
+dts ./lib/client/web/Client.d.ts private cancelAll;
+dts ./lib/client/web/Client.d.ts private finish;
+dts ./lib/client/web/Client.d.ts private armTimer;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export type EncodedSend = (packet: Uint8Array, context: ExchangeContext) => void | Promise<void>;
+dts ./lib/client/web/Client.d.ts export interface EncodedOptions {
+dts ./lib/client/web/Client.d.ts readonly readMany?: boolean;
+dts ./lib/client/web/Client.d.ts readonly batch?: boolean;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export interface EncodedRetryOptions extends EncodedOptions {
+dts ./lib/client/web/Client.d.ts readonly replyTimeoutMs?: number;
+dts ./lib/client/web/Client.d.ts readonly maxRetries?: number;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts interface EncodedRetryPolicy {
+dts ./lib/client/web/Client.d.ts readonly replyTimeoutMs: number;
+dts ./lib/client/web/Client.d.ts readonly maxRetries: number;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts declare class EncodedEngine implements Backend {
+dts ./lib/client/web/Client.d.ts private readonly send;
+dts ./lib/client/web/Client.d.ts private readonly retry?;
+dts ./lib/client/web/Client.d.ts private readonly readManyEnabled;
+dts ./lib/client/web/Client.d.ts private readonly batchEnabled;
+dts ./lib/client/web/Client.d.ts private execution?;
+dts ./lib/client/web/Client.d.ts private waiting?;
+dts ./lib/client/web/Client.d.ts constructor(send: EncodedSend, retry?: EncodedRetryPolicy | undefined, readManyEnabled?: boolean, batchEnabled?: boolean);
+dts ./lib/client/web/Client.d.ts supports(operation: Operation): boolean;
+dts ./lib/client/web/Client.d.ts confirmSessionClosed(generation: number): boolean;
+dts ./lib/client/web/Client.d.ts execute(request: WireRequest, context: BackendContext): Promise<WireResult>;
+dts ./lib/client/web/Client.d.ts protected receiveFromExchange(input: ByteInput, context: ExchangeContext): boolean;
+dts ./lib/client/web/Client.d.ts receive(input: ByteInput): boolean;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export declare class EncodedBackend extends EncodedEngine {
+dts ./lib/client/web/Client.d.ts constructor(send: EncodedSend, options?: EncodedOptions);
+dts ./lib/client/web/Client.d.ts static fromExchange(exchange: Exchange, options?: EncodedOptions): EncodedBackend;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export declare class RetryingEncodedBackend extends EncodedEngine {
+dts ./lib/client/web/Client.d.ts constructor(send: EncodedSend, options?: EncodedRetryOptions);
+dts ./lib/client/web/Client.d.ts static fromExchange(exchange: Exchange, options?: EncodedRetryOptions): RetryingEncodedBackend;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export interface RpcOptions {
+dts ./lib/client/web/Client.d.ts transactionId: number;
+dts ./lib/client/web/Client.d.ts fileIndex?: number;
+dts ./lib/client/web/Client.d.ts fragmentBytes?: number;
+dts ./lib/client/web/Client.d.ts maxPackets?: number;
+dts ./lib/client/web/Client.d.ts maxReplyBytes?: number;
+dts ./lib/client/web/Client.d.ts maxRequestBytes?: number;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export interface RpcOutcome {
+dts ./lib/client/web/Client.d.ts readonly operation: Operation;
+dts ./lib/client/web/Client.d.ts readonly id: number;
+dts ./lib/client/web/Client.d.ts readonly transactionId: number;
+dts ./lib/client/web/Client.d.ts readonly dispatchStatus: number;
+dts ./lib/client/web/Client.d.ts readonly endpointStatus: number;
+dts ./lib/client/web/Client.d.ts readonly accepted: boolean;
+dts ./lib/client/web/Client.d.ts readonly payload: Uint8Array;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export declare class RpcError extends Error {
+dts ./lib/client/web/Client.d.ts readonly clientStatus?: ClientStatus;
+dts ./lib/client/web/Client.d.ts readonly resourceStatus?: number;
+dts ./lib/client/web/Client.d.ts readonly dispatchStatus?: number;
+dts ./lib/client/web/Client.d.ts readonly endpointStatus?: number;
+dts ./lib/client/web/Client.d.ts constructor(message: string, details?: object);
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export declare function rpcExchange(exchange: (packet: Uint8Array) => Uint8Array | Promise<Uint8Array>, operation: Operation, id: number, payload: Uint8Array, options: RpcOptions): Promise<RpcOutcome>;
+dts ./lib/client/web/Client.d.ts export declare function rpcInvoke<R>(exchange: (packet: Uint8Array) => Uint8Array | Promise<Uint8Array>, binding: Pick<ReadBinding<R>, 'operation' | 'id' | 'decode'>, value: undefined, options: RpcOptions): Promise<RpcOutcome & {
+dts ./lib/client/web/Client.d.ts readonly value: R;
+dts ./lib/client/web/Client.d.ts }>;
+dts ./lib/client/web/Client.d.ts export declare function rpcInvoke<Q, R>(exchange: (packet: Uint8Array) => Uint8Array | Promise<Uint8Array>, binding: Pick<ServiceBinding<Q, R>, 'operation' | 'id' | 'encode' | 'decodeResponse'>, value: Q, options: RpcOptions): Promise<RpcOutcome & {
+dts ./lib/client/web/Client.d.ts readonly value: R;
+dts ./lib/client/web/Client.d.ts }>;
+dts ./lib/client/web/Client.d.ts export declare function rpcInvoke<Q>(exchange: (packet: Uint8Array) => Uint8Array | Promise<Uint8Array>, binding: Pick<WriteBinding<Q> | CommandBinding<Q>, 'operation' | 'id' | 'encode'>, value: Q, options: RpcOptions): Promise<RpcOutcome & {
+dts ./lib/client/web/Client.d.ts readonly value: undefined;
+dts ./lib/client/web/Client.d.ts }>;
+dts ./lib/client/web/Client.d.ts export interface RpcBackendOptions extends Omit<RpcOptions, 'transactionId'> {
+dts ./lib/client/web/Client.d.ts readonly ackTimeoutMs?: number;
+dts ./lib/client/web/Client.d.ts readonly pollIntervalMs?: number;
+dts ./lib/client/web/Client.d.ts readonly maxRetries?: number;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export declare class RpcBackend implements Backend {
+dts ./lib/client/web/Client.d.ts private readonly exchange;
+dts ./lib/client/web/Client.d.ts private readonly options;
+dts ./lib/client/web/Client.d.ts private executing?;
+dts ./lib/client/web/Client.d.ts constructor(exchange: Exchange, options?: RpcBackendOptions);
+dts ./lib/client/web/Client.d.ts supports(operation: Operation): boolean;
+dts ./lib/client/web/Client.d.ts confirmSessionClosed(generation: number): boolean;
+dts ./lib/client/web/Client.d.ts execute(request: WireRequest, context: BackendContext): Promise<WireResult>;
+dts ./lib/client/web/Client.d.ts private run;
+dts ./lib/client/web/Client.d.ts private yieldTurn;
+dts ./lib/client/web/Client.d.ts private delay;
+dts ./lib/client/web/Client.d.ts private attempt;
+dts ./lib/client/web/Client.d.ts }
+dts ./lib/client/web/Client.d.ts export {};
+export ./runtime ./web/telemetry.js ./web/telemetry.d.ts
+dts ./web/telemetry.d.ts import type { ByteInput } from '../lib/client/web/Client.js';
+dts ./web/telemetry.d.ts export declare const TypeKind: Readonly<{
+dts ./web/telemetry.d.ts readonly Void: 0;
+dts ./web/telemetry.d.ts readonly Scalar: 1;
+dts ./web/telemetry.d.ts readonly Enum: 2;
+dts ./web/telemetry.d.ts readonly Struct: 3;
+dts ./web/telemetry.d.ts readonly Array: 4;
+dts ./web/telemetry.d.ts }>;
+dts ./web/telemetry.d.ts export declare const versionRefusal: string;
+dts ./web/telemetry.d.ts export interface Limits {
+dts ./web/telemetry.d.ts readonly descriptorBytes: number;
+dts ./web/telemetry.d.ts readonly typeCount: number;
+dts ./web/telemetry.d.ts readonly structMembers: number;
+dts ./web/telemetry.d.ts readonly arrayElements: number;
+dts ./web/telemetry.d.ts readonly stringBytes: number;
+dts ./web/telemetry.d.ts readonly enumEntries: number;
+dts ./web/telemetry.d.ts readonly catalogCount: number;
+dts ./web/telemetry.d.ts readonly endpointCount: number;
+dts ./web/telemetry.d.ts readonly valueWireBytes: number;
+dts ./web/telemetry.d.ts readonly typeDepth: number;
+dts ./web/telemetry.d.ts readonly expandedValueNodes: number;
+dts ./web/telemetry.d.ts readonly groupDepth: number;
+dts ./web/telemetry.d.ts readonly nameBytes: number;
+dts ./web/telemetry.d.ts readonly pathBytes: number;
+dts ./web/telemetry.d.ts }
+dts ./web/telemetry.d.ts export declare const defaultLimits: Limits;
+dts ./web/telemetry.d.ts export declare class TelemetryFormatError extends Error {
+dts ./web/telemetry.d.ts problem?: IdentityProblem;
+dts ./web/telemetry.d.ts constructor(reason: string);
+dts ./web/telemetry.d.ts }
+dts ./web/telemetry.d.ts interface TypeBase {
+dts ./web/telemetry.d.ts readonly id: number;
+dts ./web/telemetry.d.ts readonly wireBytes: number;
+dts ./web/telemetry.d.ts readonly depth: number;
+dts ./web/telemetry.d.ts readonly nodes: number;
+dts ./web/telemetry.d.ts readonly offset: number;
+dts ./web/telemetry.d.ts }
+dts ./web/telemetry.d.ts export interface RuntimeEnumEntry {
+dts ./web/telemetry.d.ts readonly code: number | bigint;
+dts ./web/telemetry.d.ts readonly name: string;
+dts ./web/telemetry.d.ts }
+dts ./web/telemetry.d.ts export interface ValueRange {
+dts ./web/telemetry.d.ts readonly low: number | bigint;
+dts ./web/telemetry.d.ts readonly high: number | bigint;
+dts ./web/telemetry.d.ts }
+dts ./web/telemetry.d.ts export interface ValueLimits {
+dts ./web/telemetry.d.ts readonly range?: ValueRange;
+dts ./web/telemetry.d.ts readonly unit?: string;
+dts ./web/telemetry.d.ts readonly step?: number | bigint;
+dts ./web/telemetry.d.ts readonly defaultValue?: unknown;
+dts ./web/telemetry.d.ts }
+dts ./web/telemetry.d.ts export interface RuntimeStructMember extends ValueLimits {
+dts ./web/telemetry.d.ts readonly typeId: number;
+dts ./web/telemetry.d.ts readonly name: string;
+dts ./web/telemetry.d.ts }
+dts ./web/telemetry.d.ts export type RuntimeType = TypeBase & ({
+dts ./web/telemetry.d.ts readonly kind: 0;
+dts ./web/telemetry.d.ts } | {
+dts ./web/telemetry.d.ts readonly kind: 1;
+dts ./web/telemetry.d.ts readonly scalarCode: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+dts ./web/telemetry.d.ts } | {
+dts ./web/telemetry.d.ts readonly kind: 2;
+dts ./web/telemetry.d.ts readonly name?: string;
+dts ./web/telemetry.d.ts readonly underlyingTypeId: number;
+dts ./web/telemetry.d.ts readonly entries: readonly RuntimeEnumEntry[];
+dts ./web/telemetry.d.ts } | {
+dts ./web/telemetry.d.ts readonly kind: 3;
+dts ./web/telemetry.d.ts readonly name?: string;
+dts ./web/telemetry.d.ts readonly members: readonly RuntimeStructMember[];
+dts ./web/telemetry.d.ts } | {
+dts ./web/telemetry.d.ts readonly kind: 4;
+dts ./web/telemetry.d.ts readonly elementTypeId: number;
+dts ./web/telemetry.d.ts readonly elementCount: number;
+dts ./web/telemetry.d.ts });
+dts ./web/telemetry.d.ts export interface Catalog {
+dts ./web/telemetry.d.ts readonly group: number;
+dts ./web/telemetry.d.ts readonly first: number;
+dts ./web/telemetry.d.ts readonly count: number;
+dts ./web/telemetry.d.ts readonly name: string;
+dts ./web/telemetry.d.ts readonly offset: number;
+dts ./web/telemetry.d.ts }
+dts ./web/telemetry.d.ts interface EndpointBase {
+dts ./web/telemetry.d.ts readonly id: number;
+dts ./web/telemetry.d.ts readonly name: string;
+dts ./web/telemetry.d.ts readonly offset: number;
+dts ./web/telemetry.d.ts }
+dts ./web/telemetry.d.ts export interface RuntimeField extends EndpointBase, ValueLimits {
+dts ./web/telemetry.d.ts readonly typeId: number;
+dts ./web/telemetry.d.ts readonly capabilities: 1 | 3;
+dts ./web/telemetry.d.ts }
+dts ./web/telemetry.d.ts export interface RuntimeCommand extends EndpointBase {
+dts ./web/telemetry.d.ts readonly requestTypeId: number;
+dts ./web/telemetry.d.ts }
+dts ./web/telemetry.d.ts export interface RuntimeService extends RuntimeCommand {
+dts ./web/telemetry.d.ts readonly responseTypeId: number;
+dts ./web/telemetry.d.ts }
+dts ./web/telemetry.d.ts export interface RuntimeGroup {
+dts ./web/telemetry.d.ts readonly index: number;
+dts ./web/telemetry.d.ts readonly name: string;
+dts ./web/telemetry.d.ts readonly depth: number;
+dts ./web/telemetry.d.ts readonly parent: number | undefined;
+dts ./web/telemetry.d.ts readonly path: string;
+dts ./web/telemetry.d.ts readonly fieldCount: number;
+dts ./web/telemetry.d.ts readonly commandCount: number;
+dts ./web/telemetry.d.ts readonly serviceCount: number;
+dts ./web/telemetry.d.ts readonly firstField: number;
+dts ./web/telemetry.d.ts readonly firstCommand: number;
+dts ./web/telemetry.d.ts readonly firstService: number;
+dts ./web/telemetry.d.ts readonly offset: number;
+dts ./web/telemetry.d.ts }
+dts ./web/telemetry.d.ts declare const validatedModel: unique symbol;
+dts ./web/telemetry.d.ts export interface RuntimeSchema {
+dts ./web/telemetry.d.ts readonly [validatedModel]: true;
+dts ./web/telemetry.d.ts readonly fingerprint: bigint;
+dts ./web/telemetry.d.ts readonly byteLength: number;
+dts ./web/telemetry.d.ts readonly minor: 1;
+dts ./web/telemetry.d.ts readonly groupTree: boolean;
+dts ./web/telemetry.d.ts readonly groups: readonly RuntimeGroup[] | undefined;
+dts ./web/telemetry.d.ts readonly types: readonly RuntimeType[];
+dts ./web/telemetry.d.ts readonly fieldCatalogs: readonly Catalog[];
+dts ./web/telemetry.d.ts readonly commandCatalogs: readonly Catalog[];
+dts ./web/telemetry.d.ts readonly serviceCatalogs: readonly Catalog[];
+dts ./web/telemetry.d.ts readonly fields: readonly RuntimeField[];
+dts ./web/telemetry.d.ts readonly commands: readonly RuntimeCommand[];
+dts ./web/telemetry.d.ts readonly services: readonly RuntimeService[];
+dts ./web/telemetry.d.ts }
+dts ./web/telemetry.d.ts export interface EndpointMatch {
+dts ./web/telemetry.d.ts readonly category: 0 | 1 | 2;
+dts ./web/telemetry.d.ts readonly endpoint: RuntimeField | RuntimeCommand | RuntimeService;
+dts ./web/telemetry.d.ts readonly member: string;
+dts ./web/telemetry.d.ts }
+dts ./web/telemetry.d.ts export type IdentityProblem = 'Empty' | 'Truncated' | 'Magic' | 'Version' | 'Flags' | 'Size' | 'Texts' | 'Id' | 'Text';
+dts ./web/telemetry.d.ts export declare function descriptorFingerprint(input: ByteInput): bigint;
+dts ./web/telemetry.d.ts export declare function escapePathSegment(name: string): string;
+dts ./web/telemetry.d.ts export declare function parseDescriptor(input: ByteInput, overrides?: Partial<Limits>): RuntimeSchema;
+dts ./web/telemetry.d.ts export declare function findType(model: RuntimeSchema, name: string): RuntimeType | undefined;
+dts ./web/telemetry.d.ts export declare function findGroup(model: RuntimeSchema, path: string): RuntimeGroup | undefined;
+dts ./web/telemetry.d.ts export declare function findEndpoint(model: RuntimeSchema, path: string): EndpointMatch | undefined;
+dts ./web/telemetry.d.ts export declare function valueLimits(model: RuntimeSchema, path: string): ValueLimits | undefined;
+dts ./web/telemetry.d.ts export declare function typeLimits(model: RuntimeSchema, typeId: number, member?: string): ValueLimits | undefined;
+dts ./web/telemetry.d.ts export declare function endpointPath(model: RuntimeSchema, category: 0 | 1 | 2, endpoint: RuntimeField | RuntimeCommand | RuntimeService): string;
+dts ./web/telemetry.d.ts export declare function matchesDescriptorHeader(model: RuntimeSchema, input: ByteInput): boolean;
+dts ./web/telemetry.d.ts export declare function encodeValue(model: RuntimeSchema, typeId: number, value: unknown): Uint8Array;
+dts ./web/telemetry.d.ts export declare function encodeValuePreserving(model: RuntimeSchema, typeId: number, value: unknown, originalPayload: ByteInput): Uint8Array;
+dts ./web/telemetry.d.ts export declare function decodeValue(model: RuntimeSchema, typeId: number, input: ByteInput): unknown;
+dts ./web/telemetry.d.ts export declare const encodeFieldWrite: (model: RuntimeSchema, id: number, value: unknown) => Uint8Array;
+dts ./web/telemetry.d.ts export declare const decodeFieldValue: (model: RuntimeSchema, id: number, input: ByteInput) => unknown;
+dts ./web/telemetry.d.ts export declare const encodeCommandRequest: (model: RuntimeSchema, id: number, value?: unknown) => Uint8Array;
+dts ./web/telemetry.d.ts export declare const encodeServiceRequest: (model: RuntimeSchema, id: number, value?: unknown) => Uint8Array;
+dts ./web/telemetry.d.ts export declare const decodeServiceResponse: (model: RuntimeSchema, id: number, input: ByteInput) => unknown;
+dts ./web/telemetry.d.ts export declare function decodeValues(model: RuntimeSchema, input: ByteInput): {
+dts ./web/telemetry.d.ts readonly id: number;
+dts ./web/telemetry.d.ts readonly status: 0 | 1;
+dts ./web/telemetry.d.ts readonly value: unknown;
+dts ./web/telemetry.d.ts }[];
+dts ./web/telemetry.d.ts export declare const identityPath: "/telemetry/identity.bin";
+dts ./web/telemetry.d.ts export declare const identityMaxText: 64;
+dts ./web/telemetry.d.ts export declare const identityMaxBytes: 512;
+dts ./web/telemetry.d.ts export declare function decodeIdentity(input: ByteInput): {
+dts ./web/telemetry.d.ts readonly id: string;
+dts ./web/telemetry.d.ts readonly name: string;
+dts ./web/telemetry.d.ts readonly model: string;
+dts ./web/telemetry.d.ts readonly firmware: string;
+dts ./web/telemetry.d.ts };
+dts ./web/telemetry.d.ts export declare class DescriptorCache {
+dts ./web/telemetry.d.ts #private;
+dts ./web/telemetry.d.ts constructor(capacity?: number);
+dts ./web/telemetry.d.ts load(input: ByteInput, limits?: Partial<Limits>): RuntimeSchema;
+dts ./web/telemetry.d.ts clear(): void;
+dts ./web/telemetry.d.ts get size(): number;
+dts ./web/telemetry.d.ts get capacity(): number;
+dts ./web/telemetry.d.ts }
+dts ./web/telemetry.d.ts export {};
+export ./dynamic ./web/DynamicClient.js ./web/DynamicClient.d.ts
+dts ./web/DynamicClient.d.ts import { ValueStatus, type Backend, type ByteInput, type ClientStatus, type Clock, type Operation, type Result } from '../lib/client/web/Client.js';
+dts ./web/DynamicClient.d.ts import { type RuntimeSchema, type RuntimeType } from './telemetry.js';
+dts ./web/DynamicClient.d.ts export { ValueStatus };
+dts ./web/DynamicClient.d.ts export type DynamicValueStatus = ValueStatus;
+dts ./web/DynamicClient.d.ts export type EndpointOperation = Exclude<Operation, 'ReadMany' | 'Batch'>;
+dts ./web/DynamicClient.d.ts declare const endpointBrand: unique symbol;
+dts ./web/DynamicClient.d.ts declare const readManyBrand: unique symbol;
+dts ./web/DynamicClient.d.ts export interface EndpointBinding {
+dts ./web/DynamicClient.d.ts readonly [endpointBrand]: true;
+dts ./web/DynamicClient.d.ts readonly operation: EndpointOperation;
+dts ./web/DynamicClient.d.ts readonly id: number;
+dts ./web/DynamicClient.d.ts readonly session: number;
+dts ./web/DynamicClient.d.ts readonly requestType: number;
+dts ./web/DynamicClient.d.ts readonly responseType: number;
+dts ./web/DynamicClient.d.ts }
+dts ./web/DynamicClient.d.ts export interface ReadManyBinding {
+dts ./web/DynamicClient.d.ts readonly [readManyBrand]: true;
+dts ./web/DynamicClient.d.ts readonly session: number;
+dts ./web/DynamicClient.d.ts readonly count: number;
+dts ./web/DynamicClient.d.ts }
+dts ./web/DynamicClient.d.ts export type BindingResult<K extends string, T> = {
+dts ./web/DynamicClient.d.ts readonly status: 0;
+dts ./web/DynamicClient.d.ts } & {
+dts ./web/DynamicClient.d.ts readonly [P in K]: T;
+dts ./web/DynamicClient.d.ts } | {
+dts ./web/DynamicClient.d.ts readonly status: Exclude<ClientStatus, 0>;
+dts ./web/DynamicClient.d.ts };
+dts ./web/DynamicClient.d.ts export interface DynamicResult {
+dts ./web/DynamicClient.d.ts readonly operation: Result<undefined>;
+dts ./web/DynamicClient.d.ts readonly valueStatus: DynamicValueStatus;
+dts ./web/DynamicClient.d.ts readonly value?: unknown;
+dts ./web/DynamicClient.d.ts }
+dts ./web/DynamicClient.d.ts export interface DynamicReadManyItem {
+dts ./web/DynamicClient.d.ts readonly id: number;
+dts ./web/DynamicClient.d.ts readonly status: 0 | 1 | 2 | 3 | 4;
+dts ./web/DynamicClient.d.ts readonly payload: Uint8Array;
+dts ./web/DynamicClient.d.ts readonly valueStatus: DynamicValueStatus;
+dts ./web/DynamicClient.d.ts readonly value?: unknown;
+dts ./web/DynamicClient.d.ts }
+dts ./web/DynamicClient.d.ts export interface DynamicReadManyResult extends DynamicResult {
+dts ./web/DynamicClient.d.ts readonly items?: readonly DynamicReadManyItem[];
+dts ./web/DynamicClient.d.ts }
+dts ./web/DynamicClient.d.ts export interface DynamicBatchItem extends Result<unknown> {
+dts ./web/DynamicClient.d.ts readonly id: number;
+dts ./web/DynamicClient.d.ts readonly valueStatus: DynamicValueStatus;
+dts ./web/DynamicClient.d.ts }
+dts ./web/DynamicClient.d.ts export interface DynamicBatchResult extends DynamicResult {
+dts ./web/DynamicClient.d.ts readonly items?: readonly DynamicBatchItem[];
+dts ./web/DynamicClient.d.ts }
+dts ./web/DynamicClient.d.ts export interface DynamicRequest<T> extends Promise<T> {
+dts ./web/DynamicClient.d.ts readonly requestId: number;
+dts ./web/DynamicClient.d.ts readonly session: number;
+dts ./web/DynamicClient.d.ts cancel(): boolean;
+dts ./web/DynamicClient.d.ts }
+dts ./web/DynamicClient.d.ts export interface Quiescence {
+dts ./web/DynamicClient.d.ts readonly session: number;
+dts ./web/DynamicClient.d.ts readonly txReleased: boolean;
+dts ./web/DynamicClient.d.ts readonly oldFramesExcluded: boolean;
+dts ./web/DynamicClient.d.ts readonly remoteSessionClosed: boolean;
+dts ./web/DynamicClient.d.ts }
+dts ./web/DynamicClient.d.ts export interface DynamicEndpointHandle {
+dts ./web/DynamicClient.d.ts readonly id: number;
+dts ./web/DynamicClient.d.ts readonly path: string;
+dts ./web/DynamicClient.d.ts readonly category: 'Field' | 'Command' | 'Service';
+dts ./web/DynamicClient.d.ts readonly member: boolean;
+dts ./web/DynamicClient.d.ts read(timeoutMs?: number): DynamicRequest<DynamicResult>;
+dts ./web/DynamicClient.d.ts write(value: unknown, timeoutMs?: number): DynamicRequest<DynamicResult>;
+dts ./web/DynamicClient.d.ts call(...args: unknown[]): DynamicRequest<DynamicResult>;
+dts ./web/DynamicClient.d.ts }
+dts ./web/DynamicClient.d.ts export interface DynamicBatchRequest {
+dts ./web/DynamicClient.d.ts readonly endpoint: EndpointBinding;
+dts ./web/DynamicClient.d.ts readonly value?: unknown;
+dts ./web/DynamicClient.d.ts }
+dts ./web/DynamicClient.d.ts export declare class DynamicClient {
+dts ./web/DynamicClient.d.ts #private;
+dts ./web/DynamicClient.d.ts constructor(options: {
+dts ./web/DynamicClient.d.ts readonly backend: Backend;
+dts ./web/DynamicClient.d.ts readonly clock?: Clock;
+dts ./web/DynamicClient.d.ts readonly maxPending?: number;
+dts ./web/DynamicClient.d.ts readonly maxPayloadBytes?: number;
+dts ./web/DynamicClient.d.ts readonly timeoutMs?: number;
+dts ./web/DynamicClient.d.ts });
+dts ./web/DynamicClient.d.ts get session(): number;
+dts ./web/DynamicClient.d.ts get schema(): RuntimeSchema | undefined;
+dts ./web/DynamicClient.d.ts findType(name: string): RuntimeType | undefined;
+dts ./web/DynamicClient.d.ts get ready(): boolean;
+dts ./web/DynamicClient.d.ts get pendingCount(): number;
+dts ./web/DynamicClient.d.ts get recoveryRequired(): boolean;
+dts ./web/DynamicClient.d.ts get recoveryGeneration(): number;
+dts ./web/DynamicClient.d.ts get drained(): boolean;
+dts ./web/DynamicClient.d.ts admit(model: RuntimeSchema, observedHeader: ByteInput, session: number): ClientStatus;
+dts ./web/DynamicClient.d.ts invalidate(): void;
+dts ./web/DynamicClient.d.ts confirmQuiescence(proof: Quiescence): boolean;
+dts ./web/DynamicClient.d.ts close(): void;
+dts ./web/DynamicClient.d.ts process(): void;
+dts ./web/DynamicClient.d.ts bind(operation: EndpointOperation, id: number): BindingResult<'endpoint', EndpointBinding>;
+dts ./web/DynamicClient.d.ts read(endpoint: EndpointBinding, timeoutMs?: number): DynamicRequest<DynamicResult>;
+dts ./web/DynamicClient.d.ts write(endpoint: EndpointBinding, value: unknown, timeoutMs?: number): DynamicRequest<DynamicResult>;
+dts ./web/DynamicClient.d.ts writePreserving(endpoint: EndpointBinding, value: unknown, originalPayload: ByteInput, timeoutMs?: number): DynamicRequest<DynamicResult>;
+dts ./web/DynamicClient.d.ts command(endpoint: EndpointBinding, value?: unknown, timeoutMs?: number): DynamicRequest<DynamicResult>;
+dts ./web/DynamicClient.d.ts service(endpoint: EndpointBinding, value?: unknown, timeoutMs?: number): DynamicRequest<DynamicResult>;
+dts ./web/DynamicClient.d.ts endpoint(path: string): DynamicEndpointHandle;
+dts ./web/DynamicClient.d.ts bindReadMany(capability: ByteInput, endpoints: readonly EndpointBinding[]): BindingResult<'binding', ReadManyBinding>;
+dts ./web/DynamicClient.d.ts readMany(binding: ReadManyBinding, timeoutMs?: number): DynamicRequest<DynamicReadManyResult>;
+dts ./web/DynamicClient.d.ts batch(capability: ByteInput, requests: readonly DynamicBatchRequest[], timeoutMs?: number): DynamicRequest<DynamicBatchResult>;
+dts ./web/DynamicClient.d.ts }
+export ./session ./web/Session.js ./web/Session.d.ts
+dts ./web/Session.d.ts import { type Backend, type ByteInput, type Clock, type BatchItem, type BatchItems, type BatchOperation, type CommandBinding, type Field, type ReadBinding, type ReadManyField, type Result, type ServiceBinding, type WriteBinding } from '../lib/client/web/Client.js';
+dts ./web/Session.d.ts import { type Limits, type RuntimeSchema } from './telemetry.js';
+dts ./web/Session.d.ts export type SessionMode = 'static' | 'dynamic';
+dts ./web/Session.d.ts export type SessionState = 'connecting' | 'bootstrapping' | 'ready' | 'disconnecting' | 'disconnected' | 'recovery-required' | 'closed';
+dts ./web/Session.d.ts export type ConnectionErrorCode = 'InvalidArgument' | 'Busy' | 'Closed' | 'Aborted' | 'BootstrapFailed' | 'SchemaMismatch' | 'RecoveryRequired' | 'CleanupFailed' | 'AdmissionFailed' | 'TransportLost';
+dts ./web/Session.d.ts export declare class ConnectionError extends Error {
+dts ./web/Session.d.ts readonly code: ConnectionErrorCode;
+dts ./web/Session.d.ts constructor(code: ConnectionErrorCode, message: string, cause?: unknown);
+dts ./web/Session.d.ts }
+dts ./web/Session.d.ts export interface PreviousConnection {
+dts ./web/Session.d.ts readonly peer: string;
+dts ./web/Session.d.ts readonly session: number;
+dts ./web/Session.d.ts }
+dts ./web/Session.d.ts export interface ProfileOpenContext {
+dts ./web/Session.d.ts readonly mode: SessionMode;
+dts ./web/Session.d.ts readonly signal: AbortSignal;
+dts ./web/Session.d.ts readonly previous?: PreviousConnection;
+dts ./web/Session.d.ts readonly onDisconnect: (reason: unknown) => void;
+dts ./web/Session.d.ts }
+dts ./web/Session.d.ts export interface OwnedConnection extends PreviousConnection {
+dts ./web/Session.d.ts readonly header: Uint8Array;
+dts ./web/Session.d.ts readonly descriptor?: Uint8Array;
+dts ./web/Session.d.ts readonly readMany?: Uint8Array;
+dts ./web/Session.d.ts readonly batch?: Uint8Array;
+dts ./web/Session.d.ts readonly backend: Backend;
+dts ./web/Session.d.ts readonly supersedes?: PreviousConnection;
+dts ./web/Session.d.ts close(): Promise<void>;
+dts ./web/Session.d.ts }
+dts ./web/Session.d.ts export interface ConnectionProfile {
+dts ./web/Session.d.ts open(context: ProfileOpenContext): Promise<OwnedConnection>;
+dts ./web/Session.d.ts }
+dts ./web/Session.d.ts export interface DiscoveredCapabilities {
+dts ./web/Session.d.ts readonly readMany?: Uint8Array;
+dts ./web/Session.d.ts readonly batch?: Uint8Array;
+dts ./web/Session.d.ts }
+dts ./web/Session.d.ts export type SessionValueStatus = 'Ok' | 'NoValue' | 'InvalidPayload' | 'Stale';
+dts ./web/Session.d.ts export type SessionResult<T = undefined> = Readonly<Omit<Result<T>, 'value'> & {
+dts ./web/Session.d.ts readonly valueStatus: SessionValueStatus;
+dts ./web/Session.d.ts readonly value: T | undefined;
+dts ./web/Session.d.ts readonly rawResult: Result<T>;
+dts ./web/Session.d.ts }>;
+dts ./web/Session.d.ts export interface SessionOperationRequest<R> extends Promise<R> {
+dts ./web/Session.d.ts readonly requestId: number;
+dts ./web/Session.d.ts readonly session: number;
+dts ./web/Session.d.ts cancel(): boolean;
+dts ./web/Session.d.ts }
+dts ./web/Session.d.ts export interface SessionRequest<T> extends SessionOperationRequest<SessionResult<T>> {
+dts ./web/Session.d.ts }
+dts ./web/Session.d.ts export interface SessionReadManyItem<T = unknown> {
+dts ./web/Session.d.ts readonly id: number;
+dts ./web/Session.d.ts readonly status: 0 | 1 | 2 | 3 | 4;
+dts ./web/Session.d.ts readonly payload: Uint8Array;
+dts ./web/Session.d.ts readonly valueStatus: SessionValueStatus;
+dts ./web/Session.d.ts readonly value: T | undefined;
+dts ./web/Session.d.ts }
+dts ./web/Session.d.ts export type SessionBatchItem<T = unknown> = Readonly<Omit<Result<T>, 'value'> & {
+dts ./web/Session.d.ts readonly id: number;
+dts ./web/Session.d.ts readonly valueStatus: SessionValueStatus;
+dts ./web/Session.d.ts readonly value: T | undefined;
+dts ./web/Session.d.ts }>;
+dts ./web/Session.d.ts export type SessionItemsResult<I extends readonly unknown[]> = Readonly<Omit<SessionResult<undefined>, 'rawResult'> & {
+dts ./web/Session.d.ts readonly rawResult: Result<unknown>;
+dts ./web/Session.d.ts readonly items: I | undefined;
+dts ./web/Session.d.ts }>;
+dts ./web/Session.d.ts type ReadManyValue<F> = F extends {
+dts ./web/Session.d.ts readonly read: ReadBinding<infer T>;
+dts ./web/Session.d.ts } ? T : F extends ReadBinding<infer T> ? T : never;
+dts ./web/Session.d.ts export type SessionReadManyItems<F extends readonly ReadManyField<unknown>[]> = {
+dts ./web/Session.d.ts readonly [K in keyof F]: SessionReadManyItem<ReadManyValue<F[K]>>;
+dts ./web/Session.d.ts };
+dts ./web/Session.d.ts export type SessionBatchItems<I extends readonly BatchItem<unknown>[]> = {
+dts ./web/Session.d.ts readonly [K in keyof I]: SessionBatchItem<BatchItems<I>[K]['value']>;
+dts ./web/Session.d.ts };
+dts ./web/Session.d.ts export interface SessionBatchOperation {
+dts ./web/Session.d.ts readonly operation: BatchOperation;
+dts ./web/Session.d.ts readonly id: number;
+dts ./web/Session.d.ts readonly value?: unknown;
+dts ./web/Session.d.ts }
+dts ./web/Session.d.ts export interface SessionSnapshot {
+dts ./web/Session.d.ts readonly mode: SessionMode;
+dts ./web/Session.d.ts readonly state: SessionState;
+dts ./web/Session.d.ts readonly ready: boolean;
+dts ./web/Session.d.ts readonly session: number;
+dts ./web/Session.d.ts readonly fingerprint: bigint | undefined;
+dts ./web/Session.d.ts readonly recoveryRequired: boolean;
+dts ./web/Session.d.ts readonly recoveryGeneration: number;
+dts ./web/Session.d.ts readonly lastError: ConnectionError | undefined;
+dts ./web/Session.d.ts }
+dts ./web/Session.d.ts export interface ConnectionSession extends SessionSnapshot {
+dts ./web/Session.d.ts subscribe(listener: (snapshot: SessionSnapshot) => void): () => void;
+dts ./web/Session.d.ts readonly capabilities: DiscoveredCapabilities | undefined;
+dts ./web/Session.d.ts disconnect(): Promise<void>;
+dts ./web/Session.d.ts reconnect(options?: {
+dts ./web/Session.d.ts readonly signal?: AbortSignal;
+dts ./web/Session.d.ts }): Promise<void>;
+dts ./web/Session.d.ts close(): Promise<void>;
+dts ./web/Session.d.ts }
+dts ./web/Session.d.ts export interface StaticConnectionSession extends ConnectionSession {
+dts ./web/Session.d.ts readonly sdk: StaticSdk;
+dts ./web/Session.d.ts readonly metadata: unknown;
+dts ./web/Session.d.ts read<T>(field: Field<T> | ReadBinding<T>, timeoutMs?: number): SessionRequest<T>;
+dts ./web/Session.d.ts write<T>(field: Field<T> | WriteBinding<T>, value: T, timeoutMs?: number): SessionRequest<undefined>;
+dts ./web/Session.d.ts writePreserving<T>(field: Field<T> | WriteBinding<T>, value: T, originalPayload: ByteInput, timeoutMs?: number): SessionRequest<undefined>;
+dts ./web/Session.d.ts command<T>(endpoint: CommandBinding<T>, value: T, timeoutMs?: number): SessionRequest<undefined>;
+dts ./web/Session.d.ts service<Q, R>(endpoint: ServiceBinding<Q, R>, value: Q, timeoutMs?: number): SessionRequest<R>;
+dts ./web/Session.d.ts readMany<const F extends readonly ReadManyField<unknown>[]>(capability: ByteInput, fields: F, timeoutMs?: number): SessionOperationRequest<SessionItemsResult<SessionReadManyItems<F>>>;
+dts ./web/Session.d.ts batch<const I extends readonly BatchItem<unknown>[]>(capability: ByteInput, items: I, timeoutMs?: number): SessionOperationRequest<SessionItemsResult<SessionBatchItems<I>>>;
+dts ./web/Session.d.ts }
+dts ./web/Session.d.ts export interface DynamicConnectionSession extends ConnectionSession {
+dts ./web/Session.d.ts readonly schema: RuntimeSchema | undefined;
+dts ./web/Session.d.ts read(id: number, timeoutMs?: number): SessionRequest<unknown>;
+dts ./web/Session.d.ts write(id: number, value: unknown, timeoutMs?: number): SessionRequest<undefined>;
+dts ./web/Session.d.ts writePreserving(id: number, value: unknown, originalPayload: ByteInput, timeoutMs?: number): SessionRequest<undefined>;
+dts ./web/Session.d.ts command(id: number, value?: unknown, timeoutMs?: number): SessionRequest<undefined>;
+dts ./web/Session.d.ts service(id: number, value?: unknown, timeoutMs?: number): SessionRequest<unknown>;
+dts ./web/Session.d.ts readMany(capability: ByteInput, ids: readonly number[], timeoutMs?: number): SessionOperationRequest<SessionItemsResult<readonly SessionReadManyItem[]>>;
+dts ./web/Session.d.ts batch(capability: ByteInput, items: readonly SessionBatchOperation[], timeoutMs?: number): SessionOperationRequest<SessionItemsResult<readonly SessionBatchItem[]>>;
+dts ./web/Session.d.ts }
+dts ./web/Session.d.ts export interface StaticSdk {
+dts ./web/Session.d.ts matchesHeader(header: ByteInput): boolean;
+dts ./web/Session.d.ts }
+dts ./web/Session.d.ts export interface ConnectionOptions {
+dts ./web/Session.d.ts readonly transport: ConnectionProfile;
+dts ./web/Session.d.ts readonly signal?: AbortSignal;
+dts ./web/Session.d.ts readonly clock?: Clock;
+dts ./web/Session.d.ts readonly timeoutMs?: number;
+dts ./web/Session.d.ts readonly maxPending?: number;
+dts ./web/Session.d.ts readonly maxPayloadBytes?: number;
+dts ./web/Session.d.ts }
+dts ./web/Session.d.ts export interface StaticSessionOptions extends ConnectionOptions {
+dts ./web/Session.d.ts readonly sdk: StaticSdk;
+dts ./web/Session.d.ts readonly metadata?: unknown;
+dts ./web/Session.d.ts }
+dts ./web/Session.d.ts export interface DynamicSessionOptions extends ConnectionOptions {
+dts ./web/Session.d.ts readonly limits?: Partial<Limits>;
+dts ./web/Session.d.ts }
+dts ./web/Session.d.ts export declare function connectStatic(options: StaticSessionOptions): Promise<StaticConnectionSession>;
+dts ./web/Session.d.ts export declare function connectDynamic(options: DynamicSessionOptions): Promise<DynamicConnectionSession>;
+dts ./web/Session.d.ts export {};
+export ./transports/websocket ./web/WebSocketConnection.js ./web/WebSocketConnection.d.ts
+dts ./web/WebSocketConnection.d.ts import type { Clock } from '../lib/client/web/Client.js';
+dts ./web/WebSocketConnection.d.ts import { type ConnectionProfile } from './Session.js';
+dts ./web/WebSocketConnection.d.ts export { bindWebSocket } from './WebSocketTransport.js';
+dts ./web/WebSocketConnection.d.ts export type { WebSocketDisconnect, WebSocketTransportOptions, WebSocketTransport } from './WebSocketTransport.js';
+dts ./web/WebSocketConnection.d.ts export interface DemoWebSocketOptions {
+dts ./web/WebSocketConnection.d.ts readonly fetch?: typeof globalThis.fetch;
+dts ./web/WebSocketConnection.d.ts readonly WebSocket?: typeof globalThis.WebSocket;
+dts ./web/WebSocketConnection.d.ts readonly clock?: Clock;
+dts ./web/WebSocketConnection.d.ts readonly timeoutMs?: number;
+dts ./web/WebSocketConnection.d.ts readonly maxDescriptorBytes?: number;
+dts ./web/WebSocketConnection.d.ts readonly maxFrameBytes?: number;
+dts ./web/WebSocketConnection.d.ts readonly maxBufferedBytes?: number;
+dts ./web/WebSocketConnection.d.ts readonly credentials?: RequestCredentials;
+dts ./web/WebSocketConnection.d.ts readonly enableReadMany?: boolean;
+dts ./web/WebSocketConnection.d.ts readonly enableBatch?: boolean;
+dts ./web/WebSocketConnection.d.ts }
+dts ./web/WebSocketConnection.d.ts export declare function demoWebSocket(baseUrl: string | URL, options?: DemoWebSocketOptions): ConnectionProfile;
+export ./transports/websocket/carrier ./web/WebSocketTransport.js ./web/WebSocketTransport.d.ts
+dts ./web/WebSocketTransport.d.ts import { EncodedBackend, type EncodedOptions } from '../lib/client/web/Client.js';
+dts ./web/WebSocketTransport.d.ts export interface WebSocketDisconnect {
+dts ./web/WebSocketTransport.d.ts readonly kind: 'close' | 'error' | 'invalid-frame' | 'detached';
+dts ./web/WebSocketTransport.d.ts readonly code: number;
+dts ./web/WebSocketTransport.d.ts readonly reason: string;
+dts ./web/WebSocketTransport.d.ts readonly wasClean: boolean;
+dts ./web/WebSocketTransport.d.ts }
+dts ./web/WebSocketTransport.d.ts export interface WebSocketTransportOptions {
+dts ./web/WebSocketTransport.d.ts readonly onDisconnect: (event: WebSocketDisconnect) => void;
+dts ./web/WebSocketTransport.d.ts readonly maxFrameBytes?: number;
+dts ./web/WebSocketTransport.d.ts readonly maxBufferedBytes?: number;
+dts ./web/WebSocketTransport.d.ts readonly encodedOptions?: EncodedOptions;
+dts ./web/WebSocketTransport.d.ts }
+dts ./web/WebSocketTransport.d.ts export interface WebSocketTransport {
+dts ./web/WebSocketTransport.d.ts readonly backend: EncodedBackend;
+dts ./web/WebSocketTransport.d.ts dispose(): void;
+dts ./web/WebSocketTransport.d.ts }
+dts ./web/WebSocketTransport.d.ts export declare function bindWebSocket(socket: WebSocket, options: WebSocketTransportOptions): WebSocketTransport;
+export ./push ./web/push.js ./web/push.d.ts
+dts ./web/push.d.ts export declare const subscribePath: "/telemetry/subscribe.bin";
+dts ./web/push.d.ts export declare const SubscriptionMode: Readonly<{
+dts ./web/push.d.ts readonly Off: 0;
+dts ./web/push.d.ts readonly Every: 1;
+dts ./web/push.d.ts readonly Changed: 2;
+dts ./web/push.d.ts }>;
+dts ./web/push.d.ts export type SubscriptionModeValue = 0 | 1 | 2;
+dts ./web/push.d.ts export declare const PushStatus: Readonly<{
+dts ./web/push.d.ts readonly Ok: "ok";
+dts ./web/push.d.ts readonly NotOurs: "notOurs";
+dts ./web/push.d.ts readonly Malformed: "malformed";
+dts ./web/push.d.ts readonly Stale: "stale";
+dts ./web/push.d.ts }>;
+dts ./web/push.d.ts export type PushStatusValue = 'ok' | 'notOurs' | 'malformed' | 'stale';
+dts ./web/push.d.ts type PushBytesInput = Uint8Array | ArrayBuffer | ArrayBufferView;
+dts ./web/push.d.ts export interface SubscribeCapability {
+dts ./web/push.d.ts readonly maxItems: number;
+dts ./web/push.d.ts readonly minPeriodMs: number;
+dts ./web/push.d.ts readonly minLeaseMs: number;
+dts ./web/push.d.ts readonly maxLeaseMs: number;
+dts ./web/push.d.ts readonly pushBytes: number;
+dts ./web/push.d.ts readonly modes: number;
+dts ./web/push.d.ts }
+dts ./web/push.d.ts export interface Subscription {
+dts ./web/push.d.ts readonly mode: SubscriptionModeValue;
+dts ./web/push.d.ts readonly periodMs: number;
+dts ./web/push.d.ts readonly heartbeatMs?: number;
+dts ./web/push.d.ts readonly leaseMs: number;
+dts ./web/push.d.ts readonly ids: readonly number[];
+dts ./web/push.d.ts }
+dts ./web/push.d.ts export interface PushFrame {
+dts ./web/push.d.ts readonly session: number;
+dts ./web/push.d.ts readonly sequence: number;
+dts ./web/push.d.ts readonly body: Uint8Array;
+dts ./web/push.d.ts }
+dts ./web/push.d.ts export interface PushItem {
+dts ./web/push.d.ts readonly id: number;
+dts ./web/push.d.ts readonly status: number;
+dts ./web/push.d.ts readonly payload: Uint8Array;
+dts ./web/push.d.ts }
+dts ./web/push.d.ts export interface PushItems {
+dts ./web/push.d.ts readonly items: readonly PushItem[];
+dts ./web/push.d.ts readonly heartbeat: boolean;
+dts ./web/push.d.ts }
+dts ./web/push.d.ts export type PushEvent = {
+dts ./web/push.d.ts readonly status: 'notOurs' | 'malformed' | 'stale';
+dts ./web/push.d.ts } | {
+dts ./web/push.d.ts readonly status: 'ok';
+dts ./web/push.d.ts readonly items: readonly PushItem[];
+dts ./web/push.d.ts readonly sequence: number;
+dts ./web/push.d.ts readonly missed: number;
+dts ./web/push.d.ts readonly heartbeat: boolean;
+dts ./web/push.d.ts };
+dts ./web/push.d.ts export declare function decodeSubscribeCapability(input: PushBytesInput): SubscribeCapability;
+dts ./web/push.d.ts export declare function encodeSubscription(subscription: Subscription): Uint8Array;
+dts ./web/push.d.ts export declare function isPush(input: PushBytesInput): boolean;
+dts ./web/push.d.ts export declare function decodePush(input: PushBytesInput): PushFrame;
+dts ./web/push.d.ts export declare function decodePushItems(input: PushBytesInput, ids: readonly number[], mode: SubscriptionModeValue): PushItems;
+dts ./web/push.d.ts export declare class PushSubscriber {
+dts ./web/push.d.ts #private;
+dts ./web/push.d.ts start(subscription: Subscription, session: number, fileIndex: number): boolean;
+dts ./web/push.d.ts stop(): void;
+dts ./web/push.d.ts refused(): void;
+dts ./web/push.d.ts get running(): boolean;
+dts ./web/push.d.ts get subscription(): Subscription | null;
+dts ./web/push.d.ts due(now: number): Uint8Array | null;
+dts ./web/push.d.ts sent(now: number): void;
+dts ./web/push.d.ts onPush(frame: PushBytesInput): PushEvent;
+dts ./web/push.d.ts }
+dts ./web/push.d.ts export {};
+number Status::Ok = 0
+number Status::QueueFull = 1
+number Status::PayloadFull = 2
+number Status::NotAdmitted = 3
+number Status::ReadOnly = 4
+number Status::Closed = 5
+number Status::Cancelled = 6
+number Status::Timeout = 7
+number Status::SessionLost = 8
+number Status::OutcomeUnknown = 9
+number Status::MalformedReply = 10
+number Status::TransportError = 11
+number Status::CodecError = 12
+number Status::BufferTooSmall = 13
+number Status::InvalidArgument = 14
+number Status::Busy = 15
+number Status::RecoveryRequired = 16
+number Status::IdsExhausted = 17
+number Status::Unsupported = 18
+number ValueStatus::Ok = 0
+number ValueStatus::Stale = 1
+number ValueStatus::NoValue = 2
+number ValueStatus::InvalidPayload = 4

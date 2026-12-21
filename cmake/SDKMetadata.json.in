@@ -1,6 +1,6 @@
 {
   "sdkVersion": "@PROJECT_VERSION@",
   "sourceRevision": "@TELEMETRY_SOURCE_REVISION@",
-  "descriptorWireVersion": [3, 0],
+  "descriptorWireVersion": [3, 1],
   "encodedWireVersion": 1
 }

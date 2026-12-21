@@ -7,6 +7,7 @@ import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
+import re
 import os
 from pathlib import Path
 import shutil
@@ -109,8 +110,15 @@ def main():
         (out / 'prefix').rename(prefix)
         info = json.loads((prefix / 'share/telemetry/SDKMetadata.json').read_text())
         check(info['sdkVersion'] == version and info['sourceRevision'] == '', 'Installed SDK identity')
-        check(info['descriptorWireVersion'] == [3, 0] and info['encodedWireVersion'] == 1,
-              'Package and wire versions are separate')
+        # The installed metadata names the descriptor minor the decoders read (F1: it said 3.0
+        # while every decoder read 3.1 only). The C++ constant and the JS decoder are the sources.
+        cpp_minor = int(re.search(r'descriptorMinor\s*=\s*(\d+)',
+                                  (source / 'lib/telemetry/descriptor/Format.hpp').read_text()).group(1))
+        js_minor = int(re.search(r'require\(minor === (\d+), .Descriptor version.\)',
+                                 (source / 'web/telemetry.js').read_text()).group(1))
+        check(cpp_minor == js_minor, 'C++ and JS decoders read the same descriptor minor')
+        check(info['descriptorWireVersion'] == [3, cpp_minor] and info['encodedWireVersion'] == 1,
+              'Package and wire versions are separate; metadata minor equals the decoders')
         consumer = out / 'cmake-consumer'
         consumer.mkdir()
         (consumer / 'CMakeLists.txt').write_text('''cmake_minimum_required(VERSION 3.20)
@@ -177,7 +185,7 @@ int main() {
         (compiled_consumer / 'CMakeLists.txt').write_text('''cmake_minimum_required(VERSION 3.20)
 project(CompiledConsumer LANGUAGES CXX)
 set(CMAKE_SIZEOF_VOID_P 4)
-find_package(Telemetry 0.1.0 EXACT CONFIG REQUIRED COMPONENTS resource_protocol)
+find_package(Telemetry 1.0.0 EXACT CONFIG REQUIRED COMPONENTS resource_protocol)
 ''')
         run('cmake-compiled-cross-size-refusal', [args.cmake, '-S', compiled_consumer,
              '-B', out / 'compiled-cross-size', '-G', 'Ninja',
@@ -188,8 +196,10 @@ find_package(Telemetry 0.1.0 EXACT CONFIG REQUIRED COMPONENTS resource_protocol)
         # Test a real newer-patch install, not a hand-written version-file oracle.
         # This fixture affects only the external CMake source; the SDK, npm and
         # Python package VERSION in the checkout/prepared source stay unchanged.
+        # SameMajorVersion: a newer minor satisfies an older request of the same major, so the
+        # fixture is one minor and seven patches ahead and the controls cover both axes.
         major, minor, patch = map(int, version.split('.'))
-        patch_version = f'{major}.{minor}.{patch + 7}'
+        patch_version = f'{major}.{minor + 1}.{patch + 7}'
         patch_source = out / 'patch-source'
         patch_source.mkdir()
         for name in ('CMakeLists.txt', 'LICENSE'):
@@ -210,14 +220,15 @@ find_package(Telemetry 0.1.0 EXACT CONFIG REQUIRED COMPONENTS resource_protocol)
         patch_source.rename(out / 'unavailable-patch-source')
         report['cmake_version_controls'] = []
         cases = [('older-patch', version, False, True),
+                 ('older-minor', f'{major}.{minor}.{patch + 3}', False, True),
                  ('same-patch', patch_version, False, True),
-                 ('newer-patch', f'{major}.{minor}.{patch + 8}', False, False),
-                 ('other-minor', f'{major}.{minor + 1}.0', False, False),
-                 ('other-major', f'{major + 1}.{minor}.0', False, False),
+                 ('newer-patch', f'{major}.{minor + 1}.{patch + 8}', False, False),
+                 ('newer-minor', f'{major}.{minor + 2}.0', False, False),
+                 ('other-major', f'{major + 1}.0.0', False, False),
                  ('exact-same', patch_version, True, True),
                  ('exact-older', version, True, False)]
-        if minor:
-            cases.append(('older-minor', f'{major}.{minor - 1}.{patch + 7}', False, False))
+        if major:
+            cases.append(('older-major', f'{major - 1}.9.0', False, False))
         for name, requested, exact, accepted in cases:
             output = run('cmake-patch-' + name, [args.cmake, '-S', consumer,
                  '-B', out / ('patch-consumer-' + name), '-G', 'Ninja',

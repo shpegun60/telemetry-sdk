@@ -6,7 +6,7 @@ then install a packed `telemetry-sdk` in a separate browser directory. It is a p
 development package; the name alone does not imply a public npm registry release.
 
 ```sh
-npm install --prefix /external/browser-demo --offline --ignore-scripts /path/to/telemetry-sdk-0.1.0.tgz
+npm install --prefix /external/browser-demo --offline --ignore-scripts /path/to/telemetry-sdk-1.0.0.tgz
 cp examples/connection_session/Dynamic.mjs examples/connection_session/index.html /external/browser-demo/
 ```
 

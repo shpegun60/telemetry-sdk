@@ -3,7 +3,7 @@
 # replies, and the TCP session traced against a golden. MIT.
 cmake_minimum_required(VERSION 3.21)
 project(InstalledLinkTransport LANGUAGES CXX)
-find_package(Telemetry 0.1.0 EXACT CONFIG REQUIRED COMPONENTS tcp_link qt_connection tcp_server
+find_package(Telemetry 1.0.0 EXACT CONFIG REQUIRED COMPONENTS tcp_link qt_connection tcp_server
     resource_adapter files_client)
 add_executable(framer Framer.cpp)
 target_link_libraries(framer PRIVATE Telemetry::tcp_link)

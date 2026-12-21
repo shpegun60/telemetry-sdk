@@ -2,7 +2,7 @@
 # files of a live session over TCP. MIT.
 cmake_minimum_required(VERSION 3.21)
 project(InstalledDeviceFiles LANGUAGES CXX)
-find_package(Telemetry 0.1.0 EXACT CONFIG REQUIRED COMPONENTS files_client resource_protocol qt_connection
+find_package(Telemetry 1.0.0 EXACT CONFIG REQUIRED COMPONENTS files_client resource_protocol qt_connection
     tcp_server tcp_encoded_profile resource_adapter values_reader device_server modbus_server qt_device_server)
 add_executable(reader Reader.cpp)
 # Writing whole files in pieces and saving them, without a network.

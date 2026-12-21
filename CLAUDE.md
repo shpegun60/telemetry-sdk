@@ -70,3 +70,9 @@ The exploratory `tests/review-2026-09-26` tree was archived externally on
 `doc/RepositoryMaintenance.md`. Preserve that archive and original reports;
 do not recreate the retired probes as active tests without a current contract.
 Never clear ignored build/evidence directories merely because they are ignored.
+
+The API is frozen at 1.0.0 (`doc/ReleaseNotes.md`). `api/listing.txt` is its listing:
+regenerate it with `python tools/api_listing/check.py --write` after a header, `.d.ts` or
+`Status` change. Adding lines is allowed; removing or changing a listed line needs a
+higher major `VERSION` and a `doc/ReleaseNotes.md` change in the same pull request, and CI
+fails otherwise. Wire formats keep their own versions.

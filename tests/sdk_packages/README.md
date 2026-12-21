@@ -14,14 +14,15 @@ generator with the Static GUI (ROADMAP B5), must be refused before output
 publication.
 No registry publication or GUI is involved.
 
-An external CMake-only fixture installs a newer patch (currently `0.1.7`) from
+An external CMake-only fixture installs a newer minor and patch (currently `1.1.7`) from
 the real package rules without changing the checkout's `VERSION`. Its relocated
-prefix must accept an older requested patch in the same minor and its own exact
-version, and reject a newer requested patch, other minor/major versions and an
-older `EXACT` request. One accepted older-patch consumer is also built and run.
-Installed metadata must retain the fixture package version and unchanged wire
-versions; the package selection policy does not negotiate Descriptor or schema
-compatibility.
+prefix (`SameMajorVersion`) must accept an older requested version of the same major
+and its own exact version, and reject a newer request, another major and an older
+`EXACT` request. One accepted older-patch consumer is also built and run.
+Installed metadata must retain the fixture package version, and its
+`descriptorWireVersion` minor must equal the one the C++ and JS decoders read
+(`descriptorMinor`); the package selection policy does not negotiate Descriptor or
+schema compatibility.
 
 ```sh
 python3 -B tests/sdk_packages/run.py --build-dir /external/sdk-packages \

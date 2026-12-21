@@ -30,6 +30,9 @@
 [![Reflection](https://img.shields.io/badge/reflection-Boost.PFR-blueviolet)](doc/Architecture.md)
 [![Boost.PFR](https://img.shields.io/badge/Boost.PFR-1.92.0-orange)](lib/boost_pfr/VERSION.md)
 [![MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Version](https://img.shields.io/badge/version-1.0.0-blue)](doc/ReleaseNotes.md#100-the-api-frozen)
+
+Версія **1.0.0**: API заморожено (сумісність на рівні вихідного коду); список — [api/](api/README.md), політика — [ReleaseNotes](doc/ReleaseNotes.md#100-the-api-frozen).
 
 **Native C++20 телеметрія для мікроконтролерів:** прив'яжіть звичайний getter,
 setter або метод класу; типи, wire codec і спільний реєстр формуються автоматично.

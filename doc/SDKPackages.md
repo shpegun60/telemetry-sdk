@@ -1,12 +1,22 @@
 # Installed SDK packages
 
-The development SDK version is `0.1.0`. C++ modules, the private ESM package and
+The SDK version is `1.0.0`, and its API is frozen (see [Release notes](ReleaseNotes.md#100-the-api-frozen)). C++ modules, the private ESM package and
 the offline Python generator can be installed independently. These are local
 package workflows; no npm/PyPI release or repository rename is implied.
 
-SDK `0.1.0`, structural metadata format `1`, Descriptor wire `3.0` and Encoded
+SDK `1.0.0`, structural metadata format `1`, Descriptor wire `3.1` and Encoded
 wire `1` are separate version domains. Changing package metadata does not change
-the wire protocol.
+the wire protocol. The metadata's `descriptorWireVersion` is `[3, 1]`, the one minor
+the decoders read; `tests/sdk_packages` holds it equal to them.
+
+## Compatibility policy (1.0.0)
+
+Source compatibility is frozen: the installed headers of the 38 components outside
+`detail/`, the CMake package `Telemetry` with its component and target names, the ESM
+exports and their `.d.ts`, and the numbers of `Status` and `ValueStatus`. Every library
+is header-only or static, so no ABI is promised. `api/` lists the surface; a line
+removed or changed needs a major version and a release note. Wire formats keep their
+own versions. See [Release notes](ReleaseNotes.md#100-the-api-frozen).
 
 ## C++ modules
 
@@ -22,7 +32,7 @@ cmake --build /external/sdk-build --target install
 The consumer uses only the installed prefix:
 
 ```cmake
-find_package(Telemetry 0.1.0 CONFIG REQUIRED COMPONENTS
+find_package(Telemetry 1.0.0 CONFIG REQUIRED COMPONENTS
     client encoded_backend)
 target_link_libraries(my_app PRIVATE Telemetry::client Telemetry::encoded_backend)
 ```
@@ -31,12 +41,12 @@ Pass `-DCMAKE_PREFIX_PATH=/external/sdk-prefix` when configuring the consumer.
 The components, what each brings and the old names of those folded into others are
 in the one table in [Independent modules](Modules.md#components).
 Include paths, `Telemetry::` targets and C++ namespaces retain their existing
-names. Package selection accepts the same major and minor version with an
-installed patch at least as new as the requested patch. For example, an installed
-`0.1.7` accepts a request for `0.1.0`, but refuses `0.1.8`, `0.2.0` and `1.1.0`.
-Use `find_package(Telemetry 0.1.0 EXACT CONFIG REQUIRED ...)` when the application
-requires that exact package version. This policy does not make other minor
-versions compatible, including within `0.x`. The prefix can be relocated.
+names. Package selection (`SameMajorVersion`) accepts an installed package of the same
+major version that is not older than the requested one. For example, an installed
+`1.1.7` accepts a request for `1.0.0` and for `1.1.0`, but refuses `1.1.8`, `1.2.0`,
+`2.0.0` and `0.9.0`. Use `find_package(Telemetry 1.0.0 EXACT CONFIG REQUIRED ...)` when
+the application requires that exact package version. A major version is the only
+one that may remove or change what the API lists (see the policy below). The prefix can be relocated.
 An installation containing only interface/header modules is architecture
 independent. A prefix containing compiled libraries retains the architecture
 check, so build it with the intended target toolchain.

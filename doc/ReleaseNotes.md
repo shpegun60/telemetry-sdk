@@ -5,6 +5,36 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 1.0.0: the API frozen
+
+The SDK is version `1.0.0` and its API is frozen. CMake's package policy is now
+`SameMajorVersion`: a `1.1` package satisfies `find_package(Telemetry 1.0.0 ...)`, where
+`0.1.0` accepted only its own minor.
+
+**Frozen (source compatibility).** Every library is header-only or static, so no ABI is
+promised, only the source an application compiles. Frozen are the installed headers of the
+38 components outside `detail/`, the CMake package `Telemetry` with its component and
+target names, the eight ESM exports with their `.d.ts`, the generator's command line and
+generated names, and the numbers of `Status` and `ValueStatus`. [api/listing.txt](../api/listing.txt)
+lists them; CI regenerates it and fails when the committed copy is stale.
+
+**Not frozen.** Anything under `detail/`, and the vendored `boost` and `magic_enum` trees.
+The wire formats are not part of this version: they keep their own, descriptor 3.1, Encoded 1
+and structural metadata 1, and do not change with it. The installed `SDKMetadata.json` said
+descriptor `[3, 0]` while every decoder reads 3.1 only; it says `[3, 1]` now (metadata only,
+no wire change), and `tests/sdk_packages` holds it equal to the decoders.
+
+**Policy.** An addition is a minor or patch release. Removing or changing a listed line
+needs a higher major version and a release note in the same pull request; on a pull request
+CI fetches the base and fails otherwise. A change inside a signature that no compiled
+consumer uses (a default argument, a narrowed template) is not in the listing and stays
+the reviewer's.
+
+**`ValueStatus::InvalidPayload` is 4, with 3 reserved - frozen, pending the owner's
+confirmation.** 3 was the Dynamic client's `TypeMismatch`, which no client produced. The
+number stays 4 because recordings and the client's JSON export already store it; renumbering
+would misread them. This is listed with the other numbers and the owner has still to confirm it.
+
 ## 2026-12-21: A request that ends with its admission says `Stale` in every client
 
 A request cancelled because its admission ended - by `invalidate()` or `close()` - is
