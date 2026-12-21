@@ -545,8 +545,9 @@ private:
 	void complete(Record& record, ResultView result) noexcept
 	{
 		queue_.completing(record);
-		const bool revoked = result.status == Status::Cancelled && !queue_.closing() &&
-		                     (!queue_.admitted() || !admission_.current());
+		// Ended with its admission, by invalidate() or close(); not by cancel(handle).
+		const bool revoked = result.status == Status::Cancelled &&
+		                     (queue_.closing() || !queue_.admitted() || !admission_.current());
 		record.callback.invoke(result, scratch_, revoked);
 		queue_.release(record);
 	}

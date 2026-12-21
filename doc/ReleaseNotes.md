@@ -5,6 +5,17 @@
 [Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 2026-12-21: A request that ends with its admission says `Stale` in every client
+
+A request cancelled because its admission ended - by `invalidate()` or `close()` - is
+`Cancelled` with the value status `Stale` in all four clients (C++ and JS, Static and
+Dynamic). The Dynamic clients already said so; the Static clients said `NoValue`: a typed
+C++ result (`Result<T>`, not `Result<void>`), a Static JS single result, a ReadMany and a
+Batch. Code that tested `valueStatus === NoValue` on a `Cancelled` Static result after
+`invalidate()` or `close()` tests `Stale` now; `status` is unchanged. An explicit
+`cancel()` of one request is not an ended admission and keeps `NoValue`. Also, Dynamic JS
+`confirmQuiescence()` now accepts the evidence after a recovery, as the C++ clients do.
+
 ## 2026-12-20: 38 CMake components instead of 49, and none of them heavier
 
 The components that only staged one header, or that a program takes together with

@@ -81,7 +81,7 @@ reply the same way (the client's ROADMAP A2):
 Every result carries the value's status - in C++ `Result<T>::valueStatus`, also
 on `Result<void>`, where it is always `NoValue`; in JS and TS `result.valueStatus`
 (`ValueStatus`: `Ok`, `NoValue`, `InvalidPayload`, `Stale`; the same four in C++, where `client::ValueStatus` is
-also `dynamic::`, `read_many::` and `batch::ValueStatus`). `Stale` means the session changed while the value was decoded, or the admission was revoked by `invalidate()` before the request completed.
+also `dynamic::`, `read_many::` and `batch::ValueStatus`). `Stale` means the session changed while the value was decoded, or the admission ended, by `invalidate()` or `close()`, before the request completed (an explicit `cancel()` of one request is not that, and leaves `NoValue`).
 A Batch or ReadMany result whose value status is not `Ok` gives every item that
 status; a ReadMany item read whole is `Ok`, one the device refused `NoValue`. A
 reply of another operation never reaches the JS client as a result: the Encoded
@@ -93,7 +93,7 @@ answer, too, for thirteen negative cases on fresh connections (N1-N13, in
 [the suite's README](../tests/sdk_conformance/README.md#negative-cases-n1-n13)): a read before
 `admit()` and after `close()`; `admit()`, a new read and the old ReadMany, Batch and endpoint
 bindings after a lost write, then recovery by `confirmQuiescence()` with no write replayed;
-a request cancelled by `invalidate()` (`Cancelled`, value `Stale`); a ReadMany or Batch reply
+a request cancelled by `invalidate()` or `close()` (`Cancelled`, value `Stale`); a ReadMany or Batch reply
 that cannot be read whole; a reply of another operation (`Timeout`); a Command the device
 rejects and a Field it cannot read; a write to a read-only Field; and ReadMany or Batch over a
 backend without the capability.

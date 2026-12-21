@@ -59,7 +59,7 @@ public:
 		Operation operation = Operation::FieldRead;
 		std::uint32_t endpoint = 0, responseBytes = 0;
 		bool cancelled = false;
-		// revoked: the admission was revoked (invalidate()) before the request completed,
+		// revoked: the admission ended (invalidate() or close()) before the request completed,
 		// so a typed value of it is Stale.
 		DelegateSlot<void(const ResultView&, Output, bool) noexcept, CallbackBytes> callback;
 	};
