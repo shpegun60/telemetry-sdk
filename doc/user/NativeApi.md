@@ -1,120 +1,133 @@
-# Native API: значення, виклики, таблиці та lifetime
+<a id="native-api-значення-виклики-таблиці-та-lifetime"></a>
 
-Автори: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
+# Native API: values, calls, tables and lifetime
 
-[API Overview](APIOverview.md) · [Посібник](README.md) · [Fields](Fields.md) · [Commands](Commands.md) ·
+Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
+
+[API Overview](APIOverview.md) · [Guide](README.md) · [Fields](Fields.md) · [Commands](Commands.md) ·
 [Services](Services.md) · [Tables and catalogs](TablesAndCatalogs.md) ·
-[API шпаргалка](API-CHEATSHEET.md)
+[API cheat sheet](API-CHEATSHEET.md)
 
-> **Одна форма — дерево груп, шляхи й handles.** У Model із груп той самий
-> endpoint оголошують усередині `ts::group(...)` і викликають за шляхом:
-> `ts::endpoint<model, "adc/channel1/Gain">` далі `.read()`, `.write(2.5f)`, `.call(args...)`. Шлях однаковий на пристрої, у Static C++, TS/JS і Dynamic
-> клієнті: [одна операція в чотирьох місцях](APIOverview.md#одна-операція-в-чотирьох-місцях).
-> Плоску форму з catalog tables, публічний `makeId` і typed доступ за ID
-> [прибрано](APIOverview.md#прибрано): runtime ID обробляють `model.fields()`,
-> `model.commands()` і `model.services()`, а catalogs позначають саме їх. Signatures,
-> results і lifetime rules самих Field, Command і Service від форми Model не залежать.
+> **One form: a tree of groups, paths and handles.** In a Model built from
+> groups, the same endpoint is declared inside `ts::group(...)` and called by
+> its path: `ts::endpoint<model, "adc/channel1/Gain">` followed by `.read()`,
+> `.write(2.5f)`, `.call(args...)`. The path is the same on the device, in
+> Static C++, in TS/JS and in the Dynamic client:
+> [one operation in four places](APIOverview.md#одна-операція-в-чотирьох-місцях).
+> The flat form with catalog tables, a public `makeId` and typed access by ID
+> was [removed](APIOverview.md#прибрано): runtime IDs are handled by
+> `model.fields()`, `model.commands()` and `model.services()`, and catalogs
+> label exactly those. The signatures, results and lifetime rules of Field,
+> Command and Service themselves do not depend on the shape of the Model.
 
-Це canonical reference для **Native access**: C++ значень, typed викликів,
-runtime selection і traversal. Для одного endpoint family відкрийте окрему
-сторінку вище. Самостійні [Codec](CodecAndWorkspace.md),
-[Encoded](Model.md#encoded-api-catalog-index-або-modelview) та
-[Resource](Resources.md) мають власні точки входу й контракти.
+This is the canonical reference for **Native access**: C++ values, typed
+calls, runtime selection and traversal. For a single endpoint family, open its
+own page above. The standalone [Codec](CodecAndWorkspace.md),
+[Encoded](Model.md#encoded-api-catalog-index-або-modelview) and
+[Resource](Resources.md) APIs have their own entry points and contracts.
 
-Цей посібник описує поточний C++20 API у `lib/telemetry`.
-[NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp) — мінімальна повна
-програма з Field, Command і Service, яка **не створює Model, ModelView або
-Workspace**. Для ширшого сценарію
-[Native.cpp](../../examples/user_guide/Native.cpp) містить повну модель, усі
-види slot, owning/borrowed результати, typed traversal і encoded виклики. Його
-можна зібрати як звичайну консольну програму без Qt, мережі та приладу.
+This guide describes the current C++20 API in `lib/telemetry`.
+[NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp) is the smallest
+complete program with a Field, a Command and a Service that **creates no
+Model, ModelView or Workspace**. For a wider scenario,
+[Native.cpp](../../examples/user_guide/Native.cpp) holds a complete model, every
+kind of slot, owning and borrowed results, typed traversal and encoded calls.
+It builds as an ordinary console program with no Qt, no network and no
+instrument.
 
-Короткі фрагменти далі використовують назви `WriteResult`, `CommandResult`,
-`ServiceResult`, `ServiceStatus` тощо як скорочення `telemetry::...`; `Device`
-і його state наведені у повному прикладі. `use`, `useName`, `useDefinition` —
-місця для коду consumer, не окремі library functions. Для готової програми,
-яку можна одразу компілювати, відкрийте один із цих двох прикладів.
+The short fragments below use `WriteResult`, `CommandResult`, `ServiceResult`,
+`ServiceStatus` and so on as abbreviations of `telemetry::...`; `Device` and
+its state are given in the full example. `use`, `useName` and `useDefinition`
+stand for consumer code, not for library functions. For a ready program you
+can compile at once, open one of those two examples.
 
-Про файли descriptor/values, протокол і підключення транспорту читайте
-[TransportAndResources.md](TransportAndResources.md). Native API також працює
-без цих файлів: таблиця викликає звичайний C++ callback і повертає його native
-тип або відповідний result wrapper. Definitions можна викликати напряму;
-local tables не потребують catalogs, а native global IDs потребують catalogs,
-але не Model. Compile-time type/reflection validation залишається чинною:
-native headers транзитивно включають також type/codec headers. Відсутність
-runtime Model/Workspace не є обіцянкою відсутності цих залежностей або
-автоматичного зменшення Flash.
+For the descriptor/values files, the protocol and transport hookup, read
+[TransportAndResources.md](TransportAndResources.md). The Native API also works
+without those files: a table calls an ordinary C++ callback and returns its
+native type or the matching result wrapper. Definitions can be called
+directly; local tables need no catalogs, while native global IDs need
+catalogs but not a Model. Compile-time type and reflection validation stays in
+force: the native headers also include the type and codec headers
+transitively. The absence of a runtime Model or Workspace is not a promise
+that these dependencies are absent, nor an automatic Flash saving.
 
-Публічні headers для local access —
+The public headers for local access are
 [`field/FieldTable.hpp`](../../lib/telemetry/field/FieldTable.hpp),
-[`command/CommandTable.hpp`](../../lib/telemetry/command/CommandTable.hpp),
+[`command/CommandTable.hpp`](../../lib/telemetry/command/CommandTable.hpp) and
 [`service/ServiceTable.hpp`](../../lib/telemetry/service/ServiceTable.hpp).
-Global access додає відповідні
+Global access adds the matching
 [`FieldCatalogs.hpp`](../../lib/telemetry/field/FieldCatalogs.hpp),
-[`CommandCatalogs.hpp`](../../lib/telemetry/command/CommandCatalogs.hpp),
+[`CommandCatalogs.hpp`](../../lib/telemetry/command/CommandCatalogs.hpp) and
 [`ServiceCatalogs.hpp`](../../lib/telemetry/service/ServiceCatalogs.hpp).
-`<telemetry/Telemetry.hpp>` є загальним umbrella include; він не вимагає
-створення всіх оголошених у ньому objects.
+`<telemetry/Telemetry.hpp>` is the general umbrella include; it does not
+require creating every object declared in it.
 
-## Навігація
+<a id="навігація"></a>
 
-- [Чотири рівні доступу](#чотири-рівні-доступу)
-- [1. Що оголошує застосунок](#1-що-оголошує-застосунок)
-- [2. Native тип і wire тип](#2-native-тип-і-wire-тип)
-- [3. Reflection без списку member](#3-reflection-без-списку-member)
-- [4. Enum: automatic, sparse, subset і свої назви](#4-enum-automatic-sparse-subset-і-свої-назви)
-- [5. Field: getter, setter і дві політики результату](#5-field-getter-setter-і-дві-політики-результату)
-- [6. Command: одна дія, нуль або один Request](#6-command-одна-дія-нуль-або-один-request)
-- [7. Service: Request, Response і status](#7-service-request-response-і-status)
-- [8. Function, method, lambda і functor](#8-function-method-lambda-і-functor)
-- [9. OwnerSlot і чотири callable slots](#9-ownerslot-і-чотири-callable-slots)
-- [10. Локальні таблиці та compile-time доступ](#10-локальні-таблиці-та-compile-time-доступ)
-- [11. Каталоги, packed ID і Model](#11-каталоги-packed-id-і-model)
-- [12. Runtime typed доступ і explicit conversions](#12-runtime-typed-доступ-і-explicit-conversions)
-- [13. Iteration: erased записи й exact definitions](#13-iteration-erased-записи-й-exact-definitions)
-- [14. Status: результат власника та dispatch — різні рівні](#14-status-результат-власника-та-dispatch--різні-рівні)
-- [15. Encoded boundaries, Workspace і default 32 bytes](#15-encoded-boundaries-workspace-і-default-32-bytes)
-- [16. Borrowed lifetime і узгоджені дані](#16-borrowed-lifetime-і-узгоджені-дані)
-- [17. Що є бізнес-правилом застосунку](#17-що-є-бізнес-правилом-застосунку)
-- [18. Фіксовані ceilings і build assumptions](#18-фіксовані-ceilings-і-build-assumptions)
-- [19. Перевірка прикладу та сила performance evidence](#19-перевірка-прикладу-та-сила-performance-evidence)
+## Navigation
 
-## Чотири рівні доступу
+- [Four access levels](#four-access-levels)
+- [1. What the application declares](#1-what-the-application-declares)
+- [2. Native type and wire type](#2-native-type-and-wire-type)
+- [3. Reflection without a member list](#3-reflection-without-a-member-list)
+- [4. Enum: automatic, sparse, subset and custom names](#4-enum-automatic-sparse-subset-and-custom-names)
+- [5. Field: getter, setter and two result policies](#5-field-getter-setter-and-two-result-policies)
+- [6. Command: one action, zero or one Request](#6-command-one-action-zero-or-one-request)
+- [7. Service: Request, Response and status](#7-service-request-response-and-status)
+- [8. Function, method, lambda and functor](#8-function-method-lambda-and-functor)
+- [9. OwnerSlot and the four callable slots](#9-ownerslot-and-the-four-callable-slots)
+- [10. Local tables and compile-time access](#10-local-tables-and-compile-time-access)
+- [11. Catalogs, packed ID and Model](#11-catalogs-packed-id-and-model)
+- [12. Runtime typed access and explicit conversions](#12-runtime-typed-access-and-explicit-conversions)
+- [13. Iteration: erased records and exact definitions](#13-iteration-erased-records-and-exact-definitions)
+- [14. Status: the owner's result and dispatch are different levels](#14-status-the-owners-result-and-dispatch-are-different-levels)
+- [15. Encoded boundaries, Workspace and the default 32 bytes](#15-encoded-boundaries-workspace-and-the-default-32-bytes)
+- [16. Borrowed lifetime and consistent data](#16-borrowed-lifetime-and-consistent-data)
+- [17. What is an application business rule](#17-what-is-an-application-business-rule)
+- [18. Fixed ceilings and build assumptions](#18-fixed-ceilings-and-build-assumptions)
+- [19. Checking the example and the strength of the performance evidence](#19-checking-the-example-and-the-strength-of-the-performance-evidence)
 
-| Рівень | Типовий API | Коли вибрати |
+<a id="чотири-рівні-доступу"></a>
+
+## Four access levels
+
+| Level | Typical API | When to choose it |
 | --- | --- | --- |
-| A. Compile-time exact | `handle.read()`, `handle.write(value)`, `handle.call(request)`, `ts::read<model, "path">()`; local `read<Position>()` | Рекомендований application API, коли endpoint відомий компілятору |
-| B. Typed traversal | `forEach(visitor)` | Обійти всі concrete definitions із їхніми native типами |
-| C. Runtime ID, typed endpoint | `readAs<T>`, Command `call`, Service `call<Response>` / `callBorrowed<Response>`, `visit(id, visitor)` | Known native type або concrete definition у runtime |
-| D. Erased/encoded | `model.fieldIndex()` / `commandIndex()` / `serviceIndex()` або чотири ModelView encoded functions | Окремий byte API для transport/backend; [canonical reference](Model.md#encoded-api-catalog-index-або-modelview) |
+| A. Compile-time exact | `handle.read()`, `handle.write(value)`, `handle.call(request)`, `ts::read<model, "path">()`; local `read<Position>()` | The recommended application API when the compiler knows the endpoint |
+| B. Typed traversal | `forEach(visitor)` | Walk every concrete definition with its native type |
+| C. Runtime ID, typed endpoint | `readAs<T>`, Command `call`, Service `call<Response>` / `callBorrowed<Response>`, `visit(id, visitor)` | A known native type or a concrete definition at run time |
+| D. Erased/encoded | `model.fieldIndex()` / `commandIndex()` / `serviceIndex()` or the four ModelView encoded functions | A separate byte API for a transport or backend; [canonical reference](Model.md#encoded-api-catalog-index-або-modelview) |
 
-Local tables використовують Position замість global Id. Для Field також є
-прямий runtime `readAs<T>/writeAs`, коли caller знає потрібний native тип.
-Command має flat `call(id[, request])`; Service —
-`call<Response>(id[, request])` та `callBorrowed<Response>(id[, request])`.
-Для окремого routing/application outcome лишаються unchanged low-level
-Command `callRaw` і Service `callRaw<Result>` із exact result wrapper.
-[Flat runtime API](FlatNative.md) показує один success check та один `value()`.
-**`forEach` і range-for не виконують getter, Command або Service автоматично.**
-`forEach/visit` викликають лише ваш visitor; сам visitor вирішує, чи потрібна
-endpoint operation. [API шпаргалка](API-CHEATSHEET.md) зводить ці виклики.
+Local tables use Position instead of a global Id. A Field also has the direct
+runtime `readAs<T>/writeAs` when the caller knows the native type it needs. A
+Command has the flat `call(id[, request])`; a Service has
+`call<Response>(id[, request])` and `callBorrowed<Response>(id[, request])`.
+For separate routing or application outcomes, the unchanged low-level Command
+`callRaw` and Service `callRaw<Result>` remain, with the exact result wrapper.
+The [flat runtime API](FlatNative.md) shows one success check and one `value()`.
+**`forEach` and range-for do not run a getter, a Command or a Service
+automatically.** `forEach/visit` call only your visitor; the visitor itself
+decides whether an endpoint operation is needed. The
+[API cheat sheet](API-CHEATSHEET.md) collects these calls.
 
-## 1. Що оголошує застосунок
+<a id="1-що-оголошує-застосунок"></a>
 
-В API є три види endpoint:
+## 1. What the application declares
 
-| Вид | Для чого | Callback | Native результат |
+The API has three kinds of endpoint:
+
+| Kind | Purpose | Callback | Native result |
 | --- | --- | --- | --- |
-| Field | Прочитати значення; за потреби записати його | Getter без аргументів і необов'язковий setter | `optional<T>` або `BorrowedValue<T>`; запис — `WriteResult` |
-| Command | Виконати дію | Нуль аргументів або один aggregate Request | `CommandResult` |
-| Service | Виконати запит і отримати відповідь | Нуль аргументів або один aggregate Request | `ServiceResult<Response>` або `BorrowedServiceResult<Response>` |
+| Field | Read a value; write it if needed | A getter with no arguments and an optional setter | `optional<T>` or `BorrowedValue<T>`; a write gives `WriteResult` |
+| Command | Perform an action | Zero arguments or one aggregate Request | `CommandResult` |
+| Service | Perform a request and get a response | Zero arguments or one aggregate Request | `ServiceResult<Response>` or `BorrowedServiceResult<Response>` |
 
-Кожний endpoint має ім'я та binding. Таблиця містить endpoint у порядку
-оголошення. Каталог групує локальні таблиці для global IDs. Необов'язкова
-`Model` об'єднує каталоги для спільного structural registry і ModelView
-adapter; native `read/write/call` не проходять через Model.
+Every endpoint has a name and a binding. A table holds the endpoints in
+declaration order. A catalog groups local tables for global IDs. The optional
+`Model` joins the catalogs into a shared structural registry and a ModelView
+adapter; native `read/write/call` do not go through the Model.
 
-Мінімальний getter:
+The smallest getter:
 
 ```cpp
 #include <telemetry/Telemetry.hpp>
@@ -125,48 +138,52 @@ inline constexpr auto voltage = telemetry::field<&readVoltage>("Voltage");
 auto value = voltage.read(); // std::optional<float>
 if (value) {
     const float measured = *value;
-    // Використати measured у застосунку.
+    // Use measured in the application.
 }
 ```
 
-У getter, setter, Command і Service має бути `noexcept`. Це перевіряється з
-сигнатури; функція, що може кинути виняток, не є endpoint цього API.
-`noexcept` не прибирає потреби перевіряти аргументи та повертати відмову:
-звичайна відмова описується result/status, а не винятком.
+A getter, setter, Command and Service must be `noexcept`. This is checked from
+the signature; a function that may throw is not an endpoint of this API.
+`noexcept` does not remove the need to validate arguments and return a
+refusal: an ordinary refusal is described by a result or status, not by an
+exception.
 
-Імена endpoint і груп — непорожні NUL-terminated UTF-8 рядки до 4096 байтів.
-Рядкові літерали — найпростіший варіант. Factory перевіряє форму імені, але
-зберігає його адресу: ім'я має жити й залишатися стабільним, поки доступне
-оголошення. Не передавайте `temporaryString.c_str()`. Для invalid runtime
-імені контракт завершує виконання; invalid constexpr ім'я не компілюється.
+Endpoint and group names are non-empty NUL-terminated UTF-8 strings of up to
+4096 bytes. String literals are the simplest choice. The factory checks the
+form of the name but stores its address: the name must live and stay stable as
+long as the declaration is reachable. Do not pass `temporaryString.c_str()`.
+For an invalid runtime name the contract terminates execution; an invalid
+constexpr name does not compile.
 
-## 2. Native тип і wire тип
+<a id="2-native-тип-і-wire-тип"></a>
 
-Field не перетворює будь-яке значення на універсальний numeric container.
-Тип `T` виводиться із сигнатури getter. Для `const T&` canonical
-`FieldDefinition::Value` також дорівнює `T`; reference і view не стають окремим
-структурним типом. Service аналогічно виводить Request і Response та розгортає
-`ServiceResult<T>` / `BorrowedServiceResult<T>` до canonical `T`.
+## 2. Native type and wire type
 
-Підтримані дані мають фіксовану wire форму:
+A Field does not turn every value into a universal numeric container. The type
+`T` is deduced from the getter signature. For `const T&` the canonical
+`FieldDefinition::Value` is also `T`; a reference or a view does not become a
+separate structural type. A Service likewise deduces Request and Response and
+unwraps `ServiceResult<T>` / `BorrowedServiceResult<T>` to the canonical `T`.
 
-| Дані | Приклад | Умова |
+Supported data has a fixed wire form:
+
+| Data | Example | Condition |
 | --- | --- | --- |
-| Boolean | `bool` | Wire байт 0 або 1 |
-| Signed/unsigned integers | `uint8_t`, `int16_t`, `uint32_t`, `int64_t` | Повноширинні двійкові 1/2/4/8 байтів; signed має двійково-доповняльний діапазон |
+| Boolean | `bool` | Wire byte 0 or 1 |
+| Signed/unsigned integers | `uint8_t`, `int16_t`, `uint32_t`, `int64_t` | Full-width binary of 1/2/4/8 bytes; a signed type has the two's-complement range |
 | Floating point | `float`, `double` | IEEE binary32/binary64 |
-| Scoped enum | `enum class Mode : uint16_t` | Підтриманий integer underlying type |
-| Фіксований масив | `std::array<float, 3>` | Кожний element має підтриманий тип; вкладені масиви дозволені |
-| Aggregate struct | `struct Point { float x; float y; };` | Standard-layout, trivially copyable/destructible aggregate; кожний member підтриманий |
-| Відсутній Request/Response | `void`, alias `telemetry::Void` | Використовується для відсутності даних, не як Field value чи member |
+| Scoped enum | `enum class Mode : uint16_t` | A supported integer underlying type |
+| Fixed array | `std::array<float, 3>` | Every element has a supported type; nested arrays are allowed |
+| Aggregate struct | `struct Point { float x; float y; };` | A standard-layout, trivially copyable and destructible aggregate; every member is supported |
+| Absent Request/Response | `void`, alias `telemetry::Void` | Stands for the absence of data, not for a Field value or a member |
 
-Звичайні integer типи C++ також класифікуються за фактичним розміром, якщо
-виконують ці умови. Для переносимого інтерфейсу зручно використовувати типи
-`<cstdint>`. `char`, `wchar_t`, `char8_t`, `char16_t`, `char32_t` не є
-підтриманими integer scalar; `signed char` / `unsigned char` можуть бути
-відповідними 8-бітними integer типами.
+The ordinary C++ integer types are also classified by their actual size when
+they meet these conditions. For a portable interface it is convenient to use
+the `<cstdint>` types. `char`, `wchar_t`, `char8_t`, `char16_t` and `char32_t`
+are not supported integer scalars; `signed char` / `unsigned char` may be the
+matching 8-bit integer types.
 
-Структура може містити іншу структуру, enum і масив:
+A structure may contain another structure, an enum and an array:
 
 ```cpp
 enum class Mode : std::int16_t { Off = 0, Running = 1 };
@@ -178,28 +195,34 @@ struct Settings {
 };
 ```
 
-Розмір на wire — сума форм member/element у порядку оголошення. Native padding,
-адреси та вирівнювання не серіалізуються. Для `struct Snapshot { float voltage;
-Mode mode; };` з `int16_t` underlying enum wire розмір дорівнює 6 байтам,
-незалежно від native padding. Його дає `telemetry::wireSize<Snapshot>`.
-Native розмір об'єкта для scratch при цьому лишається `sizeof(Snapshot)`.
+The size on the wire is the sum of the member/element forms in declaration
+order. Native padding, addresses and alignment are not serialized. For
+`struct Snapshot { float voltage; Mode mode; };` with an `int16_t` underlying
+enum, the wire size is 6 bytes, whatever the native padding. It is given by
+`telemetry::wireSize<Snapshot>`. The native object size for scratch stays
+`sizeof(Snapshot)`.
 
-Відхиляються pointer/reference members, C arrays, `const`/`volatile` members,
-union, bit fields, непридатні packed layouts, класи з непідтриманою aggregate
-формою, динамічні контейнери на кшталт `std::vector`/`std::string`, `std::span`
-і `std::optional` як payload. `long double` не є підтриманим float scalar.
-Зберігайте native тип простим aggregate; об'єкти з керуванням ресурсами чи
-віртуальними методами перетворюйте на такий aggregate у callback.
+Rejected are pointer/reference members, C arrays, `const`/`volatile` members,
+unions, bit fields, unsuitable packed layouts, classes with an unsupported
+aggregate form, dynamic containers such as `std::vector`/`std::string`,
+`std::span` and `std::optional` as a payload. `long double` is not a supported
+float scalar. Keep the native type a simple aggregate; convert objects that
+manage resources or have virtual methods into such an aggregate inside the
+callback.
 
-Посилання в *сигнатурі callback* — окреме питання: `const Request&` і borrowed
-`const Response&` підтримуються, хоча members самого Request/Response не можуть
-бути references. Не оголошуйте wire структуру, що містить pointer на дані.
+References in the *callback signature* are a separate matter: `const Request&`
+and a borrowed `const Response&` are supported, although the members of a
+Request/Response themselves cannot be references. Do not declare a wire
+structure that holds a pointer to data.
 
-## 3. Reflection без списку member
+<a id="3-reflection-без-списку-member"></a>
 
-Для підтриманої структури застосунок не оголошує список її полів, offsets,
-назв member або окремий список її вкладених типів. Boost.PFR backend бере
-member у порядку C++ оголошення; library facade видає їх типи та назви:
+## 3. Reflection without a member list
+
+For a supported structure the application does not declare a list of its
+fields, offsets, member names or a separate list of its nested types. The
+Boost.PFR backend takes the members in C++ declaration order; the library
+facade yields their types and names:
 
 ```cpp
 static_assert(telemetry::reflection::memberCount<Settings> == 3);
@@ -210,38 +233,42 @@ Settings settings{};
 auto& calibration = telemetry::reflection::get<0>(settings);
 ```
 
-`reflection::get<I>` приймає lvalue aggregate і зберігає cv/reference. Для
-rvalue цей шлях відхиляється, щоб не створювати приховану копію member.
-Автоматично отримані назви member мають бути переносимими ASCII identifiers.
-Вони описують структуру, а не одиниці виміру чи переклад для панелі.
+`reflection::get<I>` accepts an lvalue aggregate and keeps cv and reference
+qualifiers. For an rvalue this path is rejected, so that no hidden copy of a
+member is made. Automatically obtained member names must be portable ASCII
+identifiers. They describe the structure, not units of measurement or a
+translation for a panel.
 
-`Model` збирає Field values, Command Requests, Service Requests/Responses,
-вкладені members, underlying enum types і array element types. Повторний
-точний C++ тип реєструється один раз. Виклик `model.typeId<Calibration>()`
-працює, коли `Calibration` досяжний через endpoint `Settings`; не треба додавати
-його до ручного type list.
+`Model` collects Field values, Command Requests, Service Requests/Responses,
+nested members, underlying enum types and array element types. A repeated
+exact C++ type is registered once. The call `model.typeId<Calibration>()` works
+when `Calibration` is reachable through the `Settings` endpoint; there is no
+need to add it to a manual type list.
 
-Рефлексія класу callable — це аналіз його сигнатури, а не оголошення його
-members як телеметрії. Неоднозначний overloaded/generic `operator()` може
-потребувати typed lambda adapter. Для endpoint найпростіше явно записувати
-Request і return type; у slot generic callable розв'язується щодо заданої
-точної slot сигнатури.
+Reflecting a callable class is an analysis of its signature, not a
+declaration of its members as telemetry. An ambiguous overloaded or generic
+`operator()` may need a typed lambda adapter. For an endpoint it is simplest
+to write the Request and the return type explicitly; in a slot, a generic
+callable is resolved against the exact slot signature given.
 
-## 4. Enum: automatic, sparse, subset і свої назви
+<a id="4-enum-automatic-sparse-subset-і-свої-назви"></a>
 
-Без specialization `telemetry::reflection::Enum<E>` отримує словник із
-bundled magic_enum. Поточний стандартний автоматичний scan має діапазон
-`-128..127`. Не припускайте, що sparse code `3000` автоматично потрапить у
-словник лише тому, що його є в C++ enum.
+## 4. Enum: automatic, sparse, subset and custom names
+
+Without a specialization, `telemetry::reflection::Enum<E>` gets its dictionary
+from the bundled magic_enum. The current default automatic scan covers the
+range `-128..127`. Do not assume that a sparse code `3000` lands in the
+dictionary automatically just because it exists in the C++ enum.
 
 ```cpp
 enum class State : std::uint8_t { Idle = 0, Active = 1 };
 static_assert(telemetry::reflection::Enum<State>::entryCount == 2);
-// EnumReflection specialization тут не потрібна.
+// No EnumReflection specialization is needed here.
 ```
 
-Щоб явно обрати перелік кодів і зберегти їх C++ імена, оголосіть specialization
-**до першого використання enum у типі/endpoint/model**:
+To choose the list of codes explicitly and keep their C++ names, declare a
+specialization **before the enum is first used in a type, endpoint or
+model**:
 
 ```cpp
 enum class Mode : std::int16_t { Off = 0, Running = 1, Standby = 3000 };
@@ -254,39 +281,40 @@ template <> struct EnumReflection<Mode> {
 }
 ```
 
-`enumCodes<...>()` перевіряє точний enum тип усіх значень, іменований code і
-відсутність duplicate numeric codes. Пошук іменованого окремого code може
-працювати за межами автоматичного scan. Перелік може бути subset: залиште
-лише `Off` і `Running`, якщо descriptor має описувати тільки їх.
+`enumCodes<...>()` checks the exact enum type of all values, the named code
+and the absence of duplicate numeric codes. Looking up a named individual code
+can work beyond the automatic scan. The list may be a subset: keep only `Off`
+and `Running` if the descriptor is to describe just those.
 
-Власні UTF-8 назви задаються через поточний API `EnumReflection`,
-`enumEntries` і `enumEntry`:
+Custom UTF-8 names are set through the current `EnumReflection`,
+`enumEntries` and `enumEntry` API:
 
 ```cpp
 namespace telemetry::reflection {
 template <> struct EnumReflection<Mode> {
     inline static constexpr auto entries = enumEntries(
-        enumEntry(Mode::Off, u8"Вимкнено"),
-        enumEntry(Mode::Running, u8"Вимірювання"),
-        enumEntry(Mode::Standby, u8"Очікування"));
+        enumEntry(Mode::Off, u8"Off"),
+        enumEntry(Mode::Running, u8"Measuring"),
+        enumEntry(Mode::Standby, u8"Standby"));
 };
 }
 ```
 
-Це альтернативна specialization, не друге оголошення тієї самої specialization.
-Explicit імена копіюються у constexpr dictionary storage; назва не позичається
-з тимчасового рядка. Назва має бути valid UTF-8 без embedded NUL, довжиною
-1..4096 байтів. Duplicate numeric codes відхиляються. Explicit empty dictionary
-задається `enumEntries<Mode>()` і також замінює automatic discovery.
+This is an alternative specialization, not a second declaration of the same
+specialization. Explicit names are copied into constexpr dictionary storage;
+a name is not borrowed from a temporary string. A name must be valid UTF-8
+with no embedded NUL, 1..4096 bytes long. Duplicate numeric codes are
+rejected. An explicit empty dictionary is given by `enumEntries<Mode>()` and
+also replaces automatic discovery.
 
-Dictionary — опис кодів. Codec і numeric `readAs`/`writeAs` не використовують
-його як whitelist: невідомий code, що вміщається в underlying integer, може
-пройти wire/conversion. Перевірка «для цього режиму прилад дозволяє лише ці
-значення» належить setter/Command/Service. Alias із тим самим numeric code
-не створює другого wire значення; якщо потрібні різні UI labels, це рішення
-застосунку.
+A dictionary is a description of codes. The codec and numeric
+`readAs`/`writeAs` do not use it as a whitelist: an unknown code that fits the
+underlying integer can pass the wire or conversion. A check such as "for this
+mode the instrument allows only these values" belongs to the setter, Command
+or Service. An alias with the same numeric code does not create a second wire
+value; if different UI labels are needed, that is the application's decision.
 
-Для читання словника під час компіляції:
+To read the dictionary at compile time:
 
 ```cpp
 constexpr auto n = telemetry::reflection::Enum<Mode>::entryCount;
@@ -294,35 +322,39 @@ constexpr auto code = telemetry::reflection::Enum<Mode>::entryValue<0>();
 constexpr auto name = telemetry::reflection::Enum<Mode>::entryName<0>();
 ```
 
-Поточне сортування словника визначене numeric code, а не порядком аргументів
-`enumEntries`. На wire зберігаються біти underlying type, включно з negative
-signed codes.
+The current dictionary ordering is by numeric code, not by the argument order
+of `enumEntries`. The wire stores the bits of the underlying type, negative
+signed codes included.
 
-## 5. Field: getter, setter і дві політики результату
+<a id="5-field-getter-setter-і-дві-політики-результату"></a>
 
-Getter має рівно одну з форм:
+## 5. Field: getter, setter and two result policies
 
-| Getter | `field.read()` | Власність |
+A getter has exactly one of these forms:
+
+| Getter | `field.read()` | Ownership |
 | --- | --- | --- |
-| `T get() noexcept` | `std::optional<T>` | Результат містить власний T |
-| `const T& get() noexcept` | `BorrowedValue<T>` | Результат зберігає адресу існуючого T |
+| `T get() noexcept` | `std::optional<T>` | The result holds its own T |
+| `const T& get() noexcept` | `BorrowedValue<T>` | The result keeps the address of an existing T |
 
-Field дозволяє scalar, enum, array і struct. Getter не має аргументів.
-`T&`, `T&&`, `const T&&`, pointer і `volatile` result відхиляються. Для owning
-форми native return має бути unqualified `T`; видимий верхній cv/ref у
-сигнатурі не використовується як альтернативна owning policy.
+A Field allows a scalar, an enum, an array and a struct. A getter takes no
+arguments. A `T&`, `T&&`, `const T&&`, pointer or `volatile` result is
+rejected. For the owning form the native return must be an unqualified `T`; a
+visible top-level cv/ref in the signature is not used as an alternative
+owning policy.
 
-Setter має повернути точно `telemetry::WriteResult` і приймати той самий `T`:
+A setter must return exactly `telemetry::WriteResult` and accept the same `T`:
 
 ```cpp
 WriteResult set(T value) noexcept;
 WriteResult set(const T& value) noexcept;
 ```
 
-Зміна типу в setter, наприклад getter `float` і setter `double`, не є implicit
-conversion contract. Getter/setter мусять збігтися. Setter не може вимагати
-mutable reference, pointer або rvalue reference. Якщо параметри включають
-декілька значень, запакуйте їх у struct і встановлюйте його як один T.
+Changing the type in the setter, for example a `float` getter and a `double`
+setter, is not an implicit-conversion contract. Getter and setter must match.
+A setter cannot require a mutable reference, a pointer or an rvalue reference.
+If the parameters carry several values, pack them into a struct and set it as
+one T.
 
 ```cpp
 inline constexpr auto field = telemetry::field<&Device::readVoltage,
@@ -334,13 +366,13 @@ auto converted = field.readAs<double>(); // optional<double>
 auto checked = field.writeAs(240);       // checked int -> float
 ```
 
-`write(value)` вимагає точного native типу після зняття cv/ref. Тут `write(240)`
-не підходить, якщо T дорівнює `float`; використайте `write(240.0f)` або
-`writeAs(240)`. Field без setter повертає `ReadOnly` під час запису. Field із
-setter через порожній slot повертає `Unavailable` — capability лишається
-writeable, хоча target наразі відсутній.
+`write(value)` requires the exact native type after cv/ref is removed. Here
+`write(240)` does not fit when T is `float`; use `write(240.0f)` or
+`writeAs(240)`. A Field with no setter returns `ReadOnly` on a write. A Field
+with a setter behind an empty slot returns `Unavailable`: the capability stays
+writeable although the target is absent for now.
 
-Borrowed getter:
+A borrowed getter:
 
 ```cpp
 const Settings& Device::borrowSettings() const noexcept { return settings; }
@@ -348,22 +380,25 @@ inline constexpr auto settingsField =
     telemetry::field<&Device::borrowSettings>("Settings", device);
 
 auto view = settingsField.read();             // BorrowedValue<Settings>
-auto copy = settingsField.readAs<Settings>(); // optional<Settings>, копія T
+auto copy = settingsField.readAs<Settings>(); // optional<Settings>, a copy of T
 if (view) use(view.value());
 ```
 
-`BorrowedValue<T>` надає `hasValue()`, explicit bool, `valueOrNull()`, `value()`,
-`*` і `->`. Усі payload access є const. `value()`/`*` потребують непорожнього
-view; `valueOrNull()` безпечно перевірити на nullptr. Empty getter binding дає
-empty view, не штучний zero-initialized T. Copied view копіює лише адресу.
+`BorrowedValue<T>` provides `hasValue()`, an explicit bool, `valueOrNull()`,
+`value()`, `*` and `->`. All payload access is const. `value()` and `*` need a
+non-empty view; `valueOrNull()` is safe to check against nullptr. An empty
+getter binding gives an empty view, not an artificial zero-initialized T. A
+copied view copies only the address.
 
-`readAs<T>` завжди є owning operation, навіть коли `read()` повертає view.
-Запит великого owning T може вимагати великий caller result buffer/stack.
-Borrowed policy не змінює цю явну вимогу caller.
+`readAs<T>` is always an owning operation, even when `read()` returns a view.
+Asking for a large owning T may need a large caller result buffer or stack.
+The borrowed policy does not change this explicit requirement on the caller.
 
-## 6. Command: одна дія, нуль або один Request
+<a id="6-command-одна-дія-нуль-або-один-request"></a>
 
-Дозволені форми:
+## 6. Command: one action, zero or one Request
+
+The allowed forms:
 
 ```cpp
 CommandResult reset() noexcept;
@@ -371,10 +406,11 @@ CommandResult configure(Request request) noexcept;
 CommandResult configure(const Request& request) noexcept;
 ```
 
-Request має бути підтриманим aggregate struct, не scalar, enum або bare
-`std::array`. Потрібна одна scalar величина — зробіть `struct Request { float
-limit; };`. Потрібні декілька аргументів — зробіть один Request з усіма members.
-`command("Apply", callback)` не оголошує variable argument list.
+A Request must be a supported aggregate struct, not a scalar, an enum or a
+bare `std::array`. If you need one scalar quantity, make
+`struct Request { float limit; };`. If you need several arguments, make one
+Request with all of them as members. `command("Apply", callback)` does not
+declare a variable argument list.
 
 ```cpp
 struct Configure { Settings settings; };
@@ -384,41 +420,46 @@ inline constexpr auto configure =
 CommandResult result = configure.call(Configure{desiredSettings});
 ```
 
-Відсутній Request означає `call()` без аргументів. Non-void Request передається
-як точний Request; library не перетворює довільний proxy чи structural lookalike.
-Для великого Request callback `const Request&` дає змогу читати його без власної
-parameter copy. Callback із Request by value може сам створювати значну копію,
-незалежно від encoded Workspace policy.
+No Request means `call()` with no arguments. A non-void Request is passed as
+the exact Request; the library does not convert an arbitrary proxy or a
+structural lookalike. For a large Request, a `const Request&` callback lets
+you read it without a parameter copy of your own. A callback that takes the
+Request by value may itself make a sizeable copy, regardless of the encoded
+Workspace policy.
 
-`Executed` означає виконання за contract застосунку. `Accepted` означає, що
-власник прийняв/поставив дію в чергу; завершення не встановлено. Queue, worker,
-слідкування за завершенням та повторний status read оголошує застосунок, якщо
-вони йому потрібні; Command table сама не додає їх.
+`Executed` means performed under the application's contract. `Accepted` means
+the owner accepted the action or queued it; completion is not established. The
+queue, the worker, tracking of completion and a repeated status read are
+declared by the application if it needs them; the Command table adds none of
+them.
 
-## 7. Service: Request, Response і status
+<a id="7-service-request-response-і-status"></a>
 
-Request має ті самі форми, що у Command: відсутній, aggregate by value або
-`const Request&`. Response має бути підтриманим aggregate struct або void.
-Bare scalar/enum/array Response не підходить, хоча ті самі дані можуть бути
-members Response: `struct Response { float value; };`.
+## 7. Service: Request, Response and status
+
+A Request has the same forms as in a Command: absent, an aggregate by value or
+`const Request&`. A Response must be a supported aggregate struct or void. A
+bare scalar, enum or array Response does not fit, although the same data can
+be members of a Response: `struct Response { float value; };`.
 
 | Callback result | Native `service.call(...)` |
 | --- | --- |
-| `Response` | `ServiceResult<Response>` зі status `Ok` і owning Response |
-| `ServiceResult<Response>` | Той самий owning result та його status |
-| `const Response&` | `BorrowedServiceResult<Response>` зі status `Ok` |
-| `BorrowedServiceResult<Response>` | Той самий borrowed result та його status |
-| `void` | `ServiceResult<void>` зі status `Ok` |
-| `ServiceResult<void>` | Той самий status-only result |
+| `Response` | `ServiceResult<Response>` with status `Ok` and an owning Response |
+| `ServiceResult<Response>` | The same owning result and its status |
+| `const Response&` | `BorrowedServiceResult<Response>` with status `Ok` |
+| `BorrowedServiceResult<Response>` | The same borrowed result and its status |
+| `void` | `ServiceResult<void>` with status `Ok` |
+| `ServiceResult<void>` | The same status-only result |
 
-Кожна форма працює і з нульовим Request, і з одним дозволеним Request.
-Result wrapper повертається by value. Reference на wrapper, mutable Response
-reference, rvalue reference, pointer Response, cv-qualified або reference
-payload у wrapper відхиляються. `BorrowedServiceResult<void>` не підтримується:
-void Service використовує status-only owning result без payload.
+Every form works both with a zero Request and with the one allowed Request.
+The result wrapper is returned by value. A reference to a wrapper, a mutable
+Response reference, an rvalue reference, a pointer Response, and a
+cv-qualified or reference payload in a wrapper are rejected.
+`BorrowedServiceResult<void>` is not supported: a void Service uses a
+status-only owning result with no payload.
 
-Прямий owning callback завжди успішний у значенні `ServiceStatus`. Для відмови
-повертайте explicit wrapper:
+A direct owning callback always succeeds in the sense of `ServiceStatus`. To
+refuse, return an explicit wrapper:
 
 ```cpp
 ServiceResult<Snapshot> query(const Query& request) noexcept {
@@ -430,19 +471,19 @@ ServiceResult<Snapshot> query(const Query& request) noexcept {
 }
 ```
 
-`success(value)` зручний для малого Response. `successFrom(factory)` вимагає
-точний Response prvalue і конструює payload у фінальному result storage; це
-дозволяє уникнути додаткової великої матеріалізації на цьому кроці. Explicit
-native result великого розміру однаково належить caller, а його stack/ABI cost
-потрібно оцінювати для конкретного виклику.
+`success(value)` is convenient for a small Response. `successFrom(factory)`
+requires an exact Response prvalue and constructs the payload in the final
+result storage; this can avoid an extra large materialization at that step. An
+explicit native result of large size still belongs to the caller, and its
+stack/ABI cost has to be estimated for the particular call.
 
-Owning `ServiceResult<T>` перевіряється через `hasValue()` / `status()`, payload
-читається через `value()` або nullable `valueOrNull()`. Не переносіть синтаксис
-`optional` механічно: у поточного owning wrapper немає `operator bool`, `*` та
-`->`. Для `ServiceResult<void>` `hasValue()` означає success; payload access
-немає, бо payload відсутній.
+An owning `ServiceResult<T>` is checked through `hasValue()` / `status()`, and
+the payload is read through `value()` or the nullable `valueOrNull()`. Do not
+carry the `optional` syntax over mechanically: the current owning wrapper has
+no `operator bool`, `*` or `->`. For `ServiceResult<void>`, `hasValue()` means
+success; there is no payload access because there is no payload.
 
-Borrowed fallible callback:
+A borrowed fallible callback:
 
 ```cpp
 BorrowedServiceResult<Settings> live(const Query&) noexcept {
@@ -452,20 +493,22 @@ BorrowedServiceResult<Settings> live(const Query&) noexcept {
 }
 ```
 
-Borrowed wrapper надає `status()`, `hasValue()`, explicit bool, `valueOrNull()`,
-`value()`, `*`, `->`; payload const. Success містить `Ok` і адресу реального T;
-failure — non-Ok status та empty view. `failure(Ok)` і невідомі status codes
-порушують factory contract і завершують виконання. Public спосіб створити
-`Ok + nullptr` не надається. Для void `success()` / `failure(status)` належать
-`ServiceResult<void>`.
+The borrowed wrapper provides `status()`, `hasValue()`, an explicit bool,
+`valueOrNull()`, `value()`, `*` and `->`; the payload is const. Success holds
+`Ok` and the address of a real T; failure holds a non-Ok status and an empty
+view. `failure(Ok)` and unknown status codes violate the factory contract and
+terminate execution. There is no public way to create `Ok + nullptr`. For
+void, `success()` / `failure(status)` belong to `ServiceResult<void>`.
 
-## 8. Function, method, lambda і functor
+<a id="8-function-method-lambda-і-functor"></a>
 
-Factory виводить потрібні типи зі binding. Приклади нижче застосовуються до
-Field; для Command/Service використовуйте `command`/`service` зі відповідною
-сигнатурою:
+## 8. Function, method, lambda and functor
 
-| Binding form | Робоче оголошення / bind у прикладі |
+The factory deduces the needed types from the binding. The examples below
+apply to a Field; for a Command or Service use `command` / `service` with the
+matching signature:
+
+| Binding form | Working declaration / bind in the example |
 | --- | --- |
 | NTTP free function | `field<&readFree>("Free")` |
 | Member + owner | `field<&Device::readVoltage>("Method", device)` |
@@ -479,34 +522,34 @@ Field; для Command/Service використовуйте `command`/`service` �
 | DelegateRefSlot | `field("Borrowed", referenceSlot)` |
 | DelegateSlot | `field("Owned", ownedSlot)` |
 
-Повні objects, сигнатури й виклики всіх цих форм є в
-[Native.cpp](../../examples/user_guide/Native.cpp); це виконуваний CI приклад.
-Owner і callable wrappers `std::ref`/`std::cref` підтримуються у всіх трьох
-сімействах. Вони позичають underlying object; довільний conversion proxy
-не стає owner binding.
+The complete objects, signatures and calls of all these forms are in
+[Native.cpp](../../examples/user_guide/Native.cpp); it is an example run in CI.
+The owner and callable wrappers `std::ref`/`std::cref` are supported in all
+three families. They borrow the underlying object; an arbitrary conversion
+proxy does not become an owner binding.
 
 ```cpp
-// Free function, target відомий у типі binding.
+// A free function, the target is known in the binding type.
 auto a = telemetry::field<&readFree>("Free");
 
-// Method і живий object lvalue.
+// A method and a live object lvalue.
 auto b = telemetry::field<&Device::readVoltage>("Method", device);
 
-// const method може читати const owner.
+// A const method can read a const owner.
 const Device fixedDevice{};
 auto c = telemetry::field<&Device::readVoltage>("Const", fixedDevice);
 
-// Runtime function pointer копіюється у binding.
+// A runtime function pointer is copied into the binding.
 auto d = telemetry::field("Runtime", &readFree);
 
-// Stateless lambda можна безпечно перетворити на function pointer.
+// A stateless lambda can safely be converted to a function pointer.
 auto e = telemetry::field("Lambda", []() noexcept -> float { return 1.0f; });
 
-// Capturing lambda має стабільну адресу; binding позичає її.
+// A capturing lambda has a stable address; the binding borrows it.
 auto getter = [&device]() noexcept -> float { return device.readVoltage(); };
 auto f = telemetry::field("Captured", getter);
 
-// Functor так само є позиченим object lvalue.
+// A functor is likewise a borrowed object lvalue.
 struct Getter {
     Device* owner;
     float operator()() const noexcept { return owner->readVoltage(); }
@@ -515,62 +558,67 @@ Getter getterObject{&device};
 auto g = telemetry::field("Functor", getterObject);
 ```
 
-У lambda прикладі `device` — object, що вже живе у scope і переживає binding.
-Для статичної моделі зручно оголосити owner, callable і table як named objects
-із відповідним порядком lifetime. `field("Captured", [&device] { ... })` із
-тимчасовою stateful closure не є допустимим borrowed binding. Коли потрібно
-володіти closure, виберіть `DelegateSlot`.
+In the lambda example, `device` is an object that already lives in scope and
+outlives the binding. For a static model it is convenient to declare the
+owner, the callable and the table as named objects with a suitable lifetime
+order. `field("Captured", [&device] { ... })` with a temporary stateful
+closure is not a valid borrowed binding. When you need to own the closure,
+choose `DelegateSlot`.
 
-Runtime function pointer копіюється як значення: зміна початкової pointer
-змінної не переприв'язує готове оголошення. Для runtime replacement потрібен
-`FunctionSlot`. Typed null function pointer означає відсутній runtime target;
-literal nullptr не задає його сигнатуру. Compile-time template target
-`field<nullptr>` не є способом оголосити порожню функцію.
+A runtime function pointer is copied as a value: changing the original
+pointer variable does not rebind a finished declaration. Runtime replacement
+needs a `FunctionSlot`. A typed null function pointer means an absent runtime
+target; a literal nullptr does not give its signature. The compile-time
+template target `field<nullptr>` is not a way to declare an empty function.
 
-Method binding приймає actual owner object або `OwnerSlot` такого object,
-не pointer/smart-pointer variable чи proxy, який може утворити тимчасовий
-owner. Передайте `*uniqueOwner`, якщо lifetime цього реального object
-гарантований застосунком. Const owner не підходить для non-const method.
-Усі три factories також приймають `std::reference_wrapper` сумісного owner;
-wrapper не продовжує lifetime referenced object.
+A method binding accepts an actual owner object or an `OwnerSlot` of such an
+object, not a pointer or smart-pointer variable or a proxy that may produce a
+temporary owner. Pass `*uniqueOwner` if the lifetime of that real object is
+guaranteed by the application. A const owner does not fit a non-const method.
+All three factories also accept a `std::reference_wrapper` of a compatible
+owner; the wrapper does not extend the lifetime of the referenced object.
 
-Getter і setter можуть бути різними binding strategies, наприклад function
-getter та delegate setter. Їх точний value type повинен збігатися. Direct
-object/callable borrowing не означає володіння object або автоматичний lock.
-Owner при цьому не мусить бути wire aggregate: він може мати приватний state,
-методи та інше application storage. Aggregate правила застосовуються до
-payload, а не до класу, метод якого формує payload.
+A getter and a setter may use different binding strategies, for example a
+function getter and a delegate setter. Their exact value type must match.
+Borrowing an object or callable directly does not mean owning the object, nor
+an automatic lock. The owner does not have to be a wire aggregate: it may have
+private state, methods and other application storage. The aggregate rules
+apply to the payload, not to the class whose method produces the payload.
 
-## 9. OwnerSlot і чотири callable slots
+<a id="9-ownerslot-і-чотири-callable-slots"></a>
 
-Поточні C++ назви — `telemetry::OwnerSlot`, `FunctionSlot`,
-`ContextFunctionSlot`, `DelegateRefSlot`, `DelegateSlot`. Це **п'ять** типів:
-один slot для owner і чотири для callable. Назви файлів `Telemetry...Slot.h`
-не є назвами C++ classes.
+## 9. OwnerSlot and the four callable slots
 
-| Slot | Що зберігає | Lifetime target | Типовий вибір |
+The current C++ names are `telemetry::OwnerSlot`, `FunctionSlot`,
+`ContextFunctionSlot`, `DelegateRefSlot` and `DelegateSlot`. That is **five**
+types: one slot for an owner and four for callables. The file names
+`Telemetry...Slot.h` are not the names of C++ classes.
+
+| Slot | What it stores | Target lifetime | Typical choice |
 | --- | --- | --- | --- |
-| `OwnerSlot<T>` | `T*` | Позичений T | Method відомий compile-time, owner з'являється пізніше |
-| `FunctionSlot<R(Args...) noexcept>` | Function pointer | Код function | Runtime вибір free function |
-| `ContextFunctionSlot<R(Args...) noexcept>` | Function pointer + `void*` | Context позичений | C callback з додатковим context |
-| `DelegateRefSlot<R(Args...) noexcept>` | Borrowed delegate | Callable/method owner позичений | Named closure або method без копії target |
-| `DelegateSlot<R(Args...) noexcept, Bytes, Align>` | Closure у власному inline storage | Slot володіє closure | Потрібно скопіювати/перемістити callable у slot |
+| `OwnerSlot<T>` | `T*` | A borrowed T | The method is known at compile time and the owner appears later |
+| `FunctionSlot<R(Args...) noexcept>` | A function pointer | The function's code | A runtime choice of free function |
+| `ContextFunctionSlot<R(Args...) noexcept>` | A function pointer + `void*` | The context is borrowed | A C callback with an extra context |
+| `DelegateRefSlot<R(Args...) noexcept>` | A borrowed delegate | The callable/method owner is borrowed | A named closure or a method with no copy of the target |
+| `DelegateSlot<R(Args...) noexcept, Bytes, Align>` | A closure in its own inline storage | The slot owns the closure | The callable has to be copied or moved into the slot |
 
-Усі slots мають `bind`, `reset`, `available`, explicit bool; вони noncopyable
-і nonmovable. Table позичає адресу slot. Slot потрібно оголосити до таблиці
-та тримати на стабільній адресі, поки таблиця ним користується.
+All slots have `bind`, `reset`, `available` and an explicit bool; they are
+noncopyable and nonmovable. A table borrows the slot's address. The slot has
+to be declared before the table and kept at a stable address while the table
+uses it.
 
 ```cpp
 telemetry::OwnerSlot<Device> owner;
 auto late = telemetry::field<&Device::readVoltage>("Late", owner);
 owner.bind(device);
 auto value = late.read();
-owner.reset(); // Тепер late.read() empty.
+owner.reset(); // Now late.read() is empty.
 ```
 
-`OwnerSlot<T>::bind` бере actual T lvalue; не бере temporary owner.
-`OwnerSlot<const T>` призначений для допустимих const methods. `get()` повертає
-nullable owner pointer; безпосереднього dereference operator slot не надає.
+`OwnerSlot<T>::bind` takes an actual T lvalue; it does not take a temporary
+owner. `OwnerSlot<const T>` is meant for the allowed const methods. `get()`
+returns a nullable owner pointer; the slot provides no direct dereference
+operator.
 
 ```cpp
 telemetry::FunctionSlot<float() noexcept> function;
@@ -585,16 +633,17 @@ context.bind(+[](void* p) noexcept -> float {
 auto fromContext = telemetry::field("Context", context);
 ```
 
-Signature `ContextFunctionSlot<R(Args...) noexcept>` не включає context;
-реальна bound function має перший додатковий `void*` параметр. Null context
-допустимий, якщо callback його обробляє. Availability залежить від function
-pointer, а не від context. `get()` цього slot повертає by-value pair snapshot.
+The signature `ContextFunctionSlot<R(Args...) noexcept>` does not include the
+context; the real bound function has an extra first `void*` parameter. A null
+context is allowed if the callback handles it. Availability depends on the
+function pointer, not on the context. The `get()` of this slot returns a
+by-value snapshot of the pair.
 
 ```cpp
 telemetry::DelegateRefSlot<float() noexcept> borrowed;
 borrowed.bind<&Device::readVoltage>(device);
-borrowed.bind(getter); // Named stable closure; не копіюється.
-borrowed.bind<&readFreeFloat>(); // Exact-signature free function.
+borrowed.bind(getter); // A named stable closure; it is not copied.
+borrowed.bind<&readFreeFloat>(); // An exact-signature free function.
 
 telemetry::DelegateSlot<float() noexcept, 32> owned;
 owned.bind([correction = 1.02f, &device]() noexcept -> float {
@@ -602,54 +651,61 @@ owned.bind([correction = 1.02f, &device]() noexcept -> float {
 });
 ```
 
-У фрагменті `readFreeFloat` позначає free function з exact `float() noexcept`
-сигнатурою. `DelegateRefSlot` також приймає runtime function pointer та
-capture-free temporary callback, що безпечно перетворюється на pointer.
-Stateful callable має бути lvalue. Explicit callable type аргумент вибирає
-borrowing; він не є способом сховати temporary.
+In the fragment, `readFreeFloat` stands for a free function with the exact
+signature `float() noexcept`. `DelegateRefSlot` also accepts a runtime
+function pointer and a capture-free temporary callback that safely converts to
+a pointer. A stateful callable must be an lvalue. An explicit callable-type
+argument selects borrowing; it is not a way to hide a temporary.
 
-`DelegateSlot` копіює lvalue closure або переміщує rvalue, зокрема move-only
-closure. Construction із source, move і destruction мають бути nothrow;
-signature має підходити без numeric/user-defined value conversions; callable
-має вміститися в `Bytes` і `Align`. Default capacity 32 байти, alignment
-`alignof(std::max_align_t)`. Slot не використовує heap для oversized target,
-навіть якщо heap fallback ввімкнено у companion delegate library. Підберіть
-ємність явно або зменшіть capture.
+`DelegateSlot` copies an lvalue closure or moves an rvalue, a move-only
+closure included. Construction from the source, move and destruction must be
+nothrow; the signature must fit without numeric or user-defined value
+conversions; the callable must fit in `Bytes` and `Align`. The default
+capacity is 32 bytes, with alignment `alignof(std::max_align_t)`. The slot
+does not use the heap for an oversized target, even if the heap fallback is
+enabled in the companion delegate library. Choose the capacity explicitly or
+shrink the capture.
 
-Owned slot володіє **closure**, не object, захопленим `&device` або pointer.
-Direct method-owner overload у `DelegateSlot` не надається: використайте owned
-closure з owner reference або borrowed `OwnerSlot`/`DelegateRefSlot`.
+An owned slot owns the **closure**, not the object captured by `&device` or a
+pointer. `DelegateSlot` offers no direct method-owner overload: use an owned
+closure with an owner reference, or a borrowed `OwnerSlot`/`DelegateRefSlot`.
 
-Slot signature задається явно як `R(Args...) noexcept`. Value типи мусять
-збігатися без implicit numeric/user-defined conversion. Read-only input може
-бути прочитаний через const reference або скопійований допустимим callback;
-mutable-reference input не можна непомітно перетворити на by-value parameter.
-Наприклад, standalone delegate slot `void(int&) noexcept` може прийняти
-`[](auto& value) noexcept { ... }`, але unconstrained `[](auto value)` не
-підходить як гарантія збереження mutable reference. Сумісна const reference
-форма може читати цей input. Generic/overloaded callable має розв'язуватися
-щодо exact slot signature; інакше додайте явний typed lambda adapter.
-Endpoint shape constraints продовжують діяти поверх slot: підтримка
-`int&` у standalone slot не дозволяє mutable Request reference у Command.
+The slot signature is given explicitly as `R(Args...) noexcept`. Value types
+must match with no implicit numeric or user-defined conversion. A read-only
+input may be read through a const reference or copied by a permitted callback;
+a mutable-reference input cannot be silently turned into a by-value
+parameter. For example, a standalone delegate slot `void(int&) noexcept` can
+accept `[](auto& value) noexcept { ... }`, but an unconstrained
+`[](auto value)` does not fit as a guarantee that the mutable reference is
+preserved. A compatible const-reference form can read this input. A generic or
+overloaded callable has to resolve against the exact slot signature;
+otherwise add an explicit typed lambda adapter. The endpoint shape
+constraints keep applying on top of the slot: support for `int&` in a
+standalone slot does not allow a mutable Request reference in a Command.
 
-Порожній getter slot дає empty optional/view; порожній setter чи Command
-повертає `Unavailable`; native Service — failure `ServiceStatus::Unavailable`.
-Encoded операція повідомляє `DispatchStatus::Unavailable`. Reset/rebind не
-змінює declared типи, write capability чи descriptor fingerprint.
+An empty getter slot gives an empty optional/view; an empty setter or Command
+returns `Unavailable`; a native Service returns the failure
+`ServiceStatus::Unavailable`. An encoded operation reports
+`DispatchStatus::Unavailable`. A reset or rebind does not change the declared
+types, the write capability or the descriptor fingerprint.
 
-Callable slots мають `get()` та `invoke()`. Direct `invoke()` потребує engaged
-slot; використовуйте перевірений endpoint шлях для звичайної роботи. Delegate
-`get()` є позиченим view усередину slot, а не копією target і не гарантією його
-lifetime. Дістати його з temporary/xvalue delegate slot не дозволено.
+Callable slots have `get()` and `invoke()`. A direct `invoke()` needs an
+engaged slot; use the checked endpoint path for ordinary work. A delegate's
+`get()` is a borrowed view into the slot, not a copy of the target and not a
+guarantee of its lifetime. Getting it from a temporary/xvalue delegate slot is
+not allowed.
 
-Bind/reset, destruction та виклики треба серіалізувати зовні. Особливо owned
-callback не повинен робити reset/rebind свого slot під час власного виконання:
-це знищило б closure, яка ще працює. Замініть target після повернення. Slot
-не вставляє lock, atomic lifetime management чи deferred deletion. Докладні
-тонкощі generic reference parameters і weak targets наведені у
+Bind/reset, destruction and calls have to be serialized from outside. In
+particular, an owned callback must not reset or rebind its own slot while it
+is running: that would destroy a closure that is still executing. Replace the
+target after it returns. The slot inserts no lock, no atomic lifetime
+management and no deferred deletion. The details of generic reference
+parameters and weak targets are in the
 [slot README](../../lib/telemetry/slot/README.md).
 
-## 10. Локальні таблиці та compile-time доступ
+<a id="10-локальні-таблиці-та-compile-time-доступ"></a>
+
+## 10. Local tables and compile-time access
 
 ```cpp
 enum class Position : unsigned { Voltage, Settings };
@@ -673,17 +729,20 @@ auto response = localServices.call<0>();
 const auto& definition = localFields.get<Position::Settings>();
 ```
 
-Local position — integer або scoped position enum. `get<Position>()` повертає
-const reference на точне definition. Compile-time position поза таблицею
-відхиляється при компіляції. Це не список довільно призначених register numbers:
-position визначає порядок оголошення.
+A local position is an integer or a scoped position enum. `get<Position>()`
+returns a const reference to the exact definition. A compile-time position
+outside the table is rejected at compile time. This is not a list of
+arbitrarily assigned register numbers: the position is set by declaration
+order.
 
-Таблиці noncopyable/nonmovable: частина erased contexts може вказувати на
-bindings усередині самої table. Тримайте таблиці на стабільних адресах.
-Interfaces, що повертають borrowed definitions/iteration views, відхиляють
-використання через temporary/xvalue table.
+Tables are noncopyable and nonmovable: some erased contexts may point at
+bindings inside the table itself. Keep tables at stable addresses. Interfaces
+that return borrowed definitions or iteration views reject use through a
+temporary/xvalue table.
 
-## 11. Каталоги, packed ID і Model
+<a id="11-каталоги-packed-id-і-model"></a>
+
+## 11. Catalogs, packed ID and Model
 
 ```cpp
 inline constexpr telemetry::Model model{
@@ -701,56 +760,63 @@ inline constexpr auto& fields = model.fields(); // runtime IDs: readAs, writeAs,
 constexpr auto voltageId = voltage.id;          // == telemetry::idOf<model, "meter/Voltage">()
 ```
 
-Шляхи й handles розв'язуються під час компіляції; публічного `makeId` і typed
-доступу за compile-time ID немає ([прибрано](APIOverview.md#прибрано)). Група,
-у якій немає family, нічого для неї не потребує.
+Paths and handles are resolved at compile time; there is no public `makeId`
+and no typed access by compile-time ID
+([removed](APIOverview.md#прибрано)). A group that has no family of a kind
+needs nothing for it.
 
-Packed ID — `uint32_t`: верхні 16 біт є group position (pre-order позиція
-групи дерева), нижні 16 — local entry position. Перестановка оголошень може
-змінити IDs і descriptor; це зміна інтерфейсу, навіть якщо шляхи лишилися ті
-самі. Runtime global API приймає integral packed ID, не локальний enum, і
-перевіряє, що така group/entry існує (`model.fieldIndex().find(id)`).
+A packed ID is a `uint32_t`: the upper 16 bits are the group position (the
+pre-order position of the group in the tree), the lower 16 are the local entry
+position. Reordering declarations can change the IDs and the descriptor; that
+is an interface change even if the paths stay the same. The runtime global API
+takes an integral packed ID, not a local enum, and checks that such a group
+and entry exist (`model.fieldIndex().find(id)`).
 
-`groupOf(id)` / `indexOf(id)` розкладають valid u32 ID на 16-бітні компоненти.
-Для негативного або wider runtime числа поза u32 вони завершують виконання;
-invalid constant expression відхиляється при компіляції. На неперевіреному
-input користуйтеся `tryGroupOf(id)` / `tryIndexOf(id)`: це optional форми без
-тихого narrowing. Жодна з цих функцій не встановлює існування endpoint у Model.
+`groupOf(id)` / `indexOf(id)` split a valid u32 ID into its 16-bit components.
+For a negative runtime number, or one wider than u32, they terminate
+execution; an invalid constant expression is rejected at compile time. For
+unchecked input use `tryGroupOf(id)` / `tryIndexOf(id)`: these are optional
+forms with no silent narrowing. None of these functions establishes that the
+endpoint exists in the Model.
 
-Model володіє tables своїх груп, не зберігає live values і не знімає
-snapshot. Її `types()`,
-`typeId<T>()`, `view()` та type lookup описані в [Model](Model.md).
+A Model owns the tables of its groups, stores no live values and takes no
+snapshot. Its `types()`, `typeId<T>()`, `view()` and type lookup are described
+in [Model](Model.md).
 
-| Public object / API | Що належить object, що позичено | Час / callbacks |
+| Public object / API | What the object owns, what is borrowed | Time / callbacks |
 | --- | --- | --- |
-| Field/Command/Service definition | Власний binding state, позичені names та owner/callable/slot відповідно до binding form | Типи compile-time; `read/write/call` можуть викликати endpoint |
-| Local Table | Власні definitions і erased entry array; application values не зберігаються | `get/forEach/visit` дають definitions; range-for metadata, без endpoint call |
-| Catalog Table / `group` | Каталог описує свої групи та позичає named local tables | Compile-time routing або runtime indexed view |
-| `Model` | Позичає named catalogs, формує спільний structural registry | `view/types/index` не виконують endpoint |
-| `ModelView`, Index, `TypeRegistryView`, metadata descriptors | Borrowed arrays/names/function metadata; lifetime продовжити не можуть | Runtime access; metadata lookup сам не викликає endpoint |
-| `Workspace`, `Lease<T>` | Окремий caller scratch для codec/encoded operations | [Codec and Workspace](CodecAndWorkspace.md); native tables не потребують цих objects |
-| `ServiceResult<T>` / `optional<T>` | Власний T, якщо результат успішний | Операції result не виконують endpoint |
-| `NativeCallResult<Result>` | Власний exact endpoint Result лише при successful selection | Selection success не означає application success |
-| `ServiceCallResult<T>` | Власний nested result із owning T лише при application success | Flat `hasValue()` враховує routing та application success |
-| `BorrowedServiceCallResult<T>` | Const view/status; не володіє T | Flat success check; lifetime response лишається external |
-| `BorrowedValue<T>` / `BorrowedServiceResult<T>` | Адреса існуючого const T, не ownership T | Access потребує live/stable target |
-| Reflection / `Type<T>` / `TypeRegistry<...>` | Compile-time факти й immutable generated metadata | Shape/size/type IDs, без live getter |
+| Field/Command/Service definition | Its own binding state; borrowed names and owner/callable/slot according to the binding form | Types are compile-time; `read/write/call` may call the endpoint |
+| Local Table | Its own definitions and the erased entry array; application values are not stored | `get/forEach/visit` yield definitions; range-for yields metadata, with no endpoint call |
+| Catalog Table / `group` | The catalog describes its groups and borrows the named local tables | Compile-time routing or a runtime indexed view |
+| `Model` | Borrows the named catalogs and forms a shared structural registry | `view/types/index` do not run an endpoint |
+| `ModelView`, Index, `TypeRegistryView`, metadata descriptors | Borrowed arrays, names and function metadata; they cannot extend a lifetime | Runtime access; a metadata lookup does not itself call an endpoint |
+| `Workspace`, `Lease<T>` | A separate caller scratch for codec/encoded operations | [Codec and Workspace](CodecAndWorkspace.md); native tables do not need these objects |
+| `ServiceResult<T>` / `optional<T>` | Its own T, if the result is successful | Result operations do not run an endpoint |
+| `NativeCallResult<Result>` | Its own exact endpoint Result, only on a successful selection | A successful selection does not mean application success |
+| `ServiceCallResult<T>` | A nested result of its own, with an owning T only on application success | The flat `hasValue()` accounts for both routing and application success |
+| `BorrowedServiceCallResult<T>` | A const view and a status; it does not own T | The flat success check; the response's lifetime stays external |
+| `BorrowedValue<T>` / `BorrowedServiceResult<T>` | The address of an existing const T, not ownership of T | Access needs a live, stable target |
+| Reflection / `Type<T>` / `TypeRegistry<...>` | Compile-time facts and immutable generated metadata | Shape, size and type IDs, no live getter |
 
-Library core не робить динамічних allocations. Application callback або
-visitor може сам використовувати heap/locks/tasks — це його власний contract.
-Compile-time знання target не означає compile-time знання live значення.
+The library core makes no dynamic allocations. An application callback or
+visitor may itself use the heap, locks or tasks; that is its own contract.
+Knowing the target at compile time does not mean knowing the live value at
+compile time.
 
-Звичайний спосіб створення runtime facade — `.index()` на каталозі та
-`model.view()`. Публічні низькорівневі `FieldIndex`, `CommandIndex`,
-`ServiceIndex`, `ModelView` дозволяють вручну передати arrays/counts для
-adapter integration. У цьому випадку caller гарантує узгоджені counts,
-non-null pointers для nonempty arrays, правильні metadata/function pointers
-і lifetime backing storage. Checked `find/visit` перевіряють numeric ID,
-а не доводять придатність fabricated pointer чи його allocation size.
+The usual way to create a runtime facade is `.index()` on a catalog and
+`model.view()`. The public low-level `FieldIndex`, `CommandIndex`,
+`ServiceIndex` and `ModelView` let you pass arrays and counts by hand for an
+adapter integration. In that case the caller guarantees consistent counts,
+non-null pointers for non-empty arrays, correct metadata and function
+pointers, and the lifetime of the backing storage. The checked `find/visit`
+verify the numeric ID; they do not prove that a fabricated pointer or its
+allocation size is valid.
 
-## 12. Runtime typed доступ і explicit conversions
+<a id="12-runtime-typed-доступ-і-explicit-conversions"></a>
 
-Field підтримує runtime numeric/exact-type operations:
+## 12. Runtime typed access and explicit conversions
+
+A Field supports runtime numeric and exact-type operations:
 
 ```cpp
 auto local = localFields.readAs<double>(Position::Voltage);
@@ -758,31 +824,32 @@ auto global = fields.readAs<double>(voltageId);
 auto write = fields.writeAs(voltageId, 240);
 ```
 
-Compile-time варіант local table має порядок template аргументів
-`readAs<To, Position>()`; `writeAs<Position>(value)` виводить тип source.
-Global/local runtime `readAs<To>(id)` і `writeAs(id, value)`
-перевіряють оригінальну ширину ID перед індексуванням.
+The compile-time variant of a local table has the template argument order
+`readAs<To, Position>()`; `writeAs<Position>(value)` deduces the source type.
+The global and local runtime `readAs<To>(id)` and `writeAs(id, value)` check
+the original width of the ID before indexing.
 
-`readAs`/`writeAs` дозволяють numeric conversions між integer, bool, float,
-double і enum underlying representations. Integer narrowing/зміна signedness
-перевіряє range. Float → integer відкидає дробову частину до нуля і перевіряє
-range без out-of-range cast; наприклад `12.75` → `uint16_t` дає 12, `-0.5`
-може дати 0. Це правило conversion, а не округлення до найближчого.
+`readAs`/`writeAs` allow numeric conversions between integer, bool, float,
+double and enum underlying representations. Integer narrowing and a change of
+signedness check the range. Float → integer discards the fractional part
+toward zero and checks the range with no out-of-range cast; for example
+`12.75` → `uint16_t` gives 12, and `-0.5` may give 0. This is a conversion
+rule, not rounding to the nearest.
 
-Integer → float може округлити precision. Float → narrower float відхиляє
-finite overflow; NaN та infinity зберігаються як відповідні float значення.
-NaN/infinity → integer/bool відхиляються. Numeric → bool дає false для zero,
-true для інших finite значень. Native scalar codec сам не оголошує NaN
-invalid business measurement: це вирішує owner.
+Integer → float may round the precision. Float → narrower float rejects a
+finite overflow; NaN and infinity are kept as the corresponding float values.
+NaN/infinity → integer/bool are rejected. Numeric → bool gives false for zero
+and true for other finite values. The native scalar codec does not itself
+declare NaN an invalid business measurement: the owner decides that.
 
-Для struct/array потрібен **точний C++ тип**, не схожа layout чи однакові
-members. Runtime structural mismatch повертає empty optional / `InvalidValue`
-без getter/setter callback. Invalid ID повертає empty optional / `NotFound`.
-`ReadOnly` для Field без setter лишається його declared capability.
-Compile-time `readAs<WrongStruct>()` не маскує incompatible shape і дає
-compile-time diagnostic.
+For a struct or array the **exact C++ type** is required, not a similar layout
+or identical members. A runtime structural mismatch returns an empty optional
+/ `InvalidValue` without running a getter or setter callback. An invalid ID
+returns an empty optional / `NotFound`. `ReadOnly` for a Field with no setter
+remains its declared capability. A compile-time `readAs<WrongStruct>()` does
+not mask an incompatible shape and gives a compile-time diagnostic.
 
-Command і Service підтримують runtime exact native calls без visitor:
+Command and Service support runtime exact native calls without a visitor:
 
 | Family | Local / catalog call | Result |
 | --- | --- | --- |
@@ -791,27 +858,30 @@ Command і Service підтримують runtime exact native calls без visi
 | Borrowed Service | `callBorrowed<Response>(position_or_id[, request])` | `BorrowedServiceCallResult<Response>` |
 | Void response Service | `call<void>(position_or_id[, request])` | `ServiceCallResult<void>` |
 
-Ці рекомендовані форми повертають один native outcome. Для Service один
-`hasValue()` / explicit `bool` означає successful routing та application
-success, а `value()` дає сам Response. Nonvoid `valueOrNull()` повертає null
-при будь-якій відмові; borrowed `value()` дає `const Response&`. Для `void`
-є success-only `value()` без payload, але немає `valueOrNull()`.
-Owning `ServiceCallResult<T>::valueOrNull()` має лише `&` / `const&` форми;
-`&&` / `const&&` явно видалені. Збережіть owning result у змінній перед отриманням
-pointer і тримайте result живим під час pointer use. Заборона охоплює також
-immediate-use owning temporary; `value() &&` для move-out не змінений.
-Borrowed temporary wrapper може повернути pointer, оскільки response ним не
-володіється, але lifetime backing object залишається відповідальністю caller.
-Це source contract без runtime checks чи зміни storage/layout.
-`ServiceCallStatus` охоплює `NotFound`, `SignatureMismatch` і application
-відмови; Command status зберігає всі application outcomes та додає routing
-`SignatureMismatch`. Exact Request/Response/ownership checks виконуються
-до callback, width перевіряється до narrowing. Фасад не додає response
-copy/move чи heap; borrowed lifetime rules ті самі. Повний опис та приклад:
-[Flat runtime API](FlatNative.md).
+These recommended forms return a single native outcome. For a Service, one
+`hasValue()` / explicit `bool` means both successful routing and application
+success, and `value()` gives the Response itself. For a non-void Service
+`valueOrNull()` returns null on any refusal; a borrowed `value()` gives a
+`const Response&`. For `void` there is a success-only `value()` with no
+payload, but no `valueOrNull()`. The owning `ServiceCallResult<T>::valueOrNull()`
+has only the `&` / `const&` forms; the `&&` / `const&&` forms are explicitly
+deleted. Store an owning result in a variable before taking the pointer and
+keep the result alive while the pointer is in use. The ban also covers an
+immediate-use owning temporary; `value() &&` for moving out is unchanged. A
+borrowed temporary wrapper may return a pointer, because the wrapper does not
+own the response, but the lifetime of the backing object stays the caller's
+responsibility. This is a source contract with no runtime checks and no
+change to storage or layout. `ServiceCallStatus` covers `NotFound`,
+`SignatureMismatch` and the application refusals; the Command status keeps
+all application outcomes and adds the routing outcome `SignatureMismatch`. The
+exact Request/Response/ownership checks run before the callback, and the
+width is checked before narrowing. The facade adds no response copy or move
+and no heap; the borrowed lifetime rules are the same. The full description
+and an example are in the [Flat runtime API](FlatNative.md).
 
-Наступні low-level форми лишаються без змін для окремого доступу до routing
-та application result; static `call<Position/Id>()` теж зберігає свій API:
+The following low-level forms stay unchanged for separate access to the
+routing and the application result; the static `call<Position/Id>()` also
+keeps its API:
 
 | Family | Local / catalog call | Low-level result |
 | --- | --- | --- |
@@ -820,14 +890,16 @@ copy/move чи heap; borrowed lifetime rules ті самі. Повний опи�
 | Borrowed Service | `callRaw<BorrowedServiceResult<Response>>(position_or_id[, request])` | `NativeCallResult<BorrowedServiceResult<Response>>` |
 | Void response Service | `callRaw<ServiceResult<void>>(position_or_id[, request])` | `NativeCallResult<ServiceResult<void>>` |
 
-Request після зняття cv/ref має точно збігатися з declaration; request та
-response conversions не виконуються. Service Result — exact wrapper від
-`definition.call()`, включно з owning/borrowed policy. Форму без request
-застосовуйте до `Request = void`; empty struct не є void. Local input може
-бути integer чи scoped position enum; global input — integral packed ID.
-Original width перевіряється до narrowing, table/catalog має бути lvalue.
+After cv/ref is removed, the Request must match the declaration exactly; no
+request or response conversions are made. The Service Result is the exact
+wrapper from `definition.call()`, with its owning/borrowed policy. Use the
+form with no request for `Request = void`; an empty struct is not void. A
+local input may be an integer or a scoped position enum; a global input is an
+integral packed ID. The original width is checked before narrowing, and the
+table/catalog must be an lvalue.
 
-Наприклад, цей самостійний фрагмент показує збережені low-level local runtime calls:
+For example, this self-contained fragment shows the preserved low-level local
+runtime calls:
 
 ```cpp
 #include <telemetry/Telemetry.hpp>
@@ -854,23 +926,24 @@ void run(std::uint64_t position) {
 } // namespace runtime_demo
 ```
 
-`NativeCallStatus::NotFound` означає invalid/absent position чи ID;
-`SignatureMismatch` — row існує, але exact Request або Result не збігається.
-Обидві відмови не викликають callback і не конструюють endpoint Result.
-`Ok` означає, що endpoint result доставлено: `Busy`, `InvalidValue` та
-`Unavailable` лишаються його application status. Empty compatible slot дає
-selection `Ok` та inner `Unavailable`. Outer `hasValue()` не є inner
-`hasValue()`; для Service перевірте обидва перед payload access.
+`NativeCallStatus::NotFound` means an invalid or absent position or ID;
+`SignatureMismatch` means the row exists but the exact Request or Result does
+not match. Both refusals run no callback and construct no endpoint Result.
+`Ok` means the endpoint result was delivered: `Busy`, `InvalidValue` and
+`Unavailable` stay its application status. An empty compatible slot gives the
+selection `Ok` and an inner `Unavailable`. The outer `hasValue()` is not the
+inner `hasValue()`; for a Service check both before payload access.
 
-`NativeCallResult<Result>::successFrom(factory)` будує exact Result у final
-union storage. Runtime dispatch не додає move/copy endpoint wrapper або
-large response. Owning wrapper все одно містить payload bytes: caller обирає
-його storage і budgets callback stack; borrowed wrapper не продовжує
-request/response lifetime. Encoded Workspace/local-object policy не змінюється.
+`NativeCallResult<Result>::successFrom(factory)` builds the exact Result in
+the final union storage. Runtime dispatch adds no move or copy of the endpoint
+wrapper or of a large response. An owning wrapper still holds the payload
+bytes: the caller chooses its storage and budgets the callback's stack; a
+borrowed wrapper does not extend the request or response lifetime. The encoded
+Workspace and local-object policy is unchanged.
 
-Typed `visit` лишається варіантом для custom dispatch та кількох native shapes;
-static `call<Position/Id>` зберігає exact API. Для Query із відомих Command
-declarations visitor alternative виглядає так:
+A typed `visit` remains the option for custom dispatch and for several native
+shapes; the static `call<Position/Id>` keeps its exact API. For a Query from
+known Command declarations the visitor alternative looks like this:
 
 ```cpp
 CommandResult status = CommandResult::NotFound;
@@ -881,26 +954,29 @@ bool selected = commands.visit(runtimeId, [&](const auto& definition) {
 });
 ```
 
-Generic visitor має компілюватися для кожного definition у visited таблицях.
-`if constexpr` дозволяє явно обрати потрібний Request/Response contract. `selected`
-означає, що ID вибрав definition; якщо branch нічого не викликав, це не робить
-операцію успішною. Зберігайте свій endpoint status окремо від selection bool.
-Before/after фрагменти з exact requests наведено у [Commands](Commands.md)
-та [Services](Services.md); повне runnable coverage —
-[NativeCalls.cpp](../../tests/ergonomics/NativeCalls.cpp). Для wire bytes
-використовуйте `executeEncoded` / `callEncoded`.
+A generic visitor has to compile for every definition in the visited tables.
+`if constexpr` lets you pick the needed Request/Response contract explicitly.
+`selected` means the ID selected a definition; if the branch called nothing,
+that does not make the operation successful. Keep your endpoint status
+separate from the selection bool. Before/after fragments with exact requests
+are in [Commands](Commands.md) and [Services](Services.md); the full runnable
+coverage is [NativeCalls.cpp](../../tests/ergonomics/NativeCalls.cpp). For wire
+bytes use `executeEncoded` / `callEncoded`.
 
-## 13. Iteration: erased записи й exact definitions
+<a id="13-iteration-erased-записи-й-exact-definitions"></a>
 
-| Потреба | API | Тип результату |
+## 13. Iteration: erased records and exact definitions
+
+| Need | API | Result type |
 | --- | --- | --- |
-| Metadata усіх local endpoints | range-for | `FieldEntry` / `CommandEntry` / `ServiceEntry` |
-| Concrete definitions усіх endpoints | `forEach` | Типізована definition у visitor |
-| Runtime вибір concrete definition | `visit` | Типізована definition у visitor, bool found |
-| Compile-time вибір concrete definition | `get<Position/Id>()` | Const reference на definition |
+| Metadata of all local endpoints | range-for | `FieldEntry` / `CommandEntry` / `ServiceEntry` |
+| Concrete definitions of all endpoints | `forEach` | A typed definition in the visitor |
+| A runtime choice of a concrete definition | `visit` | A typed definition in the visitor, a bool found |
+| A compile-time choice of a concrete definition | `get<Position/Id>()` | A const reference to the definition |
 | Wire operations | Index / Model adapter | Dispatch + endpoint status / byte count |
 
-Range-for на local table проходить erased entries без виклику callback:
+A range-for over a local table walks the erased entries without calling a
+callback:
 
 ```cpp
 for (const auto& entry : localFields) {
@@ -909,7 +985,8 @@ for (const auto& entry : localFields) {
 }
 ```
 
-Range-for на catalog table проходить **групи**, не flattened endpoints:
+A range-for over a catalog table walks the **groups**, not flattened
+endpoints:
 
 ```cpp
 for (const auto& catalog : fields) {
@@ -920,8 +997,9 @@ for (const auto& catalog : fields) {
 }
 ```
 
-`forEach` дає typed definitions у declaration order. Local callback може
-отримати compile-time index; global callback — group, entry і group name:
+`forEach` gives typed definitions in declaration order. A local callback can
+receive a compile-time index; a global callback receives the group, the entry
+and the group name:
 
 ```cpp
 localFields.forEach([]<std::size_t I>(const auto& definition) {
@@ -934,23 +1012,26 @@ fields.forEach([]<std::size_t G, std::size_t I>(std::string_view groupName,
 });
 ```
 
-Є й форми без template index: local `(const auto& definition)`, global
-`(std::string_view groupName, const auto& definition)`. Те саме працює для
-Command/Service tables і catalogs. `visit(position/id, visitor)` вибирає один
-exact definition; invalid input повертає false без виклику visitor. На runtime
-visit callback отримує definition без compile-time index template аргументу.
+There are also forms without the template index: local
+`(const auto& definition)` and global
+`(std::string_view groupName, const auto& definition)`. The same works for
+Command/Service tables and catalogs. `visit(position/id, visitor)` selects one
+exact definition; an invalid input returns false without calling the visitor.
+At run time the visit callback receives the definition without a compile-time
+index template argument.
 
-Traversal позичає original definition і original visitor, не матеріалізує
-його value й не викликає endpoint автоматично. Callback return value ігнорується;
-`return false` не зупиняє `forEach`. Visitor може зберігати лічильник у reference
-capture; move-only visitor також допустимий. Винятки visitor, якщо exceptions
-увімкнені в consumer, поширюються звичайно; endpoint callback усе ще `noexcept`.
+Traversal borrows the original definition and the original visitor, does not
+materialize its value and does not call an endpoint automatically. The
+callback's return value is ignored; `return false` does not stop `forEach`. A
+visitor may keep a counter in a reference capture; a move-only visitor is also
+allowed. Visitor exceptions, if exceptions are enabled in the consumer,
+propagate in the usual way; the endpoint callback is still `noexcept`.
 
-`begin`/`end`, `data`, `size`, `empty`, `operator[]` надають borrowed доступ.
-`operator[]` не заміняє checked `visit`/`find`: перевірте bounds самі. Empty
-таблиця має нуль visits і коректний порожній range.
+`begin`/`end`, `data`, `size`, `empty` and `operator[]` give borrowed access.
+`operator[]` does not replace the checked `visit`/`find`: check the bounds
+yourself. An empty table has zero visits and a correct empty range.
 
-Registry не має такого самого range-for interface; проходьте його view:
+The registry has no such range-for interface; walk its view:
 
 ```cpp
 const auto types = model.types();
@@ -960,157 +1041,179 @@ for (std::uint32_t i = 0; i < types.count; ++i) {
 }
 ```
 
-`TypeDescriptor::member(i)` та `enumEntry(i)` є checked nullable accesses.
-Metadata views позичені; вони не є копією application state.
+`TypeDescriptor::member(i)` and `enumEntry(i)` are checked nullable accesses.
+The metadata views are borrowed; they are not a copy of application state.
 
-## 14. Status: результат власника та dispatch — різні рівні
+<a id="14-status-результат-власника-та-dispatch--різні-рівні"></a>
 
-| Native enum | Значення |
+## 14. Status: the owner's result and dispatch are different levels
+
+| Native enum | Values |
 | --- | --- |
 | `WriteResult` | `Applied`, `NotFound`, `ReadOnly`, `InvalidValue`, `Busy`, `Unavailable` |
 | `CommandResult` | `Executed`, `Accepted`, `NotFound`, `Unavailable`, `ArgumentCountMismatch`, `InvalidValue`, `Busy`, `Failed` |
 | `ServiceStatus` | `Ok`, `InvalidArgument`, `Unavailable`, `Busy`, `Failed` |
-| `CommandCallStatus` | Усі defined `CommandResult` outcomes та `SignatureMismatch`; `NotFound` також охоплює routing absence |
+| `CommandCallStatus` | All defined `CommandResult` outcomes and `SignatureMismatch`; `NotFound` also covers routing absence |
 | `ServiceCallStatus` | `Ok`, `InvalidArgument`, `Unavailable`, `Busy`, `Failed`, `NotFound`, `SignatureMismatch` |
-| `NativeCallStatus` | `Ok`, `NotFound`, `SignatureMismatch`; native selection, не application status |
-| `FieldReadStatus` | `Ok`, `NotFound`, `TypeMismatch`, `Unavailable`, `ConversionFailed`; причина owning `readAsResult` |
+| `NativeCallStatus` | `Ok`, `NotFound`, `SignatureMismatch`; the native selection, not an application status |
+| `FieldReadStatus` | `Ok`, `NotFound`, `TypeMismatch`, `Unavailable`, `ConversionFailed`; the cause reported by the owning `readAsResult` |
 
-Flat status enums описують native runtime outcome і не є wire codes.
-`ServiceCallStatus::Ok` означає successful routing **та** application success;
-`CommandCallStatus::Accepted` не встановлює completion. Невизначений numeric
-Command callback code у flat API дає `Failed`, а low-level `callRaw` зберігає raw code.
+The flat status enums describe a native runtime outcome and are not wire
+codes. `ServiceCallStatus::Ok` means successful routing **and** application
+success; `CommandCallStatus::Accepted` does not establish completion. An
+undefined numeric Command callback code gives `Failed` in the flat API, while
+the low-level `callRaw` keeps the raw code.
 
-Застосунок повертає статус за своєю операцією. Library також повідомляє
-відсутній binding чи invalid native lookup/conversion через відповідні наявні
-коди. `ArgumentCountMismatch` не означає, що structured Command підтримує
-довільну кількість параметрів: допустима сигнатура визначається при компіляції.
+The application returns a status for its own operation. The library also
+reports an absent binding or an invalid native lookup or conversion through
+the corresponding existing codes. `ArgumentCountMismatch` does not mean a
+structured Command supports an arbitrary number of parameters: the permitted
+signature is fixed at compile time.
 
-Native statuses не підміняють encoded `DispatchStatus`. Чотири різні encoded
-result types, їхні поля, callback invocation та порядок перевірки dispatch
-описані окремо в [Encoded API](Model.md#encoded-api-catalog-index-або-modelview).
+Native statuses do not stand in for the encoded `DispatchStatus`. The four
+different encoded result types, their fields, callback invocation and the
+order of the dispatch checks are described separately in the
+[Encoded API](Model.md#encoded-api-catalog-index-або-modelview).
 
-## 15. Encoded boundaries, Workspace і default 32 bytes
+<a id="15-encoded-boundaries-workspace-і-default-32-bytes"></a>
 
-Цей історичний anchor збережено; canonical byte access тепер описаний у
-[Encoded API](Model.md#encoded-api-catalog-index-або-modelview). Є два способи:
-runtime indexes моделі (`model.fieldIndex()`, ...) та чотири compiled functions
-із `ModelView`. Local tables не мають `index()`;
-їхні erased rows доступні через `operator[]` після вашої перевірки position.
+## 15. Encoded boundaries, Workspace and the default 32 bytes
 
-Публічні encoded methods перевіряють lengths, capacity та потрібний scratch
-перед передачею bytes у callback. Не викликайте raw function-pointer members
-entries напряму. Повні signatures, різні result fields, status precedence,
-compiled sources і ABI boundary наведені на canonical сторінці; runnable
-приклад — [Encoded.cpp](../../examples/user_guide/Encoded.cpp). Transport
-frame/envelope є окремим шаром:
+This historical anchor is kept; canonical byte access is now described in the
+[Encoded API](Model.md#encoded-api-catalog-index-або-modelview). There are two
+ways: the model's runtime indexes (`model.fieldIndex()`, ...) and the four
+compiled functions of a `ModelView`. Local tables have no `index()`; their
+erased rows are reachable through `operator[]` after you check the position.
+
+The public encoded methods check lengths, capacity and the scratch needed
+before passing bytes to a callback. Do not call the raw function-pointer
+members of the entries directly. The full signatures, the different result
+fields, the status precedence, the compiled sources and the ABI boundary are
+on the canonical page; the runnable example is
+[Encoded.cpp](../../examples/user_guide/Encoded.cpp). The transport
+frame/envelope is a separate layer:
 [Transport and Resources](TransportAndResources.md).
 
-Default 32-byte local-object budget стосується **encoded storage**, а не
-native owning results або total stack. Політика owning/borrowed endpoints,
-спільний Request + actual Result budget Service та конфігурація всіх TU
-описані в [Local object budget](CodecAndWorkspace.md#local-object-budget).
-`maxScratch()`, per-family maxima й потреби nested operations —
-у [Model API](Model.md#model-api). Native calls вище не потребують Workspace.
+The default 32-byte local-object budget concerns **encoded storage**, not
+native owning results or the total stack. The policy for owning and borrowed
+endpoints, the shared Request + actual Result budget of a Service and the
+configuration of all TUs are described in
+[Local object budget](CodecAndWorkspace.md#local-object-budget).
+`maxScratch()`, the per-family maxima and the needs of nested operations are
+in the [Model API](Model.md#model-api). The native calls above need no
+Workspace.
 
-### Codec окремо від endpoints
+<a id="codec-окремо-від-endpoints"></a>
 
-[Standalone Codec](CodecAndWorkspace.md) працює без definitions, tables або
-Model. Його окремий runnable приклад —
+### Codec separately from endpoints
+
+The [standalone Codec](CodecAndWorkspace.md) works without definitions, tables
+or a Model. Its separate runnable example is
 [Codec.cpp](../../examples/user_guide/Codec.cpp).
 
-| API | Призначення |
+| API | Purpose |
 | --- | --- |
-| `encode(object, bytes)` | Створити canonical bytes |
-| `decode(bytes, existingObject)` | Перевірити й заповнити вже живий mutable T |
-| `decode<T>(bytes, workspace)` | Отримати named immobile `Decoded<T>` із scoped lifetime |
-| `decode(bytes, lease, pointer)` | Керувати reservation та decoded pointer явно |
+| `encode(object, bytes)` | Produce canonical bytes |
+| `decode(bytes, existingObject)` | Validate and fill an already live mutable T |
+| `decode<T>(bytes, workspace)` | Obtain a named immobile `Decoded<T>` with a scoped lifetime |
+| `decode(bytes, lease, pointer)` | Manage the reservation and the decoded pointer explicitly |
 
-Exact lengths, representation validation, overlap, усі `CodecStatus`,
-alignment, DMI-neutral construction ceiling та LIFO contracts залишаються в
-[Codec and Workspace](CodecAndWorkspace.md). `Decoded<T>::value()` доступний
-лише для named `&/const&` result; його result і Workspace backing storage мають
-жити довше за отриману reference. Borrowed output providers мають додаткові
-caller preconditions для **всього** reply buffer, включно з header/status:
-[Descriptor and Values](DescriptorAndValues.md) та
+The exact lengths, representation validation, overlap, all the `CodecStatus`
+values, alignment, the DMI-neutral construction ceiling and the LIFO contracts
+stay in [Codec and Workspace](CodecAndWorkspace.md). `Decoded<T>::value()` is
+available only on a named `&/const&` result; its result and the Workspace
+backing storage must outlive the reference obtained. Borrowed output
+providers carry extra caller preconditions for the **whole** reply buffer,
+header and status included:
+[Descriptor and Values](DescriptorAndValues.md) and
 [Transport and Resources](TransportAndResources.md).
 
-## 16. Borrowed lifetime і узгоджені дані
+<a id="16-borrowed-lifetime-і-узгоджені-дані"></a>
 
-Для **owning** result будь-яка reference або pointer на payload потребує
-живого result. Збережіть результат у named variable перед отриманням pointer.
-Для nonvoid payload `ServiceCallResult<T>`, `ServiceResult<T>`,
-`NativeCallResult<T>` та `FieldReadResult<T>` мають lvalue-only `valueOrNull()`:
-`&` дає mutable pointer,
-`const&` — const pointer, `&&` / `const&&` overloads явно видалені.
-`FieldReadResult::operator->()` повертає той самий owned pointer і має таке саме
-обмеження. Навіть immediate-use pointer access або arrow на owning temporary,
-який раніше вкладався в full expression, тепер відхиляється. Це compile-time
-source contract без runtime checks чи зміни storage/layout.
+## 16. Borrowed lifetime and consistent data
 
-`value()` та Field `operator*()` не отримали нового обмеження:
+For an **owning** result, any reference or pointer to the payload needs the
+result to be alive. Store the result in a named variable before taking a
+pointer. For a non-void payload, `ServiceCallResult<T>`, `ServiceResult<T>`,
+`NativeCallResult<T>` and `FieldReadResult<T>` have an lvalue-only
+`valueOrNull()`: `&` gives a mutable pointer, `const&` a const pointer, and
+the `&&` / `const&&` overloads are explicitly deleted.
+`FieldReadResult::operator->()` returns the same owned pointer and has the
+same restriction. Even an immediate-use pointer access or arrow on an owning
+temporary, which used to fit within a full expression, is now rejected. This
+is a compile-time source contract with no runtime checks and no change to
+storage or layout.
 
-| Owning wrapper | `value()` на mutable rvalue | `value()` на const rvalue |
+`value()` and the Field `operator*()` received no new restriction:
+
+| Owning wrapper | `value()` on a mutable rvalue | `value()` on a const rvalue |
 | --- | --- | --- |
-| `ServiceResult<T>` | `T&&` | `const T&` через наявний `const&` overload |
-| `FieldReadResult<T>` | `T&&` | `const T&` через наявний `const&` overload |
+| `ServiceResult<T>` | `T&&` | `const T&` through the existing `const&` overload |
+| `FieldReadResult<T>` | `T&&` | `const T&` through the existing `const&` overload |
 | `NativeCallResult<T>` | `T&&` | `const T&&` |
-| Nonvoid `ServiceCallResult<T>` | `T&&` | `const T&&` |
+| Non-void `ServiceCallResult<T>` | `T&&` | `const T&&` |
 
-Field `operator*()` зберігає відповідні `value()` categories. Move-out у власний
-object на кшталт `auto value = std::move(result).value();` лишається допустимим;
-збереження reference саме по собі не продовжує lifetime result.
-Для відомого success immediate-use `factory().value().member` або
-`(*fieldResultFactory()).member` лишається допустимим. Коли success невідомий,
-збережіть named result і перевірте його перед доступом.
+The Field `operator*()` keeps the matching `value()` categories. Moving out
+into an object of your own, such as `auto value = std::move(result).value();`,
+stays allowed; keeping a reference does not by itself extend the result's
+lifetime. When success is known, an immediate-use `factory().value().member`
+or `(*fieldResultFactory()).member` stays allowed. When success is not known,
+store a named result and check it before access.
 
-`NativeCallResult<BorrowedServiceResult<T>>` володіє inner wrapper: outer
-`valueOrNull()` вказує на wrapper, а не на зовнішній T, і теж потребує lvalue
-outer result. Accessor contained borrowed wrapper натомість позичає зовнішній
-T; його lifetime задає application owner. Окремі приклади:
-[Field result](Fields.md#runtime-borrowed-read-та-причина-відмови) і
+`NativeCallResult<BorrowedServiceResult<T>>` owns the inner wrapper: the outer
+`valueOrNull()` points at the wrapper, not at the external T, and also needs
+an lvalue outer result. The accessor of the contained borrowed wrapper, by
+contrast, borrows the external T; its lifetime is set by the application
+owner. Separate examples: the
+[Field result](Fields.md#runtime-borrowed-read-та-причина-відмови) and the
 [Service result](Services.md#5-owning-serviceresult).
 
-Нативний borrowed result живе як view після повернення `read`/`call`.
-Застосунок тримає T живим і стабільним до останнього використання view.
-Знищення result не знищує T; копія result не створює snapshot і не подовжує
-lifetime T. Reset/rebind slot не зберігає старий owner.
-Pointer access на temporary `BorrowedValue<T>`, `BorrowedServiceResult<T>` або
-`BorrowedServiceCallResult<T>` лишається допустимим, доки backing T живий:
-ці wrappers не володіють T.
+A native borrowed result lives on as a view after `read`/`call` returns. The
+application keeps T alive and stable until the last use of the view.
+Destroying the result does not destroy T; a copy of the result creates no
+snapshot and does not extend the lifetime of T. Resetting or rebinding a slot
+does not keep the old owner. Pointer access on a temporary `BorrowedValue<T>`,
+`BorrowedServiceResult<T>` or `BorrowedServiceCallResult<T>` stays allowed as
+long as the backing T is alive: these wrappers do not own T.
 
-`BorrowedValue<T>::from(value)` та `BorrowedServiceResult<T>::success(value)`
-приймають exact nonvolatile lvalue T або const T. Temporary, `std::move(t)`,
-proxy conversion, pointer і explicit-template обходи відхиляються. Вони
-зберігають `const T*` навіть якщо source lvalue mutable.
+`BorrowedValue<T>::from(value)` and `BorrowedServiceResult<T>::success(value)`
+accept an exact non-volatile lvalue T or const T. A temporary, `std::move(t)`,
+a proxy conversion, a pointer and explicit-template workarounds are rejected.
+They store a `const T*` even if the source lvalue is mutable.
 
-Це не доводить lifetime, прихований у тілі callback. Наприклад, helper може
-повернути view на локальний T; C++ допускає такі помилки, і library не може
-універсально їх виявити. Повертайте reference на member/live storage owner,
-а computed temporary повертайте by value.
+This does not prove a lifetime hidden in the body of a callback. For example,
+a helper may return a view of a local T; C++ permits such mistakes and the
+library cannot detect them universally. Return a reference to a member or to
+live storage of the owner, and return a computed temporary by value.
 
-Service Response може бути reference на частину **const-reference Request**.
-Native caller мусить зберігати цей Request: temporary Request не живе довше
-тільки через те, що result на нього посилається. By-value callback parameter
-зникає до encoding і не є допустимим borrowed source.
+A Service Response may be a reference to a part of a **const-reference
+Request**. The native caller has to keep that Request: a temporary Request
+does not live longer merely because a result refers to it. A by-value callback
+parameter disappears before encoding and is not a valid borrowed source.
 
-В encoded Service decoded Request object/lease живий до закінчення Response
-encoding. Reference на нього з callback `const Request&` допустимий у цьому
-виклику. Після encoding pointer не зберігається у Definition/Table/Model/provider.
-Докладний contract наведений у [BorrowedNativeValues.md](../BorrowedNativeValues.md).
+In an encoded Service, the decoded Request object/lease is alive until the end
+of the Response encoding. A reference to it from a `const Request&` callback
+is valid during that call. After encoding, no pointer is kept in the
+Definition, Table, Model or provider. The detailed contract is in
+[BorrowedNativeValues.md](../BorrowedNativeValues.md).
 
-Синхронізація зовнішня для owning і borrowed access. Копіювання структури з
-одночасним writer саме по собі не дає coherent snapshot. Різні Field getters
-викликаються окремо; читання всього каталогу не гарантує одного measurement
-instant. Якщо потрібен узгоджений набір, owner має сформувати snapshot під
-своїм lock/sequence contract і повернути його як aggregate або позичити
-стабільний узгоджений snapshot на час encoding. `volatile` не заміняє цей
-contract; отримуйте data з hardware/atomic storage у звичайні supported values.
+Synchronization is external for both owning and borrowed access. Copying a
+structure while a writer runs does not by itself give a coherent snapshot.
+Different Field getters are called separately; reading the whole catalog does
+not guarantee a single measurement instant. If a consistent set is needed, the
+owner has to form a snapshot under its own lock or sequence contract and
+return it as an aggregate, or lend a stable consistent snapshot for the time
+of encoding. `volatile` does not replace this contract; take data from
+hardware or atomic storage into ordinary supported values.
 
-## 17. Що є бізнес-правилом застосунку
+<a id="17-що-є-бізнес-правилом-застосунку"></a>
 
-Рекомендована залежність: business object надає native methods, telemetry
-прив'язує їх, а transport обробляє frame/envelope та звертається до adapter.
-`Device/Motor/Calibration` не включають packet protocol і не читають UART/TCP.
+## 17. What is an application business rule
+
+The recommended dependency: the business object offers native methods,
+telemetry binds them, and the transport handles the frame/envelope and calls
+the adapter. `Device/Motor/Calibration` do not include the packet protocol and
+do not read UART/TCP.
 
 ```mermaid
 flowchart TD
@@ -1124,39 +1227,46 @@ flowchart TD
     M --> P[Optional descriptor / values providers]
 ```
 
-Declaration не приймає scale, visibility, access rights, формулу перерахунку чи
-«тип приладу» як semantic metadata. Діапазон, unit і default описують опції
-Field і `TypeReflection<T>::limits` ([Value limits](ValueLimits.md)): advisory
-атрибути descriptor для клієнта. Structural schema описує форму T, names,
-categories, IDs і declared write capability.
+A declaration takes no scale, visibility, access rights, conversion formula or
+"instrument type" as semantic metadata. The range, unit and default are
+described by the Field options and `TypeReflection<T>::limits`
+([Value limits](ValueLimits.md)): advisory descriptor attributes for the
+client. The structural schema describes the shape of T, names, categories,
+IDs and the declared write capability.
 
-Library перевіряє wire форму, C++ type agreement, bounds storage/IDs та explicit
-numeric conversions. Setter вирішує, що voltage має бути finite й у діапазоні
-0..300 V, enum дозволений саме зараз, зміна вимагає Apply чи прилад Busy.
-Command/Service вирішують, що було виконано/прийнято/відхилено. Labels,
-permissions, persistence, queues і transaction lifecycle розміщуються у тому
-шарі застосунку, який володіє цими правилами.
+The library checks the wire form, C++ type agreement, storage and ID bounds,
+and explicit numeric conversions. The setter decides that the voltage must be
+finite and within 0..300 V, that an enum is allowed right now, that a change
+requires Apply, or that the instrument is Busy. A Command or Service decides
+what was executed, accepted or refused. Labels, permissions, persistence,
+queues and the transaction lifecycle belong to the application layer that
+owns those rules.
 
-## 18. Фіксовані ceilings і build assumptions
+<a id="18-фіксовані-ceilings-і-build-assumptions"></a>
 
-Усі 11 compile-time ceilings `telemetry::Limits` зведені в
-[Model: межі](Model.md#межі-та-порожні-категорії). Це acceptance ceilings supported
-format/model, а не рекомендований розмір payload для
-кожного MCU. Transport capacity, RAM, decoder construction complexity та
-час callback/encoding мають власні бюджети. Порівнюйте це з реальним build.
+## 18. Fixed ceilings and build assumptions
 
-C++20 та підтриманий reflection backend потрібні для aggregate member names.
-Не змішуйте configuration macros різних translation units. Не застосовуйте
-fast-math/finite-math-only чи режими, що прибирають NaN/infinity semantics:
-checked conversions спираються на IEEE правила, і частина таких build modes
-має compile-time diagnostics. Vendor delegate configuration також повинна
-бути однакова для consumer, що використовує delegate slots.
+All 11 compile-time ceilings of `telemetry::Limits` are collected in
+[Model: limits](Model.md#межі-та-порожні-категорії). These are acceptance
+ceilings of the supported format and model, not a recommended payload size for
+every MCU. Transport capacity, RAM, decoder construction complexity and the
+time of a callback or encoding have budgets of their own. Compare them with
+the real build.
 
-## 19. Перевірка прикладу та сила performance evidence
+C++20 and a supported reflection backend are needed for aggregate member
+names. Do not mix configuration macros of different translation units. Do not
+apply fast-math, finite-math-only or modes that remove NaN/infinity
+semantics: the checked conversions rely on the IEEE rules, and some of these
+build modes have compile-time diagnostics. The vendor delegate configuration
+must also be the same for every consumer that uses delegate slots.
 
-Збирання з кореня репозиторію:
+<a id="19-перевірка-прикладу-та-сила-performance-evidence"></a>
 
-Для мінімального native-only сценарію:
+## 19. Checking the example and the strength of the performance evidence
+
+Building from the repository root.
+
+For the minimal native-only scenario:
 
 ```sh
 g++ -std=c++20 -O2 -Wall -Wextra -Werror -pedantic-errors \
@@ -1165,7 +1275,7 @@ g++ -std=c++20 -O2 -Wall -Wextra -Werror -pedantic-errors \
 /path/to/artifacts/NativeOnly
 ```
 
-Для ширшого прикладу з catalogs, Model та encoded/codec операціями:
+For the wider example with catalogs, a Model and encoded/codec operations:
 
 ```sh
 g++ -std=c++20 -O2 -Wall -Wextra -Werror -pedantic-errors \
@@ -1174,23 +1284,26 @@ g++ -std=c++20 -O2 -Wall -Wextra -Werror -pedantic-errors \
 /path/to/artifacts/Native
 ```
 
-`/path/to/artifacts` — наявний каталог результатів поза source tree. На Windows
-виберіть g++ із Qt MinGW kit і executable `.exe`; його bin directory потрібна
-у PATH під час запуску. Конкретну встановлену версію/toolchain знаходьте на
-цій машині, а не переносьте чужий абсолютний path.
+`/path/to/artifacts` is an existing results directory outside the source
+tree. On Windows pick g++ from the Qt MinGW kit and an `.exe` executable; its
+bin directory has to be in PATH at run time. Find the installed version and
+toolchain on the machine at hand; do not carry over somebody else's absolute
+path.
 
-Приклад перевіряє допустимість наведених template API і виконує representative
-native/encoded operations. Успішний host запуск підтверджує цей приклад; він
-не є timing/stack measurement прошивки і не підтверджує lifetime довільного
-application callback.
+The example checks that the template APIs shown are accepted and runs
+representative native/encoded operations. A successful host run confirms this
+example; it is not a timing or stack measurement of firmware and does not
+confirm the lifetime of an arbitrary application callback.
 
-Native known-target calls можуть оптимізуватися до звичайного прямого C++
-виклику; runtime ID, slots, encoded boundaries та owning copies мають свою
-ціну. Compiler codegen/stack receipts і H7S вимірювання для конкретних fixtures
-описані у [BorrowedNativeValues.md](../BorrowedNativeValues.md) та
+Native calls to a known target may be optimized into an ordinary direct C++
+call; runtime IDs, slots, encoded boundaries and owning copies have a cost of
+their own. The compiler codegen/stack receipts and H7S measurements for
+specific fixtures are described in
+[BorrowedNativeValues.md](../BorrowedNativeValues.md) and the
 [evidence README](../../tests/resources/evidence/README.md). Borrowed results
-прибирають payload materialization із відповідного encoded/native view шляху,
-але не обіцяють універсально найменший час чи total stack для будь-якого owner.
-Самі assertions, descriptor hashes або однакові instruction bytes не є новим
-апаратним вимірюванням часу. Вимірюйте цікавий вам application path з його
-callback, synchronization, consumers і вибраними compiler flags.
+remove the payload materialization from the corresponding encoded or native
+view path, but promise neither the universally smallest time nor the smallest
+total stack for any owner. Assertions, descriptor hashes or identical
+instruction bytes are not by themselves a new hardware timing measurement.
+Measure the application path you care about, with its callback,
+synchronization, consumers and chosen compiler flags.
