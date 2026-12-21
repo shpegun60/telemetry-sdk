@@ -9,9 +9,9 @@ and [migration guide](doc/StructuredTelemetryV3MigrationGuide.md).
 - `lib/telemetry`: native Fields/Commands/Services, reflection/type registry,
   canonical LE codec, bounded encoded Model dispatch and slots.
 - `lib/resource`: independent flat filesystem and generic packet protocol;
-  `resource_telemetry` selects Descriptor/Values; independent
-  `resource_telemetry_rpc` selects RpcMailbox. Both require an explicit
-  telemetry manifest include.
+  the CMake component `resource_adapter` selects Descriptor/Values; the
+  independent `rpc_server` selects RpcMailbox (`rpc_client` is the outgoing side).
+  Each pulls in the Telemetry and Resource dependencies it needs.
 - `examples/structured_protocol`: optional transport-owned Bind/Exchange.
 - `examples`: SDK usage and device-integration examples; the standalone desktop
   application lives in `telemetry-qt-client`. `web/telemetry.js` is the v3 JS codec.

@@ -1,47 +1,53 @@
-# Архітектура поточного Telemetry v3
+<a id="архітектура-поточного-telemetry-v3"></a>
 
-Автори: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
+# Architecture of the current Telemetry v3
 
-[Індекс](README.md) · [Посібник](user/README.md) · [API](../lib/telemetry/README.md) ·
-[Wire v3.1](WireV3.md) · [Перевірки](../tests/README.md)
+Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
-Це карта чинної реалізації: незалежні [модулі](Modules.md), native
-Field/Command/Service та формат descriptor v3.1 і Values. Приклади, команди
-збирання й порядок першого підключення — у [посібнику](user/README.md).
+[Index](README.md) · [Guide](user/README.md) · [API](../lib/telemetry/README.md) ·
+[Wire v3.1](WireV3.md) · [Checks](../tests/README.md)
 
-## Навігація
+This is a map of the current implementation: the independent [modules](Modules.md), the native
+Field/Command/Service and the format of descriptor v3.1 and Values. Examples, build
+commands and the order of the first integration are in the [guide](user/README.md).
 
-- [Межі модулів](#межі-модулів)
-- [Від callback до Model](#від-callback-до-model)
-- [Типи, reflection та identity](#типи-reflection-та-identity)
-- [Native та encoded виклики](#native-та-encoded-виклики)
-- [Пам'ять і lifetime](#память-і-lifetime)
+<a id="навігація"></a>
+
+## Navigation
+
+- [Module boundaries](#module-boundaries)
+- [From a callback to a Model](#from-a-callback-to-a-model)
+- [Types, reflection and identity](#types-reflection-and-identity)
+- [Native and encoded calls](#native-and-encoded-calls)
+- [Memory and lifetime](#memory-and-lifetime)
 - [Descriptor and Values](#descriptor-and-values)
-- [Що додає застосунок](#що-додає-застосунок)
-- [Де шукати підтвердження](#де-шукати-підтвердження)
+- [What the application adds](#what-the-application-adds)
+- [Where to find the confirmation](#where-to-find-the-confirmation)
 
-## Межі модулів
+<a id="межі-модулів"></a>
 
-| Модуль | Його відповідальність | Вхідний документ |
+## Module boundaries
+
+| Module | Its responsibility | Entry document |
 | --- | --- | --- |
-| `lib/telemetry` | Typed declarations, reflection, type registry, canonical codec, native/encoded доступ, slots і Descriptor core | [Telemetry](../lib/telemetry/README.md) |
-| `lib/resource` | Плоскі імена файлів, providers, opaque cursors, lazy file views і LIST/STAT/READ/WRITE/SAVE packet protocol | [Resource](../lib/resource/README.md) |
-| `lib/client` | Async FIFO client, portable callbacks/deadlines і optional native RPC packet engine | [Client](../lib/client/README.md) |
-| `lib/integration` | Необов’язкові Descriptor/Values providers, TEQ1 server, RPC mailbox/session pool і client backends | [Модулі](Modules.md) |
-| `tools/telemetry_codegen` | Host tool: Descriptor → C++/JS/TS/Qt SDK | [Generator](CodeGenerator.md) |
+| `lib/telemetry` | Typed declarations, reflection, the type registry, the canonical codec, native/encoded access, slots and the Descriptor core | [Telemetry](../lib/telemetry/README.md) |
+| `lib/resource` | Flat file names, providers, opaque cursors, lazy file views and the LIST/STAT/READ/WRITE/SAVE packet protocol | [Resource](../lib/resource/README.md) |
+| `lib/client` | The async FIFO client, portable callbacks/deadlines and the optional native RPC packet engine | [Client](../lib/client/README.md) |
+| `lib/integration` | The optional Descriptor/Values providers, the TEQ1 server, the RPC mailbox/session pool and the client backends | [Modules](Modules.md) |
+| `tools/telemetry_codegen` | A host tool: Descriptor → C++/JS/TS SDK (targets `cpp`, `ts`, `js`) | [Generator](CodeGenerator.md) |
 
-`lib/wire` і `lib/common` містять спільні byte contracts та callable utilities.
-Це низькорівневі залежності п’яти модулів, без Model/Resource runtime.
-[Bind/Exchange](../examples/structured_protocol/README.md) залишається прикладом,
-а [web parser](../tests/structured/client/README.md) — споживачем Descriptor/Values.
+`lib/wire` and `lib/common` hold the shared byte contracts and callable utilities.
+They are low-level dependencies of the five modules, without a Model/Resource runtime.
+[Bind/Exchange](../examples/structured_protocol/README.md) remains an example,
+and the [web parser](../tests/structured/client/README.md) a consumer of Descriptor/Values.
 
-Generic resource не залежить від telemetry або reflection бібліотек.
-Його filesystem працює з довільними byte providers. `resource_telemetry`
-явно додає Descriptor/Values; незалежний `resource_telemetry_rpc` додає
-RpcMailbox. Незалежний компонент `rpc_client` додає тільки клієнт і
-header-only Codec. Кожен CMake-компонент підключає залежності вибраних
-адаптерів; session pool додає server module.
-Bind/Exchange також підключається явно й не є частиною компонентів.
+The generic resource does not depend on the telemetry or reflection libraries.
+Its filesystem works with arbitrary byte providers. The CMake component
+`resource_adapter` explicitly adds Descriptor/Values; the independent `rpc_server` adds
+RpcMailbox. The independent component `rpc_client` adds only the client and the
+header-only Codec. Every CMake component pulls in the dependencies of the selected
+adapters; the session pool adds the server module.
+Bind/Exchange is also connected explicitly and is not part of the components.
 
 ```mermaid
 flowchart TD
@@ -57,143 +63,155 @@ flowchart TD
     J --> I
 ```
 
-## Від callback до Model
+<a id="від-callback-до-model"></a>
 
-1. Застосунок оголошує звичайні C++ objects, DTO та `noexcept` callbacks.
-2. `field`, `command`, `service` приймають **name + binding** і виводять
-   native типи з callback signatures.
-3. Local tables зберігають definitions у порядку оголошення. Named catalogs
-   групують таблиці; один `Model` збирає всі три категорії.
-4. Model формує один реєстр типів, досяжних через Field values, Command
-   Requests і Service Requests/Responses та їхніх members/elements.
-5. Consumer обирає native виклик, encoded доступ або resource provider.
+## From a callback to a Model
+
+1. The application declares ordinary C++ objects, DTOs and `noexcept` callbacks.
+2. `field`, `command` and `service` take **name + binding** and derive the
+   native types from the callback signatures.
+3. Local tables keep the definitions in declaration order. Named catalogs
+   group the tables; one `Model` gathers all three categories.
+4. The Model builds one type registry of the types reachable through Field values, Command
+   Requests and Service Requests/Responses and their members/elements.
+5. The consumer chooses a native call, encoded access or a resource provider.
 
 | Endpoint | Request | Native output |
 | --- | --- | --- |
-| Field | Getter без аргументів; optional setter exact `T` або `const T&` | Owning `optional<T>` або `BorrowedValue<T>`; setter — `WriteResult` |
-| Command | Немає або один aggregate Request | `CommandResult` |
-| Service | Немає або один aggregate Request | Owning `ServiceResult<Response>`, borrowed `BorrowedServiceResult<Response>` або void result |
+| Field | A getter without arguments; an optional setter with exact `T` or `const T&` | An owning `optional<T>` or `BorrowedValue<T>`; the setter returns `WriteResult` |
+| Command | None or one aggregate Request | `CommandResult` |
+| Service | None or one aggregate Request | An owning `ServiceResult<Response>`, a borrowed `BorrowedServiceResult<Response>` or a void result |
 
-Callback визначає owning/borrowed форму. Повернення `const T&` не додає
-новий wire type: canonical payload лишається `T`.
-Валідація прикладних значень виконується callback. Units, limits значень,
-defaults, persistence та UI labels не входять у endpoint declaration чи
-структурний descriptor.
+The callback determines the owning/borrowed form. Returning `const T&` does not add
+a new wire type: the canonical payload stays `T`.
+Validation of application values is done by the callback. Units, value limits,
+defaults, persistence and UI labels are not part of the endpoint declaration or of the
+structural descriptor.
 
-## Типи, reflection та identity
+<a id="типи-reflection-та-identity"></a>
 
-Підтримані bool, повноширинні integer 1/2/4/8 B, IEEE float/double,
-scoped enum, `std::array` і звичайні підтримані aggregate structs.
-Request/Response може бути void. Повні правила та відмови наведені у
-[Native API](user/NativeApi.md#2-native-тип-і-wire-тип).
+## Types, reflection and identity
 
-Library reflection facade використовує pinned Boost.PFR і magic_enum та
-callable traits. Registry, codec, Model і descriptor використовують цей
-facade. Підключення C++26 reflection для MCU не потрібне. Точний словник
-enum можна оголосити явно; його наявність не замінює callback validation.
+Supported are bool, full-width integers of 1/2/4/8 B, IEEE float/double,
+scoped enums, `std::array` and ordinary supported aggregate structs.
+A Request/Response may be void. The full rules and the refusals are given in
+[Native API](user/NativeApi.md#2-native-type-and-wire-type).
 
-Повторний exact C++ тип має одну TypeId у реєстрі. Дві різні структури з
-однаковими members не стають взаємозамінними native types. Numeric
-`readAs`/`writeAs` явно дозволяє checked conversion; structural access
-потребує exact type.
+The library reflection facade uses the pinned Boost.PFR and magic_enum and
+callable traits. The registry, codec, Model and descriptor use this
+facade. C++26 reflection is not needed for an MCU. An exact enum
+dictionary can be declared explicitly; its presence does not replace callback validation.
 
-Local Position — індекс definition у таблиці. Global PackedId — u32:
-старші 16 bits вибирають group, молодші 16 — entry. Field, Command і Service
-мають окремі ID spaces. Endpoint type/category треба знати разом з ID.
-Runtime routing перевіряє межі до narrowing й використовує прямі індекси.
-ID відомого endpoint дає шлях (`idOf<model, "path">()`) або handle (`.id`);
-packing helpers (`detail::makeId`) внутрішні.
+A repeated exact C++ type has one TypeId in the registry. Two different structs with
+the same members do not become interchangeable native types. Numeric
+`readAs`/`writeAs` explicitly allows a checked conversion; structural access
+needs the exact type.
 
-## Native та encoded виклики
+A local Position is the index of a definition in a table. A global PackedId is a u32:
+the upper 16 bits select the group, the lower 16 the entry. Field, Command and Service
+have separate ID spaces. The endpoint type/category must be known together with the ID.
+Runtime routing checks the bounds before narrowing and uses direct indexes.
+The ID of a known endpoint is given by a path (`idOf<model, "path">()`) or a handle (`.id`);
+the packing helpers (`detail::makeId`) are internal.
 
-Чотири рівні доступу мають різні задачі:
+<a id="native-та-encoded-виклики"></a>
 
-| Рівень | API | Consumer |
+## Native and encoded calls
+
+The four access levels have different tasks:
+
+| Level | API | Consumer |
 | --- | --- | --- |
-| Compile-time exact | Handle `endpoint<model, "path">` або `read/write/call<model, "path">()` | Код застосунку з відомим endpoint |
-| Typed traversal | `forEach` | Обхід concrete definitions зі збереженими типами |
-| Runtime typed | `visit(id, visitor)`, Field `readAs`/`writeAs` | Runtime вибір із typed branch |
-| Runtime bytes | `readFieldEncoded`, `writeFieldEncoded`, `executeCommandEncoded`, `callServiceEncoded` | Transport/backend з ID та payload bytes |
+| Compile-time exact | A handle `endpoint<model, "path">` or `read/write/call<model, "path">()` | Application code with a known endpoint |
+| Typed traversal | `forEach` | Traversal of concrete definitions with the types kept |
+| Runtime typed | `visit(id, visitor)`, Field `readAs`/`writeAs` | A runtime choice from a typed branch |
+| Runtime bytes | `readFieldEncoded`, `writeFieldEncoded`, `executeCommandEncoded`, `callServiceEncoded` | A transport/backend with an ID and payload bytes |
 
-`get`, traversal і range-for самі не викликають endpoint. Native calls
-працюють без resource files, transport state чи Workspace для encoded DTO.
-Encoded adapter декодує exact canonical payload, перевіряє ID, capability,
-output/scratch capacity і виконує callback після відповідних перевірок.
+`get`, traversal and range-for do not call an endpoint themselves. Native calls
+work without resource files, transport state or a Workspace for encoded DTOs.
+The encoded adapter decodes the exact canonical payload, checks the ID, the capability and the
+output/scratch capacity, and runs the callback after the corresponding checks.
 
-Encoded result розділяє dispatch status, application endpoint status та
-committed byte count. Dispatch `Ok` не означає, що setter прийняв значення
-або Command виконана. Надсилайте тільки committed `written` bytes.
-[API шпаргалка](user/API-CHEATSHEET.md) та [Encoded.cpp](../examples/user_guide/Encoded.cpp)
-показують конкретні виклики.
+An encoded result separates the dispatch status, the application endpoint status and the
+committed byte count. A dispatch `Ok` does not mean that the setter accepted the value
+or that the Command was executed. Send only the committed `written` bytes.
+The [API cheat sheet](user/API-CHEATSHEET.md) and [Encoded.cpp](../examples/user_guide/Encoded.cpp)
+show the concrete calls.
 
-## Пам'ять і lifetime
+<a id="память-і-lifetime"></a>
 
-Names, owners, callable lvalues, slots, tables, catalogs та views позичені.
-Їхній backing storage живе до завершення всіх операцій consumers. Побудуйте
-об'єкти в порядку owner → bindings/tables → catalogs/Model → providers →
-transport. Nonmoving tables й стабільні адреси — частина контракту.
+## Memory and lifetime
 
-Owning result містить копію; borrowed result містить const view. Застосунок
-тримає referent живим і стабільним протягом усього використання, зокрема
-encode. Lock лише всередині getter не захищає reference після його return.
-`readAs<T>` завжди створює owning copy. Деталі — у
+Names, owners, callable lvalues, slots, tables, catalogs and views are borrowed.
+Their backing storage lives until all operations of the consumers finish. Build
+the objects in the order owner → bindings/tables → catalogs/Model → providers →
+transport. Nonmoving tables and stable addresses are part of the contract.
+
+An owning result holds a copy; a borrowed result holds a const view. The application
+keeps the referent alive and stable throughout the whole use, encode included. A lock
+only inside the getter does not protect the reference after it returns.
+`readAs<T>` always creates an owning copy. The details are in the
 [borrowed contract](BorrowedNativeValues.md#lifetime-and-synchronization).
 
-Encoded default local payload-object budget — 32 B. Великі owning objects
-використовують caller-owned Workspace; borrowed output не потребує owning
-response copy. `model.maxScratch()` обмежує scratch для однієї серіалізованої
-операції, `model.maxFieldScratch()` — для Field access. Це не розмір packet
-і не bound усього task stack. Workspace leases мають LIFO lifetime;
-concurrent operations потребують окремого Workspace або зовнішнього lock.
+The encoded default local payload-object budget is 32 B. Large owning objects
+use a caller-owned Workspace; a borrowed output needs no owning
+response copy. `model.maxScratch()` bounds the scratch for one serialized
+operation, `model.maxFieldScratch()` for Field access. This is not the size of a packet
+and not a bound of the whole task stack. Workspace leases have a LIFO lifetime;
+concurrent operations need a separate Workspace or an external lock.
 
-In-memory structured ABI revision — 6; це окремо від wire 3.0. Усі translation
-units використовують однакову storage configuration. Compiled adapter/ABI
-symbols перевіряють exact view layout на межі модулів. Збирайте consumer
-і library sources разом; [build steps](user/GettingStarted.md#крок-2-підключіть-source-та-include-paths)
-вказують потрібні include paths і `.cpp` files.
+The in-memory structured ABI revision is 6; this is separate from wire 3.0. All translation
+units use the same storage configuration. The compiled adapter/ABI
+symbols check the exact view layout at the module boundary. Build the consumer
+and the library sources together; the [build steps](user/GettingStarted.md#step-2-add-the-sources-and-include-paths)
+give the required include paths and `.cpp` files.
 
 ## Descriptor and Values
 
-[Wire v3.1](WireV3.md) визначає всі headers, records, коди та порядки bytes.
-Descriptor — immutable model structure; його створення/read/hash не читає
-getter. FNV-1a-64 fingerprint пов'язує descriptor і Values, включає metadata
-та shape, не включає поточні values, pointers чи slot state.
+[Wire v3.1](WireV3.md) defines all headers, records, codes and byte orders.
+The descriptor is an immutable model structure; creating/reading/hashing it does not call
+a getter. The FNV-1a-64 fingerprint ties the descriptor and Values together, includes the metadata
+and the shape, and does not include the current values, pointers or slot state.
 
-Values містить Field values у descriptor order. Кожний token має status
-і цілий canonical payload; provider не розрізає token між READ calls.
-Owning getter дає value copy, borrowed getter — stable reference на час
-encode. Окремі tokens не гарантують coherent snapshot усього файла.
-Потрібна transport READ capacity щонайменше `values.maxTokenSize()`.
+Values holds the Field values in descriptor order. Every token has a status
+and a whole canonical payload; a provider does not cut a token between READ calls.
+An owning getter gives a value copy, a borrowed getter a stable reference for the duration of
+the encode. Separate tokens do not guarantee a coherent snapshot of the whole file.
+The transport READ capacity must be at least `values.maxTokenSize()`.
 
-DescriptorFile і ValuesFile read-only. Для зміни Field використовуйте
-native/encoded write; custom writable provider реалізує власний file format.
-Cursor generic resource — opaque u64; правила byte offsets descriptor та
-допустимих Values token boundaries належать саме цим providers.
+DescriptorFile and ValuesFile are read-only. To change a Field use the
+native/encoded write; a custom writable provider implements its own file format.
+The cursor of the generic resource is an opaque u64; the rules for the descriptor's byte offsets and for the
+permitted Values token boundaries belong to these providers.
 
-## Що додає застосунок
+<a id="що-додає-застосунок"></a>
 
-Transport збирає complete frame зі stream chunks, обмежує buffers,
-корелює reply, визначає retries/reconnects і виконує delivery.
-Core не володіє connection, peer, Ready або requestId. Повторна передача
-Command у processor може повторити callback: deduplication та правила
-повторів належать застосунку.
+## What the application adds
 
-Застосунок також забезпечує synchronized device access, coherent snapshots,
-прикладну валідацію, persistent storage й UI semantics.
-[Application integration](user/ApplicationIntegration.md) та
-[transport walkthrough](user/TransportWalkthrough.md) проходять ці межі
-на повних прикладах.
+The transport assembles a complete frame from stream chunks, bounds the buffers,
+correlates the reply, decides on retries/reconnects and performs the delivery.
+The core owns no connection, peer, Ready or requestId. Retransmitting a
+Command into the processor may repeat the callback: deduplication and the rules for
+retries belong to the application.
 
-## Де шукати підтвердження
+The application also provides synchronized device access, coherent snapshots,
+application validation, persistent storage and UI semantics.
+[Application integration](user/ApplicationIntegration.md) and the
+[transport walkthrough](user/TransportWalkthrough.md) go through these boundaries
+on complete examples.
 
-[Test index](../tests/README.md) маршрутизує до підтримуваних runners.
-[Freeze contract](../tests/structured/freeze/contract.json) фіксує wire constants,
-goldens, 11 default technical ceilings, ABI revision та dependency pins.
+<a id="де-шукати-підтвердження"></a>
+
+## Where to find the confirmation
+
+The [test index](../tests/README.md) routes to the supported runners.
+The [freeze contract](../tests/structured/freeze/contract.json) fixes the wire constants,
+goldens, the 14 default technical ceilings (the `limits` object of that file), the ABI revision and the dependency pins.
 Host execution, sanitizer findings, ARM compile/link/disassembly, individual
-stack frames та H7S runtime measurements мають різні межі доказів.
+stack frames and H7S runtime measurements have different limits of evidence.
 
-[Evidence index](README.md#перевірки-та-вимірювання) відокремлює current-input
-receipts від попередніх checkpoints. Dated qualification report описує
-власні source identities; status нового commit перевіряють за exact SHA.
-Порядок збереження історії й artifacts — у
+The [evidence index](README.md#checks-and-measurements) separates current-input
+receipts from earlier checkpoints. A dated qualification report describes its
+own source identities; the status of a new commit is checked by its exact SHA.
+The order of keeping history and artifacts is in
 [Repository maintenance](RepositoryMaintenance.md).

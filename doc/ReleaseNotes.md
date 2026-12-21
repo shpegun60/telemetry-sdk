@@ -1,8 +1,8 @@
 # Telemetry release notes
 
-Автори: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
+Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
-[Документація](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
+[Documentation](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
 ## 1.0.0: the API frozen
@@ -30,10 +30,21 @@ CI fetches the base and fails otherwise. A change inside a signature that no com
 consumer uses (a default argument, a narrowed template) is not in the listing and stays
 the reviewer's.
 
-**`ValueStatus::InvalidPayload` is 4, with 3 reserved - frozen, pending the owner's
-confirmation.** 3 was the Dynamic client's `TypeMismatch`, which no client produced. The
-number stays 4 because recordings and the client's JSON export already store it; renumbering
-would misread them. This is listed with the other numbers and the owner has still to confirm it.
+**What the listing does not guard.** [api/listing.txt](../api/listing.txt) guards only against
+part of the incompatible interface changes; it does not guarantee compatible behaviour. Behaviour
+is held by the regression suites, which stay as important as before: the four-surface
+`tests/sdk_conformance`, the `tests/client_web` traces, `tests/docs` and the Cortex-M7
+compile-and-link job in CI.
+
+**`ValueStatus::InvalidPayload` is 4, with 3 reserved - frozen and confirmed.** 3 was the
+Dynamic client's `TypeMismatch`, which no client produced. The number stays 4 because
+recordings and the client's JSON export already store it; renumbering would misread them.
+The owner confirmed this on 2026-12-21: a number stored in a file or sent on a wire is part
+of the contract, so it is listed with the other frozen numbers and does not change.
+
+**Versions.** The owner's policy, in plain words: `1.0.x` fixes errors without breaking the
+API; `1.1.0` adds compatible features; `2.0.0` is for incompatible changes. `1.0.0` means the
+public API is stable enough to use, not that the library is perfect.
 
 ## 2026-12-21: A request that ends with its admission says `Stale` in every client
 
@@ -976,88 +987,94 @@ symbols are removed.
 Before and after for existing code:
 [migration guide](StructuredTelemetryV3MigrationGuide.md#one-way-the-group-tree-paths-and-handles).
 
-## 2026-11-20: descriptor v3.1 - імена типів, дерево груп, шляхи й handles
+<a id="2026-11-20-descriptor-v31---імена-типів-дерево-груп-шляхи-й-handles"></a>
 
-[PR #65](https://github.com/shpegun60/telemetry-sdk/pull/65) додає descriptor
-v3.1 як адитивний контракт поверх замороженого v3.0.
+## 2026-11-20: descriptor v3.1 - type names, the group tree, paths and handles
 
-- **Імена типів, увімкнені за замовчуванням.** Кожен enum і struct у
-  descriptor отримує ім'я з коду: найближчий scope і ім'я типу (`adc::Config`).
-  `TypeReflection<T>` з `typeName("...")` замінює ім'я, з `noTypeName()`
-  прибирає його. Перемикач `TELEMETRY_TYPE_NAMES` (типово 1) живе в
-  [Config.hpp](../lib/telemetry/Config.hpp) разом з іншими перемикачами SDK;
-  проєкт задає його у власному `telemetry_config.hpp` або через `-D`.
-  [Fields: імена типів](user/Fields.md#8-імена-типів-у-descriptor).
-- **Дерево груп.** `ts::group(name, items...)` змішує subgroups, Fields,
-  Commands і Services; `Model{adc::tlm::branch, metrology::tlm::branch}`
-  монтує файли гілок. Dispatch лишається O(1), structured ABI revision 6.
-- **Шляхи й named handles.** Один запис шляху `group/.../endpoint.member[i]`
-  для пристрою, hosts і генератора. На пристрої
+[PR #65](https://github.com/shpegun60/telemetry-sdk/pull/65) adds descriptor
+v3.1 as an additive contract on top of the frozen v3.0.
+
+- **Type names, on by default.** Every enum and struct in the
+  descriptor gets a name from the code: the nearest scope and the type name (`adc::Config`).
+  `TypeReflection<T>` with `typeName("...")` replaces the name, with `noTypeName()`
+  removes it. The `TELEMETRY_TYPE_NAMES` switch (1 by default) lives in
+  [Config.hpp](../lib/telemetry/Config.hpp) together with the other SDK switches;
+  a project sets it in its own `telemetry_config.hpp` or through `-D`.
+  [Fields: type names](user/Fields.md#8-type-names-in-the-descriptor).
+- **The group tree.** `ts::group(name, items...)` mixes subgroups, Fields,
+  Commands and Services; `Model{adc::tlm::branch, metrology::tlm::branch}`
+  mounts the branch files. Dispatch stays O(1), structured ABI revision 6.
+- **Paths and named handles.** One path notation `group/.../endpoint.member[i]`
+  for the device, the hosts and the generator. On the device
   `inline constexpr auto gain1 = telemetry::endpoint<model, "adc/channel1/Gain">;`
-  розв'язує шлях під час компіляції; далі `gain1.read()`, `gain1.write(2.5f)`,
-  `reset.call()`. Handle компілюється в той самий код, що `makeId`; вільні
-  `telemetry::read/write/call/idOf<model, "path">()` лишаються.
-  [Model: group tree](user/Model.md#group-tree-модель-із-файлів-гілок),
-  [приклад](../examples/group_tree/README.md).
-- **Hosts і генератор.** `RuntimeSchema`, `web/telemetry.js` і Python parser
-  читають імена, attribute area і дерево; генератор дає іменовані типи,
-  namespaces груп і handles у generated та Dynamic clients
+  resolves the path at compile time; then `gain1.read()`, `gain1.write(2.5f)`,
+  `reset.call()`. A handle compiles to the same code as `makeId`; the free
+  `telemetry::read/write/call/idOf<model, "path">()` remain.
+  [Model: group tree](user/Model.md#group-tree-a-model-from-branch-files),
+  [example](../examples/group_tree/README.md).
+- **Hosts and the generator.** `RuntimeSchema`, `web/telemetry.js` and the Python parser
+  read the names, the attribute area and the tree; the generator gives named types,
+  group namespaces and handles in the generated and Dynamic clients
   ([GeneratedNamesAndHandles](GeneratedNamesAndHandles.md)).
 
-### Сумісність: старі hosts і новий пристрій
+<a id="сумісність-старі-hosts-і-новий-пристрій"></a>
 
-Пристрій, перезібраний з цим SDK, надсилає descriptor v3.1, щойно в ньому є
-enum або struct (дерево груп - завжди). **Hosts, старші за цей SDK, відмовляють такому пристрою**
-(descriptor minor 1). Виберіть одне:
+### Compatibility: old hosts and a new device
 
-1. перезберіть host із цим SDK;
-2. перегенеруйте static SDK з нового descriptor: код користувача
-   компілюється без змін, бо кожен наявний generated symbol зберігає ім'я та
+A device rebuilt with this SDK sends descriptor v3.1 as soon as it has an
+enum or a struct (the group tree always). **Hosts older than this SDK refuse such a device**
+(descriptor minor 1). Choose one:
+
+1. rebuild the host with this SDK;
+2. regenerate the static SDK from the new descriptor: user code
+   compiles unchanged, because every existing generated symbol keeps its name and
    signature;
-3. поставте `#define TELEMETRY_TYPE_NAMES 0` у `telemetry_config.hpp`
-   пристрою: descriptor плоскої моделі тоді побайтово дорівнює v3.0,
-   fingerprint не змінюється.
+3. put `#define TELEMETRY_TYPE_NAMES 0` in the device's `telemetry_config.hpp`:
+   the descriptor of a flat model is then byte for byte equal to v3.0,
+   and the fingerprint does not change.
 
-Без змін лишаються `Model{fields, commands, services}`, tables,
-`ts::group(name, table)`, `makeId`, typed `fields.read<id>()` і generated
-symbols (`detail::Type_N` включно). Плоска модель без enums і structs і далі
-надсилає v3.0. Values лишається 3.0. Fingerprint пристрою з enum чи struct
-змінюється один раз, тому записані сесії, прив'язані до fingerprint,
-починаються заново. Значення `TELEMETRY_TYPE_NAMES` входить у structured ABI
-tag: перезберіть усі object files SDK з однаковими перемикачами.
-[Migration guide](StructuredTelemetryV3MigrationGuide.md#descriptor-v31-імена-типів-і-дерево-груп)
-описує кроки.
+Unchanged are `Model{fields, commands, services}`, tables,
+`ts::group(name, table)`, `makeId`, the typed `fields.read<id>()` and the generated
+symbols (`detail::Type_N` included). A flat model without enums and structs still
+sends v3.0. Values stays 3.0. The fingerprint of a device with an enum or a struct
+changes once, so recorded sessions bound to the fingerprint
+start again. The value of `TELEMETRY_TYPE_NAMES` is part of the structured ABI
+tag: rebuild all SDK object files with the same switches.
+The [migration guide](StructuredTelemetryV3MigrationGuide.md#descriptor-v31-type-names-and-the-group-tree)
+describes the steps.
 
 ## 2026-10-11: owning result pointer lifetime
 
 [`5d2bb93`](https://github.com/shpegun60/telemetry/commit/5d2bb937880cb5c47da5399420469803d5ecf8ac)
-посилює compile-time контракт трьох owning wrappers:
-`ServiceResult<T>`, `NativeCallResult<T>` і `FieldReadResult<T>`.
-`valueOrNull()` тепер доступний лише для `&` і `const&`; `&&` та `const&&`
-видалено. Те саме стосується `FieldReadResult::operator->()`.
-Збережіть result у змінну перед отриманням pointer. Навіть короткий
-`makeFieldResult()->member` тепер відхиляється: він використовує той самий
-accessor, що й небезпечне збереження pointer з temporary.
+tightens the compile-time contract of the three owning wrappers:
+`ServiceResult<T>`, `NativeCallResult<T>` and `FieldReadResult<T>`.
+`valueOrNull()` is now available only for `&` and `const&`; the `&&` and `const&&`
+forms are deleted. The same applies to `FieldReadResult::operator->()`.
+Store the result in a variable before taking the pointer. Even the short
+`makeFieldResult()->member` is now rejected: it uses the same
+accessor as the unsafe storing of a pointer from a temporary.
 
-`value() &&` залишається для move-out. Посилання, отримане з temporary
-через `value()` чи `operator*()`, не подовжує lifetime wrapper; переносіть
-саме значення або тримайте owning result живим. Borrowed wrappers посилаються
-на зовнішній об'єкт і в цьому коміті не змінюються.
-Повний [контракт результатів](user/NativeApi.md#16-borrowed-lifetime-і-узгоджені-дані)
-та [тести](../tests/ergonomics/README.md#owning-result-pointer-lifetime)
-описують ці відмінності.
+`value() &&` remains for moving out. A reference obtained from a temporary
+through `value()` or `operator*()` does not extend the wrapper's lifetime; carry
+the value itself or keep the owning result alive. The borrowed wrappers refer
+to an external object and are not changed in this commit.
+The full [result contract](user/NativeApi.md#16-borrowed-lifetime-and-consistent-data)
+and the [tests](../tests/ergonomics/README.md#owning-result-pointer-lifetime)
+describe these differences.
 
-### Повна чиста перебудова consumer
+<a id="повна-чиста-перебудова-consumer"></a>
 
-Після оновлення **повністю перезберіть усі translation units та static/shared
-libraries consumer з поточними headers і однаковими configuration macros**.
-Включіть dependent projects, precompiled headers і C++ plugins, якщо вони
-використовують ці templates. Старі object files не слід змішувати з новими.
-Стандартна clean/rebuild дія вашої build system має прибрати попередні objects;
-ручний incremental link не є перевіркою сумісності.
+### A full clean rebuild of the consumer
 
-Ref-qualifier входить у тип pointer-to-member-function. Для коду, який явно
-задає цей тип, додайте `&` або `const&`, наприклад:
+After updating, **fully rebuild all translation units and static/shared
+libraries of the consumer with the current headers and the same configuration macros**.
+Include the dependent projects, precompiled headers and C++ plugins if they
+use these templates. Old object files must not be mixed with new ones.
+The standard clean/rebuild action of your build system should remove the earlier objects;
+a manual incremental link is not a compatibility check.
+
+A ref-qualifier is part of the type of a pointer-to-member-function. For code that explicitly
+names this type, add `&` or `const&`, for example:
 
 ```cpp
 using Result = telemetry::FieldReadResult<Config>;
@@ -1068,31 +1085,33 @@ const auto mutableAccessor = static_cast<MutableAccessor>(&Result::valueOrNull);
 const auto constAccessor = static_cast<ConstAccessor>(&Result::valueOrNull);
 ```
 
-Ref-qualifier також змінює C++ mangled symbol, коли compiler породжує
-out-of-line method. Зміна не дає універсальної binary ABI compatibility зі
-старими precompiled C++ objects, навіть якщо layout wrapper не змінився.
-Незмінність перевірених ARM instruction/stack probes і дванадцяти firmware
-`.bin` означає незмінність саме тих [перевірених образів](../tests/resources/evidence/README.md),
-а не всіх можливих consumer builds.
+A ref-qualifier also changes the C++ mangled symbol when the compiler emits an
+out-of-line method. The change does not give universal binary ABI compatibility with
+old precompiled C++ objects, even if the wrapper's layout did not change.
+The unchanged verified ARM instruction/stack probes and twelve firmware
+`.bin` files mean that exactly those [verified images](../tests/resources/evidence/README.md)
+are unchanged, not all possible consumer builds.
 
-Accessor bodies, member layout, canonical payload bytes і wire v3.0 не
-змінено цим комітом; нових runtime перевірок не додано. Clean rebuild потрібний
-через C++ source/type/symbol контракт. Після нього виконайте свої application
-тести; qualification бібліотеки не замінює перевірку вашої прошивки.
+The accessor bodies, the member layout, the canonical payload bytes and wire v3.0 were not
+changed by this commit; no new runtime checks were added. A clean rebuild is needed
+because of the C++ source/type/symbol contract. After it, run your own application
+tests; the library's qualification does not replace the check of your firmware.
 
-## 2026-10-11: навігація публічним API
+<a id="2026-10-11-навігація-публічним-api"></a>
+
+## 2026-10-11: navigating the public API
 
 [`535e550`](https://github.com/shpegun60/telemetry/commit/535e550a5675b5dd4a995b2a933075dae056f653)
-додає [API Map](user/APIOverview.md) і
-[NativeOnly](../examples/user_guide/NativeOnly.cpp), а довідники розділяють
-Native / Encoded / Codec / Resource сценарії без нового runtime API.
-Documentation-only частина цього зрізу не змінює library headers.
+adds the [API Map](user/APIOverview.md) and
+[NativeOnly](../examples/user_guide/NativeOnly.cpp), and the references separate the
+Native / Encoded / Codec / Resource scenarios without a new runtime API.
+The documentation-only part of this slice does not change the library headers.
 
 ## 2026-10-11: audit follow-up
 
-Уточнено disjoint-output contract DescriptorFile та числовий/raw-bit контракт
-JS для NaN. Перевірка Markdown file/heading links тепер запускається в CI;
-додано bounded input corpora для resource, encoded payload і JS boundaries.
-Production dispatch/codec не змінено. Повні
-[результати та нові H7S receipts](evidence/audit-2026-10-11/README.md)
-розділяють host checks, offline compiler gates і шість реально виконаних образів.
+The disjoint-output contract of DescriptorFile and the numeric/raw-bit contract of
+JS for NaN were made precise. The Markdown file/heading link check now runs in CI;
+bounded input corpora were added for resource, encoded payload and JS boundaries.
+Production dispatch/codec were not changed. The full
+[results and the new H7S receipts](evidence/audit-2026-10-11/README.md)
+separate the host checks, the offline compiler gates and the six images actually executed.

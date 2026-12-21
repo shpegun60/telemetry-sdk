@@ -1,149 +1,163 @@
-# Перенести consumer на поточний Telemetry v3
+<a id="перенести-consumer-на-поточний-telemetry-v3"></a>
 
-Автори: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
+# Move a consumer to the current Telemetry v3
 
-[Індекс](README.md) · [Посібник](user/README.md) · [Архітектура](Architecture.md) ·
+Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
+
+[Index](README.md) · [Guide](user/README.md) · [Architecture](Architecture.md) ·
 [API](../lib/telemetry/README.md) · [Wire v3.1](WireV3.md)
 
-Це чинна карта перенесення consumer. Поточний repository має один C++20
-`telemetry`, exact native values, owning/borrowed outputs та binary
-descriptor v3.1, єдину версію: descriptor v3.0 відхиляється
-([нижче](#v31-only-v30-descriptors-are-refused)).
-Source, in-memory ABI і wire compatibility з попереднім Scalar/v2.1
-API не надаються. Нове підключення починайте з
+This is the current map for moving a consumer. The present repository has one C++20
+`telemetry`, exact native values, owning/borrowed outputs and binary
+descriptor v3.1, the only version: descriptor v3.0 is refused
+([below](#v31-only-v30-descriptors-are-refused)).
+Source, in-memory ABI and wire compatibility with the earlier Scalar/v2.1
+API are not provided. Start a new connection with
 [GettingStarted](user/GettingStarted.md).
 
-## Навігація
+<a id="навігація"></a>
 
-- [Includes, namespace і build](#includes-namespace-і-build)
-- [Declarations і callback signatures](#declarations-і-callback-signatures)
-- [Native access та lifetimes](#native-access-та-lifetimes)
-- [Encoded transport і resources](#encoded-transport-і-resources)
+## Navigation
+
+- [Includes, namespace and build](#includes-namespace-and-build)
+- [Declarations and callback signatures](#declarations-and-callback-signatures)
+- [Native access and lifetimes](#native-access-and-lifetimes)
+- [Encoded transport and resources](#encoded-transport-and-resources)
 - [One way: the group tree, paths and handles](#one-way-the-group-tree-paths-and-handles)
 - [v3.1 only: v3.0 descriptors are refused](#v31-only-v30-descriptors-are-refused)
-- [Descriptor v3.1: імена типів і дерево груп](#descriptor-v31-імена-типів-і-дерево-груп)
-- [Перевірка перенесення](#перевірка-перенесення)
-- [Походження попередніх результатів](#походження-попередніх-результатів)
+- [Descriptor v3.1: type names and the group tree](#descriptor-v31-type-names-and-the-group-tree)
+- [Checking the migration](#checking-the-migration)
+- [Where the earlier results come from](#where-the-earlier-results-come-from)
 
-## Includes, namespace і build
+<a id="includes-namespace-і-build"></a>
 
-| Попередня назва/шлях | Чинна інтеграція |
+## Includes, namespace and build
+
+| Earlier name/path | Current integration |
 | --- | --- |
-| `lib/telemetry_structured/Structured.hpp` | `<telemetry/Telemetry.hpp>` із `lib` в include paths |
-| `telemetry::structured` | `telemetry`; `namespace ts = telemetry` може бути application alias |
+| `lib/telemetry_structured/Structured.hpp` | `<telemetry/Telemetry.hpp>` with `lib` in the include paths |
+| `telemetry::structured` | `telemetry`; `namespace ts = telemetry` may be an application alias |
 | `structured.pri` | CMake component `core` (qmake support ended) |
 | `lib/resource/structured/` | `<integration/telemetry/v3/...>` |
 | `resource::structured` | `resource::telemetry::v3` |
-| `resource_structured`, `resource_telemetry_v3` | CMake-компонент `resource_adapter` |
-| `telemetry_no_json`, старий JSON/v2 backend | Configuration прибрана; consumer використовує native API чи v3 codec |
+| `resource_structured`, `resource_telemetry_v3` | The CMake component `resource_adapter` |
+| `telemetry_no_json`, the old JSON/v2 backend | The configuration is removed; a consumer uses the native API or the v3 codec |
 | `web/telemetryStructured.js` | `web/telemetry.js` |
 
-Потрібні C++20 і include paths для `lib`, `lib/boost_pfr/include` та
-`lib/magic_enum`. Compiled telemetry sources —
-`lib/telemetry/abi/StructuredAbi.cpp` і `lib/telemetry/model/Adapter.cpp`.
-Resource packet layer додає `lib/resource/protocol/Protocol.cpp`; v3 Values
-provider — `lib/integration/telemetry/v3/detail/Values.cpp`.
+C++20 and the include paths for `lib`, `lib/boost_pfr/include` and
+`lib/magic_enum` are needed. The compiled telemetry sources are
+`lib/telemetry/abi/StructuredAbi.cpp` and `lib/telemetry/model/Adapter.cpp`.
+The resource packet layer adds `lib/resource/protocol/Protocol.cpp`; the v3 Values
+provider is `lib/integration/telemetry/v3/detail/Values.cpp`.
 
-Компонент `resource_adapter` вибирає provider sources та їхні Telemetry/Resource
-dependencies; generic resource component не підключає telemetry назад. Optional
-Bind/Exchange у `examples/structured_protocol` додається явно.
-Повні portable/CMake кроки й готовий project наведені у
-[GettingStarted](user/GettingStarted.md#крок-2-підключіть-source-та-include-paths)
-та [device example](../examples/device_integration/README.md).
+The `resource_adapter` component selects the provider sources and their Telemetry/Resource
+dependencies; the generic resource component does not link telemetry back. The optional
+Bind/Exchange in `examples/structured_protocol` is added explicitly.
+The complete portable/CMake steps and a ready project are in
+[GettingStarted](user/GettingStarted.md#step-2-add-the-sources-and-include-paths)
+and the [device example](../examples/device_integration/README.md).
 
-Не змішуйте старі та нові object files, namespace definitions або headers
-в одному executable. Перезберіть усі TU з однаковими configuration macros.
-Чинна structured ABI revision — 6; default local-object budget — 32 B.
-Exact layout tag на compiled boundary виявляє ABI mismatch при linking.
-Wire version 3.0 від цього має незалежну identity.
+Do not mix old and new object files, namespace definitions or headers
+in one executable. Rebuild all TUs with the same configuration macros.
+The current structured ABI revision is 6; the default local-object budget is 32 B.
+The exact layout tag on the compiled boundary detects an ABI mismatch at linking.
+Wire version 3.0 has an identity independent of this.
 
-### Оновлення result accessor headers
+<a id="оновлення-result-accessor-headers"></a>
 
-Після lifetime update `5d2bb93` зробіть повну clean/rebuild consumer,
-включно з dependent libraries та precompiled headers. Lvalue ref-qualifiers
-`valueOrNull()` у трьох owning wrappers і `FieldReadResult::operator->()`
-змінюють pointer-to-member-function types та, для out-of-line methods,
-C++ mangled symbols. Layout чи незмінні firmware `.bin` не гарантують
-сумісності зі старими precompiled objects.
-Збережіть result у named lvalue перед pointer access; `value() &&` для
-move-out і borrowed lifetime contract залишаються чинними.
-Конкретні типи accessor та межі сумісності описані у
-[release note](ReleaseNotes.md#повна-чиста-перебудова-consumer).
+### Updating the result accessor headers
 
-## Declarations і callback signatures
+After the lifetime update `5d2bb93` do a full clean/rebuild of the consumer,
+including dependent libraries and precompiled headers. The lvalue ref-qualifiers of
+`valueOrNull()` in the three owning wrappers and of `FieldReadResult::operator->()`
+change the pointer-to-member-function types and, for out-of-line methods,
+the C++ mangled symbols. The layout or unchanged firmware `.bin` files do not guarantee
+compatibility with old precompiled objects.
+Store the result in a named lvalue before pointer access; `value() &&` for
+moving out and the borrowed lifetime contract remain in force.
+The concrete accessor types and the limits of compatibility are described in the
+[release note](ReleaseNotes.md#a-full-clean-rebuild-of-the-consumer).
 
-| Попередня поведінка | Чинне рішення |
+<a id="declarations-і-callback-signatures"></a>
+
+## Declarations and callback signatures
+
+| Earlier behaviour | Current solution |
 | --- | --- |
-| Getter/setter через універсальний Scalar container | Getter exact `T` або `const T&`; setter exact `T`/`const T&` → `WriteResult` |
-| Неявні numeric conversions | Exact typed доступ або явні checked `readAs`/`writeAs` |
-| Кілька positional Command arguments | Один supported aggregate Request або відсутній Request |
-| Service з прикладним output | Нуль/один aggregate Request; aggregate Response або void; owning/borrowed result |
-| Unit/default/limits/flags у declaration | Declaration тільки name + binding; перевірки й UI semantics у application |
-| Enum metadata/default | Scoped enum з supported underlying integer; за потреби explicit `EnumReflection` dictionary |
-| Late-bound callable/owner | Чинні FunctionSlot/ContextFunctionSlot/DelegateRefSlot/DelegateSlot/OwnerSlot |
+| A getter/setter through a universal Scalar container | A getter with exact `T` or `const T&`; a setter with exact `T`/`const T&` → `WriteResult` |
+| Implicit numeric conversions | Exact typed access or explicit checked `readAs`/`writeAs` |
+| Several positional Command arguments | One supported aggregate Request or no Request |
+| A Service with an application output | Zero/one aggregate Request; an aggregate Response or void; an owning/borrowed result |
+| Unit/default/limits/flags in the declaration | The declaration is only name + binding; checks and UI semantics are in the application |
+| Enum metadata/default | A scoped enum with a supported underlying integer; if needed an explicit `EnumReflection` dictionary |
+| A late-bound callable/owner | The current FunctionSlot/ContextFunctionSlot/DelegateRefSlot/DelegateSlot/OwnerSlot |
 
-Callbacks `noexcept`. Command повертає `CommandResult`; `Accepted` означає
-прийняту дію, а не гарантоване завершення. Service повертає
-`ServiceResult<Response>` або `BorrowedServiceResult<Response>`; status і
-payload перевіряються разом. Getter `const T&` дає `BorrowedValue<T>`.
+Callbacks are `noexcept`. A Command returns `CommandResult`; `Accepted` means
+an accepted action, not a guaranteed completion. A Service returns
+`ServiceResult<Response>` or `BorrowedServiceResult<Response>`; the status and the
+payload are checked together. A `const T&` getter gives `BorrowedValue<T>`.
 
-Units, display labels, defaults, допустимі enum codes та business limits
-перенесіть у callback/UI/application storage, якщо consumer їх потребує.
-Flag на старій declaration сам по собі не був реалізацією persistence.
-Явно збережіть реальну application behavior й refusal-before-mutation.
+Move the units, display labels, defaults, permitted enum codes and business limits
+into the callback/UI/application storage if the consumer needs them.
+A flag on the old declaration was not by itself an implementation of persistence.
+Preserve explicitly the real application behaviour and the refusal-before-mutation.
 
-`TypeKind::Scalar` і `ScalarCode` лишаються чинними leaf type categories
-codec. Це не колишній Scalar value container. Повні supported types і
-binding forms — у [Native API](user/NativeApi.md).
+`TypeKind::Scalar` and `ScalarCode` remain current leaf type categories of the
+codec. This is not the former Scalar value container. The full supported types and
+binding forms are in [Native API](user/NativeApi.md).
 
-## Native access та lifetimes
+<a id="native-access-та-lifetimes"></a>
 
-Збережіть local table ordering та packed global IDs, якщо вони потрібні
-consumer. Local Position вибирає entry; PackedId містить 16-bit group та
-16-bit entry. Для зовнішніх значень перевіряйте ширину до cast: runtime-ID
-методи `model.fields()`, `commands()` і `services()` роблять це самі й
-перевіряють actual catalog bounds.
+## Native access and lifetimes
 
-Compile-time `read/write/call`, typed `forEach`, runtime `visit` та erased
-encoded API — різні шляхи до тих самих endpoints.
-`forEach`, range-for і `get` самі не виконують callbacks.
-Numeric `As` conversions checked; struct/array access потребує exact C++ T.
+Keep the local table ordering and the packed global IDs if the consumer
+needs them. A local Position selects an entry; a PackedId holds a 16-bit group and a
+16-bit entry. For external values check the width before a cast: the runtime-ID
+methods `model.fields()`, `commands()` and `services()` do this themselves and
+check the actual catalog bounds.
 
-Owners, names, callable lvalues, slots, tables і views мають стабільні
-адреси та достатній lifetime. Після переприв'язування slot external
-synchronization лишається application responsibility.
-Borrowed results не подовжують referent lifetime й не утворюють snapshot.
-`readAs<T>` явно повертає owning copy. Lock для borrowed/encoded доступу
-охоплює весь період використання const object, а не тільки getter.
+The compile-time `read/write/call`, the typed `forEach`, the runtime `visit` and the erased
+encoded API are different routes to the same endpoints.
+`forEach`, range-for and `get` do not execute callbacks themselves.
+Numeric `As` conversions are checked; struct/array access needs the exact C++ T.
 
-[Application integration](user/ApplicationIntegration.md) і
-[borrowed contract](BorrowedNativeValues.md) показують практичні lifetime,
-snapshot та synchronization рішення.
+Owners, names, callable lvalues, slots, tables and views have stable
+addresses and sufficient lifetime. After rebinding a slot, external
+synchronization remains the application's responsibility.
+Borrowed results do not extend the referent's lifetime and do not form a snapshot.
+`readAs<T>` explicitly returns an owning copy. A lock for borrowed/encoded access
+covers the whole period of using the const object, not only the getter.
 
-## Encoded transport і resources
+[Application integration](user/ApplicationIntegration.md) and the
+[borrowed contract](BorrowedNativeValues.md) show the practical lifetime,
+snapshot and synchronization solutions.
 
-Віддалений consumer спочатку отримує complete packet. Encoded Model
-adapter приймає endpoint ID, payload bytes, response span і caller-owned
-Workspace. Core не володіє connections, Ready, requestId, retries або
+<a id="encoded-transport-і-resources"></a>
+
+## Encoded transport and resources
+
+A remote consumer first receives a complete packet. The encoded Model
+adapter takes an endpoint ID, payload bytes, a response span and a caller-owned
+Workspace. The core does not own connections, Ready, requestId, retries or the
 descriptor agreement state.
 
-Descriptor/Values paths обирає application; готовий приклад використовує
-`/telemetry/descriptor.bin` і `/telemetry/values.bin`. Замість старих
-schema/commands files consumer читає один descriptor і v3 Values.
-File indexes — позиції саме поточного filesystem; знаходьте path через
-LIST, якщо layout не закріплений вашим application contract.
+The Descriptor/Values paths are chosen by the application; the ready example uses
+`/telemetry/descriptor.bin` and `/telemetry/values.bin`. Instead of the old
+schema/commands files the consumer reads one descriptor and the v3 Values.
+The file indexes are positions in the current filesystem; find a path through
+LIST if the layout is not fixed by your application contract.
 
-Перевірте receive/reply sizes, `model.maxScratch()` та для Values
-`requiredWorkspace()`/`maxTokenSize()`. Local-object budget не є packet
-capacity. Один Values token неподільний; READ payload має вміщати
-найбільший Field. Resource cursor — provider-owned state; продовжуйте
-операцію з повернутого `next`, а не з самостійно вгаданого offset.
+Check the receive/reply sizes, `model.maxScratch()` and, for Values,
+`requiredWorkspace()`/`maxTokenSize()`. The local-object budget is not a packet
+capacity. One Values token is indivisible; the READ payload must hold the
+largest Field. The resource cursor is provider-owned state; continue an
+operation from the returned `next`, not from an offset you guessed yourself.
 
-Descriptor/Values fingerprint та canonical bytes не змінюються після
-додавання borrowed outputs. In-memory ABI змінюється окремо.
-Зберігайте дві перевірки: dispatch та endpoint status; віддавайте рівно
-committed payload bytes. Деталі — у [wire reference](WireV3.md),
-[transport walkthrough](user/TransportWalkthrough.md) та
+The Descriptor/Values fingerprint and the canonical bytes do not change after
+adding borrowed outputs. The in-memory ABI changes separately.
+Keep two checks: dispatch and the endpoint status; hand over exactly the
+committed payload bytes. The details are in the [wire reference](WireV3.md),
+the [transport walkthrough](user/TransportWalkthrough.md) and the
 [optional protocol example](../examples/structured_protocol/README.md).
 
 ## One way: the group tree, paths and handles
@@ -265,58 +279,66 @@ pinned v3.0 outputs (`tests/codegen/v30_output_hashes.json`) are removed.
 Historical hardware receipts keep their recorded v3.0 bytes as archived
 evidence and are not re-run.
 
-## Descriptor v3.1: імена типів і дерево груп
 
-Descriptor v3.1 з'явився адитивно (2026-11-20); тепер пристрій описують лише
-деревом груп ([вище](#one-way-the-group-tree-paths-and-handles)), тож його
-descriptor завжди v3.1. Імена типів увімкнені за замовчуванням: пристрій з
-enum чи struct надсилає їх і має відповідний fingerprint.
+<a id="descriptor-v31-імена-типів-і-дерево-груп"></a>
 
-| Ситуація | Що зробити |
+## Descriptor v3.1: type names and the group tree
+
+Descriptor v3.1 appeared additively (2026-11-20); now a device is described only by
+the group tree ([above](#one-way-the-group-tree-paths-and-handles)), so its
+descriptor is always v3.1. Type names are on by default: a device with an
+enum or a struct sends them and has the corresponding fingerprint.
+
+| Situation | What to do |
 | --- | --- |
-| Host зібраний з цим SDK (Dynamic client, UX, Inspector) | Нічого: hosts читають v3.1 і відмовляють v3.0 |
-| Host старший за цей SDK | Він відмовляє descriptor v3.1: перезберіть host; вимкнення імен не допоможе, descriptor лишається v3.1 |
-| Static SDK, згенерований зі старого descriptor | Перегенеруйте його; per-family symbols (`fields::`) замініть символами групи ([вище](#one-way-the-group-tree-paths-and-handles)) |
-| Пристрій без імен типів | `#define TELEMETRY_TYPE_NAMES 0` у `telemetry_config.hpp` пристрою на include path, або `-DTELEMETRY_TYPE_NAMES=0` для кожного translation unit; дерево лишається v3.1 |
-| Два типи з однаковим ім'ям (`DuplicateName`) | `TypeReflection<T>` з `typeName("...")` для одного з них або `noTypeName()` |
-| Записані сесії, прив'язані до fingerprint | Новий fingerprint відкриває нову сесію; старі записи відкриваються як раніше |
+| A host built with this SDK (Dynamic client, UX, Inspector) | Nothing: hosts read v3.1 and refuse v3.0 |
+| A host older than this SDK | It refuses descriptor v3.1: rebuild the host; switching the names off does not help, the descriptor stays v3.1 |
+| A static SDK generated from an old descriptor | Regenerate it; replace the per-family symbols (`fields::`) with the group's symbols ([above](#one-way-the-group-tree-paths-and-handles)) |
+| A device without type names | `#define TELEMETRY_TYPE_NAMES 0` in the device's `telemetry_config.hpp` on the include path, or `-DTELEMETRY_TYPE_NAMES=0` for every translation unit; the tree stays v3.1 |
+| Two types with the same name (`DuplicateName`) | `TypeReflection<T>` with `typeName("...")` for one of them, or `noTypeName()` |
+| Recorded sessions bound to the fingerprint | The new fingerprint opens a new session; the old recordings open as before |
 
-Значення `TELEMETRY_TYPE_NAMES` входить у structured ABI tag, як і
-`TELEMETRY_STRUCTURED_LOCAL_BYTES`: перезберіть усі translation units і
-object files SDK з однаковими перемикачами, інакше compiled SDK sources не
-злінкуються. Translation unit, у якого на include path немає
-`telemetry_config.hpp`, мовчки бере значення за замовчуванням.
+The value of `TELEMETRY_TYPE_NAMES` is part of the structured ABI tag, like
+`TELEMETRY_STRUCTURED_LOCAL_BYTES`: rebuild all translation units and
+SDK object files with the same switches, otherwise the compiled SDK sources will not
+link. A translation unit that has no
+`telemetry_config.hpp` on its include path silently takes the default value.
 
-Дерево груп — єдина форма. `Model{branches...}` дає шляхи (`adc/channel1/Gain`)
-і named handles (`telemetry::endpoint<model, "adc/channel1/Gain">`) замість
-позиційних IDs. Перенесена модель може отримати інші IDs, бо в дереві позицію
-групи рахують у pre-order, спільно для всіх трьох families; шляхи від цього не
-змінюються. [Model: group tree](user/Model.md#group-tree-модель-із-файлів-гілок),
-[release note](ReleaseNotes.md#сумісність-старі-hosts-і-новий-пристрій).
+The group tree is the only form. `Model{branches...}` gives paths (`adc/channel1/Gain`)
+and named handles (`telemetry::endpoint<model, "adc/channel1/Gain">`) instead of
+positional IDs. A migrated model may get different IDs, because in a tree the position
+of a group is counted in pre-order, shared by all three families; the paths do not
+change because of this. [Model: group tree](user/Model.md#group-tree-a-model-from-branch-files),
+[release note](ReleaseNotes.md#compatibility-old-hosts-and-a-new-device).
 
-## Перевірка перенесення
+<a id="перевірка-перенесення"></a>
 
-1. Зберіть і виконайте [QuickStart](../examples/user_guide/QuickStart.cpp)
-   потрібним compiler; перезберіть весь consumer із current headers/sources.
-2. Перевірте ваші getter/setter/Command/Service: exact types, status,
-   refusal-before-mutation та required side effects.
-3. Перевірте IDs, lifetime, borrowed data stability, synchronized reads,
-   повний frame receive/reply та capacities.
-4. Для custom UI перевірте збереження units/defaults/labels/persistence;
-   descriptor передає форму даних, ці semantics належать consumer.
-5. Виконайте відповідні [maintained checks](../tests/README.md) та власну
-   application integration перевірку. Host чи ARM compile evidence не
-   означає runtime перевірки вашої MCU прошивки.
+## Checking the migration
 
-## Походження попередніх результатів
+1. Build and run [QuickStart](../examples/user_guide/QuickStart.cpp)
+   with the compiler you need; rebuild the whole consumer with the current headers/sources.
+2. Check your getter/setter/Command/Service: exact types, status,
+   refusal-before-mutation and the required side effects.
+3. Check the IDs, lifetime, borrowed data stability, synchronized reads,
+   the complete frame receive/reply and the capacities.
+4. For a custom UI check that the units/defaults/labels/persistence are kept;
+   the descriptor passes the shape of the data, these semantics belong to the consumer.
+5. Run the corresponding [maintained checks](../tests/README.md) and your own
+   application integration check. Host or ARM compile evidence does not
+   mean a runtime check of your MCU firmware.
 
-[Stage 15 freeze checkpoint](StructuredTelemetryV3FreezeQualification.md)
-і [Stage 20 qualification](StructuredTelemetryV3FinalQualification.md)
-описують свої recorded source identities, measured evidence та CI.
-Їхні результати не є автоматичним підтвердженням нового consumer чи commit.
+<a id="походження-попередніх-результатів"></a>
 
-Попередній великий stage-by-stage migration document збережено byte for
-byte у зовнішньому архіві перед заміною цією current API картою.
-Inventory і перевірку архіву описує
-[Repository maintenance](RepositoryMaintenance.md). Receipts не
-перепозначаються під новий source SHA.
+## Where the earlier results come from
+
+The [Stage 15 freeze checkpoint](StructuredTelemetryV3FreezeQualification.md)
+and the [Stage 20 qualification](StructuredTelemetryV3FinalQualification.md)
+(both historical records, kept in Ukrainian)
+describe their own recorded source identities, measured evidence and CI.
+Their results are not an automatic confirmation of a new consumer or commit.
+
+The earlier large stage-by-stage migration document was kept byte for
+byte in an external archive before it was replaced by this map of the current API.
+The inventory and the check of the archive are described in
+[Repository maintenance](RepositoryMaintenance.md). The receipts are not
+relabelled for a new source SHA.
