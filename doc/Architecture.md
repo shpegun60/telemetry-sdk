@@ -34,7 +34,7 @@ commands and the order of the first integration are in the [guide](user/README.m
 | `lib/resource` | Flat file names, providers, opaque cursors, lazy file views and the LIST/STAT/READ/WRITE/SAVE packet protocol | [Resource](../lib/resource/README.md) |
 | `lib/client` | The async FIFO client, portable callbacks/deadlines and the optional native RPC packet engine | [Client](../lib/client/README.md) |
 | `lib/integration` | The optional Descriptor/Values providers, the TEQ1 server, the RPC mailbox/session pool and the client backends | [Modules](Modules.md) |
-| `tools/telemetry_codegen` | A host tool: Descriptor → C++/JS/TS/Qt SDK | [Generator](CodeGenerator.md) |
+| `tools/telemetry_codegen` | A host tool: Descriptor → C++/JS/TS SDK (targets `cpp`, `ts`, `js`) | [Generator](CodeGenerator.md) |
 
 `lib/wire` and `lib/common` hold the shared byte contracts and callable utilities.
 They are low-level dependencies of the five modules, without a Model/Resource runtime.
@@ -42,8 +42,8 @@ They are low-level dependencies of the five modules, without a Model/Resource ru
 and the [web parser](../tests/structured/client/README.md) a consumer of Descriptor/Values.
 
 The generic resource does not depend on the telemetry or reflection libraries.
-Its filesystem works with arbitrary byte providers. `resource_telemetry`
-explicitly adds Descriptor/Values; the independent `resource_telemetry_rpc` adds
+Its filesystem works with arbitrary byte providers. The CMake component
+`resource_adapter` explicitly adds Descriptor/Values; the independent `rpc_server` adds
 RpcMailbox. The independent component `rpc_client` adds only the client and the
 header-only Codec. Every CMake component pulls in the dependencies of the selected
 adapters; the session pool adds the server module.
@@ -206,7 +206,7 @@ on complete examples.
 
 The [test index](../tests/README.md) routes to the supported runners.
 The [freeze contract](../tests/structured/freeze/contract.json) fixes the wire constants,
-goldens, 11 default technical ceilings, the ABI revision and the dependency pins.
+goldens, the 14 default technical ceilings (the `limits` object of that file), the ABI revision and the dependency pins.
 Host execution, sanitizer findings, ARM compile/link/disassembly, individual
 stack frames and H7S runtime measurements have different limits of evidence.
 
