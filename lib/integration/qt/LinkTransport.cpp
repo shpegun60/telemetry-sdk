@@ -21,6 +21,9 @@
 
 namespace telemetry::integration::qt {
 namespace {
+// How long past its limit a request's exchange is kept before the transport
+// gives the connection up: longer than the session's 100 ms backstop pass.
+constexpr int requestGraceMs = 250;
 namespace rc = resource::protocol::client;
 namespace ew = telemetry::protocol::encoded;
 using Op = resource::protocol::Op;
@@ -102,6 +105,8 @@ struct LinkTransport::Impl {
 	{
 		Q_ASSERT(link && framer);
 		timeout.setSingleShot(true);
+		// A coarse timer may fire up to 5 % early: before a long request's own limit.
+		timeout.setTimerType(Qt::PreciseTimer);
 		discoveryTimeout.setSingleShot(true);
 		QObject::connect(link.get(), &Link::opened, &owner, [this] {
 			// The link is open: the deadline set for opening is over, and the first
@@ -569,6 +574,13 @@ bool LinkTransport::canStage() const noexcept
 	       impl_->device.bytesToWrite() == 0;
 }
 
+QString LinkTransport::refusal(const telemetry::client::Packet& packet) const
+{
+	return packetTimeoutMs(packet) == 0
+	           ? impl_->options.medium + QStringLiteral(" cannot carry this packet")
+	           : QString{};
+}
+
 bool LinkTransport::stage(telemetry::client::Packet packet)
 {
 	if (!canStage() || !packet)
@@ -587,7 +599,18 @@ bool LinkTransport::stage(telemetry::client::Packet packet)
 		return false;
 	// The framer is switched only once the packet is really sent: a staged
 	// packet may still be discarded, and then nothing about the stream changed.
-	impl_->exchangeMs = deadline;
+	// The request's own time limit, when one is behind the packet, is how long
+	// the exchange waits, and a little more: the request ends at its limit with
+	// its own Timeout, which the session's passes, 100 ms apart, find before the
+	// transport gives the connection up. The medium's rule or the exchange
+	// timeout bounds the exchanges that carry no request.
+	impl_->exchangeMs =
+	    packet.timeoutMs != 0
+	        ? static_cast<int>(std::min<std::uint32_t>(
+	              packet.timeoutMs,
+	              static_cast<std::uint32_t>(std::numeric_limits<int>::max() - requestGraceMs))) +
+	              requestGraceMs
+	        : deadline;
 	impl_->resourceStaged = resource;
 	impl_->resourceOperation = packet.resourceOperation;
 	impl_->tx = std::move(bytes);
@@ -652,6 +675,6 @@ bool LinkTransport::supportsResourceReplies() const noexcept
 
 void LinkTransport::setTimeout(int milliseconds) noexcept
 {
-	impl_->timeoutMs = std::clamp(milliseconds, 1, 60000);
+	impl_->timeoutMs = milliseconds == 0 ? 10000 : std::clamp(milliseconds, 1, 60000);
 }
 } // namespace telemetry::integration::qt

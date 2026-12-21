@@ -19,7 +19,13 @@ sockets:
   delivers the exact packed Descriptor; a link that reports its loss twice is
   reported once; a broken frame, a silent peer and a zero session give their
   errors with the medium's own name (`MEMORY`), and the transport ends locally
-  quiescent each time.
+  quiescent each time. A request's exchange waits as long as the request's own
+  time limit, not the exchange timeout (which still bounds one that carries no
+  request); a packet the medium cannot carry is refused and not staged; over a
+  session the exchange timeout stays the transport's own unless set, a refused
+  request ends `Unsupported` at once with the one behind it served, and a device
+  of the epoch profile is refused in words that say so; the reader's wake-up
+  when it stops at its bound is not lost.
 - **Push** (`Push.cpp`): device-pushed values over the real TCP transport and
   the native server with a `SubscriptionEndpoint` in its files. A `Subscriber`
   writes `subscribe.bin`; pushes then arrive between replies, just before an
@@ -50,7 +56,13 @@ it byte for byte. Record it again only on purpose, on a revision whose
 transport behaviour is meant to be the new reference, and say why in the
 commit.
 
-The error texts in it are part of what is compared: `TCP exchange timed out`
-and `Malformed or oversized TCP frame` come from `LinkTransport` with the medium
-named by `TcpTransport`; `The remote host closed the connection` is Qt's own
+The silent peer's line was changed on purpose when an exchange began to wait
+as long as its request: that request now asks for 2 s (it carried the default 30
+s, which the exchange timeout used to cut at 2 s), ends `Timeout` (7, not
+`Cancelled`, 6) at its own limit, and the connection's error is the session's
+own ("Session is no longer current; reconnect explicitly") because the session
+sees the recovery before the transport gives the exchange up.
+
+The error texts in it are part of what is compared: `Malformed or oversized TCP
+frame` comes from `LinkTransport` with the medium named by `TcpTransport`; `The remote host closed the connection` is Qt's own
 text for the socket error the link reports first.

@@ -230,8 +230,7 @@ TcpLink::TcpLink(qint64 readBufferBytes, QObject* parent)
 	};
 	device_.consumed_ = [this](qint64 bytes) {
 		auto* reader = reader_;
-		const bool wasFull = reader->bound > 0 && reader->unread.load() >= reader->bound;
-		reader->unread -= bytes;
+		const bool wasFull = detail::releaseUnread(reader->unread, reader->bound, bytes);
 		// The reader stopped at its bound: it takes the rest now there is room.
 		if (wasFull)
 			QMetaObject::invokeMethod(

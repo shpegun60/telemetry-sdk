@@ -829,6 +829,21 @@ void explicitTimeout()
 	run.line("end");
 }
 
+// A timeout set and then taken back: zero is the automatic airtime budget again,
+// as it is before any is set.
+void automaticTimeoutRestored()
+{
+	Run run("automatic-restored", Profile::Full, [](unsigned, bool encoded) {
+		return encoded ? Act::Drop : Act::Reply;
+	});
+	run.transport.setTimeout(300);
+	run.transport.setTimeout(0);
+	run.connect(5);
+	run.exchange(5, 1);
+	run.deadline(ew::headerBytes, ew::headerBytes + 4, 115200);
+	run.line("end");
+}
+
 void malformedDiscovery()
 {
 	Run run("malformed-discovery", Profile::Full, [](unsigned number, bool) {
@@ -967,6 +982,7 @@ int main(int argc, char** argv)
 	silentExchange();
 	silentExchangeSlowLine();
 	explicitTimeout();
+	automaticTimeoutRestored();
 	malformedDiscovery();
 	malformedEncoded();
 	damagedFrame();

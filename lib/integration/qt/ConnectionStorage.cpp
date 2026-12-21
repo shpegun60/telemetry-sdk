@@ -72,6 +72,15 @@ client::Packet ConnectionStorage::progressTransport(DeviceTransport* transport)
 		(void)inspector.onSendAccepted(inspector.session(), remoteRequestId);
 	}
 	const auto packet = inspector.nextPacket();
+	if (transport && packet && transport->canStage()) {
+		// A packet the medium can never carry is not sent and not kept waiting:
+		// its request ends here, and the ones behind it go on.
+		if (!transport->refusal(packet).isEmpty()) {
+			backend.cancel(client::Status::Unsupported);
+			inspector.process(now());
+			return packet;
+		}
+	}
 	if (transport && packet && transport->canStage() && transport->stage(packet)) {
 		if (inspector.prepareHandoff(packet.session, packet.requestId)) {
 			// A Resource Write or Save is raw Resource bytes, not an Encoded packet.
@@ -183,6 +192,13 @@ void FilesOnlyStorage::progressTransport(DeviceTransport* transport)
 		(void)client.onSendAccepted(client.session(), remoteRequestId);
 	}
 	const auto packet = client.nextPacket();
+	if (transport && packet && transport->canStage()) {
+		if (!transport->refusal(packet).isEmpty()) {
+			backend.cancel(client::Status::Unsupported);
+			client.process(now());
+			return;
+		}
+	}
 	if (transport && packet && transport->canStage() && transport->stage(packet)) {
 		if (client.prepareHandoff(packet.session, packet.requestId)) {
 			remoteRequestId = packet.requestId;

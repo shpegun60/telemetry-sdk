@@ -24,11 +24,24 @@
 #include <QtCore/QByteArray>
 #include <QtCore/QIODevice>
 #include <QtCore/QThread>
+#include <atomic>
 #include <deque>
 #include <functional>
 
 namespace telemetry::integration::qt {
 class TcpLinkReader;
+
+namespace detail {
+// The owner's release of bytes it has read from the unread count; true when the
+// reader had stopped at its bound before this release and must be told to take
+// the rest. One atomic step: the count before the subtraction is the answer, so a
+// reader that fills to the bound while the owner is releasing is never missed.
+inline bool releaseUnread(std::atomic<qint64>& unread, qint64 bound, qint64 bytes) noexcept
+{
+	const auto before = unread.fetch_sub(bytes);
+	return bound > 0 && before >= bound;
+}
+} // namespace detail
 
 // The owner thread's side of the socket: the pieces the reader received, in
 // order, each with its arrival, and the writes handed to the reader.

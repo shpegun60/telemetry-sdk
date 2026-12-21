@@ -14,6 +14,7 @@
 #include <wire/ReadManyWire.hpp>
 #include <wire/BatchWire.hpp>
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QString>
 #include <array>
 #include <memory>
 #include <optional>

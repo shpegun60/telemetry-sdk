@@ -273,6 +273,28 @@ explicit-timeout wire 022206544551310102040205010102010101010101010101010103d007
 explicit-timeout state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 explicit-timeout deadline budget=300ms firedInsideWindow=1
 explicit-timeout end
+automatic-restored connect session=5 baud=115200
+automatic-restored event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
+automatic-restored wire (delimiter)
+automatic-restored wire 020b02010101010101010103076000
+automatic-restored wire 02070202010101035dc000
+automatic-restored wire 020f0203010101010101010101010103062800
+automatic-restored wire 02070302010101035c3c00
+automatic-restored wire 0216030401010101010101010101010301040205010103f9eb00
+automatic-restored wire 02070302020101035c7800
+automatic-restored wire 020f0303020101010101010101010103ffef00
+automatic-restored wire 02070302030101035d8400
+automatic-restored wire 020f0303030101010101010101010103022c00
+automatic-restored state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+automatic-restored canStage=1
+automatic-restored stage=1 canStage=0
+automatic-restored sendStaged=1
+automatic-restored event packetAccepted session=5 id=1
+automatic-restored event transportError "Serial exchange timed out"
+automatic-restored wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
+automatic-restored state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+automatic-restored deadline budget=5007ms firedInsideWindow=1
+automatic-restored end
 malformed-discovery connect session=5 baud=115200
 malformed-discovery event transportError "Invalid serial Descriptor discovery reply"
 malformed-discovery wire (delimiter)

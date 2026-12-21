@@ -40,12 +40,14 @@ public:
 	static std::uint32_t maxBaudRate() noexcept;
 	static std::uint32_t exchangeTimeoutMs(std::size_t requestBody, std::size_t responseBody,
 	                                       std::uint32_t baud, std::uint32_t marginMs) noexcept;
-	bool epochSession() const noexcept;
+	bool epochSession() const noexcept override;
 	// The port takes a frame in one write; a smaller limit (for tests) makes it
 	// accept less, which fails the exchange.
 	void setWriteChunkBytes(int bytes) noexcept override;
-	// Explicit absolute deadline for future exchanges; overrides automatic airtime budgeting.
+	// Explicit deadline for future exchanges that carry no request of their own;
+	// overrides automatic airtime budgeting. Zero restores the automatic budget.
 	void setTimeout(int milliseconds) noexcept override;
+	QString refusal(const telemetry::client::Packet& packet) const override;
 
 protected:
 	int discoveryExchangeTimeoutMs(std::size_t requestBytes) const noexcept override;
