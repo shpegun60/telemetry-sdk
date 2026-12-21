@@ -1,168 +1,183 @@
-# Від байтів UART/TCP до значення або файла
+<a id="від-байтів-uarttcp-до-значення-або-файла"></a>
 
-Автори: Ruslan Kovtun (shpegun60), codexAi. MIT.
+# From UART/TCP bytes to a value or a file
 
-Цей посібник проходить повний шлях: клієнт готує запит, транспорт збирає
-його з порцій байтів, застосунок викликає потрібний handler і передає відповідь
-назад. Endpoint declarations описані в [Native API](NativeApi.md), metadata
-composition та encoded contracts — у [Model](Model.md#encoded-api-catalog-index-або-modelview).
-[TransportAndResources.md](TransportAndResources.md) пояснює transport/file
-integration; [API Overview](APIOverview.md) допомагає вибрати точку входу.
+Authors: Ruslan Kovtun (shpegun60), codexAi. MIT.
 
-Можна почати з одного з двох маршрутів:
+This guide walks the whole path: the client prepares a request, the transport
+assembles it from chunks of bytes, the application calls the right handler and
+passes the reply back. The endpoint declarations are described in the
+[Native API](NativeApi.md), the metadata composition and the encoded
+contracts in [Model](Model.md#encoded-api-catalog-index-або-modelview).
+[TransportAndResources.md](TransportAndResources.md) explains the transport
+and file integration; the [API Overview](APIOverview.md) helps you choose an
+entry point.
 
-| Що передає клієнт | Куди застосунок передає повний запит |
+You can start with one of two routes:
+
+| What the client sends | Where the application passes the complete request |
 | --- | --- |
-| Операцію над Field, Command або Service, packed ID та canonical payload | `telemetry::readFieldEncoded`, `writeFieldEncoded`, `executeCommandEncoded`, `callServiceEncoded` |
-| LIST, STAT, READ, WRITE або SAVE для файла | `resource::protocol::process` |
+| An operation on a Field, Command or Service, a packed ID and a canonical payload | `telemetry::readFieldEncoded`, `writeFieldEncoded`, `executeCommandEncoded`, `callServiceEncoded` |
+| LIST, STAT, READ, WRITE or SAVE for a file | `resource::protocol::process` |
 
-Перший маршрут достатній для читання налаштування, його зміни чи виклику
-методу. Другий додає іменовані файли: готові байти, власне сховище,
-descriptor Model або поточні Field values. Обидва handlers синхронні;
-прийом, відправлення, стан підключення та порції UART/TCP організує застосунок.
-Приклади нижче вибрали compiled ModelView functions. Той самий transport може
-викликати family catalog `index()` без Model; реальні methods та dependencies
-зібрані у [Model: Encoded API](Model.md#encoded-api-catalog-index-або-modelview).
-Canonical payload не є UART/TCP frame: application має відокремити повне
-повідомлення перед будь-яким із цих синхронних викликів.
+The first route is enough to read a setting, change it or call a method. The
+second adds named files: ready bytes, your own storage, the Model descriptor or
+the current Field values. Both handlers are synchronous; receiving, sending,
+the connection state and the UART/TCP chunks are organized by the application.
+The examples below chose the compiled ModelView functions. The same transport
+can call the family catalog `index()` without a Model; the real methods and
+dependencies are collected in
+[Model: Encoded API](Model.md#encoded-api-catalog-index-або-modelview). A
+canonical payload is not a UART/TCP frame: the application has to separate the
+complete message before any of these synchronous calls.
 
-## 1. Спочатку визначте межі повідомлення
+<a id="1-спочатку-визначте-межі-повідомлення"></a>
 
-Один виклик UART callback або TCP `recv()` повертає **chunk**, тобто порцію
-байтів. Chunk може містити половину запиту, кінець одного й початок іншого
-або кілька повних запитів. Його розмір не є довжиною packet.
+## 1. First define the message boundaries
+
+One UART callback or one TCP `recv()` returns a **chunk**, that is, a portion
+of bytes. A chunk may hold half of a request, the end of one and the start of
+another, or several complete requests. Its size is not the length of a packet.
 
 ```text
-байти від UART/TCP
-    -> збирач повного frame у застосунку
-    -> один complete packet
-    -> encoded Model handler або resource::protocol::process
-    -> байти відповіді
-    -> frame відповіді
-    -> передача UART/TCP до завершення
+bytes from UART/TCP
+    -> the application's complete-frame assembler
+    -> one complete packet
+    -> encoded Model handler or resource::protocol::process
+    -> reply bytes
+    -> reply frame
+    -> UART/TCP transmission until it completes
 ```
 
-Робочий application приклад із фіксованими buffers та окремим Api facade —
+A working application example with fixed buffers and a separate Api facade is
 [examples/device_integration](../../examples/device_integration/README.md).
-Його framing визначений у самому прикладі. Це код застосунку, який можна
-адаптувати до свого callback; готовий UART/TCP driver бібліотека не створює.
+Its framing is defined in the example itself. It is application code that can
+be adapted to your own callback; the library creates no ready UART/TCP driver.
 
-Для цього runnable прикладу frame має точний вигляд:
+For this runnable example the frame has this exact form:
 
 ```text
 u16 LE bodyBytes | body[bodyBytes]
 ```
 
-`bodyBytes` не включає двобайтовий prefix і має бути в діапазоні 1..128.
-Перший byte body вибирає маршрут:
+`bodyBytes` does not include the two-byte prefix and has to be in the range
+1..128. The first byte of the body selects the route:
 
-| Route | Request body після route byte | Reply body після route byte |
+| Route | Request body after the route byte | Reply body after the route byte |
 | --- | --- | --- |
 | Direct=1 | `u8 operation, u32 LE packedId, canonical payload` | `u8 dispatch, u8 endpointStatus, response payload` |
-| Resource=2 | Один generic LIST/STAT/READ/WRITE/SAVE packet | Один generic resource reply packet |
+| Resource=2 | One generic LIST/STAT/READ/WRITE/SAVE packet | One generic resource reply packet |
 
-Невідома route або неповний direct header у **вже повному** body одержує
-application error `[route=0, InvalidPacket=1]`: frame `02 00 00 01`.
-Це окремий error envelope прикладу, а не telemetry dispatch або resource status.
+An unknown route or an incomplete direct header in an **already complete**
+body gets the application error `[route=0, InvalidPacket=1]`: the frame
+`02 00 00 01`. This is the example's own error envelope, not a telemetry
+dispatch or a resource status.
 
-Відповідь також має `u16 LE bodyBytes` prefix. Route та цей prefix —
-**application contract прикладу**, а canonical payload і resource packet
-мають свої library contracts. Наприклад, framed LIST із cursor 0:
+The reply also has a `u16 LE bodyBytes` prefix. The route and this prefix are
+the **application contract of the example**, while the canonical payload and
+the resource packet have their own library contracts. For example, a framed
+LIST with cursor 0:
 
 ```text
 0A 00 | 02 | 01 00 00 00 00 00 00 00 00
 length   route   LIST + u64 cursor
 ```
 
-Для читання Period із `FieldId::Period=0` у тому самому project frame такий:
+To read Period with `FieldId::Period=0` the frame in the same project is:
 
 ```text
 06 00 | 01 | 01 | 00 00 00 00
 length   route   Read   packed ID
 ```
 
-Коли поточний Period дорівнює 10, його повна framed відповідь:
+When the current Period is 10, its complete framed reply is:
 
 ```text
 07 00 | 01 | 00 | 00 | 0A 00 00 00
 length   route   dispatch   endpointStatus   u32 Period
 ```
 
-Нуль endpointStatus для Field read тут є правилом application envelope;
-encoded Field read повертає тільки dispatch та written.
+The zero endpointStatus for a Field read is a rule of the application envelope
+here; an encoded Field read returns only dispatch and written.
 
-Receiver зберігає неповний frame у `std::array`, приймає chunks через
-`app::api::StreamReceiver::feed` і викликає sink лише для повної framed
-відповіді. Sink синхронно споживає або копіює цю відповідь: його borrowed
-span не можна зберегти для майбутнього UART DMA, бо receiver повторно
-використає buffer після callback. Для асинхронної передачі sink копіює bytes
-у свій TX slot, який живе до завершення send.
+The receiver keeps the incomplete frame in a `std::array`, accepts chunks
+through `app::api::StreamReceiver::feed` and calls the sink only for a
+complete framed reply. The sink consumes or copies this reply synchronously:
+its borrowed span cannot be kept for a future UART DMA, because the receiver
+reuses the buffer after the callback. For an asynchronous transmission the
+sink copies the bytes into its own TX slot, which lives until the send ends.
 
-`app::api::onCompletePacket` приймає вже повний body **без** length prefix.
-`StreamReceiver::feed` приймає raw chunks **із** prefix. Не знімайте prefix
-двічі й не передавайте незавершений chunk прямо в facade. Перевіряйте
-`ReceiveStatus`, а sink не повинен рекурсивно викликати `feed()` на тому
-самому receiver.
+`app::api::onCompletePacket` accepts an already complete body **without** the
+length prefix. `StreamReceiver::feed` accepts raw chunks **with** the prefix.
+Do not strip the prefix twice and do not pass an unfinished chunk straight to
+the facade. Check `ReceiveStatus`, and the sink must not call `feed()`
+recursively on the same receiver.
 
-Збирач має виконувати такі кроки:
+The assembler has to do these steps:
 
-1. Зберегти неповний prefix між викликами прийому.
-2. Прочитати оголошену довжину та перевірити її до копіювання body.
-3. Накопичити рівно стільки байтів у buffer з фіксованою capacity.
-4. Передати один повний body у handler. У prefix/body не повинно лишитися
-   невикористаного хвоста buffer.
-5. Почати наступний prefix і продовжити обробку залишку того самого chunk.
+1. Keep an incomplete prefix between receive calls.
+2. Read the announced length and check it before copying the body.
+3. Accumulate exactly that many bytes in a buffer of fixed capacity.
+4. Pass one complete body to the handler. No unused tail of the buffer may be
+   left in the prefix or body.
+5. Start the next prefix and continue with the remainder of the same chunk.
 
-Наприклад, прийшли тільки prefix та перші три байти body: handler ще не
-викликається. Наступний chunk завершує body: handler викликається один раз.
-Якщо після нього в тому самому chunk уже є другий frame, збирач обробляє його
-окремо. Збережений стан прийому належить конкретному підключенню.
+For example, only the prefix and the first three bytes of the body arrived:
+the handler is not called yet. The next chunk completes the body: the handler
+is called once. If after it the same chunk already holds a second frame, the
+assembler handles it separately. The stored receive state belongs to a
+specific connection.
 
-Оголошена довжина більша за capacity є помилкою framing. Застосунок скидає
-незавершений frame і відновлює відому межу потоку: для TCP це може бути нове
-підключення; для UART потрібне визначене ним правило відновлення межі.
-Просто прийняти наступний байт як новий prefix недостатньо: він може бути
-частиною відкинутого body. Таймаут неповного frame також обробляє транспорт.
+An announced length greater than the capacity is a framing error. The
+application drops the unfinished frame and restores a known stream boundary:
+for TCP this may be a new connection; for UART it needs a boundary-recovery
+rule that the application defines. Simply accepting the next byte as a new
+prefix is not enough: it may be part of the discarded body. The timeout of an
+incomplete frame is also handled by the transport.
 
-У `StreamReceiver` нульова або більша за 128 довжина переводить receiver
-у failed стан. Подальші chunks відхиляються до `reset()` на новій відомій
-межі потоку. `reset()` після disconnect також прибирає старий неповний frame;
-receiver не шукає довільно наступний можливий prefix.
+In `StreamReceiver` a length of zero or above 128 puts the receiver into the
+failed state. Later chunks are rejected until `reset()` on a new known stream
+boundary. `reset()` after a disconnect also removes the old incomplete frame;
+the receiver does not search at random for the next possible prefix.
 
-Помилка **вмісту вже повного packet** обробляється окремо. Наприклад, невідома
-resource операція або `final=2` дає `InvalidData`; межа наступного frame
-залишається відомою, тому нове підключення для цієї помилки не потрібне.
+An error in the **content of an already complete packet** is handled
+separately. For example, an unknown resource operation or `final=2` gives
+`InvalidData`; the boundary of the next frame stays known, so a new connection
+is not needed for this error.
 
-## 2. Маршрут без файлів: читання та зміна Field
+<a id="2-маршрут-без-файлів-читання-та-зміна-field"></a>
 
-Відкрийте [Encoded.cpp](../../examples/user_guide/Encoded.cpp). Там є Device,
-Model, Workspace, побайтове кодування ID та повний `onCompletePacket`.
-Нижче bytes показані для його окремої Model з Config, Increment та Report.
-Власний header цього прикладу має вигляд:
+## 2. The route without files: reading and changing a Field
+
+Open [Encoded.cpp](../../examples/user_guide/Encoded.cpp). It has a Device, a
+Model, a Workspace, byte-by-byte encoding of the ID and a complete
+`onCompletePacket`. Below, the bytes are shown for its separate Model with
+Config, Increment and Report. The example's own header looks like this:
 
 ```text
 u8 operation | u32 LE packedId | canonical payload
 Read=1         Write=2           Command=3        Service=4
 ```
 
-Цей header належить **прикладу**. Telemetry визначає canonical payload та
-encoded API, а header, status envelope і framing вибирає застосунок.
-Не змішуйте ці коди з resource LIST/STAT/READ/WRITE/SAVE.
+This header belongs to the **example**. Telemetry defines the canonical
+payload and the encoded API, while the header, the status envelope and the
+framing are chosen by the application. Do not mix these codes with the
+resource LIST/STAT/READ/WRITE/SAVE.
 
-| Код Direct | Операція | Що вона робить | Payload запиту | Успішна відповідь |
+| Direct code | Operation | What it does | Request payload | Successful reply |
 | --- | --- | --- | --- | --- |
-| 1 | Read | Викликає getter вибраного Field | Порожній | Canonical значення Field |
-| 2 | Write | Передає нове значення setter вибраного Field | Canonical значення того самого типу, що Field | `WriteResult`, без value payload |
-| 3 | Command | Викликає прикладну дію, наприклад Reset або Configure | Порожній або один canonical Request відповідно до сигнатури | `CommandResult`, без response payload |
-| 4 | Service | Викликає метод із результатом, наприклад ReadReport | Порожній або один canonical Request відповідно до сигнатури | `ServiceStatus` та canonical Response; для void response payload порожній |
+| 1 | Read | Calls the getter of the selected Field | Empty | The canonical Field value |
+| 2 | Write | Passes a new value to the setter of the selected Field | A canonical value of the same type as the Field | `WriteResult`, no value payload |
+| 3 | Command | Calls an application action, for example Reset or Configure | Empty or one canonical Request according to the signature | `CommandResult`, no response payload |
+| 4 | Service | Calls a method with a result, for example ReadReport | Empty or one canonical Request according to the signature | `ServiceStatus` and a canonical Response; for a void response the payload is empty |
 
-Read/Write/Command/Service — **операції протоколу прикладу**. Reset,
-Configure та інші назви — **команди вашого Device**, оголошені через
-`command(...)`. Бібліотека не має загального wire-коду Reset: його packed ID
-визначає позиція у ваших Command catalogs. Operation вибирає родину, ID —
-конкретний endpoint усередині неї.
+Read/Write/Command/Service are **operations of the example's protocol**.
+Reset, Configure and the other names are **commands of your Device**, declared
+through `command(...)`. The library has no general wire code for Reset: its
+packed ID is set by the position in your Command catalogs. The operation
+selects the family, the ID selects a specific endpoint inside it.
 
-У прикладі Field `Config` має тип:
+In the example the Field `Config` has the type:
 
 ```cpp
 struct Config {
@@ -171,208 +186,228 @@ struct Config {
 };
 ```
 
-Його payload має п'ять байтів: u32 LE та один bool byte. C++ padding у payload
-не потрапляє. Packed ID дорівнює нулю: група 0, entry 0 у родині Fields. У
-Model із дерева груп його дає шлях, `telemetry::idOf<model, "device/Config">()`,
-або handle (`config.id`). Command 0 та Service 0 мають окремі адресні простори,
-тому операція потрібна для вибору таблиці.
+Its payload has five bytes: a u32 LE and one bool byte. The C++ padding does
+not get into the payload. The packed ID is zero: group 0, entry 0 in the
+Fields family. In a Model built from a tree of groups it is given by a path,
+`telemetry::idOf<model, "device/Config">()`, or by a handle (`config.id`).
+Command 0 and Service 0 have separate address spaces, so the operation is
+needed to select the table.
 
-Для читання Config клієнт готує повний body `01 00 00 00 00`. Handler
-перевіряє header, відхиляє зайвий payload для Read і викликає:
+To read Config the client prepares the complete body `01 00 00 00 00`. The
+handler checks the header, rejects an extra payload for Read and calls:
 
 ```cpp
 namespace ts = telemetry;
 
-// view, workspace та buffers належать застосунку й уже живі.
+// view, workspace and the buffers belong to the application and are already alive.
 const auto result = ts::readFieldEncoded(view, id, output, workspace);
 if (result.dispatch == ts::DispatchStatus::Ok) {
     const auto payload = output.first(result.written);
-    // Закодувати status envelope і передати саме цей payload.
+    // Encode the status envelope and pass exactly this payload.
     (void)payload;
 }
 ```
 
-Config `{400, true}` повертається canonical bytes `90 01 00 00 01`.
-Клієнт декодує їх через [standalone `telemetry::decode`](CodecAndWorkspace.md#public-codec-api-і-statuses):
-у existing `Config`, scoped Workspace result або explicit caller-owned Lease.
-Він перевіряє dispatch status та точну довжину перед decode.
+Config `{400, true}` returns the canonical bytes `90 01 00 00 01`. The client
+decodes them with the [standalone `telemetry::decode`](CodecAndWorkspace.md#public-codec-api-і-statuses):
+into an existing `Config`, a scoped Workspace result or an explicit
+caller-owned Lease. It checks the dispatch status and the exact length before
+decoding.
 
-Щоб установити `{900, false}`, клієнт кодує payload `84 03 00 00 00` і надсилає
-body `02 00 00 00 00 84 03 00 00 00`. Handler передає тільки payload:
+To set `{900, false}`, the client encodes the payload `84 03 00 00 00` and
+sends the body `02 00 00 00 00 84 03 00 00 00`. The handler passes only the
+payload:
 
 ```cpp
 const auto result = ts::writeFieldEncoded(view, id, input, workspace);
 if (result.dispatch == ts::DispatchStatus::Ok) {
     const auto setterResult = result.endpointStatus;
-    // Applied, InvalidValue, Busy, ReadOnly тощо — результат endpoint.
+    // Applied, InvalidValue, Busy, ReadOnly and so on are the endpoint's result.
     (void)setterResult;
 }
 ```
 
-У `Encoded.cpp` setter дозволяє `limit` від 1 до 10000. Тому `{0, false}`
-проходить wire decode, викликає setter і повертає
-`dispatch=Ok, endpointStatus=InvalidValue`. Заміна bool byte на `02` дає
-`dispatch=InvalidPayload` під час decode і setter не викликає. Політику
-діапазону реалізує setter; descriptor цього діапазону не містить.
+In `Encoded.cpp` the setter allows `limit` from 1 to 10000. So `{0, false}`
+passes the wire decode, calls the setter and returns
+`dispatch=Ok, endpointStatus=InvalidValue`. Replacing the bool byte with `02`
+gives `dispatch=InvalidPayload` during decode and the setter is not called.
+The range policy is implemented by the setter; the descriptor does not hold
+this range.
 
-## 3. Command та Service через той самий transport
+<a id="3-command-та-service-через-той-самий-transport"></a>
 
-Після виділення operation/ID/payload handler викликає відповідний API:
+## 3. Command and Service through the same transport
+
+After operation, ID and payload are separated, the handler calls the matching
+API:
 
 ```cpp
 const auto command = ts::executeCommandEncoded(view, id, input, workspace);
 const auto service = ts::callServiceEncoded(view, id, input, output, workspace);
 ```
 
-Це два окремі приклади виклику, для різних operation. Один packet викликає
-лише свій handler.
+These are two separate examples of a call, for different operations. One
+packet calls only its own handler.
 
-У `Encoded.cpp` Command `Increment` з ID 0 приймає `{uint32_t amount;}`.
-Body `03 00 00 00 00 07 00 00 00` збільшує counter на 7. Повторне надсилання
-того самого body збільшує його ще на 7. Command `Reset` має ID 1 та порожній
-request: після його п'ятибайтового header payload немає.
+In `Encoded.cpp` the Command `Increment` with ID 0 takes `{uint32_t amount;}`.
+The body `03 00 00 00 00 07 00 00 00` increases the counter by 7. Sending the
+same body again increases it by another 7. The Command `Reset` has ID 1 and an
+empty request: after its five-byte header there is no payload.
 
-Service `CopyReport` з ID 0 приймає `Query{true}` як byte `01` і повертає
-64 canonical bytes Report. `ViewReport` з ID 1 повертає той самий формат,
-кодуючи живий borrowed об'єкт. Клієнт одержує status окремо від response
-payload. За `ServiceStatus::Busy` або іншої service відмови `written=0`:
-слід показати відмову, а не декодувати старий вміст output.
+The Service `CopyReport` with ID 0 takes `Query{true}` as the byte `01` and
+returns the 64 canonical bytes of the Report. `ViewReport` with ID 1 returns
+the same format, encoding a live borrowed object. The client gets the status
+separately from the response payload. With `ServiceStatus::Busy` or another
+service refusal, `written=0`: show the refusal, do not decode old output
+contents.
 
-| Результат handler | Що перевірити перш ніж вважати операцію успішною |
+| Handler result | What to check before treating the operation as successful |
 | --- | --- |
-| Field read | `dispatch==Ok`, потім використати рівно `written` bytes |
-| Field write | `dispatch==Ok`, потім `endpointStatus==WriteResult::Applied` |
-| Command | `dispatch==Ok`, потім відповідний `CommandResult`; `Accepted` означає прийняття owner у його чергу |
-| Service | `dispatch==Ok`, потім `endpointStatus==ServiceStatus::Ok`, потім payload `[0, written)` |
+| Field read | `dispatch==Ok`, then use exactly `written` bytes |
+| Field write | `dispatch==Ok`, then `endpointStatus==WriteResult::Applied` |
+| Command | `dispatch==Ok`, then the matching `CommandResult`; `Accepted` means the owner took it into its queue |
+| Service | `dispatch==Ok`, then `endpointStatus==ServiceStatus::Ok`, then the payload `[0, written)` |
 
 `NotFound`, `InvalidPayload`, `BufferTooSmall`, `WorkspaceTooSmall`,
-`InternalError` та dispatch `Unavailable` описують routing/codec/storage
-виклику. Endpoint status має зміст лише за dispatch `Ok`. Наприклад,
-відсутній target дає dispatch `Unavailable`; callback, який сам відмовив,
-може повернути endpoint `Unavailable` після успішного dispatch.
+`InternalError` and the dispatch `Unavailable` describe the routing, codec and
+storage of the call. The endpoint status has meaning only with dispatch `Ok`.
+For example, an absent target gives the dispatch `Unavailable`; a callback
+that itself refused may return the endpoint `Unavailable` after a successful
+dispatch.
 
-### Що означають числові статуси Direct
+<a id="що-означають-числові-статуси-direct"></a>
 
-У framed Direct відповіді з розділу 1 спочатку йде `route=1`, потім
-`dispatch`, потім `endpointStatus`, після них — payload. Наведені коди
-dispatch відповідають `telemetry::DispatchStatus` у поточному прикладі;
-encoded C++ API сам response header не створює.
+### What the numeric Direct statuses mean
 
-| Код dispatch | Назва | Значення для клієнта |
+In the framed Direct reply of section 1, `route=1` comes first, then
+`dispatch`, then `endpointStatus`, and after them the payload. The dispatch
+codes given match `telemetry::DispatchStatus` in the current example; the
+encoded C++ API itself does not create a response header.
+
+| Dispatch code | Name | Meaning for the client |
 | --- | --- | --- |
-| 0 | Ok | Маршрутизація та encoded обробка пройшли; тепер перевірте endpointStatus |
-| 4 | NotFound | Packed ID не вибирає існуючого endpoint у цій родині |
-| 5 | InvalidPayload | Невірна довжина або representation payload; також можливе порушення buffer contract |
-| 6 | BufferTooSmall | Output замалий для можливого успішного response |
-| 7 | WorkspaceTooSmall | Caller-owned scratch замалий для цього endpoint |
-| 8 | InternalError | Виявлено некоректний результат чи внутрішній контракт; payload не використовувати |
-| 9 | Unavailable | Вибраний endpoint має відсутню поточну ціль, наприклад порожній slot |
+| 0 | Ok | Routing and encoded handling passed; now check endpointStatus |
+| 4 | NotFound | The packed ID does not select an existing endpoint in this family |
+| 5 | InvalidPayload | A wrong payload length or representation; a violation of the buffer contract is also possible |
+| 6 | BufferTooSmall | The output is too small for a possible successful response |
+| 7 | WorkspaceTooSmall | The caller-owned scratch is too small for this endpoint |
+| 8 | InternalError | An incorrect result or an internal contract was detected; do not use the payload |
+| 9 | Unavailable | The selected endpoint has no current target, for example an empty slot |
 
-Direct не використовує dispatch коди 1..3. Невідомий route або неповний
-Direct header дає окремий application error envelope з розділу 1;
-невідомий Direct operation дає dispatch `InvalidPayload`.
+Direct does not use dispatch codes 1..3. An unknown route or an incomplete
+Direct header gives the separate application error envelope of section 1; an
+unknown Direct operation gives the dispatch `InvalidPayload`.
 
-За `dispatch=Ok` значення endpointStatus залежить від операції. Число 1,
-наприклад, має різний зміст для Write, Command та Service. Для Read цей
-byte дорівнює нулю та окремого endpoint статусу не позначає.
+With `dispatch=Ok` the meaning of endpointStatus depends on the operation. The
+number 1, for example, means different things for Write, Command and Service.
+For Read this byte equals zero and does not denote a separate endpoint status.
 
-| Write endpointStatus | Назва | Значення |
+| Write endpointStatus | Name | Meaning |
 | --- | --- | --- |
-| 0 | Applied | Setter підтвердив застосування значення |
-| 1 | NotFound | Callback повідомив, що прикладний об'єкт для запису не знайдено |
-| 2 | ReadOnly | Запис недоступний; зокрема Field не має setter |
-| 3 | InvalidValue | Значення декодовано, але setter відхилив його за прикладними правилами |
-| 4 | Busy | Застосунок зараз не може виконати запис |
-| 5 | Unavailable | Callback повідомив про недоступність прикладного ресурсу |
+| 0 | Applied | The setter confirmed that the value was applied |
+| 1 | NotFound | The callback reported that the application object to write was not found |
+| 2 | ReadOnly | A write is unavailable; in particular, the Field has no setter |
+| 3 | InvalidValue | The value was decoded, but the setter rejected it under application rules |
+| 4 | Busy | The application cannot perform the write right now |
+| 5 | Unavailable | The callback reported that the application resource is unavailable |
 
-| Command endpointStatus | Назва | Значення |
+| Command endpointStatus | Name | Meaning |
 | --- | --- | --- |
-| 0 | Executed | Callback підтвердив виконання команди |
-| 1 | Accepted | Owner прийняв команду у свою чергу; завершення ще не підтверджене |
-| 2 | NotFound | Callback не знайшов потрібного прикладного об'єкта |
-| 3 | Unavailable | Callback повідомив про недоступність дії |
-| 4 | ArgumentCountMismatch | Збережений код відмови callback; не означає підтримку довільного списку аргументів |
-| 5 | InvalidValue | Callback відхилив вміст Request за прикладними правилами |
-| 6 | Busy | Застосунок зараз не може виконати або прийняти команду |
-| 7 | Failed | Callback повідомив про помилку виконання |
+| 0 | Executed | The callback confirmed that the command was performed |
+| 1 | Accepted | The owner took the command into its queue; completion is not yet confirmed |
+| 2 | NotFound | The callback did not find the application object it needed |
+| 3 | Unavailable | The callback reported that the action is unavailable |
+| 4 | ArgumentCountMismatch | A retained refusal code of the callback; it does not mean an arbitrary argument list is supported |
+| 5 | InvalidValue | The callback rejected the content of the Request under application rules |
+| 6 | Busy | The application cannot perform or accept the command right now |
+| 7 | Failed | The callback reported an execution error |
 
-| Service endpointStatus | Назва | Значення |
+| Service endpointStatus | Name | Meaning |
 | --- | --- | --- |
-| 0 | Ok | Service успішний; декодуйте response згідно з його типом |
-| 1 | InvalidArgument | Service відхилив прикладний зміст Request |
-| 2 | Unavailable | Callback повідомив про недоступність результату/ресурсу |
-| 3 | Busy | Застосунок зараз не може обслужити запит |
-| 4 | Failed | Callback повідомив про помилку виконання |
+| 0 | Ok | The Service succeeded; decode the response according to its type |
+| 1 | InvalidArgument | The Service rejected the application content of the Request |
+| 2 | Unavailable | The callback reported that the result or resource is unavailable |
+| 3 | Busy | The application cannot serve the request right now |
+| 4 | Failed | The callback reported an execution error |
 
-Ці endpoint коди також використовує Exchange. Їхні значення
-звіряються з [endpoint enums](../../lib/telemetry/result/EndpointStatus.hpp),
-[ServiceStatus](../../lib/telemetry/result/ServiceResult.hpp) та явним
+These endpoint codes are also used by Exchange. Their values are checked
+against the [endpoint enums](../../lib/telemetry/result/EndpointStatus.hpp),
+[ServiceStatus](../../lib/telemetry/result/ServiceResult.hpp) and the explicit
 [Exchange wire mapping](../../examples/structured_protocol/detail/ExchangeWire.hpp).
-Callback сам визначає прикладні наслідки своєї відмови; статус не створює
-автоматичного rollback, persistence або повторного виклику.
+The callback itself defines the application consequences of its refusal; a
+status creates no automatic rollback, persistence or repeated call.
 
-Output capacity перевіряється для **повного можливого успішного response**
-до callback. 63 bytes недостатньо для 64-byte Report, навіть якщо Device
-зараз Busy. Додатковий byte у input також не дозволений: canonical request
-має точну довжину. No-request Command/Service одержує порожній input.
+The output capacity is checked for the **whole possible successful response**
+before the callback. 63 bytes are not enough for a 64-byte Report, even if the
+Device is Busy right now. An extra byte in the input is not allowed either: a
+canonical request has an exact length. A no-request Command/Service gets an
+empty input.
 
-## 4. Buffers і Workspace тримає застосунок
+<a id="4-buffers-і-workspace-тримає-застосунок"></a>
 
-Для одного serialized виклику достатній bound scratch можна взяти з Model:
+## 4. The application keeps the buffers and the Workspace
+
+For one serialized call, a sufficient scratch bound can be taken from the
+Model:
 
 ```cpp
 inline std::array<std::byte, model.maxScratch()> scratch{};
 inline telemetry::Workspace workspace{scratch};
 ```
 
-Це місце для decoded C++ об'єктів та великих owning results. Воно відокремлене
-від receive buffer, packet output і buffer, який читає UART DMA/socket send.
-`model.maxScratch()` не задає packet capacity; request/response розміри
-визначайте окремо за власним header і `telemetry::wireSize<T>`.
-Ця межа достатня для однієї operation без outer live leases, не для довільної
-кількості nested calls. Для catalog-index шляху без Model використовуйте entry
-`readScratchBytes` / `writeScratchBytes` / `scratchBytes`; scratch потрібно
-рахувати окремо від input/output capacity. Fully local operation може отримати
-Workspace із порожнім backing span. Внутрішні thunks не повторюють public
-length/capacity preflight; не обходьте public checked methods через raw callbacks.
+This is room for decoded C++ objects and large owning results. It is separate
+from the receive buffer, the packet output and the buffer that UART DMA or a
+socket send reads. `model.maxScratch()` does not set the packet capacity;
+determine the request/response sizes separately from your own header and
+`telemetry::wireSize<T>`. This bound is sufficient for one operation with no
+outer live leases, not for an arbitrary number of nested calls. For the
+catalog-index path without a Model use the entry `readScratchBytes` /
+`writeScratchBytes` / `scratchBytes`; scratch has to be counted separately
+from the input/output capacity. A fully local operation can get a Workspace
+with an empty backing span. The internal thunks do not repeat the public
+length/capacity preflight; do not bypass the public checked methods through raw
+callbacks.
 
-Звичайна схема для одного підключення:
+The usual scheme for one connection:
 
 ```text
-RX array       збирає повний frame
-TX array       містить закодовану відповідь до завершення її передачі
-scratch array  позичений Workspace тільки на час encoded handler
+RX array       assembles a complete frame
+TX array       holds the encoded reply until its transmission completes
+scratch array  lent as a Workspace only for the time of the encoded handler
 ```
 
-Handler закінчився — його operation spans більше не використовуються
-бібліотекою. Проте transport send може ще читати TX array. Зберігайте цей
-array живим і не перезаписуйте його до завершення передачі всіх bytes.
-TCP `send()` також може прийняти тільки prefix: транспорт повторює передачу
-непереданого suffix. Якщо наступний request уже готовий, потрібен вільний
-TX slot, обмежена черга або затримка його обробки.
+When the handler has finished, its operation spans are no longer used by the
+library. But the transport send may still be reading the TX array. Keep this
+array alive and do not overwrite it until all the bytes have been sent. A TCP
+`send()` may also accept only a prefix: the transport repeats the transmission
+of the unsent suffix. If the next request is already ready, you need a free TX
+slot, a bounded queue or a delay in handling it.
 
-UART receive callback часто позичає DMA buffer, який скоро заповнять знову.
-Збирач копіює потрібні bytes у свій RX array або закінчує їх обробку до такого
-повторного використання. Він не зберігає span callback для пізнішої роботи.
-Результати бібліотеки також не є wire structs: status header кодується явно,
-інакше C++ layout/padding випадково стануть частиною application protocol.
+A UART receive callback often lends a DMA buffer that will soon be filled
+again. The assembler copies the bytes it needs into its own RX array or
+finishes handling them before such reuse. It does not keep the callback's span
+for later work. The library's results are also not wire structs: the status
+header is encoded explicitly, otherwise the C++ layout and padding would
+accidentally become part of the application protocol.
 
-Один Workspace не можна використовувати одночасно двома handlers.
-Серіалізуйте доступ або дайте незалежним активним handlers окремі arrays та
-Workspaces. Власний Device також потребує відповідної синхронізації.
-Borrowed response живе та лишається стабільним, поки encoder читає його.
-Request/output/scratch не розміщуйте поверх цього об'єкта. Зокрема **весь**
-Values READ або Exchange reply output, включно з headers/status, має бути
-disjoint із live object: internal payload overlap check не перевіряє ваш
-зовнішній envelope. Об'єкти Model,
-catalogs, bindings та paths також повинні залишатися живими за своїми
-позиченими посиланнями; копія view не подовжує їх життя.
+One Workspace cannot be used by two handlers at the same time. Serialize
+access, or give independent active handlers separate arrays and Workspaces.
+Your own Device also needs the corresponding synchronization. A borrowed
+response lives and stays stable while the encoder reads it. Do not place the
+request, output or scratch over this object. In particular the **whole**
+Values READ or Exchange reply output, headers and status included, has to be
+disjoint from the live object: the internal payload overlap check does not
+check your external envelope. The Model objects, catalogs, bindings and paths
+also have to stay alive behind their borrowed references; a copy of a view
+does not extend their life.
 
-## 5. Маршрут із файлами: задайте path і provider
+<a id="5-маршрут-із-файлами-задайте-path-і-provider"></a>
 
-Повний приклад тільки resource API —
-[Resources.cpp](../../examples/user_guide/Resources.cpp). У ньому є
-read-only version, custom read/write settings та JSON bytes:
+## 5. The route with files: set the path and the provider
+
+The complete example of the resource API alone is
+[Resources.cpp](../../examples/user_guide/Resources.cpp). It has a read-only
+version, a custom read/write settings and JSON bytes:
 
 ```cpp
 #include <resource/Resource.hpp>
@@ -385,24 +420,26 @@ inline constinit const auto files = resource::filesystem(
     resource::file("/device/version.bin", versionFile));
 ```
 
-Це вже таблиця з одним файлом, index 0. Додайте наступний
-`resource::file("/settings.bin", settingsProvider)` у цей самий
-`filesystem(...)`, і він одержить index 1. `init()`, реєстрації каталогів та
-пошуку через рядковий path тут немає. `/device/version.bin` є flat іменем;
-storage і bytes визначає provider. Розширення `.json` також тільки ім'я:
-provider сам готує JSON, а HTTP adapter за потреби задає Content-Type.
+This is already a table with one file, index 0. Add the next
+`resource::file("/settings.bin", settingsProvider)` to this same
+`filesystem(...)` and it will get index 1. There is no `init()`, no catalog
+registration and no lookup through a string path here. `/device/version.bin`
+is a flat name; the storage and the bytes are defined by the provider. The
+`.json` extension is likewise only a name: the provider prepares the JSON
+itself, and an HTTP adapter sets the Content-Type if needed.
 
-Таблиця володіє descriptors; provider, текст path та byte storage залишаються
-у застосунку. String literal — простий стабільний path. Provider і його дані
-не повинні зникнути чи переміститися під час доступу. `BytesFile` позичає
-масив, має `size()` та `read()`, тому зареєстрований файл має тільки читання.
-Для зміни storage потрібен власний provider із `write()`.
+The table owns the descriptors; the provider, the path text and the byte
+storage remain in the application. A string literal is a simple stable path.
+The provider and its data must not disappear or move during access.
+`BytesFile` borrows the array, has `size()` and `read()`, so the registered
+file is read-only. To change the storage you need your own provider with
+`write()`.
 
-Для локального перегляду можна обійти таблицю без читання самих файлів:
+For a local view you can walk the table without reading the files themselves:
 
 ```cpp
 for (const auto file : files) {
-    // index/path/capabilities читають descriptor, без provider callbacks.
+    // index/path/capabilities read the descriptor, with no provider callbacks.
     const auto index = file.index();
     const auto path = file.path();
     const bool canWrite = file.writable();
@@ -412,19 +449,21 @@ for (const auto file : files) {
 }
 
 const auto selected = files.view()[0];
-const auto info = selected.stat(); // Тільки тут викликається provider.size().
+const auto info = selected.stat(); // Only here is provider.size() called.
 ```
 
-`files.size()` — кількість файлів. `info.size` — byte size конкретного файла.
-`files.view()` та FileView позичають таблицю. Iteration не викликає
-`size/read/write`; зокрема не звертається до SD/storage або telemetry getter.
-`writable()` перевіряє наявність callback, а поточну готовність запису
-визначить сам callback. Невірний index дає invalid FileView та `InvalidFile`
-для операцій.
+`files.size()` is the number of files. `info.size` is the byte size of a
+specific file. `files.view()` and FileView borrow the table. Iteration calls no
+`size/read/write`; in particular it does not touch the SD card, the storage or
+a telemetry getter. `writable()` checks that a callback exists, and the current
+readiness to write is decided by the callback itself. An invalid index gives an
+invalid FileView and `InvalidFile` for the operations.
 
-## 6. Обробіть один повний resource packet
+<a id="6-обробіть-один-повний-resource-packet"></a>
 
-Після framing layer передайте handler тільки generic request body:
+## 6. Handle one complete resource packet
+
+After the framing layer, pass the handler only the generic request body:
 
 ```cpp
 #include <resource/protocol/Protocol.hpp>
@@ -432,25 +471,26 @@ const auto info = selected.stat(); // Тільки тут викликаєтьс
 const auto reply = resource::protocol::process(
     files.view(), completeRequest, responseBuffer);
 const resource::Input encodedReply{responseBuffer.data(), reply.written};
-// Додати application frame і передати encodedReply.
+// Add the application frame and pass encodedReply.
 (void)encodedReply;
 ```
 
-`process` уже закодував response packet у buffer. `Reply{status, written}`
-є локальним результатом для transport; його C++ bytes не передаються.
-За `written=0` response packet для відправлення немає. Зокрема,
-`BufferTooSmall, 0` означає, що envelope не помістився; provider не викликано.
+`process` has already encoded the response packet into the buffer.
+`Reply{status, written}` is a local result for the transport; its C++ bytes
+are not transmitted. With `written=0` there is no response packet to send. In
+particular, `BufferTooSmall, 0` means that the envelope did not fit; the
+provider was not called.
 
-Це точний **generic resource wire contract** із
-[protocol README](../../lib/resource/protocol/README.md). Зовнішній application
-frame, наведений вище, не входить до жодного рядка:
+This is the exact **generic resource wire contract** from the
+[protocol README](../../lib/resource/protocol/README.md). The outer
+application frame shown above is not part of any row:
 
-| Код resource | Операція | Що вона означає |
+| Resource code | Operation | What it means |
 | --- | --- | --- |
-| 1 | LIST | Повернути сторінку шляхів, починаючи з file index у cursor; байти самих файлів не читаються |
-| 2 | STAT | Отримати поточний byte size та Readable/Writable/Savable capabilities вибраного файла |
-| 3 | READ | Попросити provider видати наступну порцію bytes із його cursor |
-| 4 | WRITE | Передати provider порцію bytes; він підтверджує спожиту кількість і наступний cursor |
+| 1 | LIST | Return a page of paths, starting from the file index in the cursor; the bytes of the files themselves are not read |
+| 2 | STAT | Get the current byte size and the Readable/Writable/Savable capabilities of the selected file |
+| 3 | READ | Ask the provider to give out the next portion of bytes from its cursor |
+| 4 | WRITE | Pass the provider a portion of bytes; it confirms the number consumed and the next cursor |
 | 5 | SAVE | Ask the provider to persist what the file holds now, at once or in steps from its cursor |
 
 | Op | Request body | Response body |
@@ -461,94 +501,104 @@ frame, наведений вище, не входить до жодного ря
 | WRITE=4 | `u8 op, u32 index, u64 cursor, u8 final, u16 dataSize, data[]` | `u8 status, u64 next, u32 consumed, u8 complete` |
 | SAVE=5 | `u8 op, u32 index, u64 cursor` | `u8 status, u64 next, u8 complete` |
 
-Числа little-endian; bool bytes мають бути 0/1. Paths/data не мають кінцевого
-NUL, а packet не може мати зайвого хвоста. LIST request займає 9 bytes,
-STAT — 5, READ — 13, WRITE — `16 + dataSize`, SAVE — 13. LIST/READ response
-header займає 12 bytes, STAT — 6, WRITE — 14, SAVE — 10.
+Numbers are little-endian; bool bytes have to be 0/1. Paths and data have no
+terminating NUL, and a packet cannot have an extra tail. A LIST request takes 9
+bytes, STAT 5, READ 13, WRITE `16 + dataSize`, SAVE 13. The LIST/READ response
+header takes 12 bytes, STAT 6, WRITE 14, SAVE 10.
 
-| Поле | Значення |
+| Field | Meaning |
 | --- | --- |
-| index | u32 позиція файла у `filesystem(...)`; не telemetry packed ID |
-| cursor | Початкова позиція LIST або непрозорий u64 стан конкретного provider для READ/WRITE |
-| next | Cursor, який клієнт передає у наступний запит тієї самої операції |
-| dataSize | Кількість bytes у цьому packet, без header; не загальний розмір файла |
-| eof | READ/LIST завершено, якщо byte дорівнює 1 |
-| final | Цей WRITE input містить кінець submitted stream; це ще не підтвердження завершення |
-| consumed | Скільки bytes із початку WRITE input прийняв provider |
-| complete | Provider підтвердив завершення WRITE transfer або SAVE |
-| size | Поточний byte size файла, отриманий через STAT |
-| flags | Bitmask capabilities: Readable=1, Writable=2, Savable=4; read/write файл має 3 |
+| index | The u32 position of the file in `filesystem(...)`; not a telemetry packed ID |
+| cursor | The starting position of LIST, or the opaque u64 state of a specific provider for READ/WRITE |
+| next | The cursor the client passes in the next request of the same operation |
+| dataSize | The number of bytes in this packet, without the header; not the total size of the file |
+| eof | READ/LIST is finished if the byte equals 1 |
+| final | This WRITE input contains the end of the submitted stream; this is not yet a confirmation of completion |
+| consumed | How many bytes from the start of the WRITE input the provider accepted |
+| complete | The provider confirmed the completion of the WRITE transfer or of SAVE |
+| size | The current byte size of the file, obtained through STAT |
+| flags | A bitmask of capabilities: Readable=1, Writable=2, Savable=4; a read/write file has 3 |
 
-| Resource status | Назва | Значення |
+| Resource status | Name | Meaning |
 | --- | --- | --- |
-| 0 | Ok | Операція успішна; transfer може потребувати наступної порції |
-| 1 | InvalidFile | File index виходить за межі таблиці |
-| 2 | NotReadable | У файла немає read callback |
-| 3 | NotWritable | У файла немає write callback |
-| 4 | InvalidCursor | Cursor не є допустимою позицією для цієї операції/provider |
-| 5 | CursorExpired | Provider більше не може продовжити цей стан, наприклад старий запис уже недоступний |
-| 6 | BufferTooSmall | Доступна capacity недостатня; перевірте потрібний envelope і цілий token/path |
-| 7 | InvalidData | Невалідний packet або відхилені provider дані; також LIST path понад wire limit |
-| 8 | InternalError | Provider повідомив внутрішню помилку або protocol виявив суперечливий result |
+| 0 | Ok | The operation succeeded; the transfer may need the next portion |
+| 1 | InvalidFile | The file index is outside the table |
+| 2 | NotReadable | The file has no read callback |
+| 3 | NotWritable | The file has no write callback |
+| 4 | InvalidCursor | The cursor is not a valid position for this operation/provider |
+| 5 | CursorExpired | The provider can no longer continue this state, for example the old record is no longer available |
+| 6 | BufferTooSmall | The available capacity is insufficient; check the envelope needed and the whole token/path |
+| 7 | InvalidData | An invalid packet or data rejected by the provider; also a LIST path beyond the wire limit |
+| 8 | InternalError | The provider reported an internal error or the protocol detected a contradictory result |
 
-STAT flags описують наявність callbacks, а не гарантію готовності storage.
-Custom read/write settings має flags 3; `BytesFile` має flags 1.
-Коди звіряються з [resource Types.hpp](../../lib/resource/Types.hpp).
+The STAT flags describe the presence of callbacks, not a guarantee that the
+storage is ready. A custom read/write settings has flags 3; `BytesFile` has
+flags 1. The codes are checked against the
+[resource Types.hpp](../../lib/resource/Types.hpp).
 
-Malformed packet, unknown op або final byte 2 можуть одержати тільки один
-status byte `InvalidData`. Клієнт спочатку перевіряє довжину response та
-status, потім розбирає envelope очікуваної операції. Provider відмова для
-правильно сформованого запиту має звичайний envelope цієї операції.
+A malformed packet, an unknown op or a final byte of 2 may get just one status
+byte, `InvalidData`. The client first checks the response length and the
+status, then parses the envelope of the expected operation. A provider refusal
+for a correctly formed request has the usual envelope of this operation.
 
-## 7. Як клієнт знаходить файл і читає його порціями
+<a id="7-як-клієнт-знаходить-файл-і-читає-його-порціями"></a>
 
-Клієнт хоче `/device/version.bin`. Він не надсилає цей рядок у READ:
+## 7. How a client finds a file and reads it in portions
 
-1. Надсилає LIST із `cursor=0`: дев'ять bytes `01 00 00 00 00 00 00 00 00`.
-2. За `status=Ok` розбирає `data[]` як повторення
-   `[u16 pathLength][path bytes]`. Перший запис має index, який дорівнює
-   **cursor цього LIST request**; кожен наступний збільшує index на один.
-3. Зберігає index потрібного path. Якщо `eof=0`, продовжує LIST із поверненим
-   `next`, доки знайде файл або одержить EOF. Список можна читати сторінками.
-4. Надсилає STAT із знайденим index. Перевіряє `Ok`, `Readable` та size.
-5. Надсилає READ із цим index та provider `cursor=0`.
-6. За `Ok` додає тільки `dataSize` bytes до отриманого файла. Наступний READ
-   використовує **повернений `next`**, а завершення визначається `eof=1`.
+The client wants `/device/version.bin`. It does not send this string in READ:
 
-LIST cursor — index файла. READ/WRITE cursor — u64 стан, який тлумачить
-provider. Це різні значення, хоча обидва передаються як u64. Універсальний
-клієнт не робить `cursor += dataSize` і не порівнює його із STAT size: для
-власного provider це може бути token стану. Перевірка progress для
-незавершеного успішного READ: є data або змінився cursor. Без progress
-потрібно завершити операцію з помилкою, а не повторювати нескінченно.
+1. It sends LIST with `cursor=0`: nine bytes `01 00 00 00 00 00 00 00 00`.
+2. On `status=Ok` it parses `data[]` as a repetition of
+   `[u16 pathLength][path bytes]`. The first entry has an index equal to the
+   **cursor of this LIST request**; each next one increases the index by one.
+3. It stores the index of the path it needs. If `eof=0`, it continues LIST
+   with the returned `next` until it finds the file or gets EOF. The list can
+   be read in pages.
+4. It sends STAT with the index found. It checks `Ok`, `Readable` and the size.
+5. It sends READ with this index and the provider `cursor=0`.
+6. On `Ok` it appends only `dataSize` bytes to the file received. The next READ
+   uses the **returned `next`**, and completion is determined by `eof=1`.
 
-Для `BytesFile` cursor є byte offset. Наведені чотири version bytes із
-двобайтовим output читаються так:
+The LIST cursor is a file index. The READ/WRITE cursor is a u64 state that the
+provider interprets. These are different values, although both travel as a
+u64. A universal client does not do `cursor += dataSize` and does not compare
+it with the STAT size: for a provider of your own it may be a state token. The
+progress check for an unfinished successful READ: there is data, or the cursor
+changed. Without progress the operation has to be ended with an error, not
+repeated endlessly.
+
+For a `BytesFile` the cursor is a byte offset. The four version bytes given
+above, with a two-byte output, are read like this:
 
 | Request cursor | Data | Returned next | EOF |
 | --- | --- | --- | --- |
 | 0 | `01 00` | 2 | false |
 | 2 | `00 00` | 4 | true |
-| 4 | порожні | 4 | true |
+| 4 | empty | 4 | true |
 
-Cursor 5 дає `InvalidCursor`. Порожній output до EOF дає `BufferTooSmall`.
-Для такої двобайтової порції generic READ потрібен response buffer
-щонайменше `12 + 2` bytes. READ request не містить бажаної кількості bytes;
-server задає її через доступну response capacity.
+Cursor 5 gives `InvalidCursor`. An empty output before EOF gives
+`BufferTooSmall`. For such a two-byte portion the generic READ needs a response
+buffer of at least `12 + 2` bytes. A READ request does not contain the desired
+number of bytes; the server sets it through the available response capacity.
 
-LIST повертає тільки цілі paths. Response має вмістити header та хоча б
-один потрібний запис `[u16 length][path]`. `BufferTooSmall` із незмінним
-cursor означає потребу в більшій response capacity на server. Protocol
-payload обмежений u16: до 65535 bytes, один LIST path — до 65533 bytes.
-Докладне правило для довшого локального path є в protocol README.
+LIST returns only whole paths. The response has to hold the header and at
+least one needed entry `[u16 length][path]`. `BufferTooSmall` with an unchanged
+cursor means that a larger response capacity is needed on the server. The
+protocol payload is limited by u16: up to 65535 bytes, and one LIST path up to
+65533 bytes. The detailed rule for a longer local path is in the protocol
+README.
 
-Зміна порядку `file(...)` змінює індекси. Після зміни firmware/table клієнт
-повторює LIST. Filename index не можна використовувати як telemetry packed
-ID: файловий WRITE вибирає provider, encoded Field write вибирає setter.
+Changing the order of `file(...)` changes the indexes. After a firmware or
+table change the client repeats LIST. A filename index cannot be used as a
+telemetry packed ID: a file WRITE selects a provider, an encoded Field write
+selects a setter.
 
-## 8. Custom settings provider та частковий WRITE
+<a id="8-custom-settings-provider-та-частковий-write"></a>
 
-Для власного storage достатньо звичайного класу з точними сигнатурами:
+## 8. A custom settings provider and a partial WRITE
+
+For storage of your own, an ordinary class with the exact signatures is
+enough:
 
 ```cpp
 class SettingsFile {
@@ -561,48 +611,52 @@ public:
 };
 ```
 
-`size()` обов'язковий; хоча б `read()` або `write()` має існувати.
-Provider сам визначає RAM/Flash/SD, формат, перевірку даних, синхронізацію та
-збереження після reset. `ReadResult` має status, next, written, eof;
-`WriteResult` — status, next, consumed, complete. Обидва будуються як
-`{status, cursor, count, finished}`; їхня внутрішня C++ layout не є packet.
+`size()` is mandatory; at least `read()` or `write()` has to exist. The
+provider itself defines RAM/Flash/SD, the format, the data checks,
+synchronization and saving across a reset. `ReadResult` has status, next,
+written, eof; `WriteResult` has status, next, consumed, complete. Both are
+built as `{status, cursor, count, finished}`; their internal C++ layout is not
+a packet.
 
-У [Resources.cpp](../../examples/user_guide/Resources.cpp) SettingsFile має
-8 RAM bytes і за один write споживає максимум два. Клієнт уже знайшов
-`/settings.bin` через LIST і передає три bytes `0A 14 1E` як фінальний input:
+In [Resources.cpp](../../examples/user_guide/Resources.cpp) the SettingsFile
+has 8 RAM bytes and consumes at most two per write. The client has already
+found `/settings.bin` through LIST and passes three bytes `0A 14 1E` as the
+final input:
 
-| Запит | Відповідь | Наступна дія клієнта |
+| Request | Response | The client's next action |
 | --- | --- | --- |
-| `cursor=0, data=0A 14 1E, final=1` | `Ok, next=2, consumed=2, complete=0` | Залишити тільки suffix `1E` |
-| `cursor=2, data=1E, final=1` | `Ok, next=3, consumed=1, complete=1` | Завершити transfer |
+| `cursor=0, data=0A 14 1E, final=1` | `Ok, next=2, consumed=2, complete=0` | Keep only the suffix `1E` |
+| `cursor=2, data=1E, final=1` | `Ok, next=3, consumed=1, complete=1` | End the transfer |
 
-`final=true` означає, що **цей input містить кінець submitted stream**.
-Якщо provider прийняв тільки prefix, нез'їдений suffix також містить кінець,
-тому клієнт повторно передає його з тим самим `final=true`, новим `next` і
-новим `dataSize`. Він не повторює вже consumed bytes. `complete=true` —
-окреме підтвердження provider, що transfer завершений; воно не випливає
-автоматично з final.
+`final=true` means that **this input contains the end of the submitted
+stream**. If the provider accepted only a prefix, the unconsumed suffix also
+contains the end, so the client submits it again with the same `final=true`, a
+new `next` and a new `dataSize`. It does not repeat the bytes already consumed.
+`complete=true` is a separate confirmation from the provider that the transfer
+has ended; it does not follow automatically from final.
 
-Якщо дані передаються кількома chunks, проміжні input мають `final=false`,
-останній — `true`. Empty final input може завершити transfer, якщо provider
-це підтримує. Для SettingsFile з прикладу `write(3, {}, true)` повертає
-`Ok, consumed=0, complete=true`; empty nonfinal input повертає
-`BufferTooSmall`. READ/WRITE spans дійсні тільки протягом синхронного callback.
-Provider їх не зберігає для відкладеної роботи.
+If the data is passed in several chunks, the intermediate inputs have
+`final=false` and the last one `true`. An empty final input can end a transfer
+if the provider supports it. For the SettingsFile of the example,
+`write(3, {}, true)` returns `Ok, consumed=0, complete=true`; an empty nonfinal
+input returns `BufferTooSmall`. The READ/WRITE spans are valid only during the
+synchronous callback. The provider does not keep them for deferred work.
 
-Клієнт перевіряє статус, `consumed <= submittedDataSize` та progress на
-кожній відповіді. Provider може просувати cursor без consumed bytes, але
-`Ok, complete=false, consumed=0, next=oldCursor` не є прогресом.
-Generic protocol перевіряє суперечливі results і повертає `InternalError`.
-На error provider повертає початковий cursor, нуль bytes та false completion;
-власні side effects і їх відновлення визначає provider. Ядро не додає
-transaction або відновлення попередніх settings. Якщо read callback встиг
-записати щось у output перед відмовою, ці bytes не підтверджені й клієнт
-відкидає їх.
+The client checks the status, `consumed <= submittedDataSize` and the progress
+on every response. A provider may advance the cursor without consumed bytes,
+but `Ok, complete=false, consumed=0, next=oldCursor` is not progress. The
+generic protocol checks for contradictory results and returns `InternalError`.
+On an error the provider returns the initial cursor, zero bytes and false
+completion; its own side effects and their recovery are defined by the
+provider. The core adds no transaction and no restoring of the previous
+settings. If the read callback managed to write something to the output before
+refusing, those bytes are not confirmed and the client discards them.
 
-## 9. Descriptor та Values — також read-only файли
+<a id="9-descriptor-та-values--також-read-only-файли"></a>
 
-До тієї самої таблиці можна додати providers поточної Model:
+## 9. Descriptor and Values are also read-only files
+
+The providers of the current Model can be added to the same table:
 
 ```cpp
 #include <integration/telemetry/v3/DescriptorFile.hpp>
@@ -620,73 +674,80 @@ inline constinit const auto telemetryFiles = resource::filesystem(
     resource::file("/telemetry/values.bin", valuesFile));
 ```
 
-Клієнт знаходить обидва paths через LIST, читає descriptor повністю та
-розбирає його structural types, catalogs, endpoint positions і names.
-Після цього читає Values. Його 24-byte `TVL3` header містить fingerprint
-descriptor; клієнт перевіряє його **перед** декодуванням values за завантаженою
-схемою. Приклад незалежного JS reader —
+The client finds both paths through LIST, reads the descriptor completely and
+parses its structural types, catalogs, endpoint positions and names. After
+that it reads Values. Its 24-byte `TVL3` header holds the descriptor
+fingerprint; the client checks it **before** decoding the values against the
+loaded schema. An example of an independent JS reader is
 [structured_client](https://github.com/shpegun60/telemetry-ux/blob/a336b8c2984d5adf235b0791b545a37d3da3cc8b/examples/structured_client/README.md).
 
-Descriptor cursor є byte offset і допускає поділ запису між READ chunks.
-Values читає цілі tokens `u8 status + canonical Field payload`. Поставте
-READ payload capacity щонайменше `valuesFile.maxTokenSize()` для гарантованого
-progress на кожному Field; generic response потребує ще 12 bytes header.
-Values `next` передається назад без змін. Довільний offset усередині Field
-payload дає `InvalidCursor`. Token понад 65535 bytes не поміститься в generic
-protocol READ; повторення запиту цього не виправить.
+The Descriptor cursor is a byte offset and allows a record to be split between
+READ chunks. Values reads whole tokens `u8 status + canonical Field payload`.
+Set the READ payload capacity to at least `valuesFile.maxTokenSize()` for
+guaranteed progress on every Field; the generic response needs another 12 bytes
+of header. The Values `next` is passed back unchanged. An arbitrary offset
+inside a Field payload gives `InvalidCursor`. A token above 65535 bytes will not
+fit in a generic protocol READ; repeating the request will not fix this.
 
-Values викликає getter, тільки коли його token поміщається. Це живі значення,
-і chunks можуть прочитати різні Fields у різні моменти. Спільний snapshot
-усієї Model або freeze конфігурації має забезпечити застосунок. Unavailable
-Field має свій token status та zero payload; клієнт не декодує ці zeros як
-реальне значення. Повний формат і read-scratch bound — у
+Values calls a getter only when its token fits. These are live values, and
+chunks may read different Fields at different moments. A shared snapshot of the
+whole Model or a freeze of the configuration has to be ensured by the
+application. An Unavailable Field has its own token status and a zero payload;
+the client does not decode these zeros as a real value. The full format and the
+read-scratch bound are in the
 [v3 provider README](../../lib/integration/telemetry/v3/README.md).
 
-`DescriptorFile` та `ValuesFile` не мають `write()`, тому WRITE до них дає
-`NotWritable`. Зміна Config виконується через encoded Field write або через
-**власний** SettingsFile, якщо застосунок явно реалізував його перетворення
-bytes у конфігурацію. Шлях `/telemetry/values.bin` сам не створює setter.
+`DescriptorFile` and `ValuesFile` have no `write()`, so a WRITE to them gives
+`NotWritable`. A Config change is made through an encoded Field write or
+through a **custom** SettingsFile, if the application explicitly implemented
+its conversion of bytes into the configuration. The path
+`/telemetry/values.bin` does not create a setter by itself.
 
-## 10. Коли додати Bind/Exchange та як поводитися після timeout
+<a id="10-коли-додати-bindexchange-та-як-поводитися-після-timeout"></a>
 
-Якщо клієнт і Device повинні погодити схему перед control викликами,
-є окремий [structured_protocol приклад](../../examples/structured_protocol/README.md).
-У ньому transport тримає `Binding` і Workspace на підключення. Bind узгоджує
-version/fingerprint один раз для поточної сесії; Exchange далі передає
-operation, packed ID, canonical payload та requestId для зіставлення відповіді.
+## 10. When to add Bind/Exchange and how to behave after a timeout
 
-Bind request `TSBN` має version 3.0 та descriptor fingerprint; response
-`TSBA` має окремий BindStatus:
+If the client and the Device have to agree on the schema before control calls,
+there is a separate
+[structured_protocol example](../../examples/structured_protocol/README.md). In
+it the transport keeps a `Binding` and a Workspace per connection. Bind agrees
+the version and fingerprint once for the current session; Exchange then
+carries the operation, the packed ID, the canonical payload and a requestId for
+matching the reply.
 
-| Код BindStatus | Назва | Значення |
+The Bind request `TSBN` has version 3.0 and the descriptor fingerprint; the
+response `TSBA` has a separate BindStatus:
+
+| BindStatus code | Name | Meaning |
 | --- | --- | --- |
-| 0 | Ready | Версія й fingerprint збігаються; peer прив'язаний до цієї Model |
-| 1 | SchemaMismatch | Клієнт має інший descriptor; Exchange не дозволено |
-| 2 | UnsupportedVersion | Version не дорівнює підтримуваній 3.0; Exchange не дозволено |
-| 3 | InvalidRequest | Невірний magic або довжина Bind packet не дорівнює 16 bytes; Exchange не дозволено |
+| 0 | Ready | The version and the fingerprint match; the peer is bound to this Model |
+| 1 | SchemaMismatch | The client has a different descriptor; Exchange is not allowed |
+| 2 | UnsupportedVersion | The version is not the supported 3.0; Exchange is not allowed |
+| 3 | InvalidRequest | A wrong magic, or the length of the Bind packet is not 16 bytes; Exchange is not allowed |
 
-Після Ready Exchange використовує такі коди operation:
+After Ready, Exchange uses these operation codes:
 
-| Код Exchange | Операція | Значення |
+| Exchange code | Operation | Meaning |
 | --- | --- | --- |
-| 1 | FieldWrite | Записати Field за packed ID; повернути WriteResult |
-| 2 | Command | Викликати Command за packed ID; повернути CommandResult |
-| 3 | Service | Викликати Service за packed ID; повернути ServiceStatus та можливий response |
+| 1 | FieldWrite | Write a Field by packed ID; return a WriteResult |
+| 2 | Command | Call a Command by packed ID; return a CommandResult |
+| 3 | Service | Call a Service by packed ID; return a ServiceStatus and a possible response |
 
-**FieldRead у цьому Exchange немає.** Для нього використовуйте Direct Read
-з розділу 2 або окремий ValuesFile. Код 1 тут означає FieldWrite, тоді як у
-Direct — Read, а в resource — LIST. Спочатку визначте обраний envelope;
-цифра operation сама по собі не вибирає протокол.
+**There is no FieldRead in this Exchange.** For it use the Direct Read of
+section 2 or a separate ValuesFile. The code 1 here means FieldWrite, while in
+Direct it is Read and in the resource protocol it is LIST. First determine the
+chosen envelope; the operation digit alone does not select the protocol.
 
-Exchange dispatch коди 0 та 4..9 мають значення з Direct таблиці вище.
-Додатково `1=InvalidRequest` означає некоректний packet header/operation,
-`2=UnsupportedVersion` — іншу version, `3=NotReady` — peer не має успішного
-Bind. EndpointStatus читають лише при dispatch Ok. Точні offsets 24-byte
-`TSRQ/TSRP` header і правила відповідей без bytes наведено у
+The Exchange dispatch codes 0 and 4..9 have the meanings of the Direct table
+above. In addition, `1=InvalidRequest` means an incorrect packet header or
+operation, `2=UnsupportedVersion` a different version, and `3=NotReady` that
+the peer has no successful Bind. The endpointStatus is read only on dispatch
+Ok. The exact offsets of the 24-byte `TSRQ/TSRP` header and the rules for
+replies with no bytes are in the
 [protocol README](../../examples/structured_protocol/README.md).
 
 ```cpp
-// modelView має власне стабільне ім'я й живе довше binding.
+// modelView has a stable name of its own and lives longer than the binding.
 inline constexpr auto modelView = model.view();
 example::structured_protocol::Binding binding;
 
@@ -696,26 +757,27 @@ const auto reply = example::structured_protocol::Exchange::process(
     binding, completeExchange, exchangeOutput, workspace);
 ```
 
-Ці виклики показують дві послідовні операції: Exchange дозволений після
-успішного Bind. Native та прямий encoded API, generic files і resource
-protocol самі сесії не створюють і Bind не вимагають. На disconnect або зміні
-Model transport завершує активну роботу, очищає старі frames/queues та
-викликає `binding.reset()`. Temporary `model.view()` у Bind передавати не
-можна: Binding позичає названий ModelView.
+These calls show two consecutive operations: Exchange is allowed after a
+successful Bind. The native and direct encoded APIs, the generic files and the
+resource protocol create no sessions themselves and do not require Bind. On a
+disconnect or a Model change the transport ends the active work, clears the old
+frames and queues and calls `binding.reset()`. A temporary `model.view()` must
+not be passed to Bind: the Binding borrows a named ModelView.
 
-Bind/Exchange не придушує повторних викликів. Generic WRITE та encoded
-Command також викликають provider/callback повторно. Timeout означає, що
-клієнт не отримав підтвердження: попередній виклик міг уже змінити Device.
-Для Increment це могло б додати 7 ще раз; для файлового WRITE повторне
-надсилання має наслідки, визначені provider. Політику повторів і перевірку
-фактичного результату задавайте відповідно до своєї операції.
+Bind/Exchange does not suppress repeated calls. A generic WRITE and an encoded
+Command also call the provider/callback again. A timeout means that the client
+did not receive a confirmation: the previous call may already have changed the
+Device. For Increment this could add 7 once more; for a file WRITE, sending it
+again has consequences defined by the provider. Set the retry policy and the
+check of the actual result according to your own operation.
 
-У Exchange requestId є correlation, тому його не перевикористовують, поки
-пізня відповідь може надійти для старого запиту. Він не є deduplication key.
-Сам Exchange формує packet header у caller output. Цей **повний** output
-buffer має бути disjoint із application objects, з яких callbacks позичають
-response; окремий payload prefix check не забезпечує цю transport precondition.
-Приклади перевіряються на host без UART/TCP і приладу; команди запуску
-та межі цього підтвердження — у
-[user_guide README](../../examples/user_guide/README.md) та
+In Exchange the requestId is a correlation, so it is not reused while a late
+reply may still arrive for an old request. It is not a deduplication key.
+Exchange itself forms the packet header in the caller's output. This **whole**
+output buffer has to be disjoint from the application objects from which
+callbacks borrow a response; a separate payload prefix check does not provide
+this transport precondition. The examples are checked on a host with no
+UART/TCP and no instrument; the commands to run them and the limits of this
+confirmation are in the
+[user_guide README](../../examples/user_guide/README.md) and the
 [device_integration README](../../examples/device_integration/README.md).
