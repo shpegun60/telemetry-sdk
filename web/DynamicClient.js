@@ -152,12 +152,12 @@ export class DynamicClient {
     }
     confirmQuiescence(proof) {
         try {
-            if (this.#admitting || this.#producers || this.#current() || this.#projecting ||
+            if (this.#admitting || this.#producers || this.#serving() || this.#projecting ||
                 this.#core.pendingCount || !proof)
                 return false;
             const revision = this.#revision;
             const { session, txReleased, oldFramesExcluded, remoteSessionClosed } = proof;
-            if (revision !== this.#revision || this.#producers || this.#current() ||
+            if (revision !== this.#revision || this.#producers || this.#serving() ||
                 this.#projecting || this.#core.pendingCount || session !== this.#core.session ||
                 txReleased !== true || oldFramesExcluded !== true || remoteSessionClosed !== true)
                 return false;
@@ -441,6 +441,11 @@ export class DynamicClient {
             }
             return Object.freeze({ operation, valueStatus: result.valueStatus, items: result.items });
         });
+    }
+    // An admission still in use: a recovery has ended it, though its token stays active until
+    // the next admit(); that is what confirmQuiescence() is for, as in the C++ client.
+    #serving() {
+        return this.#current() && this.#core.ready;
     }
     #current(token = this.#token) {
         return !!token && token === this.#token && token.active && !this.#closed &&

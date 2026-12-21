@@ -346,10 +346,10 @@ public:
 		auto& record = *reserved.record;
 		initialize(record, request.operation, request.endpointId, request.responseBytes, timeoutMs);
 		std::copy(request.payload.begin(), request.payload.end(), queue_.payload(record).begin());
-		record.callback.bind(
-		    [fn = std::forward<F>(callback)](const ResultView& result, Output) mutable noexcept {
-			    fn(result);
-		    });
+		record.callback.bind([fn = std::forward<F>(callback)](const ResultView& result, Output,
+		                                                      bool) mutable noexcept {
+			fn(result);
+		});
 		return publish(record);
 	}
 
@@ -505,42 +505,49 @@ private:
 				return {Status::CodecError, {}};
 			}
 		}
-		record.callback.bind([fn = std::forward<F>(callback),
-		                      operation](const ResultView& view, Output scratch) mutable noexcept {
-			Result<R> result{};
-			static_cast<ResultView&>(result) = view;
-			if constexpr (std::is_void_v<R>) {
-				(void)operation;
-				fn(result);
-			} else {
-				// One rule for every client (A2): the operation's status says
-				// what the device did, the value's whether its reply could be
-				// read - a reply of another operation (G2) or one the codec
-				// refuses (G1) is InvalidPayload, the operation still Ok.
-				R* object = nullptr;
-				if (result.succeeded()) {
-					result.valueStatus = ValueStatus::InvalidPayload;
-					if (view.operation == operation) {
-						object = ::new (static_cast<void*>(scratch.data())) R;
-						result.codec = Codec::decode(view.payload, *object);
-						if (result.codec == 0) {
-							result.object = object;
-							result.valueStatus = ValueStatus::Ok;
-						}
-					}
-				}
-				fn(result);
-				if (object)
-					std::destroy_at(object);
-			}
-		});
+		record.callback.bind(
+		    [fn = std::forward<F>(callback), operation](const ResultView& view, Output scratch,
+		                                                bool revoked) mutable noexcept {
+			    Result<R> result{};
+			    static_cast<ResultView&>(result) = view;
+			    if constexpr (std::is_void_v<R>) {
+				    (void)operation;
+				    (void)revoked;
+				    fn(result);
+			    } else {
+				    // One rule for every client (A2): the operation's status says
+				    // what the device did, the value's whether its reply could be
+				    // read - a reply of another operation (G2) or one the codec
+				    // refuses (G1) is InvalidPayload, the operation still Ok.
+				    R* object = nullptr;
+				    if (result.succeeded()) {
+					    result.valueStatus = ValueStatus::InvalidPayload;
+					    if (view.operation == operation) {
+						    object = ::new (static_cast<void*>(scratch.data())) R;
+						    result.codec = Codec::decode(view.payload, *object);
+						    if (result.codec == 0) {
+							    result.object = object;
+							    result.valueStatus = ValueStatus::Ok;
+						    }
+					    }
+				    }
+				    // A request the revocation cancelled has no value of this admission.
+				    if (revoked)
+					    result.valueStatus = ValueStatus::Stale;
+				    fn(result);
+				    if (object)
+					    std::destroy_at(object);
+			    }
+		    });
 		return publish(record);
 	}
 
 	void complete(Record& record, ResultView result) noexcept
 	{
 		queue_.completing(record);
-		record.callback.invoke(result, scratch_);
+		const bool revoked = result.status == Status::Cancelled && !queue_.closing() &&
+		                     (!queue_.admitted() || !admission_.current());
+		record.callback.invoke(result, scratch_, revoked);
 		queue_.release(record);
 	}
 
