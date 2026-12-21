@@ -85,6 +85,32 @@ report asserts the labels, then compares checked outcomes and value presence wit
 These are conformance observations, not a claim that all language APIs have identical
 object shapes or failure vocabulary.
 
+## Negative cases N1-N13
+
+After the scenario, each surface runs thirteen refusals and odd replies, each on a fresh
+connection, and writes what it saw (`negatives` in its report). `Conformance.mjs` holds
+all four to one table, `expectedNegatives`; the scenario's trace is not touched.
+
+| # | Input | Every surface answers |
+| --- | --- | --- |
+| N1 | a read before any `admit` | `NotAdmitted`, nothing sent (Dynamic: `bind` is the first refusal) |
+| N2 | a read after `close()` | `Closed`, nothing sent |
+| N3 | after a write lost once it ran: `admit` without evidence | `RecoveryRequired` |
+| N4 | the same, a new read | `RecoveryRequired`, nothing sent |
+| N5 | `confirmQuiescence` with one flag false, then with all three; `admit` again; a read | `false`; `true`; `Ok`; `Ok` with the value, and the device's write count unchanged (no replay) |
+| N6 | after N5, a ReadMany binding, a Batch binding and (Dynamic) an endpoint of the first admission | `NotAdmitted` each, nothing sent; Static JS has no Batch or endpoint binding to go stale (`null`) |
+| N7 | a Field read and a ReadMany queued, then `invalidate()` | `Cancelled`, no value, value status `Stale` |
+| N8 | a ReadMany reply whose envelope checks but whose Bool item is 2 | `Ok`, `InvalidPayload`, no item |
+| N9 | the same for a mixed Batch reply | `Ok`, `InvalidPayload`; every item carries `InvalidPayload` and no value |
+| N10 | a read whose only reply carries another operation's byte | `Timeout` at its deadline, no value |
+| N11 | Command `Reject`; read of Field `Unavailable` | `Ok`, not `succeeded`, the device's endpoint status (Reject 5) or dispatch status (Unavailable 9), `NoValue` |
+| N12 | a write to Field `ReadOnly` | `ReadOnly`, nothing sent (Dynamic: refused at `bind`) |
+| N13 | ReadMany and Batch over a backend without the capability | `Unsupported`, nothing sent; the first refusal is compared, bind or submit |
+
+N12 on the C++ Static typed handle: every Field is one `endpoint::Field<T>`, writable or
+not by a run-time flag, so a write to a read-only Field compiles and is refused as
+`ReadOnly` before it is queued. There is no compile-time refusal to check.
+
 ## Optional structural metadata
 
 Generation explicitly requests `--structural-metadata`. JSON, generated JS metadata and
@@ -110,6 +136,6 @@ python3 -B tests/sdk_conformance/run.py --build-dir /tmp/telemetry-sdk-conforman
 Use a fresh external directory. `--cmake` and `--ninja` accept explicit tool paths. The
 runner retains commands/logs, executed binary hashes, installed/generated file hashes,
 both normalized observations and source hashes before/after. Minimum counted results:
-321 native checks plus 287 for each JS/TS four-surface comparison (895 per host profile).
+679 native checks plus 390 for each JS/TS four-surface comparison (1459 per host profile).
 No hardware is connected, reset or programmed; no ARM execution or total-stack/RAM claim
 is made by this host suite.

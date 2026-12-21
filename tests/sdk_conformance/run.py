@@ -130,7 +130,7 @@ def main():
         native=consumer/('conformance-native'+suffix); peer=consumer/('conformance-peer'+suffix)
         binary('native',native); binary('peer',peer)
         native_report=out/'native.json'
-        run('native',[native,native_report],321)
+        run('native',[native,native_report],679)
         trm,tbm=out/'trm1.bin',out/'tbm1.bin'
         run('read-many-capability',[peer,'--read-many-capability',trm])
         run('batch-capability',[peer,'--capability',tbm])
@@ -152,7 +152,7 @@ def main():
             output=out/('conformance-'+label+'.json')
             run('conformance-'+label,[tools['node'],HERE/'Conformance.mjs',local/'web/DynamicClient.js',
                 local/'lib/client/web/Client.js',local/'generated/device.js',descriptor,trm,tbm,peer,native_report,
-                generated/'metadata/schema.json',local/'generated/device.metadata.js',output],287)
+                generated/'metadata/schema.json',local/'generated/device.metadata.js',output],390)
             shutil.copy2(HERE/'Consumer.ts',local/'Consumer.ts')
             run('strict-consumer-'+label,[tools['node'],args.tsc,local/'Consumer.ts','--strict',
                 '--noUnusedLocals','--noUnusedParameters','--target','ES2022','--module','ES2022','--noEmit'])

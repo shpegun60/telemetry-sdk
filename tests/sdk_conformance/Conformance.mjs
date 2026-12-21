@@ -236,8 +236,241 @@ async function sequence(dynamic)
 		name : dynamic ? 'js-dynamic' : 'js-static',
 		records : results.map((r, i) => record(r, dynamic, sent[i], replies[i])),
 		state,
-		refusals : refusals(dynamic)
+		refusals : refusals(dynamic),
+		negatives : await negatives(dynamic)
 	};
+}
+
+// The negative cases N1-N13: each on a fresh connection after the scenario, the same
+// observations NativeConformance.cpp writes for the C++ surfaces.
+const ids = {
+	Config : 65536,
+	Counter : 65537,
+	ReadOnly : 65538,
+	Bool : 65540,
+	Unavailable : 65541
+};
+const lostReply = () => new Error('The reply was lost');
+
+async function negatives(dynamic)
+{
+	const out = {};
+	const reply = async bytes => Uint8Array.from(Buffer.from(await native(hex(bytes)), 'hex'));
+	// A fresh client over a backend that counts the packets it is asked to send.
+	const connect = (exchange = reply, capabilities = {readMany : true, batch : true}) => {
+		let count = 0;
+		const backend = EncodedBackend.fromExchange(async bytes => {
+			++count;
+			++packets;
+			return exchange(bytes);
+		}, capabilities);
+		const client = dynamic ? new DynamicClient({backend, timeoutMs : 5000})
+		                       : new DeviceClient({backend, matchesHeader, timeoutMs : 5000});
+		return {client, offered : () => count};
+	};
+	const admit = client => dynamic ? client.admit(schema, header, 17) : client.admit(header, 17);
+	const connected = (...options) => {
+		const made = connect(...options);
+		equal(admit(made.client), Status.Ok);
+		return made;
+	};
+	const field = (client, name) => {
+		if (!dynamic)
+			return control[name];
+		const bound = client.bind('FieldRead', ids[name]);
+		equal(bound.status, Status.Ok);
+		return bound.endpoint;
+	};
+	const bound = (client, operation, id) => {
+		const result = client.bind(operation, id);
+		equal(result.status, Status.Ok);
+		return result.endpoint;
+	};
+	const operation = result => dynamic ? result.operation : result;
+	const items = result => dynamic ? result.items : result.value;
+	// A ReadMany or a Batch has a value when one of its items has.
+	const brief = (result, many = false) => ({
+		status : operation(result).status,
+		valueStatus : result.valueStatus,
+		hasValue : many ? (items(result) ?? []).some(item => item.value !== undefined)
+		                : result.value !== undefined
+	});
+	const refusal = (result, offered) => ({status : result.status, offered});
+	const mutate = change => async bytes => {
+		const answer = await reply(bytes);
+		change(answer);
+		return answer;
+	};
+	const watchOf = client => {
+		const watch = client.bindReadMany(trm, [ field(client, 'Counter'), field(client, 'Bool') ]);
+		equal(watch.status, Status.Ok);
+		return watch;
+	};
+	const config = dto(888);
+	const batchOf = (client, many = false) => {
+		const items = many
+		                  ? [
+			                    [ 'FieldWrite', 'Config', config ], [ 'FieldRead', 'Config' ],
+			                    [ 'Command', 'Accepted', dto(37) ], [ 'Service', 'Busy', dto(99) ],
+			                    [ 'Service', 'Echo', dto(55) ]
+		                    ]
+		                  : [ [ 'FieldWrite', 'Config', config ], [ 'FieldRead', 'Config' ] ];
+		const kinds = {Accepted : 65538, Busy : 65539, Echo : 65536, Config : 65536};
+		if (dynamic)
+			return client.batch(
+			    tbm, items.map(([ kind, name, value ]) =>
+			                       ({endpoint : bound(client, kind, kinds[name]), value})));
+		const make = {
+			FieldWrite : Batch.write,
+			FieldRead : Batch.read,
+			Command : Batch.command,
+			Service : Batch.service
+		};
+		return client.batch(tbm, Batch.items(...items.map(([ kind, name, value ]) =>
+		                                                      make[kind](control[name], value))));
+	};
+	{ // N1: a read before any admit
+		const {client, offered} = connect();
+		const result =
+		    dynamic ? client.bind('FieldRead', ids.Config) : await client.read(control.Config);
+		out.n1 = refusal(result, offered());
+	}
+	{ // N2: a read after close()
+		const {client, offered} = connected();
+		const read = field(client, 'Config');
+		client.close();
+		out.n2 = refusal(operation(await client.read(read)), offered());
+	}
+	{ // N3-N6: after a write lost once it ran
+		let lose = false;
+		const {client, offered} = connected(async bytes => {
+			const answer = await reply(bytes);
+			if (lose) {
+				lose = false;
+				throw lostReply();
+			}
+			return answer;
+		});
+		const read = field(client, 'Config');
+		const watch = watchOf(client);
+		const staleBatch =
+		    dynamic ? [ {endpoint : bound(client, 'FieldRead', ids.Config)} ] : undefined;
+		lose = true;
+		const written = await client.write(
+		    dynamic ? bound(client, 'FieldWrite', ids.Config) : control.Config, dto(777));
+		equal(operation(written).status, Status.OutcomeUnknown);
+		truth(client.recoveryRequired);
+		out.n3 = {admit : admit(client)};
+		out.n4 = refusal(operation(await client.read(read)), offered() - 1);
+		const before = JSON.parse(await native('state'));
+		const partial = client.confirmQuiescence({
+			session : 17,
+			txReleased : true,
+			oldFramesExcluded : false,
+			remoteSessionClosed : true
+		});
+		const confirmed = client.confirmQuiescence({
+			session : 17,
+			txReleased : true,
+			oldFramesExcluded : true,
+			remoteSessionClosed : true
+		});
+		const again = admit(client);
+		const target = dynamic ? client.bind('FieldRead', ids.Config)
+		                       : {status : Status.Ok, endpoint : control.Config};
+		// A refused bind is the answer, not a reason to stop.
+		const result = target.status === Status.Ok
+		                   ? await client.read(target.endpoint)
+		                   : {status : target.status, operation : {status : target.status}};
+		const after = JSON.parse(await native('state'));
+		out.n5 = {
+			partial,
+			confirmed,
+			admit : again,
+			read : brief(result),
+			number : result.value?.number ?? 0,
+			writes : after.writes - before.writes,
+			reads : after.reads - before.reads
+		};
+		const mark = offered();
+		out.n6 = {
+			readMany : operation(await client.readMany(watch.binding)).status,
+			// A Static JS Batch is built at each call: it has no binding to go stale.
+			batch : dynamic ? operation(await client.batch(tbm, staleBatch)).status : null,
+			endpoint : dynamic ? operation(await client.read(read)).status : null,
+			offered : offered() - mark
+		};
+	}
+	{ // N7: a Field read and a ReadMany cancelled by invalidate()
+		const {client} = connected();
+		const watch = watchOf(client);
+		const pending = [ client.read(field(client, 'Config')), client.readMany(watch.binding) ];
+		client.invalidate();
+		const [read, many] = await Promise.all(pending);
+		out.n7 = {read : brief(read), readMany : brief(many, true)};
+	}
+	{ // N8: a ReadMany reply whose items cannot be read whole
+		const {client} = connected(mutate(answer => answer[answer.length - 1] = 2));
+		const result = await client.readMany(watchOf(client).binding);
+		out.n8 = {
+			result : brief(result, true),
+			items : (items(result) ?? []).map(i => i.valueStatus)
+		};
+	}
+	{ // N9: the same for a mixed Batch reply
+		const marker = [ 0x78, 3, 0, 0 ];
+		const {client} = connected(mutate(answer => {
+			const at =
+			    answer.findIndex((_, i) => marker.every((byte, n) => answer[i + n] === byte));
+			truth(at > 0);
+			answer[at + 4] = 2;
+		}));
+		const result = await batchOf(client, true);
+		out.n9 = {
+			result : {
+				...brief(result),
+				hasValue : (result.items ?? []).some(i => i.value !== undefined)
+			},
+			items : (result.items ?? []).map(i => i.valueStatus)
+		};
+	}
+	{ // N10: the only reply is another operation's
+		const {client} = connected(mutate(answer => answer[6] = 3));
+		out.n10 = brief(await client.read(field(client, 'Config'), 50));
+		client.close();
+	}
+	{ // N11: a Command the device rejects, a Field it cannot read
+		const {client} = connected();
+		const outcome = result => ({
+			status : operation(result).status,
+			succeeded : operation(result).succeeded,
+			dispatch : operation(result).dispatch,
+			endpointStatus : operation(result).endpointStatus,
+			hasValue : result.value !== undefined,
+			valueStatus : result.valueStatus
+		});
+		const command = await client.command(
+		    dynamic ? bound(client, 'Command', 65540) : control.Reject, dto(5));
+		out.n11 = {
+			command : outcome(command),
+			field : outcome(await client.read(field(client, 'Unavailable')))
+		};
+	}
+	{ // N12: a write to a read-only Field
+		const {client, offered} = connected();
+		const result = dynamic ? client.bind('FieldWrite', ids.ReadOnly)
+		                       : await client.write(control.ReadOnly, dto(1));
+		out.n12 = refusal(result, offered());
+	}
+	{ // N13: ReadMany and Batch over a backend without the capability
+		const {client, offered} = connected(reply, {});
+		const many = client.bindReadMany(trm, [ field(client, 'Counter'), field(client, 'Bool') ]);
+		const readMany = many.status === Status.Ok
+		                     ? operation(await client.readMany(many.binding)).status
+		                     : many.status;
+		out.n13 = {readMany, batch : operation(await batchOf(client)).status, offered : offered()};
+	}
+	return out;
 }
 
 // Compare structural wire metadata with the existing independent runtime parser.
@@ -348,6 +581,51 @@ const expectedState = {
 		[ 4, 1, 3, 99 ], [ 4, 1, 0, 55 ], [ 2, 1, 0, 777 ]
 	]
 };
+// What every surface answers to the negative cases. Static JS has no Batch binding
+// and no endpoint binding, so it has no stale one to be refused; those two are null.
+const expectedNegatives = name => {
+	const dynamic = name.endsWith('dynamic');
+	const refused = (status, offered = 0) => ({status, offered});
+	const cancelled = {status : Status.Cancelled, valueStatus : 'Stale', hasValue : false};
+	const unreadable = {status : Status.Ok, valueStatus : 'InvalidPayload', hasValue : false};
+	const outcome = (dispatch, endpointStatus) => ({
+		status : Status.Ok,
+		succeeded : false,
+		dispatch,
+		endpointStatus,
+		hasValue : false,
+		valueStatus : 'NoValue'
+	});
+	return {
+		n1 : refused(Status.NotAdmitted),
+		n2 : refused(Status.Closed),
+		n3 : {admit : Status.RecoveryRequired},
+		n4 : refused(Status.RecoveryRequired),
+		n5 : {
+			partial : false,
+			confirmed : true,
+			admit : Status.Ok,
+			read : {status : Status.Ok, valueStatus : 'Ok', hasValue : true},
+			number : 777,
+			writes : 0,
+			reads : 1
+		},
+		n6 : {
+			readMany : Status.NotAdmitted,
+			batch : name === 'js-static' ? null : Status.NotAdmitted,
+			endpoint : dynamic ? Status.NotAdmitted : null,
+			offered : 0
+		},
+		n7 : {read : cancelled, readMany : cancelled},
+		n8 : {result : unreadable, items : []},
+		n9 : {result : unreadable, items : Array(5).fill('InvalidPayload')},
+		n10 : {status : Status.Timeout, valueStatus : 'NoValue', hasValue : false},
+		n11 : {command : outcome(0, 5), field : outcome(9, 0)},
+		n12 : refused(Status.ReadOnly),
+		n13 : {readMany : Status.Unsupported, batch : Status.Unsupported, offered : 0}
+	};
+};
+
 let report;
 try {
 	const original = JSON.parse(await readFile(nativePath, 'utf8'));
@@ -379,6 +657,8 @@ try {
 			equal(frame.getUint32(12, true), index === 8 ? 1 : index + 1);
 		}
 		equal(surface.records.map(withoutLabels), surfaces[0].records.map(withoutLabels));
+		// The negative cases, each on a fresh connection after the scenario.
+		equal(surface.negatives, expectedNegatives(surface.name));
 	}
 	// One rule for every surface (A2): the same value status, step by step.
 	for (const surface of surfaces) {
