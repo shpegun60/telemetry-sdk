@@ -81,14 +81,22 @@ reply the same way (the client's ROADMAP A2):
 Every result carries the value's status - in C++ `Result<T>::valueStatus`, also
 on `Result<void>`, where it is always `NoValue`; in JS and TS `result.valueStatus`
 (`ValueStatus`: `Ok`, `NoValue`, `InvalidPayload`, `Stale`; the same four in C++, where `client::ValueStatus` is
-also `dynamic::`, `read_many::` and `batch::ValueStatus`). `Stale` means the session changed while the value was decoded.
+also `dynamic::`, `read_many::` and `batch::ValueStatus`). `Stale` means the session changed while the value was decoded, or the admission ended, by `invalidate()` or `close()`, before the request completed (an explicit `cancel()` of one request is not that, and leaves `NoValue`).
 A Batch or ReadMany result whose value status is not `Ok` gives every item that
 status; a ReadMany item read whole is `Ok`, one the device refused `NoValue`. A
 reply of another operation never reaches the JS client as a result: the Encoded
 backend in either language takes a frame whose operation differs as another
 request's and waits on. `tests/sdk_conformance` holds the four surfaces - C++ and
 JS, Static and Dynamic - to the same value status at every step, a reply
-corrupted in transit and a write whose reply is lost included.
+corrupted in transit and a write whose reply is lost included. It holds them to one
+answer, too, for thirteen negative cases on fresh connections (N1-N13, in
+[the suite's README](../tests/sdk_conformance/README.md#negative-cases-n1-n13)): a read before
+`admit()` and after `close()`; `admit()`, a new read and the old ReadMany, Batch and endpoint
+bindings after a lost write, then recovery by `confirmQuiescence()` with no write replayed;
+a request cancelled by `invalidate()` or `close()` (`Cancelled`, value `Stale`); a ReadMany or Batch reply
+that cannot be read whole; a reply of another operation (`Timeout`); a Command the device
+rejects and a Field it cannot read; a write to a read-only Field; and ReadMany or Batch over a
+backend without the capability.
 
 ## One rule for admitting again
 
@@ -98,8 +106,8 @@ way (the client's ROADMAP A5, the owner's choice of 13 December 2026):
 - **Evidence first.** The first admission needs nothing. Every later one needs
   `confirmQuiescence({session, txReleased, oldFramesExcluded, remoteSessionClosed})`
   for the session that ended - the old TX released, the old frames kept out, the
-  peer's session closed - and is refused (`Busy` in C++, `false` from JS
-  `admit`) without it. The evidence is the application's: the library
+  peer's session closed - and is refused (`Busy` from `admit()` in C++ and in JS)
+  without it. The evidence is the application's: the library
   does not stop DMA or close a socket. It also clears a recovery;
   The Backend hook `confirmSessionClosed(session)` stays; no client has a method of that name.
 - **Two numbers.** The session given to `admit()` is the

@@ -618,9 +618,11 @@ export class DeviceClient {
 	{
 		this.revoked = true;
 		this.admitted = false;
+		// A request the revocation cancels has no value of this admission: Stale, as the
+		// Dynamic clients and the C++ ones say (A2).
 		for (const pending of this.pending.slice()) {
 			if (pending !== this.active || !pending.possibleExecution)
-				this.finish(pending, Status.Cancelled);
+				this.finish(pending, Status.Cancelled, undefined, undefined, ValueStatus.Stale);
 		}
 	}
 
@@ -628,7 +630,8 @@ export class DeviceClient {
 	{
 		this.stopped = true;
 		this.admitted = false;
-		this.cancelAll(Status.Cancelled);
+		// The admission ended: a value of it is Stale, as after invalidate().
+		this.cancelAll(Status.Cancelled, ValueStatus.Stale);
 	}
 
 	read<T>(field: Field<T>|ReadBinding<T>, timeoutMs?: number): RequestPromise<T>
@@ -1014,6 +1017,10 @@ export class DeviceClient {
 	                        state?: BatchState): BatchResult<readonly BatchItemResult<unknown>[]>
 	{
 		let valueStatus = state?.valueStatus ?? ValueStatus.NoValue, items = state?.items;
+		// Cancelled with its admission before a reply was checked: Stale, as the other clients.
+		if (!state?.checked && operation.status === Status.Cancelled &&
+		    operation.valueStatus === ValueStatus.Stale)
+			valueStatus = ValueStatus.Stale;
 		if (state?.checked &&
 		    (!this.ready || state.session !== this.epoch || state.fingerprint !== this.fingerprint))
 			valueStatus = ValueStatus.Stale;
@@ -1409,10 +1416,11 @@ export class DeviceClient {
 		return true;
 	}
 
-	private cancelAll(reason: ClientStatus): void
+	private cancelAll(reason: ClientStatus, valueStatus?: ValueStatus): void
 	{
 		for (const pending of this.pending.slice())
-			this.finish(pending, pending === this.active ? reason : Status.Cancelled);
+			this.finish(pending, pending === this.active ? reason : Status.Cancelled, undefined,
+			            undefined, valueStatus);
 	}
 
 	private finish(pending: Pending, status: ClientStatus, wire?: WireResult, value?: unknown,
