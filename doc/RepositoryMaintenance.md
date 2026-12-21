@@ -1,13 +1,17 @@
-# Структура репозиторію та локальні artifacts
+<a id="структура-репозиторію-та-локальні-artifacts"></a>
 
-Поточний user guide розташований у [doc/user](user/README.md), повні виконувані
-приклади — у [examples/user_guide](../examples/user_guide/README.md). Кожна
-бібліотека має короткий власний README; тести мають [один індекс](../tests/README.md).
-Review і transcripts зберігають оригінальні revision-specific твердження.
+# Repository structure and local artifacts
 
-## Прибирання 2026-10-04
+The current user guide is in [doc/user](user/README.md), the complete runnable
+examples in [examples/user_guide](../examples/user_guide/README.md). Every
+library has a short README of its own; the tests have [one index](../tests/README.md).
+Reviews and transcripts keep their original revision-specific claims.
 
-`build/` переміщено поза checkout, до локального архіву:
+<a id="прибирання-2026-10-04"></a>
+
+## Cleanup of 2026-10-04
+
+`build/` was moved out of the checkout into a local archive:
 
 ```text
 C:/Users/admin/Documents/telemetry-artifacts/2026-10-04-cleanup-98b945f/
@@ -18,56 +22,60 @@ C:/Users/admin/Documents/telemetry-artifacts/2026-10-04-cleanup-98b945f/
   README.md
 ```
 
-Архів містить 99 712 звичайних файлів, 14 749 061 496 байтів (13,74 GiB).
-Перевірено SHA-256 для 14 584 вибраних source/config/receipt файлів до й після
-переносу. Це прибирання робочого дерева; воно **не звільнило** місце, зайняте
-архівом. Чотири directory link nodes усередині candidate builds від'єднані;
-їхні targets збережені, а початкові paths/targets записані в manifest.
+The archive holds 99,712 ordinary files, 14,749,061,496 bytes (13.74 GiB).
+The SHA-256 of 14,584 selected source/config/receipt files was verified before and after
+the move. This is a cleanup of the working tree; it **did not free** the space taken by
+the archive. Four directory link nodes inside the candidate builds were detached;
+their targets are kept, and the original paths/targets are recorded in the manifest.
 
-Чотири непідключені fixtures `archive/id_ranges` належали старій моделі:
-вони перенесені до `retired-id-ranges` та доступні в Git history. Python caches
-і порожні папки, включно зі старими `resource/structured` і
-`resource/telemetry/detail`, видалені. Tracked hardware receipts, vendor
-sources/licenses, review transcripts і `.qtcreator` settings збережені.
-Незакомічена правка `app/demo/DemoCatalog.h` та 92 файли
-`tests/review-2026-09-26` перевірені за hashes і залишені без змін.
+The four unconnected `archive/id_ranges` fixtures belonged to the old model:
+they were moved to `retired-id-ranges` and are available in the Git history. Python caches
+and empty folders, including the old `resource/structured` and
+`resource/telemetry/detail`, were deleted. Tracked hardware receipts, vendor
+sources/licenses, review transcripts and `.qtcreator` settings were kept.
+The uncommitted edit of `app/demo/DemoCatalog.h` and the 92 files of
+`tests/review-2026-09-26` were verified by hashes and left unchanged.
 
-[Current image equivalence](../tests/resources/evidence/README.md) документує
-перевірку архівованих images через явний `--path-map`. Старі receipts не
-переписані й не перетворені на твердження про новий hardware run.
+[Current image equivalence](../tests/resources/evidence/README.md) documents the
+check of the archived images through an explicit `--path-map`. The old receipts were not
+rewritten and not turned into a claim about a new hardware run.
 
-## Фінальний прохід
+<a id="фінальний-прохід"></a>
 
-Окремо прибрано 14 старих `tests/telemetry_*check.pro`: усі вони посилалися на
-вже видалені legacy `.cpp` і не використовувалися чинними runners. Перед
-видаленням файли скопійовано до `retired-qmake-targets`, побайтово звірено й
-записано SHA-256 у власний `manifest.json`. Активні qmake-проєкти
-`tests/structured/` збережені.
+## The final pass
 
-Фінальний прохід також перевірив окреме включення всіх 50 публічних заголовків
-і 132 локальні посилання в основному guide та README. Виправлено UTF-8 identifier
-у reflection-пробі, приватність внутрішніх даних `FileEntry` та класифікацію
-`const`-каталогів у явно заданих `Model`/`Descriptor`. ARM32 layout descriptor-а
-залишився 16 байтів із вирівнюванням 4 та offsets 0/8/12; перевірки layout
-збережені всередині friend-класу. У тому проході JS runner перевіряв повний звіт
-`3057 checks / 0 failures / cppInterop=true`, включно з типами й унікальністю
-полів. Нові перевірки звіту не додаються до числа interoperability checks.
-Після аудиту 2026-10-11 поточний strict report має
-`8889 checks / 0 failures / cppInterop=true`; додано float representation та
-bounded descriptor/Values input corpora. Поточний контракт і точна арифметика
-checks описані у [client README](../tests/structured/client/README.md).
+Separately, 14 old `tests/telemetry_*check.pro` files were removed: all of them referred to
+already deleted legacy `.cpp` files and were not used by the current runners. Before
+deletion the files were copied to `retired-qmake-targets`, compared byte by byte
+and their SHA-256 recorded in its own `manifest.json`. The active qmake projects of
+`tests/structured/` were kept.
 
-Подальші generated outputs цього проходу зберігаються поза checkout.
-Перезбірка дванадцяти історичних H7S images є offline compile/link-перевіркою
-їхніх firmware bytes. Вона не означає новий запуск на платі й не змінює
-оригінальні hardware receipts. Повний CI потрібний на SHA follow-up-коміту:
-попередній CI `418a3fa` зупиняв release/ARM structured-перевірки через encoding
-помилку в reflection-пробі.
+The final pass also checked the separate inclusion of all 50 public headers
+and 132 local links in the main guide and README. Fixed: a UTF-8 identifier
+in the reflection probe, the privacy of the internal `FileEntry` data and the classification of
+`const` catalogs in explicitly given `Model`/`Descriptor`. The ARM32 layout of the descriptor
+stayed 16 bytes with alignment 4 and offsets 0/8/12; the layout checks
+are kept inside a friend class. In that pass the JS runner checked the full report
+`3057 checks / 0 failures / cppInterop=true`, including the types and the uniqueness of
+fields. New checks of the report are not added to the number of interoperability checks.
+After the audit of 2026-10-11 the current strict report has
+`8889 checks / 0 failures / cppInterop=true`; float representation and
+bounded descriptor/Values input corpora were added. The current contract and the exact arithmetic of
+the checks are described in the [client README](../tests/structured/client/README.md).
 
-## Завершення незакомічених матеріалів
+Further generated outputs of this pass are kept outside the checkout.
+The rebuild of the twelve historical H7S images is an offline compile/link check
+of their firmware bytes. It does not mean a new run on a board and does not change the
+original hardware receipts. A full CI is needed on the SHA of the follow-up commit:
+the earlier CI `418a3fa` stopped the release/ARM structured checks because of an encoding
+error in the reflection probe.
 
-Після окремого перегляду всіх 92 файлів `tests/review-2026-09-26` їх перенесено
-до зовнішнього архіву:
+<a id="завершення-незакомічених-матеріалів"></a>
+
+## Closing the uncommitted materials
+
+After a separate review of all 92 files of `tests/review-2026-09-26` they were moved
+to an external archive:
 
 ```text
 C:/Users/admin/Documents/telemetry-artifacts/2026-10-04-remaining-review-a199bd9/
@@ -76,38 +84,39 @@ C:/Users/admin/Documents/telemetry-artifacts/2026-10-04-remaining-review-a199bd9
   manifest.json
 ```
 
-Це історичні репро для Scalar/C++17/старих JSON API та локальні порівняльні
-скрипти з залежностями від старих extracted trees і конкретних tool paths.
-Збережено 92 файли, 315 793 байти; SHA-256 кожного файла перевірено до й після
-копіювання. Оригінальну незакомічену версію `DemoCatalog.h` також збережено.
-Старі тексти й результати не переписано як докази поточної бібліотеки.
+These are historical repros for Scalar/C++17/the old JSON API and local comparison
+scripts with dependencies on old extracted trees and specific tool paths.
+92 files, 315,793 bytes were kept; the SHA-256 of every file was verified before and after
+copying. The original uncommitted version of `DemoCatalog.h` was also kept.
+The old texts and results were not rewritten as evidence of the current library.
 
-Троє reviewers звірили відповідні сценарії з активними ID, slot, lifetime,
-null-check, weak-target та resource checks. Нового підтвердженого дефекту чи
-необхідного унікального regression test у цих матеріалах не встановлено.
-Архів залишається локальним; ці файли не підключені до поточного CI.
+Three reviewers compared the corresponding scenarios with the active ID, slot, lifetime,
+null-check, weak-target and resource checks. No new confirmed defect and no
+necessary unique regression test was established in these materials.
+The archive stays local; these files are not connected to the current CI.
 
-Корисну частину demo — read-only Field із вкладеною структурою — завершено
-в `app/demo/DemoCatalog.h`: читабельні назви, явний `std::int32_t` та 32 canonical
-wire bytes. Qt smoke перевіряє native/encoded значення, readonly статус і
-відображення вкладених members. Рядки UI перевіряються за ID; додавання поля
-не повинно ламати перевірку точного U64/S64 тексту через старі номери рядків.
+The useful part of the demo, a read-only Field with a nested structure, was completed
+in `app/demo/DemoCatalog.h`: readable names, an explicit `std::int32_t` and 32 canonical
+wire bytes. The Qt smoke checks the native/encoded values, the read-only status and the
+display of the nested members. The UI rows are checked by ID; adding a field
+must not break the check of the exact U64/S64 text through old row numbers.
 
-## Наступні збірки
+<a id="наступні-збірки"></a>
 
-- Передавайте test runner окрему output папку через `--build-dir` / `--output`.
-  Вона може бути поза checkout. Поточні результати цього проходу знаходяться
-  у `C:/Users/admin/Documents/telemetry-validation/20261004-final`.
-- Qt Creator після прибирання має заново виконати qmake для свого build
-  directory; compilation database і generated UI headers відновляться.
-  Глобальні editor settings та unsaved source buffers не змінювалися.
-- Не видаляйте ignored directory тільки через те, що Git її ігнорує: там
-  можуть бути єдині hardware artifacts, flash backups або helper scripts.
-  Спочатку інвентар, потім збереження потрібного evidence.
-- Directory links обробляйте як links; recursive cleanup не повинен заходити
-  в їхні targets. Source, licenses, fixtures і historical review не є build
+## Next builds
+
+- Pass the test runner a separate output folder through `--build-dir` / `--output`.
+  It may be outside the checkout. The current results of this pass are
+  in `C:/Users/admin/Documents/telemetry-validation/20261004-final`.
+- After the cleanup, Qt Creator must run qmake again for its build
+  directory; the compilation database and the generated UI headers will be restored.
+  The global editor settings and unsaved source buffers were not changed.
+- Do not delete an ignored directory only because Git ignores it: it
+  may hold the only hardware artifacts, flash backups or helper scripts.
+  First an inventory, then saving the evidence that is needed.
+- Treat directory links as links; a recursive cleanup must not enter
+  their targets. Source, licenses, fixtures and historical reviews are not build
   outputs.
-
 
 ## Retired experiments (2026-12-20)
 

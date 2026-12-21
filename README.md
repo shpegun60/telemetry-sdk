@@ -1,28 +1,28 @@
 # Telemetry SDK
 
-Для host JS/TS почніть із [Connection Session](doc/ConnectionSession.md):
-`connectStatic({sdk, transport})` або `connectDynamic({transport})` керують
-підключенням і чинною FIFO.
+For host JS/TS, start with [Connection Session](doc/ConnectionSession.md):
+`connectStatic({sdk, transport})` or `connectDynamic({transport})` manage
+the connection and the active FIFO.
 
-Оберіть точку входу за своїм завданням:
+Pick an entry point for your task:
 
-| Потрібно | Звідки почати |
+| You need | Where to start |
 | --- | --- |
-| Описати свій пристрій і викликати Field / Command / Service локально | [Перша інтеграція](doc/user/GettingStarted.md), [NativeOnly.cpp](examples/user_guide/NativeOnly.cpp) |
-| Віддалені виклики з відомими типами та Codec; Generated SDK необов'язковий | [Асинхронний DeviceClient](doc/AsyncClient.md); згенерований клієнт через TCP до `DeviceServer`: [приклад](examples/static_client_tcp/README.md) |
-| Віддалений клієнт для невідомих наперед структур | [RuntimeSchema](doc/RuntimeSchema.md) → [DynamicClient](doc/DynamicClientUsage.md) |
-| Запустити готовий універсальний GUI | [Qt/QML Inspector: Demo, TCP або UART](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md) |
-| Редагувати Field і прочитати застосоване значення | [FieldWrite Workbench: Writable demo та TCP](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#read-edit-write-and-refresh) |
-| Виконати Command через універсальну форму аргументів | [Command Workbench: аргументи та Execute](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#command-arguments-and-execute) |
-| Викликати Service і переглянути відповідь без Generated SDK | [Service Workbench: Request та Response](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#service-requests-and-responses) |
-| Виконати кілька Read / Write / Command / Service одним Encoded-запитом | [Mixed Batch: контракт і повтори](doc/MixedBatchEncoded.md), [готовий host-приклад](examples/batch/README.md) |
-| Порівняти читання окремих полів, aggregate Field та ValuesFile | [Виміряні результати](doc/ReadManyEvidence.md) |
-| Підключити NUCLEO-H7S3L8 через UART/DMA | [Прошивка плати](examples/nucleo_h7s3l8/README.md), [serial-збірка Inspector](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#nucleo-h7s3l8-through-st-link-serial) |
-| Підключити окремі модулі до CMake або до проєкту без CMake (STM32CubeIDE) | [Модулі, залежності та build targets](doc/Modules.md) |
+| Describe your device and call a Field / Command / Service locally | [First integration](doc/user/GettingStarted.md), [NativeOnly.cpp](examples/user_guide/NativeOnly.cpp) |
+| Remote calls with known types and a Codec; the Generated SDK is optional | [Async DeviceClient](doc/AsyncClient.md); a generated client over TCP to a `DeviceServer`: [example](examples/static_client_tcp/README.md) |
+| A remote client for structures not known in advance | [RuntimeSchema](doc/RuntimeSchema.md) → [DynamicClient](doc/DynamicClientUsage.md) |
+| Run a ready-made universal GUI | [Qt/QML Inspector: Demo, TCP or UART](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md) |
+| Edit a Field and read back the applied value | [FieldWrite Workbench: Writable demo and TCP](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#read-edit-write-and-refresh) |
+| Execute a Command through the universal argument form | [Command Workbench: arguments and Execute](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#command-arguments-and-execute) |
+| Call a Service and view the response without a Generated SDK | [Service Workbench: Request and Response](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#service-requests-and-responses) |
+| Run several Read / Write / Command / Service operations in one Encoded request | [Mixed Batch: contract and retries](doc/MixedBatchEncoded.md), [ready host example](examples/batch/README.md) |
+| Compare reading single fields, an aggregate Field and a ValuesFile | [Measured results](doc/ReadManyEvidence.md) |
+| Connect a NUCLEO-H7S3L8 over UART/DMA | [Board firmware](examples/nucleo_h7s3l8/README.md), [serial build of the Inspector](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#nucleo-h7s3l8-through-st-link-serial) |
+| Add individual modules to CMake or to a project without CMake (STM32CubeIDE) | [Modules, dependencies and build targets](doc/Modules.md) |
 
-[Усі приклади та їхні точки збирання](examples/README.md).
-`CMakeLists.txt` у корені збирає бібліотеку. Вікна застосунків відділені від SDK.
-Для Universal Inspector відкривайте
+[All examples and their build entry points](examples/README.md).
+The `CMakeLists.txt` in the root builds the library. Application windows are
+kept apart from the SDK. For the Universal Inspector, open
 `telemetry-ux/examples/inspector/CMakeLists.txt`.
 
 [![CI](https://github.com/shpegun60/telemetry-sdk/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shpegun60/telemetry-sdk/actions/workflows/ci.yml)
@@ -32,147 +32,164 @@
 [![MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.0.0-blue)](doc/ReleaseNotes.md#100-the-api-frozen)
 
-Версія **1.0.0**: API заморожено (сумісність на рівні вихідного коду); список — [api/](api/README.md), політика — [ReleaseNotes](doc/ReleaseNotes.md#100-the-api-frozen).
+Version **1.0.0**: the API is frozen (source-level compatibility); the list is in [api/](api/README.md), the policy in [ReleaseNotes](doc/ReleaseNotes.md#100-the-api-frozen).
 
-**Native C++20 телеметрія для мікроконтролерів:** прив'яжіть звичайний getter,
-setter або метод класу; типи, wire codec і спільний реєстр формуються автоматично.
-Field, Command і Service мають одну модель декларації: **назва + binding**.
-Native API не потребує генератора коду, virtual base class або динамічного виділення пам'яті
-в library core. Qt використовується лише в host-прикладах і необов'язкових Qt-транспортах;
-графічні клієнти — у Telemetry UX.
+**Native C++20 telemetry for microcontrollers:** bind an ordinary getter,
+setter or class method; the types, the wire codec and the shared registry are
+built automatically. Field, Command and Service share one declaration model:
+**name + binding**. The native API needs no code generator, no virtual base
+class and no dynamic memory allocation in the library core. Qt is used only in
+host examples and in optional Qt transports; graphical clients live in
+Telemetry UX.
 
-**Одна форма всюди: дерево груп, шляхи й handles.** Пристрій описують групами:
-`ts::group("adc", ts::group("channel1", ...), ts::field<...>("Config"), ...)`,
-а `Model{adc::tlm::branch, metrology::tlm::branch}` монтує гілки. Endpoint
-адресують шляхом `adc/channel1/Gain` (член — `adc/Config.rateHz`) однаково на
-пристрої (`telemetry::read<model, "adc/Config">()`,
-`telemetry::endpoint<model, "adc/channel1/Gain">`), у Static C++ клієнті
-(`device.read<"adc/Config">(cb)`, `device.adc.Config`), у TS/JS
-(`await device.read('adc/Config')`) і в Dynamic клієнті
-(`client.endpoint("adc/Config")`). [Одна операція в чотирьох місцях](doc/user/APIOverview.md#одна-операція-в-чотирьох-місцях)
-· [Приклад із файлів гілок](examples/group_tree/README.md)
-· [Клієнт без SDK: один Field байт за байтом](doc/user/ReadingAFieldByHand.md).
-Це єдиний шлях: плоскі каталоги, публічний `makeId` і згенеровані символи за
-сімействами прибрано ([migration guide](doc/StructuredTelemetryV3MigrationGuide.md#one-way-the-group-tree-paths-and-handles)).
+**One shape everywhere: a group tree, paths and handles.** A device is described
+with groups: `ts::group("adc", ts::group("channel1", ...), ts::field<...>("Config"), ...)`,
+and `Model{adc::tlm::branch, metrology::tlm::branch}` mounts the branches. An
+endpoint is addressed by the path `adc/channel1/Gain` (a member is
+`adc/Config.rateHz`) in the same way on the device
+(`telemetry::read<model, "adc/Config">()`,
+`telemetry::endpoint<model, "adc/channel1/Gain">`), in the Static C++ client
+(`device.read<"adc/Config">(cb)`, `device.adc.Config`), in TS/JS
+(`await device.read('adc/Config')`) and in the Dynamic client
+(`client.endpoint("adc/Config")`). [One operation in four places](doc/user/APIOverview.md#one-operation-in-four-places)
+· [An example from branch files](examples/group_tree/README.md)
+· [A client without the SDK: one Field byte by byte](doc/user/ReadingAFieldByHand.md).
+This is the only way: flat catalogs, the public `makeId` and generated symbols
+by family have been removed ([migration guide](doc/StructuredTelemetryV3MigrationGuide.md#one-way-the-group-tree-paths-and-handles)).
 
-Необов'язковий [host-side генератор C++/TS/JS SDK](doc/CodeGenerator.md) читає
-Descriptor v3.1 (v3.0 відхиляє) та створює готові типи, endpoint handles за шляхами,
-endpoint contracts і standalone кодеки.
-Вони працюють із власним транспортом, Encoded API або чинним RpcClient;
-оригінальні структури STM32 та wire-контракти залишаються чинними.
-Графічні клієнти (QML і web) працюють через Dynamic client і нічого не генерують:
-QML target генератора прибрано разом зі Static GUI (ROADMAP B5 клієнта).
+An optional [host-side C++/TS/JS SDK generator](doc/CodeGenerator.md) reads
+Descriptor v3.1 (it rejects v3.0) and produces ready types, endpoint handles by
+path, endpoint contracts and standalone codecs.
+They work with your own transport, the Encoded API or the existing RpcClient;
+the original STM32 structures and wire contracts stay valid.
+The graphical clients (QML and web) work through the Dynamic client and
+generate nothing: the generator's QML target was removed together with the
+Static GUI (client ROADMAP B5).
 
 **[API Map: Native / Encoded / Codec / Resource](doc/user/APIOverview.md)** ·
-[Посібник користувача](doc/user/README.md) ·
-[Перша інтеграція](doc/user/GettingStarted.md) ·
+[User guide](doc/user/README.md) ·
+[First integration](doc/user/GettingStarted.md) ·
 [Native API](doc/user/NativeApi.md) ·
-[Транспорт і файли](doc/user/TransportAndResources.md) ·
-[Приклади](examples/user_guide/README.md) ·
-[Перевірки](tests/README.md)
+[Transport and files](doc/user/TransportAndResources.md) ·
+[Examples](examples/user_guide/README.md) ·
+[Checks](tests/README.md)
 
-Швидко згадати виклики: [API шпаргалка](doc/user/API-CHEATSHEET.md).
-Runtime native `callRaw`, Field borrowing, докладні read statuses та плоский
-обхід з ID: [практичний посібник](doc/user/Ergonomics.md).
-Для Command/Service із одним result: [flat runtime API](doc/user/FlatNative.md)
-та [повна програма](examples/user_guide/FlatNative.cpp).
+To recall the calls quickly: [API cheat sheet](doc/user/API-CHEATSHEET.md).
+Runtime native `callRaw`, Field borrowing, detailed read statuses and a flat
+traversal with IDs: [practical guide](doc/user/Ergonomics.md).
+For a Command/Service with a single result: [flat runtime API](doc/user/FlatNative.md)
+and the [full program](examples/user_guide/FlatNative.cpp).
 
-**Ключові слова:** C++20 · compile-time reflection · Boost.PFR · magic_enum ·
+**Keywords:** C++20 · compile-time reflection · Boost.PFR · magic_enum ·
 STM32 · embedded · native C++ · Field / Command / Service · zero heap ·
 canonical little-endian · UART / TCP · COBS.
 
-Boost.PFR зафіксований на **boost-1.92.0**. На 2026-10-04 це відповідає
-[останньому стабільному релізу Boost](https://www.boost.org/releases/latest/);
-повний Boost не потрібний. [Походження та SHA-256](lib/boost_pfr/VERSION.md).
+Boost.PFR is pinned to **boost-1.92.0**. As of 2026-10-04 this matches the
+[latest stable Boost release](https://www.boost.org/releases/latest/);
+the full Boost is not needed. [Origin and SHA-256](lib/boost_pfr/VERSION.md).
 
-## Навігація
+<a id="навігація"></a>
 
-- [Як організувати свій протокол](#як-організувати-свій-протокол)
-- [Як пройти першу інтеграцію](#як-пройти-першу-інтеграцію)
-- [Довідник за API](#довідник-за-api)
-- [Почати з готової програми](#почати-з-готової-програми)
-- [Який API вибрати](#який-api-вибрати)
-- [Типи й прив'язки](#типи-й-привязки)
-- [Файли або прямий доступ](#файли-або-прямий-доступ--обидва-варіанти)
-- [Пам'ять і build integration](#память-і-build-integration)
-- [Перевірки та вимірювання](#перевірки-та-вимірювання)
-- [Структура й ліцензія](#структура-й-ліцензія)
+## Navigation
 
-## Як організувати свій протокол
+- [How to organise your protocol](#how-to-organise-your-protocol)
+- [How to go through the first integration](#how-to-go-through-the-first-integration)
+- [API reference](#api-reference)
+- [Start with a ready program](#start-with-a-ready-program)
+- [Which API to choose](#which-api-to-choose)
+- [Types and bindings](#types-and-bindings)
+- [Files or direct access: both options](#files-or-direct-access-both-options)
+- [Memory and build integration](#memory-and-build-integration)
+- [Checks and measurements](#checks-and-measurements)
+- [Structure and licence](#structure-and-licence)
 
-**[Готовий приклад власного протоколу для UART/TCP](examples/device_integration/README.md)**
-показує весь шлях: chunks → повний frame → операція → відповідь. У
-[Api.cpp](examples/device_integration/Api.cpp) є обробник і збирач потоку, у
-[Api.hpp](examples/device_integration/Api.hpp) — коди операцій та runtime facade.
-Один маршрут читає/записує Fields і викликає Commands/Services **без файлів**;
-інший передає файлові LIST/STAT/READ/WRITE/SAVE у `resource::protocol::process()`.
-Приклад можна зібрати й запустити на host без Qt та пристрою.
+<a id="як-організувати-свій-протокол"></a>
 
-[Транспортний посібник](doc/user/TransportWalkthrough.md) пояснює таблиці
-операцій, значення статусів, формати пакетів і приклади байтів. Framing цього
-прикладу можна замінити своїм; telemetry core від нього не залежить.
+## How to organise your protocol
 
-Для чинного sibling COBS є окремі
-[integration guide](doc/user/COBSIntegration.md) і
-[повний host project](examples/cobs_integration/README.md). Він передає
-resource packets через реальний `cobs::Endpoint`, демонструє pending TX
-ownership, backpressure та recovery; host transport у ньому є fake.
+**[A ready example of your own UART/TCP protocol](examples/device_integration/README.md)**
+shows the whole path: chunks → complete frame → operation → reply. In
+[Api.cpp](examples/device_integration/Api.cpp) there is the handler and the
+stream assembler, in [Api.hpp](examples/device_integration/Api.hpp) the
+operation codes and the runtime facade.
+One route reads/writes Fields and calls Commands/Services **without files**;
+the other passes the file LIST/STAT/READ/WRITE/SAVE packets to
+`resource::protocol::process()`.
+The example can be built and run on the host without Qt or a device.
 
-## Як пройти першу інтеграцію
+The [transport walkthrough](doc/user/TransportWalkthrough.md) explains the
+operation tables, the meaning of the statuses, the packet formats and
+byte-level examples. You can replace this example's framing with your own; the
+telemetry core does not depend on it.
 
-1. [Зібрати першу програму](doc/user/GettingStarted.md): залежності, include
-   paths, compiled sources, власний клас, група Model і перші виклики через
-   handles та шляхи.
-2. [Підключити до свого застосунку](doc/user/ApplicationIntegration.md):
-   business validation, status, всі форми binding, slots, snapshots і tasks.
-3. [Провести дані через transport](doc/user/TransportWalkthrough.md): UART/TCP
-   chunks → complete frame → telemetry або files → reply, у готовому прикладі.
-4. [Зібрати multi-file device example](examples/device_integration/README.md):
-   `Device.cpp`, приховані каталоги у `Api.cpp`, bounded receiver і host feeder.
-5. Якщо щось не працює — [питання та діагностика](doc/user/Troubleshooting.md).
+For the existing sibling COBS there are a separate
+[integration guide](doc/user/COBSIntegration.md) and a
+[complete host project](examples/cobs_integration/README.md). It passes
+resource packets through a real `cobs::Endpoint` and demonstrates pending TX
+ownership, backpressure and recovery; the host transport in it is a fake.
 
-Ці розділи читаються послідовно. [Native API](doc/user/NativeApi.md) і
-[Транспорт і ресурси](doc/user/TransportAndResources.md) лишаються довідниками
-точних signatures та contracts, до яких можна звернутися за конкретним питанням.
+<a id="як-пройти-першу-інтеграцію"></a>
 
-## Довідник за API
+## How to go through the first integration
 
-| Потрібно | Окрема сторінка |
+1. [Build the first program](doc/user/GettingStarted.md): dependencies, include
+   paths, compiled sources, your own class, a Model group and the first calls
+   through handles and paths.
+2. [Connect it to your application](doc/user/ApplicationIntegration.md):
+   business validation, status, all binding forms, slots, snapshots and tasks.
+3. [Pass data through a transport](doc/user/TransportWalkthrough.md): UART/TCP
+   chunks → complete frame → telemetry or files → reply, in a ready example.
+4. [Build the multi-file device example](examples/device_integration/README.md):
+   `Device.cpp`, the hidden catalogs in `Api.cpp`, a bounded receiver and a host feeder.
+5. If something does not work, see [questions and diagnostics](doc/user/Troubleshooting.md).
+
+These sections are meant to be read in order. [Native API](doc/user/NativeApi.md) and
+[Transport and resources](doc/user/TransportAndResources.md) remain references
+for exact signatures and contracts, to consult for a specific question.
+
+<a id="довідник-за-api"></a>
+
+## API reference
+
+| You need | A separate page |
 | --- | --- |
-| Модель із файлів гілок, шляхи `adc/channel1/Gain`, named handles та імена типів | [Group tree](doc/user/Model.md#group-tree-модель-із-файлів-гілок) · [приклад](examples/group_tree/README.md) |
-| Одна операція на пристрої, у Static C++, TS/JS і Dynamic клієнті | [Таблиця API Map](doc/user/APIOverview.md#одна-операція-в-чотирьох-місцях) |
-| Вибрати сценарій, public header і готову програму | [API Map](doc/user/APIOverview.md) |
-| Getter/setter, exact/As access і owning/borrowed Field result | [Fields](doc/user/Fields.md) |
-| Application дія, Request, statuses і повторне виконання | [Commands](doc/user/Commands.md) |
-| Request/Response, status та owning/borrowed Service result | [Services](doc/user/Services.md) |
-| Local tables, named groups, PackedId, traversal та indexes | [Tables and catalogs](doc/user/TablesAndCatalogs.md) |
-| Спільний TypeRegistry, ModelView та encoded adapter | [Model](doc/user/Model.md) |
-| Великий проєкт: compiler memory/time, type diversity та module boundaries | [Вимірювання масштабування](doc/Scalability.md) |
-| Canonical bytes, три decode forms, Workspace/Lease, local budget та overlap | [Codec and Workspace](doc/user/CodecAndWorkspace.md) · [Runnable приклад](examples/user_guide/Codec.cpp) |
-| Providers, FileSystem/FileView, cursor і partial READ/WRITE | [Resource files](doc/user/Resources.md) |
-| Immutable descriptor, live Values, fingerprint і buffers | [Descriptor and Values](doc/user/DescriptorAndValues.md) |
-| Exact binary headers/records/default ceilings, PackedId, value encoding, TEQ1 request/reply frames | [Wire v3.1](doc/WireV3.md) · [Клієнт без SDK](doc/user/ReadingAFieldByHand.md) |
-| Complete LIST/STAT/READ/WRITE/SAVE packet processor | [Resource protocol](lib/resource/protocol/README.md) |
-| Typed remote Field/Command/Service без ручного TRPC header | [RpcClient](doc/RpcClientV1.md) · [Приклад](examples/rpc_client/README.md) |
-| Кілька незалежних клієнтів одного Model | [RpcSessionPool](doc/RpcSessionsV1.md) · [Приклад](examples/rpc_multi_session/README.md) |
-| Реальний COBS Endpoint із telemetry resource packets | [COBS integration](doc/user/COBSIntegration.md) |
+| A model from branch files, paths such as `adc/channel1/Gain`, named handles and type names | [Group tree](doc/user/Model.md#group-tree-a-model-from-branch-files) · [example](examples/group_tree/README.md) |
+| One operation on the device, in Static C++, TS/JS and the Dynamic client | [API Map table](doc/user/APIOverview.md#one-operation-in-four-places) |
+| Choose a scenario, a public header and a ready program | [API Map](doc/user/APIOverview.md) |
+| Getter/setter, exact/As access and an owning/borrowed Field result | [Fields](doc/user/Fields.md) |
+| An application action, Request, statuses and repeated execution | [Commands](doc/user/Commands.md) |
+| Request/Response, status and an owning/borrowed Service result | [Services](doc/user/Services.md) |
+| Local tables, named groups, PackedId, traversal and indexes | [Tables and catalogs](doc/user/TablesAndCatalogs.md) |
+| The shared TypeRegistry, ModelView and the encoded adapter | [Model](doc/user/Model.md) |
+| A large project: compiler memory/time, type diversity and module boundaries | [Scalability measurements](doc/Scalability.md) |
+| Canonical bytes, three decode forms, Workspace/Lease, local budget and overlap | [Codec and Workspace](doc/user/CodecAndWorkspace.md) · [Runnable example](examples/user_guide/Codec.cpp) |
+| Providers, FileSystem/FileView, cursor and partial READ/WRITE | [Resource files](doc/user/Resources.md) |
+| Immutable descriptor, live Values, fingerprint and buffers | [Descriptor and Values](doc/user/DescriptorAndValues.md) |
+| Exact binary headers/records/default ceilings, PackedId, value encoding, TEQ1 request/reply frames | [Wire v3.1](doc/WireV3.md) · [A client without the SDK](doc/user/ReadingAFieldByHand.md) |
+| A complete LIST/STAT/READ/WRITE/SAVE packet processor | [Resource protocol](lib/resource/protocol/README.md) |
+| A typed remote Field/Command/Service without a hand-written TRPC header | [RpcClient](doc/RpcClientV1.md) · [Example](examples/rpc_client/README.md) |
+| Several independent clients of one Model | [RpcSessionPool](doc/RpcSessionsV1.md) · [Example](examples/rpc_multi_session/README.md) |
+| A real COBS Endpoint with telemetry resource packets | [COBS integration](doc/user/COBSIntegration.md) |
 
-У кожній API сторінці є сигнатури, meaning результатів, lifetime та
-посилання на повні приклади. [Документаційний індекс](doc/README.md)
-також веде до module references, tests і measured evidence.
+Each API page has the signatures, the meaning of the results, lifetimes and
+links to complete examples. The [documentation index](doc/README.md)
+also leads to module references, tests and measured evidence.
 
-## Почати з готової програми
+<a id="почати-з-готової-програми"></a>
 
-[NativeOnly.cpp](examples/user_guide/NativeOnly.cpp) — перший local Field,
-Command і Service без створення Model, Workspace чи files. Він перевіряє
-native calls, checked Field conversions та exact Command/Service signatures.
-Для самостійного DTO ↔ bytes є [Codec.cpp](examples/user_guide/Codec.cpp).
+## Start with a ready program
 
-[QuickStart.cpp](examples/user_guide/QuickStart.cpp) — повна програма без Qt і
-приладу. Вона кладе Field, Command і Service в одну групу, збирає Model і
-звертається до них через named handles та шлях члена. Межа напруги нижче є
-бізнес-логікою `Device`, а не metadata бібліотеки. Модель із кількох файлів
-гілок показує [group_tree](examples/group_tree/README.md).
+[NativeOnly.cpp](examples/user_guide/NativeOnly.cpp) is the first local Field,
+Command and Service without creating a Model, a Workspace or files. It checks
+native calls, checked Field conversions and the exact Command/Service signatures.
+For a standalone DTO ↔ bytes there is [Codec.cpp](examples/user_guide/Codec.cpp).
+
+[QuickStart.cpp](examples/user_guide/QuickStart.cpp) is a complete program
+without Qt and without a device. It puts a Field, a Command and a Service in one
+group, builds a Model and reaches them through named handles and a member path.
+The voltage limit below is the business logic of `Device`, not library
+metadata. A model made of several branch files is shown by
+[group_tree](examples/group_tree/README.md).
 
 <!-- quickstart:begin -->
 ```cpp
@@ -265,67 +282,74 @@ int main()
 ```
 <!-- quickstart:end -->
 
-Зберігайте objects і names довше за Model. Callback має бути `noexcept`.
-Для struct/array values використовуйте звичайні вирівняні DTO: codec передає
-members у canonical little-endian формі, не C++ padding або raw memory layout.
+Keep the objects and names alive longer than the Model. A callback must be `noexcept`.
+For struct/array values use ordinary aligned DTOs: the codec transfers the
+members in canonical little-endian form, not the C++ padding or the raw memory layout.
 
-## Який API вибрати
+<a id="який-api-вибрати"></a>
 
-[API Map](doc/user/APIOverview.md) показує незалежні маршрути та їхні
-залежності. Таблиця нижче допомагає згадати конкретний виклик.
+## Which API to choose
 
-| Що відомо у цьому місці | Приклад | Результат / поведінка |
+The [API Map](doc/user/APIOverview.md) shows the independent routes and their
+dependencies. The table below helps to recall a specific call.
+
+| What is known at this place | Example | Result / behaviour |
 | --- | --- | --- |
-| Шлях compile-time, endpoint потрібен часто | `inline constexpr auto config = ts::endpoint<model, "device/Config">;` далі `config.read()`, `config.write(value)` | Exact native type; шлях перевіряється один раз, handle порожній |
-| Шлях compile-time, разовий доступ | `ts::read<model, "device/Config">()`, `ts::write<model, "device/Config">(value)` | Той самий код, що через handle |
-| Член або елемент Field | `ts::read<model, "device/Config.voltage">()` | Getter усього Field, повертає частину; запису члена немає |
-| Command / Service за шляхом | `reset.call()`, `ts::call<model, "device/Sample">()` | Native request/result, без wire encoding |
-| ID відомого endpoint для пакета чи клієнта без SDK | `ts::idOf<model, "device/Config">()`, `config.id` | `PackedId` group/entry; дійсний для одного descriptor |
-| ID + bytes отримані з транспорту | `ts::readFieldEncoded(model.view(), id, ...)`, `writeFieldEncoded`, `executeCommandEncoded`, `callServiceEncoded` | Checked canonical decode/callback/encode |
-| C++ DTO ↔ bytes без endpoints | `ts::encode(object, bytes)`, `ts::decode(bytes, object)` | Standalone Codec; ні таблиці, ні Model не потрібні |
-| Обхід concrete definitions | `table.forEach(visitor)`, `catalogs.forEach(visitor)` | Тип callback лишається відомим; getter сам не викликається |
-| Обхід erased entries | `for (const auto& entry : table)` | Descriptor metadata без автоматичного виконання |
-| Обхід файлів | `for (auto file : fs)` | Lazy `FileView`: `index()`, `path()`, explicit operations |
+| The path is compile-time, the endpoint is needed often | `inline constexpr auto config = ts::endpoint<model, "device/Config">;` then `config.read()`, `config.write(value)` | The exact native type; the path is checked once, the handle is empty |
+| The path is compile-time, a one-off access | `ts::read<model, "device/Config">()`, `ts::write<model, "device/Config">(value)` | The same code as through a handle |
+| A member or an element of a Field | `ts::read<model, "device/Config.voltage">()` | Calls the getter of the whole Field, returns a part; there is no member write |
+| Command / Service by path | `reset.call()`, `ts::call<model, "device/Sample">()` | Native request/result, no wire encoding |
+| The ID of a known endpoint for a packet or a client without the SDK | `ts::idOf<model, "device/Config">()`, `config.id` | A `PackedId` group/entry; valid for one descriptor |
+| ID + bytes received from a transport | `ts::readFieldEncoded(model.view(), id, ...)`, `writeFieldEncoded`, `executeCommandEncoded`, `callServiceEncoded` | Checked canonical decode/callback/encode |
+| C++ DTO ↔ bytes without endpoints | `ts::encode(object, bytes)`, `ts::decode(bytes, object)` | A standalone Codec; neither a table nor a Model is needed |
+| Traversal of concrete definitions | `table.forEach(visitor)`, `catalogs.forEach(visitor)` | The callback type stays known; the getter itself is not called |
+| Traversal of erased entries | `for (const auto& entry : table)` | Descriptor metadata without automatic execution |
+| Traversal of files | `for (auto file : fs)` | A lazy `FileView`: `index()`, `path()`, explicit operations |
 
-Глобальний ID — u32 з 16-бітними позиціями group/entry
-([PackedId](doc/WireV3.md#packedid)); шлях дає його під час компіляції, і текст
-шляху не потрапляє в image. Runtime lookup — перевірка меж і пряме індексування
-масивів. Compile-time шлях зберігає конкретну функцію; однаковість із прямим
-викликом перевіряється ARM codegen gates для визначених fixtures, а не
-обіцяється для кожного compiler.
+The global ID is a u32 with 16-bit group/entry positions
+([PackedId](doc/WireV3.md#packedid)); the path yields it at compile time, and
+the path text does not end up in the image. Runtime lookup is a bounds check and
+direct array indexing. A compile-time path keeps the concrete function; that it
+is the same as a direct call is checked by the ARM codegen gates for the defined
+fixtures, and is not promised for every compiler.
 
-## Типи й прив'язки
+<a id="типи-й-привязки"></a>
 
-- **Field:** getter повертає число, bool, enum, `std::array` або aggregate `T`;
-  можливий `const T&`. Setter приймає той самий `T` або `const T&` і повертає
-  `WriteResult`.
-- **Command:** нуль аргументів або один aggregate Request, результат
+## Types and bindings
+
+- **Field:** the getter returns a number, a bool, an enum, a `std::array` or an
+  aggregate `T`; a `const T&` is possible. The setter takes the same `T` or
+  `const T&` and returns a `WriteResult`.
+- **Command:** zero arguments or one aggregate Request, the result is a
   `CommandResult`.
-- **Service:** нуль аргументів або один aggregate Request; aggregate Response
-  за значенням/`const Response&`, `ServiceResult<Response>`,
-  `BorrowedServiceResult<Response>` або void response.
+- **Service:** zero arguments or one aggregate Request; the aggregate Response
+  by value/`const Response&`, `ServiceResult<Response>`,
+  `BorrowedServiceResult<Response>` or a void response.
 - **Bindings:** free functions, member functions, callable objects, lambdas;
-  [п'ять slots](lib/telemetry/slot/README.md) для пізнього вибору object/function.
+  [five slots](lib/telemetry/slot/README.md) for a late choice of object/function.
 
-`const T&` output не копіює payload: application гарантує його lifetime і
-стабільність до завершення synchronous encode. `readAs<T>` навмисно повертає
-owning copy. Raw pointer і mutable-reference outputs не є payload contract.
-Читайте [borrowed outputs](doc/BorrowedNativeValues.md).
+A `const T&` output does not copy the payload: the application guarantees its
+lifetime and stability until the synchronous encode finishes. `readAs<T>`
+deliberately returns an owning copy. Raw-pointer and mutable-reference outputs
+are not a payload contract. Read about [borrowed outputs](doc/BorrowedNativeValues.md).
 
-Persistence не входить у поточний API. Unit, діапазон, default і step
+Persistence is not part of the current API. The unit, range, default and step
 (`.unit()`, `.range()`, `.defaultValue()`, `.step()`, [Value limits](doc/user/ValueLimits.md))
-описує descriptor, але лише як підказку клієнту: пристрій їх не перевіряє.
-Валідація прикладних значень належить callback (setter або `.check()`);
-structural validation — codec. Перелік типів, enum dictionaries і callback forms докладно наведений у
+are described by the descriptor, but only as a hint to the client: the device
+does not check them. Validation of application values belongs to the callback
+(the setter or `.check()`); structural validation belongs to the codec. The list
+of types, the enum dictionaries and the callback forms are given in detail in
 [Native API](doc/user/NativeApi.md).
 
-## Файли або прямий доступ — обидва варіанти
+<a id="файли-або-прямий-доступ--обидва-варіанти"></a>
 
-`resource` — незалежний flat filesystem. Оголосіть stable provider і додайте
-`resource::file("/settings.bin", provider)` до `resource::filesystem(...)`.
-Шлях є плоскою назвою: directories, storage або serializer не створюються
-автоматично. `BytesFile` надає bytes зі stable array/span; власний provider
-реалізує `size()` і `read()` та/або `write()`.
+## Files or direct access: both options
+
+`resource` is an independent flat filesystem. Declare a stable provider and add
+`resource::file("/settings.bin", provider)` to `resource::filesystem(...)`.
+A path is a flat name: directories, storage or a serializer are not created
+automatically. `BytesFile` exposes bytes from a stable array/span; your own
+provider implements `size()` and `read()` and/or `write()`.
 
 ```mermaid
 flowchart LR
@@ -342,67 +366,71 @@ flowchart LR
     M --> D
 ```
 
-Для файлових packets:
+For file packets:
 
 ```cpp
 #include <resource/protocol/Protocol.hpp>
-// request/response — spans повного packet та output storage.
+// request/response are the spans of the whole packet and of the output storage.
 auto result = resource::protocol::process(device::resources::files(), request, response);
-// Надіслати response.first(result.written), перевіривши result.
+// Send response.first(result.written) after checking result.
 ```
 
-`device::resources::files()` — **facade застосунку**, не global library function.
-Повний приклад власного table/provider/process є в
-[Resources.cpp](examples/user_guide/Resources.cpp). Для прямого керування
-телеметрією **без файлів** є [Encoded.cpp](examples/user_guide/Encoded.cpp).
-Файловий protocol робить LIST/STAT/READ/WRITE/SAVE; запис Field або виклик
-Command/Service виконує encoded catalog index або ModelView adapter. Descriptor/Values providers
-саме read-only.
+`device::resources::files()` is an **application facade**, not a global library function.
+A complete example of your own table/provider/process is in
+[Resources.cpp](examples/user_guide/Resources.cpp). For direct control of
+telemetry **without files** there is [Encoded.cpp](examples/user_guide/Encoded.cpp).
+The file protocol does LIST/STAT/READ/WRITE/SAVE; writing a Field or calling a
+Command/Service is done by the encoded catalog index or the ModelView adapter. The Descriptor/Values providers
+are read-only.
 
-TCP/UART chunks спочатку збираються вашим framing layer у повний packet.
-Операції synchronous; retries, connection state і coherent snapshots належать
-застосунку. Необов'язковий [Bind/Exchange приклад](examples/structured_protocol/README.md)
-показує bounded connection agreement без fingerprint у кожному data packet.
+TCP/UART chunks are first assembled by your framing layer into a complete packet.
+The operations are synchronous; retries, connection state and coherent snapshots belong to the
+application. The optional [Bind/Exchange example](examples/structured_protocol/README.md)
+shows a bounded connection agreement without a fingerprint in every data packet.
 
-## Пам'ять і build integration
+<a id="память-і-build-integration"></a>
 
-Immutable metadata може лежати у Flash, application/slot state — у RAM.
-Encoded local storage budget типово **32 B**
-(`TELEMETRY_STRUCTURED_LOCAL_BYTES`). Вибір storage відбувається при компіляції;
-більші об'єкти використовують caller-owned `Workspace`. Service враховує
-Request + actual result object разом. Budget змінює storage, не wire format
-чи validation. Для native owning return великого об'єкта враховуйте stack
-застосунку; borrowed outputs уникають result copy.
+## Memory and build integration
 
-Проєкт без CMake (наприклад STM32CubeIDE) додає SDK вручну за списком файлів,
-який CMake генерує зі свого графа компонентів:
+Immutable metadata can live in Flash, application/slot state in RAM.
+The encoded local storage budget is **32 B** by default
+(`TELEMETRY_STRUCTURED_LOCAL_BYTES`). The storage is chosen at compile time;
+larger objects use a caller-owned `Workspace`. A Service counts the
+Request + the actual result object together. The budget changes the storage, not the wire format
+or the validation. For a native owning return of a large object, account for the
+application's stack; borrowed outputs avoid the result copy.
+
+A project without CMake (for example STM32CubeIDE) adds the SDK by hand from the file list
+that CMake generates from its component graph:
 [Adding the SDK to a project without CMake](doc/ManualIntegration.md).
-Include paths і compiled sources моделі описано також у
-[telemetry README](lib/telemetry/README.md). Generic resource headers не
-залежать від telemetry/PFR/Qt; packet processor компілюється окремо.
-`Resource.hpp` не підключає packet protocol або telemetry adapter автоматично.
-Прапорці providers незалежні: Descriptor/Values-only збірка не компілює RPC.
-Для керування через файл є [RpcMailbox example](examples/rpc_mailbox/README.md).
-Для typed вихідних викликів є [RpcClient](doc/RpcClientV1.md), а для N
-незалежних server sessions — [RpcSessionPool](doc/RpcSessionsV1.md).
-Client-only збірка (компонент `rpc_client`) не компілює `RpcMailbox.cpp`,
-server-only збірка не компілює `RpcClient.cpp`. Файли й transport залишаються optional.
-Результати перевірок і межі доказів зібрано в
+The include paths and compiled sources of the model are also described in the
+[telemetry README](lib/telemetry/README.md). The generic resource headers do not
+depend on telemetry/PFR/Qt; the packet processor is compiled separately.
+`Resource.hpp` does not pull in the packet protocol or the telemetry adapter automatically.
+The provider flags are independent: a Descriptor/Values-only build does not compile RPC.
+For control through a file there is the [RpcMailbox example](examples/rpc_mailbox/README.md).
+For typed outgoing calls there is [RpcClient](doc/RpcClientV1.md), and for N
+independent server sessions [RpcSessionPool](doc/RpcSessionsV1.md).
+A client-only build (the `rpc_client` component) does not compile `RpcMailbox.cpp`,
+a server-only build does not compile `RpcClient.cpp`. Files and transport remain optional.
+The check results and the limits of the evidence are collected in
 [RPC extensions qualification](doc/RpcExtensionsQualification.md).
 
-Для власного Qt-застосунку використовуйте [ConnectionSession](doc/QtConnectionSession.md)
-і готові QML-компоненти Telemetry UX. SDK не збирає демонстраційне Widgets-вікно.
-Про перевірений editor executable читайте [editor checks](tests/editor/README.md).
+For your own Qt application use [ConnectionSession](doc/QtConnectionSession.md)
+and the ready QML components of Telemetry UX. The SDK does not build a demonstration Widgets window.
+For the verified editor executable read the [editor checks](tests/editor/README.md).
 
-[Qt/QML Universal Inspector](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md) працює без
-Generated SDK: дерево endpoint-ів, асинхронне читання Field, точні 64-бітні
-значення та порційний перегляд масивів. TCP-адаптер або optional UART/COBS-адаптер
-завантажує Descriptor через Resource і читає поля пристрою через Encoded.
-Для перевірки без плати є Demo device та локальний TCP-сервер із native Model;
-Descriptor файл можна відкрити окремо для metadata. Для UART/DMA є готова
-[прошивка NUCLEO-H7S3L8](examples/nucleo_h7s3l8/README.md).
+The [Qt/QML Universal Inspector](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md) works without a
+Generated SDK: an endpoint tree, asynchronous Field reads, exact 64-bit
+values and a paged view of arrays. The TCP adapter or the optional UART/COBS adapter
+loads the Descriptor through Resource and reads the device's fields through Encoded.
+For a check without a board there is a Demo device and a local TCP server with a native Model;
+a Descriptor file can be opened separately for metadata. For UART/DMA there is a ready
+[NUCLEO-H7S3L8 firmware](examples/nucleo_h7s3l8/README.md).
 
-## Перевірки та вимірювання
+<a id="перевірки-та-вимірювання"></a>
+
+## Checks and measurements
 
 ```sh
 python tests/docs/run.py --cxx g++ --build-dir /tmp/telemetry-docs
@@ -410,31 +438,32 @@ python tests/run_checks.py --build-dir /tmp/telemetry-checks
 python tests/resources/run.py --build-dir /tmp/telemetry-resources
 ```
 
-[CI](https://github.com/shpegun60/telemetry-sdk/actions/workflows/ci.yml) перевіряє
-GCC/Clang C++20, санітайзери, null-check mode, ARM compile/link/codegen/stack,
-Qt consumers, API/wire freeze і compile/run приклади. Badge показує published
-branch; локальні незапушені зміни мають окремі результати.
-[Індекс тестів](tests/README.md) описує точні runners. ARM `.su` frame або
-objdump не є виміром cycles/live stack: [H7S qualification](tests/structured/mcu/h7s/README.md)
-і [збережені receipts](tests/resources/evidence/README.md) пояснюють source identity
-та межі апаратних доказів.
+[CI](https://github.com/shpegun60/telemetry-sdk/actions/workflows/ci.yml) checks
+GCC/Clang C++20, sanitizers, null-check mode, ARM compile/link/codegen/stack,
+Qt consumers, the API/wire freeze and compile/run examples. The badge shows the published
+branch; local unpushed changes have separate results.
+The [test index](tests/README.md) describes the exact runners. An ARM `.su` frame or
+objdump is not a measurement of cycles or live stack: the [H7S qualification](tests/structured/mcu/h7s/README.md)
+and the [saved receipts](tests/resources/evidence/README.md) explain the source identity
+and the limits of the hardware evidence.
 
-## Структура й ліцензія
+<a id="структура-й-ліцензія"></a>
 
-| Папка | Призначення |
+## Structure and licence
+
+| Folder | Purpose |
 | --- | --- |
-| `lib/telemetry` | Єдиний public namespace `telemetry`: reflection, types, codec, endpoint tables, Model |
+| `lib/telemetry` | The single public namespace `telemetry`: reflection, types, codec, endpoint tables, Model |
 | `lib/resource` | Flat files and `resource::protocol` |
 | `lib/integration` | Optional Descriptor/Values providers, RPC/TEQ1 servers and client backends |
-| `web` | Strict descriptor/value codec для JavaScript |
-| `examples` | Native, resource, protocol та Qt/browser clients |
-| `doc/user` | Актуальний посібник користувача |
-| `tests` | Підтримувані checks та evidence |
+| `web` | A strict descriptor/value codec for JavaScript |
+| `examples` | Native, resource, protocol and Qt/browser clients |
+| `doc/user` | The current user guide |
+| `tests` | Supported checks and evidence |
 
-Власний код — [MIT](LICENSE). Included dependencies мають свої незмінені
-ліцензії: [Boost.PFR](lib/boost_pfr/VERSION.md) — BSL-1.0,
-[magic_enum](lib/magic_enum/README.md) і [delegate](lib/delegate/README.md) — MIT.
-[Індекс документів](doc/README.md) відділяє user guide від історичних review,
-планів і [міграції](doc/StructuredTelemetryV3MigrationGuide.md).
-Поточний API не має compatibility adapter для старого Scalar/v2.1.
-
+The own code is [MIT](LICENSE). The included dependencies keep their own unchanged
+licences: [Boost.PFR](lib/boost_pfr/VERSION.md) is BSL-1.0,
+[magic_enum](lib/magic_enum/README.md) and [delegate](lib/delegate/README.md) are MIT.
+The [document index](doc/README.md) separates the user guide from the historical reviews,
+plans and the [migration](doc/StructuredTelemetryV3MigrationGuide.md).
+The current API has no compatibility adapter for the old Scalar/v2.1.

@@ -1,53 +1,55 @@
-# Повні приклади посібника
+<a id="повні-приклади-посібника"></a>
 
-Програми використовують поточний C++20 API без Qt, мережі та приладу. Вони
-містять готові declarations і перевіряють результати викликів.
+# Complete guide programs
 
-Почніть із [QuickStart.cpp](QuickStart.cpp): Field, Command і Service в одній
-групі `ts::group("device", ...)`, named handles (`config.read()`,
-`reset.call()`) і шлях члена `ts::read<model, "device/Config.voltage">()`.
-Модель із кількох файлів гілок показує [group_tree](../group_tree/README.md).
-Native, Encoded, Ergonomics і FlatNative теж будують `Model{...}` з груп:
-типізований доступ іде через шляхи й handles, а runtime-ID виклики (`readAs`,
-`visit`, `callRaw`) — через `model.fields()`, `model.commands()` і
-`model.services()` з ID від `idOf<model, "path">()` або `handle.id`.
+The programs use the current C++20 API without Qt, a network or a device. They
+contain ready declarations and check the results of the calls.
 
-| Програма | Що показує | Compiled sources |
+Start with [QuickStart.cpp](QuickStart.cpp): a Field, a Command and a Service in one
+group `ts::group("device", ...)`, named handles (`config.read()`,
+`reset.call()`) and a member path `ts::read<model, "device/Config.voltage">()`.
+A model made of several branch files is shown by [group_tree](../group_tree/README.md).
+Native, Encoded, Ergonomics and FlatNative also build a `Model{...}` from groups:
+typed access goes through paths and handles, and the runtime-ID calls (`readAs`,
+`visit`, `callRaw`) go through `model.fields()`, `model.commands()` and
+`model.services()` with an ID from `idOf<model, "path">()` or `handle.id`.
+
+| Program | What it shows | Compiled sources |
 | --- | --- | --- |
-| [NativeOnly.cpp](NativeOnly.cpp) | Один local Field/Command/Service, static/runtime native calls, checked conversions і exact signatures; без Model/Workspace | Header-only; compiled sources відсутні |
-| [QuickStart.cpp](QuickStart.cpp) | Мінімальна Model з однієї групи з головної сторінки: named handles і шлях члена | `StructuredAbi.cpp`, `Adapter.cpp` |
-| [Native.cpp](Native.cpp) | Field/Command/Service; типи, всі slots, owning/borrowed outputs, typed та erased traversal | `StructuredAbi.cpp`, `Adapter.cpp` |
-| [Resources.cpp](Resources.cpp) | Flat filesystem, lazy FileView, custom R/W provider, порційний LIST/STAT/READ/WRITE | `Protocol.cpp` |
-| [Encoded.cpp](Encoded.cpp) | Власний complete-frame adapter без файлів, business validation, великі/borrowed responses | `StructuredAbi.cpp`, `Adapter.cpp` |
-| [Ergonomics.cpp](Ergonomics.cpp) | Runtime native callRaw, borrowed Field, причини відмов та flat/While traversal | `StructuredAbi.cpp` |
-| [FlatNative.cpp](FlatNative.cpp) | Command call і Service call<Reply>/callBorrowed з одним result/status; owning, borrowed, void | `StructuredAbi.cpp` |
-| [ResourceClient.cpp](ResourceClient.cpp) | Checked resource request builders і borrowed reply parsers | `Protocol.cpp` |
-| [Codec.cpp](Codec.cpp) | Nested DTO і `std::array`; existing object, RAII Workspace result та low-level Lease decode | Header-only; compiled sources відсутні |
+| [NativeOnly.cpp](NativeOnly.cpp) | One local Field/Command/Service, static/runtime native calls, checked conversions and exact signatures; without a Model/Workspace | Header-only; no compiled sources |
+| [QuickStart.cpp](QuickStart.cpp) | The minimal Model of one group from the front page: named handles and a member path | `StructuredAbi.cpp`, `Adapter.cpp` |
+| [Native.cpp](Native.cpp) | Field/Command/Service; types, all slots, owning/borrowed outputs, typed and erased traversal | `StructuredAbi.cpp`, `Adapter.cpp` |
+| [Resources.cpp](Resources.cpp) | A flat filesystem, a lazy FileView, a custom R/W provider, a piecewise LIST/STAT/READ/WRITE | `Protocol.cpp` |
+| [Encoded.cpp](Encoded.cpp) | Your own complete-frame adapter without files, business validation, large/borrowed responses | `StructuredAbi.cpp`, `Adapter.cpp` |
+| [Ergonomics.cpp](Ergonomics.cpp) | Runtime native callRaw, a borrowed Field, the reasons for refusals and flat/While traversal | `StructuredAbi.cpp` |
+| [FlatNative.cpp](FlatNative.cpp) | A Command call and a Service call<Reply>/callBorrowed with one result/status; owning, borrowed, void | `StructuredAbi.cpp` |
+| [ResourceClient.cpp](ResourceClient.cpp) | Checked resource request builders and borrowed reply parsers | `Protocol.cpp` |
+| [Codec.cpp](Codec.cpp) | A nested DTO and `std::array`; an existing object, an RAII Workspace result and a low-level Lease decode | Header-only; no compiled sources |
 | [YourOwnParts.cpp](YourOwnParts.cpp) | Only the parts you want beside your own code: the codec in your own frame, a Service as your own endpoint, settings through telemetry beside a hand-made stream, your transport calling the encoded dispatch ([Using only what you need](../../doc/user/UsingOnlyWhatYouNeed.md)) | `StructuredAbi.cpp`, `Adapter.cpp` |
 
 ```sh
 python tests/docs/run.py --cxx g++ --build-dir /tmp/telemetry-doc-examples
 ```
 
-Команда виконується з кореня репозиторію. Вкажіть встановлений compiler через
-`--cxx`; на Windows це може бути повний шлях до Qt MinGW `g++.exe`.
-Приклади не вимикають assertions. Для ARM `--arm` збирає їх без запуску на
-приладі; це перевірка compiler/linker, а не апаратний вимір.
+The command runs from the repository root. Give the installed compiler through
+`--cxx`; on Windows it may be the full path to the Qt MinGW `g++.exe`.
+The examples do not disable assertions. For ARM `--arm` builds them without running on
+a device; this is a compiler/linker check, not a hardware measurement.
 
-`Encoded.cpp` використовує простий **прикладний** envelope, щоб показати
-зв'язок operation/ID/payload із library adapter. Цей envelope не оголошує
-нового wire protocol бібліотеки. UART/TCP framing, таймаути, повтори й
-синхронізація залишаються в транспорті застосунку.
+`Encoded.cpp` uses a simple **application** envelope to show the
+link between operation/ID/payload and the library adapter. This envelope does not declare
+a new wire protocol of the library. UART/TCP framing, timeouts, retries and
+synchronization stay in the application's transport.
 
-Почніть із [API Map](../../doc/user/APIOverview.md), щоб обрати потрібну програму.
-Читайте [Native API](../../doc/user/NativeApi.md) і
-[Transport and Resources](../../doc/user/TransportAndResources.md) паралельно
-з цими програмами. Команди й CI integration описані в
+Start with the [API Map](../../doc/user/APIOverview.md) to choose the program you need.
+Read [Native API](../../doc/user/NativeApi.md) and
+[Transport and Resources](../../doc/user/TransportAndResources.md) in parallel
+with these programs. The commands and the CI integration are described in the
 [documentation checks](../../tests/docs/README.md).
-Standalone encoding/decoding без Model або endpoint declarations описано у
+Standalone encoding/decoding without a Model or endpoint declarations is described in
 [Codec and Workspace](../../doc/user/CodecAndWorkspace.md).
 
-Наступний крок після односторінкових програм —
-[device integration](../device_integration/README.md). Він розносить business
-class, metadata/facade та receive loop по різних файлах і показує приймання
-split/coalesced frames для telemetry та files. Він теж перевіряється docs runner.
+The next step after the single-file programs is
+[device integration](../device_integration/README.md). It spreads the business
+class, the metadata/facade and the receive loop over different files and shows the receipt of
+split/coalesced frames for telemetry and files. It is also checked by the docs runner.

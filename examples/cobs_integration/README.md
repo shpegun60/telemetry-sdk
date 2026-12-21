@@ -1,27 +1,31 @@
-# Telemetry та файли через COBS
+<a id="telemetry-та-файли-через-cobs"></a>
 
-Автори: Ruslan Kovtun (shpegun60), codexAi. [MIT](../../LICENSE).
+# Telemetry and files over COBS
 
-Повна host програма використовує **справжній**
-[`cobs::Endpoint`](https://github.com/shpegun60/cobs), fixed `wire::Pool`,
-CRC16 та наявний [device facade](../device_integration/README.md).
-Fake transport лише передає bytes між двома endpoints; він не замінює
-COBS encoder, decoder, CRC, storage або telemetry codec.
+Authors: Ruslan Kovtun (shpegun60), codexAi. [MIT](../../LICENSE).
 
-| Файл | Для чого |
+The complete host program uses the **real**
+[`cobs::Endpoint`](https://github.com/shpegun60/cobs), a fixed `wire::Pool`,
+CRC16 and the existing [device facade](../device_integration/README.md).
+The fake transport only passes bytes between two endpoints; it does not replace the
+COBS encoder, decoder, CRC, storage or the telemetry codec.
+
+| File | Purpose |
 | --- | --- |
-| [main.cpp](main.cpp) | Два endpoints, sender/busy callbacks, порції RX, Direct та Resource запити, ownership перевірки |
-| [CMakeLists.txt](CMakeLists.txt) | Збірка з явно заданим COBS checkout; залежність не додається до telemetry core |
-| [Api.cpp](../device_integration/Api.cpp) | Device, Model, файли та обробник одного complete application body |
-| [Device.cpp](../device_integration/Device.cpp) | Прикладні правила й зміна стану |
-| [Транспортний посібник](../../doc/user/COBSIntegration.md) | Покрокове підключення до своєї програми та UART |
+| [main.cpp](main.cpp) | Two endpoints, sender/busy callbacks, RX in pieces, Direct and Resource requests, ownership checks |
+| [CMakeLists.txt](CMakeLists.txt) | A build with an explicitly given COBS checkout; the dependency is not added to the telemetry core |
+| [Api.cpp](../device_integration/Api.cpp) | The Device, the Model, the files and the handler of one complete application body |
+| [Device.cpp](../device_integration/Device.cpp) | The application rules and the state change |
+| [Transport guide](../../doc/user/COBSIntegration.md) | Step-by-step connection to your own program and UART |
 
-## Зібрати окремо
+<a id="зібрати-окремо"></a>
 
-Перевірювана upstream ревізія:
+## Build it separately
+
+The upstream revision that is checked:
 [`2e0abf260848fcb74e4a57b37532188047759643`](https://github.com/shpegun60/cobs/commit/2e0abf260848fcb74e4a57b37532188047759643).
-COBS береться як окремий checkout. Його вихідні файли не копіюються до
-`lib/telemetry`, а репозиторій COBS не змінюється.
+COBS is taken as a separate checkout. Its source files are not copied into
+`lib/telemetry`, and the COBS repository is not changed.
 
 ```sh
 git clone https://github.com/shpegun60/cobs.git /path/to/cobs
@@ -32,12 +36,12 @@ cmake --build /path/to/output/cobs
 ctest --test-dir /path/to/output/cobs --output-on-failure
 ```
 
-Для MinGW оберіть свій installed compiler і CMake generator. Qt та
-підключена плата не потрібні. `COBS_ROOT` — шлях до репозиторію, де є `src/`,
-а не шлях до `src/cobs/`. Приклад використовує pinned `tiny_delegate` з
-telemetry checkout; для нього окремі COBS submodules не потрібні.
+For MinGW choose your installed compiler and CMake generator. Qt and a
+connected board are not needed. `COBS_ROOT` is the path to the repository that contains `src/`,
+not the path to `src/cobs/`. The example uses the pinned `tiny_delegate` from the
+telemetry checkout; no separate COBS submodules are needed for it.
 
-Runner з compiler/input/image hashes і логами:
+The runner with the compiler/input/image hashes and logs:
 
 ```sh
 python tests/cobs/run.py --cobs-root /path/to/cobs \
@@ -46,11 +50,13 @@ python tests/cobs/run.py --cobs-root /path/to/cobs \
   --cxx clang++-18 --sanitize --build-dir /path/to/output/cobs-san
 ```
 
-ARM `--arm --cxx /path/to/arm-none-eabi-g++` компілює/лінкує O2/Os/Og,
-не запускає firmware та не відкриває ST-LINK/COM. Host transport також не
-є підтвердженням UART DMA або Ethernet на апаратурі.
+ARM `--arm --cxx /path/to/arm-none-eabi-g++` compiles/links O2/Os/Og,
+does not run the firmware and does not open ST-LINK/COM. The host transport is also not
+a confirmation of UART DMA or Ethernet on the hardware.
 
-## Які байти передаються
+<a id="які-байти-передаються"></a>
+
+## Which bytes are sent
 
 ```text
 COBS(length_le | application body | CRC16(body)) | 00
@@ -60,36 +66,38 @@ application body:
   route=2 | generic resource packet
 ```
 
-COBS уже задає frame boundary. Додатковий `u16 length` із
-`device_integration::StreamReceiver` тут **не використовується**.
-`Packet::data()` передається безпосередньо в `app::api::onCompletePacket()`.
-Reply body так само проходить через COBS builder та endpoint.
+COBS already sets the frame boundary. The additional `u16 length` of
+`device_integration::StreamReceiver` is **not used** here.
+`Packet::data()` is passed directly to `app::api::onCompletePacket()`.
+The reply body likewise goes through the COBS builder and the endpoint.
 
-Приклад вибрав `cobs::Format<crc::Crc16Bitwise, 128>`: корисний application
-body до 128 bytes, CRC trailer 2 bytes та length 1 byte. Peers погоджують
-однакові Format/CRC; автоматичного визначення конфігурації немає.
-Resource READ response включає application route і свій 12-byte header,
-тому тут має щонайбільше 115 bytes data. Для великих telemetry values
-збільшіть Format та application buffers згідно зі своїми wire/scratch bounds.
+The example chose `cobs::Format<crc::Crc16Bitwise, 128>`: a useful application
+body of up to 128 bytes, a CRC trailer of 2 bytes and a length of 1 byte. The peers agree on
+the same Format/CRC; there is no automatic detection of the configuration.
+A Resource READ response includes the application route and its own 12-byte header,
+so here it has at most 115 bytes of data. For large telemetry values
+increase the Format and the application buffers according to your wire/scratch bounds.
 
-## Перевірені сценарії
+<a id="перевірені-сценарії"></a>
 
-368 виконаних умов перевіряють:
+## Verified scenarios
 
-- Direct Read/Write одного Field, підтвердження Applied та InvalidValue;
-- Command без Request та Service з Request/Response;
-- неправильний bool byte: dispatch InvalidPayload, setter не викликається;
-- LIST/STAT/READ та partial WRITE із повторним надсиланням лише suffix;
-- COBS frames із нульовими bytes, порції RX по три bytes;
-- прийнятий TX borrow, повернення блока через `poll()` та збереження Message на Busy;
-- physical gap, відкидання неповного frame до delimiter та наступний повний frame.
-- пошкоджений payload byte при незмінних COBS code/length/CRC/delimiter:
-  `crc_errors` збільшується, packet не з'являється, application callbacks не
-  викликаються, наступний правильний запит одразу працює;
-- echo усіх 128 application bytes в обидва боки, включно з нулями, та
-  повернення TX/RX блоків після Busy і завершення borrow; спроба 129 bytes
-  відхиляється без зміни вже побудованого payload.
+368 executed conditions check:
 
-Публічні операції й статуси описані в
+- a Direct Read/Write of one Field, with Applied and InvalidValue confirmed;
+- a Command without a Request and a Service with a Request/Response;
+- a wrong bool byte: dispatch InvalidPayload, the setter is not called;
+- LIST/STAT/READ and a partial WRITE with only the suffix sent again;
+- COBS frames with zero bytes, RX in pieces of three bytes;
+- an accepted TX borrow, the return of the block through `poll()` and keeping the Message on Busy;
+- a physical gap, dropping an incomplete frame up to the delimiter and the next complete frame.
+- a damaged payload byte with the COBS code/length/CRC/delimiter unchanged:
+  `crc_errors` grows, no packet appears, the application callbacks are not
+  called, the next correct request works at once;
+- an echo of all 128 application bytes both ways, zeros included, and
+  the return of the TX/RX blocks after Busy and the end of the borrow; an attempt at 129 bytes
+  is rejected without changing the payload already built.
+
+The public operations and statuses are described in
 [TransportWalkthrough](../../doc/user/TransportWalkthrough.md).
-COBS не додає telemetry ID, sessions, прикладних limits або автоматичних повторів.
+COBS adds no telemetry ID, sessions, application limits or automatic retries.

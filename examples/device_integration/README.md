@@ -1,22 +1,24 @@
-# Приклад: бізнес-клас, фасад і приймання потоку
+<a id="приклад-бізнес-клас-фасад-і-приймання-потоку"></a>
 
-Це повний невеликий C++20 застосунок. Він показує, як підключити бібліотеку до
-класу з реалізацією в `.cpp`, залишити таблиці всередині фасаду та передавати
-йому завершені запити з UART або TCP. Програма працює на host: замість драйвера
-`main.cpp` подає справжні порції байтів у bounded receiver і перевіряє відповіді.
+# Example: a business class, a facade and stream reception
 
-| Файл | Відповідальність |
+This is a complete small C++20 application. It shows how to connect the library to
+a class implemented in a `.cpp`, keep the tables inside a facade and hand it
+complete requests from UART or TCP. The program runs on the host: instead of a driver
+`main.cpp` feeds real pieces of bytes into a bounded receiver and checks the replies.
+
+| File | Responsibility |
 | --- | --- |
-| [Device.hpp](Device.hpp), [Device.cpp](Device.cpp) | Два конфігураційні блоки, перевірка значень, зміна стану, лічильники викликів |
-| [Api.hpp](Api.hpp) | Runtime API застосунку: native виклики, IDs, byte spans, приймач потоку |
-| [Api.cpp](Api.cpp) | Єдиний owner, група `device` у `Model{...}`, handles, Workspace, resource providers і routing |
-| [main.cpp](main.cpp) | Host клієнт і перевірки native/encoded/resource/stream шляхів |
-| [CMakeLists.txt](CMakeLists.txt) | Окремий executable прикладу з потрібними compiled sources бібліотеки |
+| [Device.hpp](Device.hpp), [Device.cpp](Device.cpp) | Two configuration blocks, value validation, the state change, call counters |
+| [Api.hpp](Api.hpp) | The application's runtime API: native calls, IDs, byte spans, the stream receiver |
+| [Api.cpp](Api.cpp) | The single owner, the `device` group in `Model{...}`, handles, the Workspace, the resource providers and routing |
+| [main.cpp](main.cpp) | A host client and the checks of the native/encoded/resource/stream paths |
+| [CMakeLists.txt](CMakeLists.txt) | A separate executable of the example with the library's compiled sources it needs |
 
-Модель — одна група `device` дерева груп: Fields, Commands і Services разом.
-Native операції фасаду йдуть через handles, а опубліковані IDs з `Api.hpp`
-перевіряються проти шляхів, як у [QuickStart.cpp](../user_guide/QuickStart.cpp)
-і [group_tree](../group_tree/README.md):
+The model is one group `device` of the group tree: Fields, Commands and Services together.
+The facade's native operations go through handles, and the published IDs from `Api.hpp`
+are checked against the paths, as in [QuickStart.cpp](../user_guide/QuickStart.cpp)
+and [group_tree](../group_tree/README.md):
 
 ```cpp
 constexpr ts::Model model{ts::group("device",
@@ -24,13 +26,15 @@ constexpr ts::Model model{ts::group("device",
     ts::command<&Device::reset>("Reset", device),
     ts::service<&Device::sample>("Sample", device))};
 constexpr auto period = ts::endpoint<model, "device/Period">;
-static_assert(period.id == 0); // ID для власного протоколу
+static_assert(period.id == 0); // the ID for your own protocol
 period.write(25u);
 ```
 
-## Зібрати й запустити
+<a id="зібрати-й-запустити"></a>
 
-З кореня репозиторію `telemetry`, із встановленими CMake, Ninja та C++20 compiler:
+## Build and run
+
+From the root of the `telemetry` repository, with CMake, Ninja and a C++20 compiler installed:
 
 ```sh
 cmake -S examples/device_integration -B /tmp/telemetry-device-example -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -38,9 +42,9 @@ cmake --build /tmp/telemetry-device-example
 ctest --test-dir /tmp/telemetry-device-example --output-on-failure
 ```
 
-На Windows можна явно вибрати наявний Qt MinGW. Наведені шляхи відповідають
-набору, яким перевірено цей приклад; на іншій машині вкажіть встановлені tools.
-Виконайте з кореня `telemetry`:
+On Windows you can explicitly choose the existing Qt MinGW. The paths given correspond to the
+set with which this example was checked; on another machine give the tools installed there.
+Run from the `telemetry` root:
 
 ```powershell
 $env:PATH = 'C:/Qt/Tools/mingw1310_64/bin;' + $env:PATH
@@ -50,159 +54,169 @@ $exampleBuild = Join-Path $env:TEMP 'telemetry-device-example'
 & C:/Qt/Tools/CMake_64/bin/ctest.exe --test-dir $exampleBuild --output-on-failure
 ```
 
-Використайте каталог результатів поза репозиторієм. Успішний executable друкує
-`Device integration guide: N checks passed`; кожен check перевіряє умову через
-явний виклик, тому Release/NDEBUG не прибирає перевірки. Для спільної перевірки
-всіх documentation examples є
+Use an output directory outside the repository. A successful executable prints
+`Device integration guide: N checks passed`; every check verifies the condition through
+an explicit call, so Release/NDEBUG does not remove the checks. For a shared check of
+all the documentation examples there is
 [tests/docs/run.py](../../tests/docs/run.py):
 
 ```sh
 python tests/docs/run.py --cxx g++ --build-dir /tmp/telemetry-doc-examples
 ```
 
-Compiled sources тут рівно три: `lib/telemetry/abi/StructuredAbi.cpp`,
+There are exactly three compiled sources here: `lib/telemetry/abi/StructuredAbi.cpp`,
 `lib/telemetry/model/Adapter.cpp`, `lib/resource/protocol/Protocol.cpp`.
 Include directories: `lib`, `lib/boost_pfr/include`, `lib/magic_enum`.
-CMake збирає саме приклад застосунку. Qt, sockets і HAL йому не потрібні.
+CMake builds exactly the example application. Qt, sockets and a HAL are not needed for it.
 
-## Що додавати у свій застосунок
+<a id="що-додавати-у-свій-застосунок"></a>
 
-`Device` зберігає `SamplingConfig` і `DisplayConfig`. Група `device`
-публікує scalar `Period`, enum `Mode`, масив `Gains` та aggregate `Display`.
-Всі чотири getters/setters — methods бізнес-класу. `Configure` передає два
-блоки одним aggregate; `Device::configure()` перевіряє обидва до зміни стану.
-`Reset` — команда без аргументів. `Sample` — сервіс без аргументів, а `Query`
-має один aggregate request і повертає owning `Snapshot` або `InvalidArgument`.
+## What to add to your application
 
-Власні аргументи додавайте до aggregate request, а не до wire header. Нове поле
-додавайте до групи і до відповідного публічного ID. Позиції — частина
-адресації: перестановка entries змінює їхні IDs, тому клієнта треба оновити разом
-із застосунком. ID кожного endpoint дає його шлях: `period.id` або
-`ts::idOf<model, "device/Reset">()`; `static_assert` перевіряє, що публічні
-runtime IDs фасаду збігаються з ними. У цьому прикладі одна група з позицією `0`.
-Field/Command/Service мають окремі простори IDs, які вибирає operation.
+`Device` keeps a `SamplingConfig` and a `DisplayConfig`. The `device` group
+publishes the scalar `Period`, the enum `Mode`, the array `Gains` and the aggregate `Display`.
+All four getters/setters are methods of the business class. `Configure` passes the two
+blocks as one aggregate; `Device::configure()` checks both before changing the state.
+`Reset` is a command without arguments. `Sample` is a service without arguments, and `Query`
+has one aggregate request and returns an owning `Snapshot` or `InvalidArgument`.
 
-Споживач включає лише `Api.hpp` і викликає звичайні runtime функції:
+Add your own arguments to the aggregate request, not to the wire header. Add a new field
+to the group and to the corresponding public ID. Positions are part of the
+addressing: reordering entries changes their IDs, so the client must be updated together
+with the application. The ID of every endpoint is given by its path: `period.id` or
+`ts::idOf<model, "device/Reset">()`; a `static_assert` checks that the facade's public
+runtime IDs match them. In this example there is one group with position `0`.
+Field/Command/Service have separate ID spaces, which the operation selects.
+
+The consumer includes only `Api.hpp` and calls ordinary runtime functions:
 
 ```cpp
 #include "Api.hpp"
 std::uint32_t period = 0;
 if (app::api::readPeriod(period)) {
     const auto status = app::api::writePeriod(20);
-    // Перевірити status == app::WriteStatus::Applied.
+    // Check status == app::WriteStatus::Applied.
     (void)status;
 }
 ```
 
-У `.cpp` native фасад користується handles (`period.read()`, `mode.write(value)`);
-encoded фасад передає
-байтові payloads у `readFieldEncoded`, `writeFieldEncoded`,
-`executeCommandEncoded`, `callServiceEncoded`. Перевірка wire payload і рішення
-бізнес-класу мають різні результати. Наприклад, bool byte `2` дає
-`Dispatch::InvalidPayload` до callback. Enum code `2` декодується як underlying
-integer, після чого `Device::writeMode()` повертає `WriteStatus::InvalidValue`
-при `Dispatch::Ok`. Reflection dictionary не підміняє domain validation.
+In the `.cpp` the native facade uses handles (`period.read()`, `mode.write(value)`);
+the encoded facade passes
+byte payloads to `readFieldEncoded`, `writeFieldEncoded`,
+`executeCommandEncoded`, `callServiceEncoded`. Checking the wire payload and the decision
+of the business class give different results. For example, a bool byte `2` gives
+`Dispatch::InvalidPayload` before the callback. An enum code `2` is decoded as the underlying
+integer, after which `Device::writeMode()` returns `WriteStatus::InvalidValue`
+with `Dispatch::Ok`. The reflection dictionary does not replace domain validation.
 
-`Device`, providers, paths, handles і Model мають static lifetime у `Api.cpp`.
-Додатковий `init()` тут не потрібний. Фасад призначений для **одного** бізнес-owner;
-кілька `StreamReceiver` можуть обслуговувати різні з'єднання з тим самим owner
-за умови серіалізації викликів.
+`Device`, the providers, paths, handles and the Model have static lifetime in `Api.cpp`.
+An additional `init()` is not needed here. The facade is meant for **one** business owner;
+several `StreamReceiver`s may serve different connections with the same owner
+provided the calls are serialized.
 
-## Завершений запит і framing застосунку
+<a id="завершений-запит-і-framing-застосунку"></a>
 
-Цей приклад обрав власний envelope. Це рішення застосунку, а не wire protocol
-telemetry чи resource. Вхідний і вихідний frame мають форму:
+## A complete request and the application's framing
+
+This example chose its own envelope. This is a decision of the application, not the wire protocol
+of telemetry or resource. The input and output frame have the form:
 
 ```text
 u16 little-endian bodyBytes | body[bodyBytes]
 ```
 
-`bodyBytes` не включає двобайтовий prefix і має бути від `1` до `128`.
-`StreamReceiver` накопичує prefix і body в масивах сталої місткості.
-`onCompletePacket()` отримує лише ціле body. Фрагмент ще не викликає endpoint.
-Одна порція input може містити частину frame, один frame або кілька frames.
+`bodyBytes` does not include the two-byte prefix and must be from `1` to `128`.
+`StreamReceiver` accumulates the prefix and the body in arrays of fixed capacity.
+`onCompletePacket()` receives only the whole body. A fragment does not yet call an endpoint.
+One input chunk may contain part of a frame, one frame or several frames.
 
-| Route | Body запиту | Body відповіді |
+| Route | Request body | Reply body |
 | --- | --- | --- |
 | `1`, Direct | `u8 route, u8 operation, u32 LE id, canonical payload` | `u8 route, u8 dispatch, u8 endpointStatus, canonical output` |
 | `2`, Resource | `u8 route, complete resource packet` | `u8 route, complete resource reply` |
-| Помилка envelope | Невідомий route або закороткий direct header | `0, 1` — application InvalidPacket |
+| An envelope error | An unknown route or a too short direct header | `0, 1` - application InvalidPacket |
 
-Direct operation: Read=`1`, Write=`2`, Command=`3`, Service=`4`. Read не має
-payload. Read/Write/Command/Service ID береться з відповідного public enum.
-`endpointStatus` має значення лише при dispatch `Ok`: для Write це
-`WriteStatus`, Command — `CommandStatus`, Service — service status; для Read
-байт нульовий. Невідома direct operation дає dispatch `InvalidPayload`.
-Результат `PacketStatus::Replied` означає сформовану відповідь, тому сам клієнт
-також перевіряє dispatch/endpoint/resource status всередині body.
+The direct operations: Read=`1`, Write=`2`, Command=`3`, Service=`4`. Read has no
+payload. The Read/Write/Command/Service ID is taken from the corresponding public enum.
+`endpointStatus` has a value only when dispatch is `Ok`: for Write it is
+`WriteStatus`, for Command `CommandStatus`, for Service the service status; for Read
+the byte is zero. An unknown direct operation gives dispatch `InvalidPayload`.
+The result `PacketStatus::Replied` means a reply was formed, so the client itself
+also checks the dispatch/endpoint/resource status inside the body.
 
-Наприклад, frame для Read Period: `06 00 01 01 00 00 00 00`.
-При Period=`10` відповідь: `07 00 01 00 00 0A 00 00 00`.
-Запити тут обробляються послідовно, кожен має одну відповідь; correlation ID,
-контроль цілісності й policy повторів цей приклад не визначає. Повтор `Reset`
-виконує команду знову. Повтор WRITE повторно доставляється provider.
+For example, the frame for Read Period: `06 00 01 01 00 00 00 00`.
+With Period=`10` the reply: `07 00 01 00 00 0A 00 00 00`.
+The requests here are processed one after another, each has one reply; a correlation ID,
+integrity control and a retry policy are not defined by this example. A repeated `Reset`
+runs the command again. A repeated WRITE is delivered to the provider again.
 
-Нульовий або завеликий length переводить receiver у failed state. Подальші
-bytes не шукаються як новий header. `reset()` відкидає неповний input і failed
-state на відомій новій межі потоку, зберігає `completedFrames()` та бізнес-стан.
-Для TCP такою межею є нове з'єднання; для UART застосунок сам задає recovery
-policy і timeout. Reset посеред потоку без встановленої межі може втратити
-синхронізацію. Перевірка capacity відповіді відбувається до side effect:
-наприклад, замалий WRITE reply не викликає provider.
+A zero or too large length puts the receiver into a failed state. The following
+bytes are not searched for as a new header. `reset()` discards the incomplete input and the failed
+state at a known new boundary of the stream, and keeps `completedFrames()` and the business state.
+For TCP such a boundary is a new connection; for UART the application sets the recovery
+policy and the timeout itself. A reset in the middle of a stream without an established boundary may lose
+synchronization. The capacity check of the reply happens before the side effect:
+for example, a too small WRITE reply does not call the provider.
 
-## Resource provider і file paths
+<a id="resource-provider-і-file-paths"></a>
 
-`resource::filesystem()` має дві flat labels: `/device/version.bin` та
-`/device/note.bin`. Слеші є частиною label; tree, directory traversal і runtime
-пошуку за path тут немає. LIST дає paths у порядку file indices. STAT повідомляє
-size і read/write flags. READ/WRITE звертаються вже за index і cursor.
+## The resource provider and file paths
 
-Version використовує `BytesFile` для сталої read-only послідовності.
-`NoteFile` — власний provider з методами `size/read/write`, який тримає 16 bytes
-RAM і споживає до двох bytes за WRITE. Після відповіді `consumed=2, complete=0`
-клієнт відкидає лише ці два bytes і посилає suffix із поверненим `next` cursor.
-`final=true` стосується поданого input; completion стає true, коли весь цей
-input спожито. Це навчальна RAM policy, без flash commit або транзакції.
+`resource::filesystem()` has two flat labels: `/device/version.bin` and
+`/device/note.bin`. The slashes are part of the label; there is no tree, directory traversal or runtime
+search by path here. LIST gives the paths in the order of the file indices. STAT reports the
+size and the read/write flags. READ/WRITE address by index and cursor.
 
-`onCompletePacket()` передає resource body без route byte прямо в
-`resource::protocol::process()`. Формат внутрішнього LIST/STAT/READ/WRITE
-зберігається без змін. Обидва route використовують один application receiver,
-але resource packet не містить direct ID або direct operation header.
+Version uses `BytesFile` for a constant read-only sequence.
+`NoteFile` is a custom provider with the methods `size/read/write` that holds 16 bytes
+of RAM and consumes up to two bytes per WRITE. After the reply `consumed=2, complete=0`
+the client discards only those two bytes and sends the suffix with the returned `next` cursor.
+`final=true` refers to the supplied input; completion becomes true when all of that
+input has been consumed. This is a teaching RAM policy, without a flash commit or a transaction.
 
-## Замінити host feeder на UART/TCP callback
+`onCompletePacket()` passes the resource body without the route byte directly to
+`resource::protocol::process()`. The format of the inner LIST/STAT/READ/WRITE
+is kept unchanged. Both routes use one application receiver,
+but a resource packet contains no direct ID or direct operation header.
 
-Тримайте окремий `StreamReceiver` у стані кожного input stream. У callback
-приймання передайте фактично отриманий span у `feed()`; packet boundary не
-збігається з UART DMA block чи одним TCP read. Перед новим з'єднанням або після
-встановленого timeout/recovery boundary викличте `reset()`.
+<a id="замінити-host-feeder-на-uarttcp-callback"></a>
 
-Reply sink одержує цілий frame. Він має до повернення callback синхронно
-скопіювати bytes у власну TX queue або повністю їх передати. Receiver
-використовує цей самий response buffer для наступного frame; зберігати span
-для пізнішого DMA send не можна. Queue capacity/backpressure обробляє транспорт
-застосунку. Якщо queue не прийняла вже виконану команду, її side effect не
-відкочується. Не робіть recursive `feed()` у цьому самому receiver.
+## Replacing the host feeder with a UART/TCP callback
 
-У firmware відкладіть виклик фасаду в application task, якщо callbacks
-надходять з interrupt context. Один task/lock має серіалізувати всі native та
-encoded операції, resource доступ і diagnostics до спільного owner і Workspace.
-Приклад не додає mutex і не обіцяє coherent snapshot під час одночасної зміни
-стану. Якщо читання відповіді потребує такого snapshot, створіть його під тією
-самою синхронізацією у бізнес-класі до encoded повернення.
+Keep a separate `StreamReceiver` in the state of every input stream. In the receive
+callback pass the span actually received to `feed()`; a packet boundary does not
+coincide with a UART DMA block or one TCP read. Before a new connection or after an
+established timeout/recovery boundary call `reset()`.
 
-## Що перевіряє executable
+The reply sink receives a whole frame. Before the callback returns it must synchronously
+copy the bytes into your own TX queue or transmit them completely. The receiver
+uses this same response buffer for the next frame; you must not keep the span
+for a later DMA send. Queue capacity/backpressure is handled by the application's
+transport. If the queue did not accept an already executed command, its side effect is
+not rolled back. Do not make a recursive `feed()` in this same receiver.
 
-`main.cpp` перевіряє всі чотири форми Field у спільній таблиці, native і
-encoded access, canonical bytes, validation до/після callback, застосування
-двох configs одним Command, нуль/один aggregate argument у Commands/Services,
-повтор команд, LIST/STAT/READ/WRITE з partial consumption і capacity refusal.
-Stream checks подають split prefix, split payload, два повні frames одним
-chunk, frame по одному byte, invalid lengths, reset після неповного input і
-перевіряють точні reply bytes та counters. Host результат підтверджує ці шляхи;
-апаратна UART/TCP швидкість, scheduling і DMA lifetime цим запуском не
-встановлені.
+In firmware defer the facade call to an application task if the callbacks
+arrive from an interrupt context. One task/lock must serialize all native and
+encoded operations, resource access and diagnostics to the shared owner and Workspace.
+The example adds no mutex and does not promise a coherent snapshot during a concurrent change of
+state. If reading a response needs such a snapshot, create it under the same
+synchronization in the business class before the encoded return.
 
-Пояснення поряд із прикладом:
+<a id="що-перевіряє-executable"></a>
+
+## What the executable checks
+
+`main.cpp` checks all four forms of a Field in a shared table, native and
+encoded access, canonical bytes, validation before/after the callback, applying
+two configs with one Command, zero/one aggregate argument in Commands/Services,
+repeating commands, LIST/STAT/READ/WRITE with partial consumption and a capacity refusal.
+The stream checks feed a split prefix, a split payload, two complete frames in one
+chunk, a frame one byte at a time, invalid lengths, a reset after incomplete input and
+verify the exact reply bytes and counters. The host result confirms these paths;
+the hardware UART/TCP speed, scheduling and DMA lifetime are not
+established by this run.
+
+Explanations beside the example:
 [Application integration](../../doc/user/ApplicationIntegration.md),
 [Transport walkthrough](../../doc/user/TransportWalkthrough.md),
 [Native API](../../doc/user/NativeApi.md),

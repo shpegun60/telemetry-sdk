@@ -10,7 +10,9 @@ This separate extension follows the completed Stage 16–20 baseline
 native ownership and Field scratch metadata, without changing canonical type
 shapes, packed u32 IDs, descriptor or Values bytes.
 
-## Навігація
+<a id="навігація"></a>
+
+## Navigation
 
 - [Declaration and results](#declaration-and-results)
 - [Lifetime and synchronization](#lifetime-and-synchronization)
