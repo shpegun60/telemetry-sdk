@@ -119,7 +119,7 @@ grew by 8 B. No behavior/storage-policy change accompanied that adjustment.
 
 ## Historical NUCLEO-H7S3L8 measurement
 
-The [historical receipt](../../../doc/evidence/pre-unification/stage10/receipt.json) records
+The [historical receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/stage10/receipt.json) records
 `source_head=c25c6fa00f91a7b6baac9ac23299c2ff29396f62`, CubeIDE GCC 14.3.1,
 a 600 MHz Cortex-M7,
 caches enabled, both built images and their library/object digests. The board

@@ -217,7 +217,7 @@ generated SDK and wire-freeze regressions remain independent.
 
 The optional [UART console example](../../examples/read_many_uart/README.md) uses
 the existing serial transport, Resource discovery and the same DynamicClient
-FIFO. The [NUCLEO-H7S3L8 qualification](../evidence/read-many-uart-2026-11-01/README.md)
+FIFO. The [NUCLEO-H7S3L8 qualification](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/read-many-uart-2026-11-01/README.md)
 records physical 8/12/16/32-field batches, controlled timeout/recovery and
 byte-verified original Flash restoration. Sustained UART/DMA/cache load, physical
 cable interruption remain separate hardware qualification work. The

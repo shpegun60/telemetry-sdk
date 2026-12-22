@@ -115,7 +115,7 @@ The SDK root builds library components; Qt application windows live in UX or
 in the consuming application's project.
 
 The [NUCLEO-H7S3L8 example](../../examples/nucleo_h7s3l8/README.md) supplies the
-matching read-only UART device. Its [published hardware evidence](../evidence/inspector-serial-h7s-2026-10-28/README.md)
+matching read-only UART device. Its [published hardware evidence](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/inspector-serial-h7s-2026-10-28/README.md)
 records a physical serial run, four Fields and the rendered QML window. That
 qualification applies to the captured board/profile and inputs; another device,
 transport or firmware still needs its own integration checks.

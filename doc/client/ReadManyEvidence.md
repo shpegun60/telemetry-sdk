@@ -31,9 +31,9 @@ Rules used on this page:
 
 The measurements made later on the production ReadMany and on hardware are in
 other places and are not repeated here: [ReadCost.md](../ReadCost.md) (the model
-against the NUCLEO runs), [read-many-uart-2026-11-01](../evidence/read-many-uart-2026-11-01/README.md),
-[read-many-uart-load-2026-11-02](../evidence/read-many-uart-load-2026-11-02/README.md)
-and [read-many-uart-2026-12-12](../evidence/read-many-uart-2026-12-12/README.md).
+against the NUCLEO runs), [read-many-uart-2026-11-01](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/read-many-uart-2026-11-01/README.md),
+[read-many-uart-load-2026-11-02](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/read-many-uart-load-2026-11-02/README.md)
+and [read-many-uart-2026-12-12](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/read-many-uart-2026-12-12/README.md).
 
 ## 1. Read comparison: the paths that existed before ReadMany
 

@@ -95,7 +95,7 @@ recorded source snapshot. The [current binary-equivalence proof](../resources/ev
 relates refreshed source/comment hashes to all twelve unchanged measured images.
 The
 [baseline results](mcu/h7s/RESULTS.md) retain their original source identity, distinct
-from the [pre-unification proof](../../doc/evidence/pre-unification/README.md).
+from the [pre-unification proof](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/README.md).
 The independent PSP experiment measures observed stack writes across the
 complete probe chain; it is not an unconditional maximum stack bound.
 The separate [borrowed result suite](borrowed/README.md) and

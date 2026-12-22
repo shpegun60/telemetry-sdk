@@ -30,7 +30,7 @@ exact-SHA gate цього baseline та його межі наведено у
 | --- | --- | --- |
 | Контракт API/wire | Freeze прийнято | Freeze suite, незмінні goldens, semantic suites |
 | Повна програмна матриця CI | PASS, exact `389c995`, 9/9 jobs | CI 37145176280, host/ARM artifacts |
-| Історична Stage 14 hardware qualification | PASS для captured `37bc857` | [Archived results](evidence/pre-unification/stage14/RESULTS.md), 30128 conditions, restore, cycles та PSP observations |
+| Історична Stage 14 hardware qualification | PASS для captured `37bc857` | [Archived results](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/stage14/RESULTS.md), 30128 conditions, restore, cycles та PSP observations |
 | Повний Stage 15 DoD | PASS | MCU receipt із §18.1 та exact-SHA CI |
 | Міграція 16–20 | Stage 16–20 закрито в наступному baseline checkpoint | [Final qualification](StructuredTelemetryV3FinalQualification.md); source identities розділено |
 
@@ -125,7 +125,7 @@ std::meta не є залежністю MCU. Factory/shape rules не розши�
 | Traversal, As conversion, runtime bounds, borrowed lifetime | [traversal](../tests/structured/traversal/README.md), новий [freeze contract](../tests/structured/freeze/README.md) |
 | JS/Qt client без ручного serializer для кожного DTO, optional packet layer поза core | [client](../tests/structured/client/README.md), [examples](../examples/structured_client/README.md), [exchange](../tests/structured/exchange/README.md) |
 | Public API/wire/dependency pins, чисті consumers | [freeze suite](../tests/structured/freeze/README.md), qualification/client та core-only/v3 resource selections (qmake consumers removed 2026-12-20) |
-| Історичний Stage 15 MCU gate, whole-call-chain stack/cycles | [Archived H7S results](evidence/pre-unification/stage14/RESULTS.md), [195-input receipt](evidence/pre-unification/stage14/receipt.json) |
+| Історичний Stage 15 MCU gate, whole-call-chain stack/cycles | [Archived H7S results](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/stage14/RESULTS.md), [195-input receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/stage14/receipt.json) |
 | Current final-source MCU/Descriptor/Values/Bind-Exchange qualification | [Final qualification](StructuredTelemetryV3FinalQualification.md), [current H7S results](../tests/structured/mcu/h7s/RESULTS.md) |
 
 Історична freeze-матриця Stage 15: MinGW 13.1, GCC 13.3 з null checks, Clang 18.1
@@ -146,7 +146,7 @@ runner перевіряє core-only і v3 selections. Повторну прог�
 кінцевого дерева зафіксовано у [final qualification](StructuredTelemetryV3FinalQualification.md).
 
 Історичні linked sections та individual ARM frames з compiler/flags/input
-hashes збережено в [Stage 14 offline evidence](evidence/pre-unification/stage14/mcu-offline-README.md).
+hashes збережено в [Stage 14 offline evidence](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/stage14/mcu-offline-README.md).
 Для 4 KiB Field/Command/Service CubeIDE frames O2 становлять 192/176/216 B,
 Os — 168/152/192 B. Це окремі compiler frames; їх не перейменовуємо на
 максимальний live stack усього call chain. У цих прогонах немає MCU циклів.
@@ -163,10 +163,10 @@ worst-case межею. Однакові native instruction streams у різни
 образу дали різні цикли; instruction equivalence не означає cycle equivalence.
 
 Stage 20 final-source receipts окремі від попередніх baseline measurements:
-[MCU](evidence/pre-borrowed/h7s/mcu/receipt.json),
-[Descriptor](evidence/pre-borrowed/h7s/descriptor/receipt.json),
-[Values/resources](evidence/pre-borrowed/h7s/resources/receipt.json) і
-[Bind/Exchange](evidence/pre-borrowed/h7s/exchange/receipt.json).
+[MCU](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/mcu/receipt.json),
+[Descriptor](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/descriptor/receipt.json),
+[Values/resources](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/resources/receipt.json) і
+[Bind/Exchange](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/exchange/receipt.json).
 Усі чотири завершені з повним restore/readback 65536 B. Їхні captured LF
 inputs — відповідно 140/133/133/140 — збігаються з Git blobs code HEAD
 `01fd180`; captured code після вимірювань не змінювався.

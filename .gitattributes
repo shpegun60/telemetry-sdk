@@ -25,9 +25,3 @@ lib/delegate/tiny_delegate.hpp -text
 lib/delegate/LICENSE -text
 lib/magic_enum/magic_enum.hpp -text
 lib/magic_enum/LICENSE -text
-
-# Preserve original receipt/log bytes, whitespace and retained SHA-256 identities.
-doc/evidence/inspector-serial-h7s-2026-10-28/** -text -whitespace
-
-# Keep the public qualification manifest valid across checkout line endings.
-doc/evidence/read-many-uart-load-2026-11-02/** -text whitespace=cr-at-eol

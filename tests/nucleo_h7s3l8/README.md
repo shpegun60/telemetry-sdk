@@ -3,13 +3,10 @@
 Author: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
 The first physical run's original receipts, logs and QML screenshot are retained
-in [the public evidence bundle](../../doc/evidence/inspector-serial-h7s-2026-10-28/README.md).
+in [the public evidence bundle](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/inspector-serial-h7s-2026-10-28/README.md).
 They include build identities and the independent Flash restoration result, but
-exclude firmware backups and binaries. Verify them offline with:
-
-```sh
-python -B tests/nucleo_h7s3l8/VerifyEvidence.py --self-test
-```
+exclude firmware backups and binaries. The bundle and its offline verifier are
+kept in tag `v1.0.0`.
 
 `RunHardware.ps1` is an explicit hardware runner for one identified board, not an
 automatic CI test. It programs test firmware, runs the read-only serial Inspector,
@@ -114,7 +111,7 @@ their resolved executable cannot be launched directly. Select a working native
 Python executable with `-Python` in that case; explicit failures never fall back
 silently to another interpreter.
 
-The [physical 30-minute qualification](../../doc/evidence/read-many-uart-load-2026-11-02/README.md)
+The [physical 30-minute qualification](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/read-many-uart-load-2026-11-02/README.md)
 retains the successful report, source/artifact identities and complete Flash
 restoration evidence. It also preserves the earlier interpreter-launch failure
 as a failed attempt rather than relabelling it as successful.

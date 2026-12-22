@@ -403,16 +403,10 @@ jobs:
           python3 tools/source_style/check.py --clang-format build/source-style-venv/bin/clang-format --self-test
       - name: Verify Markdown files and local heading navigation
         run: python3 tools/documentation_navigation/check.py --self-test
-      - name: Verify retained UART Inspector hardware evidence and negative controls
-        run: python3 -B tests/nucleo_h7s3l8/VerifyEvidence.py --self-test
-      - name: Verify retained ReadMany UART report and negative controls
-        run: |
-          python3 -B tests/nucleo_h7s3l8/VerifyReadManyEvidence.py \
-            --report doc/evidence/read-many-uart-2026-11-01/report.json --port COM6 --self-test
-      - name: Verify retained audit hardware receipt controls
-        run: |
-          python3 tests/structured/mcu/h7s/verify.py --receipt doc/evidence/audit-2026-10-11/h7s-mcu-receipt.json --self-test --allow-stale-inputs
-          python3 tests/structured/resources/h7s/verify.py --receipt doc/evidence/audit-2026-10-11/h7s-resources-receipt.json --self-test
+      - name: Verify ReadMany UART report checks and negative controls
+        run: python3 -B tests/nucleo_h7s3l8/VerifyReadManyEvidence.py --self-test
+      - name: Verify retained MCU hardware receipt controls
+        run: python3 tests/structured/mcu/h7s/verify.py --self-test --allow-stale-inputs
       - name: Verify retained RPC UART receipt and controls
         run: python3 tests/structured/rpc/h7s/verify.py --receipt tests/structured/rpc/h7s/receipt.json --self-test
 
@@ -936,10 +930,6 @@ jobs:
       - name: Verify retained hardware and recorded-source equivalence
         if: matrix.cxx == 'g++' && matrix.standard == 'c++20' && matrix.mode == 'release'
         run: |
-          python3 doc/evidence/pre-unification/stage08/verify.py --receipt doc/evidence/pre-unification/stage08/final-receipt.json --self-test
-          python3 doc/evidence/pre-unification/stage08/verify.py --receipt doc/evidence/pre-unification/stage08/storage-receipt.json --self-test
-          python3 doc/evidence/pre-unification/stage08/verify.py --receipt doc/evidence/pre-unification/stage08/dispatch-receipt.json --self-test
-          python3 doc/evidence/pre-unification/stage08/verify.py --receipt doc/evidence/pre-unification/stage08/dispatch-inline-rejected-receipt.json --self-test
           python3 tests/structured/descriptor/h7s/verify.py --self-test
           python3 tests/structured/resources/h7s/verify.py --self-test
           python3 tests/structured/exchange/h7s/verify.py --self-test

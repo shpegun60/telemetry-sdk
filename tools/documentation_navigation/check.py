@@ -19,7 +19,7 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 RETAINED_OR_VENDOR = (
-    "lib/boost_pfr/", "lib/magic_enum/", "lib/delegate/", "doc/evidence/",
+    "lib/boost_pfr/", "lib/magic_enum/", "lib/delegate/",
     "tests/resources/evidence/",
 )
 INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`)(.*?)\1(?!`)", re.S)

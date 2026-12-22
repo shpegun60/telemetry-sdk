@@ -224,7 +224,7 @@ Software and hardware qualification results are recorded after their gates pass.
 ## Qualification results
 
 The code is sealed at `7b73fb4c97e48ebb012ea0b6010bc7a4c3c434b3`.
-The [qualification record](evidence/BorrowedNativeValuesQualification.json)
+The [qualification record](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/BorrowedNativeValuesQualification.json)
 keeps each factual capture HEAD, dirty state, compiler identity, report digest
 and receipt identity. All 197 distinct captured inputs were compared with the
 sealed Git blobs. Most software reports were captured before the code commit,
@@ -260,7 +260,7 @@ the same SHA-256 before and after. The [measured tables](../tests/structured/bor
 retain all comparison scopes, including the Os encoded path's 4 B greater
 observed stack and the absence of a 64 KiB owning-native comparison.
 
-Current receipts qualify this extension's inputs. The [Stage 20 archive](evidence/pre-borrowed/README.md)
+Current receipts qualify this extension's inputs. The [Stage 20 archive](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/README.md)
 retains exact previous receipt/validator bytes and original measured source
 identities. The existing four golden files, dependency pins and acceptance
 ceilings still pass the freeze checks. This evidence does not convert a

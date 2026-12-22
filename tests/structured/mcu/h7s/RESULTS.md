@@ -2,7 +2,7 @@
 
 Authors: Ruslan Kovtun (shpegun60), codexAi. Date: 2026-10-03.
 
-The [archived baseline receipt](../../../../doc/evidence/pre-borrowed/h7s/mcu/receipt.json) records actual execution of source commit
+The [archived baseline receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/mcu/receipt.json) records actual execution of source commit
 `01fd180ff3678d7c47066f8a728dc1e02f0f3973` after source unification. CubeIDE ARM GCC14.3.1,
 NUCLEO-H7S3L8, selected ST-LINK `002A001F3033510135393935`, COM6.
 All 140 captured LF build inputs match that commit's Git blobs.
@@ -53,7 +53,7 @@ loop and checksum, with seven windows and no baseline subtraction.
 | encoded_u32 | 61.14 | 50.00 | 68 / 56 |
 
 The old Scalar/library comparison remains in the
-[historical report](../../../../doc/evidence/pre-unification/stage14/RESULTS.md).
+[historical report](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/stage14/RESULTS.md).
 Its values are not relabelled as measurements of this final library. Different
 linked function addresses can change cycles despite equal instruction bytes;
 neither instruction identity nor these data establish a universal speed win.

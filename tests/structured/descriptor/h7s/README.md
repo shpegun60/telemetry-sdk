@@ -7,7 +7,7 @@ on NUCLEO-H7S3L8, selected ST-LINK `002A001F3033510135393935`, COM6.
 CubeIDE ARM GCC 14.3.1; 600 MHz Cortex-M7 with caches enabled.
 `source_dirty=true` is retained; captured input hashes identify the build.
 This run qualifies the borrowed-result extension and is distinct from
-the [historical receipt](../../../../doc/evidence/pre-unification/stage09/receipt.json).
+the [historical receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/stage09/receipt.json).
 
 Both O2/Os images passed their full correctness and timing plans. All
 loadable sections were bounded to internal Flash before device access.
@@ -29,4 +29,4 @@ recorded, and every reader of both images must report one checksum per
 profile. The run read its own snapshot's descriptor, then v3.0; today's
 descriptor is v3.1 and is never compared with the archived measurement.
 
-The [Stage 20 baseline receipt](../../../../doc/evidence/pre-borrowed/h7s/descriptor/receipt.json) retains its original source identity. This new receipt does not relabel that measurement.
+The [Stage 20 baseline receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/descriptor/receipt.json) retains its original source identity. This new receipt does not relabel that measurement.

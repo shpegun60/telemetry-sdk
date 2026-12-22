@@ -19,7 +19,7 @@ CI; успіх цього baseline не підміняє статус насту
 
 Код, який виконувала H7S:
 `01fd180ff3678d7c47066f8a728dc1e02f0f3973`. Цей документ описує закритий
-Stage 20 baseline. Його [receipts і validators](evidence/pre-borrowed/README.md)
+Stage 20 baseline. Його [receipts і validators](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/README.md)
 збережено точними Git blob копіями перед окремим
 [borrowed-result slice](BorrowedNativeValues.md). Оновлені current receipts
 цього slice мають власні captured inputs і не замінюють історичні вимірювання.
@@ -50,13 +50,13 @@ Stage 20 baseline. Його [receipts і validators](evidence/pre-borrowed/READM
 
 Склад перенесення й збережені контракти описані в
 [migration guide](StructuredTelemetryV3MigrationGuide.md). Вилучені
-legacy-only тести мають [154 Git blob identities](evidence/StructuredLegacyTestRetirement.json).
-Історичні review та [апаратні receipts](evidence/pre-unification/README.md)
+legacy-only тести мають [154 Git blob identities](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/StructuredLegacyTestRetirement.json).
+Історичні review та [апаратні receipts](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/README.md)
 збережені окремо від current evidence.
 
 ## Програмні перевірки
 
-Компактний [software record](evidence/StructuredFinalSoftwareQualification.json)
+Компактний [software record](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/StructuredFinalSoftwareQualification.json)
 містить SHA-256 15 фактичних локальних records. Сирі build outputs залишені
 у `build/stage20`; записаний digest не обіцяє довічної доступності artifacts.
 
@@ -71,12 +71,12 @@ legacy-only тести мають [154 Git blob identities](evidence/StructuredL
 | JS/browser interoperability | 3057 decoder/client умов, нуль failures; 20 browser умов та C++ interoperability |
 | Gates як тести | Exact runtime counts, omitted/mutated output refusals, symbol controls, source hashes та receipt mutation controls |
 
-[69/69 ARM code/layout artifacts](evidence/StructuredMigrationCodegen.json)
+[69/69 ARM code/layout artifacts](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/StructuredMigrationCodegen.json)
 побайтово збігаються з pre-unification baseline. Native release direct/local/
 global codegen пройшов свої gates. Порівняння інструкцій не підміняє
 вимірювання циклів, а individual frame не є full-chain stack bound.
 
-Фінальний [offline receipt baseline](evidence/pre-borrowed/offline/local-receipt.json)
+Фінальний [offline receipt baseline](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/offline/local-receipt.json)
 зафіксував HEAD `01fd180` і `source_dirty=false` лише для свого captured
 input set. Раніші локальні records чесно зберігають їхні тодішні HEAD та
 dirty state; їх не перепозначено як виконання нового published SHA.
@@ -89,10 +89,10 @@ NUCLEO-H7S3L8, ST-LINK `002A001F3033510135393935`, COM6; Cortex-M7
 
 | Suite | Образи | Stage 20 baseline evidence |
 | --- | ---: | --- |
-| Mixed + Scale | 4 | [Results](../tests/structured/mcu/h7s/RESULTS.md), [historical receipt](evidence/pre-borrowed/h7s/mcu/receipt.json) |
-| Descriptor | 2 | [Historical receipt](evidence/pre-borrowed/h7s/descriptor/receipt.json) |
-| Values/resource consumers | 2 | [Historical receipt](evidence/pre-borrowed/h7s/resources/receipt.json) |
-| Bind/Exchange | 2 | [Historical receipt](evidence/pre-borrowed/h7s/exchange/receipt.json) |
+| Mixed + Scale | 4 | [Results](../tests/structured/mcu/h7s/RESULTS.md), [historical receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/mcu/receipt.json) |
+| Descriptor | 2 | [Historical receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/descriptor/receipt.json) |
+| Values/resource consumers | 2 | [Historical receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/resources/receipt.json) |
+| Bind/Exchange | 2 | [Historical receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/exchange/receipt.json) |
 
 Mixed/Scale: **29098 умов, нуль failures**, 784 DWT-вікна та 696 stack
 observations. Descriptor, Values і Bind/Exchange пройшли власні повні
@@ -100,7 +100,7 @@ correctness/timing plans. Receipts зберігають глобальний `so
 на момент запуску був unrelated untracked review tree. Captured source
 inputs відповідають Git `01fd180`; це не твердження про clean working tree.
 
-Незалежна [file-only перевірка](evidence/StructuredFinalHardwareVerification.json)
+Незалежна [file-only перевірка](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/StructuredFinalHardwareVerification.json)
 перехешувала всі десять ELF/binary images, captured sources, compiler,
 objects, `.su`, scaffold/linker inputs та чотири backup/readback пари.
 Усі 178 унікальних captured inputs збігаються з Git `01fd180`; 119
@@ -139,13 +139,13 @@ sanitizers, Cortex-M7 та Qt — **шість jobs**. Поточний резу
 
 Перший publication CI `df7d959` пройшов усі п'ять host/Qt jobs. ARM job
 виявив у тестовому порівнянні unreachable alignment `nop` після terminal
-branch. [Follow-up](evidence/StructuredArmSlotGateFollowup.json) виправляє
+branch. [Follow-up](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/StructuredArmSlotGateFollowup.json) виправляє
 лише parser: reachable instructions і literal/relocation targets лишаються
 перевіреними. Обидва повні ARM13 normal/null runs пройшли по 329 команд;
 tracked control запускає п'ять mutations і дев'ять helper cases також у CI.
 Код бібліотеки й усі captured hardware inputs цим виправленням не змінено.
 
-Наступний [branch-target контроль](evidence/StructuredArmBranchGateHardening.json)
+Наступний [branch-target контроль](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/StructuredArmBranchGateHardening.json)
 зберігає локальний перехід як номер цільової інструкції. Зміна `cbnz` на
 інший існуючий блок проходила попередній parser, а тепер відхиляється.
 П'ять повторних parser runs перевірили десять фактичних O2/Os assemblies

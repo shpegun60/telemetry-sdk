@@ -59,7 +59,7 @@ apiece (130,914 total); four ARM roles executed zero C++ conditions. Across
 all roles, 424 compiler/link/inspection commands completed successfully.
 Raw reports remain under `build/borrowed/mcu-<role>-canonical`; their digests
 identify retained files, without recreating missing artifacts. The original
-[Stage 20 receipt](../../../doc/evidence/pre-borrowed/offline/local-receipt.json)
+[Stage 20 receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/offline/local-receipt.json)
 retains its original capture and remains separate.
 
 Each final library frame is checked, including files under `lib/telemetry`.
@@ -82,6 +82,6 @@ native Big return deliberately places a large result on the application
 stack; the H7S probe measures its complete chain separately. Equal instruction
 bytes do not prove equal cycles at different function addresses.
 
-The pre-unification [offline/hardware proof](../../../doc/evidence/pre-unification/README.md)
+The pre-unification [offline/hardware proof](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/README.md)
 retains its original counts, old Scalar comparison and source identity.
 The final CI must qualify the published SHA independently of these local runs.

@@ -24,7 +24,7 @@ Git's tracked and nonignored new files define the source inventory. Only
 authored `.md` files are inspected, so downloaded dependencies or generated
 build documentation cannot silently expand the scope. Vendor trees
 `lib/boost_pfr`, `lib/magic_enum` and `lib/delegate`, and sealed
-`doc/evidence` and `tests/resources/evidence` records are excluded as source documents. They remain valid
+`tests/resources/evidence` records are excluded as source documents. They remain valid
 link targets, including their heading anchors; retained bytes are unchanged.
 
 Inline links, linked images, reference links and HTML `href`/`src` attributes

@@ -162,10 +162,10 @@ and the simulated Device are not an execution of the HAL or of a transport on an
 
 ## Checks and measurements
 
-[Library audit 2026-11-02](evidence/library-audit-2026-11-02/README.md):
+[Library audit 2026-11-02](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/library-audit-2026-11-02/README.md):
 file coverage, reproduced defects, fixes, checks and the measured cost.
 
-[Complete repeated line review of the library](evidence/library-line-review-2026-11-02/README.md):
+[Complete repeated line review of the library](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/library-line-review-2026-11-02/README.md):
 221 `lib` files, the generator, Qt/QML, exact ranges and seven targeted fixes.
 
 Start with the [test index](../tests/README.md): host execution, sanitizers,
@@ -184,8 +184,8 @@ The success of an old checkpoint does not prove the status of a new commit.
 | [RpcClient / sessions qualification](RpcExtensionsQualification.md) | The API, the final host/ARM matrix, memory and the unchanged earlier firmware bytes |
 | [Stage 15 freeze checkpoint](StructuredTelemetryV3FreezeQualification.md) | The historical baseline contract and its exact-SHA verification. A historical record, in Ukrainian |
 | [Stage 20 qualification checkpoint](StructuredTelemetryV3FinalQualification.md) | The closed migration baseline, the software/H7S inputs of that time and the publication gate. A historical record, in Ukrainian |
-| [Pre-borrowed receipt archive](evidence/pre-borrowed/README.md) | The exact earlier receipts/validators, kept apart from the updated input sets |
-| [Pre-unification evidence](evidence/pre-unification/README.md) | The saved earlier measurements with unchanged source identities |
+| [Pre-borrowed receipt archive](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/README.md) | The exact earlier receipts/validators, kept apart from the updated input sets |
+| [Pre-unification evidence](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/README.md) | The saved earlier measurements with unchanged source identities |
 
 <a id="підтримка-документації-й-архів"></a>
 
@@ -200,8 +200,9 @@ The cancelled scalar plan, the completed implementation plan, old reviews,
 transcripts and exploratory probes are kept outside the active checkout.
 The exact inventory, the archive and the hash verification are described in
 [Repository maintenance](RepositoryMaintenance.md). The saved receipts
-and measurements stay in their own evidence directories with the original
-source identities. They are available to verify where the results came from;
+and measurements stay with their original source identities: the current ones
+in the evidence directories under `tests/`, the measurement records collected up
+to 1.0.0 in tag `v1.0.0`. They are available to verify where the results came from;
 the current API is defined by the references above.
 
 <a id="records-kept-in-ukrainian"></a>
@@ -220,4 +221,4 @@ kept as they were written, in Ukrainian.
 | [Stage 20 qualification checkpoint](StructuredTelemetryV3FinalQualification.md) | The qualification record of the closed migration baseline |
 | [RPC H7S results](../tests/structured/rpc/h7s/RESULTS.md) | The measured results of the RPC run on the H7S board |
 
-[SDK + UX source audit](evidence/sdk-ux-audit-2026-11-05/README.md) ? source coverage, confirmed repairs and qualification limits.
+[SDK + UX source audit](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/sdk-ux-audit-2026-11-05/README.md) ? source coverage, confirmed repairs and qualification limits.

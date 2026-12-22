@@ -20,8 +20,8 @@ and for a snapshot of the tree, then weighs what a protocol change could add.
   [the read comparison](client/ReadManyEvidence.md#1-read-comparison-the-paths-that-existed-before-readmany); the model gives the same. On the
   NUCLEO over its ST-LINK serial bridge at 115 200 baud, ReadMany of 8 and 32
   Fields took 29.2 and 60.8 ms on average over 30 minutes
-  ([evidence](evidence/read-many-uart-load-2026-11-02/README.md)), and 32
-  FieldReads took 540 ms once ([evidence](evidence/read-many-uart-2026-11-01/README.md)).
+  ([evidence](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/read-many-uart-load-2026-11-02/README.md)), and 32
+  FieldReads took 540 ms once ([evidence](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/read-many-uart-2026-11-01/README.md)).
   Their airtime is 18, 51 and 222 ms: each exchange costs about **10 ms
   beyond its airtime** (9.5-11.3 ms on average, 6-17 ms at the extremes). The
   model below adds those 10 ms an exchange and reproduces all three: 28, 61
@@ -32,7 +32,7 @@ and for a snapshot of the tree, then weighs what a protocol change could add.
   Fields took 25, 34, 41 and 61 ms, and 32 FieldReads took 542 ms. The payloads
   were 34/96, 50/143, 66/190 and 130/384 bytes (request/reply). Single
   observations, not averages or bounds
-  ([evidence](evidence/read-many-uart-2026-12-12/README.md)).
+  ([evidence](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/read-many-uart-2026-12-12/README.md)).
 - **Who owns those 10 ms is not established.** The device's own work is
   small by the code (an O(1) lookup and one getter call an item; an encoded
   4 KiB read measured at 37k-68k cycles, while one serial byte lasts about
@@ -179,7 +179,7 @@ only narrows the gap between its items to one dispatch.
 ## What the load run already says about the 10 ms
 
 The 30-minute ReadMany run on the NUCLEO
-([evidence](evidence/read-many-uart-load-2026-11-02/README.md)) gives four
+([evidence](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/read-many-uart-load-2026-11-02/README.md)) gives four
 mean exchange times. A straight line through them fits within 0.25 ms:
 
 | Fields | Min ms | Mean ms | Max ms | Framed bytes | Airtime ms | Beyond airtime ms |

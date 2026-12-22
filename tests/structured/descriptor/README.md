@@ -140,7 +140,7 @@ internal Flash, restores in `finally` and verifies read-back. No option bytes
 or external Flash are written. This run's original and restored SHA-256:
 `a5903024dba85fab5121150ca8ad13482f97384aa450aab67413881991fb9456`.
 Raw windows and image/source hashes are retained in the
-[historical receipt](../../../doc/evidence/pre-unification/stage09/receipt.json).
+[historical receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/stage09/receipt.json).
 It records `source_head=45652e7db79debb54d851e6d4c5208bc16379c97` and completion
 on 2026-09-27. That historical receipt does not contain a `source_dirty` field;
 its captured input hashes identify the measured local build, not HEAD alone.

@@ -100,7 +100,7 @@ controls and four GC/LTO ABI mismatch controls. The library components
 compile no example source; the exchange runner builds the example explicitly.
 
 The protocol-relocation snapshot was measured on 2026-10-03: its
-[historical protocol receipt](../../../doc/evidence/pre-unification/stage11/receipt.json) records 4300 checks
+[historical protocol receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/stage11/receipt.json) records 4300 checks
 per O2/Os image, original 64 KiB Flash restoration,
 `source_head=cd8b636bc8a518fcc1a3021659f109281d47107e`, and `source_dirty=true`.
 It does not establish visitor cycles for the final namespace migration. The

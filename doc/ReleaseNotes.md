@@ -1113,5 +1113,5 @@ The disjoint-output contract of DescriptorFile and the numeric/raw-bit contract 
 JS for NaN were made precise. The Markdown file/heading link check now runs in CI;
 bounded input corpora were added for resource, encoded payload and JS boundaries.
 Production dispatch/codec were not changed. The full
-[results and the new H7S receipts](evidence/audit-2026-10-11/README.md)
+[results and the new H7S receipts](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/audit-2026-10-11/README.md)
 separate the host checks, the offline compiler gates and the six images actually executed.

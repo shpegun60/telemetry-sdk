@@ -125,7 +125,7 @@ Field/Command/Service entry size/alignment is 28/4, 20/4 and 24/4 B; legacy
 Field is 96/32 B and legacy Command is 20/4 B. Scalar native read is 16 B;
 write is 16 B at O2 and 12 B at Os. These are codegen facts, not cycle results.
 
-The [historical optional protocol run](../../../doc/evidence/pre-unification/stage11/receipt.json) on
+The [historical optional protocol run](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/stage11/receipt.json) on
 2026-10-03 passed 4300 checks per O2/Os image and restored the original 64 KiB
 Flash. It records `source_head=cd8b636bc8a518fcc1a3021659f109281d47107e` and
 `source_dirty=true`; it does not run this 97-check consumer or establish

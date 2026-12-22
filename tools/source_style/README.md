@@ -19,7 +19,7 @@ python tools/source_style/check.py --fix-guards
 ```
 
 The checker inventories tracked files and new nonignored files. It excludes
-original vendor trees and sealed `doc/evidence`, `tests/**/evidence` and
+original vendor trees and sealed `tests/**/evidence` and
 `tests/**/h7s` inputs: their original source bytes identify measured evidence.
 Those files are historical/current bench inputs, not an exception permitting
 undocumented new library code. They retain their existing explanatory comments.

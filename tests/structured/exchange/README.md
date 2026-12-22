@@ -10,7 +10,7 @@ the protocol-relocation snapshot. They predate the final `telemetry` namespace
 and `integration/telemetry/v3` path migration; they are historical measurements.
 Current C++ declarations use `<telemetry/Telemetry.hpp>` and namespace
 `telemetry`. The original receipt is preserved in the
-[Stage 11 archive](../../../doc/evidence/pre-unification/stage11/receipt.json).
+[Stage 11 archive](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/stage11/receipt.json).
 
 Authors: Ruslan Kovtun (shpegun60), codexAi. [MIT](../../../lib/resource/LICENSE).
 
@@ -126,7 +126,7 @@ code placement; these fresh values do not establish cycle equivalence to
 its original image. Callback and envelope checksums are verified;
 the loop and checksum overhead are not subtracted.
 
-The recorded [historical receipt](../../../doc/evidence/pre-unification/stage11/receipt.json)
+The recorded [historical receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/stage11/receipt.json)
 identifies the exact captured code and
 objects. `source_head=cd8b636bc8a518fcc1a3021659f109281d47107e` and
 `source_dirty=true` identify the local protocol-relocation snapshot; completion

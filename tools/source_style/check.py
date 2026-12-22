@@ -14,7 +14,7 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-VENDOR = ("lib/boost_pfr/", "lib/magic_enum/", "lib/delegate/", "doc/evidence/")
+VENDOR = ("lib/boost_pfr/", "lib/magic_enum/", "lib/delegate/")
 SOURCE = {".h", ".hpp", ".cpp", ".c", ".js", ".mjs", ".py", ".yml", ".sh", ".S"}
 FORMATTED_SOURCE = {".h", ".hpp", ".cpp", ".c", ".js", ".mjs"}
 CLANG_FORMAT_VERSION = "22.1.8"
