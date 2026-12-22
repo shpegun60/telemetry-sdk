@@ -221,4 +221,4 @@ kept as they were written, in Ukrainian.
 | [Stage 20 qualification checkpoint](qualification/StructuredTelemetryV3FinalQualification.md) | The qualification record of the closed migration baseline |
 | [RPC H7S results](../tests/structured/rpc/h7s/RESULTS.md) | The measured results of the RPC run on the H7S board |
 
-[SDK + UX source audit](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/sdk-ux-audit-2026-11-05/README.md) ? source coverage, confirmed repairs and qualification limits.
+[SDK + UX source audit](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/sdk-ux-audit-2026-11-05/README.md) — source coverage, confirmed repairs and qualification limits.
