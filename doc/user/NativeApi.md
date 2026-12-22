@@ -701,7 +701,7 @@ is running: that would destroy a closure that is still executing. Replace the
 target after it returns. The slot inserts no lock, no atomic lifetime
 management and no deferred deletion. The details of generic reference
 parameters and weak targets are in the
-[slot README](../../lib/telemetry/slot/README.md).
+[slot README](../../lib/common/Slots.md).
 
 <a id="10-локальні-таблиці-та-compile-time-доступ"></a>
 

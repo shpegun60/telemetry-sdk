@@ -320,7 +320,7 @@ entries with internal references, and cannot be copied or moved. The Model
 owns its groups' tables and catalogs and cannot be copied or moved;
 descriptors and resource providers borrow the Model's metadata.
 
-The retained [slot families](slot/README.md) support late binding of owners,
+The retained [slot families](../common/Slots.md) support late binding of owners,
 functions, context functions and delegates. A call snapshots its slot once.
 An empty slot yields an unavailable result without invoking application code;
 an absent Field setter capability yields `ReadOnly`. Direct owner bindings

@@ -232,7 +232,7 @@ availability first. Function and context snapshots are copied values; delegate
 snapshots are views with no lifetime extension. Bind, reset and destruction must
 be serialized with the call. An owned callback must not reset or replace its own
 slot while it runs. The full overloads and signature resolution are in the
-[runtime slots](../../lib/telemetry/slot/README.md).
+[runtime slots](../../lib/common/Slots.md).
 
 <a id="4-commanddefinition-та-exact-native-call"></a>
 

@@ -129,8 +129,8 @@ does this and then talks to the server with the generated client.
 See [generated C++](GeneratedCppApi.md), [generated JS/TS](GeneratedTsJsApi.md)
 and [schema admission](GeneratedSchemaCompatibility.md). Runnable examples:
 [standalone/CMake](../examples/codegen_cpp/README.md),
-[Encoded](../examples/codegen_encoded/README.md),
-[RpcClient](../examples/codegen_rpc/README.md),
+[Encoded](../examples/codegen_cpp/ENCODED.md),
+[RpcClient](../examples/codegen_cpp/RPC.md),
 [web](../examples/codegen_web/README.md).
 
 The [repeatable suite](../tests/codegen/README.md) executes native canonical

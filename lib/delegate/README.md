@@ -37,10 +37,11 @@ object layout and invocation. It adds no allocation, cleanup loop or payload-siz
 temporary and provides no thread synchronization. Constructor/allocation failure
 still preserves an ordinary assignment's previous target through its staged copy.
 
-Maintained checks are `tests/regression/DelegateInlineCheck.cpp` and
-`tests/regression/DelegateHeapCheck.cpp`, sharing `tests/delegate/AssignmentChecks.hpp`
-and `tests/delegate/ReentryChecks.hpp`.
-`tests/regression/DelegateNullAllocationCheck.cpp` covers nullable allocation.
+Maintained checks are `tests/core/ids_and_slots/DelegateInlineCheck.cpp` and
+`tests/core/ids_and_slots/DelegateHeapCheck.cpp`, sharing
+`tests/core/ids_and_slots/DelegateAssignmentChecks.hpp` and
+`tests/core/ids_and_slots/DelegateReentryChecks.hpp`.
+`tests/core/ids_and_slots/DelegateNullAllocationCheck.cpp` covers nullable allocation.
 
 Upstream audit corrections relative to v1.2.0:
 

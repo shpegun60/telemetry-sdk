@@ -19,7 +19,7 @@ Its build directory must be outside the repository.
 
 The [DynamicClient suite](dynamic_client/README.md) exercises runtime admission,
 the existing FIFO and real Encoded/Retrying/RPC backends. Independent
-[policy and lifetime probes](dynamic_client_review/README.md) cover execution
+[policy and lifetime probes](dynamic_client/POLICY.md) cover execution
 guards, passive completion and metadata deallocation after invalidation.
 
 The [descriptor discovery suite](files_discovery/README.md) runs the discovery
@@ -122,12 +122,12 @@ Python. Checks of the ID packing call `detail::makeId`.
 Run the shared ID, slot and numeric checks from the repository root:
 
 ```sh
-python3 tests/run_checks.py --cxx g++ --build-dir build/checks-gcc
-python3 tests/run_checks.py --cxx clang++-18 --build-dir build/checks-clang
-python3 tests/run_checks.py --cxx g++ --null-checks --build-dir build/checks-null
-python3 tests/run_checks.py --cxx clang++-18 --sanitize --build-dir build/checks-sanitized
-python3 tests/run_arm_checks.py --build-dir build/arm
-python3 tests/run_arm_checks.py --null-checks --build-dir build/arm-null
+python3 tests/core/ids_and_slots/run.py --cxx g++ --build-dir build/checks-gcc
+python3 tests/core/ids_and_slots/run.py --cxx clang++-18 --build-dir build/checks-clang
+python3 tests/core/ids_and_slots/run.py --cxx g++ --null-checks --build-dir build/checks-null
+python3 tests/core/ids_and_slots/run.py --cxx clang++-18 --sanitize --build-dir build/checks-sanitized
+python3 tests/core/ids_and_slots/arm.py --build-dir build/arm
+python3 tests/core/ids_and_slots/arm.py --null-checks --build-dir build/arm-null
 ```
 
 `--source-root PATH` selects a library checkout for preparation runs while
@@ -258,7 +258,7 @@ ABI or wire compatibility promise with v2.1. See the
 
 ## ARM descriptor size report
 
-`run_arm_checks.py` links [DescriptorSizeProbe.cpp](regression/DescriptorSizeProbe.cpp)
+`core/ids_and_slots/arm.py` links [DescriptorSizeProbe.cpp](core/ids_and_slots/DescriptorSizeProbe.cpp)
 alone (`descriptor_probe`, `--gc-sections`) for three models, two ways to
 serve a descriptor and the `TELEMETRY_TYPE_NAMES` switch, and prints
 `.text`, `.rodata` and `.data` with the packed descriptor's size. A

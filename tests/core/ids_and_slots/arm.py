@@ -6,9 +6,9 @@ import os
 import re
 import shutil
 import sys
-from regression.checks import Commands, POSITIVES, syntax_contracts, header_and_fp_checks
+from checks import Commands, POSITIVES, syntax_contracts, header_and_fp_checks
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
 
 def function_body(disassembly, name):
@@ -149,7 +149,7 @@ def descriptor_size_report(flags, runner, output, compiler):
                     elf = output / (label + '.elf')
                     runner.run([*flags, '-' + optimization, '-ffunction-sections', '-fdata-sections',
                                 f'-DMODEL={model}', f'-DFORM={form}', f'-DTELEMETRY_TYPE_NAMES={names}',
-                                HERE / 'regression/DescriptorSizeProbe.cpp', '-nostdlib', '-Wl,-e,descriptor_probe',
+                                HERE / 'DescriptorSizeProbe.cpp', '-nostdlib', '-Wl,-e,descriptor_probe',
                                 '-Wl,--gc-sections', '-lc', '-lgcc', '-o', elf], label)
                     sections = dict(re.findall(r'^(\.\w+)\s+(\d+)', runner.run([size_tool, '-A', elf], label + '-size'),
                                                re.M))
@@ -209,10 +209,10 @@ def main():
     slot_comparisons = {}
     for optimization in ('O2', 'Os'):
         for suite in (*POSITIVES, 'DebugLevelCheck'):
-            runner.run([*flags, '-' + optimization, '-fstack-usage', '-c', HERE / 'regression' / (suite + '.cpp'),
+            runner.run([*flags, '-' + optimization, '-fstack-usage', '-c', HERE / (suite + '.cpp'),
                 '-o', output / (suite + '-' + optimization + '.o')], suite + '-' + optimization + '-compile')
         obj = output / ('IdBoundaryCodegen-' + optimization + '.o')
-        runner.run([*flags, '-' + optimization, '-c', HERE / 'regression/IdBoundaryCodegen.cpp', '-o', obj], 'id-codegen-' + optimization)
+        runner.run([*flags, '-' + optimization, '-c', HERE / 'IdBoundaryCodegen.cpp', '-o', obj], 'id-codegen-' + optimization)
         assembly = runner.run([objdump, '-drC', obj], 'id-assembly-' + optimization)
         check_id_boundaries(assembly)
         changed, count = re.subn(r'(\bcbn?z\s+)r1,', r'\g<1>r0,', assembly, count=1)
@@ -226,13 +226,13 @@ def main():
             raise RuntimeError('ID gate accepted changed high-word register')
         probes += 1
         slot_obj = output / ('SlotCodegen-' + optimization + '.o')
-        runner.run([*flags, '-' + optimization, '-fno-ipa-icf', '-c', HERE / 'regression/SlotCodegen.cpp', '-o', slot_obj], 'slot-codegen-' + optimization)
+        runner.run([*flags, '-' + optimization, '-fno-ipa-icf', '-c', HERE / 'SlotCodegen.cpp', '-o', slot_obj], 'slot-codegen-' + optimization)
         slot_asm = runner.run([objdump, '-drC', slot_obj], 'slot-assembly-' + optimization)
         slot_comparisons[optimization] = check_slot_comparisons(slot_asm, optimization)
-    runner.run([*flags, '-Og', '-c', HERE / 'regression/DebugLevelCheck.cpp', '-o', output / 'DebugLevelCheck-Og.o'], 'debug-Og-compile')
+    runner.run([*flags, '-Og', '-c', HERE / 'DebugLevelCheck.cpp', '-o', output / 'DebugLevelCheck-Og.o'], 'debug-Og-compile')
     syntax_contracts(flags, runner.run, HERE)
     for case in range(1, 5):
-        runner.run([*flags, '-DCASE=' + str(case), '-fsyntax-only', HERE / 'regression/IdNameCollisionCheck.cpp'], 'id-name-' + str(case))
+        runner.run([*flags, '-DCASE=' + str(case), '-fsyntax-only', HERE / 'IdNameCollisionCheck.cpp'], 'id-name-' + str(case))
     headers = header_and_fp_checks(flags, runner.run, root, output, version)
     descriptor_sizes = descriptor_size_report(flags, runner, output, compiler)
     runner.write_summary(headers=headers, compiler_version=version.strip(), source_root=str(root), standard='c++20',

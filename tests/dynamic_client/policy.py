@@ -63,8 +63,8 @@ def main():
                       ROOT / 'lib/telemetry/model/Adapter.cpp',
                       ROOT / 'lib/telemetry/abi/StructuredAbi.cpp']
     dependency_text = run('dependencies', flags + ['-MM', HERE / 'CorePolicy.cpp'])
-    dependency_text += run('integration-dependencies', native_flags + ['-MM', HERE / 'Integration.cpp', *native_sources])
-    sources = {HERE / 'CorePolicy.cpp', HERE / 'Integration.cpp', HERE / 'run.py', HERE / 'README.md', *native_sources}
+    dependency_text += run('integration-dependencies', native_flags + ['-MM', HERE / 'PolicyIntegration.cpp', *native_sources])
+    sources = {HERE / 'CorePolicy.cpp', HERE / 'PolicyIntegration.cpp', HERE / 'policy.py', HERE / 'POLICY.md', *native_sources}
     for item in dependency_text.replace('\\\n', ' ').split()[1:]:
         path = (ROOT / item).resolve()
         if path.is_file():
@@ -81,7 +81,7 @@ def main():
     if not match or int(match[1]) < 534:
         raise RuntimeError('Missing complete core-policy acceptance count')
     integration = out / ('Integration.exe' if os.name == 'nt' else 'Integration')
-    run('integration-build', native_flags + [HERE / 'Integration.cpp', *native_sources, '-o', integration])
+    run('integration-build', native_flags + [HERE / 'PolicyIntegration.cpp', *native_sources, '-o', integration])
     integration_output = run('integration-execute', [integration])
     integration_match = re.search(r'independent dynamic integration: checks=(\d+) failures=0', integration_output)
     if not integration_match or int(integration_match[1]) < 60:

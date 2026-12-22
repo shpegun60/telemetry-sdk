@@ -166,6 +166,6 @@ from Flash or RAM, generate them or reach storage.
   at once. Assemble the frame before calling the library's processor.
 
 The API reference is in [telemetry](../../lib/telemetry/README.md),
-[resource](../../lib/resource/README.md) and [slot](../../lib/telemetry/slot/README.md).
+[resource](../../lib/resource/README.md) and [slot](../../lib/common/Slots.md).
 Engineering decisions and historical measurements have their own
 [document index](../README.md).

@@ -1,6 +1,6 @@
 # Runtime binding slots
 
-The slots are in [lib/common](../../common/README.md): `<common/DelegateSlot.hpp>`,
+The slots are in [lib/common](README.md): `<common/DelegateSlot.hpp>`,
 `<common/DelegateRefSlot.hpp>`, `<common/FunctionSlot.hpp>`, `<common/ContextFunctionSlot.hpp>`
 and `<common/OwnerSlot.hpp>`.
 
@@ -19,7 +19,7 @@ Borrowed `DelegateRefSlot` callbacks and direct method owners must
 remain alive until the last invocation; pass actual objects, not pointer or
 smart-pointer variables. `OwnerSlot` is the explicit rebindable-object API.
 
-Authors: Ruslan Kovtun (shpegun60), codexAi. License: MIT; see [LICENSE](../LICENSE).
+Authors: Ruslan Kovtun (shpegun60), codexAi. License: MIT; see [LICENSE](LICENSE).
 
 Tables borrow a slot at a stable address. Bind it after constructing application
 state, replace its target, or reset it without rebuilding the table or schema.
@@ -183,7 +183,7 @@ would destroy its executing closure. Replace it after the call returns. No locks
 atomic counters or deferred deletion are inserted on any slot's invocation path.
 
 `DelegateRefSlot` and `DelegateSlot` use the bundled tiny_delegate
-header with the documented [owning-assignment correction](../../delegate/README.md).
+header with the documented [owning-assignment correction](../delegate/README.md).
 Its configuration macros must agree in all translation units, as when
 using tiny_delegate directly. Include the individual non-delegate slot headers
 when a consumer wants that subset without including the delegate header.

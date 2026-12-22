@@ -210,7 +210,7 @@ endpoint's type or ID.
 Before a reset or rebind, stop new calls and wait for the current one to end. A
 callback of an owning slot must not reset or replace its own slot while it runs.
 The binding variants in detail are in the
-[slot README](../../lib/telemetry/slot/README.md).
+[slot README](../../lib/common/Slots.md).
 
 ## 5. Decide whether the caller gets a copy or borrows the data
 

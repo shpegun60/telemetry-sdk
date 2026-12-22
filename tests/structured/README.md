@@ -105,6 +105,6 @@ remain distinct from the owning Stage 20 baseline.
 
 Legacy Scalar/v2 executable tests were retired after the baseline was
 captured. Relevant ID/numeric/lifetime/slot/compiler controls remain in
-`tests/regression`, generic filesystem checks in `tests/resources`, and
+`tests/core/ids_and_slots`, generic filesystem checks in `tests/resources`, and
 mixed endpoint/codec/wire checks here. Retired review work is in the verified
 external archive; retained measured evidence keeps its original source identity.

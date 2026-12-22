@@ -22,8 +22,8 @@ cannot revive admission. The cases also retain `RecoveryRequired` and `Closed`
 gates and require a successful fresh Descriptor admission before new work starts.
 
 ```sh
-python3 -B tests/dynamic_client_review/run.py --cxx g++ --build-dir /external/core-policy
-python3 -B tests/dynamic_client_review/run.py --cxx clang++-18 --sanitize --build-dir /external/core-policy-sanitized
+python3 -B tests/dynamic_client/policy.py --cxx g++ --build-dir /external/core-policy
+python3 -B tests/dynamic_client/policy.py --cxx clang++-18 --sanitize --build-dir /external/core-policy-sanitized
 ```
 
 An additional real Encoded integration probe distinguishes a malformed wire

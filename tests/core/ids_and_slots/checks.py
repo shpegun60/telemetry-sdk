@@ -176,28 +176,27 @@ def syntax_contracts(flags, run, test_root):
     for case in (12, 13):
         run([*flags, '-DTINY_DELEGATE_ENABLE_HEAP_FALLBACK=1', '-DTELEMETRY_LATE_BOUND_FAIL_CASE=' + str(case),
             '-fsyntax-only', test_root / 'TelemetryLateBoundCompileFail.cpp'], 'slot-no-heap-' + str(case), 'exceeds its inline')
-    regressions = test_root / 'regression'
-    run([*flags, '-DCASE=14', '-fsyntax-only', regressions / 'OwnerLifetimeCompileFail.cpp'], 'owner-lifetime-14', 'deleted')
+    run([*flags, '-DCASE=14', '-fsyntax-only', test_root / 'OwnerLifetimeCompileFail.cpp'], 'owner-lifetime-14', 'deleted')
     for case in (0, *range(43, 57)):
-        run([*flags, '-DTELEMETRY_BORROWED_BRACE_FAIL_CASE=' + str(case), '-fsyntax-only', regressions / 'BorrowedBraceCompileFail.cpp'],
+        run([*flags, '-DTELEMETRY_BORROWED_BRACE_FAIL_CASE=' + str(case), '-fsyntax-only', test_root / 'BorrowedBraceCompileFail.cpp'],
             'borrowed-brace-' + str(case), r'error:[^\n]*deleted' if case else None)
     for case in range(16):
-        run([*flags, '-DTELEMETRY_SLOT_CALLABLE_FAIL_CASE=' + str(case), '-fsyntax-only', regressions / 'SlotCallableCompileFail.cpp'],
+        run([*flags, '-DTELEMETRY_SLOT_CALLABLE_FAIL_CASE=' + str(case), '-fsyntax-only', test_root / 'SlotCallableCompileFail.cpp'],
             'slot-callable-' + str(case), 'signature must match exactly' if case else None)
     for case, diagnostic in REVIEW_CASES.items():
-        run([*flags, '-DCASE=' + str(case), '-fsyntax-only', regressions / 'ReviewCompileFail.cpp'], 'review-contract-' + str(case), diagnostic)
+        run([*flags, '-DCASE=' + str(case), '-fsyntax-only', test_root / 'ReviewCompileFail.cpp'], 'review-contract-' + str(case), diagnostic)
     for case in (0, *ID_CASES):
-        run([*flags, '-DTELEMETRY_ID_BOUNDARY_FAIL_CASE=' + str(case), '-fsyntax-only', regressions / 'IdBoundaryCompileFail.cpp'],
+        run([*flags, '-DTELEMETRY_ID_BOUNDARY_FAIL_CASE=' + str(case), '-fsyntax-only', test_root / 'IdBoundaryCompileFail.cpp'],
             'id-boundary-' + str(case), ID_CASES.get(case))
     for case in range(1, 10):
-        run([*flags, '-DCASE=' + str(case), *(['-DPACKING'] if case >= 7 else []), '-fsyntax-only', regressions / 'ExplicitIdTemplateArgCompileFail.cpp'],
+        run([*flags, '-DCASE=' + str(case), *(['-DPACKING'] if case >= 7 else []), '-fsyntax-only', test_root / 'ExplicitIdTemplateArgCompileFail.cpp'],
             'explicit-id-' + str(case), r'error:[^\n]*(?:no matching|deleted|constraints not satisfied)')
     null_flags = flags if '-fno-delete-null-pointer-checks' in flags else [*flags, '-fno-delete-null-pointer-checks']
     for case in (*NULL_VALID, *NULL_INVALID):
-        run([*null_flags, '-DCASE=' + str(case), '-fsyntax-only', regressions / 'NullChecksMatrix.cpp'], 'null-presence-' + str(case),
+        run([*null_flags, '-DCASE=' + str(case), '-fsyntax-only', test_root / 'NullChecksMatrix.cpp'], 'null-presence-' + str(case),
             r'error:[^\n]*(?:static assertion failed|static_assert failed)[^\n]*null' if case in NULL_INVALID else None)
     for case in WEAK_VALID:
-        run([*flags, '-DTELEMETRY_WEAK_TARGET_FAIL_CASE=' + str(case), '-fsyntax-only', regressions / 'WeakTargetInstantiation.cpp'], 'weak-target-' + str(case))
+        run([*flags, '-DTELEMETRY_WEAK_TARGET_FAIL_CASE=' + str(case), '-fsyntax-only', test_root / 'WeakTargetInstantiation.cpp'], 'weak-target-' + str(case))
 
 def header_and_fp_checks(flags, run, root, output, compiler_version):
     root = Path(root)

@@ -238,7 +238,7 @@ of its reference captures.
 A slot signature adds no numeric conversion: the getter and setter value types
 have to match. Binding a generic or overloaded callable is allowed when the slot
 can resolve its exact signature unambiguously. The detailed bind overloads and the
-rules for delegate targets are in the [slot guide](../../lib/telemetry/slot/README.md).
+rules for delegate targets are in the [slot guide](../../lib/common/Slots.md).
 
 An empty getter gives an empty native read. An empty declared setter gives
 `Unavailable`. A missing setter declaration gives `ReadOnly`. Rebinding or reset

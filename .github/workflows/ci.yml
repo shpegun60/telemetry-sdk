@@ -546,7 +546,7 @@ jobs:
           flags=()
           if [ "$MODE" = sanitized ]; then flags+=(--sanitize); fi
           if [ "$MODE" = nullchecks ]; then flags+=(--null-checks); fi
-          python3 tests/run_checks.py --std "$STANDARD" --build-dir build/checks "${flags[@]}"
+          python3 tests/core/ids_and_slots/run.py --std "$STANDARD" --build-dir build/checks "${flags[@]}"
       - name: Retain shared contract logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -1069,10 +1069,10 @@ jobs:
       - name: Shared Cortex-M7 ID and slot checks
         run: |
           python3 tests/h7s_support/check.py
-          python3 tests/run_arm_checks.py --build-dir build/arm
-          python3 tests/run_arm_checks.py --null-checks --build-dir build/arm-null
-          python3 tests/regression/ArmSlotGateCheck.py --build-dir build/arm
-          python3 tests/regression/ArmSlotGateCheck.py --build-dir build/arm-null
+          python3 tests/core/ids_and_slots/arm.py --build-dir build/arm
+          python3 tests/core/ids_and_slots/arm.py --null-checks --build-dir build/arm-null
+          python3 tests/core/ids_and_slots/ArmSlotGateCheck.py --build-dir build/arm
+          python3 tests/core/ids_and_slots/ArmSlotGateCheck.py --build-dir build/arm-null
       - name: Project without CMake - the generated file list builds a Cortex-M7 image
         run: python3 -B tests/manual_integration/run.py --build-dir "$RUNNER_TEMP/arm-manual-integration"
       - name: C++20 resource Cortex-M7 checks

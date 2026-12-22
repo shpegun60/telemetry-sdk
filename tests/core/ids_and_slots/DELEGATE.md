@@ -1,7 +1,7 @@
 # Bundled delegate assignment regressions
 
 `DelegateInlineCheck.cpp` and `DelegateHeapCheck.cpp` are maintained executable
-checks in the shared `tests/run_checks.py` gate. They share `AssignmentChecks.hpp`
+checks in the shared `tests/core/ids_and_slots/run.py` gate. They share `DelegateAssignmentChecks.hpp`
 and emit exactly `CHECKS 898` and `CHECKS 1764`, respectively.
 
 Both delegate families must prepare owning replacements while the previous target

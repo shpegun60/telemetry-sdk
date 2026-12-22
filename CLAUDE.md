@@ -24,7 +24,7 @@ kit/compiler paths rather than treating a recorded version path as current.
 Run from the repository root:
 
 ```sh
-python tests/run_checks.py --build-dir build/checks
+python tests/core/ids_and_slots/run.py --build-dir build/checks
 python tests/resources/run.py --build-dir build/resource-core
 python tests/structured/endpoints/run.py --build-dir build/endpoints
 python tests/structured/qualification/run.py --build-dir build/qualification

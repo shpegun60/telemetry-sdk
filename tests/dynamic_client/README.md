@@ -50,7 +50,7 @@ proofs; they do not infer TX/DMA release from an empty FIFO.
 
 `Gates.cpp` separately instruments gate priority, callback-time quiescence,
 checked result type mismatch and old-epoch bindings. The independent
-[core-policy tests](../dynamic_client_review/README.md) are invoked by the runner
+[core-policy tests](POLICY.md) are invoked by the runner
 and retain their own receipt. `NoHeap.cpp` executes the real-backend suite with
 replaceable C++ allocation functions trapped and an intentional exit-86 control.
 These traps do not claim that libc never allocates internally. `Negative.cpp`

@@ -479,7 +479,7 @@ void heap()
 #endif
 } // namespace delegate_assignment_checks
 
-#include "ReentryChecks.hpp"
+#include "DelegateReentryChecks.hpp"
 
 int main()
 {

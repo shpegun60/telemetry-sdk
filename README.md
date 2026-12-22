@@ -326,7 +326,7 @@ fixtures, and is not promised for every compiler.
   by value/`const Response&`, `ServiceResult<Response>`,
   `BorrowedServiceResult<Response>` or a void response.
 - **Bindings:** free functions, member functions, callable objects, lambdas;
-  [five slots](lib/telemetry/slot/README.md) for a late choice of object/function.
+  [five slots](lib/common/Slots.md) for a late choice of object/function.
 
 A `const T&` output does not copy the payload: the application guarantees its
 lifetime and stability until the synchronous encode finishes. `readAs<T>`
@@ -434,7 +434,7 @@ a Descriptor file can be opened separately for metadata. For UART/DMA there is a
 
 ```sh
 python tests/docs/run.py --cxx g++ --build-dir /tmp/telemetry-docs
-python tests/run_checks.py --build-dir /tmp/telemetry-checks
+python tests/core/ids_and_slots/run.py --build-dir /tmp/telemetry-checks
 python tests/resources/run.py --build-dir /tmp/telemetry-resources
 ```
 

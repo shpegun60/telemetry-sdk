@@ -258,7 +258,7 @@ Function and context snapshots are values, delegate snapshots are borrowed
 views. Slot bind/reset, owner destruction and invocation are serialized from
 outside; an owned callback cannot destroy or rebind its own executing closure.
 The exact signature resolution and all the bind overloads are described in the
-[runtime slot guide](../../lib/telemetry/slot/README.md).
+[runtime slot guide](../../lib/common/Slots.md).
 
 <a id="4-servicedefinition-api-та-normalizing-rules"></a>
 

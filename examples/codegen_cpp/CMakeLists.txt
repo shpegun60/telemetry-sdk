@@ -27,8 +27,11 @@ add_custom_command(OUTPUT "${SDK}/manifest.json"
     DEPENDS codegen_export ${CODEGEN_SOURCES}
     WORKING_DIRECTORY "${TELEMETRY_ROOT}" VERBATIM)
 add_custom_target(codegen_sdk DEPENDS "${SDK}/manifest.json")
+set(source_cpp main.cpp)
+set(source_encoded Encoded.cpp)
+set(source_rpc Rpc.cpp)
 foreach(example IN ITEMS cpp encoded rpc)
-    add_executable(codegen_${example} "${TELEMETRY_ROOT}/examples/codegen_${example}/main.cpp")
+    add_executable(codegen_${example} ${source_${example}})
     add_dependencies(codegen_${example} codegen_sdk)
     target_include_directories(codegen_${example} PRIVATE "${SDK}/cpp")
     if(example STREQUAL "rpc")

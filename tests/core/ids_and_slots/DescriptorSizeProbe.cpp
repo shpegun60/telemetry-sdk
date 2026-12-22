@@ -4,7 +4,7 @@
  * @author Ruslan Kovtun (shpegun60), codexAi
  * SPDX-License-Identifier: MIT
  *
- * run_arm_checks.py links descriptor_probe alone with --gc-sections for every
+ * arm.py links descriptor_probe alone with --gc-sections for every
  * combination of three switches and reports .text, .rodata and .data:
  *   MODEL 0  the NUCLEO-H7S3L8 demo's Model, a tree of two groups (four named types)
  *   MODEL 1  the group-tree fixture as a tree, Model{adc, metrology}
@@ -17,10 +17,10 @@
  */
 
 #if MODEL == 0
-#include "../../examples/nucleo_h7s3l8/Protocol.hpp"
+#include "../../../examples/nucleo_h7s3l8/Protocol.hpp"
 #else
-#include "../structured/group_tree/AdcBranch.hpp"
-#include "../structured/group_tree/MetrologyBranch.hpp"
+#include "../../structured/group_tree/AdcBranch.hpp"
+#include "../../structured/group_tree/MetrologyBranch.hpp"
 #endif
 
 #include <telemetry/descriptor/Descriptor.hpp>

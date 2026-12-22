@@ -43,8 +43,8 @@ provides metadata browsing, not live device values.
 | Example | What to build |
 | --- | --- |
 | [Generated C++](codegen_cpp/README.md) | `codegen_cpp/CMakeLists.txt` generates the SDK and builds the standalone, Encoded and RPC programs |
-| [Generated Encoded](codegen_encoded/README.md) | Build the `codegen_encoded` target through the C++ project above |
-| [Generated RPC](codegen_rpc/README.md) | Build the `codegen_rpc` target through the C++ project above |
+| [Generated Encoded](codegen_cpp/ENCODED.md) | Build the `codegen_encoded` target through the C++ project above |
+| [Generated RPC](codegen_cpp/RPC.md) | Build the `codegen_rpc` target through the C++ project above |
 | [Generated web](codegen_web/README.md) | Follow its SDK generation and Node/browser commands |
 | [Portable async client](async_client/README.md) | Bare-metal owner loop and FreeRTOS port examples; application supplies the backend and transport |
 | [Static client over TCP](static_client_tcp/README.md) | The generated C++ client reaching a `DeviceServer` over TCP: descriptor from your model, `TcpTransport`, admission, packet pump; built and run by `tests/static_client_tcp/run.py` |

@@ -147,7 +147,7 @@ and the simulated Device are not an execution of the HAL or of a transport on an
 | Module/contract | Technical reference |
 | --- | --- |
 | Native endpoints, TypeRegistry and Model | [Telemetry](../lib/telemetry/README.md) |
-| Late binding | [Slots](../lib/telemetry/slot/README.md) |
+| Late binding | [Slots](../lib/common/Slots.md) |
 | The independent filesystem/providers | [Resource](../lib/resource/README.md) |
 | Packet processor | [Resource protocol](../lib/resource/protocol/README.md) |
 | Device files: every `/telemetry/` path, its order, what a host may write, names for a device's own files | [Device file conventions](DeviceFileConventions.md) |

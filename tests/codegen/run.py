@@ -28,8 +28,7 @@ sys.path[:0] = [str(ROOT), str(HERE)]
 def source_snapshot():
     """Hash execution inputs; documentation edits do not change this code receipt."""
     roots = ("tools/telemetry_codegen", "tests/codegen", "tests/structured/descriptor", "web",
-             "examples/structured_client", "examples/codegen_cpp", "examples/codegen_encoded",
-             "examples/codegen_rpc", "examples/codegen_web", "lib/telemetry", "lib/resource",
+             "examples/structured_client", "examples/codegen_cpp", "examples/codegen_web", "lib/telemetry", "lib/resource",
              "lib/client", "lib/common", "lib/wire", "lib/integration",
              "lib/delegate", "lib/boost_pfr/include", "lib/magic_enum")
     extensions = {".py", ".cpp", ".h", ".hpp", ".js", ".mjs", ".mts", ".ts", ".hex", ".json"}

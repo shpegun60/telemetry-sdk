@@ -8,8 +8,8 @@ from pathlib import Path
 import re
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from run_arm_checks import check_slot_comparisons, comparable_slot_instructions, function_body, normalized_instructions, slot_instructions
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from arm import check_slot_comparisons, comparable_slot_instructions, function_body, normalized_instructions, slot_instructions
 
 # Captured ARM13.2.1 Os function pair from CI run 37155083161. Only the
 # direct route has the unreachable alignment nop that caused that gate failure.
@@ -172,8 +172,8 @@ def main():
         positive_controls=len(controls['positive_controls']), helper_controls=len(controls['helper_controls']))
     record = dict(started_utc=started, completed_utc=datetime.now(timezone.utc).isoformat(), counts=counts,
         source_sha256={str(Path(__file__).resolve()): sha(Path(__file__).resolve()),
-            str(Path(__file__).resolve().parent.parent / 'run_arm_checks.py'):
-                sha(Path(__file__).resolve().parent.parent / 'run_arm_checks.py')},
+            str(Path(__file__).resolve().parent / 'arm.py'):
+                sha(Path(__file__).resolve().parent / 'arm.py')},
         assemblies=assemblies, controls=controls,
         scope='Parser-only actual assembly replay and captured CI regression controls; no compilation or target execution')
     (directory / 'arm-slot-gate-controls.json').write_text(json.dumps(record, indent=2) + '\n', encoding='utf-8')

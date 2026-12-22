@@ -4,9 +4,9 @@ import argparse
 import os
 from pathlib import Path
 import sys
-from regression.checks import Commands, POSITIVES, syntax_contracts, header_and_fp_checks, runtime_count_gate_controls
+from checks import Commands, POSITIVES, syntax_contracts, header_and_fp_checks, runtime_count_gate_controls
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
 
 def main():
@@ -39,20 +39,20 @@ def main():
     version = runner.run([args.cxx, '--version'], 'compiler-version')
     for suite in POSITIVES:
         exe = output / (suite + ('.exe' if os.name == 'nt' else ''))
-        runner.run([*flags, *options, HERE / 'regression' / (suite + '.cpp'), '-o', exe], suite + '-compile')
+        runner.run([*flags, *options, HERE / (suite + '.cpp'), '-o', exe], suite + '-compile')
         runner.run([exe], suite + '-run', execute=True)
     for case in range(1, 5):
         exe = output / ('id-name-' + str(case) + ('.exe' if os.name == 'nt' else ''))
-        runner.run([*flags, *options, '-DCASE=' + str(case), HERE / 'regression/IdNameCollisionCheck.cpp', '-o', exe], 'id-name-' + str(case) + '-compile')
+        runner.run([*flags, *options, '-DCASE=' + str(case), HERE / 'IdNameCollisionCheck.cpp', '-o', exe], 'id-name-' + str(case) + '-compile')
         runner.run([exe], 'id-name-' + str(case) + '-run', execute=True)
     exe = output / ('DebugLevelCheck' + ('.exe' if os.name == 'nt' else ''))
-    runner.run([*flags, *[option for option in options if option != '-O1' and option != '-O2'], '-Og', HERE / 'regression/DebugLevelCheck.cpp', '-o', exe], 'debug-Og-compile')
+    runner.run([*flags, *[option for option in options if option != '-O1' and option != '-O2'], '-Og', HERE / 'DebugLevelCheck.cpp', '-o', exe], 'debug-Og-compile')
     runner.run([exe], 'debug-Og-run', execute=True)
     if os.name != 'nt':
         objects = []
         for part, define in (('default', 'TELEMETRY_WEAK_OVERRIDE_DEFAULT'), ('strong', 'TELEMETRY_WEAK_OVERRIDE_STRONG'), ('client', None)):
             obj = output / ('weak-' + part + '.o'); objects.append(obj)
-            runner.run([*flags, *options, *(['-D' + define] if define else []), '-c', HERE / 'regression/WeakOverrideCheck.cpp', '-o', obj], 'weak-' + part + '-compile')
+            runner.run([*flags, *options, *(['-D' + define] if define else []), '-c', HERE / 'WeakOverrideCheck.cpp', '-o', obj], 'weak-' + part + '-compile')
         exe = output / 'weak-override'
         runner.run([*flags, *options, *objects, '-o', exe], 'weak-override-link')
         runner.run([exe], 'weak-override-run', execute=True)
@@ -60,7 +60,7 @@ def main():
     headers = header_and_fp_checks(flags, runner.run, root, output, version)
     for case in range(1, 7):
         exe = output / ('id-abort-' + str(case) + ('.exe' if os.name == 'nt' else ''))
-        runner.run([*flags, *options, '-DTELEMETRY_ID_BOUNDARY_ABORT_CASE=' + str(case), HERE / 'regression/IdBoundaryCheck.cpp', '-o', exe], 'id-abort-' + str(case) + '-compile')
+        runner.run([*flags, *options, '-DTELEMETRY_ID_BOUNDARY_ABORT_CASE=' + str(case), HERE / 'IdBoundaryCheck.cpp', '-o', exe], 'id-abort-' + str(case) + '-compile')
         runner.run([exe], 'id-abort-' + str(case) + '-run', execute=True, abort=True)
     runner.write_summary(headers=headers, source_root=str(root), compiler_version=version.strip(), standard='c++20',
         sanitize=args.sanitize, null_checks=args.null_checks)

@@ -701,7 +701,7 @@ A Field getter returns the exact native `T` or `const T&`; the setter returns
 Service may return `ServiceResult<T>`, `BorrowedServiceResult<T>` or an exact
 `const T&`. Callbacks have to be `noexcept`. Generic or overloaded callbacks can be
 adapted through a slot with an exact signature; the
-[slot guide](../../lib/telemetry/slot/README.md) describes the rules for keeping
+[slot guide](../../lib/common/Slots.md) describes the rules for keeping
 mutable references.
 
 Automatic member and enum names are checked as ASCII identifiers. Explicit
