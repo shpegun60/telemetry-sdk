@@ -1,5 +1,68 @@
 # Telemetry checks
 
+## Which suite checks which part of `lib`
+
+A name with `s/` is a directory of `tests/structured`. A suite that touches several
+parts stands at the part it is about.
+
+| Part | Suites |
+| --- | --- |
+| `lib/telemetry`: Model, Fields, Commands, Services | [s/endpoints](structured/endpoints/run.py), [s/model](structured/model/run.py), [s/service](structured/service/run.py), [s/group_tree](structured/group_tree/README.md), [s/traversal](structured/traversal/README.md), [s/borrowed](structured/borrowed/README.md), [ergonomics](ergonomics/README.md), [field_variables](field_variables/README.md), [docs](docs/README.md), [scalability](scalability/README.md) |
+| `lib/telemetry`: types, reflection, codec, encoded dispatch | [s/types](structured/types/run.py), [s/reflection](structured/reflection/run.py), [s/facade](structured/facade/run.py), [s/registry](structured/registry/run.py), [s/codec](structured/codec/README.md), [encoded_dispatch](encoded_dispatch/README.md), [runtime_schema](runtime_schema/README.md) |
+| `lib/telemetry`: descriptor and Values | [descriptor_core](descriptor_core/README.md), [s/descriptor](structured/descriptor/README.md), [s/type_names](structured/type_names/README.md), [s/resources](structured/resources/README.md), [value_limits](value_limits/README.md), [field_by_hand](field_by_hand/README.md) |
+| `lib/telemetry`: contract, build and size | [s/freeze](structured/freeze/README.md), [s/qualification](structured/qualification/README.md), [s/mcu](structured/mcu/README.md), [component_sets](component_sets/README.md), [manual_integration](manual_integration/README.md), [modules](modules/README.md), [sdk_packages](sdk_packages/README.md), [sdk_metadata](sdk_metadata/README.md), [stack_measure](stack_measure/README.md) |
+| `lib/common`, `lib/delegate`: IDs, slots, numbers, delegates | [core/ids_and_slots](core/ids_and_slots/README.md) |
+| `lib/resource` | [resources](resources/README.md), [cobs](cobs/README.md) |
+| `lib/wire`: parsers | [wire_bounds32](wire_bounds32/README.md), [identity_web](identity_web/README.md), [device_files](device_files/README.md) |
+| `lib/client`: queue, DeviceClient, RPC client, web runtime | [async_client](async_client/README.md), [client_module](client_module/README.md), [client_web](client_web/README.md), [client_handles](client_handles/README.md), [s/rpc_client](structured/rpc_client/README.md), [transport_dma](transport_dma/README.md) |
+| `lib/integration/dynamic` | [dynamic_client](dynamic_client/README.md), [client_dynamic_web](client_dynamic_web/README.md), [sdk_conformance](sdk_conformance/README.md) |
+| `lib/integration/batch` | [batch](batch/README.md), [batch_static](batch_static/README.md), [client_batch_web](client_batch_web/README.md), [qt_batch](qt_batch/README.md) |
+| `lib/integration/read_many` | [read_many](read_many/README.md), [read_many_static](read_many_static/README.md), [client_read_many_web](client_read_many_web/README.md), [qt_read_many](qt_read_many/README.md), [read_many_serial](read_many_serial/README.md) |
+| `lib/integration/encoded`: subscriptions | [push](push/README.md), [push_web](push_web/README.md) |
+| `lib/integration/inspector`, `workbench` | [inspector](inspector/README.md), [workbench](workbench/README.md) |
+| `lib/integration/rpc`, `telemetry/v3` mailbox and sessions | [s/rpc](structured/rpc/README.md), [s/rpc_sessions](structured/rpc_sessions/README.md) |
+| `lib/integration/tcp`, `link`, `qt`, `serial`, `files` | [tcp_stream](tcp_stream/README.md), [link_transport](link_transport/README.md), [qt_transport](qt_transport/README.md), [serial_trace](serial_trace/README.md), [device_files](device_files/README.md), [files_discovery](files_discovery/README.md), [connection_session](connection_session/README.md), [static_client_tcp](static_client_tcp/README.md), [inspector_serial](inspector_serial/README.md) |
+| `lib/integration/modbus`, `lib/telemetry/modbus` | [modbus_layout](modbus_layout/README.md), [modbus_map](modbus_map/README.md), [modbus_server](modbus_server/README.md) |
+| `web` and `tools` | [s/client](structured/client/README.md), [codegen](codegen/README.md), [cpp_wire_editing](cpp_wire_editing/README.md), [telemetry_cli](telemetry_cli/README.md), [sdk_metadata](sdk_metadata/README.md), [connection_session](connection_session/README.md) |
+| Hardware builds and receipts, editor | [h7s_support](h7s_support/README.md), [nucleo_h7s3l8](nucleo_h7s3l8/README.md), [editor](editor/README.md) |
+
+These run in no CI job and are run by hand: [stack_measure](stack_measure/README.md),
+[static_client_tcp](static_client_tcp/README.md), [editor](editor/README.md) and
+[inspector_serial](inspector_serial/README.md). Every other suite has a step in
+[the CI workflow](../.github/workflows/ci.yml), directly or through another runner
+(`workbench` runs with `inspector/run.py`). For `nucleo_h7s3l8`, CI verifies the saved
+evidence and runs the hardware script against mocks (`CheckRunner.ps1`), never a board.
+
+`tests/structured` holds the suites of the final C++20 library. Its name records the
+order in which they were written; it is not a second library.
+
+| `structured/` directory | Covers |
+| --- | --- |
+| [borrowed](structured/borrowed/README.md) | `const T&` Field and Service results, their lifetime, wire parity and ARM code |
+| [client](structured/client/README.md) | the JavaScript payload codec against a C++ device; the Qt Core console example |
+| [codec](structured/codec/README.md) | canonical little-endian decode, exact lengths, object lifetime, Workspace, both byte orders |
+| [descriptor](structured/descriptor/README.md) | the descriptor bytes: golden files, fingerprint, an independent Python parser |
+| [endpoints](structured/endpoints/run.py) | mixed Fields and Commands: scalar, enum, array and struct; storage budgets and code |
+| [exchange](structured/exchange/README.md) | the optional Bind/Exchange example of `examples/structured_protocol` |
+| [facade](structured/facade/run.py) | the reflection facade and the rules for callables |
+| [freeze](structured/freeze/README.md) | the frozen API, type, status, limit and wire contract |
+| [group_tree](structured/group_tree/README.md) | a Model mounted from branch files, path access and named endpoint handles |
+| [mcu](structured/mcu/README.md) | probe bodies on the host, Cortex-M7 builds and the H7S board receipt |
+| [model](structured/model/run.py) | Service tables and the encoded Model: local, global and encoded routing |
+| [qualification](structured/qualification/README.md) | a multi-file consumer: retained ARM symbols, bounds, direct code |
+| [reflection](structured/reflection/run.py) | the pinned PFR and compiler probes behind reflection |
+| [registry](structured/registry/run.py) | compile-time TypeRegistry: deduplication and structural type identity |
+| [resources](structured/resources/README.md) | DescriptorFile, ValuesFile and the application resource facade |
+| [rpc](structured/rpc/README.md) | RpcMailbox: transfer and state contract, retries, no heap, H7S UART |
+| [rpc_client](structured/rpc_client/README.md) | the typed outgoing RPC client: packets, retry, uncertain outcomes |
+| [rpc_sessions](structured/rpc_sessions/README.md) | several independent mailboxes, sessions, tickets and reuse |
+| [service](structured/service/run.py) | native Service binding and weak overrides |
+| [traversal](structured/traversal/README.md) | ordered metadata access, visit, runtime `readAs` and `writeAs` |
+| [type_names](structured/type_names/README.md) | descriptor v3.1 type names and attribute areas in C++, JavaScript and Python |
+| [types](structured/types/run.py) | the supported wire types, enum dictionaries and compile refusals |
+
+## The suites
+
 The optional [connection Session suite](connection_session/README.md) checks a
 packed, offline-installed JS/TS consumer, deterministic bootstrap/recovery,
 actual local close fences and native Encoded parity over the existing FIFO.
