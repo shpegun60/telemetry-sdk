@@ -28,6 +28,7 @@ required only by the examples that explicitly select them.
 | Call unknown runtime endpoints | [DynamicClient](dynamic_client/README.md), `dynamic_client/CMakeLists.txt` |
 | Write, execute Commands/Services and read in one ordered request | [Mixed Batch](batch/README.md), `batch/CMakeLists.txt` |
 | Read 1–32 selected scalar Fields in one Encoded operation | [ReadMany](read_many/README.md), `read_many/CMakeLists.txt` |
+| Read 8 to 32 Fields from the NUCLEO fixture over UART, without QML | [ReadMany over UART](read_many_uart/README.md), `read_many_uart/CMakeLists.txt`; needs Qt SerialPort, COBS and the board firmware |
 | Use a portable read-only model without Qt | [InspectorModel](inspector/README.md), `inspector/CMakeLists.txt` |
 | Open the Universal Inspector window | [Qt/QML Inspector](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md), `telemetry-ux/examples/inspector/CMakeLists.txt` |
 | Edit a Field and read back its applied value | [FieldWrite Workbench](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#read-edit-write-and-refresh), same Qt/QML project; choose Writable demo |

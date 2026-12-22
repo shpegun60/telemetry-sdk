@@ -355,10 +355,12 @@ function Assert-Elf([string]$Path) {
 
 function Get-SourceDigests {
     $hashes = [ordered]@{}
-    foreach ($sourceRoot in @('lib', 'cmake', 'examples\nucleo_h7s3l8', 'examples\inspector_serial',
-            'examples\inspector_qml', 'examples\read_many_uart', 'tests\nucleo_h7s3l8')) {
+    foreach ($sourceRoot in @('lib', 'cmake', 'examples\nucleo_h7s3l8',
+            'examples\read_many_uart', 'tests\nucleo_h7s3l8')) {
         $sourceDirectory = Join-Path $repo $sourceRoot
-        if (-not (Test-Path -LiteralPath $sourceDirectory)) { continue }
+        if (-not (Test-Path -LiteralPath $sourceDirectory -PathType Container)) {
+            throw "Source directory to be hashed is missing: $sourceRoot"
+        }
         foreach ($file in Get-ChildItem -LiteralPath $sourceDirectory -Recurse -File | Sort-Object FullName | Where-Object {
             $_.Extension -in '.hpp', '.h', '.cpp', '.c', '.s', '.ld', '.ps1', '.py', '.md', '.pri', '.cmake', '.txt', '.json' -and
             $_.FullName -notmatch '[\\/](build[^\\/]*|out|Debug[^\\/]*|Release|__pycache__)[\\/]' }) {
