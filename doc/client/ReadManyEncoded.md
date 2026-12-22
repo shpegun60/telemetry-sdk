@@ -223,3 +223,21 @@ byte-verified original Flash restoration. Sustained UART/DMA/cache load, physica
 cable interruption remain separate hardware qualification work. The
 [Inspector watchlist](../ReadManyWatchlist.md) is implemented separately in UX;
 its host tests do not extend those historical hardware results.
+
+What the ReadMany profile cost in that firmware (1 November 2026, source
+`549d1a1`, CubeIDE GCC 14.3, both images built the same way; the expanded Model
+and discovery support are part of the difference):
+
+| Resource | Legacy profile | ReadMany profile | Difference |
+| --- | ---: | ---: | ---: |
+| Full Flash image, including data load | 22,252 B | 28,784 B | +6,532 B |
+| Code `.text` | 18,996 B | 22,476 B | +3,480 B |
+| Read-only data | 2,476 B | 5,528 B | +3,052 B |
+| AXI RAM reserved extent | 16,032 B | 16,192 B | +160 B |
+| Fixed DTCM stack reservation | 8,192 B | 8,192 B | 0 B |
+
+Neither image has allocator symbols. The largest new compiler-reported local
+frame is `ServerLoop::step`, 1,024 B; this is not the maximum nested or
+interrupt stack requirement. These are differences of two complete fixture
+images, not the cost of ReadMany in another application, and the firmware of
+that fixture has since moved to `DeviceServer`.

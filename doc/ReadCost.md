@@ -26,6 +26,13 @@ and for a snapshot of the tree, then weighs what a protocol change could add.
   beyond its airtime** (9.5-11.3 ms on average, 6-17 ms at the extremes). The
   model below adds those 10 ms an exchange and reproduces all three: 28, 61
   and 542 ms.
+- **The same board behind `DeviceServer`.** On 12 December 2026 (source
+  `7709602`, the session profile TCP devices serve, CubeIDE GCC 14.3 `-Os` with
+  LTO, the console checker on Qt 6.12.0), one exchange each of 8, 12, 16 and 32
+  Fields took 25, 34, 41 and 61 ms, and 32 FieldReads took 542 ms. The payloads
+  were 34/96, 50/143, 66/190 and 130/384 bytes (request/reply). Single
+  observations, not averages or bounds
+  ([evidence](evidence/read-many-uart-2026-12-12/README.md)).
 - **Who owns those 10 ms is not established.** The device's own work is
   small by the code (an O(1) lookup and one getter call an item; an encoded
   4 KiB read measured at 37k-68k cycles, while one serial byte lasts about
@@ -175,12 +182,17 @@ The 30-minute ReadMany run on the NUCLEO
 ([evidence](evidence/read-many-uart-load-2026-11-02/README.md)) gives four
 mean exchange times. A straight line through them fits within 0.25 ms:
 
-| Fields | Mean ms | Framed bytes | Airtime ms | Beyond airtime ms |
-| ---: | ---: | ---: | ---: | ---: |
-| 8 | 29.19 | 208 | 18.06 | 11.13 |
-| 12 | 34.08 | 272 | 23.61 | 10.47 |
-| 16 | 39.69 | 336 | 29.17 | 10.52 |
-| 32 | 60.78 | 592 | 51.39 | 9.39 |
+| Fields | Min ms | Mean ms | Max ms | Framed bytes | Airtime ms | Beyond airtime ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | 23.87 | 29.19 | 34.95 | 208 | 18.06 | 11.13 |
+| 12 | 30.60 | 34.08 | 40.59 | 272 | 23.61 | 10.47 |
+| 16 | 35.50 | 39.69 | 42.83 | 336 | 29.17 | 10.52 |
+| 32 | 58.01 | 60.78 | 65.23 | 592 | 51.39 | 9.39 |
+
+The run made 43,932 exchanges, with 741,356 OK and 5,488 Unavailable item
+results. Its minima and maxima are observations, not bounds: an earlier
+attempt, which failed as a qualification run for another reason, saw one
+exchange of 142.18 ms.
 
 latency ≈ 18.5 ms + 1.32 ms a Field. Each Field adds 16 framed bytes, 1.39 ms
 of airtime at 115 200 baud, so **the per-item cost is the wire's** - the
