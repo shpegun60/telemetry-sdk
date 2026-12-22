@@ -331,8 +331,8 @@ change because of this. [Model: group tree](user/Model.md#group-tree-a-model-fro
 
 ## Where the earlier results come from
 
-The [Stage 15 freeze checkpoint](StructuredTelemetryV3FreezeQualification.md)
-and the [Stage 20 qualification](StructuredTelemetryV3FinalQualification.md)
+The [Stage 15 freeze checkpoint](qualification/StructuredTelemetryV3FreezeQualification.md)
+and the [Stage 20 qualification](qualification/StructuredTelemetryV3FinalQualification.md)
 (both historical records, kept in Ukrainian)
 describe their own recorded source identities, measured evidence and CI.
 Their results are not an automatic confirmation of a new consumer or commit.

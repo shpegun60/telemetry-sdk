@@ -34,8 +34,8 @@ RpcSessionPool, qualification, MCU host probes and freeze. Additional gates
 cover ergonomic/flat APIs, storage policies, scalability runtime, COBS and ARM
 freeze. Old parser mutation coverage retains 1,729 conditions.
 
-The producer is a real [native Model](../tests/codegen/Device.hpp), exported by
-[Producer.cpp](../tests/codegen/Producer.cpp). Its descriptor SHA-256 is
+The producer is a real [native Model](../../tests/codegen/Device.hpp), exported by
+[Producer.cpp](../../tests/codegen/Producer.cpp). Its descriptor SHA-256 is
 `9e784b3d634b4b82e646b5f3096b6b8d0f76dd05d5524e9403a8fa04a5596c19`.
 Config, Service request/response, all scalar types, nested arrays and an empty
 aggregate have independent native canonical payload fixtures. Generated output
@@ -60,7 +60,7 @@ family; failed empty responses never reach a payload decoder.
 ## Cost measurements
 
 The same generated 47-byte Scalars DTO is compiled through the generated codec
-and existing native Codec. [Probe.cpp](../tests/codegen/Probe.cpp) uses noinline
+and existing native Codec. [Probe.cpp](../../tests/codegen/Probe.cpp) uses noinline
 encode/decode roots and a checked checksum over 200,000 pairs, repeated three
 times. Host binary size is 16,176 bytes for both release programs in the retained
 GCC 13.3 run. Host timings and compile seconds vary with scheduling and are kept
@@ -112,8 +112,8 @@ every generated type or compiler.
 
 ## Reproduce and limits
 
-See [runner commands](../tests/codegen/README.md), [CMake examples](../examples/codegen_cpp/README.md)
-and [CLI](codegen/CodeGenerator.md). Logs, generated artifacts, input/tool hashes, stack
+See [runner commands](../../tests/codegen/README.md), [CMake examples](../../examples/codegen_cpp/README.md)
+and [CLI](../codegen/CodeGenerator.md). Logs, generated artifacts, input/tool hashes, stack
 reports and measurements belong in the supplied external build directory.
 The final GCC receipt compares source/tool byte snapshots before and after all
 gates. Selected tool hashes are provenance, not a hermetic toolchain closure.
@@ -123,4 +123,4 @@ resource ceilings. It does not infer physical ranges/units/defaults, authenticat
 a peer or add network delivery guarantees. JS 64-bit integers require bigint;
 NaN payload bits are subject to Number semantics. JS `encodeInto` may leave an
 earlier prefix written on a later validation error. Admission and status gates
-are described in [schema compatibility](codegen/GeneratedSchemaCompatibility.md).
+are described in [schema compatibility](../codegen/GeneratedSchemaCompatibility.md).

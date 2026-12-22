@@ -11,7 +11,7 @@ header flag and the attribute tag ranges. Every descriptor golden is minor 1:
 default of [Config.hpp](../../../lib/telemetry/Config.hpp).
 This suite does not execute hardware. The separate
 [Stage 14 H7S results](../mcu/h7s/RESULTS.md) record that execution.
-The [qualification decision](../../../doc/StructuredTelemetryV3FreezeQualification.md)
+The [qualification decision](../../../doc/qualification/StructuredTelemetryV3FreezeQualification.md)
 keeps software contract and hardware qualification as separate statuses.
 
 `Contract.cpp` checks public return types, mixed exact native values, named

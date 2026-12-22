@@ -1,15 +1,15 @@
 # Telemetry v3: фінальна кваліфікація Stage 20
 
-[Documentation index](README.md) · [User guide](user/README.md) · [Architecture](Architecture.md) · [Wire v3.1](WireV3.md)
+[Documentation index](../README.md) · [User guide](../user/README.md) · [Architecture](../Architecture.md) · [Wire v3.1](../WireV3.md)
 
 Автори: Ruslan Kovtun (shpegun60), codexAi. Дата: 2026-10-03.
 
 Це історичний qualification checkpoint зі своїми source identities та
 measured inputs. Його descriptor v3.0 відтоді замінено єдиною версією v3.1
-([release notes](ReleaseNotes.md#2026-11-29-descriptor-v31-only)). Чинний API
-описують [архітектура](Architecture.md), [Wire v3.1](WireV3.md) та
-[посібник](user/README.md); наступний
-[borrowed-result slice](BorrowedNativeValues.md) має окремі результати.
+([release notes](../ReleaseNotes.md#2026-11-29-descriptor-v31-only)). Чинний API
+описують [архітектура](../Architecture.md), [Wire v3.1](../WireV3.md) та
+[посібник](../user/README.md); наступний
+[borrowed-result slice](../BorrowedNativeValues.md) має окремі результати.
 
 Stage 16–20 закрито на `8c56a5e54b79ef3c5bb1111c9769af103b663eec`:
 локальні host, sanitizer, ARM, Qt, browser та апаратні перевірки пройшли,
@@ -21,7 +21,7 @@ CI; успіх цього baseline не підміняє статус насту
 `01fd180ff3678d7c47066f8a728dc1e02f0f3973`. Цей документ описує закритий
 Stage 20 baseline. Його [receipts і validators](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/README.md)
 збережено точними Git blob копіями перед окремим
-[borrowed-result slice](BorrowedNativeValues.md). Оновлені current receipts
+[borrowed-result slice](../BorrowedNativeValues.md). Оновлені current receipts
 цього slice мають власні captured inputs і не замінюють історичні вимірювання.
 
 ## Навігація
@@ -49,7 +49,7 @@ Stage 20 baseline. Його [receipts і validators](https://github.com/shpegun6
   не змінено заради міграції.
 
 Склад перенесення й збережені контракти описані в
-[migration guide](StructuredTelemetryV3MigrationGuide.md). Вилучені
+[migration guide](../StructuredTelemetryV3MigrationGuide.md). Вилучені
 legacy-only тести мають [154 Git blob identities](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/StructuredLegacyTestRetirement.json).
 Історичні review та [апаратні receipts](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/README.md)
 збережені окремо від current evidence.
@@ -89,7 +89,7 @@ NUCLEO-H7S3L8, ST-LINK `002A001F3033510135393935`, COM6; Cortex-M7
 
 | Suite | Образи | Stage 20 baseline evidence |
 | --- | ---: | --- |
-| Mixed + Scale | 4 | [Results](../tests/structured/mcu/h7s/RESULTS.md), [historical receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/mcu/receipt.json) |
+| Mixed + Scale | 4 | [Results](../../tests/structured/mcu/h7s/RESULTS.md), [historical receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/mcu/receipt.json) |
 | Descriptor | 2 | [Historical receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/descriptor/receipt.json) |
 | Values/resource consumers | 2 | [Historical receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/resources/receipt.json) |
 | Bind/Exchange | 2 | [Historical receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/exchange/receipt.json) |

@@ -1,7 +1,7 @@
 # RpcClient / RpcSessionPool qualification
 
-[Client API](RpcClientV1.md) · [Session API](RpcSessionsV1.md) ·
-[Client example](../examples/rpc_client/README.md) · [Four clients](../examples/rpc_multi_session/README.md)
+[Client API](../RpcClientV1.md) · [Session API](../RpcSessionsV1.md) ·
+[Client example](../../examples/rpc_client/README.md) · [Four clients](../../examples/rpc_multi_session/README.md)
 
 ## Revision and scope
 
@@ -23,7 +23,7 @@ are unchanged. No new device execution is claimed.
 
 The manifest inventory below describes this qualification checkpoint. For the
 current split, select native RPC through the CMake component `rpc_client` and optional
-server/session providers through `rpc_server` and `rpc_sessions`. See [module selection](Modules.md).
+server/session providers through `rpc_server` and `rpc_sessions`. See [module selection](../Modules.md).
 (The qmake manifests this checkpoint describes were removed on 2026-12-20.)
 
 | Files | Responsibility |
@@ -38,9 +38,9 @@ server/session providers through `rpc_server` and `rpc_sessions`. See [module se
 | `tests/resources/evidence/{equivalence.json,README.md}` | Fresh old-image equivalence and reproduction |
 | Root, architecture, user/resource and suite READMEs | Navigation to API contracts and runnable examples |
 
-The [client API table](RpcClientV1.md#public-api) covers begin, packet handoff,
+The [client API table](../RpcClientV1.md#public-api) covers begin, packet handoff,
 reply pairing, deadlines, lifecycle and both decode forms. The
-[pool table](RpcSessionsV1.md#public-api) covers acquire/valid/handle,
+[pool table](../RpcSessionsV1.md#public-api) covers acquire/valid/handle,
 replyAccepted/process/release and their distinct statuses.
 
 ```cpp

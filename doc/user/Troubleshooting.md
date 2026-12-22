@@ -45,7 +45,7 @@ start an ADC, a task or a TCP server.
 
 The evidence for a particular revision is in
 [CI](https://github.com/shpegun60/telemetry-sdk/actions/workflows/ci.yml),
-the [qualification](../StructuredTelemetryV3FinalQualification.md) and the
+the [qualification](../qualification/StructuredTelemetryV3FinalQualification.md) and the
 [image evidence](../../tests/resources/evidence/README.md). Hardware reports
 carry their own source identities. A connected instrument with your callbacks
 has to be checked in your integration.

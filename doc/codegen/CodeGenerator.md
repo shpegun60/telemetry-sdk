@@ -142,5 +142,5 @@ generation is not a claim that a runtime type-graph walk was removed from it.
 Report measured differences for the selected compiler/profile. Host timings
 and offline ARM artifacts do not establish STM32 execution speed.
 
-The [2026-10-18 qualification](../CodeGeneratorQualification.md) records executed
+The [2026-10-18 qualification](../qualification/CodeGeneratorQualification.md) records executed
 gates, review fixes, negative controls and measured native/generated costs.

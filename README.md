@@ -414,7 +414,7 @@ independent server sessions [RpcSessionPool](doc/RpcSessionsV1.md).
 A client-only build (the `rpc_client` component) does not compile `RpcMailbox.cpp`,
 a server-only build does not compile `RpcClient.cpp`. Files and transport remain optional.
 The check results and the limits of the evidence are collected in
-[RPC extensions qualification](doc/RpcExtensionsQualification.md).
+[RPC extensions qualification](doc/qualification/RpcExtensionsQualification.md).
 
 For your own Qt application use [ConnectionSession](doc/client/QtConnectionSession.md)
 and the ready QML components of Telemetry UX. The SDK does not build a demonstration Widgets window.
