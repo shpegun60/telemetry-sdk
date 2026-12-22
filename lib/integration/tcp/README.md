@@ -170,7 +170,7 @@ the owner loop above, STM32CubeIDE's GCC 14.3.1, `-mcpu=cortex-m7
 | Request | `-Os` | `-O0` (CubeIDE Debug) |
 | --- | --- | --- |
 | discovery (Resource LIST, READ of a file), session write | 624 | 1368 |
-| plain Field read / write, Command | 1772 | 2576 |
+| plain Field read / write, Command | 1772 | 2600 |
 | plain Service (a struct in, a struct out) | 1788 | 2856 |
 | ReadMany, 8 Fields | 1568 | 2532 |
 | Batch, 32 items (writes, Commands, Services, reads) | **2860** | **4352** |
@@ -190,7 +190,10 @@ What the numbers are and are not:
   it, eight 32-bit Fields), getters that call nothing, the SDK at this revision.
   The method checks itself: a function that touches exactly 1024 bytes reads
   1024 at `-Os`.
-- **Not measured:** a board, another compiler or revision, a model whose
+- **Measured on a board:** the NUCLEO-H7S3L8, 22 December 2026: a Batch of 32
+  took 2860 B at `-Os` and 4352 B at `-O0`. QEMU gave the same figures as the
+  board, row for row.
+- **Not measured:** another compiler or revision, a model whose
   payload structs are larger (the codec frames are expected to grow with them),
   getters that call into HAL or a filesystem, Modbus (`.modbus = true`). Run
   `tests/stack_measure/run.py` again after changing any of them; on a target,
