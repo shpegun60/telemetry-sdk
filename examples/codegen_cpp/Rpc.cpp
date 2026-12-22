@@ -1,5 +1,5 @@
 /*
- * @file main.cpp
+ * @file Rpc.cpp
  * @brief Generated DTO and endpoint through the unchanged asynchronous RpcClient.
  * @author Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT
  */

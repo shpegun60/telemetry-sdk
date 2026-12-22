@@ -1,5 +1,5 @@
 /*
- * @file main.cpp
+ * @file Encoded.cpp
  * @brief Generated DTO and codec through the existing Encoded API, without RPC.
  * @author Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT
  */
