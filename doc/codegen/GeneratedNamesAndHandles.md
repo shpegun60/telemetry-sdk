@@ -1,14 +1,14 @@
 # Type names, group trees and endpoint handles in generated SDKs
 
-[Documentation](README.md) · [Code generator](CodeGenerator.md) ·
+[Documentation](../README.md) · [Code generator](CodeGenerator.md) ·
 [Generated C++](GeneratedCppApi.md) · [Generated JS/TS](GeneratedTsJsApi.md) ·
-[Wire v3.1](WireV3.md) · [DynamicClient](DynamicClient.md) · [Dynamic JS](DynamicJsClient.md)
+[Wire v3.1](../WireV3.md) · [DynamicClient](../client/DynamicClient.md) · [Dynamic JS](../client/DynamicJsClient.md)
 
 Clients address endpoints by path and through handles: `device.read<"adc/Config">(cb)`
 and `device.adc.Config` in C++, `await device.read('adc/Config')` in TS/JS, and
 `client.endpoint("adc/Config")` in the Dynamic clients
 ([handles](#endpoint-handles-of-a-bound-device),
-[the same operation in four places](user/APIOverview.md#одна-операція-в-чотирьох-місцях)).
+[the same operation in four places](../user/APIOverview.md#одна-операція-в-чотирьох-місцях)).
 There are no per-family symbols (`fields::`, `commands::`, `services::`): the
 group form is the one form for every descriptor.
 

@@ -2,7 +2,7 @@
 
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
-[Guide](README.md) · [API Overview](APIOverview.md) · [Tables and catalogs](TablesAndCatalogs.md) ·
+[Guide](README.md) · [API Overview](APIOverview.md) · [Tables and catalogs](../TablesAndCatalogs.md) ·
 [Codec and Workspace](CodecAndWorkspace.md) · [Descriptor and Values](DescriptorAndValues.md)
 
 `Model` assembles a tree of groups with Fields, Commands and Services and derives
@@ -21,7 +21,7 @@ and the generic Resource are independent scenarios.
 endpoints ([below](#group-tree-a-model-from-branch-files)). This is the only way: the
 flat `Model{fields, commands, services}`, the catalog tables, the public `makeId`
 and typed access by ID are gone ([migration](../StructuredTelemetryV3MigrationGuide.md#one-way-the-group-tree-paths-and-handles)). The catalog engine under the
-tree is internal ([Tables and catalogs](TablesAndCatalogs.md)).
+tree is internal ([Tables and catalogs](../TablesAndCatalogs.md)).
 
 The current implementation is in [GroupTree.hpp](../../lib/telemetry/model/GroupTree.hpp),
 [TreePath.hpp](../../lib/telemetry/model/TreePath.hpp), [Model.hpp](../../lib/telemetry/model/Model.hpp),
@@ -346,7 +346,7 @@ For runtime Field conversions `model.fields()` has `readAs<To>(id)` and
 setter: a read returns `nullopt`, a write `InvalidValue`. A runtime numeric
 conversion finishes before the application mutates anything. The full signatures
 and the ordering of the template arguments are in [Fields](Fields.md) and
-[TablesAndCatalogs](TablesAndCatalogs.md).
+[TablesAndCatalogs](../TablesAndCatalogs.md).
 
 `forEach` and `visit` borrow definitions; they do not materialize endpoint values
 automatically. `visit` returns the selection `bool`: `true` means the visitor

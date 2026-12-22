@@ -21,8 +21,8 @@ without the SDK reads a Field by the
 and a public `makeId` are [gone](APIOverview.md#прибрано).
 
 If you are writing a client rather than a firmware Model, choose the
-[typed DeviceClient](../AsyncClient.md) or the
-[DynamicClient for a runtime schema](../DynamicClientUsage.md). For a ready
+[typed DeviceClient](../client/AsyncClient.md) or the
+[DynamicClient for a runtime schema](../client/DynamicClientUsage.md). For a ready
 window, start with the [Qt/QML Inspector](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md),
 and to choose a build project, with the [example index](../../examples/README.md).
 The route below is about integrating a Model into your own application.
@@ -57,16 +57,16 @@ programs.
 | Page | What it explains | Next step |
 | --- | --- | --- |
 | [Model: the group tree](Model.md#group-tree-модель-із-файлів-гілок) | Groups from branch files, the path `group/.../endpoint`, named handles, type names | [group_tree](../../examples/group_tree/README.md) |
-| [Fields](Fields.md) | Getter and setter forms, exact and As access, owning and borrowed results, callbacks | [Tables and catalogs](TablesAndCatalogs.md) |
+| [Fields](Fields.md) | Getter and setter forms, exact and As access, owning and borrowed results, callbacks | [Tables and catalogs](../TablesAndCatalogs.md) |
 | [Using only what you need](UsingOnlyWhatYouNeed.md) | The codec, a Service or the dispatch alone, beside the application's own code and transport | [YourOwnParts.cpp](../../examples/user_guide/YourOwnParts.cpp) |
 | [Value limits](ValueLimits.md) | Ranges, units and defaults of values in the descriptor: for a struct's members and for a Field, read in C++, JS and Python | [tests/value_limits](../../tests/value_limits/README.md) |
 | [Serving Modbus from the Model](ModbusServer.md) | A Modbus map declared beside the Model, served to SCADA and PLC masters over Modbus TCP and published as `/telemetry/modbus.bin` | [tests/modbus_server](../../tests/modbus_server/README.md) |
 | [Fields bound to variables](FieldsBoundToVariables.md) | A Field straight on a variable: read-only by constness, a check and a notification, live or a snapshot under a guard | [tests/field_variables](../../tests/field_variables/README.md) |
 | [Runtime native API and traversal](Ergonomics.md) | callRaw, readBorrowed, readAsResult, flat traversal and caller buffer maxima | [Runnable example](../../examples/user_guide/Ergonomics.cpp) |
 | [Command/Service: one runtime result](FlatNative.md) | call, call<Reply>, callBorrowed<Reply>, one status and value, exact ownership | [Runnable example](../../examples/user_guide/FlatNative.cpp) |
-| [Commands](Commands.md) | Actions without a response payload, the Request, Executed, Accepted, refusal and repeats | [Tables and catalogs](TablesAndCatalogs.md) |
-| [Services](Services.md) | Request and Response, status, owning and borrowed results, the encoded reply | [Tables and catalogs](TablesAndCatalogs.md) |
-| [Tables and catalogs](TablesAndCatalogs.md) | The internal catalog engine under the tree: local Position, global PackedId, typed traversal, runtime indexes | [Model](Model.md) |
+| [Commands](Commands.md) | Actions without a response payload, the Request, Executed, Accepted, refusal and repeats | [Tables and catalogs](../TablesAndCatalogs.md) |
+| [Services](Services.md) | Request and Response, status, owning and borrowed results, the encoded reply | [Tables and catalogs](../TablesAndCatalogs.md) |
+| [Tables and catalogs](../TablesAndCatalogs.md) | The internal catalog engine under the tree: local Position, global PackedId, typed traversal, runtime indexes | [Model](Model.md) |
 | [Model](Model.md) | The shared structural registry, ModelView, TypeIds and encoded access | [Codec and Workspace](CodecAndWorkspace.md) |
 | [Codec and Workspace](CodecAndWorkspace.md) | Canonical bytes, Lease lifetime, storage budget, scratch and overlap | [Descriptor and Values](DescriptorAndValues.md) |
 | [Resource files](Resources.md) | Provider signatures, FileSystem and FileView, the cursor, partial transfer, capability | [Descriptor and Values](DescriptorAndValues.md) |
@@ -90,7 +90,7 @@ project sources are in the [examples](../../examples/user_guide/README.md).
 | First native calls without a Model or Workspace | [Native API](NativeApi.md) | [NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp) |
 | Convert a struct or array to bytes and back yourself | [Codec and Workspace](CodecAndWorkspace.md) | [Codec.cpp](../../examples/user_guide/Codec.cpp) |
 | Declare a Field, Command or Service; work with native types | [Fields](Fields.md), [Commands](Commands.md), [Services](Services.md) | [Native.cpp](../../examples/user_guide/Native.cpp) |
-| Local and global IDs, iteration and indexes (the internal engine) | [Tables and catalogs](TablesAndCatalogs.md) | [Native.cpp](../../examples/user_guide/Native.cpp) |
+| Local and global IDs, iteration and indexes (the internal engine) | [Tables and catalogs](../TablesAndCatalogs.md) | [Native.cpp](../../examples/user_guide/Native.cpp) |
 | Model, TypeRegistry, runtime view and encoded buffers | [Model](Model.md), [Codec and Workspace](CodecAndWorkspace.md) | [Encoded.cpp](../../examples/user_guide/Encoded.cpp) |
 | Declare an array of files and your own provider, choose paths | [Resource files](Resources.md) | [Resources.cpp](../../examples/user_guide/Resources.cpp) |
 | LIST, STAT, READ, WRITE, SAVE, partial transfer and the cursor | [Resource files](Resources.md), [protocol](../../lib/resource/protocol/README.md) | [Resources.cpp](../../examples/user_guide/Resources.cpp) |

@@ -57,7 +57,7 @@ A complete program with two branches, handles and the descriptor is
   (`handle.write(2.5, cb)`) and a struct or an array as canonical bytes
   (`bytes`); Dynamic JS takes a plain value. A Qt
   program writes a value as a `QVariant` through
-  `ConnectionSession::endpoint(path)` ([QtConnectionSession](../QtConnectionSession.md#endpoints-by-path-endpoint)).
+  `ConnectionSession::endpoint(path)` ([QtConnectionSession](../client/QtConnectionSession.md#endpoints-by-path-endpoint)).
 - A member is read only as part of the whole Field: the getter runs for the
   whole Field. There is no member write anywhere, as the wire writes whole
   Fields. The Static client has no member path; the Dynamic client and the
@@ -74,8 +74,8 @@ A complete program with two branches, handles and the descriptor is
   [WireV3: PackedId](../WireV3.md#packedid).
 
 The reference of each place: [Model: group tree](Model.md#group-tree-модель-із-файлів-гілок),
-[the generated clients' handles and Dynamic `endpoint(path)`](../GeneratedNamesAndHandles.md),
-[DeviceClient](../AsyncClient.md), [DynamicClient](../DynamicClientUsage.md).
+[the generated clients' handles and Dynamic `endpoint(path)`](../codegen/GeneratedNamesAndHandles.md),
+[DeviceClient](../client/AsyncClient.md), [DynamicClient](../client/DynamicClientUsage.md).
 The forms that are gone and what replaces them are in [Gone](#gone).
 
 ## Choose in a minute
@@ -97,9 +97,9 @@ For remote access choose a client over these APIs:
 
 | Case | Entry point |
 | --- | --- |
-| Known DTOs and Codec, asynchronous calls through Encoded or RPC | [DeviceClient](../AsyncClient.md); the generated SDK is optional |
-| Types and endpoints taken from the Descriptor at run time | [DynamicClient](../DynamicClientUsage.md), [RuntimeSchema](../RuntimeSchema.md) |
-| A Qt program on an event loop | [QtConnectionSession](../QtConnectionSession.md): `endpoint(path)`, `watch(paths)`, files |
+| Known DTOs and Codec, asynchronous calls through Encoded or RPC | [DeviceClient](../client/AsyncClient.md); the generated SDK is optional |
+| Types and endpoints taken from the Descriptor at run time | [DynamicClient](../client/DynamicClientUsage.md), [RuntimeSchema](../client/RuntimeSchema.md) |
+| A Qt program on an event loop | [QtConnectionSession](../client/QtConnectionSession.md): `endpoint(path)`, `watch(paths)`, files |
 | A ready read-only GUI for an unknown device | [Qt/QML Inspector](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md) |
 | Only the low-level RPC packet engine | [RpcClient](../RpcClientV1.md) |
 
@@ -189,7 +189,7 @@ extend the application object's lifetime and guarantees no snapshot or
 synchronization.
 
 **Details:** [Fields](Fields.md), [Commands](Commands.md), [Services](Services.md),
-[Tables/Catalogs and iteration](TablesAndCatalogs.md),
+[Tables/Catalogs and iteration](../TablesAndCatalogs.md),
 [Native results](NativeApi.md#14-status-результат-власника-та-dispatch--різні-рівні),
 [flat runtime outcomes](FlatNative.md).
 
@@ -348,7 +348,7 @@ Every enum and struct in the descriptor has its type name from the code
 stays v3.1. The flat `Model{fields, commands, services}` with catalog tables is
 [gone](#gone).
 
-**Details:** [Model](Model.md), [Tables/Catalogs](TablesAndCatalogs.md),
+**Details:** [Model](Model.md), [Tables/Catalogs](../TablesAndCatalogs.md),
 [bindings/slots](NativeApi.md), [type names](Fields.md#8-імена-типів-у-descriptor),
 [architecture](../Architecture.md).
 
@@ -423,7 +423,7 @@ the [migration guide](../StructuredTelemetryV3MigrationGuide.md#one-way-the-grou
 Runtime-ID access stays: `model.fields().readAs<T>(id)`, `visit(id, ...)`,
 `model.commands().call(id)`, `model.services().call<Reply>(id, request)`. The
 catalog engine under the tree is internal (`telemetry::detail`,
-[Tables and catalogs](TablesAndCatalogs.md)); a PackedId stays on the wire and in
+[Tables and catalogs](../TablesAndCatalogs.md)); a PackedId stays on the wire and in
 the descriptor: [WireV3: PackedId](../WireV3.md#packedid). The descriptor is
 v3.1 only: hosts refuse v3.0 with one error, "Descriptor v3.0 is not supported:
 this SDK reads descriptor v3.1 only".

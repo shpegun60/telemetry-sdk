@@ -16,7 +16,7 @@ never subscribes sees nothing new.
 - The SDK owns no thread, timer or heap on the device. The application calls
   the pump from its own loop, as it calls the server.
 - Values keep their encoding. A push body is a ReadMany reply body
-  ([ReadManyEncoded.md](ReadManyEncoded.md)), so every client that decodes
+  ([ReadManyEncoded.md](client/ReadManyEncoded.md)), so every client that decodes
   ReadMany decodes pushes; like ReadMany it is sequential, not a snapshot.
 
 ## The capability and the subscription: `/telemetry/subscribe.bin`
@@ -117,7 +117,7 @@ leaves the request it waits for alone.
 `qt::ConnectionSession` does all of it for a Qt host: it reads `subscribe.bin`
 as the connection becomes ready, and `watch(ids, options, callback)` subscribes,
 renews, replaces and stops, with each push in the callback
-([QtConnectionSession.md](QtConnectionSession.md)). A watch that replaces
+([QtConnectionSession.md](client/QtConnectionSession.md)). A watch that replaces
 another stops it first and starts once the stop is answered: every push of the
 old subscription is before that answer on the stream.
 

@@ -12,7 +12,7 @@ value type. The group objects hold their endpoints without a family level
 (`adc.channel1.Gain`; for a flat descriptor one group per catalog name), and
 named types are `types.adc.Config`. See [type names,
 group trees and endpoint handles](GeneratedNamesAndHandles.md) and the
-[API map](user/APIOverview.md#одна-операція-в-чотирьох-місцях). The example
+[API map](../user/APIOverview.md#одна-операція-в-чотирьох-місцях). The example
 below uses the `device` group's exports (`device.Inspect`) of a flat
 fixture.
 
@@ -68,7 +68,7 @@ failed zero-byte Service must never be accepted by simply decoding its empty
 payload. A pure codec can decode bytes from any source; the operation adapter
 owns the separate status gate.
 
-The [web example](../examples/codegen_web/README.md) has a bounded optional
+The [web example](../../examples/codegen_web/README.md) has a bounded optional
 Resource/RPC adapter accepting an injected complete-packet exchange. It is
 example transport code, not part of the generated codec or a new required
 protocol. It preserves Command Accepted separately from physical completion.

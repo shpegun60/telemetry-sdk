@@ -29,5 +29,5 @@ is a wire-value editor: endpoint permission and transport admission remain the
 application's responsibility. The output file is an offline artifact; no device
 write, comparison with a current device value, or physical action is implied.
 
-See [the runtime guide](../../doc/RuntimeSchema.md) for staging lifetime, sticky
+See [the runtime guide](../../doc/client/RuntimeSchema.md) for staging lifetime, sticky
 failures and Read → Edit → Write → Refresh integration.

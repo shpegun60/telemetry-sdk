@@ -1,6 +1,6 @@
 # Telemetry SDK
 
-For host JS/TS, start with [Connection Session](doc/ConnectionSession.md):
+For host JS/TS, start with [Connection Session](doc/client/ConnectionSession.md):
 `connectStatic({sdk, transport})` or `connectDynamic({transport})` manage
 the connection and the active FIFO.
 
@@ -9,14 +9,14 @@ Pick an entry point for your task:
 | You need | Where to start |
 | --- | --- |
 | Describe your device and call a Field / Command / Service locally | [First integration](doc/user/GettingStarted.md), [NativeOnly.cpp](examples/user_guide/NativeOnly.cpp) |
-| Remote calls with known types and a Codec; the Generated SDK is optional | [Async DeviceClient](doc/AsyncClient.md); a generated client over TCP to a `DeviceServer`: [example](examples/static_client_tcp/README.md) |
-| A remote client for structures not known in advance | [RuntimeSchema](doc/RuntimeSchema.md) → [DynamicClient](doc/DynamicClientUsage.md) |
+| Remote calls with known types and a Codec; the Generated SDK is optional | [Async DeviceClient](doc/client/AsyncClient.md); a generated client over TCP to a `DeviceServer`: [example](examples/static_client_tcp/README.md) |
+| A remote client for structures not known in advance | [RuntimeSchema](doc/client/RuntimeSchema.md) → [DynamicClient](doc/client/DynamicClientUsage.md) |
 | Run a ready-made universal GUI | [Qt/QML Inspector: Demo, TCP or UART](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md) |
 | Edit a Field and read back the applied value | [FieldWrite Workbench: Writable demo and TCP](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#read-edit-write-and-refresh) |
 | Execute a Command through the universal argument form | [Command Workbench: arguments and Execute](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#command-arguments-and-execute) |
 | Call a Service and view the response without a Generated SDK | [Service Workbench: Request and Response](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#service-requests-and-responses) |
-| Run several Read / Write / Command / Service operations in one Encoded request | [Mixed Batch: contract and retries](doc/MixedBatchEncoded.md), [ready host example](examples/batch/README.md) |
-| Compare reading single fields, an aggregate Field and a ValuesFile | [Measured results](doc/ReadManyEvidence.md) |
+| Run several Read / Write / Command / Service operations in one Encoded request | [Mixed Batch: contract and retries](doc/client/MixedBatchEncoded.md), [ready host example](examples/batch/README.md) |
+| Compare reading single fields, an aggregate Field and a ValuesFile | [Measured results](doc/client/ReadManyEvidence.md) |
 | Connect a NUCLEO-H7S3L8 over UART/DMA | [Board firmware](examples/nucleo_h7s3l8/README.md), [serial build of the Inspector](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#nucleo-h7s3l8-through-st-link-serial) |
 | Add individual modules to CMake or to a project without CMake (STM32CubeIDE) | [Modules, dependencies and build targets](doc/Modules.md) |
 
@@ -57,7 +57,7 @@ endpoint is addressed by the path `adc/channel1/Gain` (a member is
 This is the only way: flat catalogs, the public `makeId` and generated symbols
 by family have been removed ([migration guide](doc/StructuredTelemetryV3MigrationGuide.md#one-way-the-group-tree-paths-and-handles)).
 
-An optional [host-side C++/TS/JS SDK generator](doc/CodeGenerator.md) reads
+An optional [host-side C++/TS/JS SDK generator](doc/codegen/CodeGenerator.md) reads
 Descriptor v3.1 (it rejects v3.0) and produces ready types, endpoint handles by
 path, endpoint contracts and standalone codecs.
 They work with your own transport, the Encoded API or the existing RpcClient;
@@ -159,7 +159,7 @@ for exact signatures and contracts, to consult for a specific question.
 | Getter/setter, exact/As access and an owning/borrowed Field result | [Fields](doc/user/Fields.md) |
 | An application action, Request, statuses and repeated execution | [Commands](doc/user/Commands.md) |
 | Request/Response, status and an owning/borrowed Service result | [Services](doc/user/Services.md) |
-| Local tables, named groups, PackedId, traversal and indexes | [Tables and catalogs](doc/user/TablesAndCatalogs.md) |
+| Local tables, named groups, PackedId, traversal and indexes | [Tables and catalogs](doc/TablesAndCatalogs.md) |
 | The shared TypeRegistry, ModelView and the encoded adapter | [Model](doc/user/Model.md) |
 | A large project: compiler memory/time, type diversity and module boundaries | [Scalability measurements](doc/Scalability.md) |
 | Canonical bytes, three decode forms, Workspace/Lease, local budget and overlap | [Codec and Workspace](doc/user/CodecAndWorkspace.md) · [Runnable example](examples/user_guide/Codec.cpp) |
@@ -416,7 +416,7 @@ a server-only build does not compile `RpcClient.cpp`. Files and transport remain
 The check results and the limits of the evidence are collected in
 [RPC extensions qualification](doc/RpcExtensionsQualification.md).
 
-For your own Qt application use [ConnectionSession](doc/QtConnectionSession.md)
+For your own Qt application use [ConnectionSession](doc/client/QtConnectionSession.md)
 and the ready QML components of Telemetry UX. The SDK does not build a demonstration Widgets window.
 For the verified editor executable read the [editor checks](tests/editor/README.md).
 

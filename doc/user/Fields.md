@@ -480,7 +480,7 @@ endpoint callbacks stay noexcept. `forEachWhile` has the same typed visitor form
 but requires an exact `bool`. `forEachEntry` gives metadata, not live values. An
 empty walk ends with true; a false from the last visitor also means a requested
 stop. The full signatures and examples are in
-[Tables and catalogs](TablesAndCatalogs.md#обійти-definitions-або-metadata).
+[Tables and catalogs](../TablesAndCatalogs.md#обійти-definitions-або-metadata).
 
 The public `RootTypes` holds one value type per Field in declaration order;
 repeats are intentional. `RootTypes::size` is the number of fields, so

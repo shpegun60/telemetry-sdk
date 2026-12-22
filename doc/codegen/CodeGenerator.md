@@ -17,7 +17,7 @@ take a kind suffix (`control::Reset_Field`, `control::Reset_Command`) and have n
 path form. There are no per-family symbols (`fields::`, `commands::`,
 `services::`): the group form is the one form. See
 [type names, group trees and endpoint handles](GeneratedNamesAndHandles.md) and
-the [API map](user/APIOverview.md#одна-операція-в-чотирьох-місцях).
+the [API map](../user/APIOverview.md#одна-операція-в-чотирьох-місцях).
 
 ## Generate an SDK
 
@@ -86,7 +86,7 @@ Output directories and their parents must be trusted and must not have path
 components concurrently replaced by another process. Ownership checks and
 publication are separate filesystem operations, so they do not provide an atomic
 guarantee against concurrent symlink or junction substitution. The same
-[output-root assumption](Modules.md#cmake) applies to build and installation.
+[output-root assumption](../Modules.md#cmake) applies to build and installation.
 
 `--check` makes no changes and fails for changed, missing or obsolete owned
 outputs, options or receipt data. Generated files are reproducible UTF-8 text
@@ -121,19 +121,19 @@ through the Python callback instead. No TCP framing format is introduced.
 program as `DeviceServer<model>::packedDescriptor` (a `std::array` of bytes):
 write it to a file on a computer, or from a tiny host program built on the
 same model header, and generate from that file. A device with a
-`DeviceServer` needs no fetch. [The Static client over TCP](../examples/static_client_tcp/README.md)
+`DeviceServer` needs no fetch. [The Static client over TCP](../../examples/static_client_tcp/README.md)
 does this and then talks to the server with the generated client.
 
 ## Use and verify
 
 See [generated C++](GeneratedCppApi.md), [generated JS/TS](GeneratedTsJsApi.md)
 and [schema admission](GeneratedSchemaCompatibility.md). Runnable examples:
-[standalone/CMake](../examples/codegen_cpp/README.md),
-[Encoded](../examples/codegen_cpp/ENCODED.md),
-[RpcClient](../examples/codegen_cpp/RPC.md),
-[web](../examples/codegen_web/README.md).
+[standalone/CMake](../../examples/codegen_cpp/README.md),
+[Encoded](../../examples/codegen_cpp/ENCODED.md),
+[RpcClient](../../examples/codegen_cpp/RPC.md),
+[web](../../examples/codegen_web/README.md).
 
-The [repeatable suite](../tests/codegen/README.md) executes native canonical
+The [repeatable suite](../../tests/codegen/README.md) executes native canonical
 fixtures, generated C++, generated JS and actual TS-compiled JS, direct Encoded
 dispatch and real Resource/RpcMailbox exchanges. It also records identical-DTO
 native/generated host timing, compilation, binary sizes and optional Cortex-M7
@@ -142,5 +142,5 @@ generation is not a claim that a runtime type-graph walk was removed from it.
 Report measured differences for the selected compiler/profile. Host timings
 and offline ARM artifacts do not establish STM32 execution speed.
 
-The [2026-10-18 qualification](CodeGeneratorQualification.md) records executed
+The [2026-10-18 qualification](../CodeGeneratorQualification.md) records executed
 gates, review fixes, negative controls and measured native/generated costs.

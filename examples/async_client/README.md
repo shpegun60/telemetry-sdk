@@ -68,7 +68,7 @@ physical TX completion is a separate event.
 The 500 ms reply budget is an explicit example profile, including complete TX,
 server processing, RX and a margin. It is not a measured board limit. Calculate
 it from the actual framed byte counts, baud and bounded scheduling delays using
-the [UART budget contract](../../doc/AsyncClient.md#uart-reply-budget-and-overall-deadline).
+the [UART budget contract](../../doc/client/AsyncClient.md#uart-reply-budget-and-overall-deadline).
 The library's omitted retry options remain 100 ms / three retries. Every example
 operation explicitly uses a 30000 ms overall enqueue budget, matching the web
 example and including queue wait and all attempts.

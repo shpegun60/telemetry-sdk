@@ -30,5 +30,5 @@ Serve these files from the reference server's `--public-root`. Opening the page
 reads the first readable Field from the real Descriptor, prints the result with
 exact BigInt text and closes the Session. It does not invoke writes or Commands.
 
-[Connection and recovery contract](../../doc/ConnectionSession.md) ·
+[Connection and recovery contract](../../doc/client/ConnectionSession.md) ·
 [Installed Static/Dynamic consumers and native tests](../../tests/connection_session/README.md)

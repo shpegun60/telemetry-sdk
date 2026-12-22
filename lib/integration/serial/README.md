@@ -9,4 +9,4 @@ and host checks. There is one profile implementation and no Qt dependency here.
 This implementation header requires the external COBS checkout and is not part
 of the installed Qt public headers. Applications using the installed transport
 query its limits through `SerialTransport`, without including COBS. See
-[Qt transport](../../../doc/QtTransport.md).
+[Qt transport](../../../doc/client/QtTransport.md).

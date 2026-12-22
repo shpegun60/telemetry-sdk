@@ -1,6 +1,6 @@
 # Read-only Inspector host example
 
-This application uses the portable [Inspector Model](../../doc/InspectorModel.md)
+This application uses the portable [Inspector Model](../../doc/client/InspectorModel.md)
 without Qt or a generated client SDK. The default local peer supplies a real
 Descriptor and handles real Encoded FieldRead requests through its dispatcher.
 It lists all three endpoint categories, then reads a Voltage structure and a
@@ -41,6 +41,6 @@ cases exercise the loopback read and the file export/import path.
 
 The local synchronous port owns a TX copy until dispatch returns. An asynchronous
 UART/TCP port must separately retain its TX storage until physical release and
-follow the [DynamicClient recovery lifecycle](../../doc/DynamicClientUsage.md).
+follow the [DynamicClient recovery lifecycle](../../doc/client/DynamicClientUsage.md).
 Descriptor transfer through Resource and physical STM32 qualification are not
 implemented by this example.

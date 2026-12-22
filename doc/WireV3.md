@@ -713,8 +713,8 @@ A write to a read-only Field runs as dispatch 0 with `endpointStatus` 2,
 ReadOnly. `Accepted` reports that the application queued the Command; it is
 not a completion. Operations 5 ReadMany and 6 Batch are optional capabilities
 with their own bodies and a response budget in `expectedResponseBytes`
-(10..514 and 14..65535): see [ReadMany](ReadManyEncoded.md) and
-[Mixed Batch](MixedBatchEncoded.md).
+(10..514 and 14..65535): see [ReadMany](client/ReadManyEncoded.md) and
+[Mixed Batch](client/MixedBatchEncoded.md).
 
 ### Dispatch
 
@@ -776,7 +776,7 @@ A device that does not list the file never sends one.
   previous one, closes the connection without running anything. This binds a
   connection; it is not authentication.
 - Over UART the board's framing (COBS, for example) delimits and checks
-  frames; TEQ1 has no CRC ([async client](AsyncClient.md)).
+  frames; TEQ1 has no CRC ([async client](client/AsyncClient.md)).
 
 <a id="providers-і-клієнт"></a>
 

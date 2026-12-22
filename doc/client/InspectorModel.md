@@ -102,9 +102,9 @@ target_link_libraries(application PRIVATE Telemetry::inspector)
 Select a concrete backend separately. The `inspector` component selects only its
 runtime/client dependencies and does not add Qt modules.
 
-The [host example](../examples/inspector/README.md) uses a real local Model and
+The [host example](../../examples/inspector/README.md) uses a real local Model and
 Encoded dispatcher. Its values are demonstration data, not live board readings.
-The [host suite](../tests/inspector/README.md) checks the same model contracts
+The [host suite](../../tests/inspector/README.md) checks the same model contracts
 through Encoded and RPC.
 
 For a ready-to-run interface, use the [Qt/QML Universal Inspector](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md).
@@ -114,8 +114,8 @@ stay in that application; this portable component remains independent of Qt.
 The SDK root builds library components; Qt application windows live in UX or
 in the consuming application's project.
 
-The [NUCLEO-H7S3L8 example](../examples/nucleo_h7s3l8/README.md) supplies the
-matching read-only UART device. Its [published hardware evidence](evidence/inspector-serial-h7s-2026-10-28/README.md)
+The [NUCLEO-H7S3L8 example](../../examples/nucleo_h7s3l8/README.md) supplies the
+matching read-only UART device. Its [published hardware evidence](../evidence/inspector-serial-h7s-2026-10-28/README.md)
 records a physical serial run, four Fields and the rendered QML window. That
 qualification applies to the captured board/profile and inputs; another device,
 transport or firmware still needs its own integration checks.

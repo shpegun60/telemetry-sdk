@@ -3,7 +3,7 @@
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
 [API Overview](APIOverview.md) · [Guide](README.md) · [Model](Model.md) · [Fields](Fields.md) ·
-[Tables and catalogs](TablesAndCatalogs.md) · [Descriptor and Values](DescriptorAndValues.md)
+[Tables and catalogs](../TablesAndCatalogs.md) · [Descriptor and Values](DescriptorAndValues.md)
 
 The codec turns a supported native object into a fixed-size little-endian
 payload. An object that already exists can be filled through

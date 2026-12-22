@@ -5,7 +5,7 @@
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
 [Index](README.md) · [Architecture](Architecture.md) ·
-[Tables and catalogs](user/TablesAndCatalogs.md) · [Model](user/Model.md) ·
+[Tables and catalogs](TablesAndCatalogs.md) · [Model](user/Model.md) ·
 [Application integration](user/ApplicationIntegration.md)
 
 This document separates the number of endpoints, the number of unique C++ types,

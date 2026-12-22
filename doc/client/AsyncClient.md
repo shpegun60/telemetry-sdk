@@ -46,8 +46,8 @@ Every handle forwards to the client's `read`, `write`, `command` and `service`
 below, with the same callbacks, timeouts and statuses. The group's endpoint
 constant, `device_api::device::Config` in `client.read(endpoint, callback)`,
 addresses the same endpoint. The same operation in the device, TS/JS and the Dynamic
-client: [API map](user/APIOverview.md#одна-операція-в-чотирьох-місцях);
-[handles](GeneratedNamesAndHandles.md#endpoint-handles-of-a-bound-device).
+client: [API map](../user/APIOverview.md#одна-операція-в-чотирьох-місцях);
+[handles](../codegen/GeneratedNamesAndHandles.md#endpoint-handles-of-a-bound-device).
 
 Admission takes the actual observed 64-byte Descriptor header and a fresh
 nonzero session generation. The application first validates the full Descriptor
@@ -90,7 +90,7 @@ request's and waits on. `tests/sdk_conformance` holds the four surfaces - C++ an
 JS, Static and Dynamic - to the same value status at every step, a reply
 corrupted in transit and a write whose reply is lost included. It holds them to one
 answer, too, for thirteen negative cases on fresh connections (N1-N13, in
-[the suite's README](../tests/sdk_conformance/README.md#negative-cases-n1-n13)): a read before
+[the suite's README](../../tests/sdk_conformance/README.md#negative-cases-n1-n13)): a read before
 `admit()` and after `close()`; `admit()`, a new read and the old ReadMany, Batch and endpoint
 bindings after a lost write, then recovery by `confirmQuiescence()` with no write replayed;
 a request cancelled by `invalidate()` or `close()` (`Cancelled`, value `Stale`); a ReadMany or Batch reply
@@ -200,7 +200,7 @@ Every physical send, including an Encoded or same-transaction RPC retry with the
 request ID, requires a fresh `prepareHandoff()` permission.
 
 For a device served by `tcp::DeviceServer` over TCP, with the Qt `TcpTransport`
-as the port, [The generated Static client over TCP](../examples/static_client_tcp/README.md)
+as the port, [The generated Static client over TCP](../../examples/static_client_tcp/README.md)
 is a complete, tested program: the transport and the session
 (`connectToWithEncoded`), admission (`descriptorReceived` to `admit`), the
 packet pump above, and where the generator's descriptor comes from.
@@ -209,7 +209,7 @@ packet pump above, and where the generator's descriptor comes from.
 
 Encoded request/reply v1 adds an independent 32-byte LE envelope; it changes
 neither Descriptor v3 nor RPC v1. Every operation receives a status response.
-The server uses [EncodedDispatcher](../lib/integration/encoded/Dispatcher.hpp)
+The server uses [EncodedDispatcher](../../lib/integration/encoded/Dispatcher.hpp)
 to call existing Model Encoded operations. Session, request, operation, endpoint,
 lengths and statuses are checked. The server has no retry or deduplication state;
 delivering the same request twice may execute it twice.
@@ -377,17 +377,17 @@ JS cancellation completes the logical request without declaring the transport
 idle. The next backend invocation waits for actual I/O release; a checked reply
 can complete successfully while its `WireResult.released` fence still retains
 the transport. After `close()`, `drained` also waits for this release. See the
-[web runtime contract](../lib/client/web/README.md) for explicit
+[web runtime contract](../../lib/client/web/README.md) for explicit
 confirmation after an application has closed and drained an old session.
 
 Optional [JS/TS ReadMany](JsReadMany.md) uses that same FIFO with inferred scalar
 tuples, explicit Encoded opt-in and remote TRM1 capability. It preserves the
 physical recovery contract and never hides an individual-read fallback.
 
-The [bare-metal example](../examples/async_client/README.md),
-[C++ qualification](../tests/async_client/README.md),
-[DMA transport fixture](../tests/transport_dma/README.md), and
-[web qualification](../tests/client_web/README.md) exercise the implementation.
+The [bare-metal example](../../examples/async_client/README.md),
+[C++ qualification](../../tests/async_client/README.md),
+[DMA transport fixture](../../tests/transport_dma/README.md), and
+[web qualification](../../tests/client_web/README.md) exercise the implementation.
 The CI jobs retain generated outputs and logs. Host/Qt/sanitizer runs and ARM
 compiler stack evidence do not establish electrical disconnect/DMA behavior on
 an untested physical board.

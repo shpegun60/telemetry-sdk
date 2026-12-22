@@ -1,12 +1,12 @@
 # Headless dynamic JS/TS client
 
-[DynamicClient](../web/DynamicClient.js) binds a fully validated Descriptor to
+[DynamicClient](../../web/DynamicClient.js) binds a fully validated Descriptor to
 one session and privately owns the existing asynchronous DeviceClient. It uses
 the same Encoded/Retrying/RPC backends and FIFO as generated static bindings.
 It adds neither a parser/type graph nor a transport or scheduling engine.
 `endpoint(path)` returns a handle resolved once by path, with the generated
 device's wording for refusals; see
-[endpoint handles](GeneratedNamesAndHandles.md#the-dynamic-clients-endpointpath).
+[endpoint handles](../codegen/GeneratedNamesAndHandles.md#the-dynamic-clients-endpointpath).
 
 ```js
 import {parseDescriptor} from './web/telemetry.js';
@@ -40,7 +40,7 @@ In GroupTree mode `schema.groupTree` is true and `schema.groups` lists the
 groups in pre-order with `depth`, `parent`, `path` and per-family counts.
 `findGroup(schema, 'adc/channel1')`, `findEndpoint(schema, 'adc/Config.gain')`
 (`{category, endpoint, member}`) and `endpointPath(schema, category, endpoint)`
-read and write the path grammar of [WireV3](WireV3.md#paths); a flat name is
+read and write the path grammar of [WireV3](../WireV3.md#paths); a flat name is
 escaped with `escapePathSegment`.
 
 Cache opaque endpoint bindings for repeated operations in that admission.
@@ -115,5 +115,5 @@ without OutcomeUnknown. In-progress producer/property/encoder calls and pending
 result projections also prevent rebinding. `close()` is irreversible; `drained`
 includes logical/physical completion and these publication scopes.
 
-See the [native all-six-operation and lifecycle qualification](../tests/client_dynamic_web/README.md),
-[underlying client ownership](../lib/client/web/README.md). This component has no DOM, Qt or UI.
+See the [native all-six-operation and lifecycle qualification](../../tests/client_dynamic_web/README.md),
+[underlying client ownership](../../lib/client/web/README.md). This component has no DOM, Qt or UI.

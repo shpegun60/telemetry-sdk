@@ -113,7 +113,7 @@ every generated type or compiler.
 ## Reproduce and limits
 
 See [runner commands](../tests/codegen/README.md), [CMake examples](../examples/codegen_cpp/README.md)
-and [CLI](CodeGenerator.md). Logs, generated artifacts, input/tool hashes, stack
+and [CLI](codegen/CodeGenerator.md). Logs, generated artifacts, input/tool hashes, stack
 reports and measurements belong in the supplied external build directory.
 The final GCC receipt compares source/tool byte snapshots before and after all
 gates. Selected tool hashes are provenance, not a hermetic toolchain closure.
@@ -123,4 +123,4 @@ resource ceilings. It does not infer physical ranges/units/defaults, authenticat
 a peer or add network delivery guarantees. JS 64-bit integers require bigint;
 NaN payload bits are subject to Number semantics. JS `encodeInto` may leave an
 earlier prefix written on a later validation error. Admission and status gates
-are described in [schema compatibility](GeneratedSchemaCompatibility.md).
+are described in [schema compatibility](codegen/GeneratedSchemaCompatibility.md).

@@ -47,7 +47,7 @@ transport.open(telemetry::integration::qt::Opening::encoded(nextSession));
 
 After `descriptorReceived()`, the session to send under is the one
 `readManyCapability()` names; `epochSession()` says whether the device chose it.
-See [DeviceFileConventions.md](DeviceFileConventions.md#over-a-serial-link-qtserialtransport).
+See [DeviceFileConventions.md](../DeviceFileConventions.md#over-a-serial-link-qtserialtransport).
 
 Use explicit `COMPONENTS` selection so the package can discover only the Qt
 modules the consumer needs. A client-only consumer of the same installed prefix
@@ -73,7 +73,7 @@ client/backend's remote closure contract.
 `SerialTransport::maxBodyBytes()`, `minBaudRate()`, `maxBaudRate()` and
 `exchangeTimeoutMs()` expose the existing bounded profile without exposing COBS.
 The canonical Qt-free profile is
-[`integration/serial/Profile.hpp`](../lib/integration/serial/Profile.hpp), shared
+[`integration/serial/Profile.hpp`](../../lib/integration/serial/Profile.hpp), shared
 with the firmware and host tests. Its geometry, CRC and timeout formula are
 unchanged. The private profile is not installed as a Qt public header.
 

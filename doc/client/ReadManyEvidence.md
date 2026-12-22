@@ -30,10 +30,10 @@ Rules used on this page:
   (10 bits a byte). It excludes the device's work, scheduling and the driver.
 
 The measurements made later on the production ReadMany and on hardware are in
-other places and are not repeated here: [ReadCost.md](ReadCost.md) (the model
-against the NUCLEO runs), [read-many-uart-2026-11-01](evidence/read-many-uart-2026-11-01/README.md),
-[read-many-uart-load-2026-11-02](evidence/read-many-uart-load-2026-11-02/README.md)
-and [read-many-uart-2026-12-12](evidence/read-many-uart-2026-12-12/README.md).
+other places and are not repeated here: [ReadCost.md](../ReadCost.md) (the model
+against the NUCLEO runs), [read-many-uart-2026-11-01](../evidence/read-many-uart-2026-11-01/README.md),
+[read-many-uart-load-2026-11-02](../evidence/read-many-uart-load-2026-11-02/README.md)
+and [read-many-uart-2026-12-12](../evidence/read-many-uart-2026-12-12/README.md).
 
 ## 1. Read comparison: the paths that existed before ReadMany
 
@@ -92,7 +92,7 @@ columns are not kept in the documents.
 only (no pass/fail threshold, framing accounting excluded) and its values are
 not kept in any document. No physical UART, STM32 cycles, firmware Flash or
 worst-case stack. The same arithmetic on these figures is later confirmed
-against hardware in [ReadCost.md](ReadCost.md).
+against hardware in [ReadCost.md](../ReadCost.md).
 
 ## 2. The bounded ReadMany mapping prototype
 
@@ -206,7 +206,7 @@ COBS to each body.
 
 Measured after production ReadMany existed: the size of the production
 request and reply is in [ReadManyEncoded.md](ReadManyEncoded.md); the
-NUCLEO timings are in [ReadCost.md](ReadCost.md).
+NUCLEO timings are in [ReadCost.md](../ReadCost.md).
 
 ## 4. Measured statements in the two archived roadmaps
 
@@ -225,7 +225,7 @@ claims was SDK PR #33 (merge `b4e372a`).
   `git show 1443176:doc/ReadMany.md`, and the directories `examples/read_many_mapping`,
   `tests/read_many_mapping`, `examples/read_comparison`, `tests/read_comparison`.
 - Local archive with SHA-256 of every file, see
-  [RepositoryMaintenance.md](RepositoryMaintenance.md#retired-experiments-2026-12-20).
+  [RepositoryMaintenance.md](../RepositoryMaintenance.md#retired-experiments-2026-12-20).
 - The data set of the comparison, the 32 values and the `Sparse8of32` Model,
   lives on as the fixture of the maintained ReadMany suite,
   `tests/read_many/DataModel.hpp`.

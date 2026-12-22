@@ -41,7 +41,7 @@ async function readSelected(freshSession: number, observedHeader: Uint8Array,
 ```
 
 These endpoint names come from the maintained native test Model; the
-[strict consumer](../tests/client_read_many_web/Consumer.ts) checks inferred tuple
+[strict consumer](../../tests/client_read_many_web/Consumer.ts) checks inferred tuple
 types and invalid calls. Ordinary application code does not build payloads or
 request IDs. Cache the binding for repeated reads in that admitted session.
 
@@ -71,6 +71,6 @@ physical/session recovery can still be required after handoff. It does not
 guarantee simultaneous sampling. Explicit retrying backends keep their existing
 repeated-execution policy.
 
-See the [runtime ownership contract](../lib/client/web/README.md),
+See the [runtime ownership contract](../../lib/client/web/README.md),
 [wire mapping](ReadManyEncoded.md), and
-[maintained interoperability qualification](../tests/client_read_many_web/README.md).
+[maintained interoperability qualification](../../tests/client_read_many_web/README.md).

@@ -34,7 +34,7 @@ commands and the order of the first integration are in the [guide](user/README.m
 | `lib/resource` | Flat file names, providers, opaque cursors, lazy file views and the LIST/STAT/READ/WRITE/SAVE packet protocol | [Resource](../lib/resource/README.md) |
 | `lib/client` | The async FIFO client, portable callbacks/deadlines and the optional native RPC packet engine | [Client](../lib/client/README.md) |
 | `lib/integration` | The optional Descriptor/Values providers, the TEQ1 server, the RPC mailbox/session pool and the client backends | [Modules](Modules.md) |
-| `tools/telemetry_codegen` | A host tool: Descriptor → C++/JS/TS SDK (targets `cpp`, `ts`, `js`) | [Generator](CodeGenerator.md) |
+| `tools/telemetry_codegen` | A host tool: Descriptor → C++/JS/TS SDK (targets `cpp`, `ts`, `js`) | [Generator](codegen/CodeGenerator.md) |
 
 `lib/wire` and `lib/common` hold the shared byte contracts and callable utilities.
 They are low-level dependencies of the five modules, without a Model/Resource runtime.

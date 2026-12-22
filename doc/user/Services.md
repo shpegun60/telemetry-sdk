@@ -456,7 +456,7 @@ heterogeneous definitions; choose the exact request/response branch through
 an exact `bool`; true means a full traversal, false a requested stop.
 `forEachEntry` shows metadata without invoking a response. Examples and all
 the traversal contracts are in
-[Tables and catalogs](TablesAndCatalogs.md#обійти-definitions-або-metadata).
+[Tables and catalogs](../TablesAndCatalogs.md#обійти-definitions-або-metadata).
 
 <a id="runtime-service-з-одним-result"></a>
 

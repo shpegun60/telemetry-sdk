@@ -19,5 +19,5 @@ RpcClient, Resource protocol and RpcMailbox. Their CMake targets keep those
 dependencies separate. These are host loopbacks; they do not access a board.
 
 On Windows use the matching Qt MinGW compiler and `mingw32-make`; do not mix
-the Qt MinGW and MSYS2 UCRT toolchains. See [the generated API](../../doc/GeneratedCppApi.md)
+the Qt MinGW and MSYS2 UCRT toolchains. See [the generated API](../../doc/codegen/GeneratedCppApi.md)
 and [full qualification suite](../../tests/codegen/README.md).

@@ -206,7 +206,7 @@ concurrent readers, writers and the application's publication of the output.
 Commit does not make a buffer update atomic for another CPU thread, an interrupt
 or DMA, and it does not supply a device-side compare-and-swap operation.
 
-The [offline writer example](../examples/runtime_schema/Writer.cpp) changes a
+The [offline writer example](../../examples/runtime_schema/Writer.cpp) changes a
 nested scalar and an open enum, validates the result, and writes an output file.
 It does not send a device request.
 
@@ -303,11 +303,11 @@ target_link_libraries(application PRIVATE Telemetry::runtime)
 ```
 
 The header-only `runtime` component, or the include root `lib` of a
-[project without CMake](ManualIntegration.md), provides it.
+[project without CMake](../ManualIntegration.md), provides it.
 
 ## Verification
 
-[The runtime tests](../tests/runtime_schema/README.md) exercise a native Host
+[The runtime tests](../../tests/runtime_schema/README.md) exercise a native Host
 Model, its real descriptor and encoded response, the generated standalone C++
 codec, runtime metadata, dynamic value reads and transactional writer checks. Their deterministic malformed
 corpus is checked against the production Python descriptor parser.

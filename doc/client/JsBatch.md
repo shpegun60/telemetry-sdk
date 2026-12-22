@@ -32,7 +32,7 @@ async function update(draft: control.types.Config, tbm1: Uint8Array) {
 ```
 
 These endpoints come from the maintained native test Model. The
-[strict consumer](../tests/client_batch_web/Consumer.ts) checks the complete
+[strict consumer](../../tests/client_batch_web/Consumer.ts) checks the complete
 inferred tuple, exact BigInt fields, category errors and Void/empty Struct calls.
 Selectors retain arguments only until `batch()` synchronously encodes owned
 request bytes; they do not execute, create a second queue or acquire a session.
@@ -75,6 +75,6 @@ have their own CPU/memory cost. U64/S64 stay BigInt. Raw owned bytes retain floa
 representations, while JavaScript Number does not promise bit-exact signaling
 NaN preservation after decoding and re-encoding.
 
-See [native interoperability and lifecycle tests](../tests/client_batch_web/README.md),
+See [native interoperability and lifecycle tests](../../tests/client_batch_web/README.md),
 [C++ typed Batch](StaticBatch.md), [production wire contract](MixedBatchEncoded.md),
-and [client transport ownership](../lib/client/web/README.md).
+and [client transport ownership](../../lib/client/web/README.md).

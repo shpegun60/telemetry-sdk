@@ -48,7 +48,7 @@ canonical payload into the request buffer. This raw entry point trusts the admis
 and the type mapping; the result is available through `resultBytes()`, and
 `decodeResult<T>()` refuses because there is no typed identity. The typed `begin*`
 methods keep the current behaviour. A bounded FIFO over the engine is provided by
-[DeviceClient](AsyncClient.md).
+[DeviceClient](client/AsyncClient.md).
 
 <a id="власність-і-память"></a>
 

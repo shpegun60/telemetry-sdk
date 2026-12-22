@@ -264,7 +264,7 @@ and likewise for `TelemetryDelegateRefSlot.h`, `TelemetryFunctionSlot.h`,
 
 `qt::ConnectionSession::connectTransport()` takes any `qt::SessionTransport`,
 given where it connects: `TcpTransport` with `setTarget(host, port)`, or
-`SerialTransport` with `setTarget(port, baud)` ([how](QtConnectionSession.md#another-medium-connecttransport)).
+`SerialTransport` with `setTarget(port, baud)` ([how](client/QtConnectionSession.md#another-medium-connecttransport)).
 `read_many_serial` connects a session over a PTY, reads a Field and connects again.
 `connectTcpReference()` stays and calls it.
 
@@ -329,7 +329,7 @@ did. A reply that breaks the Batch wire rules still publishes no item.
 ROADMAP A5 (the client's `doc/CLIENT_SYMMETRY.md`, G4), the owner's rule of 13
 December 2026: every re-admission needs confirmed quiescence, and the client's
 own generation is kept apart from the wire session
-([one rule](AsyncClient.md#one-rule-for-admitting-again)).
+([one rule](client/AsyncClient.md#one-rule-for-admitting-again)).
 
 - The C++ Static client and the JS Static client now take
   `confirmQuiescence({session, txReleased, oldFramesExcluded, remoteSessionClosed})`
@@ -358,7 +358,7 @@ Void (`responseTypeId` 0) has `NoValue`. The Dynamic client and the Session read
 the Static result's status instead of inferring it from `CodecError`. C++
 `Result<void>` carries `valueStatus` too, always `NoValue`. The four-surface
 conformance suite now covers a reply corrupted in transit and a write whose reply
-is lost ([one rule](AsyncClient.md#one-rule-for-a-reply-that-cannot-be-read)).
+is lost ([one rule](client/AsyncClient.md#one-rule-for-a-reply-that-cannot-be-read)).
 
 ## 2026-12-13: Descriptor discovery on a microcontroller
 
@@ -389,7 +389,7 @@ JS/TS follow. The owner's choice, 13 December 2026:
   `TypeMismatch` (kept for a schema that no longer matches a binding).
 - **G3.** A Static ReadMany reply that cannot be read whole publishes no item's
   id or status, as the Dynamic one does
-  ([one rule](AsyncClient.md#one-rule-for-a-reply-that-cannot-be-read)).
+  ([one rule](client/AsyncClient.md#one-rule-for-a-reply-that-cannot-be-read)).
 
 ## 2026-12-13: A value kept after its callback, and a Batch request that owns its bytes
 
@@ -397,10 +397,10 @@ ROADMAP A8 (the client's `doc/CLIENT_SYMMETRY.md`: D4 and D5).
 `runtime::OwnedValue<Bytes>` (`<telemetry/runtime/OwnedValue.hpp>`) copies a
 view's bytes - a whole value or a part of one - with its schema and type, inline,
 and reads them later through `view()`, `Stale` once that schema is replaced
-([usage](DynamicClientUsage.md#a-value-after-its-callback)).
+([usage](client/DynamicClientUsage.md#a-value-after-its-callback)).
 `batch::BatchRequest<Items, Bytes, Scratch>` holds a Batch's payloads and its
 request scratch, and `batch::batch(client, binding, request, callback)` submits
-it ([Mixed Batch](MixedBatchEncoded.md)). Neither uses the heap.
+it ([Mixed Batch](client/MixedBatchEncoded.md)). Neither uses the heap.
 
 ## 2026-12-13: A Field written from a plain value
 
@@ -408,7 +408,7 @@ ROADMAP A7 (the client's `doc/CLIENT_SYMMETRY.md`: D2). The Dynamic client's
 `write(binding, value, callback)` and a path handle's `write(value, callback)`
 take a number, a bool or an enum's integer for a whole scalar or enum Field and
 encode it as the Field's own scalar - no `DynamicValueWriter`, original bytes or
-scratch ([usage](DynamicClientUsage.md#admission-and-calls)). A value that does
+scratch ([usage](client/DynamicClientUsage.md#admission-and-calls)). A value that does
 not fit the Field - out of range, a fraction or a non-finite number for an
 integer, a bool for a number or the reverse - is refused with `InvalidArgument`
 and nothing is sent.
@@ -422,7 +422,7 @@ descriptor and parses it into tables sized from its own counts, so a PC program
 guesses no array budget; `dynamic::HostDynamicClient<N = 16>`
 (`DynamicClient<N, 16384, 1536>`) has callback room for a ReadMany's or a
 Batch's completion, which the default 192 bytes refuse
-([on a PC](DynamicClientUsage.md#on-a-pc)). Both allocate or are large: a
+([on a PC](client/DynamicClientUsage.md#on-a-pc)). Both allocate or are large: a
 microcontroller keeps the caller-sized workspace and the defaults.
 ## 2026-12-13: The generator emits C++, JS and TS only
 
@@ -453,7 +453,7 @@ ROADMAP SUB-2 (1). `ConnectionSession` no longer drops a push this session
 did not ask for - another session's, or one a device sends on its own: it goes
 to `setUnsolicitedPushCallback(callback)` with its session, sequence and
 Fields (ReadMany items with their ids), and `unsolicitedPushes()` counts it on
-the connection ([the Qt session](QtConnectionSession.md#device-pushed-values-watch)).
+the connection ([the Qt session](client/QtConnectionSession.md#device-pushed-values-watch)).
 `subscribe::parseAnyItems(body)` reads such a push's Fields against no
 subscription; `BasicSubscriber::session()` names the session a subscription
 was made on, so a stopped watch's last pushes stay its own.
@@ -471,7 +471,7 @@ is removed; the older names stay:
   `read_many::StaticValueStatus` and `batch::StaticValueStatus` name it;
 - a ReadMany item has `valueIf()`, the value or `nullptr`, as a Batch item has;
 - `get<I>(result)` for a ReadMany or a Batch result, without `.template` in a
-  generic callback ([ReadMany](StaticReadMany.md), [Batch](StaticBatch.md));
+  generic callback ([ReadMany](client/StaticReadMany.md), [Batch](client/StaticBatch.md));
 - the generated client names the Batch's storage with its codec:
   `device_api::client::BatchStorage<decltype(request)>`.
 
@@ -566,7 +566,7 @@ and entries, without Qt or a heap. `ConnectionSession` reads the file once a
 connection is ready, after the identity, and offers it as `modbusMap()` only
 when its fingerprint is the descriptor's and every entry names one of its
 Fields; otherwise `modbusMapState()` is `Unreadable` and `modbusMapProblem()`
-says why ([QtConnectionSession.md](QtConnectionSession.md#the-devices-modbus-map)).
+says why ([QtConnectionSession.md](client/QtConnectionSession.md#the-devices-modbus-map)).
 `modbus.bin` joins the protocol files a host may not write. Checked by
 tests/modbus_server (the parser) and over TCP by tests/device_files
 (`ModbusMap.cpp`: a served map, none listed, empty, another descriptor's, a
@@ -1015,7 +1015,7 @@ v3.1 as an additive contract on top of the frozen v3.0.
 - **Hosts and the generator.** `RuntimeSchema`, `web/telemetry.js` and the Python parser
   read the names, the attribute area and the tree; the generator gives named types,
   group namespaces and handles in the generated and Dynamic clients
-  ([GeneratedNamesAndHandles](GeneratedNamesAndHandles.md)).
+  ([GeneratedNamesAndHandles](codegen/GeneratedNamesAndHandles.md)).
 
 <a id="сумісність-старі-hosts-і-новий-пристрій"></a>
 

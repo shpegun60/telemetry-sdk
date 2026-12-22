@@ -9,27 +9,27 @@
 [Wire v3.1](WireV3.md) · [A client without the SDK](user/ReadingAFieldByHand.md) ·
 [Tests](../tests/README.md)
 
-[C++/TS/JS SDK generator](CodeGenerator.md) ·
-[Generated C++](GeneratedCppApi.md) · [Generated JS/TS](GeneratedTsJsApi.md) ·
-[Type names, group trees and endpoint handles](GeneratedNamesAndHandles.md) ·
-[Schema compatibility](GeneratedSchemaCompatibility.md) ·
-[Asynchronous client](AsyncClient.md) ·
-[Runtime schema and values](RuntimeSchema.md) ·
-[DynamicClient contract](DynamicClient.md) · [Runtime client usage](DynamicClientUsage.md) ·
-[Read-only Inspector Model](InspectorModel.md) ·
-[FieldWrite, Command and Service Workbench](Workbench.md) ·
-[Production C++ Encoded ReadMany](ReadManyEncoded.md) · [ReadMany: measured results of the earlier experiments](ReadManyEvidence.md) ·
-[Typed C++ ReadMany](StaticReadMany.md) ·
-[JS/TS ReadMany](JsReadMany.md) ·
-[JS/TS Mixed Batch](JsBatch.md) ·
-[Dynamic JS/TS client](DynamicJsClient.md) ·
-[JS/TS connection Session](ConnectionSession.md) ·
-[Optional structural metadata](GeneratedMetadata.md) ·
+[C++/TS/JS SDK generator](codegen/CodeGenerator.md) ·
+[Generated C++](codegen/GeneratedCppApi.md) · [Generated JS/TS](codegen/GeneratedTsJsApi.md) ·
+[Type names, group trees and endpoint handles](codegen/GeneratedNamesAndHandles.md) ·
+[Schema compatibility](codegen/GeneratedSchemaCompatibility.md) ·
+[Asynchronous client](client/AsyncClient.md) ·
+[Runtime schema and values](client/RuntimeSchema.md) ·
+[DynamicClient contract](client/DynamicClient.md) · [Runtime client usage](client/DynamicClientUsage.md) ·
+[Read-only Inspector Model](client/InspectorModel.md) ·
+[FieldWrite, Command and Service Workbench](client/Workbench.md) ·
+[Production C++ Encoded ReadMany](client/ReadManyEncoded.md) · [ReadMany: measured results of the earlier experiments](client/ReadManyEvidence.md) ·
+[Typed C++ ReadMany](client/StaticReadMany.md) ·
+[JS/TS ReadMany](client/JsReadMany.md) ·
+[JS/TS Mixed Batch](client/JsBatch.md) ·
+[Dynamic JS/TS client](client/DynamicJsClient.md) ·
+[JS/TS connection Session](client/ConnectionSession.md) ·
+[Optional structural metadata](codegen/GeneratedMetadata.md) ·
 [Installed SDK packages](SDKPackages.md) ·
 [A project without CMake (STM32CubeIDE)](ManualIntegration.md) ·
-[Optional Qt transport components](QtTransport.md) ·
-[Typed C++ Mixed Batch](StaticBatch.md) ·
-[Mixed Encoded Batch](MixedBatchEncoded.md) ·
+[Optional Qt transport components](client/QtTransport.md) ·
+[Typed C++ Mixed Batch](client/StaticBatch.md) ·
+[Mixed Encoded Batch](client/MixedBatchEncoded.md) ·
 [Mixed Batch host example](../examples/batch/README.md) ·
 [Qt/QML scalar Watchlist](ReadManyWatchlist.md) ·
 [What a read costs on the wire](ReadCost.md) ·
@@ -93,14 +93,14 @@ The [user guide](user/README.md) compares these routes on one diagram.
 | --- | --- |
 | To recall the declarations and the names of the calls | [API cheat sheet](user/API-CHEATSHEET.md) |
 | A model from branch files, paths and named handles | [Model: group tree](user/Model.md#group-tree-a-model-from-branch-files), [example](../examples/group_tree/README.md) |
-| The same operation on the device, in Static C++, TS/JS and the Dynamic client | [API Map](user/APIOverview.md#one-operation-in-four-places), [client handles](GeneratedNamesAndHandles.md) |
+| The same operation on the device, in Static C++, TS/JS and the Dynamic client | [API Map](user/APIOverview.md#one-operation-in-four-places), [client handles](codegen/GeneratedNamesAndHandles.md) |
 | Getter/setter and concrete Field operations | [Fields](user/Fields.md) |
 | A Field directly on a variable, without a getter and setter | [Fields bound to variables](user/FieldsBoundToVariables.md) |
 | Only the parts of the SDK you need beside your own code and transport | [Using only what you need](user/UsingOnlyWhatYouNeed.md) |
 | Range, unit and default value in the descriptor | [Value limits](user/ValueLimits.md) |
 | The Request and the result of an application action | [Commands](user/Commands.md) |
 | Request/Response, Service statuses and the reply payload | [Services](user/Services.md) |
-| Local tables, packed IDs and the internal catalog engine under the tree | [Tables and catalogs](user/TablesAndCatalogs.md) |
+| Local tables, packed IDs and the internal catalog engine under the tree | [Tables and catalogs](TablesAndCatalogs.md) |
 | The structural TypeRegistry, ModelView and all runtime indexes | [Model](user/Model.md) |
 | Large catalogs, unique DTOs, visitor code size and module dependencies | [Scalability](Scalability.md), [reproducible checks](../tests/scalability/README.md) |
 | The canonical codec, Workspace/Lease, scratch and overlap | [Codec and Workspace](user/CodecAndWorkspace.md) |

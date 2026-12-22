@@ -20,7 +20,7 @@ not add Telemetry knowledge to `lib/resource`. The shared byte contracts are in
 
 The TCP component contains no socket implementation. The reusable Qt serial
 adapter belongs to the optional SDK components described in
-[Qt transport](../../doc/QtTransport.md). Socket implementations, serial-port
+[Qt transport](../../doc/client/QtTransport.md). Socket implementations, serial-port
 selection and GUI controllers belong to the application; maintained
 examples are [Inspector QML](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md),
 [COBS integration](../../examples/cobs_integration/README.md) and
@@ -73,7 +73,7 @@ components' headers and dependencies.
 A project without CMake takes the sources and include directories of the same
 components from the list CMake generates ([manual integration](../../doc/ManualIntegration.md)).
 Mixed Batch's separate TBM1 capability enables operation 6;
-TRM1 remains read-only. See [Mixed Batch](../../doc/MixedBatchEncoded.md) for
+TRM1 remains read-only. See [Mixed Batch](../../doc/client/MixedBatchEncoded.md) for
 buffer budgets, ordered execution and explicit retry semantics.
 
 ## Ownership and completion
@@ -85,7 +85,7 @@ schema/session requires invalidation, drain and actual transport/peer cleanup.
 Queue emptiness alone does not prove physical TX/DMA release.
 
 See [module boundaries](../../doc/Modules.md),
-[DynamicClient usage](../../doc/DynamicClientUsage.md),
-[Inspector ownership](../../doc/InspectorModel.md),
-[asynchronous client and transport](../../doc/AsyncClient.md) and
+[DynamicClient usage](../../doc/client/DynamicClientUsage.md),
+[Inspector ownership](../../doc/client/InspectorModel.md),
+[asynchronous client and transport](../../doc/client/AsyncClient.md) and
 [RPC sessions](../../doc/RpcSessionsV1.md) for the complete contracts.

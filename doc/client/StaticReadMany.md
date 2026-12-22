@@ -56,11 +56,11 @@ if (!submitted)
 ```
 
 Endpoint names are illustrative scalar Fields. The
-[successful installed example](../tests/read_many_static/Example.cpp) reads the
+[successful installed example](../../tests/read_many_static/Example.cpp) reads the
 actual generated `left::F05` and `mixed::U64` endpoints. The
-[minimal installed consumer](../tests/read_many_static/Standalone.cpp) separately
+[minimal installed consumer](../../tests/read_many_static/Standalone.cpp) separately
 checks isolation and cancellation; the
-[real Model tests](../tests/read_many_static/Host.cpp) cover the full lifecycle.
+[real Model tests](../../tests/read_many_static/Host.cpp) cover the full lifecycle.
 The binding may be reused during its admitted session. The field pack owns
 metadata copies; the caller need not retain it after binding.
 

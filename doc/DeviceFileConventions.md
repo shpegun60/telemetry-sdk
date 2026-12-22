@@ -23,8 +23,8 @@ The byte layouts are defined elsewhere; each row links to its definition.
 | `/telemetry/values.bin` | Every field's value at once: `TVL3`, [WireV3.md](WireV3.md), `ValuesFormat.hpp` | The application places a `ValuesFile` | reads | No |
 | `/telemetry/identity.bin` | Which unit this is and what its user calls it: `TID1`, [`IdentityWire.hpp`](../lib/wire/IdentityWire.hpp) | The application places an `IdentityFile`, or its own class derived from it to be renamed | reads; changes it only through `rename()` | No |
 | `/telemetry/session.bin` | Binds one connection to a session number: four bytes, a little-endian nonzero `u32` | The TCP profile | writes once while connecting | When `read-many.bin` or `batch.bin` is listed |
-| `/telemetry/read-many.bin` | What ReadMany admits: `TRM1`, [ReadManyEncoded.md](ReadManyEncoded.md) | `ReadManyProfile` and `EncodedProfile` | reads | No |
-| `/telemetry/batch.bin` | What Mixed Batch admits: `TBM1`, [MixedBatchEncoded.md](MixedBatchEncoded.md) | `EncodedProfile` | reads | No |
+| `/telemetry/read-many.bin` | What ReadMany admits: `TRM1`, [ReadManyEncoded.md](client/ReadManyEncoded.md) | `ReadManyProfile` and `EncodedProfile` | reads | No |
+| `/telemetry/batch.bin` | What Mixed Batch admits: `TBM1`, [MixedBatchEncoded.md](client/MixedBatchEncoded.md) | `EncodedProfile` | reads | No |
 | `/telemetry/subscribe.bin` | Device-pushed values: the capability on read, the host's subscription on write, both `TSB1`, [DevicePushedValues.md](DevicePushedValues.md) | The application places a `SubscriptionEndpoint` | reads, then writes to subscribe, renew and end | No |
 | `/telemetry/modbus.bin` | The device's Modbus map: `TMB1`, [ModbusMap.md](ModbusMap.md), [`ModbusMapWire.hpp`](../lib/wire/ModbusMapWire.hpp) | `DeviceServer` with `.modbus = true`, or the application places a `modbus::Server`'s `file()` | reads, to show and export the map | No |
 | `/telemetry/rpc.bin` | An RPC mailbox: `TRPC` requests, `TRPS` replies, [RpcMailboxV1.md](RpcMailboxV1.md) | The application places an `RpcMailbox`; this path is the convention, and an application may serve it under another path outside `/telemetry/` | an RPC client writes and reads it | No |
@@ -39,7 +39,7 @@ Things to know about some of these files:
   profile to the session; every later write is refused, and so is a write after
   the profile has served its first encoded request. A profile serves one
   connection: create one per accepted connection
-  ([QtConnectionSession.md](QtConnectionSession.md)).
+  ([QtConnectionSession.md](client/QtConnectionSession.md)).
 - **Identity file.** An `IdentityFile` that was never `set()` serves an empty
   file. A host reads it to its end and takes no bytes as no identity.
 - **Mailbox path.** Several RPC sessions may each serve `/telemetry/rpc.bin` at
@@ -234,10 +234,10 @@ against a real `DeviceServer` with the heap trapped.
 - **The TCP profiles and the identity:**
   [tcp/README.md](../lib/integration/tcp/README.md).
 - **How a connection uses the files:**
-  [QtConnectionSession.md](QtConnectionSession.md).
+  [QtConnectionSession.md](client/QtConnectionSession.md).
 - **ReadMany, Mixed Batch and RPC:**
-  [ReadManyEncoded.md](ReadManyEncoded.md),
-  [MixedBatchEncoded.md](MixedBatchEncoded.md),
+  [ReadManyEncoded.md](client/ReadManyEncoded.md),
+  [MixedBatchEncoded.md](client/MixedBatchEncoded.md),
   [RpcMailboxV1.md](RpcMailboxV1.md), [RpcSessionsV1.md](RpcSessionsV1.md).
 - **The checks:** [tests/device_files](../tests/device_files/README.md) -
   reading, writing and the session against real providers.

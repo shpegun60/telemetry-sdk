@@ -5,7 +5,7 @@
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
 [API Overview](APIOverview.md) · [Guide](README.md) · [Fields](Fields.md) · [Commands](Commands.md) ·
-[Services](Services.md) · [Tables and catalogs](TablesAndCatalogs.md) ·
+[Services](Services.md) · [Tables and catalogs](../TablesAndCatalogs.md) ·
 [API cheat sheet](API-CHEATSHEET.md)
 
 > **One form: a tree of groups, paths and handles.** In a Model built from

@@ -59,7 +59,7 @@ if (!submitted)
 ```
 
 Endpoint names in this fragment are illustrative. The maintained
-[successful example](../tests/batch_static/Example.cpp) uses real generated
+[successful example](../../tests/batch_static/Example.cpp) uses real generated
 endpoints and a native Model. Request arguments use exact declared types and
 lvalue references; implicit numeric conversions and borrowed temporaries are
 rejected at compile time. Void calls have overloads without a placeholder.

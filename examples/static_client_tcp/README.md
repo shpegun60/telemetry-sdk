@@ -25,7 +25,7 @@ const auto& bytes = Server::packedDescriptor;   // write these bytes to pump.bin
 ```
 
 `Emulator.cpp --descriptor pump.bin` does exactly this. (The generator's UDP
-fetch in [CodeGenerator.md](../../doc/CodeGenerator.md) is for a device that
+fetch in [CodeGenerator.md](../../doc/codegen/CodeGenerator.md) is for a device that
 serves it that way; a `DeviceServer` does not.) Then:
 
 ```sh
@@ -50,7 +50,7 @@ The client includes `pump_api/ClientBindings.hpp` from `pump-sdk/cpp`.
    `client.prepareHandoff(...)` and `transport.sendStaged()`. The transport's
    `packetAccepted` goes to `client.onSendAccepted(...)` and its
    `packetReceived` to `client.onReply(...)`. The rules behind these calls are
-   in [AsyncClient.md](../../doc/AsyncClient.md#packet-port-and-time).
+   in [AsyncClient.md](../../doc/client/AsyncClient.md#packet-port-and-time).
 
 Requests can be queued at once (up to the queue size, 16 here); they are sent
 one after another and complete in order. A refusal that needs no device - a

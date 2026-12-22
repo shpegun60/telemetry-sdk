@@ -3,7 +3,7 @@
 [User guide](README.md) · [Documentation index](../README.md) · [API cheatsheet](API-CHEATSHEET.md)
 
 [Fields](Fields.md) · [Commands](Commands.md) · [Services](Services.md) ·
-[Tables and catalogs](TablesAndCatalogs.md) · [Model](Model.md) ·
+[Tables and catalogs](../TablesAndCatalogs.md) · [Model](Model.md) ·
 [Codec and Workspace](CodecAndWorkspace.md) · [Resources](Resources.md) ·
 [Descriptor and Values](DescriptorAndValues.md) · [Flat runtime API](FlatNative.md)
 
@@ -127,8 +127,8 @@ await dynamicClient.endpoint('adc/Config.rateHz').read();
 The Static client has no member path: read the Field and take the member. A
 wrong path is a build error (C++), a type error (TS) or the refusal
 `No endpoint at path "..."` (JS, Dynamic, Qt).
-[The generated and Dynamic clients' handles](../GeneratedNamesAndHandles.md),
-[QtConnectionSession](../QtConnectionSession.md),
+[The generated and Dynamic clients' handles](../codegen/GeneratedNamesAndHandles.md),
+[QtConnectionSession](../client/QtConnectionSession.md),
 [a client without the SDK](ReadingAFieldByHand.md).
 
 ## Type names

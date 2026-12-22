@@ -129,10 +129,10 @@ starts with `qt_`.
 | `resource` | `resource/*`, `resource/protocol/Wire.hpp`, `Packets.hpp` | - | Files, providers and the Resource packet bytes (the old `resource_wire`) |
 | `resource_protocol` (compiled) | `resource/protocol/Protocol.hpp` | `resource` | The generic file protocol processor |
 | `wire` | `wire/EncodedWire.hpp`, `ReadManyWire.hpp`, `BatchWire.hpp`, `SubscribeWire.hpp`, `RpcWire.hpp`, `IdentityWire.hpp`, `ModbusMapWire.hpp`, `integration/telemetry/v3/ValuesFormat.hpp` | - | The byte contracts: TEQ1 with ReadMany, Batch and Subscribe, RPC, the identity file, the Modbus map, the values file layout |
-| `client` | `client/*`, `integration/read_many/StaticClient.hpp`, `integration/batch/StaticClient.hpp` | `common`, `wire` | The portable client and its one FIFO, with typed ReadMany and Mixed Batch over generated or handwritten Codec policies ([Typed ReadMany](StaticReadMany.md), [Typed Mixed Batch](StaticBatch.md)) |
-| `dynamic_client` | `integration/dynamic/*`, `integration/read_many/Client.hpp`, `Watch.hpp`, `integration/batch/Client.hpp` | `runtime`, `client` | The runtime client over `runtime`, with ReadMany, the Watch by paths and Mixed Batch ([DynamicClient](DynamicClientUsage.md), [ReadMany](ReadManyEncoded.md), [Mixed Batch](MixedBatchEncoded.md)) |
-| `inspector` | `integration/inspector/*` | `dynamic_client` | A bounded owned snapshot and lazy value navigation; read-only ([Inspector](InspectorModel.md)) |
-| `workbench` | `integration/workbench/*`, `integration/read_many/Workbench.hpp`, `integration/batch/Workbench.hpp` | `inspector` | Field edits, Write/Refresh, Command and Service, and the ReadMany and Mixed Batch bridges over the one FIFO ([Workbench](Workbench.md), [Scalar Watchlist](ReadManyWatchlist.md)) |
+| `client` | `client/*`, `integration/read_many/StaticClient.hpp`, `integration/batch/StaticClient.hpp` | `common`, `wire` | The portable client and its one FIFO, with typed ReadMany and Mixed Batch over generated or handwritten Codec policies ([Typed ReadMany](client/StaticReadMany.md), [Typed Mixed Batch](client/StaticBatch.md)) |
+| `dynamic_client` | `integration/dynamic/*`, `integration/read_many/Client.hpp`, `Watch.hpp`, `integration/batch/Client.hpp` | `runtime`, `client` | The runtime client over `runtime`, with ReadMany, the Watch by paths and Mixed Batch ([DynamicClient](client/DynamicClientUsage.md), [ReadMany](client/ReadManyEncoded.md), [Mixed Batch](client/MixedBatchEncoded.md)) |
+| `inspector` | `integration/inspector/*` | `dynamic_client` | A bounded owned snapshot and lazy value navigation; read-only ([Inspector](client/InspectorModel.md)) |
+| `workbench` | `integration/workbench/*`, `integration/read_many/Workbench.hpp`, `integration/batch/Workbench.hpp` | `inspector` | Field edits, Write/Refresh, Command and Service, and the ReadMany and Mixed Batch bridges over the one FIFO ([Workbench](client/Workbench.md), [Scalar Watchlist](ReadManyWatchlist.md)) |
 | `files_client` | `integration/files/Client.hpp`, `Discovery.hpp`, `integration/encoded/Subscriber.hpp` | `client`, `resource`, `wire` | The device's files over the client's queue, `DescriptorDiscovery` without Qt or heap, and the pushed-values `Subscriber` |
 | `files_workbench` | `integration/files/Workbench.hpp` | `files_client`, `workbench` | The same over the Workbench's FIFO; separate so `workbench` needs no `resource` |
 | `resource_adapter` (compiled) | `integration/telemetry/v3/DescriptorFile.hpp`, `ValuesFile.hpp`, `IdentityFile.hpp`, `integration/encoded/Subscription.hpp` | `core`, `resource`, `wire` | The Descriptor, Values and identity files and the pushed-values endpoint |
@@ -153,7 +153,7 @@ starts with `qt_`.
 | `qt_transport` | `integration/qt/DeviceTransport.hpp`, `DescriptorBootstrap.hpp`, `Link.hpp`, `LinkTransport.hpp`, `SessionTransport.hpp` | `client`, `resource`, `wire`, `link`, `files_client`, Qt Core | The host transport boundary, over any link and framer |
 | `qt_tcp_transport` | `integration/qt/TcpTransport.hpp`, `TcpLink.hpp` | `qt_transport`, `tcp_link`, Qt Network | The Qt TCP carrier |
 | `qt_serial_transport` | `integration/qt/SerialTransport.hpp` | `qt_transport`, Qt SerialPort | The UART adapter, COBS built privately |
-| `qt_connection` | `integration/qt/ConnectionStorage.hpp`, `ConnectionSession.hpp`, `Values.hpp` | `qt_tcp_transport`, `workbench`, `files_workbench`, `encoded_backend`, `values_reader`, Qt | One owned host session ([ConnectionSession](QtConnectionSession.md)) |
+| `qt_connection` | `integration/qt/ConnectionStorage.hpp`, `ConnectionSession.hpp`, `Values.hpp` | `qt_tcp_transport`, `workbench`, `files_workbench`, `encoded_backend`, `values_reader`, Qt | One owned host session ([ConnectionSession](client/QtConnectionSession.md)) |
 | `qt_device_server` | `integration/qt/DeviceListener.hpp` | `device_server`, Qt Network | A TCP port for a `DeviceServer` on a computer |
 | `device`, `host` | `telemetry/Device.hpp`, `telemetry/Host.hpp` | see below | The two sets |
 
@@ -191,7 +191,7 @@ implementation privately. Installed serial consumers need Qt and the SDK prefix,
 without a COBS checkout. Select Qt components explicitly in downstream
 `find_package(Telemetry ... COMPONENTS ...)`; requesting only `client` does not
 search for Qt, even when the prefix also contains transport libraries. See
-[Qt transport](QtTransport.md) for source and installed builds.
+[Qt transport](client/QtTransport.md) for source and installed builds.
 `rpc_server` supplies the mailbox provider with `core`, `resource` and `wire`;
 it does not compile the generic Resource packet processor. `rpc_sessions` adds
 `resource_protocol` because the session pool actually routes Resource packets.
@@ -209,7 +209,7 @@ The header-only `runtime` component inspects Descriptor v3 and canonical payload
 and stages transactional edits of those values.
 It has no dependency on reflection, Model, Codec, Resource, Client or Integration.
 Its public types share only the fixed wire kinds and limits used by native types.
-See [Runtime schema](RuntimeSchema.md) for workspace and borrowed-buffer lifetimes.
+See [Runtime schema](client/RuntimeSchema.md) for workspace and borrowed-buffer lifetimes.
 Two components are sets rather than parts, for the two programs a newcomer
 writes. `device` brings `device_server` and its dependencies and installs
 `<telemetry/Device.hpp>`: the Model, its descriptor, `tcp::DeviceServer` and
@@ -222,11 +222,11 @@ CMake compiles a device from one source, `lib/telemetry/DeviceSources.cpp`
 
 The optional `dynamic_client` component binds `runtime` to `client`, privately
 using the existing FIFO. It includes no Model, Resource or Qt; choose a transport
-backend separately. See [Using DynamicClient](DynamicClientUsage.md). It carries the
+backend separately. See [Using DynamicClient](client/DynamicClientUsage.md). It carries the
 Encoded scalar batch mapping (ReadMany) over the same private FIFO and ordered
 FieldRead/FieldWrite/Command/Service requests (Mixed Batch); both are headers that
 add `wire` only. Select a concrete enabled Encoded backend separately. See
-[ReadMany](ReadManyEncoded.md) and [Mixed Batch](MixedBatchEncoded.md). Its `Watch.hpp`
+[ReadMany](client/ReadManyEncoded.md) and [Mixed Batch](client/MixedBatchEncoded.md). Its `Watch.hpp`
 reads the Fields a device pushes - ReadMany items - by path: `BasicWatchPaths`
 ([Device-pushed values](DevicePushedValues.md)). `batch_server` selects the
 transport-independent executor and its explicit Encoded admission mapping; selecting
@@ -234,7 +234,7 @@ transport-independent executor and its explicit Encoded admission mapping; selec
 The `client` component provides, beside the FIFO, typed scalar ReadMany for generated
 or handwritten Codec policies and the same ordered operations with typed requests and
 caller-owned response slots. Neither needs RuntimeSchema, a Model or UI headers. See
-[Typed ReadMany](StaticReadMany.md) and [Typed Mixed Batch](StaticBatch.md).
+[Typed ReadMany](client/StaticReadMany.md) and [Typed Mixed Batch](client/StaticBatch.md).
 The optional `workbench` component reuses Inspector ownership and the same client
 FIFO for transactional Field edits, Write/Refresh, Command execution and Service calls,
 and carries the snapshot-preserving background reads and the Mixed Batch requests
@@ -242,11 +242,11 @@ and carries the snapshot-preserving background reads and the Mixed Batch request
 Its shared request editor has no independent scheduler or storage allocation.
 Service responses use an explicitly supplied caller-owned buffer and the same
 SnapshotStore implementation as Field snapshots.
-It has no Qt, native Model, Resource or concrete backend dependency. See [Workbench](Workbench.md).
+It has no Qt, native Model, Resource or concrete backend dependency. See [Workbench](client/Workbench.md).
 The optional `inspector` component adds a bounded, owned snapshot and lazy value
 navigation to `dynamic_client`. It lists all endpoint categories but issues only
 FieldRead operations. It has no Qt, Resource, native Model or concrete transport
-dependency. See [Inspector Model](InspectorModel.md) for ownership and lifecycle.
+dependency. See [Inspector Model](client/InspectorModel.md) for ownership and lifecycle.
 The optional `tcp_server` component frames existing Resource and TEQ1 packets
 into caller-owned storage and invokes the existing dispatchers. Its dependencies
 are `resource_protocol` and `encoded_server`; it creates no socket, task, heap
@@ -311,7 +311,7 @@ original source identity; this refactoring does not establish new board results.
 
 ## Optional owned Qt connection
 
-`qt_connection` exports [ConnectionSession](QtConnectionSession.md), one host
+`qt_connection` exports [ConnectionSession](client/QtConnectionSession.md), one host
 owner/FIFO and its Resource/Encoded TCP reference profile. `qt_tcp_transport`
 exports only the Qt Network carrier; `tcp_wire` holds framing without native
 server dependencies. A host transport is a link plus a framer: `link` holds the

@@ -49,7 +49,7 @@ potentially mutating (see [JS Batch](JsBatch.md)).
 The owner explicitly admits an immutable **TBM1** record for its Model fingerprint
 and nonzero session. TRM1 does not enable Mixed Batch. `EncodedProfile` serves
 the record as `/telemetry/batch.bin`, the path a `ConnectionSession` looks for
-([device file conventions](DeviceFileConventions.md)); other hosts may use an
+([device file conventions](../DeviceFileConventions.md)); other hosts may use an
 application-selected Resource file or another existing trusted discovery path.
 The library adds no Resource tag, connection or discovery queue.
 
@@ -136,7 +136,7 @@ target_link_libraries(app PRIVATE Telemetry::dynamic_client Telemetry::encoded_b
 # A local server additionally selects Telemetry::batch_server.
 ```
 
-The [complete Host example](../examples/batch/Host.cpp) executes all four kinds
+The [complete Host example](../../examples/batch/Host.cpp) executes all four kinds
 and reads back the resulting value. Once admitted, its submission is simply:
 
 ```cpp
@@ -193,7 +193,7 @@ physical TX/DMA release.
 
 ## Validation boundary
 
-The maintained [Batch tests](../tests/batch/README.md) cover the byte contract,
+The maintained [Batch tests](../../tests/batch/README.md) cover the byte contract,
 global preflight, real Host Model execution, lifecycle, retries and installed
 components. ARM compile/link and compiler stack records are offline evidence,
 not physical execution or whole-firmware RAM/Flash measurements. This stage does

@@ -11,7 +11,7 @@ and the group namespaces hold their endpoint constants without a family level
 (`codec::encode(adc::Calibrate, request, bytes)`; for a flat descriptor one
 group per catalog name). Named types are `types::adc::Config`. See [type names, group trees and endpoint
 handles](GeneratedNamesAndHandles.md) and the
-[API map](user/APIOverview.md#одна-операція-в-чотирьох-місцях). The examples
+[API map](../user/APIOverview.md#одна-операція-в-чотирьох-місцях). The examples
 below use the `device` group's constants (`device::Inspect`) of a flat
 fixture.
 
@@ -71,7 +71,7 @@ NaNs. It is allocation-free, uses the existing generated adapter/writer, and
 adds no RuntimeSchema, Qt, transport or hidden scratch DTO. Zero-byte structures
 and arrays remain valid. Ordinary output without this opt-in is unchanged.
 
-The [focused suite](../tests/cpp_wire_editing/README.md) covers nested types,
+The [focused suite](../../tests/cpp_wire_editing/README.md) covers nested types,
 canonical/overlap failures, exact float bits, no-heap controls and ARM probes.
 
 ## Direct Encoded dispatch
@@ -119,5 +119,5 @@ so this optional native Codec route does not depend on magic_enum's search
 range. Include that header for direct `telemetry::encode` on generated DTOs;
 RpcBindings includes it automatically. The standalone route does not need it.
 
-See the [complete examples](../examples/codegen_cpp/README.md) and
+See the [complete examples](../../examples/codegen_cpp/README.md) and
 [schema compatibility contract](GeneratedSchemaCompatibility.md).

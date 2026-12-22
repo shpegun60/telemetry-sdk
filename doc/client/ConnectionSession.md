@@ -50,7 +50,7 @@ try {
 
 Dynamic values remain `unknown` in TypeScript. Inspect the schema and narrow values
 before using them. There is no implicit static-to-dynamic fallback on mismatch.
-See the [complete runnable consumer](../examples/connection_session/README.md).
+See the [complete runnable consumer](../../examples/connection_session/README.md).
 
 ## Operations and results
 
@@ -196,8 +196,8 @@ transport. Return an `OwnedConnection` with checked peer identity, nonzero sessi
 fence. A rejected open must clean up all partially acquired resources. A candidate
 replacing an old connection must supply the exact old peer/session it supersedes.
 The adapter is trusted to establish the claimed remote lease; a boolean inferred
-from socket close is insufficient. See the installed [public declarations](../web/Session.d.ts)
-and [deterministic acceptance tests](../tests/connection_session/README.md).
+from socket close is insufficient. See the installed [public declarations](../../web/Session.d.ts)
+and [deterministic acceptance tests](../../tests/connection_session/README.md).
 
 This first stage adds no Qt provider, Configurator or panel ownership system.
 Those belong to Telemetry UX and can share this Session rather than creating

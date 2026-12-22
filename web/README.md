@@ -11,7 +11,7 @@ installs this package from git. Edit the `.ts`, never the emitted files, then ru
 checkout); without `--update` it fails when a committed file differs from a fresh
 build, which every suite that compiles the runtime runs.
 
-For an owned host connection, start with [Connection Session](../doc/ConnectionSession.md):
+For an owned host connection, start with [Connection Session](../doc/client/ConnectionSession.md):
 `connectStatic({sdk, transport})` or `connectDynamic({transport})`, using the named
 `demoWebSocket(origin)` reference-server profile or a custom `ConnectionProfile`.
 It coordinates the existing FIFO, bootstrap, cancellation and local close. Advanced
@@ -27,7 +27,7 @@ queue, transport or connection lifecycle.
 over that parser and the existing asynchronous client FIFO. Bind the validated
 model and exact peer header, cache endpoint handles, and use ordinary runtime
 values for all supported operations. See the [checked usage and lifecycle
-contract](../doc/DynamicJsClient.md) and [native parity tests](../tests/client_dynamic_web/README.md).
+contract](../doc/client/DynamicJsClient.md) and [native parity tests](../tests/client_dynamic_web/README.md).
 It introduces no DOM/Qt dependency or second execution engine.
 
 `valueLimits(model, path)` gives the range, unit and default a device declares
@@ -69,7 +69,7 @@ option automatically. Default generated output is unchanged.
 
 For asynchronous Field/Command/Service requests, use the shared
 [Client runtime](../lib/client/web/README.md) under `lib/client/web`. For known
-schemas, the [generator](../doc/CodeGenerator.md) can instead emit standalone
+schemas, the [generator](../doc/codegen/CodeGenerator.md) can instead emit standalone
 TypeScript/JavaScript types and codecs. These are distinct usage paths, not
 separate implementations of the client FIFO.
 

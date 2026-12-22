@@ -14,7 +14,7 @@ application Aggregate/Snapshot Field when values must represent one instant.
 For one Field, normal FieldRead remains smaller. This adapter adds no implicit
 fan-out or polling scheduler, and RPC does not support this operation.
 [JS/TS ReadMany](JsReadMany.md) uses the same Encoded mapping. The optional
-[Qt/QML Watchlist](ReadManyWatchlist.md) and
+[Qt/QML Watchlist](../ReadManyWatchlist.md) and
 [browser Configurator](https://github.com/shpegun60/telemetry-ux/blob/main/web/README.md)
 provide polling above the existing FIFO. Device firmware enables ReadMany
 explicitly, as in the optional NUCLEO profile. Existing Inspector/Workbench and
@@ -32,11 +32,11 @@ Select the CMake components `dynamic_client` (it was `read_many_client`) and `en
 selects `encoded_server`, and a protocol-free core-only caller selects `core`.
 Selecting `core` alone links no batch objects.
 Resource is not required to execute
-ReadMany. The [host example](../examples/read_many/Host.cpp) also demonstrates
+ReadMany. The [host example](../../examples/read_many/Host.cpp) also demonstrates
 discovery of an ordinary application-owned `resource::BytesFile` capability.
 
 The optional client header is
-[`integration/read_many/Client.hpp`](../lib/integration/read_many/Client.hpp).
+[`integration/read_many/Client.hpp`](../../lib/integration/read_many/Client.hpp).
 The base `dynamic_client` target still compiles without any wire, Resource,
 Native Codec, Qt or server headers. It owns the only client and queue; the
 ReadMany functions have no independent client object or scheduler.
@@ -124,7 +124,7 @@ stack during completion. ARM compiler frame records are retained separately.
 
 ## Capability record: TRM1
 
-The standalone [wire helper](../lib/wire/ReadManyWire.hpp) reads/writes exactly
+The standalone [wire helper](../../lib/wire/ReadManyWire.hpp) reads/writes exactly
 24 little-endian bytes. Prototype `RCP0`/`RMX0` records are not production data.
 
 | Offset | Bytes | Meaning |
@@ -143,7 +143,7 @@ Limits apply independently: the advertised item count need not fit every
 possible collection into the byte budget. The application binds this record to
 its Model. The record carries no path, and the Descriptor and Resource wire
 formats gain no tags. The TCP profiles serve it as `/telemetry/read-many.bin`, the path a
-`ConnectionSession` looks for ([device file conventions](DeviceFileConventions.md));
+`ConnectionSession` looks for ([device file conventions](../DeviceFileConventions.md));
 an application that discovers it some other way may name its file as it likes.
 The server trusts that application binding; it does not reserialize/hash a
 Descriptor on every read.
@@ -187,7 +187,7 @@ The old five-argument Encoded dispatcher remains batch-disabled. The opt-in
 overload takes the admitted capability as its sixth argument; its implementation
 is a separate archive object. Legacy roots do not pull the batch executor.
 
-The transport-independent [`readManyEncoded()`](../lib/telemetry/encoded/ReadMany.hpp)
+The transport-independent [`readManyEncoded()`](../../lib/telemetry/encoded/ReadMany.hpp)
 performs all count/duplicate/overlap/metadata/response-capacity/workspace checks
 before the first getter. Worst-case reply space is `2 + 8*N + sum(widths)`;
 scratch is the maximum existing getter requirement, checked against remaining
@@ -210,16 +210,16 @@ does not guarantee coherent readings, exactly-once getters or automatic fallback
 
 ## Qualification
 
-See [maintained tests](../tests/read_many/README.md) for real Model/Encoded/FIFO,
+See [maintained tests](../../tests/read_many/README.md) for real Model/Encoded/FIFO,
 phase-specific deadlines, malformed replies, allocation traps, relocated consumers
 and offline ARM selected roots. Existing DynamicClient, Inspector/Workbench,
 generated SDK and wire-freeze regressions remain independent.
 
-The optional [UART console example](../examples/read_many_uart/README.md) uses
+The optional [UART console example](../../examples/read_many_uart/README.md) uses
 the existing serial transport, Resource discovery and the same DynamicClient
-FIFO. The [NUCLEO-H7S3L8 qualification](evidence/read-many-uart-2026-11-01/README.md)
+FIFO. The [NUCLEO-H7S3L8 qualification](../evidence/read-many-uart-2026-11-01/README.md)
 records physical 8/12/16/32-field batches, controlled timeout/recovery and
 byte-verified original Flash restoration. Sustained UART/DMA/cache load, physical
 cable interruption remain separate hardware qualification work. The
-[Inspector watchlist](ReadManyWatchlist.md) is implemented separately in UX;
+[Inspector watchlist](../ReadManyWatchlist.md) is implemented separately in UX;
 its host tests do not extend those historical hardware results.

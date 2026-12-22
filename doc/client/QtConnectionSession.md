@@ -75,12 +75,12 @@ condition of either.
   `rename()`. An RPC mailbox such as `/telemetry/rpc.bin` is written through the
   same API by its client. `protocolFile(path)` tells a program which files these
   are, so it does not offer such a write. The advanced `workbench()` seam reaches
-  the same queue without this check. [Device file conventions](DeviceFileConventions.md)
+  the same queue without this check. [Device file conventions](../DeviceFileConventions.md)
   lists every file.
 
 ### The device's Modbus map
 
-When the device lists `/telemetry/modbus.bin` ([ModbusMap.md](ModbusMap.md),
+When the device lists `/telemetry/modbus.bin` ([ModbusMap.md](../ModbusMap.md),
 `wire/ModbusMapWire.hpp`), the session reads it once the connection is ready,
 after the identity: its requests wait while the identity's are due or in
 flight. A files-only connection has no descriptor to join the map to, so it
@@ -109,7 +109,7 @@ does not read it. The map is never a condition of the connection.
 `endpoint(path)` resolves a Field, a Command or a Service once against this
 connection: `group/.../name`, then `.member` and `[i]` for part of a Field.
 Its calls go through the session's own queue, so nothing waits for `wake()`.
-Values come and go in Qt's shapes ([qt/Values.hpp](../lib/integration/qt/Values.hpp)):
+Values come and go in Qt's shapes ([qt/Values.hpp](../../lib/integration/qt/Values.hpp)):
 
 | Device type | Read (`toVariant`) | Written from |
 | --- | --- | --- |
@@ -161,7 +161,7 @@ session.endpoint("adc/Scale").call(QVariantMap{{"factor", 2}}, done);
 ### Device-pushed values: `watch()`
 
 When the device lists `/telemetry/subscribe.bin`
-([DevicePushedValues.md](DevicePushedValues.md)), the session reads its
+([DevicePushedValues.md](../DevicePushedValues.md)), the session reads its
 capability as the connection becomes ready; `pushSupported()` turns true a
 moment after `ready()`, with `admissionChanged()`, and `pushCapability()` holds
 it. A device without the file, or with one this side cannot read, is polled as
@@ -564,7 +564,7 @@ telemetry::integration::tcp::Server server{model, workspace, profile, rx, tx};
 It shares the existing one-time Resource session provider with ReadMany and adds
 the TBM1 file and Batch dispatch route. The old `ReadManyProfile` constructor
 keeps its ReadMany-only behavior and no Batch dispatcher link root. See the
-[installed Qt Batch tests](../tests/qt_batch/README.md). RPC and UART bootstrap
+[installed Qt Batch tests](../../tests/qt_batch/README.md). RPC and UART bootstrap
 are not extended by this optional TCP profile.
 
 ## Validation boundary

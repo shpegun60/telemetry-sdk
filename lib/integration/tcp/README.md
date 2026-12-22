@@ -260,7 +260,7 @@ the optional Server constructor. One Resource session WRITE binds both
 capabilities; op5 routes ReadMany and op6 routes Mixed Batch using that same
 session and replay guard. `ReadManyProfile` keeps its previous read-only profile.
 The legacy constructors do not acquire Batch link roots. See
-[Qt connection](../../../doc/QtConnectionSession.md#optional-mixed-batch) and
+[Qt connection](../../../doc/client/QtConnectionSession.md#optional-mixed-batch) and
 [installed consumer tests](../../../tests/qt_batch/README.md).
 
 **The device's own files beside a profile's.**

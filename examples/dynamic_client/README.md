@@ -26,4 +26,4 @@ cmake --build /tmp/telemetry-dynamic-example
 This is a synchronous host transport example. An asynchronous UART/DMA port must
 retain its own TX copy until physical release, exclude old frames and close the
 old peer session before confirming quiescence. See the
-[client contract](../../doc/DynamicClient.md) for invalidation and recovery.
+[client contract](../../doc/client/DynamicClient.md) for invalidation and recovery.

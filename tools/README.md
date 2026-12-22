@@ -1,6 +1,6 @@
 # Maintained host tools
 
-The [Telemetry code generator](../doc/CodeGenerator.md) runs directly from the
+The [Telemetry code generator](../doc/codegen/CodeGenerator.md) runs directly from the
 repository root with Python 3.10 or newer:
 
 ```sh

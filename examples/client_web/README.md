@@ -61,7 +61,7 @@ The example explicitly selects 500 ms for the reply and 30000 ms overall;
 library defaults remain 100 ms reply / three retries and 5000 ms overall on the
 web. For UART the reply budget starts before physical TX completion and must
 cover the framed request, server work, framed response and scheduling margin.
-See the [UART budget calculation](../../doc/AsyncClient.md#uart-reply-budget-and-overall-deadline);
+See the [UART budget calculation](../../doc/client/AsyncClient.md#uart-reply-budget-and-overall-deadline);
 500 ms is an example profile, not a bound for arbitrary transports or DTOs.
 
 RPC retries only the same active Resource packet with the

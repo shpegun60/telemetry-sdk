@@ -78,7 +78,7 @@ import {connectStatic, connectDynamic, demoWebSocket} from 'telemetry-sdk';
 ```
 
 `telemetry-sdk/client` retains the low-level client exports. The optional
-[connection Session](ConnectionSession.md) coordinates bootstrap, admission and
+[connection Session](client/ConnectionSession.md) coordinates bootstrap, admission and
 local cleanup over the same FIFO, with `telemetry-sdk/session` and
 `telemetry-sdk/transports/websocket` as explicit subpaths.
 The runtime modules need no Qt or `document`/UI framework. They use standard
@@ -114,7 +114,7 @@ canonical client source/distribution assets packaged in the wheel; an SDK
 checkout is not required at generation time. Missing installed assets produce
 an error before output publication. `--structural-metadata` is opt-in and leaves
 the normal generated files unchanged. `--check` verifies existing owned output
-without rewriting it. See [code generation](CodeGenerator.md) for output ownership.
+without rewriting it. See [code generation](codegen/CodeGenerator.md) for output ownership.
 
 The QML target, the browser starter and the optional `telemetry-ux-codegen`
 extension that emitted them left with the Static GUI (the client's ROADMAP B5),

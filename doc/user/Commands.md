@@ -321,7 +321,7 @@ not call a command; a command runs only when your visitor calls
 `definition.call`. `forEachWhile` supports the same typed visitor forms;
 `forEachEntry` passes metadata and does not run the Command. A while-result of
 true means a full walk, an empty table included, false a requested stop. Details:
-[Tables and catalogs](TablesAndCatalogs.md#обійти-definitions-або-metadata).
+[Tables and catalogs](../TablesAndCatalogs.md#обійти-definitions-або-metadata).
 
 <a id="typed-call-з-runtime-id"></a>
 

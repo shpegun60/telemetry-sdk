@@ -33,7 +33,7 @@ installed SDK by [tests/modbus_map](../tests/modbus_map/README.md).
 MB-1c's SDK part is built: the host parser `wire/ModbusMapWire.hpp`
 (component `wire`, checked by tests/modbus_server) and
 `ConnectionSession`'s `modbusMapState()`, `modbusMap()` and
-`modbusMapProblem()` ([QtConnectionSession.md](QtConnectionSession.md#the-devices-modbus-map)),
+`modbusMapProblem()` ([QtConnectionSession.md](client/QtConnectionSession.md#the-devices-modbus-map)),
 checked over TCP by tests/device_files (`ModbusMap.cpp`).
 
 MB-1d's SDK part is built, 12 December 2026: Commands and Services on the map

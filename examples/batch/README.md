@@ -25,4 +25,4 @@ TBM1 and local backend support are explicitly enabled. Default EncodedBackend
 does not retry. Choosing RetryingEncodedBackend permits repeated execution and
 requires the application's agreement; this is not an exactly-once transaction.
 There is no socket, physical board, second FIFO or hidden transport here.
-See the [full contract](../../doc/MixedBatchEncoded.md).
+See the [full contract](../../doc/client/MixedBatchEncoded.md).

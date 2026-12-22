@@ -122,7 +122,7 @@ must not break the check of the exact U64/S64 text through old row numbers.
 
 The experiments made before ReadMany was chosen, and two superseded roadmaps,
 left the checkout (AC-1h decisions 2 and 8). Their measured results are kept in
-[ReadManyEvidence.md](ReadManyEvidence.md); everything else is in Git history
+[ReadManyEvidence.md](client/ReadManyEvidence.md); everything else is in Git history
 (SDK `1443176`) and in a local archive:
 
 ```text
@@ -134,7 +134,7 @@ C:/Users/admin/Documents/telemetry-artifacts/2026-12-20-ac1h-experiments-1443176
 Retired: `examples/read_many_mapping`, `tests/read_many_mapping`,
 `doc/ReadManyMapping.md`, `examples/read_comparison`, `tests/read_comparison`,
 `doc/ReadComparison.md`, `doc/ReadMany.md` (its limits table moved into
-[ReadManyEncoded.md](ReadManyEncoded.md#workload-and-limits)),
+[ReadManyEncoded.md](client/ReadManyEncoded.md#workload-and-limits)),
 `doc/SdkUxRoadmap.md` and `doc/HostApiRoadmap.md`. Their CI steps were removed.
 One file stays: the 32-value data model of the comparison is the fixture of
 `tests/read_many` and now lives there as `tests/read_many/DataModel.hpp`.

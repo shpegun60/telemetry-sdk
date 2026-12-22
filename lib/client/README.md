@@ -12,5 +12,5 @@ Backend adapters live in Integration: `<integration/encoded/Backend.hpp>` and
 The native RPC packet engine remains in `rpc/RpcClient.cpp`; its typed API
 also includes the native codec and Resource packet contracts.
 
-See the [client contracts](../../doc/AsyncClient.md),
+See the [client contracts](../../doc/client/AsyncClient.md),
 [web runtime](web/README.md), and [examples](../../examples/async_client/README.md).

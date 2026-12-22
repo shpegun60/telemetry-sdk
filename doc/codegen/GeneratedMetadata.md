@@ -76,7 +76,7 @@ separate overlays. They cannot grant write permissions or replace wire
 validation. Metadata alone does not create a GUI, open a session, download a
 Descriptor or prove that a connected peer matches the generated schema.
 
-[Qualification](../tests/sdk_metadata/README.md) checks independent Descriptor
+[Qualification](../../tests/sdk_metadata/README.md) checks independent Descriptor
 fixtures, every record through actual C++/JS/TS consumers, immutability,
 standalone headers, output ownership and selected Cortex-M7 roots.
-[Installed SDK packages](SDKPackages.md) describe the host-tool distribution.
+[Installed SDK packages](../SDKPackages.md) describe the host-tool distribution.

@@ -20,4 +20,4 @@ cmake --build /external/example
 Output includes `Energy=18446744073709551615` without a floating conversion.
 Views are borrowed inside the completion. The synchronous port owns its TX copy;
 an asynchronous/DMA port must retain that copy until physical TX release.
-See [wire and lifecycle contract](../../doc/ReadManyEncoded.md).
+See [wire and lifecycle contract](../../doc/client/ReadManyEncoded.md).

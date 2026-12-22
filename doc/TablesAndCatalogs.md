@@ -2,14 +2,14 @@
 
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
-[API Overview](APIOverview.md) · [Guide](README.md) · [Native reference](NativeApi.md) ·
-[API cheat sheet](API-CHEATSHEET.md) · [Architecture](../Architecture.md)
+[API Overview](user/APIOverview.md) · [Guide](user/README.md) · [Native reference](user/NativeApi.md) ·
+[API cheat sheet](user/API-CHEATSHEET.md) · [Architecture](Architecture.md)
 
 > **Internal: this page describes the catalog engine under the group tree, not a public API.**
 > A device is described by a tree of groups (`ts::group(name, items...)`,
 > `Model{branches...}`) and endpoints are addressed by path and handles
-> ([Model: group tree](Model.md#group-tree-модель-із-файлів-гілок),
-> [one operation in four places](APIOverview.md#one-operation-in-four-places)).
+> ([Model: group tree](user/Model.md#group-tree-модель-із-файлів-гілок),
+> [one operation in four places](user/APIOverview.md#one-operation-in-four-places)).
 > `FieldCatalogTable`, `CommandCatalogTable`, `ServiceCatalogTable`,
 > `group(name, table)`, `emptyFields`, `emptyCommands`, `makeId` and
 > `CatalogModel` live in `telemetry::detail`; only the engine's own checks name
@@ -17,20 +17,20 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 > `ServiceTable`) and the runtime-ID access that `model.fields()`, `commands()`
 > and `services()` give to the model's catalogs. A group of the tree is a row of
 > each catalog, and `ts::idOf<model, "path">()` gives the PackedId
-> ([WireV3: PackedId](../WireV3.md#packedid)). [Migration](../StructuredTelemetryV3MigrationGuide.md#one-way-the-group-tree-paths-and-handles).
+> ([WireV3: PackedId](WireV3.md#packedid)). [Migration](StructuredTelemetryV3MigrationGuide.md#one-way-the-group-tree-paths-and-handles).
 
-The optional level over catalogs is the [Model](Model.md). Local native access
+The optional level over catalogs is the [Model](user/Model.md). Local native access
 needs no catalogs or Model; global native IDs need catalogs but no Model either.
 Canonical byte operations and caller-owned scratch are described in
-[Codec and Workspace](CodecAndWorkspace.md).
+[Codec and Workspace](user/CodecAndWorkspace.md).
 
 A definition describes one endpoint. A local table keeps definitions in their
 declaration order; a catalog table groups named local tables. These objects give
 a compile-time typed call and checked runtime selection to the same callbacks.
 The complete example with every family is
-[Native.cpp](../../examples/user_guide/Native.cpp); a multi-file layout,
-[Api.cpp](../../examples/device_integration/Api.cpp). Start with
-[NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp) when you need only C++
+[Native.cpp](../examples/user_guide/Native.cpp); a multi-file layout,
+[Api.cpp](../examples/device_integration/Api.cpp). Start with
+[NativeOnly.cpp](../examples/user_guide/NativeOnly.cpp) when you need only C++
 read, write and call without a Model, Workspace or encoded dispatch.
 
 ## Navigation
@@ -73,7 +73,7 @@ chain.
 
 Below are the complete declarations of a simple consumer; the statements in the
 following fragments use these named objects. For a runnable `main` and the whole
-check use [Native.cpp](../../examples/user_guide/Native.cpp).
+check use [Native.cpp](../examples/user_guide/Native.cpp).
 
 ```cpp
 #include <telemetry/Telemetry.hpp>
@@ -149,7 +149,7 @@ shared `ServiceCallStatus`. A Command returns one `CommandCallStatus`. An exact
 Request, Response or ownership mismatch gives `SignatureMismatch` before the
 callback; an invalid or absent ID gives `NotFound`. The borrowed lifetime and
 synchronization rules are kept, and the facade adds no response copy, move or
-heap. Signatures and the mapping: [flat runtime API](FlatNative.md).
+heap. Signatures and the mapping: [flat runtime API](user/FlatNative.md).
 
 The low-level Command `callRaw` and Service `callRaw<Result>` take one exact
 native Request and the caller's exact result wrapper. `NotFound` means an
@@ -158,7 +158,7 @@ or Result, without the callback. A selection `Ok` delivers the endpoint's
 result, `Busy` and `Unavailable` too; the outer `hasValue()` is not the Service
 payload's `hasValue()`. For custom typed branches there is `visit`; for bytes,
 the encoded index. Getter ownership and result handling are in the
-[Native API](NativeApi.md).
+[Native API](user/NativeApi.md).
 
 A fragment of an application function after the declarations above:
 
@@ -342,10 +342,10 @@ call its checked encoded method.
 | All | `forEachEntry(visitor)`, `forEachEntryWhile(visitor)` | Flat borrowed rows in packed-ID order; continuation only in `While` |
 
 A copy of an index borrows the same backing rows; it does not extend a lifetime
-or serialize owners. [Encoded.cpp](../../examples/user_guide/Encoded.cpp) shows
+or serialize owners. [Encoded.cpp](../examples/user_guide/Encoded.cpp) shows
 the alternative compiled Model adapter and the checks of results. All the
 buffer, status and build contracts are gathered in the
-[Encoded API](Model.md#encoded-api-catalog-index-або-modelview).
+[Encoded API](user/Model.md#encoded-api-catalog-index-або-modelview).
 
 ## Lifetime and the order of declarations
 
@@ -368,15 +368,15 @@ owner / callable / slot storage
 Tables and catalogs can stay in an integration `.cpp` and expose public facade
 functions or a `ModelView`. A consumer's compile-time `read<Id>` needs the
 concrete declaration; an erased `ModelView` gives runtime access. The
-[device integration](../../examples/device_integration/README.md) shows such a
+[device integration](../examples/device_integration/README.md) shows such a
 facade.
 
 ## Examples and the next step
 
 | Task | Complete program / guide |
 | --- | --- |
-| Every exact, As, traversal and slot form | [Native.cpp](../../examples/user_guide/Native.cpp), [Native API](NativeApi.md) |
-| Hide tables behind a `.hpp/.cpp` facade | [Api.hpp](../../examples/device_integration/Api.hpp), [Api.cpp](../../examples/device_integration/Api.cpp) |
-| Add structural metadata and encoded operations | [Architecture](../Architecture.md), [Encoded.cpp](../../examples/user_guide/Encoded.cpp) |
-| Serve the descriptor and values as files | [Descriptor and Values](DescriptorAndValues.md) |
-| Run and build commands | [Example README](../../examples/user_guide/README.md), [example checks](../../tests/docs/README.md) |
+| Every exact, As, traversal and slot form | [Native.cpp](../examples/user_guide/Native.cpp), [Native API](user/NativeApi.md) |
+| Hide tables behind a `.hpp/.cpp` facade | [Api.hpp](../examples/device_integration/Api.hpp), [Api.cpp](../examples/device_integration/Api.cpp) |
+| Add structural metadata and encoded operations | [Architecture](Architecture.md), [Encoded.cpp](../examples/user_guide/Encoded.cpp) |
+| Serve the descriptor and values as files | [Descriptor and Values](user/DescriptorAndValues.md) |
+| Run and build commands | [Example README](../examples/user_guide/README.md), [example checks](../tests/docs/README.md) |

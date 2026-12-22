@@ -14,7 +14,7 @@ synchronous Promise result reactions. Async work started inside a `.then` handle
 does not hold the queue. All methods execute on one JavaScript owner event loop.
 One backend instance and mailbox belong exclusively to one client.
 
-For unknown schemas, the optional [headless DynamicClient](../../../doc/DynamicJsClient.md)
+For unknown schemas, the optional [headless DynamicClient](../../../doc/client/DynamicJsClient.md)
 privately owns this same client and binds a full validated Descriptor/session.
 It keeps operation outcomes independent of stale or invalid runtime values.
 
@@ -77,7 +77,7 @@ call `client.bindReadMany(trm1, [sdk.device.Voltage, sdk.device.Counter])`.
 After checking the binding status, `client.readMany(binding)` returns an inferred
 tuple with independent item statuses and owned values. Only explicitly marked
 scalar/open-enum Fields are eligible. RPC refuses this operation before transfer.
-See [JS/TS ReadMany](../../../doc/JsReadMany.md) for a checked example and the
+See [JS/TS ReadMany](../../../doc/client/JsReadMany.md) for a checked example and the
 [native interoperability tests](../../../tests/client_read_many_web/README.md).
 
 ## Optional Encoded Mixed Batch
@@ -86,7 +86,7 @@ Enable `{batch: true}` on the Encoded backend and discover its matching TBM1.
 `client.batch(tbm1, Batch.items(Batch.write(field, draft), Batch.read(field), ...))`
 submits one ordered request through the same FIFO. Check each item outcome and
 `valueStatus` independently; outer success does not imply usable values or that
-every endpoint succeeded. See [JS/TS Mixed Batch](../../../doc/JsBatch.md) and its
+every endpoint succeeded. See [JS/TS Mixed Batch](../../../doc/client/JsBatch.md) and its
 [native qualification](../../../tests/client_batch_web/README.md).
 
 ## Optional Encoded retries
@@ -114,7 +114,7 @@ profile. Omitted options still use 100 ms reply / three retries and 5000 ms
 overall; C++ operation defaults are 30000 ms overall. For equivalent platform
 behavior, set the overall budget explicitly. Calculate a UART reply budget from
 full framed TX and maximum RX time plus bounded driver/server work and jitter:
-the [shared budget contract](../../../doc/AsyncClient.md#uart-reply-budget-and-overall-deadline)
+the [shared budget contract](../../../doc/client/AsyncClient.md#uart-reply-budget-and-overall-deadline)
 includes a 2080-byte, 115200-baud example. The reply timer is not restarted at
 TX release, so an undersized budget can retry a loss-free exchange.
 
