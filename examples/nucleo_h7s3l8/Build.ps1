@@ -8,9 +8,13 @@ param(
     [string]$CMake,
     [string]$Ninja,
     [switch]$ReadMany,
+    [switch]$MyDevice,
+    [ValidateRange(0,60000)][int]$SlowSetterMs = 0,
     [ValidateRange(1,32)][int]$Jobs = 4
 )
 $ErrorActionPreference = 'Stop'
+if ($MyDevice -and $ReadMany) { throw 'Choose -MyDevice or -ReadMany, not both.' }
+if ($SlowSetterMs -and -not $MyDevice) { throw '-SlowSetterMs needs -MyDevice.' }
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $cobs = (Resolve-Path -LiteralPath $CobsRoot).Path
 $sdk = (Resolve-Path -LiteralPath $Stm32CubeRoot).Path
@@ -59,7 +63,8 @@ foreach ($tool in @($gcc, $gxx, $CMake, $Ninja)) {
     if (-not (Test-Path -LiteralPath $tool -PathType Leaf)) { throw "Missing tool $tool" }
 }
 New-Item -ItemType Directory -Path $output -Force | Out-Null
-$receipt = [ordered]@{passed=$false; hardware=$false; flash=$false; readMany=[bool]$ReadMany; startedUtc=[DateTime]::UtcNow.ToString('o');
+$receipt = [ordered]@{passed=$false; hardware=$false; flash=$false; readMany=[bool]$ReadMany; myDevice=[bool]$MyDevice;
+    slowSetterMs=$SlowSetterMs; startedUtc=[DateTime]::UtcNow.ToString('o');
     sourceRoot=$repo; cobsRoot=$cobs; stm32CubeRoot=$sdk; toolchain=$gcc; commands=@()}
 $oldPath = $env:PATH
 $env:PATH = "$ArmGccBin;$oldPath"
@@ -109,6 +114,8 @@ try {
         "-DCMAKE_TOOLCHAIN_FILE=$PSScriptRoot\arm-gcc.cmake", "-DARM_GCC_BIN=$ArmGccBin",
         "-DCOBS_ROOT=$cobs", "-DSTM32_CUBE_ROOT=$sdk", "-DCMAKE_MAKE_PROGRAM=$Ninja",
         "-DNUCLEO_ENABLE_READ_MANY=$($ReadMany.IsPresent.ToString().ToUpperInvariant())",
+        "-DNUCLEO_MY_DEVICE=$($MyDevice.IsPresent.ToString().ToUpperInvariant())",
+        "-DNUCLEO_SLOW_SETTER_MS=$SlowSetterMs",
         '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON') | Out-Null
     Run-Logged 'build' $CMake @('--build',$build,'-j',"$Jobs") | Out-Null
     $elf = Join-Path $build 'telemetry-nucleo-h7s3.elf'

@@ -1,6 +1,7 @@
 /**
  * @file Protocol.hpp
- * @brief Read-only demonstration Model served by the SDK DeviceServer, one frame at a time.
+ * @brief The Model served by the SDK DeviceServer, one frame at a time: the read-only
+ *        demonstration, or the one of my_device/MyDevice.hpp.
  * @author Ruslan Kovtun (shpegun60), codexAi
  * SPDX-License-Identifier: MIT
  */
@@ -17,6 +18,15 @@
 
 #ifndef TELEMETRY_NUCLEO_READ_MANY
 #define TELEMETRY_NUCLEO_READ_MANY 0
+#endif
+#ifndef TELEMETRY_NUCLEO_MY_DEVICE
+#define TELEMETRY_NUCLEO_MY_DEVICE 0
+#endif
+#if TELEMETRY_NUCLEO_MY_DEVICE
+#if TELEMETRY_NUCLEO_READ_MANY
+#error "Choose the ReadMany fixture or MyDevice.hpp, not both"
+#endif
+#include <MyDevice.hpp>
 #endif
 
 namespace nucleo_demo {
@@ -71,6 +81,28 @@ struct EnumReflection<nucleo_demo::Mode> {
 } // namespace telemetry::reflection
 
 namespace nucleo_demo {
+#if TELEMETRY_NUCLEO_MY_DEVICE
+inline constexpr const auto& model = my_device::model;
+
+inline void begin() noexcept
+{
+	my_device::begin();
+	my_device::AdcInput::beginAll();
+}
+
+// Every pass of the loop, before a request is answered. It never waits.
+inline void poll(std::uint32_t now) noexcept
+{
+	my_device::AdcInput::pollAll();
+	my_device::poll(now);
+}
+#else
+inline void begin() noexcept
+{}
+
+inline void poll(std::uint32_t) noexcept
+{}
+
 #if TELEMETRY_NUCLEO_READ_MANY
 // Stable native owners, with position-encoding values for exact wire checks.
 // Counters measure actual scalar getter execution, independently of dispatch.
@@ -160,6 +192,7 @@ inline constexpr telemetry::Model model{measure, device};
 static_assert(telemetry::idOf<model, "measure/Voltage">() == 0x00000000u);
 static_assert(telemetry::idOf<model, "device/Counter">() == 0x00010000u);
 static_assert(telemetry::idOf<model, "device/Probe">() == 0x00010002u);
+#endif // TELEMETRY_NUCLEO_MY_DEVICE
 inline constexpr telemetry::descriptor::Descriptor descriptor{model};
 inline constexpr auto packedDescriptor = telemetry::descriptor::packDescriptor<descriptor>();
 inline constexpr std::array<std::byte, 4> versionBytes{std::byte{1}, std::byte{0}, std::byte{0},

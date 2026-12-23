@@ -28,7 +28,9 @@ stands at the part it is about.
 
 Every suite has a step in [the CI workflow](../.github/workflows/ci.yml), directly or through
 another runner (`workbench` runs with `inspector/run.py`). For `nucleo_h7s3l8`, CI verifies the saved
-evidence and runs the hardware script against mocks (`CheckRunner.ps1`), never a board.
+evidence and runs the hardware script and the owner's flash tool against mocks (`CheckRunner.ps1`,
+`CheckFlashMyDevice.ps1`), never a board. The firmware's own checks are in
+[its example](../examples/nucleo_h7s3l8/README.md#host-contract-checks).
 
 `tests/core` holds the suites of the CMake component `core`. Beside it,
 `tests/rpc` holds the three RPC suites, `tests/resources/providers` the Values and

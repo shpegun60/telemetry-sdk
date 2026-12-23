@@ -11,6 +11,8 @@ import shutil
 import subprocess
 import sys
 
+import readme_lines
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 
@@ -54,7 +56,7 @@ def main():
                 directories[:] = [name for name in directories if name not in excluded]
                 files += [Path(base) / name for name in names
                           if Path(name).suffix in ('.cpp', '.c', '.hpp', '.h', '.txt',
-                                                   '.cmake', '.py', '.ps1', '.ld')]
+                                                   '.cmake', '.py', '.ps1', '.ld', '.md')]
         files += [ROOT / 'lib/integration/serial/Profile.hpp']
         return {str(path): digest(path) for path in sorted(set(files))}
 
@@ -79,10 +81,12 @@ def main():
         if args.sanitize:
             flags += ' -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer'
         build = out / 'build'
+        readme = readme_lines.write_device(out / 'readme-device', readme_lines.readme_lines())
         run('configure', [tools['cmake'], '-S', HERE, '-B', build, '-G', 'Ninja',
                           '-DCMAKE_CXX_COMPILER=' + str(tools['cxx']),
                           '-DCMAKE_MAKE_PROGRAM=' + str(tools['ninja']),
                           '-DCOBS_ROOT=' + str(cobs), '-DCMAKE_BUILD_TYPE=Release',
+                          '-DREADME_DEVICE=' + readme.as_posix(),
                           '-DCMAKE_CXX_FLAGS=' + flags])
         run('build', [tools['cmake'], '--build', build, '-j', '2'])
         binary = build / ('nucleo_h7s_host.exe' if os.name == 'nt' else 'nucleo_h7s_host')
@@ -95,6 +99,14 @@ def main():
         many_count = re.search(r'NUCLEO H7S ReadMany checks=(\d+) passed', many_output)
         if not many_count or int(many_count[1]) < 500:
             raise RuntimeError('Maintained ReadMany protocol/gating checks did not run')
+        report['myDeviceChecks'] = {}
+        for variant in ('my_device', 'my_device_slow', 'my_device_readme'):
+            name = 'nucleo_h7s_' + variant + ('.exe' if os.name == 'nt' else '')
+            device_output = run(variant.replace('_', '-') + '-runtime', [build / name])
+            device_count = re.search(r'NUCLEO MyDevice checks=(\d+) passed', device_output)
+            if not device_count or int(device_count[1]) < 500:
+                raise RuntimeError('Maintained MyDevice.hpp checks did not run')
+            report['myDeviceChecks'][variant] = int(device_count[1])
         report.update(checks=int(count[1]), binarySha256=digest(binary),
                       readManyChecks=int(many_count[1]), readManyBinarySha256=digest(many),
                       inputHashesAfter=inputs())

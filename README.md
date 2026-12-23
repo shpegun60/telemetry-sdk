@@ -17,6 +17,7 @@ Pick an entry point for your task:
 | Call a Service and view the response without a Generated SDK | [Service Workbench: Request and Response](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#service-requests-and-responses) |
 | Run several Read / Write / Command / Service operations in one Encoded request | [Mixed Batch: contract and retries](doc/client/MixedBatchEncoded.md), [ready host example](examples/batch/README.md) |
 | Compare reading single fields, an aggregate Field and a ValuesFile | [Measured results](doc/client/ReadManyEvidence.md) |
+| Put your own Fields on a NUCLEO-H7S3L8 | [One file to edit, one to double-click](examples/nucleo_h7s3l8/my_device/README.md) |
 | Connect a NUCLEO-H7S3L8 over UART/DMA | [Board firmware](examples/nucleo_h7s3l8/README.md), [serial build of the Inspector](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#nucleo-h7s3l8-through-st-link-serial) |
 | Add individual modules to CMake or to a project without CMake (STM32CubeIDE) | [Modules, dependencies and build targets](doc/Modules.md) |
 

@@ -8,6 +8,9 @@
 #define TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_HAL_CONF_H
 #pragma once
 #define HAL_MODULE_ENABLED
+#if TELEMETRY_NUCLEO_MY_DEVICE
+#define HAL_ADC_MODULE_ENABLED
+#endif
 #define HAL_CORTEX_MODULE_ENABLED
 #define HAL_DMA_MODULE_ENABLED
 #define HAL_EXTI_MODULE_ENABLED
@@ -38,5 +41,8 @@
 #include "stm32h7rsxx_hal_exti.h"
 #include "stm32h7rsxx_hal_pwr.h"
 #include "stm32h7rsxx_hal_uart.h"
+#if TELEMETRY_NUCLEO_MY_DEVICE
+#include "stm32h7rsxx_hal_adc.h"
+#endif
 #define assert_param(expression) ((void)0U)
 #endif // TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_HAL_CONF_H

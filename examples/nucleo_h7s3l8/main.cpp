@@ -35,6 +35,7 @@ int main()
 	});
 	if (!serial.init(&huart3) || !adapter.bind())
 		Error_Handler();
+	nucleo_demo::begin();
 	for (;;) {
 		const auto now = HAL_GetTick();
 		adapter.proceed(now); // RX handlers run here; CRC/COBS never runs in ISR.
@@ -45,6 +46,7 @@ int main()
 			// A failed TX is never replayed. Uart retains its lease until an
 			// actual stop; endpoint.poll() then reclaims the encoded block.
 		}
+		nucleo_demo::poll(now);
 		const auto action = server.step(now);
 		if (action == nucleo_demo::Action::Capacity)
 			Error_Handler();

@@ -44,10 +44,11 @@ internal static class MockHardware
             Console.WriteLine("OFFLINE MOCK programmer; no hardware");
             return 0;
         }
-        Console.WriteLine("ST-LINK SN  : 002A001F3033510135393935");
+        string serial = Environment.GetEnvironmentVariable("TELEMETRY_MOCK_SERIAL") ?? "002A001F3033510135393935";
         if (Array.IndexOf(arguments, "-l") >= 0)
-            return 0;
-        Console.WriteLine("Board       : NUCLEO-H7S3L8");
+            return ListProbes(serial, mode);
+        Console.WriteLine("ST-LINK SN  : " + serial);
+        Console.WriteLine("Board       : " + (mode == "otherboardlate" ? "NUCLEO-H753ZI" : "NUCLEO-H7S3L8"));
         Console.WriteLine("Device ID   : " + (mode == "wrongdevice" ? "0x480" : "0x485"));
         Console.WriteLine("Device name : STM32H7RSxx");
         Console.WriteLine("Flash size  : 64 KBytes (default)");
@@ -55,7 +56,11 @@ internal static class MockHardware
         if (read >= 0)
         {
             string output = arguments[read + 3];
+            if (mode == "readfail")
+                return 6;
             File.Copy(flash, output, false);
+            if (mode == "shortread")
+                File.WriteAllBytes(output, new byte[100]);
             if (mode == "readbackwrong" && Path.GetFileName(output).StartsWith("restored-"))
             {
                 byte[] altered = File.ReadAllBytes(output);
@@ -83,8 +88,37 @@ internal static class MockHardware
             File.WriteAllBytes(flash, bytes);
             if (mode == "flashfail" && !restore)
                 return 7;
-            Console.WriteLine("Download verified successfully");
+            if (mode != "unverified")
+                Console.WriteLine("Download verified successfully");
         }
+        return 0;
+    }
+
+    // What STM32_Programmer_CLI -l stlink-only prints, one block for each board plugged in.
+    private static int ListProbes(string serial, string mode)
+    {
+        string[] boards = { "NUCLEO-H7S3L8" };
+        if (mode == "noboard")
+            boards = new string[0];
+        else if (mode == "otherboard")
+            boards = new[] { "NUCLEO-H753ZI" };
+        else if (mode == "twoboards")
+            boards = new[] { "NUCLEO-H7S3L8", "NUCLEO-H7S3L8" };
+        else if (mode == "neighbour")
+            boards = new[] { "NUCLEO-H753ZI", "NUCLEO-H7S3L8" };
+        Console.WriteLine("-------- Connected ST-LINK Probes List --------\n");
+        for (int index = 0; index < boards.Length; ++index)
+        {
+            // The last board has the serial number the other commands answer with.
+            string own = index == boards.Length - 1 ? serial : "00000000000000000000000" + index;
+            Console.WriteLine("ST-Link Probe " + index + " :");
+            Console.WriteLine("   ST-LINK SN  : " + own);
+            Console.WriteLine("   ST-LINK FW  : V3J17M11");
+            Console.WriteLine("   Access Port Number  : -");
+            Console.WriteLine("   Board Name  : " + boards[index]);
+        }
+        if (boards.Length == 0)
+            Console.WriteLine("Error: No ST-Link detected!");
         return 0;
     }
 

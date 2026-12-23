@@ -14,6 +14,10 @@ normal ReceiveToIdle DMA with chunk switching, not a second DMA implementation.
 UART and RX DMA share preemption priority 5. HSE is 24 MHz; the configured core
 clock is 600 MHz, AXI 300 MHz and APB1 150 MHz, matching the local H7S bench.
 
+**To put your own Fields, settings and Commands on the board, start with
+[my_device](my_device/README.md)**: one file to edit and one file to double-click. It is this
+same firmware with another Model.
+
 ## Wire profile and ownership
 
 The shared [Profile.hpp](../../lib/integration/serial/Profile.hpp) selects
@@ -197,6 +201,21 @@ their combined airtime ceiling is 63 ms before scheduling allowance. Use the
 existing `exchangeTimeoutMs(162, 546, baud, marginMs)` for a finite exchange
 budget. DMA and endpoint leases remain owned through physical UART release.
 
+## A device of your own
+
+`Build.ps1 -MyDevice` (or CMake `-DNUCLEO_MY_DEVICE=ON`) serves
+[my_device/MyDevice.hpp](my_device/MyDevice.hpp) instead of the demonstration Model: a temperature
+read through ADC1, a lamp's blink period with a range the device enforces, and a Command. The main
+loop, the UART and the whole [Protocol.hpp](Protocol.hpp) are the ones described here; `main.cpp`
+calls two empty functions more, and the default and `-ReadMany` images stay byte for byte what they
+were. `-SlowSetterMs 1000` makes the setter of `BlinkPeriod` wait, to break the link during a write.
+`-DNUCLEO_MY_DEVICE_DIRECTORY=...` takes a `MyDevice.hpp` from another directory.
+[Helpers.hpp](my_device/Helpers.hpp) holds the ADC driver and the setting with a range.
+
+The announced limits are those of the profile: 2016 bytes each way for a Batch, 130 and 514 for a
+ReadMany. The image takes 37,900 bytes of the 64 KiB flash and 28,940 bytes of AXI SRAM (CubeIDE GCC
+14.3, offline, 23 December 2026). ADC1 runs on the 24 MHz crystal, so nothing of the clock tree changes.
+
 ## Host contract checks
 
 ```powershell
@@ -224,6 +243,24 @@ COBS CRC, gap recovery and independent physical-TX/lease barriers. ReadError is
 injected only into a host-side copied erased row; the firmware's native typed
 getters do not expose a partial-read failure API. These offline checks do not
 replace hardware measurements or alter the retained default-profile receipts.
+
+Three more programs run `MyDevice.hpp` over a stand-in for ST's HAL: as it is, with a setter that
+waits a second of a counted clock, and with every line of
+[its page](my_device/README.md#add-a-line) put in at the marks. They look every endpoint up by its
+path, so a line you add breaks nothing. They read, write in and out of the range, run the Command
+once for each request, and repeat a frame.
+
+[arm.py](tests/arm.py) builds all five images for the processor, refuses an allocator symbol, and
+makes each mistake of [the page's table](my_device/README.md#when-it-does-not-compile) to see that
+the compiler says those words:
+
+```sh
+python -B examples/nucleo_h7s3l8/tests/arm.py --cobs-root /path/to/COBS \
+  --cube-root /path/to/STM32Cube_FW_H7RS_V1.3.0 --build-dir /path/to/new/directory
+```
+
+`--arm-gcc-bin` names the compiler's directory when it is not on `PATH`. CI runs it with
+Ubuntu's ARM GCC and ST's published sources of the same version.
 
 The [DeviceServer run of 12 December 2026](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/read-many-uart-2026-12-12/README.md)
 qualified this firmware on the board: the session.bin profile, ReadMany batches

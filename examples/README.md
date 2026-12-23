@@ -32,6 +32,7 @@ required only by the examples that explicitly select them.
 | Use a portable read-only model without Qt | [InspectorModel](inspector/README.md), `inspector/CMakeLists.txt` |
 | Open the Universal Inspector window | [Qt/QML Inspector](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md), `telemetry-ux/examples/inspector/CMakeLists.txt` |
 | Edit a Field and read back its applied value | [FieldWrite Workbench](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#read-edit-write-and-refresh), same Qt/QML project; choose Writable demo |
+| Put your own Fields, settings and Commands on a NUCLEO-H7S3L8 | [my_device](nucleo_h7s3l8/my_device/README.md): edit `MyDevice.hpp`, double-click `FlashMyDevice.bat` |
 | Connect that window to NUCLEO-H7S3L8 over UART/DMA | [Board firmware](nucleo_h7s3l8/README.md), `nucleo_h7s3l8/Build.ps1`; enable serial in the Inspector project |
 
 The Inspector starts with an in-process Demo device. TCP can also be exercised

@@ -172,6 +172,12 @@ jobs:
             -File tests/nucleo_h7s3l8/CheckRunner.ps1 `
             -ExternalOutput "$env:RUNNER_TEMP/nucleo-runner-controls"
           if ($LASTEXITCODE -ne 0) { throw 'Offline hardware-runner controls failed' }
+      - name: Offline controls of the double-click tool for MyDevice.hpp
+        run: |
+          powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass `
+            -File tests/nucleo_h7s3l8/CheckFlashMyDevice.ps1 `
+            -ExternalOutput "$env:RUNNER_TEMP/flash-my-device-controls"
+          if ($LASTEXITCODE -ne 0) { throw 'Offline FlashMyDevice controls failed' }
       - name: Collect flat evidence without following fixture junctions
         if: always()
         run: |
@@ -196,6 +202,7 @@ jobs:
           path: |
             ${{ runner.temp }}/modules-windows-evidence/
             ${{ runner.temp }}/nucleo-runner-controls/
+            ${{ runner.temp }}/flash-my-device-controls/
           if-no-files-found: error
 
   async-client:
@@ -1070,7 +1077,7 @@ jobs:
       - name: Install ARM GCC and newlib-nano
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib qemu-user qemu-system-arm
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib qemu-user qemu-system-arm ninja-build
       - name: Parsers on wrapping lengths and counters, 32-bit size_t run
         run: python3 -B tests/wire_bounds32/run.py --require-32 --build-dir build/wire-bounds32
       - name: Shared Cortex-M7 ID and slot checks
@@ -1108,6 +1115,28 @@ jobs:
           repository: shpegun60/cobs
           ref: 2e0abf260848fcb74e4a57b37532188047759643
           path: build/dependencies/cobs
+      # STM32CubeH7RS 1.3.0 as ST publishes it: the package and two of its submodules.
+      - uses: actions/checkout@v4
+        with:
+          repository: STMicroelectronics/STM32CubeH7RS
+          ref: c5da62bfcb09b7bb7c7dba71accd1c7b15a8cf04
+          path: build/dependencies/stm32cube
+          sparse-checkout: Drivers/CMSIS/Include
+      - uses: actions/checkout@v4
+        with:
+          repository: STMicroelectronics/stm32h7rsxx_hal_driver
+          ref: 580b47200c8d757a72ecfc38abb59f9db7041a29
+          path: build/dependencies/stm32cube/Drivers/STM32H7RSxx_HAL_Driver
+      - uses: actions/checkout@v4
+        with:
+          repository: STMicroelectronics/cmsis_device_h7rs
+          ref: 7e6e213ddc397c76622a0aca2f623ccc3b34c010
+          path: build/dependencies/stm32cube/Drivers/CMSIS/Device/ST/STM32H7RSxx
+      - name: NUCLEO-H7S3L8 images, MyDevice.hpp and the mistakes its page explains
+        run: |
+          git -C build/dependencies/cobs submodule update --init libs/spsc
+          python3 -B examples/nucleo_h7s3l8/tests/arm.py --cobs-root build/dependencies/cobs \
+            --cube-root build/dependencies/stm32cube --build-dir "$RUNNER_TEMP/nucleo-arm"
       - name: Generated client by path, Cortex-M7 link within budgets
         run: python3 -B tests/client_handles/arm.py --arm-cxx arm-none-eabi-g++ --build-dir build/arm-client-handles
       - name: Real COBS integration Cortex-M7 compile and link

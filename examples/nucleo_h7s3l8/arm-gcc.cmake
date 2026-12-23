@@ -1,4 +1,5 @@
-# Standalone CubeIDE ARM toolchain, selected explicitly by Build.ps1. MIT.
+# ARM toolchain in ARM_GCC_BIN: STM32CubeIDE's, chosen by Build.ps1, or a distribution's
+# in the checks on Linux. MIT.
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR arm)
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
@@ -6,6 +7,9 @@ set(CMAKE_TRY_COMPILE_PLATFORM_VARIABLES ARM_GCC_BIN)
 if(NOT ARM_GCC_BIN)
   message(FATAL_ERROR "Set ARM_GCC_BIN to STM32CubeIDE's GNU tools bin")
 endif()
-set(CMAKE_C_COMPILER "${ARM_GCC_BIN}/arm-none-eabi-gcc.exe")
-set(CMAKE_CXX_COMPILER "${ARM_GCC_BIN}/arm-none-eabi-g++.exe")
-set(CMAKE_ASM_COMPILER "${ARM_GCC_BIN}/arm-none-eabi-gcc.exe")
+if(CMAKE_HOST_WIN32)
+  set(suffix ".exe")
+endif()
+set(CMAKE_C_COMPILER "${ARM_GCC_BIN}/arm-none-eabi-gcc${suffix}")
+set(CMAKE_CXX_COMPILER "${ARM_GCC_BIN}/arm-none-eabi-g++${suffix}")
+set(CMAKE_ASM_COMPILER "${ARM_GCC_BIN}/arm-none-eabi-gcc${suffix}")

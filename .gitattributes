@@ -4,6 +4,9 @@
 *.yml text eol=lf
 *.yaml text eol=lf
 
+# cmd.exe reads its files with Windows line ends.
+*.bat text eol=crlf
+
 # build.py compares TypeScript output byte-for-byte on every supported host.
 lib/client/web/Client.js text eol=lf
 lib/client/web/Client.d.ts text eol=lf
