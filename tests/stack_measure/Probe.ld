@@ -14,5 +14,7 @@ SECTIONS
   .ARM.exidx : { *(.ARM.exidx*) } > RAM
   .data : { *(.data*) . = ALIGN(8); } > RAM
   .bss (NOLOAD) : { . = ALIGN(8); _sbss = .; *(.bss*) *(COMMON) . = ALIGN(8); _ebss = .; } > RAM
+  /* Where newlib's _sbrk would start a heap: some builds of it link _sbrk in. */
+  PROVIDE(end = .);
   .stack (NOLOAD) : { . = ALIGN(8); _stack_bottom = .; . += 32K; _estack = .; } > STACK
 }
