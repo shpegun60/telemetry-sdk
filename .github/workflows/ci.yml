@@ -403,6 +403,13 @@ jobs:
           python3 tools/source_style/check.py --clang-format build/source-style-venv/bin/clang-format --self-test
       - name: Verify Markdown files and local heading navigation
         run: python3 tools/documentation_navigation/check.py --self-test
+      - name: Tracked files hold none of the names kept out of this repository
+        env:
+          # One name per line. Empty in a pull request from a fork: the check says it was skipped.
+          NEUTRAL_NAMES: ${{ secrets.NEUTRAL_NAMES }}
+        run: |
+          python3 -B tools/neutral_names/check.py --self-test
+          python3 -B tools/neutral_names/check.py
       - name: Model.hpp opens in clangd, with hover, AST and definition
         run: |
           python3 -m venv build/clangd-venv
@@ -414,6 +421,8 @@ jobs:
         run: python3 -B tests/nucleo_h7s3l8/VerifyReadManyEvidence.py --self-test
       - name: Verify retained MCU hardware receipt controls
         run: python3 tests/core/mcu/h7s/verify.py --self-test --allow-stale-inputs
+      - name: New H7S reports name no full path of the computer that made them
+        run: python3 -B tests/h7s_support/relative_paths.py
       - name: Verify retained RPC UART receipt and controls
         run: python3 tests/rpc/mailbox/h7s/verify.py --receipt tests/rpc/mailbox/h7s/receipt.json --self-test
 
@@ -889,6 +898,7 @@ jobs:
           if [ "$MODE" = sanitized ]; then flags+=(--sanitize); fi
           if [ "$MODE" = nullchecks ]; then flags+=(--null-checks); fi
           python3 tests/core/mcu/run.py --build-dir build/structured-mcu "${flags[@]}"
+          python3 -B tests/h7s_support/relative_paths.py --report build/structured-mcu/report.json
       - name: C++20 structured API and wire freeze contract
         if: matrix.standard == 'c++20' || matrix.mode == 'sanitized'
         env:
@@ -1195,6 +1205,8 @@ jobs:
         run: |
           python3 tests/core/mcu/run.py --arm --cxx arm-none-eabi-g++ --build-dir build/arm-structured-mcu
           python3 tests/core/mcu/run.py --arm --null-checks --cxx arm-none-eabi-g++ --build-dir build/arm-structured-mcu-nullchecks
+          python3 -B tests/h7s_support/relative_paths.py --report build/arm-structured-mcu/report.json \
+            --report build/arm-structured-mcu-nullchecks/report.json
       - name: Verify retained qualification and recorded-source binary equivalence
         run: python3 tests/resources/evidence/verify.py verify --self-test --source-ref c728e2774f6a8d44b61002c35ef2e6e733ce589c
       - name: C++20 structured API and wire freeze Cortex-M7 contract
