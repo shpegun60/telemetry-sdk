@@ -29,6 +29,9 @@ The Exchange fixture embeds `__FILE__` in an assertion diagnostic. A fresh
 capture directory initially changed that string and its related relocations.
 The helper recompiles only `Benchmark.cpp` with an explicit
 `-fmacro-prefix-map=<current inputs>=<measured inputs>` and links normally.
+Since `tests/structured/exchange` became `tests/structured_protocol`, a second map,
+taken from the table in `tests/h7s_support/build.py`, gives the fixture's files the
+folder the receipt measured.
 The mapping is retained in the new build's `images.json` and the equivalence
 record. Binary files are never patched or normalized for comparison.
 

@@ -265,6 +265,11 @@ def normalize_fixture_path(build_root, retained_root):
     old = read_json(ROOT / receipt_path('exchange'))
     measured_inputs = str(PureWindowsPath(old['images'][0]['binary']).parents[2] / 'inputs')
     mapping = '-fmacro-prefix-map=' + str(directory / 'inputs') + '=' + measured_inputs
+    # The fixture's folder was renamed after the measurement: its files keep the
+    # recorded spelling too. The later map wins where both match.
+    fixture = 'tests/structured_protocol/'
+    renamed = ('-fmacro-prefix-map=' + str(directory / 'inputs' / fixture) + '=' +
+               str(PureWindowsPath(measured_inputs) / recorded_path(fixture)))
     compiler = Path(prov['compiler_path'])
     require(sha(compiler.read_bytes()) == prov['compiler_sha256'], 'Compiler artifact changed')
     for image, historical in zip(images, old['images']):
@@ -274,9 +279,9 @@ def normalize_fixture_path(build_root, retained_root):
             continue
         release = binary.parent
         flags = image['flags']
-        source = directory / 'inputs/tests/structured_protocol/h7s/Benchmark.cpp'
+        source = directory / 'inputs' / fixture / 'h7s/Benchmark.cpp'
         obj = release / 'Benchmark.o'
-        command = [str(compiler), *flags, mapping, '-c', str(source), '-o', str(obj)]
+        command = [str(compiler), *flags, mapping, renamed, '-c', str(source), '-o', str(obj)]
         log = subprocess.run(command, capture_output=True, text=True, check=True)
         (release / 'macro-path-compile.log').write_text(log.stdout + log.stderr, encoding='utf-8')
         elf = artifact_path(directory, image['elf'])
