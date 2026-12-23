@@ -238,7 +238,7 @@
       "image_manifest_sha256": "2fdb4c28b23c45c3ca9825ac585fcd31a6dfa24d498529859d8c97b9776485bb",
       "macro_prefix_map": null,
       "receipt": "tests/structured/borrowed/h7s/receipt.json",
-      "receipt_lf_sha256": "faa3a6326787c5bfb53cd29a001d09d219d330300c05819f44bf1d43a68dd1f2",
+      "receipt_lf_sha256": "39c390cfdd5d74148bb53957683f9d83f197077467edeade42b95c64ae766e08",
       "scaffold_manifest_sha256": "de770e3b44b865970b67b91c6192dcc25339a51a4446ae5dd83ffc15375e354d"
     },
     "descriptor": {
@@ -247,16 +247,16 @@
       "image_manifest_sha256": "343fe0558561b0b4b4c38fb37366d9adb73d76350a588eee8ff12449c1c05e78",
       "macro_prefix_map": null,
       "receipt": "tests/structured/descriptor/h7s/receipt.json",
-      "receipt_lf_sha256": "d98448e3ae4b6c47d17603f04ba31b338771c7cbc5fbbc08a11ce2a9bf83ed0b",
+      "receipt_lf_sha256": "470bbf2bdd7f9520dbe3408e89a3a795056bb6de2eae49567fec55c14d1913d6",
       "scaffold_manifest_sha256": "de770e3b44b865970b67b91c6192dcc25339a51a4446ae5dd83ffc15375e354d"
     },
     "exchange": {
       "current_input_manifest_sha256": "35c055dbb3dd89098f9b15e533f6c29fde1030450cc7026e6cb34d3301ba829f",
       "historical_input_manifest_sha256": "8fb267913faf0d88bff5e154b09885c637381edfc64c5ed8d5dc1ad7432a801d",
       "image_manifest_sha256": "1e18fcf88d4042f629b9579c1033373cc22fa2ee8696beb060447a572f9ab5e7",
-      "macro_prefix_map": "-fmacro-prefix-map=C:\\Users\\admin\\.codex\\artifacts\\telemetry-async-review-2026-10-18\\equivalence\\exchange\\inputs=C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\borrowed\\h7s-own-exchange-live\\inputs",
+      "macro_prefix_map": "-fmacro-prefix-map=C:\\Users\\bench\\.codex\\artifacts\\telemetry-async-review-2026-10-18\\equivalence\\exchange\\inputs=C:\\Users\\bench\\Documents\\sdk_projects\\stm32\\board\\bench_projects\\telemetry\\build\\borrowed\\h7s-own-exchange-live\\inputs",
       "receipt": "tests/structured/exchange/h7s/receipt.json",
-      "receipt_lf_sha256": "43cb74c4d5fba4a4634ca03c858ba5015e3bdb9ff7f2dc6a4e7632fc677a882a",
+      "receipt_lf_sha256": "7fea841aaac3778fd6c6c7ea6f916b799b986f42b4e701098825986dbaaa3875",
       "scaffold_manifest_sha256": "de770e3b44b865970b67b91c6192dcc25339a51a4446ae5dd83ffc15375e354d"
     },
     "mcu": {
@@ -265,7 +265,7 @@
       "image_manifest_sha256": "40a10ae237ab61e175398032271b8320dc27eee41e027e36e25fce6ea2938c84",
       "macro_prefix_map": null,
       "receipt": "tests/structured/mcu/h7s/receipt.json",
-      "receipt_lf_sha256": "37ff36e2f1afa1bdec6e8a5eabb965d4436350215ee3d484c83da2543a1d5068",
+      "receipt_lf_sha256": "da6594e08973ee7b4f88f5a2f9e52f1a7307e0a2d0e2e4567add24c1a44cb4dc",
       "scaffold_manifest_sha256": "ea0e5c36be00383dd9b4b483b5aab8a5206b368a93859180624b9ebc34ff6f92"
     },
     "resources": {
@@ -274,7 +274,7 @@
       "image_manifest_sha256": "2b45d51fc44a009dd5f5af45e0d71009f0c0bda1bbc3db2323139e80ba9b1166",
       "macro_prefix_map": null,
       "receipt": "tests/structured/resources/h7s/receipt.json",
-      "receipt_lf_sha256": "ee07519099f1beb2904ff2d925b544aa21b95d1f73d912d1fa64849ca571ca8d",
+      "receipt_lf_sha256": "b3ec6980f141e34eb6a8597f3f3417870751460bed4b9614f969825eff5e948e",
       "scaffold_manifest_sha256": "de770e3b44b865970b67b91c6192dcc25339a51a4446ae5dd83ffc15375e354d"
     }
   },
@@ -391,7 +391,7 @@
   "offline": {
     "input_manifest_sha256": "38fbb398068710e75d1f7c56dc837b6195f7c12b13c7db5b2a95cb4fb095fc9f",
     "receipt": "tests/structured/mcu/local-receipt.json",
-    "receipt_lf_sha256": "00fd1714709f28a338a04d295b80ff2608766cef64be5fab4636dc12185da9c6"
+    "receipt_lf_sha256": "3fe1951853ebc2767a0a6f34d7b084e878bed655257184e2c12172236319d3f4"
   },
   "recorded_at_utc": "2026-10-18T19:51:22.313420+00:00",
   "scope": "current source and byte-identical retained H7S images",

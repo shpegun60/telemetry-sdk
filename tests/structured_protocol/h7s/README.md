@@ -22,6 +22,10 @@ readback are under `build/borrowed/h7s-own-exchange-live`. This path is not
 a permanent artifact archive. The neutral build/helper contract is in
 [h7s_support](../../h7s_support/README.md).
 
+The receipt's paths are neutral ones, not those of the measuring computer. The
+two images hold the original path of their source, so a rebuild byte for byte
+needs it given again: [the limit](../../resources/evidence/README.md#neutral-paths).
+
 The adjacent `verify.py --self-test` performs offline receipt/mutation
 validation. It does not operate the device or establish a fresh run.
 

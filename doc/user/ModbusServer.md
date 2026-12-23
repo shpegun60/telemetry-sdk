@@ -124,7 +124,7 @@ the device is. Hand the server the object that serves `identity.bin`, and name
 the vendor in the map:
 
 ```cpp
-inline constexpr auto modbusMap = mb::map<model>(mb::vendor("Triol"));
+inline constexpr auto modbusMap = mb::map<model>(mb::vendor("Acme"));
 // beside the file table:
 modbus.setIdentity(identity);   // the IdentityFile behind /telemetry/identity.bin
 ```

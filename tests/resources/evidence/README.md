@@ -210,6 +210,28 @@ They are not instantiated by every historical firmware fixture. The record
 reports compile/link only and does not claim a new hardware session or new
 measurements for the demonstration application.
 
+## Neutral paths
+
+On 23 December 2026 the full paths of the measuring computer in this record,
+its six receipts and the RPC mailbox's receipt became neutral ones of the same
+shape: the checkout is `C:/Users/bench/Documents/sdk_projects/stm32/board/bench_projects/telemetry`
+there, and what follows it is as recorded. No measurement, count, image hash or
+input hash changed. The six `receipt_lf_sha256` here were renewed with the
+receipts; the dated notes above that the receipts kept their bytes speak of
+their own dates.
+
+**One limit.** The Exchange images were compiled with the path of their own
+source inside, as `__FILE__` of an assertion. Their recorded hashes and lengths
+are those of the images measured, so rebuilding them byte for byte needs that
+original path given again, as the right side of `-fmacro-prefix-map` for
+`Benchmark.cpp`; this document does not give it. With the receipt's neutral
+path `capture` compiles another image and refuses it. The other ten images hold
+no path and need nothing.
+
+A new build has no such limit: the H7S runners now compile inside their output
+folder and name its files relative to it, in the reports and in the images
+([h7s_support](../../h7s_support/README.md)).
+
 ## Verification
 
 ```sh
@@ -258,12 +280,12 @@ fail this mode. CI checks the captured evidence and selected Git snapshot
 hashes; it does not rebuild with the Windows CubeIDE toolchain or run a board.
 
 If generated build directories have been archived outside the repository, pass
-their actual roots and an explicit path map. The original absolute image paths
-in receipts/build provenance remain intact. From the repository root in
-PowerShell, the retained archive and final publication capture can be verified with:
+their actual roots and an explicit path map from the root the receipts name to
+the archive's; the paths in the receipts stay as they are. From the repository
+root in PowerShell, the retained archive and final publication capture can be verified with:
 
 ```powershell
-$evidenceOriginalBuild = Join-Path (Get-Location) 'build'
+$evidenceOriginalBuild = 'C:/Users/bench/Documents/sdk_projects/stm32/board/bench_projects/telemetry/build'
 $evidenceArchivedBuild = 'C:/Users/admin/Documents/telemetry-artifacts/2026-10-04-cleanup-98b945f/generated-builds'
 $evidenceOutput = 'C:/Users/admin/.codex/artifacts/telemetry-async-review-2026-10-18/equivalence'
 python tests/resources/evidence/verify.py verify --self-test `
@@ -358,8 +380,9 @@ The earlier publication capture is retained as
 `resource-current-h7s-paranoid-418-final` in the same external archive.
 Reproduction uses the archive's scaffold paths, a fresh
 external output directory and the explicit original-build-to-archive path map.
-The Exchange compiler macro mapping still uses the measured literal source path, regardless
-of where its artifact files are now stored. These local artifact directories are
+The Exchange compiler macro mapping uses the source path its receipt names, regardless
+of where its artifact files are now stored; see the limit in
+[Neutral paths](#neutral-paths). These local artifact directories are
 retained evidence, not a permanent downloadable archive. Changing a source hash
 requires another honest capture or a new hardware qualification; a successful
 historical coverage check alone cannot update the current relation.
