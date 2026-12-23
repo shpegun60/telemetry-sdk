@@ -28,9 +28,9 @@ LIBRARY = ('lib/telemetry/model/Adapter.cpp',
 CHECK_FLASH_SECTIONS = runpy.run_path(str(ROOT / 'tests/h7s_support/build.py'))['check_flash_sections']
 
 
-def run(command, log, timeout=180):
+def run(command, log, timeout=180, cwd=None):
     """Retain complete compiler/programmer output and reject nonzero exits."""
-    result = subprocess.run(list(map(str, command)), stdout=subprocess.PIPE,
+    result = subprocess.run(list(map(str, command)), stdout=subprocess.PIPE, cwd=cwd,
                             stderr=subprocess.STDOUT, encoding='utf-8',
                             errors='replace', timeout=timeout)
     log.write_text(result.stdout, encoding='utf-8')
@@ -89,7 +89,11 @@ def stack_reports(directory):
 
 
 def build(args, output):
-    """Capture sources and a Cube copy, then link every image before --run."""
+    """Capture sources and a Cube copy, then link every image before --run.
+
+    As in h7s_support/build.py, the tools run in the output folder and name the
+    files there relative to it; compiler_path is the one full path recorded.
+    """
     compiler = Path(args.arm_cxx).resolve()
     if not compiler.is_file():
         raise RuntimeError('Compiler is not a file: ' + str(compiler))
@@ -116,25 +120,29 @@ def build(args, output):
         raise RuntimeError('Stage 14 requires the CubeIDE ARM 14.3.1 compiler')
     def tool(name):
         return compiler.with_name('arm-none-eabi-' + name + compiler.suffix)
+    def here(path):
+        return Path(path).relative_to(output).as_posix()
+    def build_run(command, log):
+        return run(command, log, cwd=output)
     flags = [*ARM, '-ffunction-sections', '-fdata-sections', '-DUSE_HAL_DRIVER',
              '-DSTM32H7S3xx', '--specs=nano.specs']
-    include = ['-I' + str(cube / 'Boot/Core/Inc'), '-I' + str(captured / 'lib'),
-               '-I' + str(captured / 'lib/boost_pfr/include'), '-I' + str(captured / 'lib/magic_enum'),
+    include = ['-I' + here(path) for path in (cube / 'Boot/Core/Inc', captured / 'lib',
+               captured / 'lib/boost_pfr/include', captured / 'lib/magic_enum',
                # The fixture's telemetry_config.hpp keeps its type names off.
-               '-I' + str(captured / 'tests/core/mcu/config')]
+               captured / 'tests/core/mcu/config')]
     for relative in ('Drivers/STM32H7RSxx_HAL_Driver/Inc', 'Drivers/STM32H7RSxx_HAL_Driver/Inc/Legacy',
                      'Drivers/CMSIS/Device/ST/STM32H7RSxx/Include', 'Drivers/CMSIS/Include'):
-        include += ['-isystem', str(cube / relative)]
+        include += ['-isystem', here(cube / relative)]
     common_objects = []
     for source in [*sorted((cube / 'Drivers/STM32H7RSxx_HAL_Driver/Src').glob('*.c')),
                    *sorted((cube / 'Boot/Core/Src').glob('*.c'))]:
         obj = common / (source.stem + '.o')
-        run([tool('gcc'), *flags, *include, '-Os', '-std=gnu11', '-Wall', '-c', source, '-o', obj],
-            obj.with_suffix('.log'))
+        build_run([tool('gcc'), *flags, *include, '-Os', '-std=gnu11', '-Wall', '-c', here(source), '-o', here(obj)],
+                  obj.with_suffix('.log'))
         common_objects.append(obj)
     startup = common / 'startup.o'
-    run([tool('gcc'), *ARM, '-x', 'assembler-with-cpp', '-c',
-         cube / 'Boot/Core/Startup/startup_stm32h7s3l8hx.s', '-o', startup], common / 'startup.log')
+    build_run([tool('gcc'), *ARM, '-x', 'assembler-with-cpp', '-c',
+               here(cube / 'Boot/Core/Startup/startup_stm32h7s3l8hx.s'), '-o', here(startup)], common / 'startup.log')
     original = (cube / linker_source).read_text(encoding='utf-8')
     linker = common / 'benchmark.ld'
     linker.write_text(replace_once(original, '  ._user_heap_stack :',
@@ -162,24 +170,24 @@ def build(args, output):
                 source = captured / relative
                 obj = directory / (source.stem + '.o')
                 source_flags = [*ARM, '-x', 'assembler-with-cpp'] if source.suffix == '.S' else cppflags
-                run([compiler, *source_flags, '-c', source, '-o', obj], obj.with_suffix('.log'))
+                build_run([compiler, *source_flags, '-c', here(source), '-o', here(obj)], obj.with_suffix('.log'))
                 objects.append(obj)
             elf, binary = directory / 'benchmark.elf', directory / 'benchmark.bin'
-            link_flags = [*ARM, '-T' + str(linker), '--specs=nano.specs', '--specs=nosys.specs',
-                          '-Wl,--gc-sections', '-Wl,-Map=' + str(directory / 'benchmark.map')]
-            run([compiler, *common_objects, startup, *objects, *link_flags,
-                 '-Wl,--start-group', '-lc', '-lm', '-Wl,--end-group', '-o', elf], directory / 'link.log')
-            run([tool('objcopy'), '-O', 'binary', elf, binary], directory / 'binary.log')
+            link_flags = [*ARM, '-T' + here(linker), '--specs=nano.specs', '--specs=nosys.specs',
+                          '-Wl,--gc-sections', '-Wl,-Map=' + here(directory / 'benchmark.map')]
+            build_run([compiler, *map(here, [*common_objects, startup, *objects]), *link_flags,
+                       '-Wl,--start-group', '-lc', '-lm', '-Wl,--end-group', '-o', here(elf)], directory / 'link.log')
+            build_run([tool('objcopy'), '-O', 'binary', here(elf), here(binary)], directory / 'binary.log')
             if not 0 < binary.stat().st_size <= 65536:
                 raise RuntimeError('Image exceeds the backed-up internal Flash: ' + str(binary))
-            sections = run([tool('objdump'), '-h', elf], directory / 'sections.log')
+            sections = build_run([tool('objdump'), '-h', here(elf)], directory / 'sections.log')
             flash_load_span = CHECK_FLASH_SECTIONS(sections, binary.stat().st_size)
-            run([tool('objdump'), '-drC', elf], directory / 'benchmark.asm')
-            run([tool('size'), '-A', elf], directory / 'size.log')
-            run([tool('nm'), '-C', elf], directory / 'symbols.log')
+            build_run([tool('objdump'), '-drC', here(elf)], directory / 'benchmark.asm')
+            build_run([tool('size'), '-A', here(elf)], directory / 'size.log')
+            build_run([tool('nm'), '-C', here(elf)], directory / 'symbols.log')
             stack_usage, stack_frames = stack_reports(directory)
-            image = dict(family=family, optimization=opt, elf=elf.relative_to(output).as_posix(),
-                         binary=binary.relative_to(output).as_posix(), elf_sha256=sha(elf), binary_sha256=sha(binary),
+            image = dict(family=family, optimization=opt, elf=here(elf),
+                         binary=here(binary), elf_sha256=sha(elf), binary_sha256=sha(binary),
                          flash_bytes=binary.stat().st_size, objects_sha256={p.name: sha(p) for p in objects},
                          flash_load_span=flash_load_span,
                          common_objects_sha256={p.name: sha(p) for p in [*common_objects, startup]},

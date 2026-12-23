@@ -16,8 +16,8 @@ ARM = ['-mcpu=cortex-m7', '-mthumb', '-mfpu=fpv5-d16', '-mfloat-abi=hard',
        '-fno-exceptions', '-fno-rtti']
 
 # Folders that moved after the retained receipts were sealed, as
-# (recorded spelling, present spelling). A receipt keeps the paths it measured
-# and is never edited; a verifier turns one spelling into the other only here.
+# (recorded spelling, present spelling). A receipt keeps the source paths it
+# measured; a verifier turns one spelling into the other only here.
 MOVED_SINCE_SEALED = (
     ('tests/structured/borrowed/', 'tests/core/borrowed/'),
     ('tests/structured/descriptor/', 'tests/core/descriptor/'),
@@ -67,8 +67,8 @@ def lf_sha(path):
     return hashlib.sha256(Path(path).read_bytes().replace(b'\r\n', b'\n')).hexdigest()
 
 
-def run(command, log, timeout=180):
-    result = subprocess.run(list(map(str, command)), stdout=subprocess.PIPE,
+def run(command, log, timeout=180, cwd=None):
+    result = subprocess.run(list(map(str, command)), stdout=subprocess.PIPE, cwd=cwd,
         stderr=subprocess.STDOUT, encoding='utf-8', errors='replace', timeout=timeout)
     Path(log).write_text(result.stdout, encoding='utf-8')
     if result.returncode:
@@ -99,7 +99,13 @@ def check_flash_sections(text, binary_bytes):
 
 
 def build(args, output, *, fixture_sources, fixture_inputs=(), examples=()):
-    """Build both release images from captured LF sources and a Cube copy."""
+    """Build both release images from captured LF sources and a Cube copy.
+
+    Every tool runs in the output folder and names the files there relative to
+    it, so neither a report nor an image (__FILE__) holds where that folder is.
+    The images' elf and binary are relative too. The compiler, which is not in
+    the folder, is the one full path of a report: compiler_path.
+    """
     output = Path(output).resolve()
     if output == ROOT or output.is_relative_to(ROOT / 'lib') or output.is_relative_to(ROOT / 'tests'):
         raise RuntimeError('Build output must not overlap source directories')
@@ -147,26 +153,31 @@ def build(args, output, *, fixture_sources, fixture_inputs=(), examples=()):
         raise RuntimeError('These H7S benches require the CubeIDE ARM 14.3.1 compiler')
     def tool(name):
         return compiler.with_name('arm-none-eabi-' + name + compiler.suffix)
+    def here(path):
+        return Path(path).relative_to(output).as_posix()
+    def build_run(command, log):
+        return run(command, log, cwd=output)
     flags = [*ARM, '-ffunction-sections', '-fdata-sections', '-DUSE_HAL_DRIVER',
              '-DSTM32H7S3xx', '--specs=nano.specs']
-    include = ['-I' + str(cube / 'Boot/Core/Inc'), '-I' + str(captured / 'lib'),
-        '-I' + str(captured / 'lib/boost_pfr/include'), '-I' + str(captured / 'lib/magic_enum')]
+    include = ['-I' + here(path) for path in (cube / 'Boot/Core/Inc', captured / 'lib',
+        captured / 'lib/boost_pfr/include', captured / 'lib/magic_enum')]
     if examples:
-        include += ['-I' + str(captured / 'examples')]
+        include += ['-I' + here(captured / 'examples')]
     for relative in ('Drivers/STM32H7RSxx_HAL_Driver/Inc', 'Drivers/STM32H7RSxx_HAL_Driver/Inc/Legacy',
                      'Drivers/CMSIS/Device/ST/STM32H7RSxx/Include', 'Drivers/CMSIS/Include'):
-        include += ['-isystem', str(cube / relative)]
+        include += ['-isystem', here(cube / relative)]
     common_objects = []
     for source in [*sorted((cube / 'Drivers/STM32H7RSxx_HAL_Driver/Src').glob('*.c')),
                    *sorted((cube / 'Boot/Core/Src').glob('*.c'))]:
         obj = common / (source.stem + '.o')
         if obj in common_objects:
             raise RuntimeError('Duplicate Cube object name: ' + source.stem)
-        run([tool('gcc'), *flags, *include, '-Os', '-std=gnu11', '-Wall', '-c', source, '-o', obj], obj.with_suffix('.log'))
+        build_run([tool('gcc'), *flags, *include, '-Os', '-std=gnu11', '-Wall', '-c', here(source), '-o', here(obj)],
+                  obj.with_suffix('.log'))
         common_objects.append(obj)
     startup = common / 'startup.o'
-    run([tool('gcc'), *ARM, '-x', 'assembler-with-cpp', '-c',
-         cube / 'Boot/Core/Startup/startup_stm32h7s3l8hx.s', '-o', startup], common / 'startup.log')
+    build_run([tool('gcc'), *ARM, '-x', 'assembler-with-cpp', '-c',
+               here(cube / 'Boot/Core/Startup/startup_stm32h7s3l8hx.s'), '-o', here(startup)], common / 'startup.log')
     original = (cube / linker_source).read_text(encoding='utf-8')
     anchor = '  ._user_heap_stack :'
     if original.count(anchor) != 1:
@@ -186,21 +197,21 @@ def build(args, output, *, fixture_sources, fixture_inputs=(), examples=()):
             obj = directory / (source.stem + '.o')
             if obj in objects:
                 raise RuntimeError('Duplicate fixture object name: ' + source.stem)
-            run([compiler, *cppflags, '-c', source, '-o', obj], obj.with_suffix('.log'))
+            build_run([compiler, *cppflags, '-c', here(source), '-o', here(obj)], obj.with_suffix('.log'))
             objects.append(obj)
         elf, binary = directory / 'benchmark.elf', directory / 'benchmark.bin'
-        run([compiler, *ARM, *common_objects, startup, *objects, '-T' + str(linker),
+        build_run([compiler, *ARM, *map(here, [*common_objects, startup, *objects]), '-T' + here(linker),
             '--specs=nano.specs', '--specs=nosys.specs', '-Wl,--gc-sections',
-            '-Wl,-Map=' + str(directory / 'benchmark.map'), '-Wl,--start-group', '-lc', '-lm',
-            '-Wl,--end-group', '-o', elf], directory / 'link.log')
-        run([tool('objcopy'), '-O', 'binary', elf, binary], directory / 'binary.log')
+            '-Wl,-Map=' + here(directory / 'benchmark.map'), '-Wl,--start-group', '-lc', '-lm',
+            '-Wl,--end-group', '-o', here(elf)], directory / 'link.log')
+        build_run([tool('objcopy'), '-O', 'binary', here(elf), here(binary)], directory / 'binary.log')
         if not 0 < binary.stat().st_size <= 65536:
             raise RuntimeError('Image exceeds the complete internal Flash backup: ' + str(binary))
-        sections = run([tool('objdump'), '-h', elf], directory / 'sections.log')
+        sections = build_run([tool('objdump'), '-h', here(elf)], directory / 'sections.log')
         flash_load_span = check_flash_sections(sections, binary.stat().st_size)
-        run([tool('objdump'), '-dr', '-C', elf], directory / 'benchmark.asm')
-        run([tool('size'), elf], directory / 'size.log')
-        images.append(dict(variant='Current', optimization=opt, elf=str(elf), binary=str(binary),
+        build_run([tool('objdump'), '-dr', '-C', here(elf)], directory / 'benchmark.asm')
+        build_run([tool('size'), here(elf)], directory / 'size.log')
+        images.append(dict(variant='Current', optimization=opt, elf=here(elf), binary=here(binary),
             elf_sha256=sha(elf), binary_sha256=sha(binary), flash_bytes=binary.stat().st_size,
             library_sources={p: h for p, h in before.items() if p.startswith('lib/')},
             objects_sha256={p.name: sha(p) for p in objects},

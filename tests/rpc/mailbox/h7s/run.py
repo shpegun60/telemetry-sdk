@@ -283,8 +283,8 @@ def main():
         ROOT / 'doc/RpcMailboxV1.md'])
     # Every image must be bounded and unchanged before importing device transport.
     for image in images:
-        binary = Path(image['binary'])
-        if (sha(image['elf']) != image['elf_sha256'] or sha(binary) != image['binary_sha256']
+        elf, binary = output / image['elf'], output / image['binary']
+        if (sha(elf) != image['elf_sha256'] or sha(binary) != image['binary_sha256']
                 or binary.stat().st_size != image['flash_bytes']
                 or not 0 < image['flash_bytes'] <= FLASH_BYTES
                 or image['flash_load_span'] != [0x08000000, 0x08000000 + image['flash_bytes']]):
@@ -325,9 +325,10 @@ def main():
     try:
         for image in images:
             opt = image['optimization']
-            if sha(image['elf']) != image['elf_sha256'] or sha(image['binary']) != image['binary_sha256']:
+            elf, binary = output / image['elf'], output / image['binary']
+            if sha(elf) != image['elf_sha256'] or sha(binary) != image['binary_sha256']:
                 raise RuntimeError('Image changed after preflight')
-            program('flash-' + opt, image['elf'])
+            program('flash-' + opt, elf)
             report = dict(checks=0, failures=0, scenarios={}, clock_hz=0, uart_frames=[])
             receipt['runs'][opt] = report
             with serial.Serial(args.port, 115200, timeout=0.1, write_timeout=2) as port:

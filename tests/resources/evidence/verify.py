@@ -264,11 +264,13 @@ def normalize_fixture_path(build_root, retained_root):
     directory, images, prov = build_data(build_root, 'exchange')
     old = read_json(ROOT / receipt_path('exchange'))
     measured_inputs = str(PureWindowsPath(old['images'][0]['binary']).parents[2] / 'inputs')
-    mapping = '-fmacro-prefix-map=' + str(directory / 'inputs') + '=' + measured_inputs
+    # The flags name the group's folder's files from inside it; so does the mapping.
+    inputs = Path('inputs')
+    mapping = '-fmacro-prefix-map=' + str(inputs) + '=' + measured_inputs
     # The fixture's folder was renamed after the measurement: its files keep the
     # recorded spelling too. The later map wins where both match.
     fixture = 'tests/structured_protocol/'
-    renamed = ('-fmacro-prefix-map=' + str(directory / 'inputs' / fixture) + '=' +
+    renamed = ('-fmacro-prefix-map=' + str(inputs / fixture) + '=' +
                str(PureWindowsPath(measured_inputs) / recorded_path(fixture)))
     compiler = Path(prov['compiler_path'])
     require(sha(compiler.read_bytes()) == prov['compiler_sha256'], 'Compiler artifact changed')
@@ -279,10 +281,10 @@ def normalize_fixture_path(build_root, retained_root):
             continue
         release = binary.parent
         flags = image['flags']
-        source = directory / 'inputs' / fixture / 'h7s/Benchmark.cpp'
+        source = inputs / fixture / 'h7s/Benchmark.cpp'
         obj = release / 'Benchmark.o'
         command = [str(compiler), *flags, mapping, renamed, '-c', str(source), '-o', str(obj)]
-        log = subprocess.run(command, capture_output=True, text=True, check=True)
+        log = subprocess.run(command, cwd=directory, capture_output=True, text=True, check=True)
         (release / 'macro-path-compile.log').write_text(log.stdout + log.stderr, encoding='utf-8')
         elf = artifact_path(directory, image['elf'])
         common = [directory / 'common' / name for name in image['common_objects_sha256']]
@@ -311,7 +313,8 @@ def normalize_fixture_path(build_root, retained_root):
                                 for p in sorted(release.glob('*.su'))}
         image['macro_prefix_map'] = mapping
         require(image['binary_sha256'] == historical['binary_sha256'],
-                'Macro path normalization did not reproduce the firmware binary')
+                'Macro path normalization did not reproduce the firmware binary: it holds the folder it '
+                'was compiled in, and its receipt names a neutral one (README.md, "Neutral paths")')
     (directory / 'images.json').write_text(json.dumps(images, indent=2) + '\n', encoding='utf-8')
 
 
@@ -406,8 +409,9 @@ def verify(record, *, artifacts=None, retained=None, blobs=None, mappings=(), so
             require(isinstance(mapping, str), 'Exchange fixture mapping is missing')
             match = re.fullmatch(r'-fmacro-prefix-map=(.+)=(.+)', mapping)
             target = str(PureWindowsPath(receipt['images'][0]['binary']).parents[2] / 'inputs')
+            # A record made before the reports were relative holds the capture's full path.
             require(match and match[2] == target and
-                    match[1].replace('\\', '/').endswith('/exchange/inputs'),
+                    (match[1] == 'inputs' or match[1].replace('\\', '/').endswith('/exchange/inputs')),
                     'Fixture mapping differs from the measured source path')
         else:
             require(reference['macro_prefix_map'] is None, 'Unexpected fixture path mapping')

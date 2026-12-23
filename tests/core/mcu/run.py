@@ -157,6 +157,14 @@ def main():
 
     before = input_hashes()
 
+    def portable(name):
+        """A stack frame's name without this computer's folders: some compilers give full paths."""
+        name = name.replace('\\', '/')
+        for folder, spelling in ((ROOT, ''), (compiler.parent.parent, '<compiler>/')):
+            if name.startswith(folder.as_posix().rstrip('/') + '/'):
+                return spelling + name[len(folder.as_posix().rstrip('/')) + 1:]
+        return name
+
     def run(command, label):
         command = list(map(str, command))
         start = time.perf_counter()
@@ -195,7 +203,8 @@ def main():
         link += ['-nostdlib', '-Wl,-e,main', '-lc', '-lgcc']
     elif 'clang' in version.lower():
         link += ['-fuse-ld=lld']
-    report['flags'] = list(map(str, flags))
+    # The driver by name: where a computer keeps it is not evidence.
+    report['flags'] = [compiler.name, *flags[1:]]
     if args.arm:
         report['linked_symbol_control'] = linked_control(
             flags, out, run, compiler.with_name('arm-none-eabi-nm' + compiler.suffix))
@@ -256,6 +265,7 @@ def main():
             for obj in objects:
                 for line in obj.with_suffix('.su').read_text().splitlines():
                     name, frame, kind = line.split('\t')
+                    name = portable(name)
                     record['frames'][name] = {'bytes': int(frame), 'kind': kind}
                     # Only the pre-existing consumer roots need the larger
                     # argument/spill budget; a 4 KiB endpoint local is refused.

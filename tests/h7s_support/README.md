@@ -16,6 +16,24 @@ state, source/scaffold hashes, objects, flags, maps, disassembly and individual
 stack reports remain in the requested fresh artifact directory. Recorded
 compiler frames are not summed call-chain or interrupt-stack measurements.
 
+The tools run in the artifact directory and name its files relative to it, and
+the runners write them so: `images.json` and `receipt.json` hold
+`Current/O2/benchmark.elf` and `-Iinputs/lib`, and an image that embeds its
+`__FILE__` holds `inputs/...`. The compiler, which is not in the directory, is
+the one full path, `compiler_path`: verification of the artifacts opens it.
+[relative_paths.py](relative_paths.py) checks this for all six H7S benches, with
+stand-ins for the compiler, the programmer and the port and the retained
+receipts' UART lines as the device's answers:
+
+```sh
+python tests/h7s_support/relative_paths.py
+python tests/h7s_support/relative_paths.py --report build/mcu-host/report.json
+```
+
+The second form reads a report that a runner wrote, here the offline
+[mcu/run.py](../core/mcu/run.py): its compiler is a name, its stack frames are
+named from the repository root and a compiler's own header from `<compiler>/`.
+
 Each bench owns its protocol parser, correctness/timing coverage and optional
 device session. Its `--run` requires an explicit programmer, adapter serial
 and serial port, after both images have built. The session takes a fresh full
@@ -23,3 +41,5 @@ internal Flash backup, identifies the requested board, restores in `finally`
 and verifies the complete read-back hash. No option bytes or external memory
 are part of these sessions. Retained receipts in the bench folders describe
 their historical source snapshots; this shared builder does not update them.
+They were written before the reports were relative, and their full paths are
+[neutral ones](../resources/evidence/README.md#neutral-paths).

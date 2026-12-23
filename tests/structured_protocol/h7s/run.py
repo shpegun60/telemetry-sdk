@@ -41,7 +41,8 @@ def main():
         return
     # Validate the complete matrix before any device access.
     for image in images:
-        if sha(image['elf']) != image['elf_sha256'] or sha(image['binary']) != image['binary_sha256'] or not 0 < Path(image['binary']).stat().st_size <= 65536:
+        elf, binary = output / image['elf'], output / image['binary']
+        if sha(elf) != image['elf_sha256'] or sha(binary) != image['binary_sha256'] or not 0 < binary.stat().st_size <= 65536:
             raise RuntimeError('Compiled image changed after building')
     provenance = json.loads((output / 'build-provenance.json').read_text(encoding='utf-8'))
     import serial
@@ -78,9 +79,10 @@ def main():
     try:
         for image in images:
             opt = image['optimization']
-            if sha(image['elf']) != image['elf_sha256'] or sha(image['binary']) != image['binary_sha256'] or Path(image['binary']).stat().st_size != image['flash_bytes']:
+            elf, binary = output / image['elf'], output / image['binary']
+            if sha(elf) != image['elf_sha256'] or sha(binary) != image['binary_sha256'] or binary.stat().st_size != image['flash_bytes']:
                 raise RuntimeError('Image changed after building')
-            program('flash-' + opt, image['elf'])
+            program('flash-' + opt, elf)
             report = dict(ready=None, check=None, timing=[], uart_lines=[], done=False)
             receipt['runs'][opt] = report
             with serial.Serial(args.port, 115200, timeout=0.5, write_timeout=2) as port:

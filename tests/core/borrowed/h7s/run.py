@@ -28,15 +28,14 @@ def build(args, output):
     compiler = Path(args.arm_cxx).resolve()
     nm = compiler.with_name('arm-none-eabi-nm' + compiler.suffix)
     for image in images:
-        directory = Path(image['elf']).parent
+        elf = output / image['elf']
+        directory = elf.parent
         image['sections_sha256'] = sha(directory / 'sections.log')
         image['ram_spans'] = CHECK['ram_sections']((directory / 'sections.log').read_text())
-        symbols = run([nm, '-S', '-C', image['elf']], directory / 'symbols.log')
+        symbols = run([nm, '-S', '-C', elf], directory / 'symbols.log')
         if re.search(r'(?:nativeOwnField|nativeOwnService)<65536[^>]*>', symbols):
             raise RuntimeError('An owning native 64 KiB call was instantiated')
         image['no_owning_native_64k'] = True
-        for key in ('elf', 'binary'):
-            image[key] = Path(image[key]).relative_to(output).as_posix()
     provenance = json.loads((output / 'build-provenance.json').read_text())
     receipt = dict(format_version=1, scope=CHECK['SCOPE'], **provenance,
         source_status=source_status,
