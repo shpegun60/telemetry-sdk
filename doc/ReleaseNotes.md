@@ -5,6 +5,30 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 [Documentation](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 1.0.1: the Static client over TCP example builds
+
+A correction release. No installed header, CMake target, ESM export, generated name or wire
+format changes, and nothing in an application has to.
+
+**The error.** [examples/static_client_tcp](../examples/static_client_tcp/README.md), the C++
+client generated from your own model over TCP, did not compile in `1.0.0`. It called
+`TcpTransport::connectToWithEncoded`, which had been removed before the release. It now sets the
+target and opens the transport:
+
+```cpp
+transport.setTarget(host, port);
+transport.open(qt::Opening::encoded(session));
+```
+
+Its README and [AsyncClient](client/AsyncClient.md) named the removed call too. No CI job built
+the example, so nothing said so.
+
+**So that it is said next time.** Every suite in [tests/](../tests/README.md) has a CI step now.
+Three had none: `static_client_tcp`, `stack_measure` and `editor` (the clangd check).
+
+**The repository.** The tests are arranged by topic, and the dated evidence records left
+`doc/evidence`; tag `v1.0.0` keeps them.
+
 ## 1.0.0: the API frozen
 
 The SDK is version `1.0.0` and its API is frozen. CMake's package policy is now
