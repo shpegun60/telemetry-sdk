@@ -26,10 +26,8 @@ stands at the part it is about.
 | `web` and `tools` | [structured_client](structured_client/README.md), [codegen](codegen/README.md), [cpp_wire_editing](cpp_wire_editing/README.md), [telemetry_cli](telemetry_cli/README.md), [sdk_metadata](sdk_metadata/README.md), [connection_session](connection_session/README.md) |
 | Hardware builds and receipts, editor | [h7s_support](h7s_support/README.md), [nucleo_h7s3l8](nucleo_h7s3l8/README.md), [editor](editor/README.md) |
 
-These run in no CI job and are run by hand: [stack_measure](stack_measure/README.md),
-[static_client_tcp](static_client_tcp/README.md) and [editor](editor/README.md). Every other suite has a step in
-[the CI workflow](../.github/workflows/ci.yml), directly or through another runner
-(`workbench` runs with `inspector/run.py`). For `nucleo_h7s3l8`, CI verifies the saved
+Every suite has a step in [the CI workflow](../.github/workflows/ci.yml), directly or through
+another runner (`workbench` runs with `inspector/run.py`). For `nucleo_h7s3l8`, CI verifies the saved
 evidence and runs the hardware script against mocks (`CheckRunner.ps1`), never a board.
 
 `tests/core` holds the suites of the CMake component `core`. Beside it,

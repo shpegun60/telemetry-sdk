@@ -88,6 +88,14 @@ def main():
         "diagnostics": {},
         "error": None,
     }
+    # Where typeId() is declared, found by its text: the line moves as the header grows.
+    marker = "static consteval TypeId typeId()"
+    source_lines = source.read_text(encoding="utf-8").splitlines()
+    line = next((index for index, text in enumerate(source_lines) if marker in text), None)
+    if line is None:
+        parser.error(f"{source} does not declare {marker}")
+    result_type = source_lines[line].index(marker) + marker.index("TypeId")
+    name = source_lines[line].index(marker) + marker.index("typeId")
     messages = queue.Queue()
     with (output / "stderr.log").open("wb") as stderr:
         process = subprocess.Popen(command, stdin=subprocess.PIPE,
@@ -152,19 +160,16 @@ def main():
                 "textDocument": {"uri": uri, "languageId": "cpp", "version": 1,
                                  "text": source.read_text(encoding="utf-8")}}})
             request(2, "textDocument/hover", {"textDocument": {"uri": uri},
-                    "position": {"line": 118, "character": 48}})
+                    "position": {"line": line, "character": name + 2}})
             ranged = request(3, "textDocument/ast", {"textDocument": {"uri": uri},
-                    "range": {"start": {"line": 118, "character": 44},
-                              "end": {"line": 118, "character": 50}}})
+                    "range": {"start": {"line": line, "character": name + 2},
+                              "end": {"line": line, "character": name + 6}}})
             whole = request(4, "textDocument/ast", {"textDocument": {"uri": uri}})
             if not isinstance(ranged, dict) or not isinstance(whole, dict):
                 raise RuntimeError("Expected AST objects for both requests")
             next_id = 5
             if args.navigation_check:
-                source_lines = source.read_text(encoding="utf-8").splitlines()
-                line = next(index for index, text in enumerate(source_lines)
-                            if "static consteval TypeId typeId" in text)
-                position = {"line": line, "character": source_lines[line].index("TypeId") + 2}
+                position = {"line": line, "character": result_type + 2}
                 params = {"textDocument": {"uri": uri}, "position": position}
                 hover = request(5, "textDocument/hover", params)
                 definition = request(6, "textDocument/definition", params)

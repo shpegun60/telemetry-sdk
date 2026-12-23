@@ -516,7 +516,7 @@ def main():
         measurements = report["measurements"]
         for kind in ("generated", "native"):
             defines = ["-DCODEGEN_NATIVE"] if kind == "native" else []
-            program = build / ("benchmark-" + kind)
+            program = build / ("benchmark-" + kind + (".exe" if os.name == "nt" else ""))
             start = time.monotonic()
             run([*flags, *includes, "-I" + str(sdk / "cpp"), *defines,
                  "-DCODEGEN_BENCHMARK", HERE / "Probe.cpp", "-o", program], "compile-benchmark-" + kind)

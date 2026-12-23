@@ -3,7 +3,7 @@
 `check_clangd_ast.py` runs an independent clangd process against a supplied
 compilation database. It sends the Qt Creator request sequence that exposed
 the `Model.hpp` editor failure: initialize, open the current UTF-8 file, hover
-at line 119, request a small AST range, and request the whole-file AST.
+over `typeId()`, request a small AST range there, and request the whole-file AST.
 Both AST responses must be objects, and normal shutdown must exit with zero.
 The opened header must produce a diagnostic report without errors.
 The check leaves the running editor and its unsaved buffers alone.

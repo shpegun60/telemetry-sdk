@@ -202,7 +202,7 @@ request ID, requires a fresh `prepareHandoff()` permission.
 For a device served by `tcp::DeviceServer` over TCP, with the Qt `TcpTransport`
 as the port, [The generated Static client over TCP](../../examples/static_client_tcp/README.md)
 is a complete, tested program: the transport and the session
-(`connectToWithEncoded`), admission (`descriptorReceived` to `admit`), the
+(`open(Opening::encoded(session))`), admission (`descriptorReceived` to `admit`), the
 packet pump above, and where the generator's descriptor comes from.
 
 ## Backends and recovery

@@ -3,7 +3,7 @@
  *
  * Three pieces, none generated for you, are what this file shows:
  *   1. the transport: qt::TcpTransport connects, reads the device's descriptor
- *      and writes the session (connectToWithEncoded);
+ *      and writes the session (setTarget, then open with Opening::encoded);
  *   2. admission: the client is told, once, that the descriptor it was
  *      generated from is the one the device serves (descriptorReceived -> admit);
  *   3. the packet pump: what the client wants sent goes to the transport, and
@@ -178,9 +178,9 @@ int main(int argc, char** argv)
 	timer.start(1);
 
 	// 1. The transport: connect, read the descriptor, write the session.
-	transport.connectToWithEncoded(QStringLiteral("127.0.0.1"),
-	                               static_cast<quint16>(QString::fromLocal8Bit(argv[1]).toUInt()),
-	                               session);
+	transport.setTarget(QStringLiteral("127.0.0.1"),
+	                    static_cast<quint16>(QString::fromLocal8Bit(argv[1]).toUInt()));
+	transport.open(qt::Opening::encoded(session));
 	QTimer::singleShot(20000, &app, [&] {
 		std::printf("TIMEOUT: %u of %u completed\n", completed, submitted);
 		app.exit(4);

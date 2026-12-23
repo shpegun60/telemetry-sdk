@@ -403,6 +403,13 @@ jobs:
           python3 tools/source_style/check.py --clang-format build/source-style-venv/bin/clang-format --self-test
       - name: Verify Markdown files and local heading navigation
         run: python3 tools/documentation_navigation/check.py --self-test
+      - name: Model.hpp opens in clangd, with hover, AST and definition
+        run: |
+          python3 -m venv build/clangd-venv
+          build/clangd-venv/bin/python -m pip --disable-pip-version-check install clangd==21.1.8
+          cmake -S . -B build/clangd-database -DTELEMETRY_COMPONENTS=device -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          python3 -B tests/editor/check_clangd_ast.py --clangd build/clangd-venv/bin/clangd \
+            --compile-commands-dir build/clangd-database --out build/clangd-check --navigation-check --timeout 60
       - name: Verify ReadMany UART report checks and negative controls
         run: python3 -B tests/nucleo_h7s3l8/VerifyReadManyEvidence.py --self-test
       - name: Verify retained MCU hardware receipt controls
@@ -1053,7 +1060,7 @@ jobs:
       - name: Install ARM GCC and newlib-nano
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib qemu-user
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib qemu-user qemu-system-arm
       - name: Parsers on wrapping lengths and counters, 32-bit size_t run
         run: python3 -B tests/wire_bounds32/run.py --require-32 --build-dir build/wire-bounds32
       - name: Shared Cortex-M7 ID and slot checks
@@ -1063,6 +1070,8 @@ jobs:
           python3 tests/core/ids_and_slots/arm.py --null-checks --build-dir build/arm-null
           python3 tests/core/ids_and_slots/ArmSlotGateCheck.py --build-dir build/arm
           python3 tests/core/ids_and_slots/ArmSlotGateCheck.py --build-dir build/arm-null
+      - name: Stack of a DeviceServer on an emulated Cortex-M7
+        run: python3 -B tests/stack_measure/run.py --build-dir "$RUNNER_TEMP/stack-measure"
       - name: Project without CMake - the generated file list builds a Cortex-M7 image
         run: python3 -B tests/manual_integration/run.py --build-dir "$RUNNER_TEMP/arm-manual-integration"
       - name: C++20 resource Cortex-M7 checks
@@ -1325,7 +1334,7 @@ jobs:
   qml-codegen:
     name: Installed Qt transports and read paths
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Bound host package downloads
@@ -1349,6 +1358,10 @@ jobs:
           python3 -B tests/qt_transport/run.py --build-dir "$RUNNER_TEMP/qt-transport-packages" \
             --cobs-root "$GITHUB_WORKSPACE/build/dependencies/cobs" --qt-prefix "$QT_ROOT_DIR" \
             --cxx /usr/bin/g++ --cmake cmake --ninja ninja
+      - name: Static client generated from a device's descriptor, over TCP
+        run: |
+          python3 -B tests/static_client_tcp/run.py --build-dir "$RUNNER_TEMP/static-client-tcp" \
+            --qt-prefix "$QT_ROOT_DIR" --cxx /usr/bin/g++ --cmake cmake --ninja ninja
       - name: Sanitized installed TCP and Qt ReadMany session
         run: |
           python3 -B tests/qt_read_many/run.py --build-dir "$RUNNER_TEMP/qt-read-many" \

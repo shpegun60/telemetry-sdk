@@ -38,8 +38,9 @@ The client includes `pump_api/ClientBindings.hpp` from `pump-sdk/cpp`.
 
 `StaticClient.cpp`, in the order it states them:
 
-1. **Transport.** `qt::TcpTransport::connectToWithEncoded(host, port, session)`
-   connects, reads the device's descriptor and writes the session in one step.
+1. **Transport.** `qt::TcpTransport::setTarget(host, port)`, then
+   `open(Opening::encoded(session))`: it connects, reads the device's descriptor
+   and writes the session.
    `session` is any nonzero number, one per connection.
 2. **Admission.** `descriptorReceived` carries the descriptor's bytes. Pass its
    first 64 bytes to `client.admit(header, session)`: the generated client
