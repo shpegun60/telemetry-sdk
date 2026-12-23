@@ -14,7 +14,7 @@ application Aggregate/Snapshot Field when values must represent one instant.
 For one Field, normal FieldRead remains smaller. This adapter adds no implicit
 fan-out or polling scheduler, and RPC does not support this operation.
 [JS/TS ReadMany](JsReadMany.md) uses the same Encoded mapping. The optional
-[Qt/QML Watchlist](../ReadManyWatchlist.md) and
+[Qt/QML Watchlist](https://github.com/shpegun60/telemetry-ux/blob/main/doc/ReadManyWatchlist.md) and
 [browser Configurator](https://github.com/shpegun60/telemetry-ux/blob/main/web/README.md)
 provide polling above the existing FIFO. Device firmware enables ReadMany
 explicitly, as in the optional NUCLEO profile. Existing Inspector/Workbench and
@@ -221,7 +221,7 @@ FIFO. The [NUCLEO-H7S3L8 qualification](https://github.com/shpegun60/telemetry-s
 records physical 8/12/16/32-field batches, controlled timeout/recovery and
 byte-verified original Flash restoration. Sustained UART/DMA/cache load, physical
 cable interruption remain separate hardware qualification work. The
-[Inspector watchlist](../ReadManyWatchlist.md) is implemented separately in UX;
+[Inspector watchlist](https://github.com/shpegun60/telemetry-ux/blob/main/doc/ReadManyWatchlist.md) is implemented separately in UX;
 its host tests do not extend those historical hardware results.
 
 What the ReadMany profile cost in that firmware (1 November 2026, source

@@ -132,7 +132,7 @@ starts with `qt_`.
 | `client` | `client/*`, `integration/read_many/StaticClient.hpp`, `integration/batch/StaticClient.hpp` | `common`, `wire` | The portable client and its one FIFO, with typed ReadMany and Mixed Batch over generated or handwritten Codec policies ([Typed ReadMany](client/StaticReadMany.md), [Typed Mixed Batch](client/StaticBatch.md)) |
 | `dynamic_client` | `integration/dynamic/*`, `integration/read_many/Client.hpp`, `Watch.hpp`, `integration/batch/Client.hpp` | `runtime`, `client` | The runtime client over `runtime`, with ReadMany, the Watch by paths and Mixed Batch ([DynamicClient](client/DynamicClientUsage.md), [ReadMany](client/ReadManyEncoded.md), [Mixed Batch](client/MixedBatchEncoded.md)) |
 | `inspector` | `integration/inspector/*` | `dynamic_client` | A bounded owned snapshot and lazy value navigation; read-only ([Inspector](client/InspectorModel.md)) |
-| `workbench` | `integration/workbench/*`, `integration/read_many/Workbench.hpp`, `integration/batch/Workbench.hpp` | `inspector` | Field edits, Write/Refresh, Command and Service, and the ReadMany and Mixed Batch bridges over the one FIFO ([Workbench](client/Workbench.md), [Scalar Watchlist](ReadManyWatchlist.md)) |
+| `workbench` | `integration/workbench/*`, `integration/read_many/Workbench.hpp`, `integration/batch/Workbench.hpp` | `inspector` | Field edits, Write/Refresh, Command and Service, and the ReadMany and Mixed Batch bridges over the one FIFO ([Workbench](client/Workbench.md), [Scalar Watchlist](https://github.com/shpegun60/telemetry-ux/blob/main/doc/ReadManyWatchlist.md)) |
 | `files_client` | `integration/files/Client.hpp`, `Discovery.hpp`, `integration/encoded/Subscriber.hpp` | `client`, `resource`, `wire` | The device's files over the client's queue, `DescriptorDiscovery` without Qt or heap, and the pushed-values `Subscriber` |
 | `files_workbench` | `integration/files/Workbench.hpp` | `files_client`, `workbench` | The same over the Workbench's FIFO; separate so `workbench` needs no `resource` |
 | `resource_adapter` (compiled) | `integration/telemetry/v3/DescriptorFile.hpp`, `ValuesFile.hpp`, `IdentityFile.hpp`, `integration/encoded/Subscription.hpp` | `core`, `resource`, `wire` | The Descriptor, Values and identity files and the pushed-values endpoint |
@@ -238,7 +238,7 @@ caller-owned response slots. Neither needs RuntimeSchema, a Model or UI headers.
 The optional `workbench` component reuses Inspector ownership and the same client
 FIFO for transactional Field edits, Write/Refresh, Command execution and Service calls,
 and carries the snapshot-preserving background reads and the Mixed Batch requests
-([Scalar Watchlist](ReadManyWatchlist.md)), which add no storage to the base Workbench.
+([Scalar Watchlist](https://github.com/shpegun60/telemetry-ux/blob/main/doc/ReadManyWatchlist.md)), which add no storage to the base Workbench.
 Its shared request editor has no independent scheduler or storage allocation.
 Service responses use an explicitly supplied caller-owned buffer and the same
 SnapshotStore implementation as Field snapshots.

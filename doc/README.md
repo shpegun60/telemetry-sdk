@@ -31,7 +31,7 @@
 [Typed C++ Mixed Batch](client/StaticBatch.md) ·
 [Mixed Encoded Batch](client/MixedBatchEncoded.md) ·
 [Mixed Batch host example](../examples/batch/README.md) ·
-[Qt/QML scalar Watchlist](ReadManyWatchlist.md) ·
+[Qt/QML scalar Watchlist](https://github.com/shpegun60/telemetry-ux/blob/main/doc/ReadManyWatchlist.md) ·
 [What a read costs on the wire](ReadCost.md) ·
 [Qt/QML Inspector example](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md) ·
 [NUCLEO-H7S3L8 UART/DMA](../examples/nucleo_h7s3l8/README.md) ·
