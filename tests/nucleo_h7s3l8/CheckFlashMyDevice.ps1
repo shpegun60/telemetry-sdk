@@ -51,15 +51,16 @@ function Invoke-Flash([string]$Name, [string]$Mode, [string]$Keys, [string[]]$Ar
     $calls = Join-Path $folder 'calls.txt'
     [IO.File]::WriteAllBytes($flash, $before)
     [IO.File]::WriteAllText($calls, '')
+    # A file, not a pipe: .NET starts a pipe with a byte order mark under code page 65001.
+    [IO.File]::WriteAllText((Join-Path $folder 'keys.txt'), $Keys)
     $start = New-Object Diagnostics.ProcessStartInfo
     $start.FileName = $env:ComSpec
     $quoted = ($Arguments + @('-Programmer', $programmer, '-WorkDirectory', (Join-Path $folder 'work')) |
         ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
-    $start.Arguments = '/d /s /c ""' + (Join-Path $example 'my_device\FlashMyDevice.bat') + '" ' + $quoted + '"'
+    $start.Arguments = '/d /s /c ""' + (Join-Path $example 'my_device\FlashMyDevice.bat') + '" ' + $quoted + ' < keys.txt"'
     $start.WorkingDirectory = $folder
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true
-    $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = $true
     $start.EnvironmentVariables['TELEMETRY_MOCK_MODE'] = $Mode
@@ -69,8 +70,6 @@ function Invoke-Flash([string]$Name, [string]$Mode, [string]$Keys, [string[]]$Ar
     if ($UserFolder) { $start.EnvironmentVariables['USERPROFILE'] = $UserFolder }
     $process = [Diagnostics.Process]::Start($start)
     $errors = $process.StandardError.ReadToEndAsync()
-    $process.StandardInput.Write($Keys)
-    $process.StandardInput.Close()
     $text = $process.StandardOutput.ReadToEndAsync()
     if (-not $process.WaitForExit(120000)) { $process.Kill(); throw "$Name did not end" }
     $all = $text.Result + $errors.Result
