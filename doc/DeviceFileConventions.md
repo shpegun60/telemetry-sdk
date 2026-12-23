@@ -177,7 +177,9 @@ against a real `DeviceServer` with the heap trapped.
   stops with `SizeMismatch` otherwise: writing a file does not change its size.
 - **How large a piece is.** At most the `chunkBytes` given to `start()`, 1024
   by default. A piece travels with a 16-byte header, and a request over the
-  device's receive buffer closes the connection. A device with `batch.bin` says
+  device's receive buffer closes the connection. The default piece is over the
+  default buffer of a `DeviceServer`, `rxBytes` 512, so give the size: with both
+  defaults a file longer than 496 bytes fails. A device with `batch.bin` says
   how large that is: the largest piece is its request limit + 32 (the Encoded
   frame's header, `protocol::encoded::headerBytes`) - 16
   (`resource::protocol::wire::writeRequestHeaderSize`), 496 bytes for a

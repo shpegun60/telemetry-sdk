@@ -42,9 +42,12 @@ tcp::EncodedProfile profile{descriptorBytes, fingerprint, 32, body, body, 32, 13
 
 If you build one, name your buffers: see [the TCP server](../lib/integration/tcp/README.md).
 
-**A file a host writes** goes in pieces, and a piece over the device's receive buffer closes the
-connection too. `files::FileWriter::start()` takes the piece's size, 1024 bytes by default, and
-`batch.bin` now says what fits: [device file conventions](DeviceFileConventions.md) has the sum.
+**A file a host writes: give the piece's size, with the default buffers too.** `files::FileWriter`
+sends pieces of 1024 bytes unless told otherwise, and a `DeviceServer` takes 512 (`rxBytes`) unless
+told otherwise. So with both defaults a file longer than 496 bytes closes the connection. This
+version does not change that: `start()` takes the piece's size as its third argument, and
+`batch.bin` now says what fits. [Device file conventions](DeviceFileConventions.md) has the sum: 496
+bytes for the default buffer.
 
 ## 1.0.1: the Static client over TCP example builds
 
