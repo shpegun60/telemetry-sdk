@@ -443,7 +443,7 @@ GCC/Clang C++20, sanitizers, null-check mode, ARM compile/link/codegen/stack,
 Qt consumers, the API/wire freeze and compile/run examples. The badge shows the published
 branch; local unpushed changes have separate results.
 The [test index](tests/README.md) describes the exact runners. An ARM `.su` frame or
-objdump is not a measurement of cycles or live stack: the [H7S qualification](tests/structured/mcu/h7s/README.md)
+objdump is not a measurement of cycles or live stack: the [H7S qualification](tests/core/mcu/h7s/README.md)
 and the [saved receipts](tests/resources/evidence/README.md) explain the source identity
 and the limits of the hardware evidence.
 

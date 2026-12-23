@@ -277,7 +277,7 @@ The usage is shown in the [compiled example](../examples/rpc_client/main.cpp).
 ## Qualification
 
 The supported checks and the actual counts are given in the
-[client suite](../tests/structured/rpc_client/README.md). The old
-[Mailbox suite](../tests/structured/rpc/README.md) remains a separate regression
+[client suite](../tests/rpc/client/README.md). The old
+[Mailbox suite](../tests/rpc/mailbox/README.md) remains a separate regression
 gate. Host execution, ASan/UBSan and ARM compile/link/stack are different kinds of evidence.
 The new client/session slice adds no hardware measurements and does not change the old receipts.

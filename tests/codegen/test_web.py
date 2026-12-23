@@ -90,7 +90,7 @@ def consumer_source(schema):
 class WebGenerationTests(unittest.TestCase):
     def test_optional_async_client_preserves_standalone_codecs(self):
         from tools.telemetry_codegen.cli import render
-        data = bytes.fromhex((ROOT / "tests/structured/descriptor/mixed.hex").read_text())
+        data = bytes.fromhex((ROOT / "tests/core/descriptor/mixed.hex").read_text())
         schema = load_schema(data)
         plain = render(schema, ("js", "ts"))
         optional = render(schema, ("js", "ts"), client_runtime=True)
@@ -107,7 +107,7 @@ class WebGenerationTests(unittest.TestCase):
 
     def test_determinism_and_output_contract(self):
         for name in ("empty", "mixed", "edge"):
-            data = bytes.fromhex((ROOT / "tests/structured/descriptor" / (name + ".hex")).read_text())
+            data = bytes.fromhex((ROOT / "tests/core/descriptor" / (name + ".hex")).read_text())
             schema = load_schema(data)
             self.assertEqual(generate_js(schema), generate_js(load_schema(data)))
             self.assertEqual(generate_ts(schema), generate_ts(load_schema(data)))

@@ -372,7 +372,7 @@ themselves do not change float bits; the limit is about converting to a Number.
 The C++ canonical codec carries the existing floating representation through
 `std::bit_cast`, without a JS conversion.
 
-The [client tests](../../tests/structured/client/Check.mjs) check finite extrema,
+The [client tests](../../tests/structured_client/Check.mjs) check finite extrema,
 subnormal values, negative zero, infinities and several positive and negative
 signaling and quiet NaN patterns for F32/F64. For NaN they require the numeric
 category, and for a U32/U64 relay exact equality of the bytes received.
@@ -382,8 +382,8 @@ category, and for a U32/U64 relay exact equality of the bytes received.
 | Task | Complete source / check |
 | --- | --- |
 | Mixed reflected DTOs, an immutable descriptor and Values | [Device.hpp](../../examples/structured_client/Device.hpp), [client README](https://github.com/shpegun60/telemetry-ux/blob/a336b8c2984d5adf235b0791b545a37d3da3cc8b/examples/structured_client/README.md) |
-| An independent JS parser and codec, U64/S64 BigInt and shape-driven payloads | [Client API](../../tests/structured/client/README.md), [telemetry.js](../../web/telemetry.js) |
+| An independent JS parser and codec, U64/S64 BigInt and shape-driven payloads | [Client API](../../tests/structured_client/README.md), [telemetry.js](../../web/telemetry.js) |
 | Provider internals, the exact default and profile contracts | [V3 README](../../lib/integration/telemetry/v3/README.md) |
 | The exact bytes, header, record and fingerprint reference | [Wire v3.1](../WireV3.md) |
-| The limits of the host, sanitizer, ARM and H7S evidence | [Descriptor checks](../../tests/structured/descriptor/README.md), [Values checks](../../tests/structured/resources/README.md) |
+| The limits of the host, sanitizer, ARM and H7S evidence | [Descriptor checks](../../tests/core/descriptor/README.md), [Values checks](../../tests/resources/providers/README.md) |
 | Receive framing, LIST and file transfer | [Transport walkthrough](TransportWalkthrough.md) |

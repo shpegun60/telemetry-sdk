@@ -500,4 +500,4 @@ Runtime packet framing and delivery are described in the
 [Transport walkthrough](TransportWalkthrough.md). Runnable examples of direct
 encoded dispatch are in [Encoded.cpp](../../examples/user_guide/Encoded.cpp), and
 the maintained codec checks are in the
-[codec runner](../../tests/structured/codec/run.py).
+[codec runner](../../tests/core/codec/run.py).

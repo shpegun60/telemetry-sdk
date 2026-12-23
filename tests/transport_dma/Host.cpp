@@ -4,7 +4,7 @@
 #include <integration/rpc/Backend.hpp>
 #include <integration/telemetry/v3/RpcSessionPool.hpp>
 #include <telemetry/descriptor/Descriptor.hpp>
-#include "../structured/rpc/Fixture.hpp"
+#include "../rpc/mailbox/Fixture.hpp"
 #include <cstdio>
 
 namespace tc = telemetry::client;

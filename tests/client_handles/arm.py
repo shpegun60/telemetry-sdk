@@ -7,7 +7,7 @@ completions - for a Cortex-M7 at -Os and -O2, links it with no start files and
 no heap, and holds each image to its rules: no allocation, no path text in the
 loaded bytes, the typed client's code (.text and .rodata) and its largest
 stack frame within the budgets below. The client is generated from the
-group-tree descriptor tests/structured/descriptor/tree.hex, so no native Model,
+group-tree descriptor tests/core/descriptor/tree.hex, so no native Model,
 Node or TypeScript is needed. Offline object checks: nothing runs on a target.
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 """
@@ -80,7 +80,7 @@ def main():
     try:
         report["compiler"] = run([compiler, "--version"], "arm-version").splitlines()[0]
         descriptor = build / "tree.bin"
-        descriptor.write_bytes(bytes.fromhex((ROOT / "tests/structured/descriptor/tree.hex").read_text()))
+        descriptor.write_bytes(bytes.fromhex((ROOT / "tests/core/descriptor/tree.hex").read_text()))
         sdk = build / "sdk"
         run([sys.executable, "-B", "-m", "tools.telemetry_codegen", "generate", descriptor, "--targets", "cpp",
              "--namespace", "tree_api", "--output", sdk], "generate")

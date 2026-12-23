@@ -36,7 +36,7 @@ Host/sanitized/big-endian modes execute the example. Cortex-M7 O2/Os/Og modes
 compile and link images only; they do not establish cycles, peak stack or board
 behavior. CI preserves command logs, image hashes and actual condition counts.
 
-The separate [cross-endian runner](../structured/codec/endian.py) executes four
+The separate [cross-endian runner](../core/codec/endian.py) executes four
 existing contract programs on little-endian x86-64 and big-endian s390x. It
 compares five full Descriptor/Values files byte for byte and asserts native
 endianness in the compiler. This exercises the actual fallback codec branch.

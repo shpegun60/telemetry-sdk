@@ -424,7 +424,7 @@ lifetimes. `callRaw` runs synchronously and adds no queue or request ownership.
 The typed `visit` remains the variant for several request types, custom result
 handling or access to the definition. The static `call<Position/Id>` does not
 change; encoded bytes are called through `executeEncoded`. Runnable coverage:
-[NativeCalls.cpp](../../tests/ergonomics/NativeCalls.cpp).
+[NativeCalls.cpp](../../tests/core/ergonomics/NativeCalls.cpp).
 
 `RootTypes` holds one request type per Command in declaration order, with `Void`
 for commands without a request; repeats are kept. `RegistryRootTypes` removes the

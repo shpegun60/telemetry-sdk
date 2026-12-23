@@ -15,6 +15,49 @@ ROOT = HERE.parents[1]
 ARM = ['-mcpu=cortex-m7', '-mthumb', '-mfpu=fpv5-d16', '-mfloat-abi=hard',
        '-fno-exceptions', '-fno-rtti']
 
+# Folders that moved after the retained receipts were sealed, as
+# (recorded spelling, present spelling). A receipt keeps the paths it measured
+# and is never edited; a verifier turns one spelling into the other only here.
+MOVED_SINCE_SEALED = (
+    ('tests/structured/borrowed/', 'tests/core/borrowed/'),
+    ('tests/structured/descriptor/', 'tests/core/descriptor/'),
+    ('tests/structured/endpoints/', 'tests/core/endpoints/'),
+    ('tests/structured/exchange/', 'tests/structured_protocol/'),
+    ('tests/structured/mcu/', 'tests/core/mcu/'),
+    ('tests/structured/qualification/', 'tests/core/qualification/'),
+    ('tests/structured/resources/', 'tests/resources/providers/'),
+    ('tests/structured/rpc/', 'tests/rpc/mailbox/'),
+    ('tests/structured/traversal/', 'tests/core/traversal/'),
+)
+
+
+def recorded_path(path):
+    """The spelling a receipt sealed before the move holds for a present path."""
+    for recorded, present in MOVED_SINCE_SEALED:
+        if path.startswith(present):
+            return recorded + path[len(present):]
+    return path
+
+
+def present_path(path):
+    """Where a path named by a sealed receipt is now."""
+    for recorded, present in MOVED_SINCE_SEALED:
+        if path.startswith(recorded):
+            return present + path[len(recorded):]
+    return path
+
+
+def recorded_coverage(manifest):
+    """A recorded manifest under present names, for coverage checks only.
+
+    A manifest holds one spelling. Both at once is refused, so a receipt
+    cannot satisfy a required input under a name it did not measure.
+    """
+    if (any(present_path(path) != path for path in manifest) and
+            any(recorded_path(path) != path for path in manifest)):
+        raise ValueError('Source manifest mixes recorded and present paths')
+    return {present_path(path): digest for path, digest in manifest.items()}
+
 
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()

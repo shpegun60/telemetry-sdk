@@ -89,7 +89,7 @@ the checkout under
 It is host evidence; no device was connected or image executed on an MCU.
 
 The optional v3 provider suite is
-[`tests/structured/resources`](../structured/resources/README.md). It owns
+[`tests/resources/providers`](providers/README.md). It owns
 PFR-dependent header checks, independent descriptor/value oracles, bounded
 reader frames, short buffers, lifetime refusals and compiled reader ABI
 checks under GC/LTO. It also builds `DeviceCheck.cpp` with the migrated
@@ -97,8 +97,8 @@ application's two-file resource facade. Generic resource users do not need
 those dependencies.
 
 The encoded endpoint counterpart is
-[`PayloadBoundary.cpp`](../structured/endpoints/PayloadBoundary.cpp), run by
-[`endpoints/run.py`](../structured/endpoints/run.py). Its separate fixed-seed
+[`PayloadBoundary.cpp`](../core/endpoints/PayloadBoundary.cpp), run by
+[`endpoints/run.py`](../core/endpoints/run.py). Its separate fixed-seed
 10,742-packet corpus checks compiled Model Field/Command/Service dispatch:
 exact request lengths, three canonical bool members, all underlying enum codes,
 no callbacks/state changes for rejected input, untouched output/error bytes,
@@ -114,4 +114,4 @@ application synchronization machinery.
 Scalar/v2.1 fixtures and their measurements are historical. Their source is
 available in the pre-migration Git tree `389c995`; they are not part of the
 final v3 acceptance matrix. The final hardware evidence belongs to
-[`tests/structured/mcu/h7s`](../structured/mcu/h7s/README.md).
+[`tests/core/mcu/h7s`](../core/mcu/h7s/README.md).

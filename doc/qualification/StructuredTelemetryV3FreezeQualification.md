@@ -9,7 +9,7 @@
 відтоді замінено: чинна й єдина версія — v3.1, а v3.0 відхиляється
 ([release notes](../ReleaseNotes.md#2026-11-29-descriptor-v31-only)). Чинні
 контракти описують [архітектура](../Architecture.md), [Wire v3.1](../WireV3.md) та
-[freeze manifest](../../tests/structured/freeze/contract.json); наступний
+[freeze manifest](../../tests/core/freeze/contract.json); наступний
 [borrowed-result slice](../BorrowedNativeValues.md) має окремі результати.
 
 Цей документ фіксує програмну частину Stage 15 та подальший Stage 20 baseline.
@@ -85,8 +85,8 @@ Legacy Scalar не є fallback нового native чи encoded шляху.
 
 ## Wire і залежності
 
-[Contract manifest](../../tests/structured/freeze/contract.json) та
-[compile-time contract](../../tests/structured/freeze/Contract.cpp) фіксують:
+[Contract manifest](../../tests/core/freeze/contract.json) та
+[compile-time contract](../../tests/core/freeze/Contract.cpp) фіксують:
 
 - Descriptor `TDS3`, 64-byte header; Values `TVL3`, 24-byte header.
 - Version 3.0, record version 1, 8-byte record header; усі record/category,
@@ -117,16 +117,16 @@ std::meta не є залежністю MCU. Factory/shape rules не розши�
 
 | Вимога §18.1 | Власник доказів |
 | --- | --- |
-| Mixed scalar/enum/array/struct Fields, exact native values, bindings/slots | [Stage 08](../../tests/structured/README.md#stage-08-mixed-field-command-and-model), [Stage 06](../../tests/structured/README.md#stage-06-native-service-binding), [Stage 07](../../tests/structured/README.md#stage-07-service-tables-and-first-encoded-model-path) |
-| Reflection boundary, callable qualifiers, enums/aliases/empty dictionaries, technical ceilings | [Stage 02](../../tests/structured/README.md#stage-02-stable-reflection-facade), [Stage 03](../../tests/structured/README.md#stage-03-fixed-wire-types-and-enum-dictionaries), [Stage 05](../../tests/structured/README.md#stage-05-compile-time-typeregistry) |
-| Canonical LE, representation/lifetime, large return ABI, bounded scratch | [Stage 04](../../tests/structured/README.md#stage-04-codec-workspace-and-object-lifetime), [qualification](../../tests/structured/qualification/README.md), [MCU offline probes](../../tests/structured/mcu/README.md) |
-| Cross-TU ABI, GC/LTO/PIC/PIE, typed direct-call codegen, no-heap symbols | [qualification](../../tests/structured/qualification/README.md), [MCU seven-role receipt](../../tests/structured/mcu/local-receipt.json) |
-| Descriptor/fingerprint/values byte contract і одноразове читання live token | [descriptor](../../tests/structured/descriptor/README.md), [resources](../../tests/structured/resources/README.md) |
-| Traversal, As conversion, runtime bounds, borrowed lifetime | [traversal](../../tests/structured/traversal/README.md), новий [freeze contract](../../tests/structured/freeze/README.md) |
-| JS/Qt client без ручного serializer для кожного DTO, optional packet layer поза core | [client](../../tests/structured/client/README.md), [examples](../../examples/structured_client/README.md), [exchange](../../tests/structured/exchange/README.md) |
-| Public API/wire/dependency pins, чисті consumers | [freeze suite](../../tests/structured/freeze/README.md), qualification/client та core-only/v3 resource selections (qmake consumers removed 2026-12-20) |
+| Mixed scalar/enum/array/struct Fields, exact native values, bindings/slots | [Stage 08](../../tests/core/README.md#stage-08-mixed-field-command-and-model), [Stage 06](../../tests/core/README.md#stage-06-native-service-binding), [Stage 07](../../tests/core/README.md#stage-07-service-tables-and-first-encoded-model-path) |
+| Reflection boundary, callable qualifiers, enums/aliases/empty dictionaries, technical ceilings | [Stage 02](../../tests/core/README.md#stage-02-stable-reflection-facade), [Stage 03](../../tests/core/README.md#stage-03-fixed-wire-types-and-enum-dictionaries), [Stage 05](../../tests/core/README.md#stage-05-compile-time-typeregistry) |
+| Canonical LE, representation/lifetime, large return ABI, bounded scratch | [Stage 04](../../tests/core/README.md#stage-04-codec-workspace-and-object-lifetime), [qualification](../../tests/core/qualification/README.md), [MCU offline probes](../../tests/core/mcu/README.md) |
+| Cross-TU ABI, GC/LTO/PIC/PIE, typed direct-call codegen, no-heap symbols | [qualification](../../tests/core/qualification/README.md), [MCU seven-role receipt](../../tests/core/mcu/local-receipt.json) |
+| Descriptor/fingerprint/values byte contract і одноразове читання live token | [descriptor](../../tests/core/descriptor/README.md), [resources](../../tests/resources/providers/README.md) |
+| Traversal, As conversion, runtime bounds, borrowed lifetime | [traversal](../../tests/core/traversal/README.md), новий [freeze contract](../../tests/core/freeze/README.md) |
+| JS/Qt client без ручного serializer для кожного DTO, optional packet layer поза core | [client](../../tests/structured_client/README.md), [examples](../../examples/structured_client/README.md), [exchange](../../tests/structured_protocol/README.md) |
+| Public API/wire/dependency pins, чисті consumers | [freeze suite](../../tests/core/freeze/README.md), qualification/client та core-only/v3 resource selections (qmake consumers removed 2026-12-20) |
 | Історичний Stage 15 MCU gate, whole-call-chain stack/cycles | [Archived H7S results](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/stage14/RESULTS.md), [195-input receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-unification/stage14/receipt.json) |
-| Current final-source MCU/Descriptor/Values/Bind-Exchange qualification | [Final qualification](StructuredTelemetryV3FinalQualification.md), [current H7S results](../../tests/structured/mcu/h7s/RESULTS.md) |
+| Current final-source MCU/Descriptor/Values/Bind-Exchange qualification | [Final qualification](StructuredTelemetryV3FinalQualification.md), [current H7S results](../../tests/core/mcu/h7s/RESULTS.md) |
 
 Історична freeze-матриця Stage 15: MinGW 13.1, GCC 13.3 з null checks, Clang 18.1
 ASan/UBSan, CubeIDE ARM 14.3.1 normal/null, ARM 13.2.1 normal/null;
@@ -173,7 +173,7 @@ inputs — відповідно 140/133/133/140 — збігаються з Git 
 Глобальний `source_dirty=true` збережено через unrelated untracked review
 tree; це не clean-tree claim. Fresh MCU run виконав 29098 conditions,
 784 DWT windows і 696 stack observations. Stage 20 cycles і observed
-full-chain stack наведено в [H7S results](../../tests/structured/mcu/h7s/RESULTS.md);
+full-chain stack наведено в [H7S results](../../tests/core/mcu/h7s/RESULTS.md);
 історичні 30128 conditions і prior H7S cycles не перепозначено як нові.
 
 ## Lifetime, concurrency і storage

@@ -102,7 +102,7 @@ The [user guide](user/README.md) compares these routes on one diagram.
 | Request/Response, Service statuses and the reply payload | [Services](user/Services.md) |
 | Local tables, packed IDs and the internal catalog engine under the tree | [Tables and catalogs](TablesAndCatalogs.md) |
 | The structural TypeRegistry, ModelView and all runtime indexes | [Model](user/Model.md) |
-| Large catalogs, unique DTOs, visitor code size and module dependencies | [Scalability](Scalability.md), [reproducible checks](../tests/scalability/README.md) |
+| Large catalogs, unique DTOs, visitor code size and module dependencies | [Scalability](Scalability.md), [reproducible checks](../tests/core/scalability/README.md) |
 | The canonical codec, Workspace/Lease, scratch and overlap | [Codec and Workspace](user/CodecAndWorkspace.md) |
 | All callback/binding forms, exact/As access, enums, iteration and slots | [Native API](user/NativeApi.md) |
 | Custom files, providers and cursors | [Resource files](user/Resources.md) |
@@ -155,8 +155,8 @@ and the simulated Device are not an execution of the HAL or of a transport on an
 | The optional RPC provider: wire v1.0, retries, states and the session | [RpcMailbox contract](RpcMailboxV1.md), [host example](../examples/rpc_mailbox/README.md) |
 | The optional typed caller and the server session manager | [RpcClient](RpcClientV1.md), [RpcSessionPool](RpcSessionsV1.md) |
 | Descriptor/Values provider lifetime and storage | [V3 providers](../lib/integration/telemetry/v3/README.md) |
-| Exact wire constants, default ceilings, goldens, PackedId, value encoding and TEQ1 frames | [Wire v3.1](WireV3.md), [freeze manifest](../tests/structured/freeze/contract.json), [walkthrough bytes check](../tests/field_by_hand/README.md) |
-| The JS native payload codec and parser | [Client API](../tests/structured/client/README.md) |
+| Exact wire constants, default ceilings, goldens, PackedId, value encoding and TEQ1 frames | [Wire v3.1](WireV3.md), [freeze manifest](../tests/core/freeze/contract.json), [walkthrough bytes check](../tests/field_by_hand/README.md) |
+| The JS native payload codec and parser | [Client API](../tests/structured_client/README.md) |
 
 <a id="перевірки-та-вимірювання"></a>
 
@@ -175,11 +175,11 @@ The success of an old checkpoint does not prove the status of a new commit.
 
 | Evidence | What to look for in it |
 | --- | --- |
-| [Qualification suite index](../tests/structured/README.md) | The supported suites and the command for the contract you need |
-| [Borrowed software/ARM checks](../tests/structured/borrowed/README.md) | Result/lifetime refusals, storage budgets, ABI and codegen gates |
-| [Borrowed H7S harness](../tests/structured/borrowed/h7s/README.md), [results](../tests/structured/borrowed/h7s/RESULTS.md) | The actual owning/borrowed comparison profiles, cycles, observed stack and their limits |
-| [MCU harness](../tests/structured/mcu/README.md), [H7S contract](../tests/structured/mcu/h7s/README.md), [results](../tests/structured/mcu/h7s/RESULTS.md) | Mixed/Scale scenarios, captured source, image bounds and a full Flash restore/readback |
-| [Descriptor](../tests/structured/descriptor/h7s/README.md), [Values](../tests/structured/resources/h7s/README.md), [Exchange](../tests/structured/exchange/h7s/README.md) | Separate H7S receipts for the corresponding consumers |
+| [Qualification suite index](../tests/core/README.md) | The supported suites and the command for the contract you need |
+| [Borrowed software/ARM checks](../tests/core/borrowed/README.md) | Result/lifetime refusals, storage budgets, ABI and codegen gates |
+| [Borrowed H7S harness](../tests/core/borrowed/h7s/README.md), [results](../tests/core/borrowed/h7s/RESULTS.md) | The actual owning/borrowed comparison profiles, cycles, observed stack and their limits |
+| [MCU harness](../tests/core/mcu/README.md), [H7S contract](../tests/core/mcu/h7s/README.md), [results](../tests/core/mcu/h7s/RESULTS.md) | Mixed/Scale scenarios, captured source, image bounds and a full Flash restore/readback |
+| [Descriptor](../tests/core/descriptor/h7s/README.md), [Values](../tests/resources/providers/h7s/README.md), [Exchange](../tests/structured_protocol/h7s/README.md) | Separate H7S receipts for the corresponding consumers |
 | [Resource image equivalence](../tests/resources/evidence/README.md) | A file-only comparison with the retained images; this is not a new hardware run |
 | [RpcClient / sessions qualification](qualification/RpcExtensionsQualification.md) | The API, the final host/ARM matrix, memory and the unchanged earlier firmware bytes |
 | [Stage 15 freeze checkpoint](qualification/StructuredTelemetryV3FreezeQualification.md) | The historical baseline contract and its exact-SHA verification. A historical record, in Ukrainian |
@@ -219,6 +219,6 @@ kept as they were written, in Ukrainian.
 | --- | --- |
 | [Stage 15 freeze checkpoint](qualification/StructuredTelemetryV3FreezeQualification.md) | The qualification record of the frozen baseline contract |
 | [Stage 20 qualification checkpoint](qualification/StructuredTelemetryV3FinalQualification.md) | The qualification record of the closed migration baseline |
-| [RPC H7S results](../tests/structured/rpc/h7s/RESULTS.md) | The measured results of the RPC run on the H7S board |
+| [RPC H7S results](../tests/rpc/mailbox/h7s/RESULTS.md) | The measured results of the RPC run on the H7S board |
 
 [SDK + UX source audit](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/sdk-ux-audit-2026-11-05/README.md) — source coverage, confirmed repairs and qualification limits.

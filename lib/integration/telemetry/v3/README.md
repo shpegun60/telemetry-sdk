@@ -107,7 +107,7 @@ restores positional order, computes offsets and hashes once. No complete
 serialized duplicate is created in RAM.
 
 For a constexpr model, **packed bytes in Flash are the recommended storage**:
-the [measured fixture](../../../../tests/structured/descriptor/README.md) needed
+the [measured fixture](../../../../tests/core/descriptor/README.md) needed
 less Flash and fewer cycles than on-demand emission. `packDescriptor` returns
 an ordinary constexpr `std::array<std::byte, N>`; it uses the same canonical
 emitter as streaming. Use one representation for a provider. The streaming
@@ -151,7 +151,7 @@ global wire-type validation or the supported structural types.
 The independent host parser fixture checks header budgets before allocating
 record collections, validates every reference and recomputes wire sizes,
 depth and expanded nodes without expanding arrays. It is a test oracle;
-the [reference client](../../../../tests/structured/client/README.md) consumes the
+the [reference client](../../../../tests/structured_client/README.md) consumes the
 same descriptor and values bytes independently of any control protocol.
 
 ## Values and integration

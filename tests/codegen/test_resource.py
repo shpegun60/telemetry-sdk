@@ -71,7 +71,7 @@ class FakeResource:
 
 class ResourceTests(unittest.TestCase):
     def setUp(self):
-        self.data = bytes.fromhex((ROOT / "tests/structured/descriptor/edge.hex").read_text())
+        self.data = bytes.fromhex((ROOT / "tests/core/descriptor/edge.hex").read_text())
 
     def test_exact_descriptor_pagination_and_opaque_read_cursor(self):
         resource = FakeResource(self.data)

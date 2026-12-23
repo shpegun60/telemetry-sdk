@@ -2,7 +2,7 @@
 
 [Fields](Fields.md) · [Fields bound to variables](FieldsBoundToVariables.md) ·
 [WireV3: value limits](../WireV3.md#value-limits-range-unit-default-and-step) ·
-[the check](../../tests/value_limits/README.md)
+[the check](../../tests/core/value_limits/README.md)
 
 A device can say, in its descriptor, which values a Field or a member
 accepts, in which unit, what its default is and by how much an editor

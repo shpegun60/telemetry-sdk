@@ -105,7 +105,7 @@ device::calibrate.call(adc::Reference{1.25f});         // the Service's own argu
 A handle is an empty object whose type carries the PackedId and the value
 type: a call compiles to the same code as `telemetry::read<model, path>()`
 or as typed access by ID, and no path text reaches the image (the
-[group-tree suite](../../tests/structured/group_tree/README.md) compares the
+[group-tree suite](../../tests/core/group_tree/README.md) compares the
 ARM code). The free functions `read`, `write`, `call` and `idOf` with the
 path as a template argument stay available for a one-off access. The full
 grammar and every rule are in

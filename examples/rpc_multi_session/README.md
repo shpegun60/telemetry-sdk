@@ -51,6 +51,6 @@ build/rpc-multi-session-example/rpc_multi_session
 
 Select the CMake components `rpc_client` and `rpc_sessions`.
 Descriptor/Values can be added independently with `resource_adapter`.
-The [session runner](../../tests/structured/rpc_sessions/README.md) compiles and
+The [session runner](../../tests/rpc/sessions/README.md) compiles and
 executes this program under maintained host modes. Its four clients are a
 functional example, not a latency measurement or a hardware qualification.

@@ -4,7 +4,7 @@
  * @author Ruslan Kovtun (shpegun60), codexAi
  * SPDX-License-Identifier: MIT
  *
- * The group-tree fixture of tests/structured/group_tree runs in process behind
+ * The group-tree fixture of tests/core/group_tree runs in process behind
  * two Encoded backends: the generated tree_api::client::Device over the
  * generated DeviceClient, and DynamicClient::endpoint(path) over RuntimeSchema.
  * The same paths give the same values and the same refusals; the nested form,
@@ -14,8 +14,8 @@
  * (describePath) for run.py to compare with both JS clients.
  */
 
-#include "../structured/group_tree/AdcBranch.hpp"
-#include "../structured/group_tree/MetrologyBranch.hpp"
+#include "../core/group_tree/AdcBranch.hpp"
+#include "../core/group_tree/MetrologyBranch.hpp"
 
 #include <tree_api/ClientBindings.hpp>
 

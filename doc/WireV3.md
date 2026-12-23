@@ -9,8 +9,8 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
 This is the current binary contract of `descriptor.bin` and `values.bin`. Its
 constants, dependency pins and independent golden fixtures are fixed in the
-[freeze manifest](../tests/structured/freeze/contract.json) and the
-[compile-time contract](../tests/structured/freeze/Contract.cpp).
+[freeze manifest](../tests/core/freeze/contract.json) and the
+[compile-time contract](../tests/core/freeze/Contract.cpp).
 The in-memory C++ ABI revision 6 has its own number. The descriptor is v3.1,
 the only descriptor version: header minor 1, with an optional type name, a
 skippable attribute area and one shared tree of groups. A v3.0 descriptor
@@ -441,7 +441,7 @@ none into the image ([Value limits](user/ValueLimits.md)). The C++ `RuntimeSchem
 the JS `valueLimits(model, path)` and the Python parser's `limits` read them,
 `limits(type, member)` and `typeLimits(model, typeId, member)` the same from a
 type, as a Service's reply needs;
-[tests/value_limits](../tests/value_limits/README.md) holds the three readers
+[tests/core/value_limits](../tests/core/value_limits/README.md) holds the three readers
 to the producer's bytes and to the same refusals.
 
 ### Refusals
@@ -458,8 +458,8 @@ to the producer's bytes and to the same refusals.
 | name or attribute past its record; flag without an attribute; an attribute header cut short (1-4 bytes left); a tag out of order or repeated; an unknown critical tag | `Record` |
 
 The JS and Python decoders refuse the same descriptors; the shared table is
-[v31_cases.json](../tests/structured/descriptor/v31_cases.json), checked by the
-[type-names suite](../tests/structured/type_names/README.md).
+[v31_cases.json](../tests/core/descriptor/v31_cases.json), checked by the
+[type-names suite](../tests/core/type_names/README.md).
 
 ### Producer
 
@@ -791,7 +791,7 @@ Workspace or external serialization.
 
 The current includes, a `packDescriptor` example and file registration are in
 the [provider guide](../lib/integration/telemetry/v3/README.md).
-The [JS client](../tests/structured/client/README.md) independently checks the
+The [JS client](../tests/structured_client/README.md) independently checks the
 descriptor graph, canonical sizes, the fingerprint and Values tokens.
 Transport framing, the resource packet header and control requests are
 separate formats in the [resource protocol](../lib/resource/protocol/README.md)

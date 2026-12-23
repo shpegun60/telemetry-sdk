@@ -31,7 +31,7 @@ def inputs() -> dict[str, str]:
     paths = [p for p in (REPO / "lib").rglob("*")
              if p.is_file() and p.suffix in {".hpp", ".h", ".cpp", ".inc", ".inl"}]
     paths += [p for p in HERE.rglob("*") if p.is_file() and "__pycache__" not in p.parts]
-    paths.append(REPO / "tests/structured/rpc/Fixture.hpp")
+    paths.append(REPO / "tests/rpc/mailbox/Fixture.hpp")
     return {p.relative_to(REPO).as_posix(): sha(p) for p in sorted(set(paths))}
 
 

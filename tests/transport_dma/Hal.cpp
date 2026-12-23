@@ -3,7 +3,7 @@
 #include <integration/rpc/Backend.hpp>
 #include <integration/encoded/RetryingBackend.hpp>
 #include <telemetry/descriptor/Descriptor.hpp>
-#include "../structured/rpc/Fixture.hpp"
+#include "../rpc/mailbox/Fixture.hpp"
 #include <cstdio>
 
 namespace tc = telemetry::client;

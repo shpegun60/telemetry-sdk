@@ -210,7 +210,7 @@ resource envelopes use the constants and builders of the
 
 ## Checks
 
-The [ergonomic runner](../../tests/ergonomics/README.md) checks native
+The [ergonomic runner](../../tests/core/ergonomics/README.md) checks native
 selection, borrowing, numeric refusals, strict traversal callbacks, resource
 client parsing, 128 and 256 targets, and individual ARM stack frames for large
 responses. ARM compile and disassembly are not a measurement of cycles on a

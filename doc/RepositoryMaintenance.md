@@ -61,7 +61,7 @@ fields. New checks of the report are not added to the number of interoperability
 After the audit of 2026-10-11 the current strict report has
 `8889 checks / 0 failures / cppInterop=true`; float representation and
 bounded descriptor/Values input corpora were added. The current contract and the exact arithmetic of
-the checks are described in the [client README](../tests/structured/client/README.md).
+the checks are described in the [client README](../tests/structured_client/README.md).
 
 Further generated outputs of this pass are kept outside the checkout.
 The rebuild of the twelve historical H7S images is an offline compile/link check

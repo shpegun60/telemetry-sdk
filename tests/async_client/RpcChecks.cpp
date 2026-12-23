@@ -1,7 +1,7 @@
 /* Counted raw/native and portable-backend RPC integration. Authors: Ruslan Kovtun (shpegun60), codexAi. MIT. */
 #include <integration/rpc/Backend.hpp>
 #include <integration/telemetry/v3/RpcSessionPool.hpp>
-#include "../structured/rpc/Fixture.hpp"
+#include "../rpc/mailbox/Fixture.hpp"
 #include <cstdio>
 
 namespace tc = telemetry::client;

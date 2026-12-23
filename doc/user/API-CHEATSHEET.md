@@ -373,4 +373,4 @@ must be an lvalue. `NativeCallStatus` is `Ok`, `NotFound` or
 delivers the application's result, `Busy` and `Unavailable` included. A typed
 `visit` with `if constexpr` stays the alternative for different shapes; the
 encoded API handles byte payloads. The whole runnable coverage:
-[NativeCalls.cpp](../../tests/ergonomics/NativeCalls.cpp).
+[NativeCalls.cpp](../../tests/core/ergonomics/NativeCalls.cpp).

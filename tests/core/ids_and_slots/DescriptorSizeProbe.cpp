@@ -19,8 +19,8 @@
 #if MODEL == 0
 #include "../../../examples/nucleo_h7s3l8/Protocol.hpp"
 #else
-#include "../../structured/group_tree/AdcBranch.hpp"
-#include "../../structured/group_tree/MetrologyBranch.hpp"
+#include "../group_tree/AdcBranch.hpp"
+#include "../group_tree/MetrologyBranch.hpp"
 #endif
 
 #include <telemetry/descriptor/Descriptor.hpp>

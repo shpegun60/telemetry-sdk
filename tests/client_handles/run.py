@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Endpoint handles by path: the generated (Static) and Dynamic clients, C++ and JS.
 
-One native group-tree Model (tests/structured/group_tree) serves every client.
+One native group-tree Model (tests/core/group_tree) serves every client.
 The same paths give the same values and the same refusals through the generated
 device and DynamicClient::endpoint(path), in C++ (in process) and in JS (through
 Bridge.cpp); the nested form and the path forms give the same handle. Strict TS
@@ -119,7 +119,7 @@ def main():
         run([*flags, *includes, HERE / "Bridge.cpp", *native, "-o", bridge], "compile-bridge")
         descriptor = build / "tree.bin"
         run([bridge, "--descriptor", descriptor], "native-descriptor")
-        golden = bytes.fromhex((ROOT / "tests/structured/descriptor/tree.hex").read_text())
+        golden = bytes.fromhex((ROOT / "tests/core/descriptor/tree.hex").read_text())
         if descriptor.read_bytes() != golden:
             raise RuntimeError("the Model's descriptor is not tree.hex")
         sdk = build / "sdk"

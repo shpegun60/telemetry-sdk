@@ -1,7 +1,7 @@
 /* Retrying TEQ1 with real dispatch and a driver-owned TX copy. MIT. */
 #include "Policy.hpp"
 #include "TxStorage.hpp"
-#include "../structured/rpc/Fixture.hpp"
+#include "../rpc/mailbox/Fixture.hpp"
 #include <integration/encoded/Dispatcher.hpp>
 #include <integration/encoded/RetryingBackend.hpp>
 #include <telemetry/descriptor/Descriptor.hpp>

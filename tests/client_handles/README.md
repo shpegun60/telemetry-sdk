@@ -3,8 +3,8 @@
 The generated (Static) device of a v3.1 descriptor and the Dynamic clients'
 `endpoint(path)` give the same handles for the same paths
 ([reference](../../doc/codegen/GeneratedNamesAndHandles.md)). One native Model serves every
-client: the group-tree fixture of [`../structured/group_tree`](../structured/group_tree),
-whose descriptor is `tests/structured/descriptor/tree.hex` (the runner checks it).
+client: the group-tree fixture of [`../structured/group_tree`](../core/group_tree),
+whose descriptor is `tests/core/descriptor/tree.hex` (the runner checks it).
 
 - [`Parity.cpp`](Parity.cpp): in one process, the generated `tree_api::client::Device`
   over the generated `DeviceClient` and `DynamicClient::endpoint(path)` over

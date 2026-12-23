@@ -34,7 +34,7 @@ def input_hashes():
     paths = [production / name for name in
              ("__init__.py", "parser.py", "schema.py", "naming.py", "generators/cpp.py")]
     paths += [HERE / name for name in ("endian.py", "test_core.py", "test_cpp.py", "Standalone.cpp")]
-    paths += [ROOT / "tests/structured/descriptor" / name
+    paths += [ROOT / "tests/core/descriptor" / name
               for name in ("parser.py", "golden.py", "empty.hex")]
     return {path.relative_to(ROOT).as_posix(): digest(path) for path in paths}
 

@@ -58,7 +58,7 @@ g++ -std=c++20 -O2 -Ilib -Ilib/boost_pfr/include -Ilib/magic_enum \
 build/rpc-client-example/rpc_client
 ```
 
-The maintained [client runner](../../tests/structured/rpc_client/README.md)
+The maintained [client runner](../../tests/rpc/client/README.md)
 compiles and executes this example and checks its measured condition count.
 Its loopback requires server sources; a real **client-only** project selects the
 CMake component `rpc_client`:

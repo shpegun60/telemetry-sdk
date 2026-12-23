@@ -15,7 +15,7 @@ import struct
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXTURES = ROOT / "tests/structured/descriptor"
+FIXTURES = ROOT / "tests/core/descriptor"
 if str(FIXTURES) not in sys.path:
     sys.path.insert(0, str(FIXTURES))
 import golden  # noqa: E402  Independent wire builder, also used by the decoder tables.

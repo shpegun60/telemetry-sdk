@@ -89,7 +89,7 @@ NUCLEO-H7S3L8, ST-LINK `002A001F3033510135393935`, COM6; Cortex-M7
 
 | Suite | Образи | Stage 20 baseline evidence |
 | --- | ---: | --- |
-| Mixed + Scale | 4 | [Results](../../tests/structured/mcu/h7s/RESULTS.md), [historical receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/mcu/receipt.json) |
+| Mixed + Scale | 4 | [Results](../../tests/core/mcu/h7s/RESULTS.md), [historical receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/mcu/receipt.json) |
 | Descriptor | 2 | [Historical receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/descriptor/receipt.json) |
 | Values/resource consumers | 2 | [Historical receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/resources/receipt.json) |
 | Bind/Exchange | 2 | [Historical receipt](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/pre-borrowed/h7s/exchange/receipt.json) |

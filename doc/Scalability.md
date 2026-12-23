@@ -39,7 +39,7 @@ The initial compile-time slice was run on 2026-10-05 on the library baseline
 `617d037a94e8761a6d70cdc45eafe97232a3c924`. In all included series the SHA-256 of the
 **114 library source/header inputs** match. The complete generated
 sources, compiler commands, logs, object/ELF sections and counters are kept by the
-runner [compile_tables.py](../tests/scalability/compile_tables.py).
+runner [compile_tables.py](../tests/core/scalability/compile_tables.py).
 
 These initial numbers are kept as a historical baseline. Commit
 `34cf1599614fe475b0823f7a0acfb6ee3aeff8f9` has the same committed library
@@ -219,8 +219,8 @@ payloads were checked against the Git blobs. For the library identity only the
 CRLF was normalized to LF: the Windows worktree and the raw archive have different exact byte hashes,
 so the original hashes are kept in every report. The same
 archived generators/runners were used, and the source hashes for the corresponding C++ profiles
-match before/after. The old [results.json](../tests/scalability/results.json)
-is kept; the new [root_dedup_results.json](../tests/scalability/root_dedup_results.json)
+match before/after. The old [results.json](../tests/core/scalability/results.json)
+is kept; the new [root_dedup_results.json](../tests/core/scalability/root_dedup_results.json)
 holds the commands, the compiler/input hashes, the generated source sizes, the time/RSS,
 the sections and the hashes of the five final parity reports.
 
@@ -463,7 +463,7 @@ in the direct-registry profile remains its own result: the new change
 does not optimize the direct `TypeRegistry<Roots...>`. The current Model profiles and the
 distinct128 before/after control are given in the [new slice](#reducing-the-registry-roots).
 
-[compile_types.py](../tests/scalability/compile_types.py) compares N repetitions of
+[compile_types.py](../tests/core/scalability/compile_types.py) compares N repetitions of
 one `Dto<0>` and N different `Dto<I>`. Every DTO has the same shape, a shared
 enum, a nested `Common`, an array and two occurrences of the same `Common`. The native
 size is 28 B, the canonical wire size 23 B. The shared registry has 16 exact types;
@@ -523,7 +523,7 @@ this check did not change the vendor tree, the API, the wire or the frozen contr
 
 ### Module fan-out and incremental builds
 
-The [modular fixture](../tests/scalability/modular/README.md) has three independent
+The [modular fixture](../tests/core/scalability/modular/README.md) has three independent
 `.cpp` modules, one Field/Command/Service in each, one Model,
 17 exact types and two transport-owned peers. Every consumer runs the same
 encoded checks; the typed mode also specializes the native calls. The module headers
@@ -563,7 +563,7 @@ even when the runtime consumer needs no rebuild.
 
 ### Descriptor, Values and the resource READ
 
-[Resources.cpp](../tests/scalability/Resources.cpp) builds a real typed
+[Resources.cpp](../tests/core/scalability/Resources.cpp) builds a real typed
 FieldTable/Model with a repeated `u32`, 12 builtin types, a constexpr descriptor
 and packed bytes. A separate runtime descriptor is constructed through an opaque factory,
 so that the measurement does not collapse into a compile-time constant. Host GCC 13.3, O2:
@@ -613,7 +613,7 @@ profiles your own measurement is needed, not an extrapolation of these 32/128 ro
 
 ### Visitors, target diversity and runtime routing
 
-[Runtime.cpp](../tests/scalability/Runtime.cpp) checks 32/128/1024/16384/65536
+[Runtime.cpp](../tests/core/scalability/Runtime.cpp) checks 32/128/1024/16384/65536
 rows **in a separate family index**, with catalogs of 256 rows. The real factory
 thunks are copied into caller-owned arrays with the correct context binding.
 This is not a typed Model of 65536 definitions and not a descriptor of 196608 endpoints.
@@ -704,13 +704,13 @@ objects, images, `.metrics`, logs and `summary.json` stay there. It does not cha
 For timing comparisons run one compiler series at a time.
 
 ```sh
-python3 tests/scalability/compile_tables.py \
+python3 tests/core/scalability/compile_tables.py \
   --build-dir /tmp/telemetry-scale-gcc \
   --cxx g++ --rows 32 128 256 \
   --families field --layouts single sharded --stages tables model \
   --isolation-note "One coordinated compiler run; no concurrent builds"
 
-python3 tests/scalability/compile_tables.py \
+python3 tests/core/scalability/compile_tables.py \
   --build-dir /tmp/telemetry-scale-clang-sharded \
   --cxx clang++-18 --rows 512 1024 \
   --families field --layouts sharded --stages tables model
@@ -732,7 +732,7 @@ counted as an execution failure and is not evidence of a successful compilation.
 The historical explicit diagnostic that passed on the initial baseline:
 
 ```sh
-python3 tests/scalability/compile_tables.py \
+python3 tests/core/scalability/compile_tables.py \
   --build-dir /tmp/telemetry-scale-gcc-depth2048 \
   --cxx g++ --rows 1024 --families field \
   --layouts sharded --stages model --template-depth 2048
@@ -748,11 +748,11 @@ The later driver-only option `--require-pass` does not change the generated C++ 
 but does change the SHA of the runner. In the retained summaries the hash of the driver version
 with which exactly those measurements were obtained stays; it was not replaced by the hash of the new validation policy.
 
-The [published measured data](../tests/scalability/results.json) keeps the baseline,
+The [published measured data](../tests/core/scalability/results.json) keeps the baseline,
 114 production input hashes, the hashes of the source reports, compact profile metrics,
 executable hashes and the labels of the earlier/final modular fixture. This is a
 pre-publication measurement on an unchanged library baseline with new local
 fixtures; it ascribes no hardware execution or measurements to a later commit SHA.
-The [runner guide](../tests/scalability/README.md) describes repeating all the axes of
+The [runner guide](../tests/core/scalability/README.md) describes repeating all the axes of
 scaling and the bounded CI profiles. CI keeps the full artifacts of its own separate
 runs; the status of a concrete commit must be checked by its exact SHA.

@@ -37,13 +37,13 @@ runtime directory first on PATH. This is a console program and creates no GUI.
 
 ## Headless payload interoperability
 
-The SDK [structural client suite](../../tests/structured/client/README.md) keeps
+The SDK [structural client suite](../../tests/structured_client/README.md) keeps
 the independent native producer, canonical Descriptor/Values and request/response
 bytes, exhaustive JS parser/codec checks and application-status controls. Its
 current command requires neither Qt nor Playwright:
 
 ```sh
-python3 tests/structured/client/run.py --cxx g++ --node node --build-dir build/client
+python3 tests/structured_client/run.py --cxx g++ --node node --build-dir build/client
 ```
 
 The old `--browser` switch produces an actionable migration error before creating

@@ -31,7 +31,9 @@ GROUPS = {
     'exchange': ('h7s-own-exchange-live', ('Current',)),
     'borrowed': ('h7s-live-qualified', ('Current',)),
 }
-OFFLINE = 'tests/structured/mcu/local-receipt.json'
+SUPPORT = runpy.run_path(str(ROOT / 'tests/h7s_support/build.py'))
+present_path, recorded_path = SUPPORT['present_path'], SUPPORT['recorded_path']
+OFFLINE = 'tests/core/mcu/local-receipt.json'
 
 
 def require(condition, reason):
@@ -63,7 +65,8 @@ def read_json(path):
 
 
 def receipt_path(group):
-    return 'tests/structured/' + group + '/h7s/receipt.json'
+    """Where the group's sealed receipt is now; the record names it as recorded."""
+    return present_path('tests/structured/' + group + '/h7s/receipt.json')
 
 
 def expected_keys(group):
@@ -80,25 +83,32 @@ def provenance(receipt):
 
 def source_inputs(group, root=ROOT):
     """Mirror the existing build recipes, including relative quoted imports."""
-    bench = root / 'tests/structured' / group / 'h7s'
+    # A snapshot taken before the move has the recorded layout, and its keys
+    # and include paths are read as they were.
+    sealed = (root / 'tests/structured').is_dir()
+
+    def at(path):
+        return root / (recorded_path(path) if sealed else path)
+
+    bench = at(present_path('tests/structured/' + group + '/h7s/'))
     if group == 'mcu':
         paths = {p for directory in (root / 'lib', bench.parent,
-                                    root / 'tests/structured/qualification')
+                                    at('tests/core/qualification/'))
                  for p in directory.rglob('*') if p.is_file() and
                  p.suffix in ('.h', '.hpp', '.cpp', '.c', '.pri', '.py', '.S')}
-        paths.update(root / p for p in ('tests/structured/traversal/Fixture.hpp',
-            'tests/structured/mcu/h7s/StackCall.S', 'tests/h7s_support/build.py'))
+        paths.update(at(p) for p in ('tests/core/traversal/Fixture.hpp',
+            'tests/core/mcu/h7s/StackCall.S', 'tests/h7s_support/build.py'))
     else:
         paths = {p for p in (root / 'lib').rglob('*') if p.is_file()}
         paths.update(bench / name for name in ('Benchmark.cpp', 'Probe.cpp', 'run.py', 'verify.py'))
         paths.add(root / 'tests/h7s_support/build.py')
         if group == 'borrowed':
             paths.update((bench / 'Fixture.hpp', root / 'lib/telemetry/abi/StructuredAbi.cpp',
-                          root / 'tests/structured/mcu/h7s/StackCall.S'))
+                          at('tests/core/mcu/h7s/StackCall.S')))
         else:
             paths.add(bench.parent / 'Fixture.hpp')
         if group == 'descriptor':
-            paths.add(root / 'tests/structured/endpoints/MixedFixture.hpp')
+            paths.add(at('tests/core/endpoints/MixedFixture.hpp'))
         if group == 'resources':
             paths.add(bench / 'Golden.inc')
         if group == 'exchange':
@@ -264,7 +274,7 @@ def normalize_fixture_path(build_root, retained_root):
             continue
         release = binary.parent
         flags = image['flags']
-        source = directory / 'inputs/tests/structured/exchange/h7s/Benchmark.cpp'
+        source = directory / 'inputs/tests/structured_protocol/h7s/Benchmark.cpp'
         obj = release / 'Benchmark.o'
         command = [str(compiler), *flags, mapping, '-c', str(source), '-o', str(obj)]
         log = subprocess.run(command, capture_output=True, text=True, check=True)
@@ -360,7 +370,8 @@ def verify(record, *, artifacts=None, retained=None, blobs=None, mappings=(), so
                                    'current_input_manifest_sha256', 'scaffold_manifest_sha256',
                                    'macro_prefix_map', 'image_manifest_sha256'},
                 'Historical reference fields differ: ' + group)
-        require(reference['receipt'] == path and reference['receipt_lf_sha256'] == lf_sha(ROOT / path),
+        require(present_path(reference['receipt']) == path and
+                reference['receipt_lf_sha256'] == lf_sha(ROOT / path),
                 'Historical receipt changed: ' + group)
         receipt = read_json(ROOT / path)
         prov = provenance(receipt)
@@ -397,7 +408,7 @@ def verify(record, *, artifacts=None, retained=None, blobs=None, mappings=(), so
             require(reference['macro_prefix_map'] is None, 'Unexpected fixture path mapping')
     require(set(record['offline']) == {'receipt', 'receipt_lf_sha256', 'input_manifest_sha256'},
             'Historical offline reference fields differ')
-    require(record['offline']['receipt'] == OFFLINE and
+    require(present_path(record['offline']['receipt']) == OFFLINE and
             record['offline']['receipt_lf_sha256'] == lf_sha(ROOT / OFFLINE), 'Historical offline receipt changed')
     offline = read_json(ROOT / OFFLINE)
     authenticate(offline['input_lf_sha256'], blobs)
@@ -529,6 +540,9 @@ def self_test(record, *, source_ref=None):
         ('changed fixture mapping', lambda r: r['groups']['exchange'].update(macro_prefix_map='-fmacro-prefix-map=x=y')),
         ('changed offline receipt', lambda r: r['offline'].update(receipt_lf_sha256='0' * 64)),
         ('changed offline manifest', lambda r: r['offline'].update(input_manifest_sha256='0' * 64)),
+        ('wrong receipt path', lambda r: r['groups']['mcu'].update(receipt='tests/core/mcu/receipt.json')),
+        ('receipt path of another group', lambda r: r['groups']['mcu'].update(receipt=receipt_path('borrowed'))),
+        ('wrong offline path', lambda r: r['offline'].update(receipt='tests/core/local-receipt.json')),
     ]
     for label, mutation in mutations:
         changed = deepcopy(record)

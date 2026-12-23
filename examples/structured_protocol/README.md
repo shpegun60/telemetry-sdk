@@ -115,7 +115,7 @@ late reply can arrive. A bounded pending table may retain the timed-out request
 until its reply is consumed, or the connection is closed and old frames cleared.
 Accepted commands manage their own application queue; Services are synchronous.
 
-The [bounded transport fixture](../../tests/structured/exchange/FakeTransport.hpp)
+The [bounded transport fixture](../../tests/structured_protocol/FakeTransport.hpp)
 demonstrates these integration responsibilities with two peers, separate
 Workspaces, fixed queues and a bounded client correlation table. Its generation
 is fake connection metadata, never a new telemetry wire field. A real UART/TCP
@@ -128,7 +128,7 @@ Compile `Bind.cpp` and `Exchange.cpp` of this folder beside the telemetry source
 application also uses resource files/protocol.
 This example uses protocol version 3.0; the version constants and status
 mapping are owned here, independently of the descriptor implementation.
-The preserved [oracle and regression suite](../../tests/structured/exchange/README.md)
+The preserved [oracle and regression suite](../../tests/structured_protocol/README.md)
 checks packet bytes, borrowing, bounded fake transport and ABI GC/LTO paths.
 
 ## Dispatch wire codes

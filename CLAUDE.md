@@ -26,9 +26,9 @@ Run from the repository root:
 ```sh
 python tests/core/ids_and_slots/run.py --build-dir build/checks
 python tests/resources/run.py --build-dir build/resource-core
-python tests/structured/endpoints/run.py --build-dir build/endpoints
-python tests/structured/qualification/run.py --build-dir build/qualification
-python tests/structured/client/run.py --node node --build-dir build/client
+python tests/core/endpoints/run.py --build-dir build/endpoints
+python tests/core/qualification/run.py --build-dir build/qualification
+python tests/structured_client/run.py --node node --build-dir build/client
 ```
 
 For sanitizers use Linux Clang18 `--cxx clang++-18 --sanitize`. For ARM use
@@ -43,7 +43,7 @@ coverage, exact runtime counts, codegen/literal/relocation comparisons,
 wire goldens, retained-symbol controls and source/provenance checks.
 Native known-target codegen and runtime cycles are different evidence.
 
-For a hardware run follow [the H7S contract](tests/structured/mcu/h7s/README.md).
+For a hardware run follow [the H7S contract](tests/core/mcu/h7s/README.md).
 Only the root coordinator accesses the explicitly selected adapter/COM port.
 Build and bound every image before access; back up/restore the complete
 internal Flash and verify a fresh readback. No implicit device selection.

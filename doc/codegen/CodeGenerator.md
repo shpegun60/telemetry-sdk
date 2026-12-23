@@ -70,7 +70,7 @@ one expression per element. Void support is retained even in an empty schema.
 
 The validated immutable IR is shared by all backends. The production parser
 is the existing independently tested parser promoted from
-`tests/structured/descriptor/parser.py`; that path remains a compatibility
+`tests/core/descriptor/parser.py`; that path remains a compatibility
 facade. There is one Python parser implementation.
 
 ## Output ownership

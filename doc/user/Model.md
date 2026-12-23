@@ -138,7 +138,7 @@ model.
 - A handle is an empty object: the PackedId and the value type are part of its
   type. A call compiles to the same code as `read<model, path>()` and the engine's
   internal typed access by ID, and the path text does not reach the image. The
-  [group-tree suite](../../tests/structured/group_tree/README.md) compares the ARM
+  [group-tree suite](../../tests/core/group_tree/README.md) compares the ARM
   code of all three forms.
 - A member handle (`"adc/Config.rateHz"`) only reads: the getter runs for the
   whole Field and the chosen part is returned in a `std::optional`. `write()` on

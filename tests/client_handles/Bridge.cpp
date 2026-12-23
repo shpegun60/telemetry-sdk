@@ -9,8 +9,8 @@
  * the device's counters for the line "state".
  */
 
-#include "../structured/group_tree/AdcBranch.hpp"
-#include "../structured/group_tree/MetrologyBranch.hpp"
+#include "../core/group_tree/AdcBranch.hpp"
+#include "../core/group_tree/MetrologyBranch.hpp"
 
 #include <integration/encoded/Dispatcher.hpp>
 #include <telemetry/descriptor/Descriptor.hpp>

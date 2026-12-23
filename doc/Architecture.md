@@ -39,7 +39,7 @@ commands and the order of the first integration are in the [guide](user/README.m
 `lib/wire` and `lib/common` hold the shared byte contracts and callable utilities.
 They are low-level dependencies of the five modules, without a Model/Resource runtime.
 [Bind/Exchange](../examples/structured_protocol/README.md) remains an example,
-and the [web parser](../tests/structured/client/README.md) a consumer of Descriptor/Values.
+and the [web parser](../tests/structured_client/README.md) a consumer of Descriptor/Values.
 
 The generic resource does not depend on the telemetry or reflection libraries.
 Its filesystem works with arbitrary byte providers. The CMake component
@@ -205,7 +205,7 @@ on complete examples.
 ## Where to find the confirmation
 
 The [test index](../tests/README.md) routes to the supported runners.
-The [freeze contract](../tests/structured/freeze/contract.json) fixes the wire constants,
+The [freeze contract](../tests/core/freeze/contract.json) fixes the wire constants,
 goldens, the 14 default technical ceilings (the `limits` object of that file), the ABI revision and the dependency pins.
 Host execution, sanitizer findings, ARM compile/link/disassembly, individual
 stack frames and H7S runtime measurements have different limits of evidence.

@@ -27,7 +27,7 @@ sys.path[:0] = [str(ROOT), str(HERE)]
 
 def source_snapshot():
     """Hash execution inputs; documentation edits do not change this code receipt."""
-    roots = ("tools/telemetry_codegen", "tests/codegen", "tests/structured/descriptor", "web",
+    roots = ("tools/telemetry_codegen", "tests/codegen", "tests/core/descriptor", "web",
              "examples/structured_client", "examples/codegen_cpp", "examples/codegen_web", "lib/telemetry", "lib/resource",
              "lib/client", "lib/common", "lib/wire", "lib/integration",
              "lib/delegate", "lib/boost_pfr/include", "lib/magic_enum")
@@ -337,7 +337,7 @@ def main():
         import names
         fixtures = {"native": descriptor.read_bytes(), "hostile": hostile_descriptor()}
         for name in ("empty", "mixed", "edge"):
-            fixtures[name] = bytes.fromhex((ROOT / "tests/structured/descriptor" / (name + ".hex")).read_text())
+            fixtures[name] = bytes.fromhex((ROOT / "tests/core/descriptor" / (name + ".hex")).read_text())
         # Descriptor v3.1: type names (flat), the group tree with and without names,
         # and attributes, which host outputs never read.
         for name in ("named", "tree", "tree_unnamed", "attrs"):

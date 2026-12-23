@@ -202,7 +202,7 @@ four frozen golden files remained unchanged by it.
 
 ## Qualification
 
-The [dedicated suite](../tests/structured/borrowed/README.md) separates view
+The [dedicated suite](../tests/core/borrowed/README.md) separates view
 factory/signature controls, native/slot behavior, encoded storage/overlap,
 wire parity and ARM code/stack evidence. Existing owning direct/local/global
 instruction gates and frame ceilings remain required; a changed erased row
@@ -248,7 +248,7 @@ Og/null modes do not claim this equality. Real changed-body, wrong-owner,
 large-frame and linked-allocation controls exercise those respective gates.
 The existing seven-role owning matrix also passed: 130914 host conditions,
 42 configurations, 424 compiler/link/inspection commands and zero ARM
-executions. Its [renewed receipt](../tests/structured/mcu/local-receipt.json)
+executions. Its [renewed receipt](../tests/core/mcu/local-receipt.json)
 remains separate from the dedicated suite.
 
 On NUCLEO-H7S3L8, the dedicated O2/Os images each passed 127 conditions
@@ -256,7 +256,7 @@ and compared 626688 full encoded payload bytes, with 294 timing and 258
 stack rows per image. Ten further images passed the previous owning MCU,
 Descriptor, Values/resource and Bind/Exchange plans. All five device runners
 restored their full 65536-byte backup and verified a fresh readback, with
-the same SHA-256 before and after. The [measured tables](../tests/structured/borrowed/h7s/RESULTS.md)
+the same SHA-256 before and after. The [measured tables](../tests/core/borrowed/h7s/RESULTS.md)
 retain all comparison scopes, including the Os encoded path's 4 B greater
 observed stack and the absence of a 64 KiB owning-native comparison.
 

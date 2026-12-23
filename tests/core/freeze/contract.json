@@ -1,0 +1,60 @@
+{
+  "format_version": 1,
+  "status": "frozen; Stage 14 hardware PASS; Stage 15 exact-SHA CI 389c995 success 9/9",
+  "api": "C++20 structured v1",
+  "wire": {
+    "major": 3, "minor": 1, "values_minor": 0, "descriptor_header_bytes": 64, "values_header_bytes": 24,
+    "record_header_bytes": 8, "record_version": 1, "packed_id_bits": 32,
+    "group_bits": 16, "entry_bits": 16, "fingerprint_bits": 64,
+    "byte_order": "little-endian",
+    "descriptor_magic": "TDS3", "values_magic": "TVL3",
+    "fingerprint": {"algorithm": "FNV-1a-64", "basis": "cbf29ce484222325", "prime": "00000100000001b3"},
+    "record_kinds": {"Type": 1, "Catalog": 2, "Field": 3, "Command": 4, "Service": 5},
+    "categories": {"Field": 1, "Command": 2, "Service": 3},
+    "capabilities": {"Readable": 1, "Writable": 2},
+    "value_status": {"Ok": 0, "Unavailable": 1},
+    "type_kinds": {"Void": 0, "Scalar": 1, "Enum": 2, "Struct": 3, "Array": 4},
+    "scalar_codes": {"Bool": 1, "U8": 2, "S8": 3, "U16": 4, "S16": 5, "U32": 6, "S32": 7, "U64": 8, "S64": 9, "F32": 10, "F64": 11}
+  },
+  "wire_v3_1": {
+    "status": "the one descriptor version: optional type names, a skippable attribute area and the GroupTree mode; descriptor v3.0 (minor 0) is refused",
+    "type_flags": {"Named": 1}, "named_type_kinds": ["Enum", "Struct"],
+    "record_flags": {"Attributes": 1}, "attribute_header_bytes": 5,
+    "header_flags": {"GroupTree": 1}, "group_category": 0,
+    "attribute_tags": {"sdk_advisory": ["01", "3f"], "application": ["40", "7f"],
+                       "critical": ["81", "bf"], "reserved": ["00", "80", "c0-ff"],
+                       "range": "01", "unit": "02", "default": "03", "step": "04"}
+  },
+  "default_type_names": 1,
+  "structured_abi_revision": 6,
+  "default_local_object_bytes": 32,
+  "limits": {
+    "maxTypeDepth": 32,
+    "maxTypeCount": 4096,
+    "maxStructMembers": 256,
+    "maxArrayElements": 65536,
+    "maxDescriptorBytes": 4194304,
+    "maxStringBytes": 4096,
+    "maxEnumEntriesTotal": 65536,
+    "maxCatalogCountTotal": 65536,
+    "maxEndpointCountTotal": 65536,
+    "maxValueWireBytes": 1048576,
+    "maxExpandedValueNodes": 262144,
+    "maxGroupDepth": 8,
+    "maxNameBytes": 64,
+    "maxPathBytes": 256
+  },
+  "dependencies": {
+    "boost_pfr": {"tag": "boost-1.92.0", "commit": "401385c240027423acbb1eb6dea2abe0043db5aa", "headers": 44, "tree_sha256": "4c9837f5af31e83ef9e4d1c84a57588dcd7128ecfcc18a2445b24f82b246cfaf", "license_sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"},
+    "magic_enum": {"version": "0.9.8", "commit": "1384769c66bd16ec9bb1353f45fe8ec8ccc12dbd", "header_sha256": "5130d8830a7a74bf15fded8db94b46b0adc2c1098461dd4b21051050fe2d841d", "license_sha256": "bd227b8a5586dc73012262abfc0fc4eb84c2a91ad3f93b3591f8148fe17324d3", "automatic_range": [-128, 127]}
+  },
+  "goldens": {
+    "tests/core/descriptor/edge.hex": {"bytes": 1486, "sha256": "8cb25b30c9eae5e4f1fc0652a3c490b073c2b1bf2a112c7b41ebe8d1a5bd34ac"},
+    "tests/core/descriptor/empty.hex": {"bytes": 348, "sha256": "9c2d074198c46e65a817040e1d587987a89e58039b93ddc5d06948eacd8a8191"},
+    "tests/core/descriptor/mixed.hex": {"bytes": 968, "sha256": "2c84e74e2dccc1777315f1754ccd7b293b44587d73b67951229bf8503af4ee42"},
+    "tests/resources/providers/values.hex": {"bytes": 73, "sha256": "8bbbf5c6d408179351a43ade691a61ea18d3afd1b572e466053aa765f1b3cd96"},
+    "tests/core/descriptor/named.hex": {"bytes": 1027, "sha256": "f244f765841ad74cce0b79fc2f06ca20fc605bf47a0e1f8b942e24e97a3d53e6"},
+    "tests/core/descriptor/attrs.hex": {"bytes": 1106, "sha256": "a721fcc6bf77fc0a163fe1b2473a8177ef24c29aeef1e3930155e98c9a5b3178"},
+    "tests/core/descriptor/tree.hex": {"bytes": 1130, "sha256": "f8ebd8f588cc54580ba53d3e45c2d1cabe747d05d81d8733b2b8b3648c52092e"}
+  }
+}

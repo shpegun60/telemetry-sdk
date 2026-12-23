@@ -28,7 +28,7 @@ from tools.telemetry_codegen import cli
 from tools.telemetry_codegen.naming import allocate, identifier, validate_namespace
 from tools.telemetry_codegen.parser import InvalidDescriptor, Limits, fingerprint, parse
 
-FIXTURES = ROOT / "tests/structured/descriptor"
+FIXTURES = ROOT / "tests/core/descriptor"
 sys.path.insert(0, str(FIXTURES))
 import golden  # Explicit wire fixture builder; does not import C++ metadata.
 sys.path.pop(0)

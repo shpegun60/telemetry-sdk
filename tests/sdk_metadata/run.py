@@ -26,7 +26,7 @@ def digest(path):
 
 def inputs():
     paths = [p for directory in ('tools/telemetry_codegen', 'tests/sdk_metadata',
-                                'tests/codegen', 'tests/structured/descriptor')
+                                'tests/codegen', 'tests/core/descriptor')
              for p in (ROOT / directory).rglob('*') if p.is_file()
              and p.suffix in ('.py', '.cpp', '.ts', '.mjs', '.json', '.hex')
              and '__pycache__' not in p.parts]

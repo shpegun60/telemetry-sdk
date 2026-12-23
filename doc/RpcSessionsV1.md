@@ -213,7 +213,7 @@ on this ABI, without the request/result storage and without a time measurement o
 
 ## Qualification and integration
 
-The [session suite](../tests/structured/rpc_sessions/README.md) checks N=1/2/4,
+The [session suite](../tests/rpc/sessions/README.md) checks N=1/2/4,
 a simultaneous tx=1, isolated results, generations, ticket ordering, Closing,
 reentry and a shared serialized Workspace. The [runnable example](../examples/rpc_multi_session/main.cpp)
 passes real Resource bytes and shows both independent connections and

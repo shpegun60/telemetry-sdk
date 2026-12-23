@@ -244,7 +244,7 @@ zeros, the refusal of 129 bytes and the release of borrowed TX and RX blocks are
 checked too. Sanitizers run on Linux; ARM mode checks compiling and linking.
 Real UART DMA execution of this telemetry example is not claimed here.
 
-The [cross-endian runner](../../tests/structured/codec/endian.py) runs the same
+The [cross-endian runner](../../tests/core/codec/endian.py) runs the same
 codec, resource, Descriptor and Values programs on a little-endian host and on a
 real s390x target under QEMU. That is a separate check of endian independence,
 not a measurement of ARM performance and not a hardware qualification.

@@ -186,7 +186,7 @@ reference from them does not extend the result's lifetime. The outer
 inner wrapper, not at the outside T. The two pointer levels and examples are in
 [Services](Services.md#low-level-exact-runtime-callraw).
 
-The [flat runner](../../tests/ergonomics/README.md) checks the status mapping,
+The [flat runner](../../tests/core/ergonomics/README.md) checks the status mapping,
 ownership, lifetime, large responses and the rvalue refusals of every form. ARM
 compile, disassembly and individual frames are kept apart from device cycle
 measurements.

@@ -69,7 +69,7 @@ with `source_dirty=true` for the additive change; its manifests identify the
 actual frozen inputs. The new flat result and Command status headers are part
 of that inventory. Existing firmware fixtures qualify the APIs they already
 instantiate; the new flat entrypoints have their own host and ARM checks in
-[the ergonomic suite](../../ergonomics/README.md). The artifact verification
+[the ergonomic suite](../../core/ergonomics/README.md). The artifact verification
 also passed the historical receipt controls, 27 equivalence mutation controls,
 10 refused relocation mutations and the text-identity controls. This capture
 is offline compile/link evidence and adds no device execution.
@@ -134,7 +134,7 @@ by this record, retain their raw checkout hashes. The source capture records
 actual starting revision `7e848eca6f3a9588680f7a2a5296685492f58563` and
 `source_dirty=true`; the manifests identify the compiled inputs. These existing
 fixtures do not instantiate the additive mailbox API. Its behavior and offline
-ARM checks belong to [the RPC suite](../../structured/rpc/README.md). This is
+ARM checks belong to [the RPC suite](../../rpc/mailbox/README.md). This is
 file-only compile/link evidence. Artifact verification, the historical receipt
 controls, 27 equivalence mutations, 10 refused relocation cases and the
 text-identity controls pass. No device was accessed, no new MCU measurement was
@@ -191,8 +191,8 @@ separately. All 202 library/fixture input hashes remain unchanged before and
 after the five build groups, and all 23 tracked historical receipt JSON files
 preserve their raw checkout hashes. These old fixtures do not instantiate the
 new optional APIs; their behavior is covered by the separate
-[client](../../structured/rpc_client/README.md) and
-[session](../../structured/rpc_sessions/README.md) suites. This is offline
+[client](../../rpc/client/README.md) and
+[session](../../rpc/sessions/README.md) suites. This is offline
 compile/link evidence with no device execution or new timing measurements.
 Both the artifact verification and plain CI verification pass, including the
 historical receipt controls, 27 equivalence mutations, 10 refused relocation
@@ -297,15 +297,15 @@ that executable, `EVIDENCE_RETAINED` to the archived `borrowed` directory and
 the PowerShell example when adapting these shell commands:
 
 ```sh
-python tests/structured/mcu/h7s/run.py --arm-cxx "$ARM_CXX" \
+python tests/core/mcu/h7s/run.py --arm-cxx "$ARM_CXX" \
   --cube "$EVIDENCE_RETAINED/h7s-own-mcu/scaffold" --output "$EVIDENCE_OUTPUT/mcu"
-python tests/structured/descriptor/h7s/run.py --arm-cxx "$ARM_CXX" \
+python tests/core/descriptor/h7s/run.py --arm-cxx "$ARM_CXX" \
   --cube "$EVIDENCE_RETAINED/h7s-own-descriptor-live/scaffold" --output "$EVIDENCE_OUTPUT/descriptor"
-python tests/structured/resources/h7s/run.py --arm-cxx "$ARM_CXX" \
+python tests/resources/providers/h7s/run.py --arm-cxx "$ARM_CXX" \
   --cube "$EVIDENCE_RETAINED/h7s-own-resources-live/scaffold" --output "$EVIDENCE_OUTPUT/resources"
-python tests/structured/exchange/h7s/run.py --arm-cxx "$ARM_CXX" \
+python tests/structured_protocol/h7s/run.py --arm-cxx "$ARM_CXX" \
   --cube "$EVIDENCE_RETAINED/h7s-own-exchange-live/scaffold" --output "$EVIDENCE_OUTPUT/exchange"
-python tests/structured/borrowed/h7s/run.py --arm-cxx "$ARM_CXX" \
+python tests/core/borrowed/h7s/run.py --arm-cxx "$ARM_CXX" \
   --cube "$EVIDENCE_RETAINED/h7s-live-qualified/scaffold" --output "$EVIDENCE_OUTPUT/borrowed"
 python tests/resources/evidence/verify.py capture \
   --build-root "$EVIDENCE_OUTPUT" --retained-root "$EVIDENCE_RETAINED" \

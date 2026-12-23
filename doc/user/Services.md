@@ -599,7 +599,7 @@ Runtime calls require an lvalue table or catalog and check the input width
 before narrowing. A typed `visit` remains the option for different
 Request/Result pairs or custom handling. The static `call<Position/Id>` keeps
 its exact API; wire bytes are handled through `callEncoded`. Runnable
-coverage: [NativeCalls.cpp](../../tests/ergonomics/NativeCalls.cpp).
+coverage: [NativeCalls.cpp](../../tests/core/ergonomics/NativeCalls.cpp).
 
 `RootTypes` holds the positional pairs `Request0, Response0, Request1,
 Response1, ...`: two roots for every Service, `Void` included, with repeats

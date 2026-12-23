@@ -1,7 +1,7 @@
 # Fields bound to variables
 
 [Fields](Fields.md) · [Native API](NativeApi.md) · [Model](Model.md) ·
-[the check](../../tests/field_variables/README.md)
+[the check](../../tests/core/field_variables/README.md)
 
 A Field can be bound straight to a variable or a struct member, with no
 getter and no setter: `ts::field("Config", config)`. It reads the variable
@@ -143,7 +143,7 @@ whose getter returns `const T&` - reads only that member. On a Cortex-M7 at
 `-O2` and `-Os` it compiles to the same instructions as `config.rateHz`
 itself: one load from the variable's address. The check holds a 1 KiB struct
 to that, and a write through a plain variable Field to the assignment
-itself ([tests/field_variables](../../tests/field_variables/README.md)). A
+itself ([tests/core/field_variables](../../tests/core/field_variables/README.md)). A
 guarded Field copies the whole value under the guard first, which is its
 point.
 

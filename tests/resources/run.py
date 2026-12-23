@@ -16,7 +16,7 @@ from stack_check import check_usage, self_test
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT / 'tests/structured/qualification'))
+sys.path.insert(0, str(ROOT / 'tests/core/qualification'))
 from gates import forbidden_symbols  # noqa: E402
 
 

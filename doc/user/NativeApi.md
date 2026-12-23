@@ -960,7 +960,7 @@ A generic visitor has to compile for every definition in the visited tables.
 that does not make the operation successful. Keep your endpoint status
 separate from the selection bool. Before/after fragments with exact requests
 are in [Commands](Commands.md) and [Services](Services.md); the full runnable
-coverage is [NativeCalls.cpp](../../tests/ergonomics/NativeCalls.cpp). For wire
+coverage is [NativeCalls.cpp](../../tests/core/ergonomics/NativeCalls.cpp). For wire
 bytes use `executeEncoded` / `callEncoded`.
 
 <a id="13-iteration-erased-записи-й-exact-definitions"></a>

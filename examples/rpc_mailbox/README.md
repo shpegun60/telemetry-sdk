@@ -62,11 +62,11 @@ This selects `RpcMailbox.cpp` and generic `Protocol.cpp`, without selecting
 the application also exposes DescriptorFile/ValuesFile. The Descriptor/Values
 option by itself does not compile RPC.
 
-The maintained [RPC checks](../../tests/structured/rpc/README.md) also compile
+The maintained [RPC checks](../../tests/rpc/mailbox/README.md) also compile
 and run this example:
 
 ```sh
-python tests/structured/rpc/run.py --cxx g++ --build-dir build/rpc-gcc
+python tests/rpc/mailbox/run.py --cxx g++ --build-dir build/rpc-gcc
 ```
 
 On Windows select the installed Qt MinGW compiler and put its `bin` directory

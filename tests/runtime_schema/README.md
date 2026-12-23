@@ -67,7 +67,7 @@ The Writer itself has no operating-system dependency.
 
 The parser corpus includes rehashed semantic mutations, section truncations,
 depth boundaries, UTF-8 names, and seeded random inputs, plus every case of the
-descriptor v3.1 table (`tests/structured/descriptor/v31_cases.json`) and the
+descriptor v3.1 table (`tests/core/descriptor/v31_cases.json`) and the
 `named`/`attrs` goldens. Every acceptance result
 is compared with the existing independent Python descriptor parser. The runner
 retains command logs, binary/generated/fixture hashes, corpus classifications and

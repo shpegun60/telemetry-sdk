@@ -213,11 +213,11 @@ def corpus(descriptor):
     add('catalog-name-duplicate', endpoint_descriptor([field_catalog(0, 0, 1, b'g'), field_catalog(1, 1, 1, b'g')],
         [field_endpoint(0, b'a'), field_endpoint(65536, b'a')]), False)
     for name in ('mixed', 'edge', 'empty', 'named', 'attrs', 'tree'):
-        path = ROOT / 'tests/structured/descriptor' / (name + '.hex')
+        path = ROOT / 'tests/core/descriptor' / (name + '.hex')
         add('golden-' + name, bytes.fromhex(path.read_text()), True)
     # The shared descriptor v3.1 decoder table: every accepted case and one
     # malformed descriptor per v3.1 rule, already fingerprinted.
-    table = json.loads((ROOT / 'tests/structured/descriptor/v31_cases.json').read_text(encoding='utf-8'))
+    table = json.loads((ROOT / 'tests/core/descriptor/v31_cases.json').read_text(encoding='utf-8'))
     for case in table['positive']:
         add('v31-' + case['name'], bytes.fromhex(case['hex']), True, False)
     for case in table['negative']:
@@ -285,9 +285,9 @@ def main():
     sources.update((ROOT / 'lib/telemetry/runtime').rglob('*.hpp'))
     sources.update((ROOT / 'tools/telemetry_codegen').rglob('*.py'))
     sources.update(ROOT / name for name in ('lib/telemetry/model/Adapter.cpp', 'lib/telemetry/abi/StructuredAbi.cpp'))
-    sources.update(ROOT / 'tests/structured/descriptor' / (name + '.hex')
+    sources.update(ROOT / 'tests/core/descriptor' / (name + '.hex')
                    for name in ('mixed', 'edge', 'empty', 'named', 'attrs', 'tree'))
-    sources.add(ROOT / 'tests/structured/descriptor/v31_cases.json')
+    sources.add(ROOT / 'tests/core/descriptor/v31_cases.json')
     for text in dependency_texts:
         for part in text.replace('\\\n', ' ').split()[1:]:
             path = (ROOT / part).resolve()
@@ -331,7 +331,7 @@ def main():
     lookup = build('EndpointById', [HERE / 'EndpointById.cpp'])
     text = run('execute-EndpointById',
                [lookup, native / 'descriptor.bin', native / 'lookup-descriptor.bin',
-                *(ROOT / 'tests/structured/descriptor' / (name + '.hex')
+                *(ROOT / 'tests/core/descriptor' / (name + '.hex')
                   for name in ('mixed', 'edge', 'empty', 'named', 'attrs', 'tree'))])
     match = re.search(r': (\d+) descriptors, (\d+) endpoints, (\d+) checks, 0 failures', text)
     if not match or int(match[1]) != 8 or int(match[3]) < 1000:

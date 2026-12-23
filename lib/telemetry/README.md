@@ -252,7 +252,7 @@ definition at runtime. Global forms use a packed ID and preserve group names.
 Traversal does not call a getter or construct a live value. Runtime visitors
 use indexed dispatch specialized for each visitor type; their code size is a
 separate cost from a known-target native call. See the
-[API tests](../../tests/structured/README.md) for the checked contracts.
+[API tests](../../tests/core/README.md) for the checked contracts.
 
 ### Type names
 

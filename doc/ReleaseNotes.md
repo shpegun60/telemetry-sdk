@@ -693,7 +693,7 @@ argument:
 
 `callAs` is gone; there is no alias. Fields keep `readAs<T>` and `writeAs`.
 Nothing changes on the wire or in size
-([tests/ergonomics](../tests/ergonomics/README.md)).
+([tests/ergonomics](../tests/core/ergonomics/README.md)).
 
 ## 2026-12-11: if (reply) for a Service result
 
@@ -702,7 +702,7 @@ API-2, finding (9), its additive part. `ServiceResult<T>` and
 Every handle result except the two status enums (`WriteResult`,
 `CommandResult`) now reads `if (result)`: a Field read, a borrowed result, a
 flat call result, and now a Service. Nothing converts implicitly
-([tests/ergonomics](../tests/ergonomics/README.md) `ResultAccessors.cpp`).
+([tests/ergonomics](../tests/core/ergonomics/README.md) `ResultAccessors.cpp`).
 
 ## 2026-12-11: a misspelt path says so in a chained call
 
@@ -868,7 +868,7 @@ their range are checked at build time. `TELEMETRY_VALUE_LIMITS` (Config.hpp,
 default 1, in the structured ABI tag) at 0 compiles none into the image. The
 C++ `RuntimeSchema::limits(path)`, the JS `valueLimits(model, path)` and the
 Python parser's `limits` read them and refuse the same malformed items
-([Value limits](user/ValueLimits.md), [tests/value_limits](../tests/value_limits/README.md)).
+([Value limits](user/ValueLimits.md), [tests/value_limits](../tests/core/value_limits/README.md)).
 Descriptors without limits keep their bytes. Not yet: the editor's refusal of
 an out-of-range value before sending, the clients' display (after a design
 pass), and the C++ native bindings of `telemetry-codegen`, which still refuse
@@ -891,7 +891,7 @@ variable are build errors with their own messages. Nothing changes on the
 wire: a Model of variable Fields writes the same descriptor bytes as the same
 Model of getters and setters. A member read by path compiles on a Cortex-M7 to
 the member's own load ([Fields bound to variables](user/FieldsBoundToVariables.md),
-[tests/field_variables](../tests/field_variables/README.md)).
+[tests/field_variables](../tests/core/field_variables/README.md)).
 
 ## 2026-12-06: the identity file in the web client
 
@@ -1059,7 +1059,7 @@ through `value()` or `operator*()` does not extend the wrapper's lifetime; carry
 the value itself or keep the owning result alive. The borrowed wrappers refer
 to an external object and are not changed in this commit.
 The full [result contract](user/NativeApi.md#16-borrowed-lifetime-and-consistent-data)
-and the [tests](../tests/ergonomics/README.md#owning-result-pointer-lifetime)
+and the [tests](../tests/core/ergonomics/README.md#owning-result-pointer-lifetime)
 describe these differences.
 
 <a id="повна-чиста-перебудова-consumer"></a>
