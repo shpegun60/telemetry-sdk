@@ -67,6 +67,11 @@ All integers below are little endian. The capability is exactly 24 bytes:
 | 12 | 4 | Nonzero admitted session |
 | 16 | 8 | Descriptor fingerprint |
 
+The body limits are what the device's buffers take less the 32-byte frame header.
+`DeviceServer` computes them from `rxBytes` and `txBytes`; an `EncodedProfile` built
+by hand is told them, and announces the format's largest otherwise. A host refuses a
+Batch over them with `BufferTooSmall`, before anything is sent.
+
 Count and byte limits are independent. Thirty-two items do not authorize thirty-two
 arbitrarily large DTOs. Native Codec and Descriptor continue to determine each
 DTO's exact wire size. The sequential executor needs the maximum operation

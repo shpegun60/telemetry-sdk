@@ -5,6 +5,47 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 [Documentation](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 1.0.2: a device announces what its buffers take
+
+A correction release. Everything that compiled still compiles; no wire format and no fingerprint
+changes. One constructor takes three more arguments, with defaults. A firmware takes the fix by
+being built with this version; a host needs nothing.
+
+**The error.** A host learns from `/telemetry/batch.bin` and `/telemetry/read-many.bin` how large
+a request the device takes and how large a reply it can give, and splits what does not fit. A
+`DeviceServer` announced the protocol's largest numbers whatever its `rxBytes` and `txBytes` were:
+a Batch of 65535 bytes from a receive buffer of 512, a ReadMany of 32 Fields from one of 128. A
+host that believed it sent the whole request, the device closed the connection, and the watch or
+the Batch never ran. With the default buffers a Batch of 30 Commands of 8 bytes was enough.
+
+**Now** both files say `rxBytes` and `txBytes` less the 32-byte frame header, at most the
+protocol's largest: 480 and 2016 bytes for a Batch and still 130 and 514 for a ReadMany with the
+default 512 and 2048. The clients always honoured the numbers, so with a firmware built on this
+version a longer watch or Batch goes in several requests, and one that cannot be split is refused
+by the client with `BufferTooSmall` before anything is sent. The same holds over a link of whole
+frames.
+
+**Very small buffers.** The format has a smallest announcement: 6 and 10 bytes for ReadMany, 10
+and 14 for Batch. A device whose buffers are under that plus the header (38 and 42 bytes, 42 and
+46) announces it and opens as before. It admits no Field in a ReadMany and nothing with an
+argument or a value in a Batch; each Field can still be read on its own.
+
+**A profile built by hand.** `EncodedProfile` does not know the Server's buffers and still
+announces the protocol's largest unless it is told. Its constructor already took the Batch's
+limits; three arguments after them are ReadMany's:
+
+```cpp
+// rx and tx are 256 bytes each.
+constexpr std::uint16_t body = 256 - telemetry::protocol::encoded::headerBytes;
+tcp::EncodedProfile profile{descriptorBytes, fingerprint, 32, body, body, 32, 130, body};
+```
+
+If you build one, name your buffers: see [the TCP server](../lib/integration/tcp/README.md).
+
+**A file a host writes** goes in pieces, and a piece over the device's receive buffer closes the
+connection too. `files::FileWriter::start()` takes the piece's size, 1024 bytes by default, and
+`batch.bin` now says what fits: [device file conventions](DeviceFileConventions.md) has the sum.
+
 ## 1.0.1: the Static client over TCP example builds
 
 A correction release. No installed header, CMake target, ESM export, generated name or wire

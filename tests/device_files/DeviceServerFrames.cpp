@@ -19,6 +19,7 @@ namespace tcp = telemetry::integration::tcp;
 namespace rc = resource::protocol::client;
 namespace ew = telemetry::protocol::encoded;
 namespace rm = telemetry::protocol::encoded::read_many;
+namespace bw = telemetry::protocol::encoded::batch;
 using Status = tcp::Status;
 
 namespace {
@@ -44,7 +45,8 @@ constexpr auto valueId = telemetry::idOf<model, "test/Value">();
 constexpr std::array<std::byte, 3> eventBytes{std::byte{'o'}, std::byte{'k'}, std::byte{'\n'}};
 const resource::BytesFile events{eventBytes};
 
-using Served = tcp::DeviceServer<model, {.files = 1}>;
+constexpr tcp::DeviceServerOptions options{.files = 1};
+using Served = tcp::DeviceServer<model, options>;
 Served server{resource::file("/logs/events.csv", events)};
 
 using Frame = std::vector<std::byte>;
@@ -157,6 +159,16 @@ void discover(std::uint32_t session)
 	const auto parsed = rm::parseCapability(chunkOfCapability.response.data);
 	CHECK(parsed && parsed.value.session == session &&
 	      parsed.value.fingerprint == Served::descriptor.fingerprint());
+	// A link of whole frames announces the same buffers: here the default ones.
+	CHECK(parsed.value.requestLimit == rm::maxRequestPayload &&
+	      parsed.value.replyLimit == rm::maxReplyPayload);
+	const auto batch = answered(readFrame(3));
+	const auto chunkOfBatch = rc::parseRead(batch);
+	CHECK(chunkOfBatch && chunkOfBatch.response.data.size() == bw::capabilityBytes);
+	const auto mixed = bw::parseCapability(chunkOfBatch.response.data);
+	CHECK(mixed && mixed.value.session == session &&
+	      mixed.value.requestLimit == options.rxBytes - ew::headerBytes &&
+	      mixed.value.replyLimit == options.txBytes - ew::headerBytes);
 }
 } // namespace
 
@@ -184,14 +196,15 @@ int main()
 	refused(fieldRead(8, 2)); // another session
 	refused(fieldRead(7, 1)); // a request id seen already
 	{
-		// A request larger than the receive buffer.
-		Frame large(ew::headerBytes + 1000);
+		// A request of one byte more than the receive buffer.
+		const auto larger = static_cast<std::uint32_t>(options.rxBytes - ew::headerBytes + 1);
+		Frame large(ew::headerBytes + larger);
 		ew::Header header{};
 		header.operation = ew::Operation::FieldWrite;
 		header.session = 7;
 		header.requestId = 2;
 		header.endpoint = valueId;
-		header.payloadBytes = 1000;
+		header.payloadBytes = larger;
 		CHECK(ew::writeHeader(large, header) == ew::Status::Ok);
 		refused(large, Status::TooLarge);
 	}

@@ -22,7 +22,7 @@ def digest(path):
 
 def snapshot():
     roots = ('lib/telemetry', 'lib/common', 'lib/delegate', 'lib/boost_pfr/include',
-             'lib/magic_enum', 'lib/wire', 'lib/integration/encoded',
+             'lib/magic_enum', 'lib/wire', 'lib/resource', 'lib/integration',
              'tests/batch_static', 'tests/client_web', 'tests/client_dynamic_web',
              'tools/telemetry_codegen')
     extensions = {'.cpp', '.hpp', '.py', '.ts', '.mjs', '.js', '.json'}
@@ -30,7 +30,7 @@ def snapshot():
              if path.is_file() and path.suffix in extensions and '__pycache__' not in path.parts]
     paths += [ROOT / 'lib/client/web' / name
               for name in ('Client.ts', 'Client.js', 'Client.d.ts')]
-    paths.append(ROOT / 'web/build.py')
+    paths += [ROOT / 'web/build.py', ROOT / 'tests/device_files/LimitsDevice.hpp']
     paths += [ROOT / 'web' / name for name in ('DynamicClient.js', 'DynamicClient.d.ts', 'telemetry.js', 'telemetry.d.ts')]
     return {path.relative_to(ROOT).as_posix(): digest(path) for path in sorted(paths)}
 
@@ -93,8 +93,12 @@ def main():
             ROOT / 'lib/telemetry/encoded/ReadMany.cpp', ROOT / 'lib/integration/encoded/ReadManyDispatcher.cpp',
             ROOT / 'lib/telemetry/model/Adapter.cpp', ROOT / 'lib/telemetry/abi/StructuredAbi.cpp',
             '-o', bridge])
-        report['executables']['bridge'] = dict(path=bridge.name, size=bridge.stat().st_size,
-                                               sha256=digest(bridge))
+        limits = out / ('limits-peer.exe' if os.name == 'nt' else 'limits-peer')
+        run('compile-limits-peer', [args.cxx, *flags, HERE / 'LimitsPeer.cpp',
+            ROOT / 'lib/telemetry/DeviceSources.cpp', '-o', limits])
+        for executable in (bridge, limits):
+            report['executables'][executable.stem] = dict(
+                path=executable.name, size=executable.stat().st_size, sha256=digest(executable))
         descriptor, capability, read_many = out / 'descriptor.bin', out / 'tbm1.bin', out / 'trm1.bin'
         run('descriptor', [bridge, '--descriptor', descriptor])
         run('capability', [bridge, '--capability', capability])
@@ -121,6 +125,7 @@ def main():
                 descriptor], 97)
             run('integration-' + label, [node, HERE / 'Integration.mjs', module, runtime_module,
                 generated / 'device.js', descriptor, read_many, capability, bridge], 101)
+            run('limits-' + label, [node, HERE / 'Limits.mjs', module, runtime_module, limits], 31)
             shutil.copy2(HERE / 'Consumer.ts', consumer / 'Consumer.ts')
             run('strict-consumer-' + label, [*tsc, consumer / 'Consumer.ts', '--strict',
                  '--noUnusedLocals', '--noUnusedParameters', '--target', 'ES2022', '--module',

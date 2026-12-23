@@ -104,7 +104,13 @@ all three are answered once it is) and fails when the README and the file differ
   the file table out of order, the profile inside a buffer, or push limits
   that make no `subscribe.bin` (`PushLimits`).
 - Options: `rxBytes` (512) and `txBytes` (2048), the largest request and
-  reply; `files`, how many files of the application's own the constructor
+  reply with the frame's 32-byte header. `read-many.bin` and `batch.bin`
+  announce what they leave for a body - 480 and 2016 bytes for a Batch by
+  default - so a host sends no request and asks for no reply over them, and a
+  longer watch or Batch goes in several requests. Buffers too small for the
+  least the format can say (6 and 10 bytes for ReadMany, 10 and 14 for a
+  Batch) announce that least: it holds no Field, no argument and no value.
+  `files`, how many files of the application's own the constructor
   takes; `pushFields` (0 = no pushes) and `pushBytes`
   (`subscribe::defaultPushBytes`).
 - A link that delimits its own frames - COBS over a UART - feeds
@@ -261,7 +267,21 @@ For explicit TRM1 and TBM1 discovery together, select
 `Telemetry::tcp_encoded_profile` and include `EncodedProfile.hpp` before creating
 the optional Server constructor. One Resource session WRITE binds both
 capabilities; op5 routes ReadMany and op6 routes Mixed Batch using that same
-session and replay guard. `ReadManyProfile` keeps its previous read-only profile.
+session and replay guard. The profile does not know the Server's buffers: its
+constructor takes the limits the two files announce, first the Batch's items,
+request and reply bodies, then ReadMany's. Without them they are the protocol's
+largest, 65535 and 65535 bytes for a Batch and 130 and 514 for ReadMany. With rx
+or tx under that plus the 32-byte header, name what your buffers take:
+
+```cpp
+// rx and tx are 2048 bytes each: ReadMany's largest fits, a Batch is limited.
+constexpr std::uint16_t body = 2048 - telemetry::protocol::encoded::headerBytes;
+telemetry::integration::tcp::EncodedProfile profile{descriptorBytes, fingerprint, 32, body, body};
+```
+
+A request over the receive buffer closes the connection, so a limit too large
+costs the host its session. `DeviceServer` names its own buffers.
+`ReadManyProfile` keeps its previous read-only profile.
 The legacy constructors do not acquire Batch link roots. See
 [Qt connection](../../../doc/client/QtConnectionSession.md#optional-mixed-batch) and
 [installed consumer tests](../../../tests/qt_batch/README.md).

@@ -15,6 +15,8 @@ using Input = std::span<const std::byte>;
 using Output = std::span<std::byte>;
 inline constexpr std::size_t maxItems = 32, maxValueBytes = 8;
 inline constexpr std::size_t maxRequestPayload = 130, maxReplyPayload = 514;
+// The smallest limits a capability may name: the count and one Field without its value.
+inline constexpr std::size_t minRequestPayload = 6, minReplyPayload = 10;
 inline constexpr std::size_t capabilityBytes = 24;
 inline constexpr std::uint32_t capabilityMagic = 0x314d5254u; // TRM1, not the prototype RCP0.
 
@@ -41,9 +43,9 @@ struct Capability {
 [[nodiscard]] constexpr bool valid(const Capability& capability) noexcept
 {
 	return capability.session != 0 && capability.itemLimit != 0 &&
-	       capability.itemLimit <= maxItems && capability.requestLimit >= 6 &&
-	       capability.requestLimit <= maxRequestPayload && capability.replyLimit >= 10 &&
-	       capability.replyLimit <= maxReplyPayload;
+	       capability.itemLimit <= maxItems && capability.requestLimit >= minRequestPayload &&
+	       capability.requestLimit <= maxRequestPayload &&
+	       capability.replyLimit >= minReplyPayload && capability.replyLimit <= maxReplyPayload;
 }
 
 struct CapabilityResult {

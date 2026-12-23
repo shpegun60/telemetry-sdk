@@ -175,6 +175,13 @@ against a real `DeviceServer` with the heap trapped.
   cursor 0, in pieces, with `final` on the last piece, then SAVE when the file
   is Savable. It writes exactly as many bytes as the file's Stat size, and
   stops with `SizeMismatch` otherwise: writing a file does not change its size.
+- **How large a piece is.** At most the `chunkBytes` given to `start()`, 1024
+  by default. A piece travels with a 16-byte header, and a request over the
+  device's receive buffer closes the connection. A device with `batch.bin` says
+  how large that is: the largest piece is its request limit + 32 (the Encoded
+  frame's header, `protocol::encoded::headerBytes`) - 16
+  (`resource::protocol::wire::writeRequestHeaderSize`), 496 bytes for a
+  `DeviceServer` of the default 512.
 - **A mailbox is not written that way.** An RPC client writes each request at
   its own length, and the mailbox's Stat size is that of its reply
   ([RpcMailboxV1.md](RpcMailboxV1.md)).
@@ -208,7 +215,7 @@ against a real `DeviceServer` with the heap trapped.
 - **Sizes.**
   - A file is at most 4 GiB - 1 bytes (`FileSize` is a `u32`).
   - One READ or WRITE carries at most 65535 bytes; a transport's buffers may
-    carry fewer.
+    carry fewer: see "How large a piece is" above.
   - A file whose size changes, such as a log that grows, is read to its end;
     its Stat size is a snapshot.
 

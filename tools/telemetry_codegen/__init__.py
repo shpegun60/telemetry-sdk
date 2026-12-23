@@ -3,7 +3,7 @@
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 """
 
-__version__ = "1.0.1"
+__version__ = "1.0.2"
 
 from .schema import Endpoint, Schema, load_schema
 

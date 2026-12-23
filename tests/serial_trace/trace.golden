@@ -49,21 +49,21 @@ healthy wire 02070302020101035c7800
 healthy wire 020f0303020101010101010101010103ffef00
 healthy wire 02070302030101035d8400
 healthy wire 020f0303030101010101010101010103022c00
-healthy state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+healthy state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 healthy canStage=1
 healthy stage=1 canStage=0
 healthy sendStaged=1
 healthy event packetAccepted session=5 id=1
 healthy event packetReceived session=5 id=1 arrival=set bytes=54455131010104000500000001000000000000000400000004000000000000002a000000
 healthy wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
-healthy state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+healthy state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 healthy canStage=1
 healthy stage=1 canStage=0
 healthy sendStaged=1
 healthy event packetAccepted session=5 id=2
 healthy event packetReceived session=5 id=2 arrival=set bytes=54455131010104000500000002000000000000000400000004000000000000002a000000
 healthy wire 0222065445513101020402050101020201010101010101010101020401010101010103e3d900
-healthy state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+healthy state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 healthy stage a reply=0
 healthy stage a response too large=0
 healthy stage a short frame=0
@@ -82,14 +82,14 @@ healthy wire 02070302020101035c7800
 healthy wire 020f0303020101010101010101010103ffef00
 healthy wire 02070302030101035d8400
 healthy wire 020f0303030101010101010101010103022c00
-healthy state after open ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202060000000623377743efb9b4 batch=54424d3101200101ffffffff060000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+healthy state after open ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202060000000623377743efb9b4 batch=54424d3101200101e007e007060000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 healthy canStage=1
 healthy stage=1 canStage=0
 healthy sendStaged=1
 healthy event packetAccepted session=6 id=1
 healthy event packetReceived session=6 id=1 arrival=set bytes=54455131010104000600000001000000000000000400000004000000000000002a000000
 healthy wire 0222065445513101020402060101020101010101010101010101020401010101010103431500
-healthy state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202060000000623377743efb9b4 batch=54424d3101200101ffffffff060000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+healthy state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202060000000623377743efb9b4 batch=54424d3101200101e007e007060000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 healthy state end ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 healthy end
 full-readmany-required connect session=5 baud=115200
@@ -104,14 +104,14 @@ full-readmany-required wire 02070302020101035c7800
 full-readmany-required wire 020f0303020101010101010101010103ffef00
 full-readmany-required wire 02070302030101035d8400
 full-readmany-required wire 020f0303030101010101010101010103022c00
-full-readmany-required state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+full-readmany-required state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 full-readmany-required canStage=1
 full-readmany-required stage=1 canStage=0
 full-readmany-required sendStaged=1
 full-readmany-required event packetAccepted session=5 id=1
 full-readmany-required event packetReceived session=5 id=1 arrival=set bytes=54455131010104000500000001000000000000000400000004000000000000002a000000
 full-readmany-required wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
-full-readmany-required state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+full-readmany-required state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 full-readmany-required end
 readmany-without-batch connect session=5 baud=115200
 readmany-without-batch event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
@@ -218,7 +218,7 @@ silent-exchange wire 02070302020101035c7800
 silent-exchange wire 020f0303020101010101010101010103ffef00
 silent-exchange wire 02070302030101035d8400
 silent-exchange wire 020f0303030101010101010101010103022c00
-silent-exchange state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+silent-exchange state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 silent-exchange canStage=1
 silent-exchange stage=1 canStage=0
 silent-exchange sendStaged=1
@@ -241,7 +241,7 @@ silent-exchange-9600 wire 02070302020101035c7800
 silent-exchange-9600 wire 020f0303020101010101010101010103ffef00
 silent-exchange-9600 wire 02070302030101035d8400
 silent-exchange-9600 wire 020f0303030101010101010101010103022c00
-silent-exchange-9600 state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+silent-exchange-9600 state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 silent-exchange-9600 canStage=1
 silent-exchange-9600 stage=1 canStage=0
 silent-exchange-9600 sendStaged=1
@@ -263,7 +263,7 @@ explicit-timeout wire 02070302020101035c7800
 explicit-timeout wire 020f0303020101010101010101010103ffef00
 explicit-timeout wire 02070302030101035d8400
 explicit-timeout wire 020f0303030101010101010101010103022c00
-explicit-timeout state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+explicit-timeout state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 explicit-timeout canStage=1
 explicit-timeout stage=1 canStage=0
 explicit-timeout sendStaged=1
@@ -285,7 +285,7 @@ automatic-restored wire 02070302020101035c7800
 automatic-restored wire 020f0303020101010101010101010103ffef00
 automatic-restored wire 02070302030101035d8400
 automatic-restored wire 020f0303030101010101010101010103022c00
-automatic-restored state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+automatic-restored state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 automatic-restored canStage=1
 automatic-restored stage=1 canStage=0
 automatic-restored sendStaged=1
@@ -314,7 +314,7 @@ malformed-encoded wire 02070302020101035c7800
 malformed-encoded wire 020f0303020101010101010101010103ffef00
 malformed-encoded wire 02070302030101035d8400
 malformed-encoded wire 020f0303030101010101010101010103022c00
-malformed-encoded state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+malformed-encoded state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 malformed-encoded canStage=1
 malformed-encoded stage=1 canStage=0
 malformed-encoded sendStaged=1
@@ -335,7 +335,7 @@ damaged-frame wire 02070302020101035c7800
 damaged-frame wire 020f0303020101010101010101010103ffef00
 damaged-frame wire 02070302030101035d8400
 damaged-frame wire 020f0303030101010101010101010103022c00
-damaged-frame state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+damaged-frame state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 damaged-frame canStage=1
 damaged-frame stage=1 canStage=0
 damaged-frame sendStaged=1
@@ -364,7 +364,7 @@ closes-instead-of-answering wire 02070302020101035c7800
 closes-instead-of-answering wire 020f0303020101010101010101010103ffef00
 closes-instead-of-answering wire 02070302030101035d8400
 closes-instead-of-answering wire 020f0303030101010101010101010103022c00
-closes-instead-of-answering state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+closes-instead-of-answering state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 closes-instead-of-answering canStage=1
 closes-instead-of-answering stage=1 canStage=0
 closes-instead-of-answering sendStaged=1
@@ -386,7 +386,7 @@ closes-after-reply wire 02070302020101035c7800
 closes-after-reply wire 020f0303020101010101010101010103ffef00
 closes-after-reply wire 02070302030101035d8400
 closes-after-reply wire 020f0303030101010101010101010103022c00
-closes-after-reply state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+closes-after-reply state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 closes-after-reply canStage=1
 closes-after-reply stage=1 canStage=0
 closes-after-reply sendStaged=1
@@ -413,7 +413,7 @@ short-write-in-exchange wire 02070302020101035c7800
 short-write-in-exchange wire 020f0303020101010101010101010103ffef00
 short-write-in-exchange wire 02070302030101035d8400
 short-write-in-exchange wire 020f0303030101010101010101010103022c00
-short-write-in-exchange state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+short-write-in-exchange state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 short-write-in-exchange canStage=1
 short-write-in-exchange stage=1 canStage=0
 short-write-in-exchange sendStaged=0
@@ -432,7 +432,7 @@ close-while-awaiting wire 02070302020101035c7800
 close-while-awaiting wire 020f0303020101010101010101010103ffef00
 close-while-awaiting wire 02070302030101035d8400
 close-while-awaiting wire 020f0303030101010101010101010103022c00
-close-while-awaiting state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+close-while-awaiting state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 close-while-awaiting stage=1
 close-while-awaiting sendStaged=1
 close-while-awaiting state closed ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
@@ -449,14 +449,14 @@ reconnect-while-open wire 02070302020101035c7800
 reconnect-while-open wire 020f0303020101010101010101010103ffef00
 reconnect-while-open wire 02070302030101035d8400
 reconnect-while-open wire 020f0303030101010101010101010103022c00
-reconnect-while-open state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+reconnect-while-open state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 reconnect-while-open canStage=1
 reconnect-while-open stage=1 canStage=0
 reconnect-while-open sendStaged=1
 reconnect-while-open event packetAccepted session=5 id=1
 reconnect-while-open event packetReceived session=5 id=1 arrival=set bytes=54455131010104000500000001000000000000000400000004000000000000002a000000
 reconnect-while-open wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
-reconnect-while-open state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101ffffffff050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+reconnect-while-open state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 reconnect-while-open connect session=8 baud=115200
 reconnect-while-open event descriptorReceived bytes=409 sha1=6da62d54057eec97c0fbba619d81d1d90b939b8a
 reconnect-while-open wire (delimiter)
@@ -469,13 +469,13 @@ reconnect-while-open wire 02070302020101035c7800
 reconnect-while-open wire 020f0303020101010101010101010103ffef00
 reconnect-while-open wire 02070302030101035d8400
 reconnect-while-open wire 020f0303030101010101010101010103022c00
-reconnect-while-open state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202080000000623377743efb9b4 batch=54424d3101200101ffffffff080000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+reconnect-while-open state after connect ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202080000000623377743efb9b4 batch=54424d3101200101e007e007080000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 reconnect-while-open canStage=1
 reconnect-while-open stage=1 canStage=0
 reconnect-while-open sendStaged=1
 reconnect-while-open event packetAccepted session=8 id=1
 reconnect-while-open event packetReceived session=8 id=1 arrival=set bytes=54455131010104000800000001000000000000000400000004000000000000002a000000
 reconnect-while-open wire 02220654455131010204020801010201010101010101010101010204010101010101036f4000
-reconnect-while-open state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202080000000623377743efb9b4 batch=54424d3101200101ffffffff080000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+reconnect-while-open state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202080000000623377743efb9b4 batch=54424d3101200101e007e007080000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 reconnect-while-open end
 trace complete

@@ -463,6 +463,9 @@ telemetry::integration::tcp::ReadManyProfile profile{descriptorBytes, fingerprin
 telemetry::integration::tcp::Server server{model, workspace, profile, rx, tx};
 ```
 
+`rx` of 162 bytes and `tx` of 546 hold the largest ReadMany; for smaller ones the
+profile takes the item, request and reply limits it announces after `fingerprint`.
+
 Create one noncopyable profile per accepted physical connection, before its
 Server, and destroy it after that Server and transport leases retire. It borrows
 the stable Descriptor and owns the Resource provider table and canonical TRM1.
@@ -557,7 +560,10 @@ For the matching native server, explicitly select `tcp_encoded_profile`:
 ```cpp
 #include <integration/tcp/EncodedProfile.hpp>
 #include <integration/tcp/Server.hpp>
-telemetry::integration::tcp::EncodedProfile profile{descriptorBytes, fingerprint};
+// The largest Batch bodies the host may send and ask for: here rx and tx are
+// 2048 bytes each, less the frame's header.
+constexpr std::uint16_t body = 2048 - telemetry::protocol::encoded::headerBytes;
+telemetry::integration::tcp::EncodedProfile profile{descriptorBytes, fingerprint, 32, body, body};
 telemetry::integration::tcp::Server server{model, workspace, profile, rx, tx};
 ```
 

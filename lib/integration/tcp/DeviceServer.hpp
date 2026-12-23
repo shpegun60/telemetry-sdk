@@ -55,7 +55,9 @@ namespace telemetry::integration::tcp {
 
 // What a DeviceServer holds, chosen at compile time.
 struct DeviceServerOptions {
-	// The largest request it takes and the largest reply it builds, in bytes.
+	// The largest request it takes and the largest reply it builds, in bytes,
+	// the frame's header included. read-many.bin and batch.bin announce what they
+	// leave for a body, so a host splits what does not fit.
 	std::size_t rxBytes = 512;
 	std::size_t txBytes = 2048;
 	// How many files of the application's own follow the telemetry's, in the
@@ -98,6 +100,26 @@ struct DevicePushes<0, Bytes> {
 	DevicePushes(ModelView, Workspace&) noexcept
 	{}
 };
+
+// The largest request and reply bodies a capability file names.
+struct BodyLimits {
+	std::uint16_t request = 0;
+	std::uint16_t reply = 0;
+};
+
+// What buffers of rx and tx bytes leave for a body after the frame's header, at
+// most the protocol's own. When either is too small for the least a capability
+// may name, both limits are that least: no ReadMany of a Field fits it, nor any
+// Batch item with an argument or a value, so a host sends none.
+[[nodiscard]] constexpr BodyLimits bodyLimits(std::size_t rx, std::size_t tx, BodyLimits least,
+                                              BodyLimits most) noexcept
+{
+	constexpr std::size_t header = protocol::encoded::headerBytes;
+	if (rx < header + least.request || tx < header + least.reply)
+		return least;
+	return {rx - header < most.request ? static_cast<std::uint16_t>(rx - header) : most.request,
+	        tx - header < most.reply ? static_cast<std::uint16_t>(tx - header) : most.reply};
+}
 } // namespace detail
 
 // Public methods:
@@ -121,6 +143,16 @@ class DeviceServer {
 	              "A DeviceServer needs both buffers");
 	static_assert(options.pushBytes > protocol::encoded::headerBytes,
 	              "A push frame must hold its header and a body");
+	static constexpr detail::BodyLimits batchLimits = detail::bodyLimits(
+	    options.rxBytes, options.txBytes,
+	    {protocol::encoded::batch::minRequestPayload, protocol::encoded::batch::minReplyPayload},
+	    {protocol::encoded::batch::maxRequestPayload, protocol::encoded::batch::maxReplyPayload});
+	static constexpr detail::BodyLimits readManyLimits =
+	    detail::bodyLimits(options.rxBytes, options.txBytes,
+	                       {protocol::encoded::read_many::minRequestPayload,
+	                        protocol::encoded::read_many::minReplyPayload},
+	                       {protocol::encoded::read_many::maxRequestPayload,
+	                        protocol::encoded::read_many::maxReplyPayload});
 
 public:
 	// The descriptor the hosts read, packed once into constant storage.
@@ -134,8 +166,7 @@ public:
 	    requires(!options.modbus && sizeof...(Entry) == options.files &&
 	             (std::same_as<Entry, resource::FileEntry> && ...))
 	explicit DeviceServer(Entry... files) noexcept
-	    : profile_(std::span<const std::byte>(packedDescriptor), descriptor.fingerprint()),
-	      pushes_(model.view(), workspace_), table_(table(files...)),
+	    : profile_(announced()), pushes_(model.view(), workspace_), table_(table(files...)),
 	      server_(model.view(), workspace_, profile_, table_.view(), rx_, tx_)
 	{
 		settle();
@@ -149,8 +180,8 @@ public:
 	             (std::same_as<Entry, resource::FileEntry> && ...) &&
 	             requires(Modbus& server) { server.file(); })
 	explicit DeviceServer(Modbus& modbus, Entry... files) noexcept
-	    : profile_(std::span<const std::byte>(packedDescriptor), descriptor.fingerprint()),
-	      pushes_(model.view(), workspace_), table_(modbusTable(modbus, files...)),
+	    : profile_(announced()), pushes_(model.view(), workspace_),
+	      table_(modbusTable(modbus, files...)),
 	      server_(model.view(), workspace_, profile_, table_.view(), rx_, tx_)
 	{
 		settle();
@@ -291,6 +322,20 @@ public:
 	}
 
 private:
+	// The profile of this Model, its files announcing these buffers. Built in
+	// place: it is neither copied nor moved.
+	[[nodiscard]] static EncodedProfile announced() noexcept
+	{
+		return EncodedProfile{std::span<const std::byte>(packedDescriptor),
+		                      descriptor.fingerprint(),
+		                      protocol::encoded::batch::maxItems,
+		                      batchLimits.request,
+		                      batchLimits.reply,
+		                      protocol::encoded::read_many::maxItems,
+		                      readManyLimits.request,
+		                      readManyLimits.reply};
+	}
+
 	// A LIST from cursor 0: the first request of every host's discovery.
 	[[nodiscard]] static bool startsDiscovery(Input frame) noexcept
 	{

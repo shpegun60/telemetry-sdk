@@ -11,6 +11,11 @@ namespace telemetry::integration::tcp {
 // One write-once session shared by both optional capabilities. Reuses the
 // ReadMany profile's control provider; no second handshake or execution queue.
 // Descriptor and this stable object outlive Server and physical TX completion.
+// The limits are what batch.bin and read-many.bin tell a host, which sends no
+// request and asks for no reply over them: a Server whose buffers are smaller
+// than a limit plus protocol::encoded::headerBytes needs its own named here.
+// Without them the files announce the protocol's maximum. DeviceServer names
+// its buffers'.
 class EncodedProfile {
 	using BatchCapability = protocol::encoded::batch::Capability;
 
@@ -76,8 +81,12 @@ public:
 	    resource::Input descriptor, std::uint64_t fingerprint,
 	    std::uint8_t itemLimit = protocol::encoded::batch::maxItems,
 	    std::uint16_t requestLimit = protocol::encoded::batch::maxRequestPayload,
-	    std::uint16_t replyLimit = protocol::encoded::batch::maxReplyPayload) noexcept
-	    : descriptor_(descriptor), readMany_(descriptor, fingerprint),
+	    std::uint16_t replyLimit = protocol::encoded::batch::maxReplyPayload,
+	    std::uint8_t readManyItemLimit = protocol::encoded::read_many::maxItems,
+	    std::uint16_t readManyRequestLimit = protocol::encoded::read_many::maxRequestPayload,
+	    std::uint16_t readManyReplyLimit = protocol::encoded::read_many::maxReplyPayload) noexcept
+	    : descriptor_(descriptor), readMany_(descriptor, fingerprint, readManyItemLimit,
+	                                         readManyRequestLimit, readManyReplyLimit),
 	      batch_{0, fingerprint, itemLimit, requestLimit, replyLimit}, sessionFile_{*this},
 	      readManyFile_{*this}, batchFile_{*this},
 	      files_{std::array<resource::FileEntry, 4>{

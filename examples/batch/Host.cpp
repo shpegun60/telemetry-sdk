@@ -82,14 +82,17 @@ int main()
 	cl::Clock clock{&now, +[](void* p) noexcept {
 		                return *static_cast<std::uint32_t*>(p);
 	                }};
-	std::array<std::byte, 256> tx{}, rx{}, port{}, reply{}, request{}, scratch{};
+	constexpr std::size_t bufferBytes = 256;
+	std::array<std::byte, bufferBytes> tx{}, rx{}, port{}, reply{}, request{}, scratch{};
 	bool complete = false;
 	en::EncodedBackend backend{tx, rx, clock, 30000, false, true};
 	dy::DynamicClient<2, 256, 1536> client{backend, clock};
 	if (client.admit(schema, schema.descriptor().first(64), 1) != cl::Status::Ok)
 		return 3;
 	// In a remote application this independent TBM1 record comes from discovery.
-	const bt::wire::Capability capability{1, schema.fingerprint(), 32, 256, 256};
+	// A device names the bodies its buffers take: what the frame's header leaves.
+	constexpr std::uint16_t body = bufferBytes - ts::protocol::encoded::headerBytes;
+	const bt::wire::Capability capability{1, schema.fingerprint(), 32, body, body};
 	const std::array selected{bt::Endpoint{cl::Operation::FieldWrite, field->id},
 	                          bt::Endpoint{cl::Operation::Command, command->id},
 	                          bt::Endpoint{cl::Operation::Service, service->id},

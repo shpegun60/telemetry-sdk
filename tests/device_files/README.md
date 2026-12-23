@@ -42,6 +42,25 @@ the relocated installed package. No board; only ephemeral localhost sockets.
     save that never completes (4096 steps, then Stalled), a reply that is not
     one, the one-byte InvalidData, a timeout and a cancel in the middle of a
     save, and one `files::save` alone.
+- **Limits** (`Limits.cpp`). What a device announces is what its buffers take.
+  DeviceServers of 128/256 and 512/2048 bytes, read over TCP by the session:
+  - both files say the buffers less the frame's header, at most the protocol's
+    largest, and the numbers of the smallest and the largest buffers;
+  - a Batch and a ReadMany whose request or reply is exactly the buffer are
+    carried out; one byte more is refused by the host with `BufferTooSmall`,
+    nothing reaches the device;
+  - a watch of 60 Fields and a Batch of 100 Commands go whole in several
+    requests, each item once and in order;
+  - a file goes in pieces that fill the receive buffer, the size taken from
+    `batch.bin`;
+  - buffers that hold no Batch and no ReadMany still open the connection and
+    read a Field;
+  - the connection is the first one through all of it;
+  - an `EncodedProfile` built by hand announces what it is told.
+
+  `LimitsDevice.hpp` is its device, shared with
+  [client_dynamic_web](../client_dynamic_web/README.md), where the JS/TS client
+  makes the same requests.
 - **Values** (`Values.cpp`, no Qt, no network). `/telemetry/values.bin` as the
   device serves it (`ValuesFile`, read in pieces) is read back on the host with
   `readValues` against a `RuntimeSchema` parsed from the descriptor's bytes, and

@@ -51,6 +51,14 @@ views, malformed seed length/Bool, failure without mutation, getter reentry and
 seed ownership. Closed, revoked and QueueFull paths do not touch seed/value
 getters. The same 97 controls run with published JS and the compiled TS client.
 
+`Limits.mjs` holds what a device announces against what its buffers take. The peer,
+`LimitsPeer.cpp`, is a `DeviceServer` of 128/256 and of 512/2048 bytes with the device
+of `../device_files/LimitsDevice.hpp`, which the C++ client's check reads too. The
+client discovers it file by file, then a Batch and a ReadMany of exactly the buffers
+are carried out, one byte more is refused by the client with `BufferTooSmall` and never
+sent, a watch of 60 Fields and a Batch of 100 Commands go whole in several requests,
+each item once, and the connection stays open.
+
 ```sh
 python3 -B tests/client_dynamic_web/run.py --build-dir /external/dynamic-gcc \
   --cxx g++ --node /path/to/node --tsc /path/to/typescript/lib/tsc.js
