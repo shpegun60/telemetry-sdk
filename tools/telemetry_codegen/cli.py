@@ -292,7 +292,11 @@ class Folder:
 
     def kept_names(self):
         """Where the user's version of each file changed by hand goes: Types.hpp.mine beside the new one."""
-        taken = {name.casefold() for name in (*self.existing, *self.files)}
+        if not self.changed:
+            return {}
+        # Folders too, empty ones as well: a name of theirs is no place for a file.
+        there = (path.relative_to(self.output).as_posix() for path in self.output.rglob("*"))
+        taken = {name.casefold() for name in (*there, *self.files)}
         result = {}
         for name in self.changed:
             result[name] = publication.kept_name(name, taken)

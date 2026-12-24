@@ -324,6 +324,25 @@ class KeepTests(unittest.TestCase):
             self.assertEqual([there["cpp/motor/Codec.hpp" + kept] for kept in ("", ".mine", ".mine2", ".mine3")],
                              [b"old codec\n", HAND.encode(), b"second\n", b"third\n"])
 
+    def test_a_folder_of_that_name_is_the_users_too(self):
+        """Copied to the name of a folder, a file would land inside it, over what is there."""
+        for way in WAYS:
+            with self.subTest(way=way), tempfile.TemporaryDirectory() as temporary:
+                case = Case(Path(temporary).resolve())
+                folder = case.output / "cpp/motor/Codec.hpp.MINE"
+                folder.mkdir()
+                (folder / "Codec.hpp").write_bytes(b"something else\n")
+                (case.output / "cpp/motor/Codec.hpp.mine2").mkdir()
+                WATCH.on(case.output.parent, cut.refuse_folder(case.output) if way == "files" else lambda *_: None)
+                try:
+                    cli.publish(NEW, case.output, keep_changed=True)
+                finally:
+                    WATCH.off()
+                there = tree(case.output)
+                self.assertEqual(there["cpp/motor/Codec.hpp.MINE/Codec.hpp"], b"something else\n")
+                self.assertEqual(there["cpp/motor/Codec.hpp.mine3"], HAND.encode())
+                self.assertEqual(there["cpp/motor/Codec.hpp"], NEW["cpp/motor/Codec.hpp"])
+
     def test_a_removed_file_changed_by_hand_is_kept_too(self):
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary) / "motor"
