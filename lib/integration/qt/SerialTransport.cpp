@@ -28,10 +28,11 @@ LinkTransport::Options options()
 	options.discoveryTimeoutMs = 180000;
 	options.medium = QStringLiteral("Serial");
 	options.deviceListsProfiles = true;
+	options.sharedLine = true;
 	auto& texts = options.texts;
 	texts.discoveryTimeout = QStringLiteral("Serial Descriptor discovery timed out");
 	texts.unsolicitedResource = QStringLiteral("Unsolicited serial Resource reply");
-	// A stump of a frame left on the line is an unsolicited reply here.
+	// COBS frames need no boundary: a request may go while a push arrives.
 	texts.resourceNotAtBoundary = QStringLiteral("Unsolicited serial Resource reply");
 	texts.cannotBuildResource = QStringLiteral("Cannot build serial Resource request");
 	texts.invalidDiscoveryReply = QStringLiteral("Invalid serial Descriptor discovery reply");

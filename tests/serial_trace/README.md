@@ -1,4 +1,9 @@
-# Serial transport trace
+# Serial transport over PTYs
+
+Two programs: a recorded trace of the transport, and one host after another on a
+device that pushes values ([below](#one-host-after-another)).
+
+## The trace
 
 A recorded trace of what `SerialTransport` does over a PTY. It is the golden
 that moving the serial transport onto `LinkTransport` (a `SerialLink` and a COBS
@@ -16,6 +21,7 @@ The build directory must be fresh and outside the source tree. `--record`
 writes [trace.golden](trace.golden) instead of comparing with it; `--golden`
 names another file (to compare a scratch copy). The runner builds `Trace.cpp`,
 runs it five times and requires every run to equal the first, then the golden.
+It then builds and runs `NextHost.cpp`.
 
 ## What the trace holds
 
@@ -75,6 +81,21 @@ Scenarios:
   come from Qt (`Cannot open serial port: ...`) are Qt 6.12's on Linux.
 - `closes-after-reply` records that the reply is lost to the line error on this
   kernel; if a platform delivers it first, that scenario will differ.
+
+## One host after another
+
+`NextHost.cpp` runs the real `SerialTransport` against a `DeviceServer` whose
+pushes fill most of the line, so a port nearly always opens in the middle of one.
+It counts checks and prints every one that fails:
+
+- the files listed again twenty times with the pushes running: one connection from
+  first to last, the session's request ids going on;
+- a host that leaves without a word, half the time with a read unanswered, and the
+  next one with a session of its own: it opens, reads, subscribes and gets no push
+  of the host before - twelve times, and twelve more on a device that starts over
+  at the list, as SDK 1.0 did;
+- the next one with the Descriptor alone: it opens and lists the files, also when
+  the old pushes come back after their quiet second.
 
 ## Where the golden comes from
 

@@ -60,6 +60,12 @@ public:
 		// alone. False admits the optional profiles TCP serves.
 		bool deviceListsProfiles = false;
 		Texts texts{};
+		// One line for every connection, one after another (a serial port): the
+		// device may still be sending to the host before, its pushes or a last
+		// reply, when this one opens. Until this connection has a session, such
+		// Encoded frames are dropped; for a connection of its own they are a
+		// broken stream. Needs frames that carry their own boundaries.
+		bool sharedLine = false;
 	};
 
 	// Both link and framer are required and owned from here on.

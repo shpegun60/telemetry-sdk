@@ -72,11 +72,17 @@ void orderedBarrier()
 		CHECK(bool(rc::parseList(input(packet))));
 	}
 	CHECK(h.loop.step(14) == nucleo_demo::Action::Idle);
-	// That LIST began a new connection: the old session reads nothing more.
+	// Listing the files ends nothing; the next host's session does, and then the
+	// old one reads nothing more.
 	h.request(readRequest(10, 3));
+	{
+		const auto packet = h.reply();
+		checkCounter(packet, 10, 3);
+	}
+	open(h, 22);
+	h.request(readRequest(10, 4));
 	CHECK(h.loop.step(15) == nucleo_demo::Action::Refused);
 	CHECK(!h.uart.tx_busy() && !h.board.tx_active() && !h.host.has_packet());
-	open(h, 22);
 	h.request(readRequest(22, 1));
 	{
 		const auto packet = h.reply();

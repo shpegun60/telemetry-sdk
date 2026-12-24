@@ -39,7 +39,12 @@ Things to know about some of these files:
   profile to the session; every later write is refused, and so is a write after
   the profile has served its first encoded request. A profile serves one
   connection: create one per accepted connection
-  ([QtConnectionSession.md](client/QtConnectionSession.md)).
+  ([QtConnectionSession.md](client/QtConnectionSession.md)). A serial line has no
+  connection to accept: there a `DeviceServer` takes a second write as the next
+  host and starts over
+  ([DeviceServer](../lib/integration/tcp/README.md#the-ready-way-deviceserver)).
+  A host writes `session.bin` before it reads `read-many.bin` and `batch.bin`:
+  until then they may still name the session of the host before.
 - **Identity file.** An `IdentityFile` that was never `set()` serves an empty
   file. A host reads it to its end and takes no bytes as no identity.
 - **Mailbox path.** Several RPC sessions may each serve `/telemetry/rpc.bin` at
@@ -96,7 +101,11 @@ whatever profile the device lists:
 `open(Opening::descriptorOnly())` reads the Descriptor alone and writes nothing to the
 device. A device without `read-many.bin` connects: ReadMany is a capability like
 Batch, and a caller that requires it checks `readManyCapability()` after `ready`
-and closes with its own words. A serial link never looks for `identity.bin`. A
+and closes with its own words. The line may still carry what the device was
+sending to the host before - its pushes, a last reply; such frames are dropped
+until the connection has its session. A late reply to a file request of that host
+has nothing to tell it by: it fails this opening, and the next one succeeds. A
+serial link never looks for `identity.bin`. A
 descriptor that is missing, unreadable or rejected leaves the files open
 (`filesOnly()`, `filesOnlyReached()`); a capability file that is malformed or does
 not match the Descriptor is a `Refusal::Capability`.

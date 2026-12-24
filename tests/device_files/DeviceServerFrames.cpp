@@ -1,9 +1,10 @@
 // One DeviceServer fed whole frames, as a COBS UART link delivers them: the
-// host's discovery from a LIST at cursor 0 starts a connection (there is no
-// accept() on a serial link), session.bin binds the session, Field reads are
-// answered, and every frame that is not exactly one acceptable request gets
-// no reply while the link stays open. A reply that still waits holds the next
-// frame back, a new discovery included. MIT.
+// host's discovery begins with a LIST at cursor 0, its write of session.bin
+// begins its connection (there is no accept() on a serial link), Field reads
+// are answered, and every frame that is not exactly one acceptable request
+// gets no reply while the link stays open. A reply that still waits holds the
+// next frame back, a new discovery included. FrameHosts.cpp has the same with
+// pushes, one host after another. MIT.
 #include <integration/tcp/DeviceServer.hpp>
 #include <resource/BytesFile.hpp>
 #include <resource/protocol/Packets.hpp>
@@ -132,6 +133,7 @@ std::uint32_t readValue(std::uint32_t session, std::uint32_t requestId)
 // STAT and READ of the descriptor, session.bin written, read-many.bin read.
 void discover(std::uint32_t session)
 {
+	const auto before = server.closed() ? 0 : server.session();
 	const auto names = answered(listFrame(0));
 	const auto listed = rc::parseList(names);
 	CHECK(listed && listed.response.status == resource::Status::Ok);
@@ -141,8 +143,8 @@ void discover(std::uint32_t session)
 	CHECK(paths.size() == 5 && paths[0] == "/telemetry/descriptor.bin" &&
 	      paths[1] == "/telemetry/session.bin" && paths[2] == "/telemetry/read-many.bin" &&
 	      paths[3] == "/telemetry/batch.bin" && paths[4] == "/logs/events.csv");
-	// A new connection: nothing bound yet.
-	CHECK(server.session() == 0);
+	// Listing the files is not a new connection: the session before still stands.
+	CHECK(server.session() == before);
 	const auto size = rc::parseStat(answered(statFrame(0)));
 	CHECK(size && size.response.size == Served::packedDescriptor.size());
 	const auto descriptor = answered(readFrame(0));
@@ -208,15 +210,19 @@ int main()
 		CHECK(ew::writeHeader(large, header) == ew::Status::Ok);
 		refused(large, Status::TooLarge);
 	}
-	// session.bin is written once: answered, with the refusal in the reply.
-	const auto again = rc::parseWrite(answered(writeSession(9)), 4);
+	// No session is zero: answered, with the refusal in the reply.
+	const auto again = rc::parseWrite(answered(writeSession(0)), 4);
 	CHECK(again && again.response.status == resource::Status::InvalidData);
 	CHECK(server.session() == 7);
 	// After all of that the session goes on.
 	value = 43;
 	CHECK(readValue(7, 2) == 43);
 
-	// A LIST from another cursor is a listing, not a new connection.
+	// The list read again, from the start: the session and its ids go on.
+	CHECK(rc::parseList(answered(listFrame(0))));
+	CHECK(server.session() == 7);
+	refused(fieldRead(7, 2)); // still seen
+	// A LIST from another cursor is a listing too.
 	{
 		const auto fed = server.receiveFrame(listFrame(1));
 		CHECK(fed.consumed == resource::protocol::wire::listRequestSize);
@@ -241,8 +247,8 @@ int main()
 		server.sent();
 	}
 
-	// A new discovery starts over: the old session is gone, session.bin is
-	// written again, and request ids begin again.
+	// A second write of session.bin is the next host: the old session is gone
+	// and request ids begin again.
 	discover(9);
 	refused(fieldRead(7, 4));
 	CHECK(readValue(9, 1) == 43);

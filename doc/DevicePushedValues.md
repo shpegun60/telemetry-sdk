@@ -38,6 +38,10 @@ A device that can push lists one more protocol file
   lease runs out. Writing it again - the same or another - renews the lease.
   A serial link gives no sign that its host has gone, which is why the lease
   is not optional: a host renews at half the lease.
+- On a serial link a host that lists the files from the start may be the next
+  one, which must not meet the pushes of the one before. A `DeviceServer` holds
+  them back after such a list until a request of the session comes, or for about
+  a second after the last file request; those left out count in the sequence.
 
 How many Fields one subscription names is the device's own: `maxItems`
 says it, and `pushBytes` says how large a push it can make. The wire's own

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""The Qt serial transport over PTYs against a recorded trace. Linux only. MIT.
+"""The Qt serial transport over PTYs: a recorded trace, one host after another. Linux only. MIT.
 
 The trace is the transport's observable state, every signal and the COBS bytes
 it wrote for each request, for a fixed set of peer behaviours. It runs several
 times, so a line that depends on timing shows up as a difference between runs
 rather than as a flaky failure later. `--record` writes the golden instead of
 comparing; do that only on a revision whose serial behaviour is the reference.
+Then next_host: a device that nearly fills the line with pushes, and hosts that
+open the port after one that never said goodbye.
 """
 import argparse
 import difflib
@@ -13,6 +15,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -108,6 +111,12 @@ def main():
                 raise RuntimeError('The trace differs from the golden:\n' + diff)
             print('Serial transport trace: %d lines, equal to the golden in %d runs' %
                   (golden.count('\n'), args.runs), flush=True)
+        output = run('next-host', [out / 'build/next_host'], 300)
+        found = re.findall(r'Next host: (\d+) checks, 0 failures', output)
+        if len(found) != 1 or int(found[0]) < 200:
+            raise RuntimeError('Missing maintained nonzero check count: next-host')
+        report['nextHostChecks'] = int(found[0])
+        print('Next host: %s checks' % found[0], flush=True)
         report['passed'] = True
     except BaseException as error:
         report['error'] = str(error)

@@ -29,8 +29,8 @@ TCP stream framing, RPC header, new wire operation or automatic resend.
 The board serves the SDK's [`DeviceServer`](../../lib/integration/tcp/README.md#the-ready-way-deviceserver)
 fed with `receiveFrame()`, one decoded frame at a time - the profile TCP devices
 serve, so `SerialTransport::open(Opening::encoded(session))` opens it as `ConnectionSession`
-opens a TCP device. A Resource LIST from cursor 0 begins a connection; the host
-writes its session to `/telemetry/session.bin` (once a connection); FieldRead,
+opens a TCP device. The host's write of its session to `/telemetry/session.bin`
+(once a connection) begins the connection and ends the one before; FieldRead,
 ReadMany and Batch then carry that session, each request id once. A frame that
 is not exactly one acceptable request gets no reply and the link stays.
 
@@ -46,7 +46,8 @@ the COBS endpoint's unreclaimed TX lease, or its single pending reply. A fresh
 LIST therefore cannot overtake old published RX work or old UART transmission.
 Providers execute synchronously; there is no deferred work or execution queue.
 A read still in the queue when the next discovery arrives is answered under the
-old session first; after that LIST the old session reads nothing.
+old session first; once the next host has written its own, the old session reads
+nothing.
 
 A fresh **validated bootstrap transcript**, including LIST, can establish an
 old-work drain boundary only under that restricted host/server profile. Closing

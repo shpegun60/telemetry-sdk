@@ -212,6 +212,23 @@ the relocated installed package. No board; only ephemeral localhost sockets.
   one serving again after `reset()`.
   The port is `qt::DeviceListener`, with the server inside an object that
   counts what it sends.
+- **DeviceServer frames** (`DeviceServerFrames.cpp`, no Qt, no network). The same
+  server fed whole frames, as a serial line gives them: discovery, reads, and
+  every frame that is not exactly one acceptable request refused without a reply
+  while the link stays open.
+- **Frame hosts** (`FrameHosts.cpp`, no Qt, no network). One host after another on
+  such a link, with pushes running and a clock of its own:
+  - the files listed again: the session, its request ids and its subscription
+    stay; the pushes pause for a second after the last file request, or until a
+    request of the session, and count in the sequence what they left out;
+  - a host after one that never said goodbye: no push between its list and its
+    session, then the old session, its pushes and its requests are gone, and a
+    file the old host left half written is written from the start;
+  - a write of `session.bin` that no connection's first may be (zero, three or
+    five bytes, not final, from further on, a frame cut short or too long) leaves
+    the present session alone;
+  - a reply or a push that waits to be sent holds a list and a new session back;
+  - over TCP a second session is still refused and a list pauses nothing.
 - **Listener** (`Listener.cpp`). What a client's bytes, and a slow or leaving
   client, may do to a device served through `qt::DeviceListener`. A scripted
   server stands for the device and fails the test when it is asked wrongly:

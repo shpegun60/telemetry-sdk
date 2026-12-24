@@ -40,6 +40,12 @@ QByteArray copy(Input bytes)
 	return {reinterpret_cast<const char*>(bytes.data()), static_cast<qsizetype>(bytes.size())};
 }
 
+// A push or a reply of the Encoded protocol, whatever its session.
+bool encodedFrame(Input frame)
+{
+	return telemetry::protocol::encoded::subscribe::isPush(frame) || bool(ew::parse(frame));
+}
+
 // The link is dereferenced while the transport is built; a missing one is a
 // programming error, reported before anything is connected.
 telemetry::integration::qt::Link&
@@ -220,8 +226,15 @@ struct LinkTransport::Impl {
 			return;
 		}
 		if (!incoming.isEmpty() || device.bytesAvailable() != 0) {
-			fail(options.texts.unsolicitedResource);
-			return;
+			if (!options.sharedLine) {
+				fail(options.texts.unsolicitedResource);
+				return;
+			}
+			// What the host before left on the line; a whole frame that is not
+			// its Encoded traffic still fails.
+			receive();
+			if (phase == Phase::Closed)
+				return;
 		}
 		std::array<std::byte, 32> bytes{};
 		const auto op = discovery.operation();
@@ -352,6 +365,12 @@ struct LinkTransport::Impl {
 				     QStringLiteral(" frame"));
 				return;
 			}
+			if (options.sharedLine && phase != Phase::Encoded && encodedFrame(framer->frame())) {
+				// This connection has asked for nothing Encoded yet: the frame
+				// was meant for the host before.
+				framer->release();
+				continue;
+			}
 			if (phase == Phase::Encoded &&
 			    telemetry::protocol::encoded::subscribe::isPush(framer->frame())) {
 				// A push answers no request: it leaves the one awaited, and its
@@ -415,8 +434,14 @@ struct LinkTransport::Impl {
 				});
 			} else {
 				// A Resource packet has no identity. Never reinterpret a buffered tail
-				// as the reply to a next request that has not yet been sent.
-				if (!awaiting || !incoming.isEmpty() || device.bytesAvailable() != 0) {
+				// as the reply to a next request that has not yet been sent. On a
+				// shared line the tail is the next frame, read as one of its own.
+				if (options.sharedLine && !awaiting) {
+					fail(options.texts.unsolicitedResource);
+					return;
+				}
+				if (!awaiting || (!options.sharedLine &&
+				                  (!incoming.isEmpty() || device.bytesAvailable() != 0))) {
 					fail(options.texts.invalidDiscoveryReply);
 					return;
 				}
@@ -457,7 +482,7 @@ struct LinkTransport::Impl {
 				} else {
 					scheduleBootstrap();
 				}
-				return;
+				break;
 			}
 		}
 		if (device.bytesAvailable() != 0 || !incoming.isEmpty())

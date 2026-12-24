@@ -205,8 +205,8 @@ inline constexpr std::size_t frameBodyBytes = 2048;
 
 // The SDK's DeviceServer fed whole frames: the profile every SDK host opens -
 // /telemetry/descriptor.bin, session.bin, read-many.bin, batch.bin - then the
-// demo's /device/version.bin. A host writes its session to session.bin; a
-// LIST from cursor 0 starts a new connection.
+// demo's /device/version.bin. A host writes its session to session.bin; the
+// next host's write starts a new connection.
 using Server = telemetry::integration::tcp::DeviceServer<
     model, {.rxBytes = frameBodyBytes, .txBytes = frameBodyBytes, .files = 1}>;
 

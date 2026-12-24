@@ -13,9 +13,10 @@
  * long) is dropped inside feed() and the next frame is read as usual; the
  * caller's deadline ends the exchange it belonged to. Invalid is reached only
  * after close(). Frames carry their own boundaries, so a reply needs no mode:
- * expect() accepts an Encoded reply always, and a Resource reply only at a
- * frame boundary, so a request is never sent behind the stump of a frame the
- * line left half written.
+ * expect() accepts either while no frame waits to be released, in the middle of
+ * a frame too - a device's push is often half here when a file request goes. A
+ * stump the line left half written damages the frame behind it, which ends that
+ * exchange by its deadline like any other loss.
  *
  * Needs the COBS source tree on its include path (qt_serial_transport has it).
  */
@@ -83,7 +84,6 @@ public:
 		const auto count = static_cast<std::size_t>(end - bytes.begin()) + (end != bytes.end());
 		endpoint_->consume(std::span<const std::uint8_t>{
 		    reinterpret_cast<const std::uint8_t*>(bytes.data()), count});
-		atDelimiter_ = end != bytes.end();
 		if (!endpoint_->has_packet())
 			return {link::Status::NeedMore, count};
 		ready_.emplace(endpoint_->pop_packet());
@@ -107,7 +107,7 @@ public:
 	{
 		if (!endpoint_)
 			return false;
-		return reply == link::Expect::EncodedReply || (!ready_ && atDelimiter_);
+		return reply == link::Expect::EncodedReply || !ready_;
 	}
 
 	void close() noexcept override
@@ -130,7 +130,6 @@ private:
 	void restart()
 	{
 		endpoint_ = std::make_unique<Endpoint>();
-		atDelimiter_ = true;
 		const auto bound =
 		    endpoint_->bind(Endpoint::Sender{tiny::bind<&CobsFramer::take>(*this)},
 		                    Endpoint::BusyQuery{tiny::bind<&CobsFramer::busy>(*this)});
@@ -158,7 +157,6 @@ private:
 	std::optional<Endpoint::Packet> ready_;
 	link::Output sink_{};
 	std::size_t written_ = 0;
-	bool atDelimiter_ = true;
 };
 } // namespace telemetry::integration::serial
 #endif

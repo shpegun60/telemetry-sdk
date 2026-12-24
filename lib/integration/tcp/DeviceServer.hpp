@@ -11,7 +11,8 @@
  * socket and no task: the application feeds it bytes and sends what it gives.
  * A link that delimits its own frames - COBS over a UART - feeds
  * receiveFrame() instead of receive(), one frame at a time; the profile is
- * the same, so a host opens it the same way.
+ * the same, so a host opens it the same way. Such a link has no accept():
+ * a host's write of session.bin begins its connection.
  *
  *   tcp::DeviceServer<model, {.files = 1, .pushFields = 32}> server{
  *       resource::file("/logs/events.csv", eventLog)};
@@ -108,8 +109,41 @@ struct DevicePushes {
 		return result;
 	}
 
+	// The files were listed from the start (list), or a request of the session
+	// or another one of a file came.
+	void heard(bool list, bool ofSession) noexcept
+	{
+		if (ofSession)
+			quiet = false;
+		else if (list)
+			quiet = true;
+		counting = false;
+	}
+
+	// Whether a push due now is held back. The quiet runs from the first moment
+	// the line is free after the last file request, so what a slow line takes
+	// to send the reply is not part of it.
+	[[nodiscard]] bool held(std::uint32_t now, bool writable) noexcept
+	{
+		if (!quiet)
+			return false;
+		if (!counting || !writable) {
+			counting = writable;
+			since = now;
+		} else if (now - since >= quietMs) {
+			quiet = false;
+		}
+		return quiet;
+	}
+
+	// Longer than a host waits between two requests of its opening.
+	static constexpr std::uint32_t quietMs = 1000;
+
 	std::array<std::byte, Bytes> buffer{};
 	Endpoint endpoint;
+	std::uint32_t since = 0;
+	bool quiet = false;
+	bool counting = false; // since holds
 };
 
 template<std::size_t Bytes>
@@ -243,7 +277,7 @@ struct BuffersServe {
 // - DeviceServer(): Build every part for the Model; the application's files in order.
 // - accept(): Start over for a newly accepted connection.
 // - receive(): Take stream bytes; at most one request at a time.
-// - receiveFrame(): Take one frame of a frame link (UART); a discovery from the start accepts.
+// - receiveFrame(): Take one frame of a frame link (UART); a new host's session.bin accepts.
 // - outgoing()/sent(): The next bytes to send - a reply first, else a due push - and their handoff.
 // - close()/closed(): End the connection's service.
 // - fault(): Why it answers nothing, if it was built wrong.
@@ -324,8 +358,10 @@ public:
 	{
 		out_ = {};
 		replying_ = false;
-		if constexpr (pushes)
+		if constexpr (pushes) {
 			pushes_.endpoint.end();
+			pushes_.quiet = false;
+		}
 		profile_.reset();
 		server_.reset();
 	}
@@ -344,20 +380,32 @@ public:
 
 	// One frame from a link that delimits its own (COBS over a UART): one
 	// whole request, refused without a reply when it is not. Such a link has
-	// no connection to accept, so a Resource LIST from cursor 0 - where every
-	// host's discovery begins - starts over as accept() does. While a reply
-	// or a push still waits to be sent it is not taken (Blocked, consumed 0):
-	// offer the frame again after sent().
+	// no connection to accept. A host writes session.bin once a connection, so
+	// a second write of it is the next host: it starts over as accept() does
+	// and is taken as the first. A Resource LIST from cursor 0 is not: a host
+	// lists the files whenever it likes. It may be the next host's first
+	// request, though, so it quiets the pushes of the session until a request
+	// of that session comes, or for about a second after the last file request.
+	// While a reply or a push still waits to be sent neither is taken (Blocked,
+	// consumed 0): offer the frame again after sent(). After close() a LIST
+	// from cursor 0 opens the server again.
 	[[nodiscard]] FeedResult receiveFrame(Input frame) noexcept
 	{
-		if (startsDiscovery(frame)) {
+		const bool list = listsFromStart(frame);
+		const bool next = !server_.closed() && server_.session() != 0 && choosesSession(frame);
+		if (list || next) {
 			if (!out_.empty() || !server_.reply().empty())
 				return {Status::Blocked, 0};
-			accept();
+			if (next || server_.closed())
+				accept();
 		}
 		if constexpr (pushes)
 			pushes_.endpoint.bind(server_.session());
-		return server_.receiveFrame(frame);
+		const auto fed = server_.receiveFrame(frame);
+		if constexpr (pushes)
+			if (fed.status == Status::Ready)
+				pushes_.heard(list, frame[0] == encodedMark || writesFile(frame, systemFiles));
+		return fed;
 	}
 
 	// What to send next: the reply to the last request first, else a push that
@@ -380,7 +428,8 @@ public:
 		}
 		if constexpr (pushes) {
 			pushes_.endpoint.bind(server_.session());
-			const auto push = pushes_.endpoint.pump(nowMs, writable);
+			const bool held = pushes_.held(nowMs, writable);
+			const auto push = pushes_.endpoint.pump(nowMs, writable && !held);
 			if (!push.empty()) {
 				out_ = push;
 				return out_;
@@ -460,14 +509,43 @@ private:
 		                      readManyLimits.reply};
 	}
 
-	// A LIST from cursor 0: the first request of every host's discovery.
-	[[nodiscard]] static bool startsDiscovery(Input frame) noexcept
+	// The first byte of an Encoded request; a file request begins with its Op.
+	static constexpr std::byte encodedMark{0x54};
+	// The places of the profile's session.bin and, behind its files, subscribe.bin.
+	static constexpr resource::FileIndex sessionFile = 1;
+
+	// A LIST from cursor 0: the first request of every host's discovery, and of
+	// a host that reads its list of files again.
+	[[nodiscard]] static bool listsFromStart(Input frame) noexcept
 	{
-		if (frame.size() != resource::protocol::wire::listRequestSize ||
-		    frame[0] != std::byte(resource::protocol::Op::List))
-			return false;
-		for (std::size_t i = 1; i < frame.size(); ++i)
-			if (frame[i] != std::byte{0})
+		return frame.size() == resource::protocol::wire::listRequestSize &&
+		       frame[0] == std::byte(resource::protocol::Op::List) && zeros(frame.subspan(1));
+	}
+
+	// A WRITE to this file: the Op, then its index.
+	[[nodiscard]] static bool writesFile(Input frame, resource::FileIndex file) noexcept
+	{
+		return frame.size() >= resource::protocol::wire::writeRequestHeaderSize &&
+		       frame[0] == std::byte(resource::protocol::Op::Write) &&
+		       frame[1] == std::byte(file) && zeros(frame.subspan(2, 3));
+	}
+
+	// A write of session.bin that a connection's first may be: the whole file in
+	// one request - cursor 0, final, four bytes - and a session that is not zero.
+	// Another one is refused by the file, and the session goes on.
+	[[nodiscard]] static bool choosesSession(Input frame) noexcept
+	{
+		constexpr std::size_t header = resource::protocol::wire::writeRequestHeaderSize;
+		return frame.size() == header + 4 && writesFile(frame, sessionFile) &&
+		       zeros(frame.subspan(5, 8)) && frame[13] == std::byte{1} &&
+		       frame[14] == std::byte{4} && frame[15] == std::byte{0} &&
+		       !zeros(frame.subspan(header));
+	}
+
+	[[nodiscard]] static bool zeros(Input bytes) noexcept
+	{
+		for (const auto byte : bytes)
+			if (byte != std::byte{0})
 				return false;
 		return true;
 	}

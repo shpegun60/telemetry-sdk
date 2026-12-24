@@ -180,8 +180,8 @@ resource::Status writeSession(demo::Protocol& protocol, std::uint32_t session)
 	return reply.response.status;
 }
 
-// The host's discovery: LIST from cursor 0 starts a connection, session.bin
-// takes the host's session, read-many.bin names it.
+// The host's discovery: LIST from cursor 0, session.bin takes the host's
+// session, which starts a connection, and read-many.bin names it.
 void discover(demo::Protocol& protocol, std::uint32_t session)
 {
 	std::array<std::byte, 256> response{};
@@ -194,7 +194,6 @@ void discover(demo::Protocol& protocol, std::uint32_t session)
 	CHECK(*path++ == "/telemetry/read-many.bin");
 	CHECK(*path++ == "/telemetry/batch.bin");
 	CHECK(*path == "/device/version.bin");
-	unbound(protocol);
 	CHECK(writeSession(protocol, session) == resource::Status::Ok);
 	CHECK(capability(protocol).session == session);
 }
@@ -249,10 +248,11 @@ void descriptorAndSessions()
 	CHECK(std::strcmp(demo::model.view().fields.find(65537)->name, "Status") == 0);
 	CHECK(std::strcmp(demo::model.view().fields.find(65538)->name, "Probe") == 0);
 	CHECK(protocol.dispatch(field(65536, 1).input(), response, 0) == 40);
-	// session.bin is written once a connection: a second session is refused.
-	CHECK(writeSession(protocol, 9) == resource::Status::InvalidData);
+	// No session is zero, and a refused one leaves the present one alone.
+	CHECK(writeSession(protocol, 0) == resource::Status::InvalidData);
 	CHECK(capability(protocol).session == 1);
-	// A new discovery ends the old session; the host's new one replaces it.
+	CHECK(protocol.dispatch(field(65536, 1).input(), response, 0) == 40);
+	// The next host's session ends the old one.
 	discover(protocol, 2);
 	const auto calls = demo::scalarFixture.calls;
 	CHECK(protocol.dispatch(field(65536, 1).input(), response, 0) == 0);
@@ -570,12 +570,12 @@ void transportOwnershipAndRecovery()
 		const auto packet = h.host.pop_packet();
 		CHECK(bool(rc::parseList(input(packet))));
 	}
+	h.bindSession(2); // The next host's session: the old one reads nothing more.
 	h.request(batch(all, 1).input());
 	CHECK(h.loop.step(12) == demo::Action::Refused);
 	h.request(field(65536, 1).input());
 	CHECK(h.loop.step(13) == demo::Action::Refused);
 	CHECK(demo::scalarFixture.calls == getters);
-	h.bindSession(2);
 	h.request(batch(all, 2).input());
 	{
 		const auto packet = h.reply();

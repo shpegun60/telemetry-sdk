@@ -79,7 +79,7 @@ def main():
         prefix.rename(relocated)
         consumer = out / 'consumer'
         consumer.mkdir()
-        for name in ('Reader.cpp', 'Writer.cpp', 'Values.cpp', 'Session.cpp', 'FilesOnly.cpp', 'Watch.cpp', 'Endpoint.cpp', 'ModbusMap.cpp', 'DeviceServer.cpp', 'DeviceServerFrames.cpp', 'Limits.cpp', 'LimitsDevice.hpp', 'Offers.cpp', 'Listener.cpp', 'Served.hpp',
+        for name in ('Reader.cpp', 'Writer.cpp', 'Values.cpp', 'Session.cpp', 'FilesOnly.cpp', 'Watch.cpp', 'Endpoint.cpp', 'ModbusMap.cpp', 'DeviceServer.cpp', 'DeviceServerFrames.cpp', 'FrameHosts.cpp', 'Limits.cpp', 'LimitsDevice.hpp', 'Offers.cpp', 'Listener.cpp', 'Served.hpp',
                      'IdentityGolden.hpp',
                      'CMakeLists.txt'):
             shutil.copy2(HERE / name, consumer / name)
@@ -100,6 +100,7 @@ def main():
                                        ('modbus_map', r'Modbus map: (\d+) checks, 0 failures', 62),
                                        ('device_server', r'DeviceServer: (\d+) checks, 0 failures', 60),
                                        ('device_server_frames', r'DeviceServer frames: (\d+) checks, 0 failures', 60),
+                                       ('frame_hosts', r'Frame hosts: (\d+) checks, 0 failures', 200),
                                        ('limits', r'Limits: (\d+) checks, 0 failures', 86),
                                        ('offers', r'Offers: (\d+) checks, 0 failures', 25),
                                        ('listener', r'Listener: (\d+) checks, 0 failures', 500)):
