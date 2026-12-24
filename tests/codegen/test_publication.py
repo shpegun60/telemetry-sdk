@@ -281,6 +281,28 @@ class CutTests(unittest.TestCase):
                 self.assertIn(b"saved after the cut\n", kept.values())
                 self.assertIn(HAND.encode(), kept.values())
 
+    def test_a_file_that_takes_the_name_of_the_copy_after_the_cut(self):
+        """The version changed by hand goes away only when its copy stands beside it."""
+        copy_name, other = "cpp/motor/Codec.hpp.mine", b"another file of the user's\n"
+        looked = 0
+        for (way, step, how), stopped in self.stopped.items():
+            if how == "half" or not stopped.output.exists():
+                continue
+            with self.subTest(way=way, step=step):
+                case = self.copy_of(stopped, f"taken-{way}-{step}")
+                (case.output / copy_name).write_bytes(other)
+                if HAND.encode() not in tree(case.output).values():
+                    continue  # Its copy stood there already, and the user has written over it.
+                looked += 1
+                publication.recover(case.output)
+                self.assertIn(HAND.encode(), tree(case.output).values())
+                cli.publish(NEW, case.output, keep_changed=True)
+                there = tree(case.output)
+                self.assertIn(HAND.encode(), there.values())
+                self.assertEqual(there[copy_name], other)
+                self.assertEqual(there["cpp/motor/Codec.hpp"], NEW["cpp/motor/Codec.hpp"])
+        self.assertGreater(looked, 40)
+
     def test_a_second_run_at_the_same_time_is_refused(self):
         case = self.case("two")
         with publication.Journal.locked(case.output):

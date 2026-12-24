@@ -306,6 +306,12 @@ def _ordered(files):
     return sorted(files, key=lambda name: (name == MANIFEST, files[name][0] is not None, name))
 
 
+def _copy_name(files, name):
+    """Where the update keeps the user's version of this file, or None when it is not the user's."""
+    return next((other for other, (before, after) in files.items()
+                 if before is None and after == files[name][0] and other.startswith(name + KEPT)), None)
+
+
 def _finish_files(journal, strict=False):
     """Every file as it should be after the update. strict: a file nobody expected stops it."""
     output, files = journal.output, journal.begun["files"]
@@ -319,6 +325,10 @@ def _finish_files(journal, strict=False):
             if strict:
                 raise FolderHeld(errno.EACCES, "this file was changed during the update", str(path))
             continue  # The user's work since the cut: the next plan names it.
+        copy = _copy_name(files, name) if before is not None else None
+        if copy is not None and _digest_there(output / copy) != before:
+            # Another file has taken the name since: without its copy the user's version is not replaced.
+            raise FolderHeld(errno.EEXIST, "the name for your version of a file is taken", str(output / copy))
         if after is None:
             _remove(path)
         else:
@@ -413,7 +423,8 @@ def _settle(journal):
     if journal.begun is None or "clean" in journal.lines:
         return
     if "files" in journal.lines:
-        # The new files are complete, so going on is right; going back is for a file that is held now.
+        # The new files are complete, so going on is right; going back is for a file that is held now,
+        # and for a file of the user's that has no copy yet.
         steps = [_undo_files]
         if "undo" not in journal.lines:
             steps.insert(0, _finish_files)
