@@ -486,6 +486,18 @@ class FolderTests(WindowCase):
         self.app.read_device(TREE)
         self.says("up-to-date", count=9)
 
+    def test_another_folder_cannot_be_taken_while_files_are_made(self):
+        self.app.read_device(limits.device())
+        self.app.create()
+        self.app.read_device(TREE)
+        self.trouble("slow")
+        self.app.press("Replace it")
+        self.app.press("Use motor_drive_2")
+        self.app.settled()
+        self.assertEqual(self.window.view, "finish")
+        self.assertFalse((self.folder / "generated/motor_drive_2").exists())
+        self.assertEqual(self.window.path.get(), str(self.code / "cpp"))
+
     def test_another_device_while_a_list_is_due(self):
         """The files are listed 300 ms after the last letter; that list is of a device the user has left."""
         self.app.read_device()

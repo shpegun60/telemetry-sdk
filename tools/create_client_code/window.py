@@ -701,6 +701,8 @@ class Window:
 
     def use_own_folder(self):
         """The free folder the generator found beside the one that holds another device's code."""
+        if self.creating:
+            return
         self.own_folder = self.answer["alternative"]["output"]
         self.filling = True
         self.namespace.set(self.answer["alternative"]["namespace"])
