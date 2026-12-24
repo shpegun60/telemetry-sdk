@@ -21,8 +21,10 @@ request before a version tag.
 - It comes from the owner's GitHub account but is automatic. It is not the
   owner's approval.
 - Fix or answer every finding before the merge. A review is of the one commit
-  it was started on: after new commits put the label on again if the change is
-  more than words.
+  it was started on. Put the label on again only after a blocking finding or a
+  large change.
+- "No blocking findings": correct the small ones or write them into the plan,
+  and merge once CI is green, without another review.
 - It builds and runs the SDK. It has no Qt: UX and the client are read only,
   so the checks with windows stay with you.
 - Begun, but no comment after two hours: do not wait on, let a fresh agent
