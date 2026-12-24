@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import sys
 from checks import Commands, POSITIVES, syntax_contracts, header_and_fp_checks, runtime_count_gate_controls
+import DelegateBytesCheck
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
@@ -25,6 +26,7 @@ def main():
     if os.name == 'nt':
         import ctypes
         ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002)
+    print('Bundled tiny_delegate.hpp: ' + DelegateBytesCheck.check(root), flush=True)
     runner = Commands(root, output, environment)
     runner.runtime_gate_controls = runtime_count_gate_controls()
     runner.write_summary()

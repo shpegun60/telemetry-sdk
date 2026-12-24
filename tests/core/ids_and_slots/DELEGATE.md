@@ -1,5 +1,11 @@
 # Bundled delegate assignment regressions
 
+`DelegateBytesCheck.py` holds the bundled header to the SHA-256 in
+[lib/delegate/README.md](../../../lib/delegate/README.md): it is upstream's v1.2.2,
+byte for byte, line endings aside. `run.py` calls it first; it needs no network.
+The cases below came into upstream with that release and stay here as well,
+because the slots rely on them.
+
 `DelegateInlineCheck.cpp` and `DelegateHeapCheck.cpp` are maintained executable
 checks in the shared `tests/core/ids_and_slots/run.py` gate. They share `DelegateAssignmentChecks.hpp`
 and emit exactly `CHECKS 898` and `CHECKS 1764`, respectively.

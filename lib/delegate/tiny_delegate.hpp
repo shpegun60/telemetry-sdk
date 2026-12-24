@@ -802,7 +802,11 @@ public:
             // Prepare before destruction, including sources inside the old
             // target. Storage remains bounded by this delegate's capacity.
             delegate_sbo prepared(std::forward<F>(f));
-            if (!prepared) return *this; // A nullable allocation did not prepare a replacement.
+            using DF = std::decay_t<F>;
+            // A failed nullable allocation keeps the old target; a null pointer empties it.
+            if constexpr (!std::is_pointer_v<DF> && !std::is_member_pointer_v<DF>) {
+                if (!prepared) return *this;
+            }
             reset();
             move_from_(prepared);
             return *this;
@@ -1126,7 +1130,11 @@ public:
             // Prepare before destruction, including sources inside the old
             // target. Storage remains bounded by this delegate's capacity.
             delegate prepared(std::forward<F>(f));
-            if (!prepared) return *this; // A nullable allocation did not prepare a replacement.
+            using DF = std::decay_t<F>;
+            // A failed nullable allocation keeps the old target; a null pointer empties it.
+            if constexpr (!std::is_pointer_v<DF> && !std::is_member_pointer_v<DF>) {
+                if (!prepared) return *this;
+            }
             reset();
             move_from_(prepared);
             return *this;
