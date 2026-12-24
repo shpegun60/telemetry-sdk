@@ -1,3 +1,5 @@
+@AGENTS.md
+
 # Repository guidance
 
 This is the standalone `shpegun60/telemetry-sdk` repository, checked out inside
