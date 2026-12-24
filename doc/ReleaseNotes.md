@@ -35,6 +35,9 @@ constants ([C++](codegen/GeneratedCppApi.md), [JS/TS](codegen/GeneratedTsJsApi.m
 (`telemetry_core` and the others), where Qt Creator used to list all of them under *CMake Modules*. The
 libraries and the installed package are what they were.
 
+**Running CMake again no longer builds everything again.** The SDK copied its headers into the build directory
+anew on every run, so each object of your project was older than they are. A copy keeps the time of its header now.
+
 ## 1.1.0: an ordinary class is bound as it is, and the compiler checks the buffers
 
 Compatible additions. No wire format, no fingerprint and no listed name changes, so a device and a

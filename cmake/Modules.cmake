@@ -229,6 +229,16 @@ install(CODE "${_telemetry_path_guard}")
 # tree, and the sources a target compiles (ManualIntegration.cmake writes it).
 include("${CMAKE_CURRENT_LIST_DIR}/ManualIntegrationRecord.cmake")
 
+# The stage is made anew by every run of CMake. file(COPY) keeps the time of the
+# header, so nothing is built again that has not changed; configure_file() would
+# give each copy the time of the run. It would also run CMake again after a
+# header was edited, which is asked for here by name.
+function(_telemetry_stage source destination)
+    get_filename_component(_parent "${destination}" DIRECTORY)
+    file(COPY "${source}" DESTINATION "${_parent}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
+endfunction()
+
 # Copy only a component's public headers; never export the repository's lib root.
 # Each is a private source of its target as well: it is not compiled or exported, and
 # an IDE shows the header under the module it belongs to, not among CMake's own inputs.
@@ -248,9 +258,7 @@ function(telemetry_headers target module prefix source)
         if(module STREQUAL "resource" AND _header STREQUAL "protocol/Protocol.hpp")
             continue()
         endif()
-        get_filename_component(_parent "${_stage}/${prefix}/${_header}" DIRECTORY)
-        file(MAKE_DIRECTORY "${_parent}")
-        configure_file("${source}/${_header}" "${_stage}/${prefix}/${_header}" COPYONLY)
+        _telemetry_stage("${source}/${_header}" "${_stage}/${prefix}/${_header}")
         target_sources(${target} PRIVATE "${source}/${_header}")
     endforeach()
     file(RELATIVE_PATH _source_relative "${PROJECT_SOURCE_DIR}" "${source}")
@@ -263,9 +271,7 @@ endfunction()
 
 function(telemetry_header target module path relative)
     set(_stage "${CMAKE_CURRENT_BINARY_DIR}/module-headers/${module}")
-    get_filename_component(_parent "${_stage}/${relative}" DIRECTORY)
-    file(MAKE_DIRECTORY "${_parent}")
-    configure_file("${PROJECT_SOURCE_DIR}/${path}" "${_stage}/${relative}" COPYONLY)
+    _telemetry_stage("${PROJECT_SOURCE_DIR}/${path}" "${_stage}/${relative}")
     target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/${path}")
     _telemetry_manual_include_root(${module} "${path}" "${relative}")
     target_include_directories(${target} INTERFACE

@@ -740,6 +740,9 @@ def main():
             run([args.cmake, '-S', ROOT, '-B', build], module + '-reconfigure')
             if staged.exists():
                 raise RuntimeError(module + ': obsolete staged header survived reconfigure')
+            again = run([args.cmake, '--build', build, '-j2'], module + '-build-again')
+            if 'no work to do' not in again:
+                raise RuntimeError(module + ': configuring again built again what had not changed\n' + again)
             run([args.cmake, '--install', build], module + '-upgrade-install')
             if installed.exists():
                 raise RuntimeError(module + ': obsolete installed header survived upgrade')
@@ -797,7 +800,8 @@ def main():
             if not args.arm and module in ('core', 'rpc_client', 'resource_protocol', 'tcp_server', 'batch_server'):
                 compile_command = json.loads(commands)[0]
                 import shlex
-                command = shlex.split(compile_command['command'])
+                # Windows writes its paths with the character that a shell takes for an escape.
+                command = shlex.split(compile_command['command'].replace('\\', '/' if os.name == 'nt' else '\\'))
                 object_path = directory / 'link-control.o'
                 index = command.index('-o')
                 command[index + 1] = str(object_path)
