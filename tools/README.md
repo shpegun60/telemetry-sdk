@@ -9,13 +9,17 @@ python3 -m tools.telemetry_codegen generate descriptor.bin --targets cpp,ts,js -
 python3 -m tools.telemetry_codegen generate descriptor.bin --targets cpp,ts,js --output /tmp/device-sdk --check
 ```
 
-It requires no third-party Python package. Fetching is optional and separate
-from offline generation. Generated outputs and build artifacts belong outside
+It requires no Python package to be installed. Fetching is optional and separate
+from offline generation; a device on a serial port is read with [pyserial](pyserial/README.md), which comes with
+the repository as one checked file. Generated outputs and build artifacts belong outside
 the source tree. See [qualification](../tests/codegen/README.md).
 
 The targets are `cpp`, `ts` and `js`. The Qt/QML target and the UX starters left
 with the Static GUI (the client's ROADMAP B5); see
 [installed SDK packages](../doc/SDKPackages.md) for setup.
+
+[Create client code](../doc/codegen/CreateClientCode.md) is a window over the generator, started by
+`CreateClientCode.bat` in the repository's folder; [how it is built](create_client_code/README.md).
 
 [telemetry-cli](telemetry_cli/README.md) lists, reads, writes, calls and watches a
 device over the TCP reference profile from a shell or a script, JSON on stdout

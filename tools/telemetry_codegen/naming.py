@@ -8,7 +8,7 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 import re
 
 
-KEYWORDS = frozenset("""
+CPP_KEYWORDS = frozenset("""
 alignas alignof and and_eq asm atomic_cancel atomic_commit atomic_noexcept auto
 bitand bitor bool break case catch char char8_t char16_t char32_t class compl
 concept const consteval constexpr constinit const_cast continue co_await co_return
@@ -18,11 +18,18 @@ noexcept not not_eq nullptr operator or or_eq private protected public reflexpr
 register reinterpret_cast requires return short signed sizeof static static_assert
 static_cast struct switch synchronized template this thread_local throw true try
 typedef typeid typename union unsigned using virtual void volatile wchar_t while
-xor xor_eq abstract any as asserts async await bigint boolean constructor debugger
+xor xor_eq
+""".split())
+
+# Words of JavaScript and TypeScript that C++ leaves free.
+JS_KEYWORDS = frozenset("""
+abstract any as asserts async await bigint boolean constructor debugger
 declare from function get global implements import in infer instanceof interface
 is keyof let module never null number object of out override package readonly
 require set string super symbol type undefined unique unknown var with yield
 """.split())
+
+KEYWORDS = CPP_KEYWORDS | JS_KEYWORDS
 
 SUPPORT_NAMES = frozenset("""
 types fields commands services detail codec codec_detail schema endpoint endpoints rpc encoded Operation

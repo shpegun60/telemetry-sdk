@@ -5,6 +5,31 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 [Documentation](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 1.2.0: code for one device, from a window (in work)
+
+Compatible additions to the code generator. No wire format, no fingerprint and no listed name changes.
+
+**`CreateClientCode.bat` opens a window that makes the code.** Double-click it in the SDK's folder: read a
+device over the network or a serial port, or open a saved `descriptor.bin`, choose the languages and the
+folder, see what will happen to every file, press one button. The last page shows the lines that read a
+value of this very device. Where there is no Python 3.10 it asks first; only Y downloads and installs one
+([page](codegen/CreateClientCode.md)).
+
+**An update of generated code cannot leave half of it.** Whatever stops it - a full disk, a locked file,
+the program ended - the folder holds whole files, and the next run finishes the update or takes it back.
+On Windows an editor that has the folder open no longer makes an update fail. `--keep-changed` keeps a file
+you changed by hand beside the new one, as `Types.hpp.mine`.
+
+**The generator answers a program.** `--plan --json` says what an update would do and writes nothing;
+`--json` gives every answer and every problem a fixed name with its facts
+([page](codegen/CodeGenerator.md#answers-for-a-program)). Without the new options every output and exit
+code is what it was.
+
+**What a device declares is in the generated code, and can be read.** Units, ranges, steps and defaults are
+constants ([C++](codegen/GeneratedCppApi.md), [JS/TS](codegen/GeneratedTsJsApi.md#units-ranges-steps-and-defaults));
+`inspect --table` and `--csv` list a descriptor for a person or a spreadsheet
+([page](codegen/CodeGenerator.md#read-a-descriptor-inspect)).
+
 ## 1.1.0: an ordinary class is bound as it is, and the compiler checks the buffers
 
 Compatible additions. No wire format, no fingerprint and no listed name changes, so a device and a

@@ -19,6 +19,7 @@ Pick an entry point for your task:
 | Compare reading single fields, an aggregate Field and a ValuesFile | [Measured results](doc/client/ReadManyEvidence.md) |
 | Put your own Fields on a NUCLEO-H7S3L8 | [One file to edit, one to double-click](examples/nucleo_h7s3l8/my_device/README.md) |
 | Connect a NUCLEO-H7S3L8 over UART/DMA | [Board firmware](examples/nucleo_h7s3l8/README.md), [serial build of the Inspector](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md#nucleo-h7s3l8-through-st-link-serial) |
+| Make a C++, TypeScript or JavaScript client for one device, without a command line (Windows) | Double-click `CreateClientCode.bat`: [Create client code](doc/codegen/CreateClientCode.md) |
 | Add individual modules to CMake or to a project without CMake (STM32CubeIDE) | [Modules, dependencies and build targets](doc/Modules.md) |
 
 [All examples and their build entry points](examples/README.md).
@@ -566,10 +567,13 @@ and the limits of the hardware evidence.
 | `examples` | Native, resource, protocol and Qt/browser clients |
 | `doc/user` | The current user guide |
 | `tests` | Supported checks and evidence |
+| `tools` | Programs for the developer's computer: the [code generator](doc/codegen/CodeGenerator.md) and [its window](doc/codegen/CreateClientCode.md), the command-line client, the repository's own checks |
 
 The own code is [MIT](LICENSE). The included dependencies keep their own unchanged
 licences: [Boost.PFR](lib/boost_pfr/VERSION.md) is BSL-1.0,
 [magic_enum](lib/magic_enum/README.md) and [delegate](lib/delegate/README.md) are MIT.
+[pyserial](tools/pyserial/README.md) is BSD-3-Clause; only the code generator uses it, to read a
+device on a serial port, and nothing of it gets into a program made with the SDK.
 The [document index](doc/README.md) separates the user guide from the historical reviews,
 plans and the [migration](doc/StructuredTelemetryV3MigrationGuide.md).
 The current API has no compatibility adapter for the old Scalar/v2.1.

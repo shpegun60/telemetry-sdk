@@ -23,7 +23,7 @@ stands at the part it is about.
 | `lib/integration/rpc`, `telemetry/v3` mailbox and sessions | [rpc/mailbox](rpc/mailbox/README.md), [rpc/sessions](rpc/sessions/README.md) |
 | `lib/integration/tcp`, `link`, `qt`, `serial`, `files` | [tcp_stream](tcp_stream/README.md), [link_transport](link_transport/README.md), [qt_transport](qt_transport/README.md), [serial_trace](serial_trace/README.md), [device_files](device_files/README.md), [device_server_buffers](device_server_buffers/README.md), [files_discovery](files_discovery/README.md), [connection_session](connection_session/README.md), [static_client_tcp](static_client_tcp/README.md) |
 | `lib/integration/modbus`, `lib/telemetry/modbus` | [modbus_layout](modbus_layout/README.md), [modbus_map](modbus_map/README.md), [modbus_server](modbus_server/README.md) |
-| `web` and `tools` | [structured_client](structured_client/README.md), [codegen](codegen/README.md), [cpp_wire_editing](cpp_wire_editing/README.md), [telemetry_cli](telemetry_cli/README.md), [sdk_metadata](sdk_metadata/README.md), [connection_session](connection_session/README.md) |
+| `web` and `tools` | [structured_client](structured_client/README.md), [codegen](codegen/README.md), [create_client_code](create_client_code/README.md), [cpp_wire_editing](cpp_wire_editing/README.md), [telemetry_cli](telemetry_cli/README.md), [sdk_metadata](sdk_metadata/README.md), [connection_session](connection_session/README.md) |
 | Hardware builds and receipts, editor | [h7s_support](h7s_support/README.md), [nucleo_h7s3l8](nucleo_h7s3l8/README.md), [editor](editor/README.md) |
 
 Every suite has a step in [the CI workflow](../.github/workflows/ci.yml), directly or through

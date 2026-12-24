@@ -55,6 +55,23 @@ for byte, with and without limits it does not use, on the host and for the Corte
 than four thousand `f32` texts are held against `std::to_chars`. The goldens include the
 `inspect` table and its CSV.
 
+**An update that is cut off** ([test_publication.py](test_publication.py), [cut.py](cut.py)): the process is ended before
+every single step of an update, and once more in the middle of every file it writes, in both ways an update can go - the
+whole folder in one move, and file by file when Windows refuses that. After each of them every file is whole, old or new, and the next
+run settles the folder without a question. The same steps are made to fail one after the other: a full disk, a
+locked file, any other error. Python itself announces each step (audit events), so there is no hook in the program and a
+new step cannot be forgotten. The programs that hold a folder - a watcher, a terminal, an open or
+a locked header - are real ones and only there on Windows.
+
+**The answers for a window** ([test_plan.py](test_plan.py)): every state of a folder is made for real, asked for through the
+command line, and the command the plan gives is run. [test_streams.py](test_streams.py) reads small servers that stand
+for a device over TCP and over a serial line, and for everything that is not one ([fake_device.py](fake_device.py)); the serial
+frames are held against [the C++ ones](../serial_trace/trace.golden).
+
+**The lines a window shows when it is done** ([examples.py](examples.py)): the runner takes them as the generator gives them for
+eight test devices, compiles the C++ against the generated headers and the SDK with `-Wall -Wextra -Werror` and runs it,
+runs the JavaScript in Node and checks the TypeScript with `tsc --strict`. A path the device does not have must not compile.
+
 Descriptor v3.1 ([names.py](names.py), [test_names.py](test_names.py)): goldens for a
 named flat model and a two-branch tree ([goldens](goldens), refreshed only by
 `python tests/codegen/names.py write-goldens`); flat inputs, which get the same group

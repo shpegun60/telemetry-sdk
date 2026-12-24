@@ -9,6 +9,7 @@
 [Wire v3.1](WireV3.md) · [A client without the SDK](user/ReadingAFieldByHand.md) ·
 [Tests](../tests/README.md)
 
+[Create client code: the window](codegen/CreateClientCode.md) ·
 [C++/TS/JS SDK generator](codegen/CodeGenerator.md) ·
 [Generated C++](codegen/GeneratedCppApi.md) · [Generated JS/TS](codegen/GeneratedTsJsApi.md) ·
 [Type names, group trees and endpoint handles](codegen/GeneratedNamesAndHandles.md) ·
