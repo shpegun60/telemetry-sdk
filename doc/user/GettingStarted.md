@@ -83,6 +83,12 @@ The public include is then:
 #include <telemetry/Telemetry.hpp>
 ```
 
+To change a setting of the SDK, copy
+[telemetry_config_template.hpp](../../lib/telemetry/telemetry_config_template.hpp) into your
+project as `telemetry_config.hpp` and add its folder to the include paths too
+([project settings](NativeApi.md#project-settings-telemetry_confighpp)). Without the file
+every default applies.
+
 The compiled parts of `core` (the ModelView adapter, the explicit ABI guard,
 ReadMany) are not listed here by hand: the list is exhaustive only in the
 generated file `share/telemetry/manual-integration/manual-integration.md` (the
@@ -218,8 +224,11 @@ range, a unit and a default are options after the binding,
 `ts::field("Gain", gain).range(0, 10).unit("V/V")` ([Value limits](ValueLimits.md));
 `.step()` adds an editor step. These are advisory metadata for clients: nothing
 on the device checks a value against them. A setter, or `.check()` on a Field
-bound to a variable, refuses a value; a variable Field with a `range()` and no
-check stores a value outside the range and answers `Applied`. Persistence is not
+bound to a variable, refuses a value; with a `range()` alone a variable stores a
+value outside the range, a setter that returns nothing is called with it, and the
+answer is `Applied`. To show a range and keep it, write `ts::setting<0, 10>("Gain", gain)`
+or `ts::setting<0, 10, &Amplifier::gain, &Amplifier::setGain>("Gain", amplifier)` instead.
+Persistence is not
 a parameter of this API. The detailed
 [types and binding forms](NativeApi.md) can wait until after the first working
 example.

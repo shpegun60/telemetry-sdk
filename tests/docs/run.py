@@ -74,6 +74,18 @@ def check_first_program():
         raise RuntimeError("OrdinaryClass.cpp's class is not an ordinary one")
 
 
+def front_page_config():
+    """The telemetry_config.hpp the front page gives beside its first program."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    block = re.findall(r"<!-- ordinaryclass-config:begin -->\n```cpp\n(.*?)```\n<!-- ordinaryclass-config:end -->",
+                       readme, re.S)
+    if len(block) != 1 or not block[0].startswith("// telemetry_config.hpp"):
+        raise RuntimeError("Expected exactly one marked telemetry_config.hpp in the README")
+    if re.search(r"^#define TELEMETRY_", (EXAMPLES / "OrdinaryClass.cpp").read_text(encoding="utf-8"), re.M):
+        raise RuntimeError("OrdinaryClass.cpp sets a switch itself, not in telemetry_config.hpp")
+    return block[0]
+
+
 def check_loop_parity():
     readme = LOOP_README.read_text(encoding="utf-8")
     start, end = "<!-- loop:begin -->", "<!-- loop:end -->"
@@ -177,6 +189,11 @@ def main():
         programs["DeviceServerLoop"] = ([LOOP / "Loop.cpp"], [ROOT / "lib/telemetry/DeviceSources.cpp"],
                                         [LOOP / "README.md"])
         programs["GroupTree"] = (TREE_SOURCES, [], [*TREE_HEADERS, TREE / "CMakeLists.txt"])
+        # The first program has the project's settings the front page gives it; firmware needs none.
+        config = output / "ordinaryclass-config"
+        config.mkdir(exist_ok=True)
+        (config / "telemetry_config.hpp").write_text(front_page_config(), encoding="utf-8")
+        settings = {} if args.arm else {"OrdinaryClass": ["-I" + str(config)]}
         for name, (sources, support, metadata) in programs.items():
             inputs = [*sources, *support]
             entry = {"input_sha256": {str(path.relative_to(ROOT)): sha256(path)
@@ -187,7 +204,7 @@ def main():
                 program = output / (optimization + "-" + name +
                                     (".elf" if args.arm else ".exe" if os.name == "nt" else ""))
                 link_flags = ["--specs=nano.specs", "--specs=nosys.specs", "-Wl,--gc-sections"] if args.arm else []
-                run([*flags, "-" + optimization, *inputs, *link_flags, "-o", program],
+                run([*flags, *settings.get(name, []), "-" + optimization, *inputs, *link_flags, "-o", program],
                     "build-" + optimization + "-" + name)
                 report["builds"] += 1
                 entry["builds"].append({"optimization": optimization, "image_sha256": sha256(program)})

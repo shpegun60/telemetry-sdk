@@ -144,6 +144,37 @@ def split_cases(text, marker):
     return cases
 
 
+def switches_missing(config, shown):
+    """What a file of commented switches lacks or misstates against Config.hpp, in words."""
+    defaults = {}
+    for name, value in re.findall(r'^[ \t]*#[ \t]*define[ \t]+(TELEMETRY_\w+(?:\(\))?)(?:[ \t]+(\S.*?))?[ \t]*$',
+                                  config, re.M):
+        if value:
+            defaults.setdefault(name, []).append(value)
+    # A switch may be asked about without having a default; the include guard is not a switch.
+    guard = re.search(r'^#ifndef (\w+)\n#define \1\n', config, re.M)[1]
+    for condition in re.findall(r'^[ \t]*#[ \t]*(?:if|ifdef|ifndef|elif)\b(.*)$', config, re.M):
+        for name in re.findall(r'\bTELEMETRY_\w+', condition):
+            if name != guard and name + '()' not in defaults:
+                defaults.setdefault(name, [])
+    problems, lines, seen = [], shown.splitlines(), set()
+    for number, line in enumerate(lines):
+        switch = re.match(r'(?:// )?#define (TELEMETRY_\w+(?:\(\))?) (.+)$', line)
+        if not switch:
+            continue
+        name, value = switch.groups()
+        seen.add(name)
+        if not line.startswith('// '):
+            problems.append(name + ' is set, not shown as a comment')
+        if name not in defaults:
+            problems.append(name + ' is no switch of Config.hpp')
+        elif value not in defaults[name]:
+            problems.append(f'{name} is shown as {value}, its default is {" or ".join(defaults[name])}')
+        if not re.match(r'// (?!#)\S', lines[number - 1]):
+            problems.append(name + ' has no explanation above it')
+    return problems + [name + ' of Config.hpp is not shown' for name in defaults if name not in seen]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cxx', default=os.environ.get('CXX', 'g++'))
@@ -367,6 +398,36 @@ def main():
             raise RuntimeError(label + ' selected another configuration')
     probe('config-file-and-other-define', [config, '-DTELEMETRY_TYPE_NAMES=1'], r'TELEMETRY_TYPE_NAMES.*redefined|redefin.*TELEMETRY_TYPE_NAMES')
     probe('config-invalid-value', ['-DTELEMETRY_TYPE_NAMES=2'], r'TELEMETRY_TYPE_NAMES must be 0 or 1')
+
+    # The template a project copies, and the NUCLEO example's file, show every switch with its default.
+    config_text = (ROOT / 'lib/telemetry/Config.hpp').read_text(encoding='utf-8')
+    template = (ROOT / 'lib/telemetry/telemetry_config_template.hpp').read_text(encoding='utf-8')
+    for name, text in (('the template', template),
+                       ('the NUCLEO example', (ROOT / 'examples/nucleo_h7s3l8/telemetry_config.hpp')
+                        .read_text(encoding='utf-8'))):
+        if problems := switches_missing(config_text, text):
+            raise RuntimeError(f'telemetry_config.hpp, {name}: ' + '; '.join(problems))
+    # The check must notice a switch that only Config.hpp has, with a default or without, and a wrong default.
+    for control, changed, shown in (
+            ('TELEMETRY_CONTROL of', config_text + '#ifndef TELEMETRY_CONTROL\n#define TELEMETRY_CONTROL 1\n#endif\n', template),
+            ('TELEMETRY_CONTROL of', config_text + '#ifdef TELEMETRY_CONTROL\n#endif\n', template),
+            ('TELEMETRY_MODBUS is no', config_text.replace('TELEMETRY_MODBUS', 'TELEMETRY_OTHER'), template),
+            ('shown as 0', config_text, template.replace('TYPE_NAMES 1', 'TYPE_NAMES 0'))):
+        if control not in '; '.join(switches_missing(changed, shown)):
+            raise RuntimeError('telemetry_config.hpp: the check missed its control, ' + control)
+    # Copied and with every line uncommented it changes nothing; under an editor's own guard it is read.
+    guarded = '#ifndef TELEMETRY_CONFIG_HPP\n#define TELEMETRY_CONFIG_HPP\n#define TELEMETRY_TYPE_NAMES 0\n#endif\n'
+    names_off = expectations['config-define-names'][1]
+    for label, text, expected in (
+            ('config-template', template, expectations['config-default'][1]),
+            ('config-template-uncommented', re.sub(r'^// (?=#define )', '', template, flags=re.M),
+             expectations['config-default'][1]),
+            ('config-editor-guard', guarded, names_off)):
+        directory = out / label
+        directory.mkdir(exist_ok=True)
+        (directory / 'telemetry_config.hpp').write_text(text, encoding='utf-8')
+        if probe(label + '-probe', ['-I' + host.path(directory)]) != expected:
+            raise RuntimeError(label + ' selected another configuration')
 
     # 7. Cross-compiler bytes of automatic names, and the backend probe.
     expected_cross = bytes.fromhex((HERE / 'cross.hex').read_text())

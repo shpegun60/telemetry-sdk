@@ -33,13 +33,27 @@ inline constexpr ts::Model model{
   class that clamps or ignores a value tells the client nothing this way; a read shows what it kept.
   To say it, return `WriteResult`.
 - `noexcept` is not asked for where exceptions are off (`-fno-exceptions`, as firmware is usually
-  built). Where they are on it is, as before. `TELEMETRY_REQUIRE_NOEXCEPT` set to 0 or 1 says it
-  outright, for example 0 in a host test of a firmware's Model. The library's calls stay `noexcept`:
-  an exception that leaves a bound function ends the program
+  built). Where they are on it is, as before. `TELEMETRY_REQUIRE_NOEXCEPT` set to 0 or 1 in
+  `telemetry_config.hpp` says it outright, for example 0 in a host test of a firmware's Model. The
+  library's calls stay `noexcept`: an exception that leaves a bound function ends the program
   ([details](user/NativeApi.md#noexcept-and-exceptions)).
 - This holds for a method, a function, a lambda, a callable object, an `OwnerSlot`, a variable's
   `.check()` and `.onWrite()` and its guard, for Fields, Commands and Services.
 - The messages of what is still refused name the way out.
+
+**`setting<low, high>()`: a range written once, shown and kept.** `range()` only shows the limits: a
+variable with `.range(100, 5000)` and no check stores 50, a setter that returns nothing is called with
+it, and the answer is `Applied`. Now one line does both:
+
+```cpp
+ts::setting<100, 5000>("BlinkPeriod", blinkPeriodMs).unit("ms").defaultValue(500)   // a variable
+ts::setting<0, 3000, &Motor::speed, &Motor::setSpeed>("Speed", motor).unit("rpm")   // a class as it is
+ts::setting<0, 100>("Level", getter, setter)                                        // lambdas
+```
+
+A write outside the range, NaN included, answers `InvalidValue`: the variable stays as it was, and a
+setter is not called. It takes a number or an array of numbers; `range()` is as it was
+([details](user/ValueLimits.md#a-field-of-its-own)).
 
 **A `DeviceServer` whose buffers cannot serve its `Model` does not compile.** One write, one call and
 one read go whole. With `rxBytes` smaller than the largest request of the `Model`, or `txBytes`
@@ -75,6 +89,16 @@ request of the session comes or for about a second after the last file request.
 - A hand-made host that reads files and never writes `session.bin` ends no session. After a host
   that left without a word it meets that host's pushes until their lease ends
   ([details](../lib/integration/tcp/README.md#the-ready-way-deviceserver)).
+
+**All settings in one file of your project.** `telemetry_config.hpp` on the include path has set the
+SDK's switches before, as `FreeRTOSConfig.h` does for FreeRTOS, but no document began with it. Now
+[telemetry_config_template.hpp](../lib/telemetry/telemetry_config_template.hpp) shows all six with
+their defaults: copy it, uncomment what you change
+([details](user/NativeApi.md#project-settings-telemetry_confighpp)). A switch means what it meant.
+
+- A `telemetry_config.hpp` with the include guard `TELEMETRY_CONFIG_HPP`, the one an editor gives a
+  file of that name, was skipped without a word: `Config.hpp` had the same guard. It is read now, so
+  settings in such a file begin to act.
 
 **`tiny_delegate` is v1.2.2, byte for byte.** `lib/delegate` held v1.2.1 with corrections of its own;
 they are in the release now. A check compares the header with its SHA-256. The code of the SDK's own

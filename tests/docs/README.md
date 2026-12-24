@@ -16,7 +16,9 @@ OrdinaryClass or QuickStart. ResourceClient executes complete client/server oper
 reports completion after checking outcomes. It also requires exact text agreement between `OrdinaryClass.cpp` and
 `QuickStart.cpp` and the root README's marked C++ blocks (`ordinaryclass:begin`,
 `quickstart:begin`), normalizing only platform line endings. `OrdinaryClass.cpp`
-is the README's first program, and its class has no word of telemetry in it.
+is the README's first program, and its class has no word of telemetry in it. It is
+built with the `telemetry_config.hpp` the README gives beside it
+(`ordinaryclass-config:begin`); the ARM build, without exceptions, needs none.
 
 ```sh
 python tests/docs/run.py --cxx g++ --build-dir build/docs

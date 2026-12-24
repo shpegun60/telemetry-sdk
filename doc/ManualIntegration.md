@@ -65,8 +65,8 @@ JSON): take the SDK sources and the list from the same revision, and install aga
    needed by the C one).
 5. **Definitions.** The same page, *Symbols*: every entry of `definitions` (none today). Project-wide
    switches do not go there by default: they live in the project's own `telemetry_config.hpp`
-   (defaults and every switch: [`lib/telemetry/Config.hpp`](../lib/telemetry/Config.hpp)), found on the
-   include path like `lwipopts.h` or `FreeRTOSConfig.h`. Put its folder on the include path of
+   (copy [`telemetry_config_template.hpp`](../lib/telemetry/telemetry_config_template.hpp): every switch with
+   its default), found on the include path like `lwipopts.h` or `FreeRTOSConfig.h`. Put its folder on the include path of
    **every** configuration (Debug and Release in CubeIDE) and of every unit. A unit whose include path
    misses it silently takes the defaults, and since every value joins the structured ABI tag, units built
    with different settings then fail to link where compiled SDK code is linked. A compile definition

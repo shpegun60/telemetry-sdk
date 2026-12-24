@@ -18,7 +18,7 @@ typed access goes through paths and handles, and the runtime-ID calls (`readAs`,
 | Program | What it shows | Compiled sources |
 | --- | --- | --- |
 | [NativeOnly.cpp](NativeOnly.cpp) | One local Field/Command/Service, static/runtime native calls, checked conversions and exact signatures; without a Model/Workspace | Header-only; no compiled sources |
-| [OrdinaryClass.cpp](OrdinaryClass.cpp) | The first program of the front page: a class left as it is, its setter returning nothing and nothing said of `noexcept` | Header-only; no compiled sources |
+| [OrdinaryClass.cpp](OrdinaryClass.cpp) | The first program of the front page: a class left as it is, its setter returning nothing and nothing said of `noexcept`; on a PC with `TELEMETRY_REQUIRE_NOEXCEPT 0` in `telemetry_config.hpp` | Header-only; no compiled sources |
 | [QuickStart.cpp](QuickStart.cpp) | The minimal Model of one group from the front page: named handles and a member path | `StructuredAbi.cpp`, `Adapter.cpp` |
 | [Native.cpp](Native.cpp) | Field/Command/Service; types, all slots, owning/borrowed outputs, typed and erased traversal | `StructuredAbi.cpp`, `Adapter.cpp` |
 | [Resources.cpp](Resources.cpp) | A flat filesystem, a lazy FileView, a custom R/W provider, a piecewise LIST/STAT/READ/WRITE | `Protocol.cpp` |

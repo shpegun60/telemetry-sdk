@@ -111,6 +111,7 @@ header telemetry-core/telemetry/result/ServiceResult.hpp
 header telemetry-core/telemetry/service/Service.hpp
 header telemetry-core/telemetry/service/ServiceCatalogs.hpp
 header telemetry-core/telemetry/service/ServiceTable.hpp
+header telemetry-core/telemetry/telemetry_config_template.hpp
 header telemetry-core/telemetry/type/Descriptor.hpp
 header telemetry-core/telemetry/type/Registry.hpp
 header telemetry-core/telemetry/type/Traits.hpp

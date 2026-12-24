@@ -4,13 +4,13 @@
  * Motor knows nothing of telemetry: no base class, no result type, no noexcept.
  * One group beside it names what a client may reach.
  *
+ * Built with exceptions, as on a PC, it needs one line in the project's
+ * telemetry_config.hpp: #define TELEMETRY_REQUIRE_NOEXCEPT 0. Firmware is built
+ * without exceptions and needs nothing.
+ *
  * Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
  */
 
-// Firmware is built without exceptions and needs no such line. A build with
-// them asks for noexcept on every bound function; 0 takes a class as it is, and
-// an exception that leaves it then ends the program.
-#define TELEMETRY_REQUIRE_NOEXCEPT 0
 #include <telemetry/Telemetry.hpp>
 #include <algorithm>
 #include <cassert>

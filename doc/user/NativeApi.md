@@ -162,15 +162,44 @@ not an exception.
   without.
 - **Exceptions on**: the build asks for `noexcept` on every bound function and
   names the one without it. The word says that somebody thought of it.
-- **`TELEMETRY_REQUIRE_NOEXCEPT`** ([Config.hpp](../../lib/telemetry/Config.hpp))
-  says it outright, in `telemetry_config.hpp` or with `-D`: 1 asks always, 0
-  never. One Model is often built for the board and for a host test; set it to 0
-  for the test, or write `noexcept` in the class.
+- **`TELEMETRY_REQUIRE_NOEXCEPT`** says it outright: 1 asks always, 0 never. Set it
+  in your project's [`telemetry_config.hpp`](#project-settings-telemetry_confighpp).
+  One Model is often built for the board and for a host test; set it to 0 for the
+  test (`-DTELEMETRY_REQUIRE_NOEXCEPT=0` does it for that build alone), or write
+  `noexcept` in the class.
 
 The switch changes no type and no code, so units built with different values
 link. The signatures in these documents are written with `noexcept`, as both
 builds take them. A callable slot is always declared with it,
 `FunctionSlot<float() noexcept>`, and takes only a function that has it.
+
+### Project settings: `telemetry_config.hpp`
+
+Every switch of the SDK is set in one file of your project, found on the include path like
+`FreeRTOSConfig.h` or `lwipopts.h`. Copy
+[telemetry_config_template.hpp](../../lib/telemetry/telemetry_config_template.hpp) as
+`telemetry_config.hpp` and uncomment what you change:
+
+| Switch | Default | What it does |
+| --- | --- | --- |
+| `TELEMETRY_REQUIRE_NOEXCEPT` | 1 with exceptions, 0 without | Asks every bound function to be `noexcept` ([above](#noexcept-and-exceptions)) |
+| `TELEMETRY_TYPE_NAMES` | 1 | Names of enums and structs in the descriptor ([Fields](Fields.md#turning-the-names-off-telemetry_type_names-0)) |
+| `TELEMETRY_VALUE_LIMITS` | 1 | Ranges, units, steps and defaults for the client ([Value limits](ValueLimits.md)) |
+| `TELEMETRY_MODBUS` | 1 | The Modbus map, when a project declares one ([Modbus server](ModbusServer.md)) |
+| `TELEMETRY_STRUCTURED_LOCAL_BYTES` | 32 | The largest payload object kept locally; a larger one uses `Workspace` ([Codec](CodecAndWorkspace.md)) |
+| `TELEMETRY_ASSERT_OWNER()` | empty | A check that a call is not in an interrupt ([Application integration](ApplicationIntegration.md#what-may-run-in-an-interrupt)) |
+
+- **The folder is on the include path of the whole program**, the SDK's own sources
+  included. A unit that does not find the file silently takes the defaults. Where compiled
+  SDK sources are linked, units with different settings do not link. That check does not
+  cover `TELEMETRY_REQUIRE_NOEXCEPT` and `TELEMETRY_ASSERT_OWNER()`, which change no data.
+- **The name is exactly `telemetry_config.hpp`.** The file is optional.
+- **An installed CMake package** holds the SDK's compiled sources already. Give the folder when
+  the SDK itself is built, `cmake -DCMAKE_CXX_FLAGS=-I<folder>`, and to your program as well.
+
+A compiler option does the same for one build: `-DTELEMETRY_TYPE_NAMES=0`, for every unit of
+the program. Set a switch in the file or with `-D`, not in both: a different value is
+reported as a redefinition.
 
 <a id="2-native-тип-і-wire-тип"></a>
 

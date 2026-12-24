@@ -5,8 +5,9 @@
  * SPDX-License-Identifier: MIT
  *
  * A project sets a switch in its own telemetry_config.hpp, found on the
- * include path like lwipopts.h or FreeRTOSConfig.h. The file is optional:
- * without it every default below applies. Each default is #ifndef-guarded,
+ * include path like lwipopts.h or FreeRTOSConfig.h; copy it from
+ * telemetry_config_template.hpp beside this file, which shows every switch.
+ * The file is optional: without it every default below applies. Each default is #ifndef-guarded,
  * so a compile definition (-D, CMake or CubeIDE symbols) still works; setting
  * one switch both ways is the project's error and the compiler reports the
  * redefinition. Every value joins the structured ABI tag, unless its comment
@@ -14,8 +15,10 @@
  * link where compiled SDK code is linked. A unit whose include path misses
  * telemetry_config.hpp silently takes the defaults.
  */
-#ifndef TELEMETRY_CONFIG_HPP
-#define TELEMETRY_CONFIG_HPP
+// Not TELEMETRY_CONFIG_HPP: an editor gives that guard to a new telemetry_config.hpp,
+// and with the same one here the project's file would be skipped without a word.
+#ifndef TELEMETRY_LIB_CONFIG_HPP
+#define TELEMETRY_LIB_CONFIG_HPP
 #pragma once
 
 #if __has_include(<telemetry_config.hpp>)

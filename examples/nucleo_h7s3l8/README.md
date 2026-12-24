@@ -91,8 +91,8 @@ enumerators (Idle=-7, Active=12); its type name is automatic like the others.
 A `TypeReflection<T>` specialisation in [Protocol.hpp](Protocol.hpp) could
 replace a name (`typeName("board::Mode")`) or remove it (`noTypeName()`).
 
-The commented [telemetry_config.hpp](telemetry_config.hpp) shows the
-project-wide switch. `#define TELEMETRY_TYPE_NAMES 0` leaves every name out;
+The commented [telemetry_config.hpp](telemetry_config.hpp) shows all six
+project-wide switches. `#define TELEMETRY_TYPE_NAMES 0` in it leaves every name out;
 the descriptor stays a v3.1 group tree, only without names, and the endpoint IDs
 above do not change. Hosts older than the SDK that introduced v3.1 refuse it
 either way, so a project that must serve them rebuilds its hosts; hosts built
@@ -211,10 +211,10 @@ loop, the UART and the whole [Protocol.hpp](Protocol.hpp) are the ones described
 calls two empty functions more, and the default and `-ReadMany` images stay byte for byte what they
 were. `-SlowSetterMs 1000` makes the setter of `BlinkPeriod` wait, to break the link during a write.
 `-DNUCLEO_MY_DEVICE_DIRECTORY=...` takes a `MyDevice.hpp` from another directory.
-[Helpers.hpp](my_device/Helpers.hpp) holds the ADC driver and the setting with a range.
+[Helpers.hpp](my_device/Helpers.hpp) holds the ADC driver.
 
 The announced limits are those of the profile: 2016 bytes each way for a Batch, 130 and 514 for a
-ReadMany. The image takes 38,068 bytes of the 64 KiB flash and 28,908 bytes of AXI SRAM (CubeIDE GCC
+ReadMany. The image takes 38,016 bytes of the 64 KiB flash and 28,908 bytes of AXI SRAM (CubeIDE GCC
 14.3, offline, 24 December 2026). ADC1 runs on the 24 MHz crystal, so nothing of the clock tree changes.
 
 ## Host contract checks

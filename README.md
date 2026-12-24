@@ -100,6 +100,7 @@ the full Boost is not needed. [Origin and SHA-256](lib/boost_pfr/VERSION.md).
 - [Which API to choose](#which-api-to-choose)
 - [Types and bindings](#types-and-bindings)
 - [Files or direct access: both options](#files-or-direct-access-both-options)
+- [Settings of your project](#settings-of-your-project)
 - [Memory and build integration](#memory-and-build-integration)
 - [Checks and measurements](#checks-and-measurements)
 - [Structure and licence](#structure-and-licence)
@@ -196,13 +197,13 @@ An ordinary class is bound as it is, with the binding beside it
  * Motor knows nothing of telemetry: no base class, no result type, no noexcept.
  * One group beside it names what a client may reach.
  *
+ * Built with exceptions, as on a PC, it needs one line in the project's
+ * telemetry_config.hpp: #define TELEMETRY_REQUIRE_NOEXCEPT 0. Firmware is built
+ * without exceptions and needs nothing.
+ *
  * Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
  */
 
-// Firmware is built without exceptions and needs no such line. A build with
-// them asks for noexcept on every bound function; 0 takes a class as it is, and
-// an exception that leaves it then ends the program.
-#define TELEMETRY_REQUIRE_NOEXCEPT 0
 #include <telemetry/Telemetry.hpp>
 #include <algorithm>
 #include <cassert>
@@ -248,9 +249,26 @@ int main()
 ```
 <!-- ordinaryclass:end -->
 
+Firmware, built without exceptions, takes this as it is. A build with exceptions, as
+on a PC, asks for `noexcept` on every bound function. One line in your project's
+`telemetry_config.hpp` takes the class unchanged; an exception that leaves it then
+ends the program:
+
+<!-- ordinaryclass-config:begin -->
+```cpp
+// telemetry_config.hpp, in a folder on the include path
+#pragma once
+#define TELEMETRY_REQUIRE_NOEXCEPT 0
+```
+<!-- ordinaryclass-config:end -->
+
+The other five switches live in the same file: [Settings of your project](#settings-of-your-project).
+
 A setter that returns nothing cannot refuse: a client is told `Applied`, and
-reads what the class kept. To refuse in words, a setter returns a `WriteResult`,
-as in the next program.
+reads what the class kept. `ts::setting<0, 3000, &Motor::speed, &Motor::setSpeed>("Speed", motor)`
+in place of `ts::field` refuses a number outside the range, and NaN, before the setter
+is called; the class stays as it is. To refuse for any other reason a setter returns a
+`WriteResult`, as in the next program.
 
 [QuickStart.cpp](examples/user_guide/QuickStart.cpp) is a complete program
 without Qt and without a device. It puts a Field, a Command and a Service in one
@@ -406,8 +424,10 @@ are not a payload contract. Read about [borrowed outputs](doc/BorrowedNativeValu
 Persistence is not part of the current API. The unit, range, default and step
 (`.unit()`, `.range()`, `.defaultValue()`, `.step()`, [Value limits](doc/user/ValueLimits.md))
 are described by the descriptor, but only as a hint to the client: the device
-does not check them. Validation of application values belongs to the callback
-(the setter or `.check()`); structural validation belongs to the codec. The list
+does not check them. `setting<low, high>()`, for a variable or a setter, shows the
+range and refuses what is outside. Other validation of application values belongs
+to the callback (the setter or `.check()`); structural validation belongs to the
+codec. The list
 of types, the enum dictionaries and the callback forms are given in detail in
 [Native API](doc/user/NativeApi.md).
 
@@ -457,6 +477,22 @@ TCP/UART chunks are first assembled by your framing layer into a complete packet
 The operations are synchronous; retries, connection state and coherent snapshots belong to the
 application. The optional [Bind/Exchange example](examples/structured_protocol/README.md)
 shows a bounded connection agreement without a fingerprint in every data packet.
+
+## Settings of your project
+
+The SDK is set up in one file of your project, `telemetry_config.hpp`, as FreeRTOS is in
+`FreeRTOSConfig.h` and lwIP in `lwipopts.h`. Copy
+[telemetry_config_template.hpp](lib/telemetry/telemetry_config_template.hpp) under that
+name: it shows all six switches with their defaults, as comments. Uncomment what you change.
+
+1. Its folder must be on the include path of the **whole** program, the SDK's own sources
+   included. A file that does not find it silently takes the defaults.
+2. The name is exactly `telemetry_config.hpp`. Without the file every default applies.
+3. A compiler option (`-DTELEMETRY_TYPE_NAMES=0`) works too, for one test build for example.
+   Set a switch in one of the two places, not in both.
+
+What each switch does and what it means for an installed package:
+[Native API](doc/user/NativeApi.md#project-settings-telemetry_confighpp).
 
 <a id="память-і-build-integration"></a>
 

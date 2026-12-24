@@ -77,7 +77,13 @@ directory must be outside the checkout. Nothing touches a device.
    and `-D` definitions, each by whether the descriptor names its struct
    (the descriptor is v3.1 either way); the same value set both ways builds,
    a different value set both ways is the reported redefinition, and a value
-   other than 0 or 1 is refused.
+   other than 0 or 1 is refused. The template a project copies
+   ([telemetry_config_template.hpp](../../../lib/telemetry/telemetry_config_template.hpp))
+   and the NUCLEO example's file must show every switch of `Config.hpp`, each as a
+   comment, with its default and a line of explanation: a switch added to `Config.hpp`
+   alone fails here. The template copied as it is, and with every line uncommented,
+   selects the defaults. A project file under the guard `TELEMETRY_CONFIG_HPP`, which
+   an editor gives it, is read.
 7. **Cross-compiler names.** `CrossCompiler.cpp` packs one named model whose
    automatic names come from each compiler's function-signature spelling:
    a namespace (`device::Mode`, `device::Level`), nested classes
