@@ -10,15 +10,21 @@ request before a version tag.
 
     gh pr edit N --add-label claude-review
 
-- Labels are looked at once an hour, at about :56. `claude-review-running`
-  means it has begun. The review is done when a comment that starts with
-  "Claude review" names the commit and both labels are gone.
+- Putting the label on starts the review, on a pull request that is ready: a
+  draft starts nothing. If the label stood while it was a draft, take it off
+  and put it on again once it is ready.
+- `claude-review-running` takes the label's place when it has begun, within a
+  few minutes. If it does not, nothing picks it up later: take the label off
+  and put it on again, and if that does not help, tell the owner.
+- The review is done when a comment that starts with "Claude review" names
+  the commit and both labels are gone.
 - It comes from the owner's GitHub account but is automatic. It is not the
   owner's approval.
-- Fix or answer every finding before the merge. After new commits put the
-  label on again if the change is more than words.
+- Fix or answer every finding before the merge. A review is of the one commit
+  it was started on: after new commits put the label on again if the change is
+  more than words.
 - It builds and runs the SDK. It has no Qt: UX and the client are read only,
   so the checks with windows stay with you.
-- No label after two hours of waiting, no comment: do not wait on, let a
-  fresh agent that did not write the code review the diff, and tell the owner.
+- Begun, but no comment after two hours: do not wait on, let a fresh agent
+  that did not write the code review the diff, and tell the owner.
 - Not for small changes of text or moved files: CI is enough.
