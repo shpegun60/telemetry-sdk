@@ -126,6 +126,31 @@ class ReadingTests(unittest.TestCase):
         self.assertEqual(self.tcp(5577, "a..b")[1]["state"], "unknown-name")
         self.assertEqual(self.tcp(70000)[1]["state"], "read-failed")
 
+    def test_a_refusal_of_the_device_is_told_as_one(self):
+        """The bytes are whole, so reading again is no advice."""
+        class Refusing(fake.Files):
+            def __init__(self, kind, answer):
+                super().__init__({fake.DESCRIPTOR: MIXED})
+                self.kind, self.answer = kind, answer
+
+            def __call__(self, packet):
+                given = super().__call__(packet)
+                return self.answer if packet[0] == self.kind else given
+
+        statuses = ("InvalidFile", "NotReadable", "NotWritable", "InvalidCursor", "CursorExpired", "BufferTooSmall",
+                    "InvalidData", "InternalError")
+        cases = [(kind, struct.pack(layout, number, *rest), name) for number, name in enumerate(statuses, 1)
+                 for kind, layout, rest in ((1, "<BQBH", (0, 0, 0)), (2, "<BIB", (0, 0)), (3, "<BQBH", (0, 0, 0)))]
+        cases += [(2, struct.pack("<BIB", 0, len(MIXED), 0), "not readable"),
+                  (2, struct.pack("<BIB", 0, 1 << 30, 1), f"{1 << 30:,} bytes")]
+        for kind, reply, words in cases:
+            with self.subTest(kind=kind, words=words), \
+                    fake.server(fake.over_tcp(Refusing(kind, reply))) as port:
+                _, answer = self.tcp(port)
+                self.assertEqual(answer["state"], "read-failed", answer)
+                self.assertIn(words, answer["facts"]["reason"])
+                self.assertFalse(self.output.exists())
+
     def test_every_failure_of_a_serial_line_has_its_name(self):
         files = fake.Files({fake.DESCRIPTOR: MIXED})
         for state, serve in {"no-answer": fake.silent, "not-telemetry": fake.babble}.items():

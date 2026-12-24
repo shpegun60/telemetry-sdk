@@ -303,6 +303,65 @@ class CutTests(unittest.TestCase):
                 self.assertEqual(there["cpp/motor/Codec.hpp"], NEW["cpp/motor/Codec.hpp"])
         self.assertGreater(looked, 40)
 
+    def lock(self, case, name, before=lambda: None):
+        """Another program holds one file of the folder; `before` is what happens just then."""
+        def act(_, step):
+            if (step.event in ("os.rename", "os.remove") and
+                    os.path.normcase(str(case.output / name)) in map(os.path.normcase, step.paths)):
+                before()
+                raise PermissionError(errno.EACCES, "in use", str(case.output / name))
+        return act
+
+    def test_a_file_saved_and_another_locked_after_the_cut(self):
+        """The update is taken back, but not the copy: the file it was made of is not as before."""
+        saved, looked = b"the new file, changed by the user\n", 0
+        for (way, step, how), stopped in self.stopped.items():
+            changed = stopped.output / "cpp/motor/Codec.hpp"
+            if how == "half" or not changed.exists() or changed.read_bytes() == HAND.encode():
+                continue  # Saving would replace the version changed by hand, by the user's own will.
+            for name in ("cpp/motor/Types.hpp", "js/gone/device.js", "ts/device.ts", cli.MANIFEST):
+                with self.subTest(way=way, step=step, locked=name):
+                    case = self.copy_of(stopped, f"locked-{way}-{step}-{name.replace('/', '-')}")
+                    (case.output / "cpp/motor/Codec.hpp").write_bytes(saved)
+                    WATCH.on(case.output.parent, self.lock(case, name))
+                    try:
+                        with patch.object(publication.time, "sleep"), \
+                                patch.object(publication, "_move_over_open_file", return_value=False):
+                            publication.recover(case.output)
+                    except publication.FolderHeld:
+                        pass  # It could not go back either; the next run tries again.
+                    finally:
+                        WATCH.off()
+                    for _ in range(2):  # As it was left, and after a run that nothing hinders.
+                        there = tree(case.output).values()
+                        self.assertIn(HAND.encode(), there)
+                        self.assertIn(saved, there)
+                        cli.publish(NEW, case.output, keep_changed=True)
+                    looked += 1
+        self.assertGreater(looked, 40)
+
+    def test_a_file_saved_while_the_update_runs(self):
+        saved, case = b"saved in between\n", self.case("saved-in-between")
+        changed = case.output / "cpp/motor/Codec.hpp"
+        with patch.object(publication.time, "sleep"), \
+                patch.object(publication, "_move_over_open_file", return_value=False):
+            error = self.update_with(case, "files", self.lock(
+                case, "cpp/motor/Types.hpp", lambda: changed.write_bytes(saved)))
+        self.assertIsInstance(error, PermissionError)
+        self.assertFalse(error.unchanged)
+        self.assertEqual(changed.read_bytes(), saved)
+        self.assertIn(HAND.encode(), tree(case.output).values())
+
+    def test_what_two_updates_could_not_remove_goes_later(self):
+        case = self.case("leftovers")
+        with patch.object(publication, "_remove_tree", return_value=False):
+            cli.publish(NEW, case.output, keep_changed=True)
+            cli.publish(OLD, case.output, keep_changed=True)
+        beside = [path.name for path in case.output.parent.iterdir() if path.is_dir() and path != case.output]
+        self.assertGreater(len(beside), 1)
+        cli.publish(NEW, case.output, keep_changed=True)
+        self.assertEqual([path.name for path in case.output.parent.iterdir()], [case.output.name])
+
     def test_a_second_run_at_the_same_time_is_refused(self):
         case = self.case("two")
         with publication.Journal.locked(case.output):
@@ -317,6 +376,8 @@ class CutTests(unittest.TestCase):
         beside.write_text("keep")
         for text in ("", "nonsense\n", "[]\n", json.dumps({"format": publication.JOURNAL, "token": "../../x",
                                                          "files": {}, "folders": []}) + "\n",
+                     json.dumps({"format": publication.JOURNAL, "token": "0" * 12, "files": {}, "folders": [],
+                                 "left": ["/../../beside.txt"]}) + '\n{"next": "clean"}\n',
                      json.dumps({"format": publication.JOURNAL, "token": "0" * 12, "folders": [],
                                  "files": {"../beside.txt": [None, hashlib.sha256(b"keep").hexdigest()]}})
                      + '\n{"next": "files"}\n{"next": "undo"}\n'):

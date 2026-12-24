@@ -15,7 +15,7 @@ import struct
 
 from . import publication
 from .parser import InvalidDescriptor, Limits
-from .resource import MissingPath, ResourceError
+from .resource import MissingPath, Refused, ResourceError
 from .streams import Closed, NotTelemetry, SerialUnavailable
 
 READS = "3.1"
@@ -116,6 +116,8 @@ def reading_problem(error, source, answered=False, progress=None):
         return Problem("device-busy", detail, **facts)
     if isinstance(error, NotTelemetry):
         return Problem("not-telemetry", detail, **facts)
+    if isinstance(error, Refused):
+        return Problem("read-failed", detail, reason=detail, **facts)
     if isinstance(error, ResourceError):
         return Problem("descriptor-damaged", detail, from_file=False)
     if type(error).__name__ == "SerialException":
