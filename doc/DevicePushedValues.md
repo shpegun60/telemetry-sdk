@@ -44,7 +44,10 @@ says it, and `pushBytes` says how large a push it can make. The wire's own
 bounds are what one Resource WRITE carries (16377 ids in 65535 bytes) and
 what the u16 names (a push of 65535 bytes). A host learns the device's from
 the capability and subscribes within it; the device refuses more, and a
-subscription whose push could not fit its `pushBytes`.
+subscription whose push could not fit its `pushBytes`. A subscription is one
+request, so a `DeviceServer` says fewer than its `pushFields` when its `rxBytes`
+hold no longer one: 118 Fields in 512 bytes, 22 in 128. A device built by hand
+from a `BasicSubscriptionEndpoint` gives the number itself (`Limits::maxItems`).
 
 ## The push frame
 
@@ -165,7 +168,8 @@ through the client's queue):
 - A `Subscriber` holds the subscription: `start(settings, ids, session,
   file)` with the mode, the period, the heartbeat and the lease, and the
   Fields' ids - up to 32, or N for a `BasicSubscriber<N>`, and no more than
-  the device's `maxItems`; `submitDue(subscriber, client, now)` from the
+  the device's `maxItems` - given the capability as a fifth argument, `start()`
+  itself refuses what the device does not offer; `submitDue(subscriber, client, now)` from the
   owner's loop writes `subscribe.bin` through the client's own queue and renews
   it at half the lease; `onPush(frame)` gives each push's Fields (ReadMany
   records), the pushes missed and whether it was a heartbeat; `stop()` writes

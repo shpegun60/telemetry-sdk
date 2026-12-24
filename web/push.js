@@ -59,6 +59,12 @@ export function decodeSubscribeCapability(input) {
         (capability.modes & ~3) === 0, 'Subscribe capability field');
     return capability;
 }
+// What the device checks itself, before a host writes it: a write longer than
+// the device takes would end the connection.
+const offered = (capability, value) => value.ids.length <= capability.maxItems &&
+    (capability.modes & (value.mode === SubscriptionMode.Every ? 1 : 2)) !== 0 &&
+    value.periodMs >= capability.minPeriodMs && value.leaseMs >= capability.minLeaseMs &&
+    value.leaseMs <= capability.maxLeaseMs;
 function wellFormed(subscription) {
     const { mode, periodMs, heartbeatMs, leaseMs, ids } = subscription;
     if (!Array.isArray(ids) || ids.length > wireMaxItems || !ids.every(u32) ||
@@ -153,11 +159,12 @@ export class PushSubscriber {
     #lastWrite = 0;
     #lastSequence = 0;
     #haveSequence = false;
-    start(subscription, session, fileIndex) {
+    start(subscription, session, fileIndex, capability) {
         const value = { heartbeatMs: 0, ...subscription };
         if (!u32(session) || session === 0 || !u32(fileIndex) ||
             value.mode === SubscriptionMode.Off || !Array.isArray(value.ids) ||
-            value.ids.length === 0 || !wellFormed(value))
+            value.ids.length === 0 || !wellFormed(value) ||
+            (capability !== undefined && !offered(capability, value)))
             return false;
         this.#wanted = Object.freeze({ ...value, ids: Object.freeze([...value.ids]) });
         this.#session = session;

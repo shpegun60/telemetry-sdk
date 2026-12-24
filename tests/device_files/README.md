@@ -61,6 +61,16 @@ the relocated installed package. No board; only ephemeral localhost sockets.
   `LimitsDevice.hpp` is its device, shared with
   [client_dynamic_web](../client_dynamic_web/README.md), where the JS/TS client
   makes the same requests.
+- **Offers** (`Offers.cpp`). What one request to the device cannot hold is never
+  sent. DeviceServers of 512 and 128 bytes with 160 Fields to push and an identity
+  a client may rename, over TCP:
+  - `subscribe.bin` says 118 and 22 Fields; a watch of exactly that many runs, one
+    more is refused in words;
+  - the largest rename there is, 292 bytes, goes to the 512-byte device; at 128
+    the name has what the id, the model and the firmware leave: a name of exactly
+    that length goes through, one byte more is refused in words (`nameProblem()`),
+    and so is any name when nothing is left;
+  - the connection is the first one through all of it.
 - **Values** (`Values.cpp`, no Qt, no network). `/telemetry/values.bin` as the
   device serves it (`ValuesFile`, read in pieces) is read back on the host with
   `readValues` against a `RuntimeSchema` parsed from the descriptor's bytes, and

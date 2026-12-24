@@ -254,6 +254,20 @@ struct ItemsResult {
 	       (capability.modes & ~(modeEvery | modeChanged)) == 0;
 }
 
+// Whether a device of this capability takes a subscription to count Fields:
+// what it checks itself, and a host before it writes one. Mode Off, the end of
+// a subscription, is always taken.
+[[nodiscard]] constexpr bool offers(const Capability& capability, const Subscription& wanted,
+                                    std::size_t count) noexcept
+{
+	if (wanted.mode == Mode::Off || count == 0)
+		return true;
+	const auto mode = wanted.mode == Mode::Every ? modeEvery : modeChanged;
+	return (capability.modes & mode) != 0 && count <= capability.maxItems &&
+	       wanted.periodMs >= capability.minPeriodMs && wanted.leaseMs >= capability.minLeaseMs &&
+	       wanted.leaseMs <= capability.maxLeaseMs;
+}
+
 [[nodiscard]] constexpr WriteResult writeCapability(Output output,
                                                     const Capability& capability) noexcept
 {

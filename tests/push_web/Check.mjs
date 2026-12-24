@@ -137,4 +137,32 @@ equal(wideEvent.status, push.PushStatus.Ok, 'the push of 40 is ours');
 equal(wideEvent.items.map(item => ({id : item.id, payload : hex(item.payload)})),
       expect['wide-1.bin'].items, 'all 40 Fields, in order, across the batch of 32');
 
+// A device says what one request to it can name, and a subscriber given that
+// refuses more before it is sent.
+for (const [bytes, most] of [[ 512, 118 ], [ 128, 22 ]]) {
+	const capability = push.decodeSubscribeCapability(file(`capability-${bytes}.bin`));
+	equal(capability.maxItems, most, `${bytes} bytes take ${most} Fields`);
+	const ids = Array.from({length : most + 1}, (_, i) => (Math.floor(i / 40) << 16) | (i % 40));
+	const within = new push.PushSubscriber();
+	equal(within.start({...every, ids : ids.slice(0, most)}, 0x51, 4, capability), true,
+	      'exactly that many start');
+	const packet = within.due(0);
+	equal(packet.length <= bytes && packet.length + 4 > bytes, true,
+	      'and fill the device\'s buffer');
+	const refused = (what, subscription) => {
+		const subscriber = new push.PushSubscriber();
+		equal([ subscriber.start(subscription, 0x51, 4, capability), subscriber.due(0) ],
+		      [ false, null ], `${what}: refused, nothing to send`);
+	};
+	refused('one Field more', {...every, ids});
+	refused('a shorter period', {...every, periodMs : capability.minPeriodMs - 1});
+	refused('a shorter lease', {...every, leaseMs : capability.minLeaseMs - 1});
+	refused('a longer lease', {...every, leaseMs : capability.maxLeaseMs + 1});
+	const everyOnly = {...capability, modes : 1};
+	equal(new push.PushSubscriber().start(changed, 0x51, 4, everyOnly), false,
+	      'a mode the device does not have');
+	equal(new push.PushSubscriber().start({...every, ids}, 0x51, 4), true,
+	      'without the capability the call takes what it always took');
+}
+
 console.log(`Push web: ${checks} checks, 0 failures`);

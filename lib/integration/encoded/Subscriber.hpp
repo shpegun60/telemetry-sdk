@@ -70,7 +70,8 @@ public:
 	// Subscribe on the connection's session to the Fields given, through the
 	// device's subscribe.bin at its file index; the first write is due at once.
 	// False when the subscription is not well formed or names more than
-	// Capacity ids; the device refuses more than its capability's maxItems.
+	// Capacity ids. What the device does not offer it refuses, and a longer
+	// write than it takes ends the connection: give its capability too.
 	//   subscriber.start({.mode = Mode::Every, .periodMs = 100, .leaseMs = 2000}, ids, session, file)
 	[[nodiscard]] bool start(const Wire& wanted, std::span<const std::uint32_t> ids,
 	                         std::uint32_t session, resource::FileIndex file) noexcept
@@ -88,6 +89,17 @@ public:
 		writeDue_ = true;
 		haveSequence_ = false;
 		return true;
+	}
+
+	// The same held to what the device's subscribe.bin offers: false, and
+	// nothing due, for more Fields than its maxItems, a mode it does not have, a
+	// period shorter than its own or a lease outside its bounds.
+	[[nodiscard]] bool start(const Wire& wanted, std::span<const std::uint32_t> ids,
+	                         std::uint32_t session, resource::FileIndex file,
+	                         const protocol::encoded::subscribe::Capability& offered) noexcept
+	{
+		return protocol::encoded::subscribe::offers(offered, wanted, ids.size()) &&
+		       start(wanted, ids, session, file);
 	}
 
 	// End the subscription: a write of mode Off is due at once.

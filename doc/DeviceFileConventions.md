@@ -158,7 +158,10 @@ against a real `DeviceServer` with the heap trapped.
   `session.bin`, `read-many.bin`, `batch.bin`, `subscribe.bin` and `modbus.bin` with
   `ReadOnly`, before the request leaves. `ConnectionSession::protocolFile(path)` says whether a path is
   one of them, so a program can avoid offering such a write.
-  - The identity changes only through `ConnectionSession::rename()`.
+  - The identity changes only through `ConnectionSession::rename()`. It is
+    written whole in one request, up to 292 bytes; a name that makes it longer
+    than the device takes, by the limit in `batch.bin`, is refused before
+    anything is sent.
   - A subscription is written only through `ConnectionSession::watch()`.
   - The session file is written only by the session's own connection steps.
 - **Every other file** a host may write when its Stat says Writable, and keep

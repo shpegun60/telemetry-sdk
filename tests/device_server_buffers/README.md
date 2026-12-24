@@ -20,6 +20,11 @@ subscription to one Field). `run.py` compiles each of them
 - with one byte less and `.partOfModel = true`: compiled and run as SDK 1.0.2
   did it, and the link still answers what fits.
 
+`Offered.cpp` is a device that would push 160 Fields, with 512, 128 and 44 bytes to
+receive in: `subscribe.bin` says 118, 22 and 1. A `Subscriber` given that capability
+subscribes to exactly so many and refuses one more itself; sent all the same, that
+write ends the connection.
+
 `--sanitize` for Clang, `--arm-cxx` for the same refusals on Cortex-M7, `--msvc
 cl.exe` (in its prepared environment) for the refusals with Visual C++. No Qt and
 no board.

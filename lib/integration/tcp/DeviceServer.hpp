@@ -64,7 +64,9 @@ struct DeviceServerOptions {
 	// How many files of the application's own follow the telemetry's, in the
 	// order the constructor takes them.
 	std::size_t files = 0;
-	// How many Fields one subscription may push; 0 serves no subscribe.bin.
+	// How many Fields one subscription may push; 0 serves no subscribe.bin. The
+	// subscription is one request, so subscribe.bin announces no more than fit
+	// rxBytes: 118 Fields in 512 bytes, 22 in 128.
 	std::size_t pushFields = 0;
 	// The largest push frame, its header included.
 	std::size_t pushBytes = protocol::encoded::subscribe::defaultPushBytes;
@@ -92,19 +94,43 @@ namespace detail {
 // The push part, present only when the device pushes.
 template<std::size_t Fields, std::size_t Bytes>
 struct DevicePushes {
-	DevicePushes(ModelView model, Workspace& workspace) noexcept
-	    : endpoint(model, buffer, workspace)
+	using Endpoint = encoded::BasicSubscriptionEndpoint<Fields>;
+
+	DevicePushes(ModelView model, Workspace& workspace, std::size_t mostFields) noexcept
+	    : endpoint(model, buffer, workspace, limits(mostFields))
 	{}
 
+	static constexpr typename Endpoint::Limits limits(std::size_t mostFields) noexcept
+	{
+		typename Endpoint::Limits result{};
+		if (mostFields < result.maxItems)
+			result.maxItems = static_cast<std::uint16_t>(mostFields);
+		return result;
+	}
+
 	std::array<std::byte, Bytes> buffer{};
-	encoded::BasicSubscriptionEndpoint<Fields> endpoint;
+	Endpoint endpoint;
 };
 
 template<std::size_t Bytes>
 struct DevicePushes<0, Bytes> {
-	DevicePushes(ModelView, Workspace&) noexcept
+	DevicePushes(ModelView, Workspace&, std::size_t) noexcept
 	{}
 };
+
+// The write of a subscription to this many Fields, whole in one request.
+[[nodiscard]] constexpr std::size_t subscriptionRequest(std::size_t fields) noexcept
+{
+	return resource::protocol::wire::writeRequestHeaderSize +
+	       protocol::encoded::subscribe::subscriptionBytes(fields);
+}
+
+// The most Fields such a write names in rx bytes; at the least one, which a
+// capability must say.
+[[nodiscard]] constexpr std::size_t subscriptionFields(std::size_t rx) noexcept
+{
+	return rx <= subscriptionRequest(1) ? 1 : (rx - subscriptionRequest(0)) / 4;
+}
 
 // The largest request and reply bodies a capability file names.
 struct BodyLimits {
@@ -161,8 +187,7 @@ template<const auto& model>
 	need.raise(protocol::encoded::batch::minRequestPayload, LargestFrame::SmallestBatch);
 	if (pushes) {
 		// A file WRITE: its own header takes the place of the frame's.
-		constexpr std::size_t one = resource::protocol::wire::writeRequestHeaderSize +
-		                            protocol::encoded::subscribe::subscriptionBytes(1);
+		constexpr std::size_t one = subscriptionRequest(1);
 		if (one > need.bytes)
 			need = {one, LargestFrame::Subscription};
 	}
@@ -262,7 +287,9 @@ public:
 	    requires(!options.modbus && sizeof...(Entry) == options.files &&
 	             (std::same_as<Entry, resource::FileEntry> && ...))
 	explicit DeviceServer(Entry... files) noexcept
-	    : profile_(announced()), pushes_(model.view(), workspace_), table_(table(files...)),
+	    : profile_(announced()),
+	      pushes_(model.view(), workspace_, detail::subscriptionFields(options.rxBytes)),
+	      table_(table(files...)),
 	      server_(model.view(), workspace_, profile_, table_.view(), rx_, tx_)
 	{
 		settle();
@@ -276,7 +303,8 @@ public:
 	             (std::same_as<Entry, resource::FileEntry> && ...) &&
 	             requires(Modbus& server) { server.file(); })
 	explicit DeviceServer(Modbus& modbus, Entry... files) noexcept
-	    : profile_(announced()), pushes_(model.view(), workspace_),
+	    : profile_(announced()),
+	      pushes_(model.view(), workspace_, detail::subscriptionFields(options.rxBytes)),
 	      table_(modbusTable(modbus, files...)),
 	      server_(model.view(), workspace_, profile_, table_.view(), rx_, tx_)
 	{

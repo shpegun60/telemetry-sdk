@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """DeviceServer buffers against its Model: exactly the bytes needed compile and
-serve, one byte less does not compile, .partOfModel = true says it is meant.
+serve, one byte less does not compile, .partOfModel = true says it is meant;
+and subscribe.bin offers no more Fields than the receive buffer takes.
 
 Each refusal must name the option and show the bytes given and needed, on every
 compiler asked for. --arm-cxx compiles the same cases for Cortex-M7, --msvc
@@ -32,6 +33,7 @@ CASES = {
 # buffer (a Field written, a Service whose reply is one byte), or the largest
 # request is not the one of this direction.
 STILL_SERVED = {(1, 'tx'), (2, 'rx'), (3, 'tx'), (4, 'tx'), (5, 'rx'), (7, 'tx')}
+OFFERED = 23
 ARM = ['-mcpu=cortex-m7', '-mthumb', '-mfpu=fpv5-d16', '-mfloat-abi=hard', '-fno-exceptions', '-fno-rtti']
 
 
@@ -114,6 +116,12 @@ def main():
             run([*compilers[1][1], *case(number, rx, tx), source], f'case{number}-exact-arm')
             count['built'] += 1
         print(f'case {number}: rx {rx} for {asks_rx}, tx {tx} for {asks_tx}: pass', flush=True)
+    offered = out / ('offered' + EXE)
+    run([*host, HERE / 'Offered.cpp', device, '-o', offered], 'offered')
+    run([offered], 'offered-run')
+    if f'Offered: {OFFERED} checks, 0 failures' not in (out / 'offered-run.log').read_text(encoding='utf-8'):
+        raise RuntimeError('offered-run did not report its checks')
+    print(f'subscribe.bin: {OFFERED} checks: pass', flush=True)
     print(f"DeviceServer buffers: {count['refused']} refusals, {count['built']} builds, {count['ran']} runs, "
           f"{', '.join(label for label, _ in compilers)}")
 

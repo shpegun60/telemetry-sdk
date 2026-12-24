@@ -16,9 +16,8 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-SOURCES = ['lib/telemetry/model/Adapter.cpp', 'lib/telemetry/abi/StructuredAbi.cpp',
-           'lib/telemetry/encoded/ReadMany.cpp']
-FLOOR = 40
+SOURCES = ['lib/telemetry/DeviceSources.cpp']
+FLOOR = 58
 
 
 def main():

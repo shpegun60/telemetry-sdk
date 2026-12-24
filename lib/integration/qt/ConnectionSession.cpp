@@ -72,6 +72,9 @@ struct ConnectionSession::Impl {
 
 	ConnectionSession::IdentityState identityState = ConnectionSession::IdentityState::Absent;
 	QString identityId, identityName, identityModel, identityFirmware, identityProblem;
+	// The UTF-8 bytes of the id, the model and the firmware: a rename writes
+	// them back with the name.
+	std::size_t identityRestBytes = 0;
 
 	// The device's Modbus map, /telemetry/modbus.bin: Stat, then Read until its
 	// end like the identity, submitted only while the identity is not being
@@ -379,6 +382,7 @@ struct ConnectionSession::Impl {
 		identityName.clear();
 		identityModel.clear();
 		identityFirmware.clear();
+		identityRestBytes = 0;
 		identityProblem.clear();
 	}
 
@@ -913,6 +917,7 @@ struct ConnectionSession::Impl {
 		identityName = text(parsed.name);
 		identityModel = text(parsed.model);
 		identityFirmware = text(parsed.firmware);
+		identityRestBytes = parsed.id.size() + parsed.model.size() + parsed.firmware.size();
 		identityState = ConnectionSession::IdentityState::Known;
 		identityRead.bytes.clear();
 		identityRead.changed = true;
@@ -2257,6 +2262,13 @@ QString ConnectionSession::nameProblem(const QString& name) const
 		return QStringLiteral("too long: %1 of at most %2 bytes")
 		    .arg(utf8.size())
 		    .arg(::telemetry::protocol::identity::maxText);
+	const int most = maxNameBytes();
+	if (most == 0)
+		return QStringLiteral("this device takes no request long enough for a name");
+	if (utf8.size() > most)
+		return QStringLiteral("too long for this device: %1 of at most %2 bytes")
+		    .arg(utf8.size())
+		    .arg(most);
 	if (!::telemetry::protocol::identity::validText(text))
 		return QStringLiteral("it holds a tab or other control character");
 	return {};
@@ -2278,7 +2290,18 @@ bool ConnectionSession::keepsName() const noexcept
 
 int ConnectionSession::maxNameBytes() const noexcept
 {
-	return static_cast<int>(::telemetry::protocol::identity::maxText);
+	namespace identity = ::telemetry::protocol::identity;
+	const auto batch = batchCapability();
+	if (!batch || d->identityState != IdentityState::Known)
+		return static_cast<int>(identity::maxText);
+	// The identity is written whole in one request. batch.bin says how large a
+	// request the device takes, less the frame header that a file WRITE does
+	// not have.
+	const std::size_t request = batch->requestLimit + ::telemetry::protocol::encoded::headerBytes;
+	const std::size_t rest = ::resource::protocol::wire::writeRequestHeaderSize +
+	                         identity::headerBytes + identity::texts * sizeof(std::uint16_t) +
+	                         d->identityRestBytes;
+	return static_cast<int>(rest >= request ? 0 : std::min(request - rest, identity::maxText));
 }
 
 ConnectionSession::ModbusMapState ConnectionSession::modbusMapState() const noexcept

@@ -39,7 +39,8 @@ them on each Field and struct member too.
 
 [push.js](push.js) takes device-pushed values ([DevicePushedValues.md](../doc/DevicePushedValues.md)):
 `decodeSubscribeCapability`, `encodeSubscription`, `isPush`, `decodePush`,
-`decodePushItems` and a `PushSubscriber` - `start`, `due(now)` (the
+`decodePushItems` and a `PushSubscriber` - `start` (given the capability too, it
+refuses what the device does not offer), `due(now)` (the
 `subscribe.bin` write to send: the first, a renewal at half the lease, the
 stop), `sent`, `onPush(frame)` with the Fields, the pushes missed and the
 heartbeat. A frame `isPush()` accepts goes to the subscriber, never to the

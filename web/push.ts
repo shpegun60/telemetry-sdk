@@ -118,6 +118,14 @@ export function decodeSubscribeCapability(input: PushBytesInput): SubscribeCapab
 	return capability;
 }
 
+// What the device checks itself, before a host writes it: a write longer than
+// the device takes would end the connection.
+const offered = (capability: SubscribeCapability, value: Subscription): boolean =>
+    value.ids.length <= capability.maxItems &&
+    (capability.modes & (value.mode === SubscriptionMode.Every ? 1 : 2)) !== 0 &&
+    value.periodMs >= capability.minPeriodMs && value.leaseMs >= capability.minLeaseMs &&
+    value.leaseMs <= capability.maxLeaseMs;
+
 function wellFormed(subscription: Partial<Subscription>): boolean
 {
 	const {mode, periodMs, heartbeatMs, leaseMs, ids} = subscription;
@@ -228,12 +236,22 @@ export class PushSubscriber {
 	#lastSequence = 0;
 	#haveSequence = false;
 
-	start(subscription: Subscription, session: number, fileIndex: number): boolean
+	start(subscription: Subscription, session: number, fileIndex: number): boolean;
+	/**
+	 * The same held to what the device's subscribe.bin offers: false, and nothing
+	 * due, for more Fields than its maxItems, a mode it does not have, a period
+	 * shorter than its own or a lease outside its bounds.
+	 */
+	start(subscription: Subscription, session: number, fileIndex: number,
+	      capability: SubscribeCapability): boolean;
+	start(subscription: Subscription, session: number, fileIndex: number,
+	      capability?: SubscribeCapability): boolean
 	{
 		const value = {heartbeatMs : 0, ...subscription};
 		if (!u32(session) || session === 0 || !u32(fileIndex) ||
 		    value.mode === SubscriptionMode.Off || !Array.isArray(value.ids) ||
-		    value.ids.length === 0 || !wellFormed(value))
+		    value.ids.length === 0 || !wellFormed(value) ||
+		    (capability !== undefined && !offered(capability, value)))
 			return false;
 		this.#wanted = Object.freeze({...value, ids : Object.freeze([...value.ids ])});
 		this.#session = session;

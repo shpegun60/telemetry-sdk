@@ -235,11 +235,7 @@ private:
 			end();
 			return true;
 		}
-		const auto bit = wanted.mode == Mode::Every ? protocol::encoded::subscribe::modeEvery
-		                                            : protocol::encoded::subscribe::modeChanged;
-		if ((capability_.modes & bit) == 0 || parsed.count > capability_.maxItems ||
-		    wanted.periodMs < capability_.minPeriodMs || wanted.leaseMs < capability_.minLeaseMs ||
-		    wanted.leaseMs > capability_.maxLeaseMs)
+		if (!protocol::encoded::subscribe::offers(capability_, wanted, parsed.count))
 			return false;
 		std::size_t replyBytes = 2;
 		for (std::size_t i = 0; i < parsed.count; ++i) {

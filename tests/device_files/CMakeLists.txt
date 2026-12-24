@@ -33,16 +33,19 @@ target_link_libraries(device_server PRIVATE Telemetry::qt_connection Telemetry::
 # What a DeviceServer announces against what its buffers take, over TCP.
 add_executable(limits Limits.cpp)
 target_link_libraries(limits PRIVATE Telemetry::qt_connection Telemetry::qt_device_server Telemetry::files_client)
+# What subscribe.bin offers and which names an identity has room for.
+add_executable(offers Offers.cpp)
+target_link_libraries(offers PRIVATE Telemetry::qt_connection Telemetry::qt_device_server)
 # The port in front of it on a computer, and what a client may do to it.
 add_executable(listener Listener.cpp)
 target_link_libraries(listener PRIVATE Telemetry::qt_device_server)
 # The same DeviceServer fed whole frames, as a COBS UART link delivers them.
 add_executable(device_server_frames DeviceServerFrames.cpp)
 target_link_libraries(device_server_frames PRIVATE Telemetry::device_server)
-foreach(target session files_only watch endpoint modbus_map device_server limits listener)
+foreach(target session files_only watch endpoint modbus_map device_server limits offers listener)
     target_compile_definitions(${target} PRIVATE QT_NO_KEYWORDS)
 endforeach()
-foreach(target reader writer values session files_only watch endpoint modbus_map device_server device_server_frames limits listener)
+foreach(target reader writer values session files_only watch endpoint modbus_map device_server device_server_frames limits offers listener)
     target_compile_options(${target} PRIVATE -Wall -Wextra -Werror)
 endforeach()
 # GCC 13 at -O3 reports the always-emplaced std::optional inside the ReadMany
@@ -58,4 +61,5 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     target_compile_options(modbus_map PRIVATE -Wno-error=maybe-uninitialized)
     target_compile_options(device_server PRIVATE -Wno-error=maybe-uninitialized)
     target_compile_options(limits PRIVATE -Wno-error=maybe-uninitialized)
+    target_compile_options(offers PRIVATE -Wno-error=maybe-uninitialized)
 endif()

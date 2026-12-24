@@ -69,6 +69,12 @@ export declare function decodePushItems(input: PushBytesInput, ids: readonly num
 export declare class PushSubscriber {
     #private;
     start(subscription: Subscription, session: number, fileIndex: number): boolean;
+    /**
+     * The same held to what the device's subscribe.bin offers: false, and nothing
+     * due, for more Fields than its maxItems, a mode it does not have, a period
+     * shorter than its own or a lease outside its bounds.
+     */
+    start(subscription: Subscription, session: number, fileIndex: number, capability: SubscribeCapability): boolean;
     stop(): void;
     refused(): void;
     get running(): boolean;

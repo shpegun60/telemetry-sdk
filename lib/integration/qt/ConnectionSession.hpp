@@ -52,7 +52,7 @@ class ConnectionSession final : public QObject {
 	Q_PROPERTY(QString identityProblem READ identityProblem NOTIFY identityChanged)
 	Q_PROPERTY(bool renamable READ renamable NOTIFY identityChanged)
 	Q_PROPERTY(bool keepsName READ keepsName NOTIFY identityChanged)
-	Q_PROPERTY(int maxNameBytes READ maxNameBytes CONSTANT)
+	Q_PROPERTY(int maxNameBytes READ maxNameBytes NOTIFY identityChanged)
 	Q_PROPERTY(ModbusMapState modbusMapState READ modbusMapState NOTIFY modbusMapChanged)
 	Q_PROPERTY(QString modbusMapProblem READ modbusMapProblem NOTIFY modbusMapChanged)
 public:
@@ -296,14 +296,17 @@ public:
 	// Whether the device keeps a new name across a restart: its identity's Stat
 	// says Savable. Known before a rename, for what a dialog says.
 	bool keepsName() const noexcept;
-	// The most bytes of UTF-8 a name holds.
+	// The most bytes of UTF-8 a name holds: 64, or fewer when the device takes
+	// no request long enough for that beside the rest of its identity (0: for
+	// any name). 64 without a device.
 	int maxNameBytes() const noexcept;
 	// Renames the device: writes its identity file whole with the new name
 	// (the id, model and firmware as read), saves it when keepsName(), then
 	// reads it back; renameFinished says how it ended. Renamed means the file
 	// reads back with another name than before - the device decides what it
 	// serves. False, with no signal, when it cannot start: not renamable(),
-	// the name it already has, or one an identity cannot hold (nameProblem()).
+	// the name it already has, or one an identity cannot hold or the device
+	// has no room for (nameProblem()).
 	Q_INVOKABLE bool rename(const QString& name);
 	// Why a name cannot be a device's name, in English, as a clause that fits
 	// after a colon; empty when it can.

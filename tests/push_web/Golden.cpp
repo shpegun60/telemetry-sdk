@@ -9,10 +9,13 @@
  * Changed subscription and of the stop, as SubscribeWire and the Resource
  * client make them; and the pushes of both subscriptions - a push skipped
  * for a busy transmitter included - with expect.txt naming each push's
- * session, sequence and items (id and value bytes in hex).
+ * session, sequence and items (id and value bytes in hex). Two DeviceServers
+ * of more Fields than their receive buffers take in one subscription, 512 and
+ * 128 bytes, write what their subscribe.bin says.
  */
 
 #include <integration/encoded/Subscription.hpp>
+#include <integration/tcp/DeviceServer.hpp>
 #include <resource/protocol/Packets.hpp>
 #include <telemetry/Telemetry.hpp>
 
@@ -51,6 +54,23 @@ constexpr auto fields(std::index_sequence<I...>)
 
 inline constexpr ts::Model model{fields(std::make_index_sequence<40>{})};
 } // namespace wide
+
+// 160 Fields to push, over a receive buffer of so many bytes.
+namespace many {
+template<std::size_t... I>
+constexpr auto fields(const char* name, std::index_sequence<I...>)
+{
+	return ts::group(name, ts::field(wide::names[I], wide::values[I])...);
+}
+
+inline constexpr auto each = std::make_index_sequence<40>{};
+inline constexpr ts::Model model{fields("a", each), fields("b", each), fields("c", each),
+                                 fields("d", each)};
+template<std::size_t RxBytes>
+inline telemetry::integration::tcp::DeviceServer<
+    model, {.rxBytes = RxBytes, .pushFields = 160, .pushBytes = 2048}>
+    server;
+} // namespace many
 
 static std::string folder;
 static FILE* expect = nullptr;
@@ -176,6 +196,10 @@ int main(int argc, char** argv)
 		return 1;
 	push("wide-1.bin", wideEndpoint.pump(1000, true), wideIds, sw::Mode::Every);
 	std::fclose(expect);
+	(void)many::server<512>.files().read(4, 0, capability);
+	save("capability-512.bin", capability);
+	(void)many::server<128>.files().read(4, 0, capability);
+	save("capability-128.bin", capability);
 	std::printf("Push web golden: written\n");
 	return 0;
 }

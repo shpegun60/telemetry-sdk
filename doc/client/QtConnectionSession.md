@@ -65,8 +65,10 @@ condition of either.
     ended after the request was queued, or the name could not be read back.
     `problem` is empty for the first two, otherwise one plain clause.
   - `nameProblem()` says why a name cannot be used, before anything is sent;
-    `maxNameBytes` is the UTF-8 limit, for a counter. `rename()` also refuses
-    the name the device already has.
+    `maxNameBytes` is the UTF-8 limit, for a counter: 64, or fewer when the
+    whole identity with such a name is longer than a request the device takes
+    (`batch.bin` says how long one is). `rename()` also refuses the name the
+    device already has.
 - The SDK's own files are the protocol's: `descriptor.bin`, `values.bin`,
   `identity.bin`, `session.bin`, `read-many.bin`, `batch.bin`, `subscribe.bin`
   and `modbus.bin` under `/telemetry/`. A host's WRITE or SAVE to one through the session's file API

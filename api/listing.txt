@@ -1010,6 +1010,7 @@ dts ./web/push.d.ts export declare function decodePushItems(input: PushBytesInpu
 dts ./web/push.d.ts export declare class PushSubscriber {
 dts ./web/push.d.ts export declare class PushSubscriber { > #private;
 dts ./web/push.d.ts export declare class PushSubscriber { > start(subscription: Subscription, session: number, fileIndex: number): boolean;
+dts ./web/push.d.ts export declare class PushSubscriber { > start(subscription: Subscription, session: number, fileIndex: number, capability: SubscribeCapability): boolean;
 dts ./web/push.d.ts export declare class PushSubscriber { > stop(): void;
 dts ./web/push.d.ts export declare class PushSubscriber { > refused(): void;
 dts ./web/push.d.ts export declare class PushSubscriber { > get running(): boolean;
