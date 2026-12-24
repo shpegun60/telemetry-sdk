@@ -153,7 +153,7 @@ class ResourceTests(unittest.TestCase):
             resource = FakeResource(self.data)
             resource.transform = lambda packet, valid, response=response: response if packet[0] == 2 else valid
             with self.subTest(response=response):
-                with self.assertRaisesRegex(ResourceError, "STAT|unreadable"):
+                with self.assertRaisesRegex(ResourceError, "STAT|refused|not readable|too short"):
                     fetch(resource)
 
     def test_read_cycles_no_progress_and_size_mismatch(self):

@@ -15,7 +15,9 @@ WHOLE = {2: ("%u", "unsigned"), 3: ("%d", "int"), 4: ("%u", "unsigned"), 5: ("%d
          6: ("%lu", "unsigned long"), 7: ("%ld", "long"),
          8: ("%llu", "unsigned long long"), 9: ("%lld", "long long")}
 REAL = (10, 11)
-JS_TAKEN = KEYWORDS | {"device", "client", "bindDevice", "console", "undefined", "arguments", "eval"}
+# KEYWORDS leaves out three reserved words: in the generated code a name is a property, which may be one.
+JS_TAKEN = KEYWORDS | {"extends", "finally", "typeof",
+                       "device", "client", "bindDevice", "console", "undefined", "arguments", "eval"}
 
 
 def first_value(schema):

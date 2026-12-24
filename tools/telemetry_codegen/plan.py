@@ -82,7 +82,8 @@ class Receipt:
 
 def choose_folder(inside, base, names):
     """The folder of this device's code within the one the user chose, its receipt, and a free one if it is taken."""
-    receipt = Receipt.of(inside)
+    # The root of a drive is never the code's own folder; a folder in it may be.
+    receipt = Receipt.of(inside) if inside != inside.parent else None
     # The chosen folder is the code's own folder: no motor_drive in motor_drive.
     first, parent = (inside, inside.parent) if receipt else (inside / base, inside)
     if receipt is None:

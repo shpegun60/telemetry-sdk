@@ -228,10 +228,11 @@ class Journal:
     @staticmethod
     def _valid(entry):
         """Names from a file on the disk decide what is deleted, so they are checked like any input."""
-        if entry.get("format") != JOURNAL or not re.fullmatch("[0-9a-f]{12}", str(entry.get("token"))):
+        files, folders, left = entry.get("files"), entry.get("folders"), entry.get("left", [])
+        if not isinstance(files, dict) or not isinstance(folders, list) or not isinstance(left, list):
             return False
-        files, folders = entry.get("files"), entry.get("folders")
-        if not isinstance(files, dict) or not isinstance(folders, list):
+        if entry.get("format") != JOURNAL or not all(
+                re.fullmatch("[0-9a-f]{12}", str(token)) for token in (entry.get("token"), *left)):
             return False
         try:
             for name in (*files, *folders):
@@ -249,7 +250,8 @@ class Journal:
 
     def begin(self, files, folders):
         """files: name -> [digest before, digest after]; None where there is no such file."""
-        self.begun = dict(format=JOURNAL, token=uuid.uuid4().hex[:12], files=files, folders=folders)
+        left = [token for token in self._tokens() if any(folder.exists() for folder in self._folders(token))]
+        self.begun = dict(format=JOURNAL, token=uuid.uuid4().hex[:12], files=files, folders=folders, left=left)
         self.lines = set()
         self._empty()
         self.write(**self.begun)
@@ -266,8 +268,8 @@ class Journal:
         except OSError:
             self.lines.add(step)
 
-    def folder(self, kind):
-        return self.parent / f".telemetry-codegen-{kind}-{self.begun['token']}"
+    def folder(self, kind, token=None):
+        return self.parent / f".telemetry-codegen-{kind}-{token or self.begun['token']}"
 
     @property
     def stage(self):
@@ -275,14 +277,24 @@ class Journal:
         return self.folder("stage")
 
     @property
+    def copies(self):
+        """Copies of the old files that are replaced one by one."""
+        return self.folder("copies")
+
+    @property
     def backup(self):
         """The old folder itself, renamed."""
         return self.folder("backup")
 
-    @property
-    def copies(self):
-        """Copies of the old files that are replaced one by one."""
-        return self.folder("copies")
+    def _tokens(self):
+        """This update's, and those of earlier ones whose folders could not be removed."""
+        return [self.begun["token"], *self.begun.get("left", [])] if self.begun else []
+
+    def _folders(self, token):
+        return [self.folder(kind, token) for kind in ("stage", "copies", "backup")]
+
+    def leftovers(self):
+        return [folder for token in self._tokens() for folder in self._folders(token)]
 
     def _empty(self):
         with open(self.path, "r+b") as stream:
@@ -306,10 +318,14 @@ def _ordered(files):
     return sorted(files, key=lambda name: (name == MANIFEST, files[name][0] is not None, name))
 
 
+def _is_copy(files, copy, name):
+    """Whether the update keeps the user's version of the file `name` as `copy`."""
+    return files[copy][0] is None and files[copy][1] == files[name][0] is not None and copy.startswith(name + KEPT)
+
+
 def _copy_name(files, name):
     """Where the update keeps the user's version of this file, or None when it is not the user's."""
-    return next((other for other, (before, after) in files.items()
-                 if before is None and after == files[name][0] and other.startswith(name + KEPT)), None)
+    return next((other for other in files if _is_copy(files, other, name)), None)
 
 
 def _finish_files(journal, strict=False):
@@ -348,6 +364,8 @@ def _undo_files(journal):
         now = _digest_there(path)
         if now == before or now != after:
             continue
+        if any(_is_copy(files, name, other) and _digest_there(output / other) != files[other][0] for other in files):
+            continue  # The user has changed the new file, so the old one is not back: this copy is the only one.
         if before is None:
             _remove(path)
         else:
@@ -402,8 +420,7 @@ def _bring_back(journal):
 def _tidy(journal):
     """Nothing beside the folder any more. What cannot be removed now, the next run removes."""
     try:
-        if journal.begun is None or all(
-                [_remove_tree(folder) for folder in (journal.stage, journal.copies, journal.backup)]):
+        if all([_remove_tree(folder) for folder in journal.leftovers()]):
             journal.end()
     except OSError:
         pass

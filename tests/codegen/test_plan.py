@@ -13,6 +13,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -23,7 +24,7 @@ import cut  # noqa: E402
 import fake_device as fake  # noqa: E402
 import limits  # noqa: E402
 import names  # noqa: E402
-from tools.telemetry_codegen import answers, cli, publication  # noqa: E402
+from tools.telemetry_codegen import answers, cli, example as example_module, publication  # noqa: E402
 from tools.telemetry_codegen.device_names import CYRILLIC, namespace_problem, safe_name  # noqa: E402
 from tools.telemetry_codegen.example import example, first_value  # noqa: E402
 from tools.telemetry_codegen.identity import parse_identity  # noqa: E402
@@ -98,6 +99,19 @@ class ExampleTests(unittest.TestCase):
         schema = load_schema(limits.device())
         self.assertIn('std::printf("adc/channel1/Gain = %g V/V\\n", result.value());', example(schema, "cpp")["code"])
         self.assertIn("console.log('adc/channel1/Gain =', gain.value, 'V/V');", example(schema, "ts")["code"])
+
+    def test_a_name_that_javascript_keeps_for_itself(self):
+        """Every reserved word of ECMAScript, in modules and strict code too."""
+        words = """await break case catch class const continue debugger default delete do else enum export
+            extends false finally for function if implements import in instanceof interface let new null package
+            private protected public return static super switch this throw true try typeof var void while with
+            yield""".split()
+        schema = SimpleNamespace(field_limits=lambda endpoint: {})
+        for word in words:
+            for name in (word, word.capitalize(), word.upper()):
+                leaf = SimpleNamespace(endpoint=SimpleNamespace(name=name, value_type=10), path="motor/" + name)
+                with self.subTest(name=name), patch.object(example_module, "first_value", return_value=leaf):
+                    self.assertNotIn(f"const {word} =", example(schema, "js")["code"])
 
     def test_the_namespace_is_a_path_in_the_include(self):
         text = example(load_schema(frozen("mixed"), "acme::motor"), "cpp")["code"]
@@ -265,6 +279,13 @@ class PlanTests(unittest.TestCase):
                          ("bad-namespace", {"reason": "digit", "word": "2motor"}, "motor_drive"))
         answer = self.ask("generate", self.descriptor, "--plan", "--json", "--inside", "--output", "")
         self.assertEqual((answer["state"], answer["output"], answer["files"]), ("no-folder", "", []))
+
+    def test_the_root_of_a_drive_is_chosen(self):
+        """The code goes into a folder of its own there, so the root itself is no obstacle. It is only looked at."""
+        drive = Path(self.root.anchor)
+        plan = self.ask("generate", self.descriptor, "--output", drive, "--inside", "--plan", "--json")
+        self.assertEqual((plan["state"], plan["output"]), ("new", str(drive / "motor_drive")), plan["facts"])
+        self.assertEqual(self.plan(output=drive)["state"], "failed")
 
     def test_a_folder_that_cannot_be_used(self):
         """Who the device is, is told all the same."""

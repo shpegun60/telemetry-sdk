@@ -27,14 +27,27 @@ class MissingPath(ResourceError):
     """The device answers, but does not serve the file."""
 
 
+class Refused(ResourceError):
+    """The device answers in order and gives no file, or one past the limit: nothing was damaged on the way."""
+
+
+# telemetry::resource::Status, lib/resource/Types.hpp.
+STATUSES = ("Ok", "InvalidFile", "NotReadable", "NotWritable", "InvalidCursor", "CursorExpired", "BufferTooSmall",
+            "InvalidData", "InternalError")
+
+
+def _refused(status):
+    return Refused(f"The device refused: {STATUSES[status]} (Resource status {status}).")
+
+
 def _chunk(data):
     if not isinstance(data, bytes) or len(data) < 12:
         raise ResourceError("short Resource chunk reply")
     status, cursor, eof, count = struct.unpack_from("<BQBH", data)
-    if status > 8 or eof > 1 or len(data) != 12 + count:
+    if status >= len(STATUSES) or eof > 1 or len(data) != 12 + count:
         raise ResourceError("invalid Resource chunk reply")
     if status:
-        raise ResourceError(f"Resource status {status}")
+        raise _refused(status)
     return cursor, bool(eof), data[12:]
 
 
@@ -105,8 +118,16 @@ class Files:
         if not isinstance(stat, bytes) or len(stat) != 6:
             raise ResourceError("invalid STAT reply")
         status, size, flags = struct.unpack("<BIB", stat)
-        if status or flags & ~7 or not flags & 1 or not min_bytes <= size <= max_bytes:
-            raise ResourceError("descriptor is unreadable or exceeds the byte limit")
+        if status >= len(STATUSES) or flags & ~7:
+            raise ResourceError("invalid STAT reply")
+        if status:
+            raise _refused(status)
+        if not flags & 1:
+            raise Refused("The device lists the file as not readable.")
+        if size > max_bytes:
+            raise Refused(f"The file is {size:,} bytes, past the byte limit of {max_bytes:,}.")
+        if size < min_bytes:
+            raise ResourceError(f"The file is {size} bytes, too short to be one")
         progress(0, size)
         result, seen, cursor = bytearray(), set(), 0
         while True:
