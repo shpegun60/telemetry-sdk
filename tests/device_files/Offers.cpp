@@ -94,12 +94,13 @@ using Server = tcp::DeviceServer<
 // The server and how many connections it accepted.
 template<std::size_t RxBytes>
 struct Device : Server<RxBytes> {
-	using Server<RxBytes>::DeviceServer;
+	using Base = Server<RxBytes>;
+	using Base::Base;
 	unsigned accepted = 0;
 
 	void accept() noexcept
 	{
-		Server<RxBytes>::accept();
+		Base::accept();
 		++accepted;
 	}
 };
