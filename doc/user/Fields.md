@@ -138,15 +138,41 @@ are not supported. The rules and the resource ceilings are defined by
 | Borrowed getter | `const T& get() noexcept` | `read()` returns `BorrowedValue<T>` |
 | Setter by value | `WriteResult set(T value) noexcept` | An exact native write |
 | Setter by const reference | `WriteResult set(const T& value) noexcept` | An exact native write that does not require copying the argument into the setter |
+| Setter that returns nothing | `void set(T value) noexcept` or `void set(const T& value) noexcept` | The same write, always `Applied` |
 | Const owner getter | `T Owner::get() const noexcept` or `const T& Owner::get() const noexcept` | A const owner can be bound |
 | Lvalue-qualified method | `T Owner::get() & noexcept` or a compatible `const &` method | Called on a live lvalue owner |
 
 A getter has no arguments. A setter has one argument of the getter's exact type
-and returns exactly `telemetry::WriteResult` by value. A mutable reference `T&`,
-an rvalue reference `T&&`, a volatile payload, a pointer payload, throwing
-callbacks, variadic callbacks, volatile owner methods and rvalue-qualified
-methods are rejected at compile time. A top-level const on a by-value parameter
-does not create a separate native type.
+and returns `telemetry::WriteResult` by value, or nothing. A mutable reference
+`T&`, an rvalue reference `T&&`, a volatile payload, a pointer payload, variadic
+callbacks, volatile owner methods and rvalue-qualified methods are rejected at
+compile time, with a message that names the way out: a small function or lambda
+that calls yours. `noexcept` is asked for only where exceptions are on
+([`noexcept` and exceptions](NativeApi.md#noexcept-and-exceptions)). A top-level const on a by-value
+parameter does not create a separate native type.
+
+### A setter that returns nothing
+
+An ordinary class often has `void setSpeed(float)`. It is bound as it is, and a
+write through it is `Applied` always, as a `void` Command is `Executed`: the
+library knows only that the setter ran. So a class that clamps or ignores a
+value this way says nothing about it - the client is told `Applied`, and the
+next read shows what the class kept. To say it, return `WriteResult`: from the
+class, or from a function beside it that leaves the class alone:
+
+```cpp
+ts::field("Speed",
+          []() noexcept -> float { return motor.speed(); },
+          [](float next) noexcept {
+              if (!(next >= 0.0f && next <= 3000.0f))
+                  return ts::WriteResult::InvalidValue;
+              motor.setSpeed(next);
+              return ts::WriteResult::Applied;
+          });
+```
+
+[OrdinaryClass.cpp](../../examples/user_guide/OrdinaryClass.cpp) is a complete
+program with such a class.
 
 `read()` contains no application validation. The getter has to form the needed
 value itself or return a live const reference. The setter has to check the
@@ -216,7 +242,8 @@ construction ends in `abort` and does not return a `WriteResult`.
 
 For an owning getter choose `Sig = T() noexcept`; for a borrowed getter
 `Sig = const T&() noexcept`. A setter slot has the signature
-`WriteResult(T) noexcept` or `WriteResult(const T&) noexcept`.
+`WriteResult(T) noexcept` or `WriteResult(const T&) noexcept`, or the same with
+`void`.
 
 | Slot | Declaration and bind | Ownership |
 | --- | --- | --- |

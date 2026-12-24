@@ -663,6 +663,7 @@ jobs:
           flags=()
           if [ "$MODE" = sanitized ]; then flags+=(--sanitize); fi
           python3 -B tests/core/field_variables/run.py --build-dir build/field-variables "${flags[@]}"
+          python3 -B tests/core/ordinary_class/run.py --build-dir build/ordinary-class "${flags[@]}"
       - name: Device-pushed values in the web runtime, on a device's bytes
         env:
           CXX: ${{ matrix.cxx }}
@@ -1121,6 +1122,8 @@ jobs:
         run: python3 -B tests/device_server_buffers/run.py --cxx g++ --arm-cxx arm-none-eabi-g++ --build-dir build/arm-device-server-buffers
       - name: Fields bound to variables, Cortex-M7 code
         run: python3 -B tests/core/field_variables/run.py --cxx g++ --arm-cxx arm-none-eabi-g++ --build-dir build/arm-field-variables
+      - name: A class bound as it is, Cortex-M7 images
+        run: python3 -B tests/core/ordinary_class/run.py --cxx g++ --arm-cxx arm-none-eabi-g++ --build-dir build/arm-ordinary-class
       - uses: actions/checkout@v4
         with:
           repository: shpegun60/cobs

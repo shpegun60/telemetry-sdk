@@ -12,9 +12,8 @@
  * variable, or one passed as std::cref, makes a read-only Field. An optional
  * check runs before the assignment and may refuse it; an optional
  * notification runs after it. guarded(variable, guard) takes a copy under the
- * application's guard (guard.lock() and guard.unlock(), both noexcept) for
- * every read, and assigns under it, for a value an interrupt or a DMA
- * changes. Every binding borrows the variable and the guard: both must
+ * application's guard (guard.lock() and guard.unlock()) for every read, and
+ * assigns under it, for a value an interrupt or a DMA changes. Every binding borrows the variable and the guard: both must
  * outlive the Field, and a variable is never volatile.
  */
 
@@ -54,10 +53,16 @@ template<class T>
 inline constexpr bool variableValue = variableValueType<T>();
 
 // The application's guard for a guarded variable: lock() before the copy or
-// the assignment, unlock() after it; both noexcept. A critical section, a
-// mutex or a spin lock - the Field never decides which.
+// the assignment, unlock() after it. A critical section, a mutex or a spin
+// lock - the Field never decides which.
 template<class Guard>
 concept VariableGuard = requires(Guard& guard) {
+	guard.lock();
+	guard.unlock();
+};
+
+template<class Guard>
+concept NoexceptGuard = requires(Guard& guard) {
 	{ guard.lock() } noexcept;
 	{ guard.unlock() } noexcept;
 };
@@ -311,8 +316,8 @@ struct ErasedBinding<VariableSetter<T, NoGuard, NoCheck, NoNotification>> {
 	}
 };
 
-// A check has a Field setter's shape: one argument, the exact value by value
-// or const reference, telemetry::WriteResult returned, noexcept.
+// A check takes the exact value by value or const reference and returns
+// telemetry::WriteResult: one that returned nothing could refuse nothing.
 template<class Binding, class Value>
 consteval bool checkHook()
 {
@@ -320,15 +325,17 @@ consteval bool checkHook()
 		using Shape = reflection::EndpointTraits<reflection::EndpointKind::Field,
 		                                         typename Binding::Signature>;
 		static_assert(std::is_same_v<typename Shape::Result, telemetry::WriteResult>,
-		              "A variable Field's check must return telemetry::WriteResult");
-		static_assert(
-		    Shape::Callable::arity == 1 && std::is_same_v<typename Shape::Request, Value>,
-		    "A variable Field's check must accept the variable's type by value or const reference");
+		              "A variable Field's check must return telemetry::WriteResult: Applied lets "
+		              "the write go on, any other value refuses it; a function that only follows "
+		              "the value goes to onWrite()");
+		static_assert(Shape::Callable::arity == 1 && std::is_same_v<typename Shape::Request, Value>,
+		              "A variable Field's check must accept the variable's type by value or const "
+		              "reference: bind a function or lambda that takes it and converts");
 	}
 	return true;
 }
 
-// A notification takes the value now held and returns nothing, noexcept.
+// A notification takes the value now held and returns nothing.
 template<class Binding, class Value>
 consteval bool appliedHook()
 {
@@ -336,10 +343,12 @@ consteval bool appliedHook()
 		using Shape = reflection::EndpointTraits<reflection::EndpointKind::Command,
 		                                         typename Binding::Signature>;
 		static_assert(std::is_void_v<typename Shape::Result>,
-		              "A variable Field's notification must return void");
+		              "A variable Field's notification must return void: bind a function or lambda "
+		              "that drops the answer, or refuse a value in check()");
 		static_assert(
 		    Shape::Callable::arity == 1 && std::is_same_v<typename Shape::Request, Value>,
-		    "A variable Field's notification must accept the variable's type by value or const reference");
+		    "A variable Field's notification must accept the variable's type by value or const "
+		    "reference: bind a function or lambda that takes it and converts");
 	}
 	return true;
 }
@@ -356,7 +365,14 @@ template<class Variable, class Guard>
              detail::WrappedVariable<std::remove_cvref_t<Variable>>::value)
 [[nodiscard]] constexpr auto guarded(Variable&& variable, Guard& guard) noexcept
 {
-	static_assert(detail::VariableGuard<Guard>, "A guard needs lock() and unlock(), both noexcept");
+	static_assert(
+	    detail::VariableGuard<Guard>,
+	    "A guard needs lock() and unlock(): put a guard with other names in a small struct "
+	    "that has them");
+	static_assert(!TELEMETRY_REQUIRE_NOEXCEPT || !detail::VariableGuard<Guard> ||
+	                  detail::NoexceptGuard<Guard>,
+	              "A guard needs lock() and unlock(), both noexcept: write noexcept after their "
+	              "parameters, or set TELEMETRY_REQUIRE_NOEXCEPT to 0");
 	if constexpr (detail::WrappedVariable<std::remove_cvref_t<Variable>>::value) {
 		using T = std::remove_reference_t<decltype(variable.get())>;
 		return detail::GuardedVariable<T, Guard>{std::addressof(variable.get()),

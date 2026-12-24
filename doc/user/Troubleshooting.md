@@ -108,10 +108,11 @@ callback's signature:
 
 | Check | The right form |
 | --- | --- |
-| Getter | `T()` or `const T&()`, `noexcept` |
-| Setter | `WriteResult(T)` / `WriteResult(const T&)`, `noexcept` |
-| Command | `CommandResult()` / `CommandResult(Request)` / `CommandResult(const Request&)`, or `void` for always Executed, `noexcept` |
-| Service | 0 or 1 aggregate Request; an aggregate or void Response, or a supported Service result wrapper, `noexcept` |
+| Getter | `T()` or `const T&()` |
+| Setter | `WriteResult(T)` / `WriteResult(const T&)`, or `void` for always Applied |
+| Command | `CommandResult()` / `CommandResult(Request)` / `CommandResult(const Request&)`, or `void` for always Executed |
+| Service | 0 or 1 aggregate Request; an aggregate or void Response, or a supported Service result wrapper |
+| `noexcept` | On each of them where exceptions are on, unless `TELEMETRY_REQUIRE_NOEXCEPT` is 0 ([why](NativeApi.md#noexcept-and-exceptions)) |
 | Owner | A live object lvalue; `OwnerSlot<T>` for an explicit rebind |
 | Request | One supported aggregate, not a list of numbers and not a raw pointer |
 

@@ -123,7 +123,9 @@ def main():
         if opt == 'O2':
             for case, diagnostic in DIAGNOSTICS.items():
                 run([flag for flag in flags if flag != '-fstack-usage'] +
-                    ['-'+opt, f'-DCASE={case}', '-fsyntax-only', HERE/'Negative.cpp'],
+                    # noexcept is asked for here, with exceptions off too.
+                    ['-'+opt, f'-DCASE={case}', '-DTELEMETRY_REQUIRE_NOEXCEPT=1', '-fsyntax-only',
+                     HERE/'Negative.cpp'],
                     f'negative-{case}', diagnostic)
 
     if args.arm:

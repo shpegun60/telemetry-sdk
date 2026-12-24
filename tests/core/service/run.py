@@ -26,7 +26,7 @@ DIAGNOSTICS = {
     7: r"deleted function",
     8: r"deleted function",
     9: r"no matching function",
-    10: r"Endpoint method must be noexcept-invocable on this owner",
+    10: r"Endpoint method cannot be called on this owner",
     11: r"deleted function",
     12: r"deleted function",
     13: r"no matching function|deleted function",
@@ -145,7 +145,8 @@ def main() -> None:
                 f"compile-{optimization}-ServiceProbe")
             run([str(program)], f"execute-{optimization}-ServiceProbe")
 
-    negative_flags = [flag for flag in flags if flag != "-fstack-usage"]
+    # noexcept is asked for here, with exceptions off too.
+    negative_flags = [flag for flag in flags if flag != "-fstack-usage"] + ["-DTELEMETRY_REQUIRE_NOEXCEPT=1"]
     for case, diagnostic in DIAGNOSTICS.items():
         run(negative_flags + ["-O2", f"-DCASE={case}", "-fsyntax-only",
                               str(SOURCES / "ServiceNegative.cpp")],

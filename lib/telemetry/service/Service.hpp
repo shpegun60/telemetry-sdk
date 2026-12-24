@@ -66,9 +66,11 @@ struct Shape : reflection::EndpointTraits<reflection::EndpointKind::Service, Sig
 	static_assert(!Base::wrapsBorrowedServiceResult || !std::is_void_v<Response>,
 	              "Borrowed Service response must be a non-void aggregate");
 	static_assert(std::is_void_v<Request> || Type<Request>::kind == TypeKind::Struct,
-	              "Service request must be an aggregate struct or void");
+	              "Service request must be an aggregate struct or void: put a single value in a "
+	              "struct of its own");
 	static_assert(std::is_void_v<Response> || Type<Response>::kind == TypeKind::Struct,
-	              "Service response must be an aggregate struct or void");
+	              "Service response must be an aggregate struct or void: put a single value in a "
+	              "struct of its own");
 	static_assert(
 	    Base::wrapsServiceResult ? std::is_same_v<Result, WrappedResult>
 	    : Base::borrowsResponse
@@ -216,7 +218,9 @@ template<class Callable>
 [[nodiscard]] constexpr auto service(detail::Name name, Callable callable) noexcept
 {
 	using Function = decltype(+callable);
-	static_assert(noexcept(+callable), "Service function-pointer conversion must be noexcept");
+	static_assert(!TELEMETRY_REQUIRE_NOEXCEPT || noexcept(+callable),
+	              "Service function-pointer conversion must be noexcept: write noexcept after it, "
+	              "or set TELEMETRY_REQUIRE_NOEXCEPT to 0");
 	return ServiceDefinition{name, detail::RuntimeFunction<Function>{+callable}};
 }
 

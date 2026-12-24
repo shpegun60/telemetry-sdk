@@ -47,9 +47,11 @@ public:
 	// that returns has done its work, and answers Executed.
 	static_assert(std::is_same_v<typename Shape::Result, telemetry::CommandResult> ||
 	                  std::is_void_v<typename Shape::Result>,
-	              "A Command returns telemetry::CommandResult, or void for always Executed");
+	              "A Command returns telemetry::CommandResult, or void for always Executed: bind a "
+	              "function or lambda that turns any other answer into one of them");
 	static_assert(std::is_void_v<Request> || Type<Request>::kind == TypeKind::Struct,
-	              "Command request must be an aggregate struct or void");
+	              "Command request must be an aggregate struct or void: put a single value in a "
+	              "struct of its own");
 
 	constexpr CommandDefinition(detail::Name name, Binding binding) noexcept
 	    : name_(name), binding_(binding)

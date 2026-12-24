@@ -19,6 +19,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples/user_guide"
 SUPPORT = {
+    "OrdinaryClass": [],
     "NativeOnly": [],
     "QuickStart": ["lib/telemetry/abi/StructuredAbi.cpp", "lib/telemetry/model/Adapter.cpp"],
     "Native": ["lib/telemetry/abi/StructuredAbi.cpp", "lib/telemetry/model/Adapter.cpp"],
@@ -49,17 +50,28 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def check_quick_start_parity():
+def check_front_page_parity(name):
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    start, end = "<!-- quickstart:begin -->", "<!-- quickstart:end -->"
+    start, end = f"<!-- {name.lower()}:begin -->", f"<!-- {name.lower()}:end -->"
     if readme.count(start) != 1 or readme.count(end) != 1:
-        raise RuntimeError("Expected exactly one marked README quick start")
+        raise RuntimeError(f"Expected exactly one marked {name} in the README")
     marked = readme.split(start, 1)[1].split(end, 1)[0]
     block = re.fullmatch(r"\s*```cpp\n(.*?)\n```\s*", marked, re.S)
-    source = (EXAMPLES / "QuickStart.cpp").read_text(encoding="utf-8")
+    source = (EXAMPLES / (name + ".cpp")).read_text(encoding="utf-8")
     if not block or block[1] + "\n" != source:
-        raise RuntimeError("README quick start differs from QuickStart.cpp")
+        raise RuntimeError(f"The README's {name} differs from {name}.cpp")
     return hashlib.sha256(source.encode("utf-8")).hexdigest()
+
+
+def check_first_program():
+    """The front page begins with a class left as it is: no word of telemetry in it."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    if readme.find("```cpp") != readme.find("```cpp", readme.find("<!-- ordinaryclass:begin -->")):
+        raise RuntimeError("OrdinaryClass.cpp is not the README's first program")
+    source = (EXAMPLES / "OrdinaryClass.cpp").read_text(encoding="utf-8")
+    motor = re.search(r"^class Motor \{\n.*?^\};\n", source, re.S | re.M)
+    if not motor or re.search(r"\bts::|telemetry|noexcept|Result", motor[0]):
+        raise RuntimeError("OrdinaryClass.cpp's class is not an ordinary one")
 
 
 def check_loop_parity():
@@ -136,7 +148,9 @@ def main():
     try:
         if {path.stem for path in EXAMPLES.glob("*.cpp")} != set(SUPPORT):
             raise RuntimeError("User-guide example coverage changed")
-        report["readme_quickstart_lf_sha256"] = check_quick_start_parity()
+        check_first_program()
+        report["readme_ordinary_class_lf_sha256"] = check_front_page_parity("OrdinaryClass")
+        report["readme_quickstart_lf_sha256"] = check_front_page_parity("QuickStart")
         report["tcp_readme_loop_sha256"] = check_loop_parity()
         report["compiler_version"] = run([compiler, "--version"], "compiler").strip()
         macros = run([compiler, "-std=c++20", "-UNDEBUG", "-dM", "-E", "-x", "c++", "-"],
@@ -180,9 +194,9 @@ def main():
                 if args.arm:
                     continue
                 result = run([program], "execute-" + name)
-                if name == "QuickStart":
+                if name in ("OrdinaryClass", "QuickStart"):
                     if result.strip():
-                        raise RuntimeError("QuickStart emitted unexpected output")
+                        raise RuntimeError(name + " emitted unexpected output")
                     entry["assertions"] = "enabled; individual runtime assertion counts are not reported"
                 elif name == "Native":
                     if result.strip() != "Native API guide: examples passed":

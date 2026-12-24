@@ -18,6 +18,7 @@
 #define TELEMETRY_CALLABLE_HPP
 #pragma once
 
+#include "../Config.hpp"
 #include "detail/CallableTraitsAdapter.hpp"
 
 #include <tuple>
@@ -132,19 +133,27 @@ struct EndpointTraits {
 	static constexpr bool borrowsResponse =
 	    Kind == EndpointKind::Service && (borrowsResult || wrapsBorrowedServiceResult);
 
-	static_assert(Callable::isNoexcept, "Structured endpoints must be noexcept");
-	static_assert(!Callable::isVariadic, "Structured endpoints cannot be variadic");
-	static_assert(!Callable::isVolatile, "Volatile owner methods are unsupported");
+	static_assert(!TELEMETRY_REQUIRE_NOEXCEPT || Callable::isNoexcept,
+	              "Structured endpoints must be noexcept: write noexcept after the parameters, or "
+	              "set TELEMETRY_REQUIRE_NOEXCEPT to 0 to bind a function as it is (an exception "
+	              "that leaves it then ends the program)");
+	static_assert(!Callable::isVariadic, "Structured endpoints cannot be variadic: bind a function "
+	                                     "or lambda with one parameter that calls this one");
+	static_assert(!Callable::isVolatile, "Volatile owner methods are unsupported: bind a function "
+	                                     "or lambda that calls the method");
 	static_assert(Callable::refQualifier != RefQualifier::RValue,
-	              "Rvalue-qualified owner methods are unsupported");
+	              "Rvalue-qualified owner methods are unsupported: bind a function or lambda that "
+	              "calls the method");
 	static_assert(Callable::arity <= 1, "Use one request structure instead of multiple parameters");
 	static_assert(
 	    Callable::arity > 1 || RequestShape::supported,
-	    "Request must be by value or const lvalue reference, never volatile or a pointer");
+	    "Request must be by value or const lvalue reference, never volatile or a pointer: bind a "
+	    "function or lambda that takes it so and calls this one");
 	static_assert(
 	    (!std::is_reference_v<Result> || borrowsResult) && !std::is_pointer_v<Result> &&
 	        !std::is_pointer_v<Response> && !std::is_reference_v<Response>,
-	    "Response must be a value or void, or an exact const lvalue reference; pointers and other references are unsupported");
+	    "Response must be a value or void, or an exact const lvalue reference; pointers and other "
+	    "references are unsupported: bind a function or lambda that returns the value");
 };
 
 } // namespace reflection

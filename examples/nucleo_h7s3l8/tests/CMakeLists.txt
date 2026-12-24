@@ -30,6 +30,8 @@ foreach(variant my_device my_device_slow my_device_readme)
   list(APPEND BOARD_TARGETS ${target})
   add_executable(${target} MyDevice.cpp ${BOARD_SOURCES})
   target_compile_definitions(${target} PRIVATE TELEMETRY_NUCLEO_MY_DEVICE=1
+    # The page's lines are written for the board, which has no exceptions.
+    TELEMETRY_REQUIRE_NOEXCEPT=0
     TELEMETRY_NUCLEO_SLOW_SETTER_MS=$<IF:$<STREQUAL:${variant},my_device_slow>,1000,0>
     MY_DEVICE_README_LINES=$<STREQUAL:${variant},my_device_readme>)
   target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/fake_hal"

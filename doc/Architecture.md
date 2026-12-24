@@ -78,7 +78,7 @@ flowchart TD
 
 | Endpoint | Request | Native output |
 | --- | --- | --- |
-| Field | A getter without arguments; an optional setter with exact `T` or `const T&` | An owning `optional<T>` or `BorrowedValue<T>`; the setter returns `WriteResult` |
+| Field | A getter without arguments; an optional setter with exact `T` or `const T&` | An owning `optional<T>` or `BorrowedValue<T>`; the setter returns `WriteResult`, or `void` for always Applied |
 | Command | None or one aggregate Request | `CommandResult` |
 | Service | None or one aggregate Request | An owning `ServiceResult<Response>`, a borrowed `BorrowedServiceResult<Response>` or a void result |
 

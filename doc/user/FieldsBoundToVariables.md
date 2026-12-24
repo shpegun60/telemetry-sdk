@@ -78,6 +78,8 @@ no check. Both forms make the same Field, of the same type.
   result and leaves the variable as it was.
 - The notification, `void(const T&) noexcept`, runs after the assignment with
   the value now held - to recompute what depends on it.
+- `noexcept` is asked for as of any bound function, where exceptions are on
+  ([`noexcept` and exceptions](NativeApi.md#noexcept-and-exceptions)).
 - Each is bound as a getter or setter is: a function pointer is copied, a
   capture-free lambda becomes one, a named functor or `std::ref(functor)` is
   borrowed, a slot is borrowed ([binding forms](Fields.md#3-усі-форми-declaration)).
@@ -97,8 +99,8 @@ telemetry operations, that is the cheapest and right choice.
 `ts::guarded(variable, guard)` is a **snapshot**: every read copies the whole
 value with `guard.lock()` held and lets it go after the copy, and every write
 assigns under it. The guard is the application's - a critical section, a
-mutex, a spin lock; the Field only needs `lock()` and `unlock()`, both
-`noexcept`, and borrows it. `read()` then returns an owning `std::optional<T>`,
+mutex, a spin lock; the Field only needs `lock()` and `unlock()` and borrows
+it. `read()` then returns an owning `std::optional<T>`,
 and the encoded read copies into the Workspace before encoding.
 `ts::guarded(std::cref(variable), guard)` is a read-only snapshot. The check
 and the notification run outside the guard.
@@ -112,8 +114,8 @@ and the notification run outside the guard.
 
 ## Writing a guard
 
-A guard is any object with `lock()` and `unlock()`, both `noexcept`; the
-Field borrows it, so it lives as long as the Field - an `inline` object
+A guard is any object with `lock()` and `unlock()`, both `noexcept` where
+exceptions are on ([`noexcept` and exceptions](NativeApi.md#noexcept-and-exceptions)); the Field borrows it, so it lives as long as the Field - an `inline` object
 beside the variable is the simple way. What it locks out is the writer of
 the variable, so the guard follows the writer:
 

@@ -15,6 +15,8 @@ Complete programs to copy:
 
 - [NativeOnly.cpp](../../examples/user_guide/NativeOnly.cpp): one local Field,
   Command and Service; no Model or Workspace, no transport or files.
+- [OrdinaryClass.cpp](../../examples/user_guide/OrdinaryClass.cpp): a class that
+  knows nothing of telemetry, bound as it is.
 - [QuickStart.cpp](../../examples/user_guide/QuickStart.cpp): a first Field,
   Command and Service in one group, named handles and a member's path in one
   file.
@@ -196,7 +198,7 @@ changing state; return `InvalidValue` when the new value is not acceptable.
 | To declare | Callback signature | What the native telemetry API returns |
 | --- | --- | --- |
 | A read-only Field | `T getter() noexcept` | `std::optional<T>` |
-| A read/write Field | Getter + `WriteResult setter(T)` or `setter(const T&)` | Optional value / `WriteResult` |
+| A read/write Field | Getter + `WriteResult setter(T)` or `setter(const T&)`, or `void setter(T)` for always Applied | Optional value / `WriteResult` |
 | A large Field without a result copy | `const T& getter() noexcept` | `BorrowedValue<T>` |
 | A Command without a request | `CommandResult action() noexcept`, or `void action() noexcept` for always Executed | `CommandResult` |
 | A Command with a request | `CommandResult action(const Request&) noexcept` | `CommandResult` |
@@ -204,7 +206,8 @@ changing state; return `InvalidValue` when the new value is not acceptable.
 | A Service that may refuse | `ServiceResult<Response> query(...) noexcept` | The same owning result |
 | A Service with an existing response object | `const Response& query(...) noexcept` | `BorrowedServiceResult<Response>` |
 
-The shortened setter signatures in the table must be `noexcept` too. The Request
+`noexcept` is asked for where exceptions are on, on the shortened signatures too
+([`noexcept` and exceptions](NativeApi.md#noexcept-and-exceptions)). The Request
 of a Command or a Service is one aggregate struct or none; a Service's Response
 is an aggregate struct or void. A Field takes bool, numbers, enums,
 `std::array` and supported aggregates. To pass a Command several arguments, put
@@ -398,7 +401,7 @@ different getters atomic.
 
 1. The ready QuickStart builds with your compiler and runs without an error.
 2. The device class and every DTO it needs are ordinary C++ types; callbacks
-   are `noexcept`.
+   are `noexcept` where exceptions are on.
 3. A Field's getter and setter work with one canonical `T`.
 4. Objects, names, the Model and the Workspace's backing storage live long
    enough; the real caller checks results.

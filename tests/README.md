@@ -7,7 +7,7 @@ stands at the part it is about.
 
 | Part | Suites |
 | --- | --- |
-| `lib/telemetry`: Model, Fields, Commands, Services | [core/endpoints](core/endpoints/run.py), [core/model](core/model/run.py), [core/service](core/service/run.py), [core/group_tree](core/group_tree/README.md), [core/traversal](core/traversal/README.md), [core/borrowed](core/borrowed/README.md), [core/ergonomics](core/ergonomics/README.md), [core/field_variables](core/field_variables/README.md), [docs](docs/README.md), [core/scalability](core/scalability/README.md) |
+| `lib/telemetry`: Model, Fields, Commands, Services | [core/endpoints](core/endpoints/run.py), [core/model](core/model/run.py), [core/service](core/service/run.py), [core/group_tree](core/group_tree/README.md), [core/traversal](core/traversal/README.md), [core/borrowed](core/borrowed/README.md), [core/ergonomics](core/ergonomics/README.md), [core/field_variables](core/field_variables/README.md), [core/ordinary_class](core/ordinary_class/run.py), [docs](docs/README.md), [core/scalability](core/scalability/README.md) |
 | `lib/telemetry`: types, reflection, codec, encoded dispatch | [core/types](core/types/run.py), [core/reflection](core/reflection/run.py), [core/facade](core/facade/run.py), [core/registry](core/registry/run.py), [core/codec](core/codec/README.md), [core/encoded_dispatch](core/encoded_dispatch/README.md), [runtime_schema](runtime_schema/README.md) |
 | `lib/telemetry`: descriptor and Values | [core/descriptor_core](core/descriptor_core/README.md), [core/descriptor](core/descriptor/README.md), [core/type_names](core/type_names/README.md), [resources/providers](resources/providers/README.md), [core/value_limits](core/value_limits/README.md), [field_by_hand](field_by_hand/README.md) |
 | `lib/telemetry`: contract, build and size | [core/freeze](core/freeze/README.md), [core/qualification](core/qualification/README.md), [core/mcu](core/mcu/README.md), [component_sets](component_sets/README.md), [manual_integration](manual_integration/README.md), [modules](modules/README.md), [sdk_packages](sdk_packages/README.md), [sdk_metadata](sdk_metadata/README.md), [stack_measure](stack_measure/README.md) |
@@ -48,6 +48,7 @@ check the examples of the same names.
 | [core/ergonomics](core/ergonomics/README.md) | the ergonomic helpers against the manual forms, and their ARM code |
 | [core/facade](core/facade/run.py) | the reflection facade and the rules for callables |
 | [core/field_variables](core/field_variables/README.md) | Fields bound to variables |
+| [core/ordinary_class](core/ordinary_class/run.py) | A class that knows nothing of telemetry, bound as it is: setters that return nothing, functions without `noexcept`, exceptions on and off, and what stays refused |
 | [core/freeze](core/freeze/README.md) | the frozen API, type, status, limit and wire contract |
 | [core/group_tree](core/group_tree/README.md) | a Model mounted from branch files, path access and named endpoint handles |
 | [core/ids_and_slots](core/ids_and_slots/README.md) | IDs, slots, numeric conversions and delegates |

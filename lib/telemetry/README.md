@@ -91,12 +91,14 @@ mode to native calls.
 ## Native API
 
 A Field getter returns an unqualified supported `T` by value or borrows `const T&`. Its optional
-setter takes exactly `T` or `const T&` and returns `WriteResult`. A Command
-takes no argument or one aggregate request and returns `CommandResult`.
+setter takes exactly `T` or `const T&` and returns `WriteResult`, or `void` for always
+`Applied`. A Command takes no argument or one aggregate request and returns
+`CommandResult`, or `void` for always `Executed`.
 A Service takes no argument or one aggregate request and returns an aggregate response,
 `void`, `ServiceResult<T>`, `const T&`, or `BorrowedServiceResult<T>` for an existing
 aggregate response with an application status.
-Callbacks are `noexcept`.
+Callbacks are `noexcept` where exceptions are on
+([the switch](../../doc/user/NativeApi.md#noexcept-and-exceptions)).
 Known functions and methods use `field<getter, setter>`, `command<target>`
 and `service<target>`; parameter forms accept native function pointers,
 capture-free lambdas, stable callable lvalues and slots.

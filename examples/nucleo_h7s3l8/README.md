@@ -214,8 +214,8 @@ were. `-SlowSetterMs 1000` makes the setter of `BlinkPeriod` wait, to break the 
 [Helpers.hpp](my_device/Helpers.hpp) holds the ADC driver and the setting with a range.
 
 The announced limits are those of the profile: 2016 bytes each way for a Batch, 130 and 514 for a
-ReadMany. The image takes 37,900 bytes of the 64 KiB flash and 28,940 bytes of AXI SRAM (CubeIDE GCC
-14.3, offline, 23 December 2026). ADC1 runs on the 24 MHz crystal, so nothing of the clock tree changes.
+ReadMany. The image takes 38,068 bytes of the 64 KiB flash and 28,908 bytes of AXI SRAM (CubeIDE GCC
+14.3, offline, 24 December 2026). ADC1 runs on the 24 MHz crystal, so nothing of the clock tree changes.
 
 ## Host contract checks
 

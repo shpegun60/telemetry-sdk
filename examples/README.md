@@ -19,7 +19,7 @@ required only by the examples that explicitly select them.
 | --- | --- |
 | Connect a browser to the reference WebSocket server with an owned Session | [Connection Session](connection_session/README.md), no GUI package required |
 | Build the Model from one file per subsystem, with named handles, paths and type names | [Group tree](group_tree/README.md), `group_tree/CMakeLists.txt` |
-| A first Model: one group, handles and a member path | [User-guide programs](user_guide/README.md); start with `QuickStart.cpp`, no Qt or transport |
+| A first Model: one group, handles and a member path | [User-guide programs](user_guide/README.md); start with `OrdinaryClass.cpp`, then `QuickStart.cpp`; no Qt or transport |
 | Local Native Field, Command and Service without a Model | [User-guide programs](user_guide/README.md), `NativeOnly.cpp` |
 | Integrate your device class and receive complete requests | [Device integration](device_integration/README.md), `device_integration/CMakeLists.txt`; one group, `device`, with handles for the facade |
 | The device's owner loop over a socket: `receive`, `outgoing`, `sent`, a request that must wait | [Device server loop](device_server_loop/README.md), compiled and run by `tests/docs/run.py` |

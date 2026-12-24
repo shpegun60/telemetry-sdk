@@ -142,18 +142,35 @@ if (value) {
 }
 ```
 
-A getter, setter, Command and Service must be `noexcept`. This is checked from
-the signature; a function that may throw is not an endpoint of this API.
-`noexcept` does not remove the need to validate arguments and return a
-refusal: an ordinary refusal is described by a result or status, not by an
-exception.
-
 Endpoint and group names are non-empty NUL-terminated UTF-8 strings of up to
 4096 bytes. String literals are the simplest choice. The factory checks the
 form of the name but stores its address: the name must live and stay stable as
 long as the declaration is reachable. Do not pass `temporaryString.c_str()`.
 For an invalid runtime name the contract terminates execution; an invalid
 constexpr name does not compile.
+
+### `noexcept` and exceptions
+
+The library calls every bound function - a getter, a setter, a check, a
+notification, a Command, a Service, a guard's `lock()` and `unlock()` - from
+`noexcept` code. An exception that leaves one is reported to nobody: it ends the
+program through `std::terminate`. An ordinary refusal is a result or a status,
+not an exception.
+
+- **Exceptions off** (`-fno-exceptions`, as firmware is usually built): nothing
+  can be thrown, so a function is bound as it is written, with `noexcept` or
+  without.
+- **Exceptions on**: the build asks for `noexcept` on every bound function and
+  names the one without it. The word says that somebody thought of it.
+- **`TELEMETRY_REQUIRE_NOEXCEPT`** ([Config.hpp](../../lib/telemetry/Config.hpp))
+  says it outright, in `telemetry_config.hpp` or with `-D`: 1 asks always, 0
+  never. One Model is often built for the board and for a host test; set it to 0
+  for the test, or write `noexcept` in the class.
+
+The switch changes no type and no code, so units built with different values
+link. The signatures in these documents are written with `noexcept`, as both
+builds take them. A callable slot is always declared with it,
+`FunctionSlot<float() noexcept>`, and takes only a function that has it.
 
 <a id="2-native-тип-і-wire-тип"></a>
 
@@ -343,12 +360,17 @@ rejected. For the owning form the native return must be an unqualified `T`; a
 visible top-level cv/ref in the signature is not used as an alternative
 owning policy.
 
-A setter must return exactly `telemetry::WriteResult` and accept the same `T`:
+A setter accepts the same `T` and returns `telemetry::WriteResult`, or nothing:
 
 ```cpp
 WriteResult set(T value) noexcept;
 WriteResult set(const T& value) noexcept;
+void set(T value) noexcept;        // always Applied
+void set(const T& value) noexcept; // always Applied
 ```
+
+A setter that returns nothing has no way to refuse
+([Fields](Fields.md#a-setter-that-returns-nothing)).
 
 Changing the type in the setter, for example a `float` getter and a `double`
 setter, is not an implicit-conversion contract. Getter and setter must match.
@@ -404,6 +426,7 @@ The allowed forms:
 CommandResult reset() noexcept;
 CommandResult configure(Request request) noexcept;
 CommandResult configure(const Request& request) noexcept;
+void clear() noexcept; // always Executed; with a Request too
 ```
 
 A Request must be a supported aggregate struct, not a scalar, an enum or a

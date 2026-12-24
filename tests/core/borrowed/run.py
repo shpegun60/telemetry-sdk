@@ -264,6 +264,7 @@ def main():
                             row['failure_factory_runtime_controls'] = 'performed by ELF host roles; no desktop abort dialogs requested'
                 report['runs'].append(row)
     syntax = [flag for flag in flags if flag != '-fstack-usage']
+    syntax += ['-DTELEMETRY_REQUIRE_NOEXCEPT=1']  # noexcept is asked for here, with exceptions off too
     for case, diagnostic in DIAGNOSTICS.items():
         run(syntax + ['-O2', f'-DCASE={case}', '-fsyntax-only', source('Negative')], 'negative-' + str(case), diagnostic)
 

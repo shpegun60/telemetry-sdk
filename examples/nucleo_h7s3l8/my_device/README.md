@@ -42,7 +42,7 @@ it and read them over the link.
 
 <!-- lines: values -->
 ```cpp
-inline std::uint32_t uptimeSeconds() noexcept { return HAL_GetTick() / 1000; }
+inline std::uint32_t uptimeSeconds() { return HAL_GetTick() / 1000; }
 ```
 <!-- lines: list -->
 ```cpp
@@ -102,7 +102,7 @@ what is outside.
 
 <!-- lines: values -->
 ```cpp
-inline void clearCounts() noexcept { blinkPeriodWrites = toggleLampRuns = 0; }
+inline void clearCounts() { blinkPeriodWrites = toggleLampRuns = 0; }
 ```
 <!-- lines: list -->
 ```cpp
@@ -119,7 +119,6 @@ A Command may take values and may refuse: [Commands](../../../doc/user/Commands.
 | --- | --- |
 | `expected ')' before 'ts'` or `before 'setting'` | the line above has no comma at its end |
 | `was not declared in this scope` | a misspelt name, or the line in the list stands but the one with the values does not |
-| `must be noexcept` | write `noexcept` after the `()` of your function |
 | `boundDoesNotFitType` | the range does not fit the variable: `setting<-10, 10>` needs a signed one |
 | `defaultOutsideRange` | the default value lies outside the range |
 | `duplicateGroupTreeName` | two lines in the list have the same name in quotes |
@@ -145,9 +144,9 @@ another way (jumper for the 5 V source, ST's manual UM3276) and pull the cable.
 
 ## Good to know
 
-- **Room.** Of 65,536 bytes of flash the build takes 37,900 and leaves 27,636; of
-  466,944 bytes of RAM it takes 28,940. The
-  four lines of this page cost 1,128 bytes of flash together.
+- **Room.** Of 65,536 bytes of flash the build takes 38,068 and leaves 27,468; of
+  466,944 bytes of RAM it takes 28,908. The
+  four lines of this page cost 1,392 bytes of flash together.
 - **Taken pins.** PD8 and PD9 are the serial port, PD10 and PD13 the two lamps, PB7 the red one.
   Lamps and the button (PC13, low while pressed) are named in ST's `Drivers/BSP/STM32H7RSxx_Nucleo`.
 - **Nothing is kept.** A setting is back at its first value after a reset.

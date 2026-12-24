@@ -161,10 +161,10 @@ no-response `telemetry::Void` is an alias of `void`. An empty struct remains a
 struct, although its wire payload may have zero bytes.
 
 Not supported are pointers, a mutable or rvalue-reference request, a volatile
-payload, two or more arguments, a variadic or throwing callback, a volatile
-owner method, an rvalue-qualified owner method, a mutable-reference or
-rvalue-reference response, and a reference to a result wrapper. A result
-wrapper has to be returned exactly by value: `ServiceResult<Reply>` or
+payload, two or more arguments, a variadic callback, a volatile owner method, an
+rvalue-qualified owner method, a mutable-reference or rvalue-reference response,
+and a reference to a result wrapper. `noexcept` is asked for only where exceptions
+are on ([`noexcept` and exceptions](NativeApi.md#noexcept-and-exceptions)). A result wrapper has to be returned exactly by value: `ServiceResult<Reply>` or
 `BorrowedServiceResult<Reply>`. A plain response has to be an unqualified
 `Reply`, an exact `const Reply&`, or void.
 
@@ -209,9 +209,8 @@ capturing callable cannot become a borrowed endpoint. The Service factory also
 has separate guards for an explicit owner type and for braced arguments;
 prefer ordinary deduction.
 
-A const owner or callable keeps its constness: the binding has to be
-noexcept-invocable on the actual object. Noexcept lvalue-qualified methods are
-supported. An overloaded method needs an exact member pointer chosen. An
+A const owner or callable keeps its constness: the binding has to be callable on
+the actual object. Lvalue-qualified methods are supported. An overloaded method needs an exact member pointer chosen. An
 ordinary class callable must have an unambiguous signature; a generic or
 overloaded callable can
 resolve against the exact slot signature or be wrapped in a typed lambda

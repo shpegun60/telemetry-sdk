@@ -5,16 +5,18 @@
 errors, plus the complete multi-file
 [`device_integration`](../../examples/device_integration/README.md) application
 and the [`group_tree`](../../examples/group_tree/README.md) branch-file layout.
-Host mode executes all eleven programs. `Native.cpp` keeps its runtime
-assertions enabled through `-UNDEBUG`, as does `QuickStart.cpp`; a preprocessor
+Host mode executes every program. `Native.cpp` keeps its runtime
+assertions enabled through `-UNDEBUG`, as do `OrdinaryClass.cpp` and
+`QuickStart.cpp`; a preprocessor
 control verifies that `NDEBUG` is absent and `assert` remains defined. The Native example reports
 completion, while NativeOnly, Resources, Encoded, Ergonomics, FlatNative, Codec, DeviceIntegration and GroupTree
 report their executed check counts.
-The runner records those counts without claiming per-assert counts for Native
-or QuickStart. ResourceClient executes complete client/server operations and
-reports completion after checking outcomes. It also requires exact text agreement between `QuickStart.cpp`
-and the root README's marked `quickstart:begin` / `quickstart:end` C++ block,
-normalizing only platform line endings.
+The runner records those counts without claiming per-assert counts for Native,
+OrdinaryClass or QuickStart. ResourceClient executes complete client/server operations and
+reports completion after checking outcomes. It also requires exact text agreement between `OrdinaryClass.cpp` and
+`QuickStart.cpp` and the root README's marked C++ blocks (`ordinaryclass:begin`,
+`quickstart:begin`), normalizing only platform line endings. `OrdinaryClass.cpp`
+is the README's first program, and its class has no word of telemetry in it.
 
 ```sh
 python tests/docs/run.py --cxx g++ --build-dir build/docs
@@ -25,7 +27,7 @@ python tests/docs/run.py --cxx arm-none-eabi-g++ --arm --build-dir build/docs-ar
 
 Select the actual compiler on the machine. `--build-dir` is required and may
 point outside the checkout. Sanitizers are a host execution mode. ARM mode
-compiles and links all eleven programs at `-O2` and `-Os` with newlib-nano and
+compiles and links every program at `-O2` and `-Os` with newlib-nano and
 nosys; it executes no image and connects to no board. `--null-checks` retains
 the existing null-check compiler mode in either host or ARM builds.
 

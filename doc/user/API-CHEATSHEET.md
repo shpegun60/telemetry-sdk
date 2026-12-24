@@ -11,7 +11,8 @@
 named objects of [group_tree](../../examples/group_tree/README.md); the
 fragments of the [Runtime ID](#runtime-id) section take the model's catalogs;
 [Native.cpp](../../examples/user_guide/Native.cpp) is built on the group tree.
-Every callback is `noexcept`; owners, names and slots outlive the Model.
+Every callback is `noexcept` where exceptions are on
+([the switch](NativeApi.md#noexcept-and-exceptions)); owners, names and slots outlive the Model.
 
 One operation on the device, in Static C++, in TS/JS and in the Dynamic client
 is summarized in [the API Map's table](APIOverview.md#one-operation-in-four-places).
@@ -35,7 +36,7 @@ is summarized in [the API Map's table](APIOverview.md#one-operation-in-four-plac
 
 ```cpp
 // A definition: a name + a binding; it goes straight into ts::group.
-ts::field<&Device::readVoltage, &Device::writeVoltage>("Voltage", device);
+ts::field<&Device::readVoltage, &Device::writeVoltage>("Voltage", device); // void setter: always Applied
 ts::field<&Device::borrowSettings>("Settings", device); // const T& output
 ts::field("Gain", gain).range(0, 10).unit("V/V");        // bound to a variable, with limits
 ts::command<&Device::reset>("Reset", device);            // void reset() means always Executed

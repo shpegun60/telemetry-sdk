@@ -99,7 +99,9 @@ def main() -> None:
             run([str(program)], "run")
 
     for case, message in DIAGNOSTICS.items():
-        run(flags + ["-O2", f"-DCASE={case}", "-fsyntax-only", str(SOURCES / "FacadeNegative.cpp")],
+        # noexcept is asked for here, with exceptions off too.
+        run(flags + ["-O2", f"-DCASE={case}", "-DTELEMETRY_REQUIRE_NOEXCEPT=1", "-fsyntax-only",
+                     str(SOURCES / "FacadeNegative.cpp")],
             f"negative-{case}", expected_failure=message)
     print("Reflection boundary and 14 negative diagnostics passed", flush=True)
 

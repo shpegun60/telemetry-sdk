@@ -33,10 +33,6 @@ MISTAKES = [
         ('list', '\tts::field("Speed", std::cref(speed))\n\tsetting<0, 9>("Limit", speed),\n')]),
     ('was not declared in this scope', [
         ('list', '\tts::field("Speed", std::cref(speed)),\n')]),
-    ('must be noexcept', [
-        ('values', 'inline float speed() { return 0; }\n'), ('list', '\tts::field<&speed>("Speed"),\n')]),
-    ('must be noexcept', [
-        ('values', 'inline void stop() { }\n'), ('list', '\tts::command<&stop>("Stop"),\n')]),
     ('boundDoesNotFitType', [
         ('values', 'inline std::uint32_t speed = 0;\n'),
         ('list', '\tsetting<-10, 10>("Speed", speed),\n')]),

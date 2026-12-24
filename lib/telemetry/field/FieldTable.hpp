@@ -441,7 +441,7 @@ private:
 		auto selected = detail::ErasedBinding<Setter>::snapshot(context);
 		if (!Setter::available(selected))
 			return {DispatchStatus::Unavailable};
-		const auto result = Setter::invoke(selected, value);
+		const auto result = field_detail::callSetter<Setter>(selected, value);
 		if (!model_detail::validStatus(result))
 			return {DispatchStatus::InternalError};
 		return {DispatchStatus::Ok, result};

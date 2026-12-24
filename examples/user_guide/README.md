@@ -5,8 +5,9 @@
 The programs use the current C++20 API without Qt, a network or a device. They
 contain ready declarations and check the results of the calls.
 
-Start with [QuickStart.cpp](QuickStart.cpp): a Field, a Command and a Service in one
-group `ts::group("device", ...)`, named handles (`config.read()`,
+Start with [OrdinaryClass.cpp](OrdinaryClass.cpp): a class that knows nothing of
+telemetry and the binding beside it. Then [QuickStart.cpp](QuickStart.cpp): a Field,
+a Command and a Service in one group `ts::group("device", ...)`, named handles (`config.read()`,
 `reset.call()`) and a member path `ts::read<model, "device/Config.voltage">()`.
 A model made of several branch files is shown by [group_tree](../group_tree/README.md).
 Native, Encoded, Ergonomics and FlatNative also build a `Model{...}` from groups:
@@ -17,6 +18,7 @@ typed access goes through paths and handles, and the runtime-ID calls (`readAs`,
 | Program | What it shows | Compiled sources |
 | --- | --- | --- |
 | [NativeOnly.cpp](NativeOnly.cpp) | One local Field/Command/Service, static/runtime native calls, checked conversions and exact signatures; without a Model/Workspace | Header-only; no compiled sources |
+| [OrdinaryClass.cpp](OrdinaryClass.cpp) | The first program of the front page: a class left as it is, its setter returning nothing and nothing said of `noexcept` | Header-only; no compiled sources |
 | [QuickStart.cpp](QuickStart.cpp) | The minimal Model of one group from the front page: named handles and a member path | `StructuredAbi.cpp`, `Adapter.cpp` |
 | [Native.cpp](Native.cpp) | Field/Command/Service; types, all slots, owning/borrowed outputs, typed and erased traversal | `StructuredAbi.cpp`, `Adapter.cpp` |
 | [Resources.cpp](Resources.cpp) | A flat filesystem, a lazy FileView, a custom R/W provider, a piecewise LIST/STAT/READ/WRITE | `Protocol.cpp` |

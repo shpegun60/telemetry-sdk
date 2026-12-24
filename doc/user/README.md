@@ -150,7 +150,7 @@ from Flash or RAM, generate them or reach storage.
   is a packed u32 of the group's and the entry's positions: a position in one
   descriptor, so a client keeps the ID with the fingerprint. Runtime lookup
   indexes arrays.
-- A Field returns `T` or `const T&`. A setter returns `WriteResult`, a Command
+- A Field returns `T` or `const T&`. A setter returns `WriteResult` or nothing, a Command
   `CommandResult`. Callbacks must be `noexcept`.
 - The range, unit and default of a Field or a struct's member are described by
   the options `.range()`, `.unit()`, `.defaultValue()` and

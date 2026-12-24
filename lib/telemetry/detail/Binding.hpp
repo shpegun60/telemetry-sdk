@@ -70,18 +70,25 @@ struct OwnerObject<Owner, true> {
 template<class Function, class Object, class Arguments>
 struct MemberInvocable;
 
-// Checks noexcept member invocation on the borrowed owner type.
+// Whether the method can be called on the borrowed owner type at all, and
+// whether that call has the noexcept this build asks for.
 template<class Function, class Object, class... Args>
-struct MemberInvocable<Function, Object, std::tuple<Args...>>
-    : std::bool_constant<std::is_nothrow_invocable_v<Function, Object&, Args...>> {};
+struct MemberInvocable<Function, Object, std::tuple<Args...>> {
+	static constexpr bool callable = std::is_invocable_v<Function, Object&, Args...>;
+	static constexpr bool accepted = !callable || !TELEMETRY_REQUIRE_NOEXCEPT ||
+	                                 std::is_nothrow_invocable_v<Function, Object&, Args...>;
+};
 
 template<class Function, class Arguments>
 struct CallableInvocable;
 
-// Checks noexcept invocation of the borrowed callable lvalue.
+// The same two facts of the borrowed callable lvalue.
 template<class Function, class... Args>
-struct CallableInvocable<Function, std::tuple<Args...>>
-    : std::bool_constant<std::is_nothrow_invocable_v<Function&, Args...>> {};
+struct CallableInvocable<Function, std::tuple<Args...>> {
+	static constexpr bool callable = std::is_invocable_v<Function&, Args...>;
+	static constexpr bool accepted =
+	    !callable || !TELEMETRY_REQUIRE_NOEXCEPT || std::is_nothrow_invocable_v<Function&, Args...>;
+};
 
 // No target pointer is stored: the template argument remains visible to native
 // calls. A weak function may nevertheless be absent after linking, so presence
@@ -128,9 +135,15 @@ struct StaticMethod {
 	static_assert(std::is_member_function_pointer_v<Signature>, "Endpoint target must be a method");
 	static_assert(telemetry::detail::isDirectMemberOwner<Signature, Object>,
 	              "Endpoint method requires a direct owner or OwnerSlot of that owner");
-	static_assert(MemberInvocable<Signature, Object,
-	                              typename reflection::Function<Signature>::Arguments>::value,
-	              "Endpoint method must be noexcept-invocable on this owner");
+	using Facts = reflection::Function<Signature>;
+	using Invocable = MemberInvocable<Signature, Object, typename Facts::Arguments>;
+	// An rvalue-qualified method is refused for that, by the endpoint's shape.
+	static_assert(Invocable::callable || Facts::refQualifier == reflection::RefQualifier::RValue,
+	              "Endpoint method cannot be called on this owner: a const owner takes const "
+	              "methods only");
+	static_assert(Invocable::accepted,
+	              "Endpoint method must be noexcept-invocable on this owner: write noexcept after "
+	              "its parameters, or set TELEMETRY_REQUIRE_NOEXCEPT to 0");
 
 	Owner* owner;
 
@@ -208,9 +221,13 @@ struct RuntimeFunction {
 template<class Callable>
 struct BorrowedCallable {
 	using Signature = std::remove_cv_t<Callable>;
-	static_assert(
-	    CallableInvocable<Callable, typename reflection::Function<Signature>::Arguments>::value,
-	    "Endpoint callable must be noexcept-invocable as borrowed");
+	using Invocable =
+	    CallableInvocable<Callable, typename reflection::Function<Signature>::Arguments>;
+	static_assert(Invocable::callable, "Endpoint callable cannot be called as borrowed: a const "
+	                                   "object takes a const call operator only");
+	static_assert(Invocable::accepted,
+	              "Endpoint callable must be noexcept-invocable as borrowed: write noexcept after "
+	              "its parameters, or set TELEMETRY_REQUIRE_NOEXCEPT to 0");
 	Callable* callable;
 
 	[[nodiscard]] constexpr auto snapshot() const noexcept
@@ -413,7 +430,9 @@ template<class Callable>
 {
 	if constexpr (DirectFunction<std::decay_t<Callable>>) {
 		using Function = decltype(+value);
-		static_assert(noexcept(+value), "Function-pointer conversion must be noexcept");
+		static_assert(!TELEMETRY_REQUIRE_NOEXCEPT || noexcept(+value),
+		              "Function-pointer conversion must be noexcept: write noexcept after it, or "
+		              "set TELEMETRY_REQUIRE_NOEXCEPT to 0");
 		return RuntimeFunction<Function>{+value};
 	} else if constexpr (ReferenceWrapper<std::remove_cvref_t<Callable>>::value) {
 		return borrow(value.get());

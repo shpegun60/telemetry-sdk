@@ -9,10 +9,10 @@
  * without it every default below applies. Each default is #ifndef-guarded,
  * so a compile definition (-D, CMake or CubeIDE symbols) still works; setting
  * one switch both ways is the project's error and the compiler reports the
- * redefinition. Every value joins the structured ABI tag, so translation
- * units built with different settings fail to link where compiled SDK code
- * is linked. A unit whose include path misses telemetry_config.hpp silently
- * takes the defaults.
+ * redefinition. Every value joins the structured ABI tag, unless its comment
+ * says otherwise, so translation units built with different settings fail to
+ * link where compiled SDK code is linked. A unit whose include path misses
+ * telemetry_config.hpp silently takes the defaults.
  */
 #ifndef TELEMETRY_CONFIG_HPP
 #define TELEMETRY_CONFIG_HPP
@@ -63,6 +63,27 @@
 // one. It is code at the call, not a setting of compiled data: no ABI tag.
 #ifndef TELEMETRY_ASSERT_OWNER
 #define TELEMETRY_ASSERT_OWNER() ((void)0)
+#endif
+
+// 1 asks every function the application binds to be noexcept: a getter, a
+// setter, a check, a notification, a Command, a Service, a guard's lock() and
+// unlock(). 0 takes each as it is written. The SDK calls them from noexcept
+// code either way, so an exception that leaves one ends the program
+// (std::terminate). Asked for where exceptions are on, because there the word
+// is the only sign that somebody thought of it; not where they are off, where
+// nothing can be thrown and the word would only have to be typed. A Model
+// built for the board and for a host test sets 0 for the test, or says
+// noexcept. It decides what compiles and no compiled data: no ABI tag.
+#ifndef TELEMETRY_REQUIRE_NOEXCEPT
+#ifdef __cpp_exceptions
+#define TELEMETRY_REQUIRE_NOEXCEPT 1
+#else
+#define TELEMETRY_REQUIRE_NOEXCEPT 0
+#endif
+#endif
+
+#if TELEMETRY_REQUIRE_NOEXCEPT != 0 && TELEMETRY_REQUIRE_NOEXCEPT != 1
+#error "TELEMETRY_REQUIRE_NOEXCEPT must be 0 or 1"
 #endif
 
 #if TELEMETRY_TYPE_NAMES != 0 && TELEMETRY_TYPE_NAMES != 1

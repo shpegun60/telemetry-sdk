@@ -9,9 +9,10 @@
  * Declares a named native value with an optional exact-type setter.
  *
  * A getter either returns an owning value or borrows a const lvalue; read()
- * preserves that distinction. readAs explicitly requests an owning value and
- * permits checked numeric conversion. Definitions borrow names and bindings,
- * and applications provide synchronization and validation of their state.
+ * preserves that distinction. A setter answers with a WriteResult; one that
+ * returns nothing is Applied always. readAs explicitly requests an owning
+ * value and permits checked numeric conversion. Definitions borrow names and
+ * bindings, and applications provide synchronization and validation of their state.
  *
  * A Field can also be bound straight to a variable or a struct member,
  * field(name, variable): read through a const reference, written by
@@ -63,10 +64,12 @@ struct GetterShape
 	using Facts = reflection::Function<typename Binding::Signature>;
 	using RawResult = typename Facts::Result;
 	using Value = std::remove_cvref_t<RawResult>;
-	static_assert(Facts::arity == 0, "Field getter must take no arguments");
-	static_assert(
-	    !std::is_void_v<Value> && (std::is_same_v<RawResult, Value> || Base::borrowsResult),
-	    "Field getter must return an unqualified native value or an exact const lvalue reference");
+	static_assert(Facts::arity == 0, "Field getter must take no arguments: bind a function or "
+	                                 "lambda that calls it with them");
+	static_assert(!std::is_void_v<Value> &&
+	                  (std::is_same_v<RawResult, Value> || Base::borrowsResult),
+	              "Field getter must return an unqualified native value or an exact const lvalue "
+	              "reference: bind a function or lambda that returns the value");
 	static_assert(Type<Value>::kind != TypeKind::Void, "Field value cannot be void");
 };
 
@@ -76,12 +79,31 @@ consteval bool checkSetter()
 	if constexpr (!std::is_same_v<Binding, NoSetter>) {
 		using Shape = reflection::EndpointTraits<reflection::EndpointKind::Field,
 		                                         typename Binding::Signature>;
-		static_assert(std::is_same_v<typename Shape::Result, telemetry::WriteResult>,
-		              "Field setter must return telemetry::WriteResult");
+		static_assert(
+		    std::is_same_v<typename Shape::Result, telemetry::WriteResult> ||
+		        std::is_void_v<typename Shape::Result>,
+		    "Field setter must return telemetry::WriteResult, or void for always Applied: "
+		    "bind a function or lambda that turns any other answer into one of them");
 		static_assert(Shape::Callable::arity == 1 && std::is_same_v<typename Shape::Request, Value>,
-		              "Field setter must accept the exact getter type by value or const reference");
+		              "Field setter must accept the exact getter type by value or const reference: "
+		              "bind a function or lambda that takes it and converts");
 	}
 	return true;
+}
+
+// Calls the selected setter. One that returns nothing has no way to refuse,
+// so its write is Applied, as a void Command is Executed.
+template<class Setter, class Target, class Argument>
+[[nodiscard]] TELEMETRY_FORCE_INLINE telemetry::WriteResult callSetter(Target selected,
+                                                                       Argument&& value) noexcept
+{
+	using Answer = decltype(Setter::invoke(selected, std::forward<Argument>(value)));
+	if constexpr (std::is_void_v<Answer>) {
+		Setter::invoke(selected, std::forward<Argument>(value));
+		return telemetry::WriteResult::Applied;
+	} else {
+		return Setter::invoke(selected, std::forward<Argument>(value));
+	}
 }
 
 // What a variable Field's setter holds, to replace one hook of it.
@@ -302,7 +324,7 @@ public:
 			auto selected = setter_.snapshot();
 			if (!Setter::available(selected))
 				return telemetry::WriteResult::Unavailable;
-			return Setter::invoke(selected, std::forward<Argument>(value));
+			return field_detail::callSetter<Setter>(selected, std::forward<Argument>(value));
 		}
 	}
 

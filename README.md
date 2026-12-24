@@ -185,6 +185,73 @@ Command and Service without creating a Model, a Workspace or files. It checks
 native calls, checked Field conversions and the exact Command/Service signatures.
 For a standalone DTO ↔ bytes there is [Codec.cpp](examples/user_guide/Codec.cpp).
 
+An ordinary class is bound as it is, with the binding beside it
+([OrdinaryClass.cpp](examples/user_guide/OrdinaryClass.cpp)):
+
+<!-- ordinaryclass:begin -->
+```cpp
+/*
+ * An ordinary class, bound as it is.
+ *
+ * Motor knows nothing of telemetry: no base class, no result type, no noexcept.
+ * One group beside it names what a client may reach.
+ *
+ * Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
+ */
+
+// Firmware is built without exceptions and needs no such line. A build with
+// them asks for noexcept on every bound function; 0 takes a class as it is, and
+// an exception that leaves it then ends the program.
+#define TELEMETRY_REQUIRE_NOEXCEPT 0
+#include <telemetry/Telemetry.hpp>
+#include <algorithm>
+#include <cassert>
+
+class Motor {
+public:
+	float speed() const
+	{
+		return speed_;
+	}
+
+	void setSpeed(float next)
+	{
+		speed_ = std::clamp(next, 0.0f, 3000.0f);
+	}
+
+	void stop()
+	{
+		speed_ = 0.0f;
+	}
+
+private:
+	float speed_ = 0.0f;
+};
+
+inline Motor motor;
+
+namespace ts = telemetry;
+inline constexpr ts::Model model{
+    ts::group("motor", ts::field<&Motor::speed, &Motor::setSpeed>("Speed", motor),
+              ts::command<&Motor::stop>("Stop", motor))};
+inline constexpr auto speed = ts::endpoint<model, "motor/Speed">;
+inline constexpr auto stop = ts::endpoint<model, "motor/Stop">;
+
+int main()
+{
+	// setSpeed() returns nothing, so a write is Applied; a read shows what it kept.
+	assert(speed.write(5000.0f) == ts::WriteResult::Applied);
+	assert(speed.read() == 3000.0f);
+	assert(stop.call() == ts::CommandResult::Executed);
+	assert(motor.speed() == 0.0f);
+}
+```
+<!-- ordinaryclass:end -->
+
+A setter that returns nothing cannot refuse: a client is told `Applied`, and
+reads what the class kept. To refuse in words, a setter returns a `WriteResult`,
+as in the next program.
+
 [QuickStart.cpp](examples/user_guide/QuickStart.cpp) is a complete program
 without Qt and without a device. It puts a Field, a Command and a Service in one
 group, builds a Model and reaches them through named handles and a member path.
@@ -283,7 +350,9 @@ int main()
 ```
 <!-- quickstart:end -->
 
-Keep the objects and names alive longer than the Model. A callback must be `noexcept`.
+Keep the objects and names alive longer than the Model. In a build with exceptions a
+callback must be `noexcept`, or the switch of the first program says 0
+([why](doc/user/NativeApi.md#noexcept-and-exceptions)).
 For struct/array values use ordinary aligned DTOs: the codec transfers the
 members in canonical little-endian form, not the C++ padding or the raw memory layout.
 
@@ -320,9 +389,9 @@ fixtures, and is not promised for every compiler.
 
 - **Field:** the getter returns a number, a bool, an enum, a `std::array` or an
   aggregate `T`; a `const T&` is possible. The setter takes the same `T` or
-  `const T&` and returns a `WriteResult`.
+  `const T&` and returns a `WriteResult`, or `void` for always `Applied`.
 - **Command:** zero arguments or one aggregate Request, the result is a
-  `CommandResult`.
+  `CommandResult`, or `void` for always `Executed`.
 - **Service:** zero arguments or one aggregate Request; the aggregate Response
   by value/`const Response&`, `ServiceResult<Response>`,
   `BorrowedServiceResult<Response>` or a void response.

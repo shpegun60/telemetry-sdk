@@ -146,12 +146,13 @@ supported scoped enums, `std::array` and nested aggregates. A `std::array` or a
 scalar as the whole request is not accepted: wrap it in a struct with a
 meaningful member name.
 
-The callback returns the exact `telemetry::CommandResult` by value. Not
-supported as a substitute for the result: `void`, `bool`, an integer or a
-reference; two or more arguments; a mutable or rvalue reference request, a
-pointer request, a volatile payload, a variadic or throwing callback, a volatile
-owner method and an rvalue-qualified owner method. The request by value or by
-exact const lvalue reference are the only shape forms.
+The callback returns the exact `telemetry::CommandResult` by value, or `void`
+for always `Executed`. Not supported: another result, such as `bool`, an integer
+or a reference; two or more arguments; a mutable or rvalue reference request, a
+pointer request, a volatile payload, a variadic callback, a volatile owner method
+and an rvalue-qualified owner method. The request by value or by exact const
+lvalue reference are the only shape forms. `noexcept` is asked for only where
+exceptions are on ([`noexcept` and exceptions](NativeApi.md#noexcept-and-exceptions)).
 
 Combine several business arguments into one request struct:
 `struct Configure { std::uint32_t periodMs; Mode mode; };`. This is one

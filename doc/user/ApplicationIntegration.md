@@ -54,11 +54,12 @@ wait for a deferred action to finish.
 | What to expose | What your module provides | Declaration |
 | --- | --- | --- |
 | A value to read | A getter `T()` or `const T&()` | Field |
-| A value to read and write | A getter and a setter `WriteResult(T)` or `WriteResult(const T&)` | Field with a setter |
+| A value to read and write | A getter and a setter `WriteResult(T)` or `WriteResult(const T&)`, or `void` for always Applied | Field with a setter |
 | An action without a data reply | `CommandResult()` or `CommandResult(Request)` / `CommandResult(const Request&)`, or `void` for always Executed | Command |
 | A request with a reply | A method without arguments or with one Request, returning a Response or a result wrapper | Service |
 
-Every endpoint callback must be `noexcept`. A Command's and a Service's Request,
+Where exceptions are on, every endpoint callback must be `noexcept`
+([`noexcept` and exceptions](NativeApi.md#noexcept-and-exceptions)). A Command's and a Service's Request,
 when there is one, must be a supported aggregate struct. A Service's Response
 with data is an aggregate too; an action without a payload may be `void`. A
 number, a bool, an enum, `std::array` and a supported aggregate struct can be a

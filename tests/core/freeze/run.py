@@ -284,7 +284,8 @@ def main():
         report['frames'][opt] = frames
         run([tool('objdump'), '-drC', image], 'assembly-' + opt)
     for case, diagnostic in enumerate(DIAGNOSTICS, 1):
-        syntax = [flag for flag in flags if flag != '-fstack-usage']
+        # noexcept is asked for here, with exceptions off too.
+        syntax = [flag for flag in flags if flag != '-fstack-usage'] + ['-DTELEMETRY_REQUIRE_NOEXCEPT=1']
         run(syntax + ['-O2', '-fsyntax-only', '-DCASE=' + str(case), HERE / 'Negative.cpp'],
             'negative-' + str(case), diagnostic)
     # Change each expected ceiling independently. A static-assert failure

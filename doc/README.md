@@ -126,7 +126,7 @@ The [user guide](user/README.md) compares these routes on one diagram.
 | Example | What it demonstrates |
 | --- | --- |
 | [Group tree](../examples/group_tree/README.md) | A model from branch files, named handles, access by path and type names |
-| [User-guide programs](../examples/user_guide/README.md) | QuickStart (a group, handles, a member path), Native, custom Resources and encoded access without files |
+| [User-guide programs](../examples/user_guide/README.md) | OrdinaryClass (a class bound as it is), QuickStart (a group, handles, a member path), Native, custom Resources and encoded access without files |
 | [Device integration](../examples/device_integration/README.md) | A business class, a public facade, tables in the `.cpp` and a bounded stream receiver |
 | [COBS integration](../examples/cobs_integration/README.md) | A real sibling COBS endpoint, a client/server resource exchange, TX backpressure and recovery on the host |
 | [Custom resources](../examples/resources/README.md) | Add providers with your own paths |
