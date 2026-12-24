@@ -182,7 +182,10 @@ inline void restart() noexcept
 // A DeviceServer of these buffers, one per size, and what passed through it.
 template<std::size_t RxBytes, std::size_t TxBytes>
 struct Device {
-	using Server = tcp::DeviceServer<model, {.rxBytes = RxBytes, .txBytes = TxBytes, .files = 1}>;
+	// The small sizes serve a part of the Model, on purpose: that part is what
+	// the checks are about.
+	using Server = tcp::DeviceServer<
+	    model, {.rxBytes = RxBytes, .txBytes = TxBytes, .files = 1, .partOfModel = true}>;
 	Server server{resource::file("/config/settings.bin", settings)};
 	// Whole requests taken, the largest in bytes; the largest reply.
 	unsigned requests = 0, accepted = 0;

@@ -676,6 +676,15 @@ jobs:
           flags=()
           if [ "$MODE" = sanitized ]; then flags+=(--sanitize); fi
           python3 -B tests/push/run.py --build-dir build/push "${flags[@]}"
+      - name: DeviceServer buffers too small for the Model do not compile
+        env:
+          CXX: ${{ matrix.cxx }}
+          MODE: ${{ matrix.mode }}
+        shell: bash
+        run: |
+          flags=()
+          if [ "$MODE" = sanitized ]; then flags+=(--sanitize); fi
+          python3 -B tests/device_server_buffers/run.py --build-dir build/device-server-buffers "${flags[@]}"
       - name: C++20 structured reflection backend
         if: matrix.standard == 'c++20' && matrix.mode == 'release'
         env:
@@ -1108,6 +1117,8 @@ jobs:
         run: python3 tests/docs/run.py --arm --cxx arm-none-eabi-g++ --build-dir build/arm-docs
       - name: Device-pushed values, Cortex-M7 build
         run: python3 -B tests/push/run.py --cxx g++ --arm-cxx arm-none-eabi-g++ --build-dir build/arm-push
+      - name: DeviceServer buffers too small for the Model, refused for Cortex-M7
+        run: python3 -B tests/device_server_buffers/run.py --cxx g++ --arm-cxx arm-none-eabi-g++ --build-dir build/arm-device-server-buffers
       - name: Fields bound to variables, Cortex-M7 code
         run: python3 -B tests/core/field_variables/run.py --cxx g++ --arm-cxx arm-none-eabi-g++ --build-dir build/arm-field-variables
       - uses: actions/checkout@v4

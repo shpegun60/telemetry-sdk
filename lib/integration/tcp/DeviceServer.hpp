@@ -50,6 +50,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <type_traits>
 
 namespace telemetry::integration::tcp {
 
@@ -69,6 +70,10 @@ struct DeviceServerOptions {
 	std::size_t pushBytes = protocol::encoded::subscribe::defaultPushBytes;
 	// The constructor takes a Modbus server first and lists its modbus.bin.
 	bool modbus = false;
+	// This link serves only what fits its buffers, on purpose: one Model over a
+	// large link and a small one. false: a buffer too small for any one Field,
+	// Command or Service of the Model does not compile.
+	bool partOfModel = false;
 };
 
 // Why a DeviceServer answers nothing: a Server fault, or push limits that make
@@ -120,6 +125,93 @@ struct BodyLimits {
 	return {rx - header < most.request ? static_cast<std::uint16_t>(rx - header) : most.request,
 	        tx - header < most.reply ? static_cast<std::uint16_t>(tx - header) : most.reply};
 }
+
+// What a buffer must hold whole. The compiler prints it beside the sizes when
+// a buffer is too small, so the reader sees what asks for the bytes.
+enum class LargestFrame : std::uint8_t {
+	SmallestBatch, // what batch.bin may name at the least
+	Subscription,  // to one Field, through subscribe.bin
+	FieldWrite,
+	FieldRead,
+	Command,
+	ServiceRequest,
+	ServiceReply
+};
+
+struct BufferNeed {
+	std::size_t bytes = 0;
+	LargestFrame what = LargestFrame::SmallestBatch;
+
+	constexpr void raise(std::size_t payload, LargestFrame cause) noexcept
+	{
+		if (protocol::encoded::headerBytes + payload > bytes) {
+			bytes = protocol::encoded::headerBytes + payload;
+			what = cause;
+		}
+	}
+};
+
+// The largest single request a host may send for this Model: a Batch or a
+// ReadMany is split to what the device announces, one write or call is not.
+template<const auto& model>
+[[nodiscard]] consteval BufferNeed largestRequest(bool pushes) noexcept
+{
+	using Fields = typename std::remove_cvref_t<decltype(model)>::FieldCatalogs;
+	BufferNeed need;
+	need.raise(protocol::encoded::batch::minRequestPayload, LargestFrame::SmallestBatch);
+	if (pushes) {
+		// A file WRITE: its own header takes the place of the frame's.
+		constexpr std::size_t one = resource::protocol::wire::writeRequestHeaderSize +
+		                            protocol::encoded::subscribe::subscriptionBytes(1);
+		if (one > need.bytes)
+			need = {one, LargestFrame::Subscription};
+	}
+	const auto fields = model.fieldIndex();
+	for (std::uint32_t group = 0; group < fields.count(); ++group)
+		for (std::uint32_t entry = 0; entry < fields.catalogs()[group].count; ++entry)
+			if (::telemetry::descriptor::detail::Writable<Fields>::at(group, entry))
+				need.raise(fields.catalogs()[group].entries[entry].wireBytes,
+				           LargestFrame::FieldWrite);
+	need.raise(model.maxCommandRequestWireSize(), LargestFrame::Command);
+	need.raise(model.maxServiceRequestWireSize(), LargestFrame::ServiceRequest);
+	return need;
+}
+
+template<const auto& model>
+[[nodiscard]] consteval BufferNeed largestReply() noexcept
+{
+	BufferNeed need;
+	need.raise(protocol::encoded::batch::minReplyPayload, LargestFrame::SmallestBatch);
+	need.raise(model.maxFieldWireSize(), LargestFrame::FieldRead);
+	need.raise(model.maxServiceResponseWireSize(), LargestFrame::ServiceReply);
+	return need;
+}
+
+// The numbers are template arguments, so every compiler shows them with the
+// refusal: the bytes given, the bytes needed and what needs them.
+template<std::size_t given, std::size_t needed, LargestFrame what>
+struct RxBytes : std::true_type {
+	static_assert(given >= needed,
+	              "DeviceServerOptions::rxBytes is too small for this Model. See RxBytes<given, "
+	              "needed, what> in this message: give it the bytes needed, or .partOfModel = true "
+	              "when this link is meant to serve only what fits");
+};
+
+template<std::size_t given, std::size_t needed, LargestFrame what>
+struct TxBytes : std::true_type {
+	static_assert(given >= needed,
+	              "DeviceServerOptions::txBytes is too small for this Model. See TxBytes<given, "
+	              "needed, what> in this message: give it the bytes needed, or .partOfModel = true "
+	              "when this link is meant to serve only what fits");
+};
+
+template<const auto& model, std::size_t rx, std::size_t tx, bool pushes>
+struct BuffersServe {
+	static constexpr BufferNeed request = largestRequest<model>(pushes);
+	static constexpr BufferNeed reply = largestReply<model>();
+	static constexpr bool value = RxBytes<rx, request.bytes, request.what>::value &&
+	                              TxBytes<tx, reply.bytes, reply.what>::value;
+};
 } // namespace detail
 
 // Public methods:
@@ -143,6 +235,10 @@ class DeviceServer {
 	              "A DeviceServer needs both buffers");
 	static_assert(options.pushBytes > protocol::encoded::headerBytes,
 	              "A push frame must hold its header and a body");
+	// Whatever one request or reply of this Model takes, the buffers hold.
+	static_assert(std::conditional_t<
+	              options.partOfModel, std::true_type,
+	              detail::BuffersServe<model, options.rxBytes, options.txBytes, pushes>>::value);
 	static constexpr detail::BodyLimits batchLimits = detail::bodyLimits(
 	    options.rxBytes, options.txBytes,
 	    {protocol::encoded::batch::minRequestPayload, protocol::encoded::batch::minReplyPayload},

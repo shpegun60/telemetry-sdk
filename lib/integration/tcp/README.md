@@ -113,6 +113,17 @@ all three are answered once it is) and fails when the README and the file differ
   `files`, how many files of the application's own the constructor
   takes; `pushFields` (0 = no pushes) and `pushBytes`
   (`subscribe::defaultPushBytes`).
+- Buffers too small for the Model do not compile. One write, one call and one
+  read are never split, so `rxBytes` holds the largest value a host may write,
+  the largest arguments of a Command and the largest request of a Service, and
+  `txBytes` the largest value read and the largest reply of a Service, each with
+  the frame's 32 bytes; at the least 42 and 46 bytes, the smallest Batch, and 44
+  for `rxBytes` with pushes, a subscription to one Field. The refusal shows the
+  bytes given, the bytes needed and what needs them:
+  `RxBytes<128, 292, LargestFrame::FieldWrite>`. A link that is meant to serve
+  only a part - one Model over Ethernet and over a small UART - says so with
+  `.partOfModel = true`; there a request over `rxBytes` ends the connection (a
+  frame link gives no reply), and a read over `txBytes` answers `BufferTooSmall`.
 - A link that delimits its own frames - COBS over a UART - feeds
   `receiveFrame(frame)` instead, one decoded frame at a time, and sends what
   `outgoing()` gives as one frame. There is no connection to accept: a
