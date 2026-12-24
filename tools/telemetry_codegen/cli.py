@@ -15,7 +15,6 @@ import os
 from pathlib import Path
 import re
 import shutil
-import stat
 import sys
 import tempfile
 
@@ -26,6 +25,7 @@ from .schema import load_schema
 
 
 MANIFEST = publication.MANIFEST
+_linked = publication.linked
 FORMAT = "telemetry-codegen-owned-output-v1"
 TARGETS = ("cpp", "js", "ts")
 
@@ -158,20 +158,6 @@ def render(schema, targets, client_runtime=False, structural_metadata=False, wir
     return files
 
 
-def _linked(path):
-    if path.is_symlink():
-        return True
-    if hasattr(path, "is_junction"):
-        return path.is_junction()
-    # Path.is_junction() arrived in Python 3.12; Windows lstat has exposed
-    # directory mount-point reparse tags since Python 3.8.
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
-        return False
-    return getattr(info, "st_reparse_tag", 0) == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xa0000003)
-
-
 def safe_output(output):
     output = Path(output).absolute()
     if output == output.parent:
@@ -194,7 +180,7 @@ def _inventory(output):
         for name in directories + names:
             path = Path(root) / name
             if _linked(path):
-                raise ValueError("output tree cannot contain symlinks or junctions")
+                raise ValueError(publication.LINKED)
         for name in names:
             path = Path(root) / name
             if not path.is_file():

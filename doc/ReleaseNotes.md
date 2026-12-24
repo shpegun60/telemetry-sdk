@@ -23,7 +23,8 @@ you changed by hand beside the new one, as `Types.hpp.mine`.
 **The generator answers a program.** `--plan --json` says what an update would do and writes nothing;
 `--json` gives every answer and every problem a fixed name with its facts
 ([page](codegen/CodeGenerator.md#answers-for-a-program)). Without the new options every output and exit
-code is what it was.
+code is what it was, but for the words of a `fetch` whose file the device refuses, does not let be read or
+gives in a wrong size: they name the reason.
 
 **What a device declares is in the generated code, and can be read.** Units, ranges, steps and defaults are
 constants ([C++](codegen/GeneratedCppApi.md), [JS/TS](codegen/GeneratedTsJsApi.md#units-ranges-steps-and-defaults));
