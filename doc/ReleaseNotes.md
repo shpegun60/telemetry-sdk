@@ -5,6 +5,84 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 [Documentation](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## 1.1.0: an ordinary class is bound as it is, and the compiler checks the buffers
+
+Compatible additions. No wire format, no fingerprint and no listed name changes, so a device and a
+host of 1.0.x and 1.1.0 work together. **One thing may stop a build that passed before, on purpose:
+a `DeviceServer` whose buffers are too small for its `Model`** (below).
+
+**An ordinary class is bound as it is.** A class that knows nothing of telemetry needed a `noexcept`
+on every bound function and a setter that returns `WriteResult`. Now:
+
+```cpp
+class Motor {
+public:
+	float speed() const { return speed_; }
+	void setSpeed(float next) { speed_ = std::clamp(next, 0.0f, 3000.0f); }
+	void stop() { speed_ = 0; }
+private:
+	float speed_ = 0;
+};
+inline Motor motor;
+inline constexpr ts::Model model{
+    ts::group("motor", ts::field<&Motor::speed, &Motor::setSpeed>("Speed", motor),
+              ts::command<&Motor::stop>("Stop", motor))};
+```
+
+- A setter that returns nothing answers `Applied` always, as a `void` Command answers `Executed`. A
+  class that clamps or ignores a value tells the client nothing this way; a read shows what it kept.
+  To say it, return `WriteResult`.
+- `noexcept` is not asked for where exceptions are off (`-fno-exceptions`, as firmware is usually
+  built). Where they are on it is, as before. `TELEMETRY_REQUIRE_NOEXCEPT` set to 0 or 1 says it
+  outright, for example 0 in a host test of a firmware's Model. The library's calls stay `noexcept`:
+  an exception that leaves a bound function ends the program
+  ([details](user/NativeApi.md#noexcept-and-exceptions)).
+- This holds for a method, a function, a lambda, a callable object, an `OwnerSlot`, a variable's
+  `.check()` and `.onWrite()` and its guard, for Fields, Commands and Services.
+- The messages of what is still refused name the way out.
+
+**A `DeviceServer` whose buffers cannot serve its `Model` does not compile.** One write, one call and
+one read go whole. With `rxBytes` smaller than the largest request of the `Model`, or `txBytes`
+smaller than its largest reply, that Field, Command or Service could never work: the first request
+closed the connection, or the read was refused. The compiler knows both sizes and now says which
+option is too small, the bytes it has and the bytes it needs (the frame header is 32 of them). The
+default 512 and 2048 are enough for requests of 480 bytes and replies of 2016.
+
+- Make the buffer as large as the message says.
+- Or say it is meant: `.partOfModel = true` in the options. One `Model` may be served over a large
+  link and a small one; the small one then serves only what fits, as in 1.0.x.
+
+**`subscribe.bin` says what the buffer takes.** It announced `pushFields` whatever `rxBytes` was, so
+a subscription to more Fields than one request holds (118 at 512 bytes, 22 at 128) closed the
+connection. It announces the smaller number now. `Subscriber::start()` in C++ and
+`PushSubscriber.start()` in the web runtime take the device's capability as one more argument and
+return false for what it does not offer; without it they do as before.
+
+**A name too long for the device is refused before it is sent.** A rename writes the whole
+identity, up to 292 bytes, and a device with small buffers closed the connection.
+`ConnectionSession` knows from `batch.bin` how long a request may be: `rename()` refuses such
+a name in words, and `maxNameBytes()` says how much room there is. It is no longer constant and
+changes with `identityChanged`.
+
+**A host over a serial line may list the files again.** Up to 1.0.2 a list from the start was taken
+for a new host: it ended the session, the subscription and the request ids. Now a `DeviceServer`
+takes a second write of `session.bin` for the next host. A list only quiets the pushes, until a
+request of the session comes or for about a second after the last file request.
+
+- `SerialTransport` drops what the device still sends to the host before, until it has a session.
+  A transport of your own over one line does the same with `LinkTransport::Options::sharedLine`.
+- A file request is no longer refused at random while a push is arriving.
+- A hand-made host that reads files and never writes `session.bin` ends no session. After a host
+  that left without a word it meets that host's pushes until their lease ends
+  ([details](../lib/integration/tcp/README.md#the-ready-way-deviceserver)).
+
+**`tiny_delegate` is v1.2.2, byte for byte.** `lib/delegate` held v1.2.1 with corrections of its own;
+they are in the release now. A check compares the header with its SHA-256. The code of the SDK's own
+ARM checks keeps its size.
+
+**Two board benches build again.** `tests/structured_protocol/h7s` and `tests/rpc/mailbox/h7s` had not
+compiled since the flat catalogs left the API. CI compiles every board bench now, without a board.
+
 ## 1.0.2: a device announces what its buffers take
 
 A correction release. Everything that compiled still compiles; no wire format and no fingerprint
