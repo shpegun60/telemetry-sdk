@@ -19,6 +19,10 @@ path form. There are no per-family symbols (`fields::`, `commands::`,
 [type names, group trees and endpoint handles](GeneratedNamesAndHandles.md) and
 the [API map](../user/APIOverview.md#одна-операція-в-чотирьох-місцях).
 
+On Windows [a program with a window](CreateClientCode.md) does the same without a
+command line: it reads the device, shows every file before it makes one, and gives the
+first lines of code.
+
 ## Generate an SDK
 
 Python 3.10 or newer and the repository checkout suffice for C++/JS/TS. No Python packages,
@@ -134,8 +138,27 @@ Generation validates and renders before publishing a sibling staging tree.
 Existing manifests identify owned outputs. Unchanged owned outputs can be
 updated or removed when targets change. Modified owned files and collisions
 with unowned files are refused. Unrelated regular files are preserved.
-Symlinks/junctions are refused. Failed publication restores the previous tree;
-an unexpected backup is retained rather than deleting its only copy.
+Symlinks/junctions are refused.
+
+With `--keep-changed` files that were changed by hand are updated too: the version
+that was there stays beside the new one as `Types.hpp.mine`, the next one as
+`Types.hpp.mine2`. No compiler and no `*.hpp` in a project picks such a file up.
+
+**An update that is cut off leaves every file whole.** The new files are written
+beside the folder first, and a journal says what is being done; only then are they put
+in place. When a step fails - a full disk, a locked file - the old files are put back
+at once. When the process itself is ended, the next run on that folder first finishes
+or undoes what was begun, before it does anything else; `--plan` does so too, `--check`
+changes nothing. Two runs on one folder at the same time are refused.
+
+Usually the whole folder is exchanged in one move. Windows does not allow that while
+an editor watches the folder or a terminal stands in it; then the files are exchanged one
+by one, with the same promise. Only a file that another program really locks
+makes the update fail, and then nothing is changed.
+
+A process that is stopped can leave three things beside the folder until the next run: the journal
+`.telemetry-codegen-<folder>.journal` and the folders it names. They can be deleted by
+hand only when the folder itself is complete.
 
 Output directories and their parents must be trusted and must not have path
 components concurrently replaced by another process. Ownership checks and
@@ -168,9 +191,22 @@ datagrams, a standard-library adapter is available:
 python3 -m tools.telemetry_codegen fetch --host 192.0.2.10 --port 9000 --timeout 2 --path /telemetry/descriptor.bin --output descriptor.bin
 ```
 
-This UDP adapter adds no retries or authentication. It cannot be used for an
-arbitrary existing UART/TCP/UDP framing protocol. Supply its framing adapter
-through the Python callback instead. No TCP framing format is introduced.
+This UDP adapter adds no retries or authentication.
+
+A device with the SDK's [TCP profile](../../lib/integration/tcp/README.md), or its serial
+one (COBS frames with a CRC-16), is read with `--link`:
+
+```sh
+python3 -m tools.telemetry_codegen ports
+python3 -m tools.telemetry_codegen fetch --link tcp --host 192.0.2.10 --port 5577 --identity --output descriptor.bin
+python3 -m tools.telemetry_codegen fetch --link serial --device COM3 --baud 115200 --identity --output descriptor.bin
+```
+
+It sends LIST, STAT and READ only, so nothing is written to the device. `--identity`
+keeps the device's `identity.bin` beside the descriptor, which gives the code its name
+in a plan. Serial needs nothing to be installed: [pyserial](../../tools/pyserial/README.md)
+is a file of this repository. For any other framing supply an
+adapter through the Python callback.
 
 **From your own model.** The descriptor a `DeviceServer<model>` serves is in the
 program as `DeviceServer<model>::packedDescriptor` (a `std::array` of bytes):
@@ -178,6 +214,61 @@ write it to a file on a computer, or from a tiny host program built on the
 same model header, and generate from that file. A device with a
 `DeviceServer` needs no fetch. [The Static client over TCP](../../examples/static_client_tcp/README.md)
 does this and then talks to the server with the generated client.
+
+## Answers for a program
+
+A window over the generator does not have to know any of its rules. With `--json` the
+commands answer in JSON, in ASCII, with a state by a fixed name, its facts and, for a
+problem, the text of the console as `detail`. Another program starts the generator by its
+path, from any folder:
+
+```sh
+python -I <sdk>/tools/telemetry_codegen fetch --link tcp --host 192.0.2.10 --port 5577 --identity --json --output D/descriptor.bin
+python -I <sdk>/tools/telemetry_codegen generate D/descriptor.bin --plan --inside --json --output FOLDER
+```
+
+`generate --plan` says what would happen and does nothing:
+
+- `--inside`: `FOLDER` is the one the user chose for the code of any device. The code goes into a folder of the
+  device's own name in it, in safe letters: `Motor drive` into `motor_drive`. When `FOLDER` itself holds
+  generated code it is that folder. Without `--inside` the files go into `FOLDER` itself.
+- `--targets` and `--namespace` that are not given are taken from the folder's own `manifest.json`, else from the
+  device. So is `--device-name`, from `identity.bin` beside the descriptor.
+- The exit code is 0 whenever there is a plan, and 1 for a description that cannot be used.
+
+```json
+{
+  "state": "changed-by-hand",
+  "facts": {"count": 1, "path": "cpp/motor_drive/Types.hpp"},
+  "device": {"id": "MD-0042", "name": "Motor drive", "model": "MD7", "firmware": "1.4.2"},
+  "summary": {"fields": 5, "commands": 1, "services": 1, "groups": ["adc", "metrology"], "fingerprint": "0x..."},
+  "suggested_namespace": "motor_drive",
+  "output": "C:\\Projects\\motor\\generated\\motor_drive",
+  "from_folder": true,
+  "targets": ["cpp"],
+  "namespace": "motor_drive",
+  "files": [
+    {"path": "cpp/motor_drive/Types.hpp", "state": "changed by hand", "becomes": "updated",
+     "kept_as": "cpp/motor_drive/Types.hpp.mine"},
+    {"path": "manifest.json", "state": "same"}
+  ],
+  "count": 9,
+  "manifest": "manifest.json",
+  "examples": {"cpp": {"code": "#include <motor_drive/ClientBindings.hpp>...", "reads": "adc/channel1/Gain",
+                       "folder": "cpp", "path": "C:\\Projects\\motor\\generated\\motor_drive\\cpp"}},
+  "create": ["generate", "D\\descriptor.bin", "--output", "...", "--keep-changed"]
+}
+```
+
+`create` is the command that does it; add `--json` and it answers `created` or why not. It is
+missing when there is nothing to do (`up-to-date`) or something has to be chosen first. For a folder that
+holds another device's code, `alternative` names a free one beside it. `examples` are the first lines of a program that
+reads one value of this device; a check compiles them.
+
+The states are listed in [answers.py](../../tools/telemetry_codegen/answers.py), with what a
+person is told for each in [the window's table](../../tools/create_client_code/README.md#what-it-says).
+Later versions may add states and keys; the ones that are there keep their meaning. `fetch --json` answers with a line for
+each step (`{"progress": "reading", "read": 1200, "size": 3656}`) and one with the state at the end.
 
 ## Use and verify
 
