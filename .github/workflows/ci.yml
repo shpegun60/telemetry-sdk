@@ -178,14 +178,20 @@ jobs:
             -File tests/nucleo_h7s3l8/CheckFlashMyDevice.ps1 `
             -ExternalOutput "$env:RUNNER_TEMP/flash-my-device-controls"
           if ($LASTEXITCODE -ne 0) { throw 'Offline FlashMyDevice controls failed' }
+      # The oldest Python that CreateClientCode.bat accepts; Linux runs the generator's checks with 3.12.
+      - uses: actions/setup-python@v5
+        id: oldest
+        with:
+          python-version: '3.10'
+          update-environment: false
       - name: Code generator on Windows, an update stopped at every step
         run: |
-          & $env:TELEMETRY_WINDOWS_PYTHON -B -m unittest discover -s tests/codegen -v
+          & '${{ steps.oldest.outputs.python-path }}' -B -m unittest discover -s tests/codegen -v
           if ($LASTEXITCODE -ne 0) { throw 'Windows code generator checks failed' }
       - name: Create client code, the window and its start file
         run: |
           foreach ($suite in 'test_window', 'test_start_file') {
-            & $env:TELEMETRY_WINDOWS_PYTHON -B "tests/create_client_code/$suite.py"
+            & '${{ steps.oldest.outputs.python-path }}' -B "tests/create_client_code/$suite.py"
             if ($LASTEXITCODE -ne 0) { throw "$suite failed" }
           }
       - name: Collect flat evidence without following fixture junctions

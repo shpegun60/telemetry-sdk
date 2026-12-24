@@ -19,7 +19,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from unittest.mock import patch
 
@@ -375,17 +374,12 @@ class HeldFolderTests(unittest.TestCase):
         self.update()
 
     def test_a_terminal_stands_in_it(self):
-        child = subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE,
-                                 cwd=self.case.output / "cpp/motor")
+        child = subprocess.Popen([sys.executable, "-c", "import sys; print(flush=True); sys.stdin.read()"],
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, cwd=self.case.output / "cpp/motor")
         self.addCleanup(child.wait)
+        self.addCleanup(child.stdout.close)
         self.addCleanup(child.stdin.close)
-        for _ in range(100):
-            try:
-                self.assert_held()
-                break
-            except AssertionError:
-                self.case.output.with_name("elsewhere").rename(self.case.output)
-                time.sleep(0.05)
+        child.stdout.readline()  # It runs, so it holds the folder it was started in.
         self.update()
 
     def test_a_really_locked_header(self):
