@@ -230,6 +230,8 @@ install(CODE "${_telemetry_path_guard}")
 include("${CMAKE_CURRENT_LIST_DIR}/ManualIntegrationRecord.cmake")
 
 # Copy only a component's public headers; never export the repository's lib root.
+# Each is a private source of its target as well: it is not compiled or exported, and
+# an IDE shows the header under the module it belongs to, not among CMake's own inputs.
 function(telemetry_headers target module prefix source)
     set(_stage "${CMAKE_CURRENT_BINARY_DIR}/module-headers/${module}")
     file(GLOB_RECURSE _headers CONFIGURE_DEPENDS RELATIVE "${source}"
@@ -249,6 +251,7 @@ function(telemetry_headers target module prefix source)
         get_filename_component(_parent "${_stage}/${prefix}/${_header}" DIRECTORY)
         file(MAKE_DIRECTORY "${_parent}")
         configure_file("${source}/${_header}" "${_stage}/${prefix}/${_header}" COPYONLY)
+        target_sources(${target} PRIVATE "${source}/${_header}")
     endforeach()
     file(RELATIVE_PATH _source_relative "${PROJECT_SOURCE_DIR}" "${source}")
     _telemetry_manual_include_root(${module} "${_source_relative}" "${prefix}")
@@ -263,6 +266,7 @@ function(telemetry_header target module path relative)
     get_filename_component(_parent "${_stage}/${relative}" DIRECTORY)
     file(MAKE_DIRECTORY "${_parent}")
     configure_file("${PROJECT_SOURCE_DIR}/${path}" "${_stage}/${relative}" COPYONLY)
+    target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/${path}")
     _telemetry_manual_include_root(${module} "${path}" "${relative}")
     target_include_directories(${target} INTERFACE
         $<BUILD_INTERFACE:${_stage}>
