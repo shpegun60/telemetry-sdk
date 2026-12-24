@@ -94,7 +94,7 @@ def choose_folder(inside, base, names):
     while True:
         candidate = parent / (base + (f"_{number}" if number > 1 else ""))
         number += 1
-        if candidate == first:
+        if candidate == first or publication.linked(candidate) or candidate.exists() and not candidate.is_dir():
             continue
         other = Receipt.of(candidate)
         if other is not None and other.same_device(names):
@@ -198,7 +198,9 @@ def _plan_folder(answer, data, schema, descriptor, target, inside, targets, name
     schema = load_schema(data, namespace)
     files = cli.render(schema, targets, **options)
     answer["count"] = len(files)
-    answer["examples"] = {name: {**example(schema, name), "path": str(target / name)} for name in targets}
+    # Those of the web begin with the handles, which only the client runtime brings.
+    answer["examples"] = {name: {**example(schema, name), "path": str(target / name)} for name in targets
+                          if name == "cpp" or options["client_runtime"]}
     folder = cli.Folder(files, target)
     answer["files"] = rows = file_rows(folder)
     folder.refuse(keep_changed=True)

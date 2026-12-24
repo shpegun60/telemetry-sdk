@@ -263,7 +263,8 @@ python -I <sdk>/tools/telemetry_codegen generate D/descriptor.bin --plan --insid
 `create` is the command that does it; add `--json` and it answers `created` or why not. It is
 missing when there is nothing to do (`up-to-date`) or something has to be chosen first. For a folder that
 holds another device's code, `alternative` names a free one beside it. `examples` are the first lines of a program that
-reads one value of this device; a check compiles them.
+reads one value of this device; a check compiles them. Those of `js` and
+`ts` are there with `--client-runtime`, which makes the `handles` file they import.
 
 The states are listed in [answers.py](../../tools/telemetry_codegen/answers.py), with what a
 person is told for each in [the window's table](../../tools/create_client_code/README.md#what-it-says).

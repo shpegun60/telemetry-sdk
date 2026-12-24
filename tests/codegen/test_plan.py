@@ -251,6 +251,22 @@ class PlanTests(unittest.TestCase):
         self.device(names.fixture("tree"))
         self.assertEqual(self.plan()["output"], str(self.chosen / "motor_drive"))
 
+    def test_a_name_that_is_no_folder_is_passed_over(self):
+        self.create(self.plan())
+        (self.chosen / "motor_drive_2").write_text("a file of the user's")
+        self.device(frozen("mixed"))
+        plan = self.plan()
+        self.assertEqual((plan["state"], plan.get("alternative", {}).get("folder")),
+                         ("another-device", "motor_drive_3"))
+
+    def test_an_example_names_only_files_that_are_made(self):
+        """`handles.js` and `handles.ts` come with --client-runtime alone."""
+        self.assertEqual(list(self.plan("--targets", "cpp,js,ts")["examples"]), ["cpp"])
+        plan = self.plan("--targets", "cpp,js,ts", "--client-runtime")
+        self.assertEqual(sorted(plan["examples"]), ["cpp", "js", "ts"])
+        for target in ("js", "ts"):
+            self.assertIn(f"{target}/handles.{target}", [row["path"] for row in plan["files"]])
+
     def test_another_devices_folder_can_be_replaced(self):
         self.create(self.plan())
         self.device(frozen("mixed"))

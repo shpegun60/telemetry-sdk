@@ -386,9 +386,10 @@ def _undo_files(journal):
             continue  # The user has changed the new file, so the old one is not back: this copy is the only one.
         if before is None:
             _remove(path)
-        else:
+        elif now is not None or (journal.copies / name).exists():
             _folder_for(path)
             _move(journal.copies / name, path)
+        # Else it was back in its place before, and the user has deleted it since.
     for name in journal.begun["folders"]:
         _remove_empty(output / name)
 

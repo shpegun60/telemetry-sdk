@@ -387,6 +387,38 @@ class CutTests(unittest.TestCase):
                 pictures += len(states)
         self.assertGreater(pictures, 60)
 
+    def test_what_the_user_deletes_while_it_goes_back(self):
+        """A file that is back in its place has no copy: deleted since, it is gone, and holds nothing up."""
+        waiting = 0
+        for (way, step, how), stopped in self.stopped.items():
+            if way == "folder" or how == "half" or not list(stopped.output.parent.glob(".telemetry-codegen-copies-*")):
+                continue
+            for deleted in ("", "cpp/gone.hpp", "js/gone/device.js"):
+                with self.subTest(step=step, deleted=deleted or "the folder"):
+                    case = self.copy_of(stopped, f"deleted-{step}-{deleted.replace('/', '-')}")
+                    # The first stops the way forward, the second the way back, near its end.
+                    locks = [self.lock(case, name) for name in (cli.MANIFEST, "ts/device.ts")]
+                    WATCH.on(case.output.parent, lambda *change: [lock(*change) for lock in locks])
+                    try:
+                        with patch.object(publication.time, "sleep"), \
+                                patch.object(publication, "_move_over_open_file", return_value=False):
+                            publication.recover(case.output)
+                        continue
+                    except publication.FolderHeld:
+                        waiting += 1
+                    finally:
+                        WATCH.off()
+                    if deleted:
+                        (case.output / deleted).unlink(missing_ok=True)
+                    else:
+                        shutil.rmtree(case.output)
+                    with patch.object(publication.time, "sleep"):
+                        publication.recover(case.output)
+                        cli.publish(NEW, case.output, keep_changed=True)
+                    self.assertEqual([path.name for path in case.output.parent.iterdir()], [case.output.name])
+                    self.assertLessEqual(NEW.items(), tree(case.output).items())
+        self.assertGreater(waiting, 10)
+
     def test_a_folder_linked_in_after_the_cut(self):
         """What is behind the link is not the generator's: nothing there changes, and the repair waits."""
         refused = 0
