@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 import copy
 import errno
 import hashlib
+import itertools
 import json
 import os
 from pathlib import Path
@@ -40,7 +41,8 @@ def generated(files):
     return {**data, cli.MANIFEST: (json.dumps(manifest, sort_keys=True) + "\n").encode()}
 
 
-OLD = generated({"cpp/motor/Types.hpp": "old types\n", "cpp/motor/Codec.hpp": "old codec\n",
+OLD = generated({"cpp/gone.hpp": "removed before others change\n",
+                 "cpp/motor/Types.hpp": "old types\n", "cpp/motor/Codec.hpp": "old codec\n",
                  "cpp/motor/Same.hpp": "same\n", "js/gone/device.js": "removed\n"})
 NEW = generated({"cpp/motor/Types.hpp": "new types\n", "cpp/motor/Codec.hpp": "new codec\n",
                  "cpp/motor/Same.hpp": "same\n", "ts/device.ts": "new file\n"})
@@ -50,6 +52,15 @@ OWN = {"notes.txt": b"the user's\n", "cpp/motor/mine.cpp": b"the user's too\n"}
 def tree(folder):
     return {path.relative_to(folder).as_posix(): path.read_bytes()
             for path in folder.rglob("*") if path.is_file()}
+
+
+def link(path, target):
+    """A folder that is somewhere else, made without any right of an administrator."""
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(str(target), str(path))
+    else:
+        path.symlink_to(target, target_is_directory=True)
 
 
 def folders(folder):
@@ -339,6 +350,68 @@ class CutTests(unittest.TestCase):
                         cli.publish(NEW, case.output, keep_changed=True)
                     looked += 1
         self.assertGreater(looked, 40)
+
+    def test_a_repair_that_went_back_and_was_stopped(self):
+        """The next run goes on from any step of it, even when the disk was too full to note that it goes back."""
+        pictures = 0
+        for (way, step, how), stopped in self.stopped.items():
+            if way == "folder" or how == "half" or not list(stopped.output.parent.glob(".telemetry-codegen-copies-*")):
+                continue
+            for name, full in itertools.product(("cpp/motor/Types.hpp", cli.MANIFEST), (False, True)):
+                case = self.copy_of(stopped, f"back-{step}-{name.replace('/', '-')}-{full}")
+                states, met = [], []
+                held = self.lock(case, name, lambda: met.append(True))
+
+                def act(number, change):
+                    if met:
+                        states.append(self.copy_of(case, f"stopped-{case.output.parent.name}-{len(states)}"))
+                    if met and full and change.grows and change.paths[0].endswith(".journal"):
+                        raise OSError(errno.ENOSPC, "No space left on device")
+                    held(number, change)
+
+                WATCH.on(case.output.parent, act)
+                try:
+                    with patch.object(publication.time, "sleep"), \
+                            patch.object(publication, "_move_over_open_file", return_value=False):
+                        publication.recover(case.output)
+                except publication.FolderHeld:
+                    pass
+                finally:
+                    WATCH.off()
+                for again in (*states, case):
+                    with self.subTest(step=step, locked=name, full=full, state=again.output.parent.name):
+                        with patch.object(publication.time, "sleep"):
+                            publication.recover(again.output)
+                        self.assert_settled(again)
+                    shutil.rmtree(again.output.parent)
+                pictures += len(states)
+        self.assertGreater(pictures, 60)
+
+    def test_a_folder_linked_in_after_the_cut(self):
+        """What is behind the link is not the generator's: nothing there changes, and the repair waits."""
+        refused = 0
+        for (way, step, how), stopped in self.stopped.items():
+            if how == "half" or not (stopped.output / "cpp").is_dir():
+                continue
+            with self.subTest(way=way, step=step):
+                case = self.copy_of(stopped, f"linked-{way}-{step}")
+                inside, outside = case.output / "cpp", self.root / f"outside-{way}-{step}"
+                os.rename(inside, outside)
+                link(inside, outside)
+                there = tree(outside)
+                try:
+                    publication.recover(case.output)
+                except ValueError as error:
+                    self.assertIn("symlinks or junctions", str(error))
+                    refused += 1
+                with self.assertRaisesRegex(ValueError, "symlinks or junctions"):
+                    cli.publish(NEW, case.output, keep_changed=True)
+                self.assertEqual(tree(outside), there)
+                os.rmdir(inside) if os.name == "nt" else inside.unlink()
+                os.rename(outside, inside)
+                cli.publish(NEW, case.output, keep_changed=True)
+                self.assertTrue(self.assert_settled(case))
+        self.assertGreater(refused, 20)
 
     def test_a_file_saved_while_the_update_runs(self):
         saved, case = b"saved in between\n", self.case("saved-in-between")

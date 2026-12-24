@@ -39,6 +39,7 @@ else:
 MANIFEST = "manifest.json"
 JOURNAL = "telemetry-codegen-journal-v1"
 KEPT = ".mine"
+LINKED = "output tree cannot contain symlinks or junctions"
 # The journal is read while it is locked, and Windows refuses to read locked
 # bytes: the lock is far behind any text.
 LOCK_AT = 1 << 40
@@ -60,6 +61,20 @@ def portable(name):
             or path.as_posix() != name):
         raise ValueError("invalid generated output path: " + name)
     return name
+
+
+def linked(path):
+    if path.is_symlink():
+        return True
+    if hasattr(path, "is_junction"):
+        return path.is_junction()
+    # Path.is_junction() arrived in Python 3.12; Windows lstat has exposed
+    # directory mount-point reparse tags since Python 3.8.
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    return getattr(info, "st_reparse_tag", 0) == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xa0000003)
 
 
 def digest(data):
@@ -346,6 +361,9 @@ def _finish_files(journal, strict=False):
             # Another file has taken the name since: without its copy the user's version is not replaced.
             raise FolderHeld(errno.EEXIST, "the name for your version of a file is taken", str(output / copy))
         if after is None:
+            if not (journal.copies / name).exists():
+                # The copy is back in its place: a run was going back when it was stopped.
+                raise FolderHeld(errno.ENOENT, "this file has no copy to go back to", str(path))
             _remove(path)
         else:
             _folder_for(path)
@@ -435,10 +453,20 @@ def recover(output):
         _tidy(journal)
 
 
+def _refuse_links(journal):
+    """A folder that became a link since the cut leads to files that are not ours: nothing goes through it."""
+    files, backup = journal.begun["files"], journal.backup
+    names = {*files, *_parents(files), *journal.begun["folders"],
+             *(path.relative_to(backup).as_posix() for path in backup.rglob("*"))}
+    if any(linked(journal.output / name) for name in names):
+        raise ValueError(LINKED)
+
+
 def _settle(journal):
     """The folder as it was or as it was to be, after a run that was stopped."""
     if journal.begun is None or "clean" in journal.lines:
         return
+    _refuse_links(journal)
     if "files" in journal.lines:
         # The new files are complete, so going on is right; going back is for a file that is held now,
         # and for a file of the user's that has no copy yet.
@@ -446,6 +474,8 @@ def _settle(journal):
         if "undo" not in journal.lines:
             steps.insert(0, _finish_files)
         for step in steps:
+            if step is _undo_files:
+                journal.note("undo")
             try:
                 step(journal)
                 break
@@ -562,5 +592,5 @@ def _undo(journal):
         _tidy(journal)
         return all(_digest_there(journal.output / name) == before
                    for name, (before, _) in journal.begun["files"].items())
-    except OSError:
+    except (OSError, ValueError):
         return False  # The journal is still there: the next run goes on from it.
