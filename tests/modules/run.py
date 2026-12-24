@@ -565,15 +565,43 @@ def check_containment(args, out, run, extra_config):
     return result
 
 
+def ask_for_the_project(build):
+    """CMake's file API answers a query that stands in the build directory before the configuration."""
+    query = build / '.cmake/api/v1/query'
+    query.mkdir(parents=True)
+    for name in ('codemodel-v2', 'cmakeFiles-v1'):
+        (query / name).touch()
+
+
+def check_headers_in_targets(build):
+    """An IDE shows a header under its module only when a target has it, not when CMake alone reads it."""
+    reply = build / '.cmake/api/v1/reply'
+    index = json.loads(max(reply.glob('index-*.json')).read_text(encoding='utf-8'))
+    answers = {item['kind']: json.loads((reply / item['jsonFile']).read_text(encoding='utf-8'))
+               for item in index['objects']}
+    in_targets = set()
+    for target in answers['codemodel']['configurations'][0]['targets']:
+        sources = json.loads((reply / target['jsonFile']).read_text(encoding='utf-8')).get('sources', [])
+        in_targets.update(ROOT / source['path'] for source in sources)
+    read = {ROOT / item['path'] for item in answers['cmakeFiles']['inputs']}
+    headers = {path for path in read if ROOT / 'lib' in path.parents and path.suffix in ('.hpp', '.h')}
+    alone = sorted(path.relative_to(ROOT).as_posix() for path in headers - in_targets)
+    if not headers or alone:
+        raise RuntimeError(f'{len(alone)} of {len(headers)} public headers stand in no target: ' + ', '.join(alone[:5]))
+    return len(headers)
+
+
 def check_default_install(args, out, run, extra_config, flags):
     """The ordinary installation must satisfy the standalone Inspector consumer."""
     directory = out / 'default selection'
     build, prefix = directory / 'build tree', directory / 'initial install'
+    ask_for_the_project(build)
     # Deliberately do not supply TELEMETRY_COMPONENTS: this is the user default.
     run([args.cmake, '-S', ROOT, '-B', build, '-G', 'Ninja',
          '-DCMAKE_CXX_COMPILER=' + args.cxx, '-DCMAKE_CXX_FLAGS=' + flags,
          '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_INSTALL_PREFIX=' + str(prefix),
          *extra_config], 'default-configure')
+    headers_in_targets = check_headers_in_targets(build)
     run([args.cmake, '--build', build, '-j2'], 'default-build')
     run([args.cmake, '--install', build], 'default-install')
     relocated = directory / 'relocated install'
@@ -608,7 +636,7 @@ def check_default_install(args, out, run, extra_config, flags):
     commands = (downstream / 'compile_commands.json').read_text()
     if str(ROOT) in commands or str(build) in commands:
         raise RuntimeError('Default consumer can see source or build tree')
-    return {'components': list(components), 'relocated_consumer': True,
+    return {'components': list(components), 'relocated_consumer': True, 'headers_in_targets': headers_in_targets,
             'paths_with_spaces': True, 'executed': not args.arm}
 
 

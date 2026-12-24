@@ -24,6 +24,9 @@ directory), with the same flags and, in the `--arm` run, the Cortex-M7 flags. Th
 `boost::pfr` and `magic_enum` trees (`telemetry-reflection`) are skipped. A failing header names the
 file in the log; the fix is the include the header lacks or the header its component fails to install.
 
+The default selection is also asked, through CMake's file API, whether each public header stands in a
+target: an IDE then shows it under its module, not among the files CMake itself reads.
+
 Header cleanup controls run before the module matrix. Fresh output, install-time
 prefix overrides, DESTDIR on POSIX, internal directory links, a symlinked prefix
 and owned leaf links must succeed. Intermediate links escaping the build or

@@ -31,6 +31,10 @@ constants ([C++](codegen/GeneratedCppApi.md), [JS/TS](codegen/GeneratedTsJsApi.m
 `inspect --table` and `--csv` list a descriptor for a person or a spreadsheet
 ([page](codegen/CodeGenerator.md#read-a-descriptor-inspect)).
 
+**An IDE shows each public header under its module.** With CMake the headers stand in the targets
+(`telemetry_core` and the others), where Qt Creator used to list all of them under *CMake Modules*. The
+libraries and the installed package are what they were.
+
 ## 1.1.0: an ordinary class is bound as it is, and the compiler checks the buffers
 
 Compatible additions. No wire format, no fingerprint and no listed name changes, so a device and a
