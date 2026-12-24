@@ -1,8 +1,9 @@
 """Bounded Descriptor download over complete Resource protocol packets.
 
 The exchange callback owns transport framing, timeouts and peer identity. UDP
-is provided because a datagram already supplies one complete packet; streams
-need an application supplied framing adapter. No RPC dependency is involved.
+is provided because a datagram already supplies one complete packet; the
+streams, TCP and a serial port, are in streams.py. No RPC dependency is involved.
+Only LIST, STAT and READ are ever sent: nothing is written to a device.
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 """
 
@@ -14,8 +15,16 @@ from typing import Callable
 from .parser import Limits, parse
 
 
+DESCRIPTOR_PATH = "/telemetry/descriptor.bin"
+IDENTITY_PATH = "/telemetry/identity.bin"
+
+
 class ResourceError(ValueError):
     """An invalid or unsuccessful Resource exchange."""
+
+
+class MissingPath(ResourceError):
+    """The device answers, but does not serve the file."""
 
 
 def _chunk(data):
@@ -52,75 +61,112 @@ def _paths(payload):
     return result
 
 
-def fetch(exchange: Callable[[bytes], bytes], path="/telemetry/descriptor.bin", *,
+class Files:
+    """The files of one device: found by LIST, read by STAT and READ, within the packet budget."""
+
+    def __init__(self, exchange: Callable[[bytes], bytes], max_files=65536, max_packets=65536):
+        if (type(max_files) is not int or type(max_packets) is not int
+                or not 1 <= max_files <= 65536 or not 1 <= max_packets <= 65536):
+            raise ValueError("invalid Resource traversal limit")
+        self._exchange, self._max_files, self._budget = exchange, max_files, max_packets
+
+    def _request(self, packet):
+        if self._budget == 0:
+            raise ResourceError("Resource packet limit exceeded")
+        self._budget -= 1
+        return self._exchange(packet)
+
+    def find(self, *wanted):
+        """The index of each wanted path that the device lists. LIST cursors are file indexes."""
+        cursor, index, seen, found = 0, 0, set(), {}
+        while True:
+            if cursor in seen:
+                raise ResourceError("cyclic LIST cursor")
+            seen.add(cursor)
+            next_cursor, eof, payload = _chunk(self._request(struct.pack("<BQ", 1, cursor)))
+            paths = _paths(payload)
+            if next_cursor != index + len(paths) or next_cursor > self._max_files:
+                raise ResourceError("LIST cursor/count mismatch or file limit exceeded")
+            for offset, candidate in enumerate(paths):
+                if candidate in wanted:
+                    if candidate in found:
+                        raise ResourceError("ambiguous descriptor path")
+                    found[candidate] = index + offset
+            index = next_cursor
+            if eof:
+                return found
+            if not paths or next_cursor == cursor:
+                raise ResourceError("LIST made no progress")
+            cursor = next_cursor
+
+    def read(self, index, min_bytes, max_bytes, progress=lambda read, size: None):
+        """One file whole. READ cursors are opaque and are only checked for progress/cycles."""
+        stat = self._request(struct.pack("<BI", 2, index))
+        if not isinstance(stat, bytes) or len(stat) != 6:
+            raise ResourceError("invalid STAT reply")
+        status, size, flags = struct.unpack("<BIB", stat)
+        if status or flags & ~7 or not flags & 1 or not min_bytes <= size <= max_bytes:
+            raise ResourceError("descriptor is unreadable or exceeds the byte limit")
+        progress(0, size)
+        result, seen, cursor = bytearray(), set(), 0
+        while True:
+            if cursor in seen:
+                raise ResourceError("cyclic READ cursor")
+            seen.add(cursor)
+            next_cursor, eof, payload = _chunk(self._request(struct.pack("<BIQ", 3, index, cursor)))
+            if len(payload) > size - len(result):
+                raise ResourceError("READ exceeds the advertised descriptor size")
+            result.extend(payload)
+            progress(len(result), size)
+            if eof:
+                if len(result) != size:
+                    raise ResourceError("READ ended before the advertised descriptor size")
+                return bytes(result)
+            if not payload or next_cursor == cursor:
+                raise ResourceError("READ made no progress")
+            cursor = next_cursor
+
+
+def _descriptor_limit(max_bytes):
+    if type(max_bytes) is not int or not 64 <= max_bytes <= Limits().descriptor_bytes:
+        raise ValueError("descriptor byte limit must tighten the production ceiling")
+    return max_bytes
+
+
+def fetch(exchange: Callable[[bytes], bytes], path=DESCRIPTOR_PATH, *,
           max_bytes=Limits().descriptor_bytes, max_files=65536, max_packets=65536):
     """Find an exact LIST path, STAT it, READ it, then validate wire v3 fully.
 
-    LIST cursors are file indexes. READ cursors are opaque and are only checked
-    for progress/cycles; they need not equal accumulated byte counts. The final
-    descriptor fingerprint is validated by the one production parser.
+    The final descriptor fingerprint is validated by the one production parser.
     """
-    if type(max_bytes) is not int or not 64 <= max_bytes <= Limits().descriptor_bytes:
-        raise ValueError("descriptor byte limit must tighten the production ceiling")
-    if (type(max_files) is not int or type(max_packets) is not int
-            or not 1 <= max_files <= 65536 or not 1 <= max_packets <= 65536):
-        raise ValueError("invalid Resource traversal limit")
-    budget = max_packets
-
-    def request(packet):
-        nonlocal budget
-        if budget == 0:
-            raise ResourceError("Resource packet limit exceeded")
-        budget -= 1
-        return exchange(packet)
-
-    cursor, index, seen, selected = 0, 0, set(), None
-    while True:
-        if cursor in seen:
-            raise ResourceError("cyclic LIST cursor")
-        seen.add(cursor)
-        next_cursor, eof, payload = _chunk(request(struct.pack("<BQ", 1, cursor)))
-        paths = _paths(payload)
-        if next_cursor != index + len(paths) or next_cursor > max_files:
-            raise ResourceError("LIST cursor/count mismatch or file limit exceeded")
-        for offset, candidate in enumerate(paths):
-            if candidate == path:
-                if selected is not None:
-                    raise ResourceError("ambiguous descriptor path")
-                selected = index + offset
-        index = next_cursor
-        if eof:
-            break
-        if not paths or next_cursor == cursor:
-            raise ResourceError("LIST made no progress")
-        cursor = next_cursor
-    if selected is None:
-        raise ResourceError(f"descriptor path not found: {path}")
-    stat = request(struct.pack("<BI", 2, selected))
-    if not isinstance(stat, bytes) or len(stat) != 6:
-        raise ResourceError("invalid STAT reply")
-    status, size, flags = struct.unpack("<BIB", stat)
-    if status or flags & ~7 or not flags & 1 or not 64 <= size <= max_bytes:
-        raise ResourceError("descriptor is unreadable or exceeds the byte limit")
-    result, seen, cursor = bytearray(), set(), 0
-    while True:
-        if cursor in seen:
-            raise ResourceError("cyclic READ cursor")
-        seen.add(cursor)
-        next_cursor, eof, payload = _chunk(request(struct.pack("<BIQ", 3, selected, cursor)))
-        if len(payload) > size - len(result):
-            raise ResourceError("READ exceeds the advertised descriptor size")
-        result.extend(payload)
-        if eof:
-            if len(result) != size:
-                raise ResourceError("READ ended before the advertised descriptor size")
-            break
-        if not payload or next_cursor == cursor:
-            raise ResourceError("READ made no progress")
-        cursor = next_cursor
-    data = bytes(result)
+    max_bytes = _descriptor_limit(max_bytes)
+    files = Files(exchange, max_files, max_packets)
+    found = files.find(path)
+    if path not in found:
+        raise MissingPath(f"descriptor path not found: {path}")
+    data = files.read(found[path], 64, max_bytes)
     parse(data)
     return data
+
+
+def fetch_device(exchange: Callable[[bytes], bytes], path=DESCRIPTOR_PATH, progress=lambda read, size: None):
+    """The descriptor's bytes, not yet validated, and the identity file's, or None without one.
+
+    The identity only gives a name. A device whose identity cannot be read
+    still describes itself, so what is wrong with it stops nothing here.
+    """
+    files = Files(exchange)
+    found = files.find(path, IDENTITY_PATH)
+    if path not in found:
+        raise MissingPath(f"descriptor path not found: {path}")
+    data = files.read(found[path], 0, Limits().descriptor_bytes, progress)
+    identity = None
+    if IDENTITY_PATH in found:
+        try:
+            identity = files.read(found[IDENTITY_PATH], 1, 512)
+        except (ResourceError, OSError):
+            pass
+    return data, identity
 
 
 @dataclass

@@ -307,6 +307,45 @@ def main():
                 evidence[name] = {variant: run([size, "-A", path], f"sections-limits-{name}-{variant}")
                                   for variant, path in objects.items()}
 
+    def first_programs(fixtures):
+        """The lines a window shows after creating the code, as the generator gives them (examples.py)."""
+        import examples
+        from tools.telemetry_codegen.cli import publish, render
+        from tools.telemetry_codegen.example import example, first_value
+        from tools.telemetry_codegen.schema import load_schema
+        tsc_flags = ["--strict", "--target", "ES2022", "--module", "ES2022", "--moduleResolution", "node", "--noEmit"]
+        for name, data in fixtures.items():
+            # A window's namespace, and one inside another.
+            schema = load_schema(data, "acme::motor" if name == "edge" else "motor_drive")
+            target = build / "examples" / name
+            publish(render(schema, ("cpp", "js", "ts"), client_runtime=True), target)
+            made = {language: example(schema, language) for language in ("cpp", "js", "ts")}
+            source = target / "Example.cpp"
+            source.write_text(examples.cpp_source(made["cpp"]["code"], schema.namespace, data),
+                              encoding="utf-8")
+            run([compile_program(source, "example-" + name, native_sources, target)], "example-cpp-" + name)
+            (target / "Example.mjs").write_text(examples.js_source(made["js"]["code"]), encoding="utf-8")
+            printed = run([args.node, target / "Example.mjs"], "example-js-" + name).rstrip("\n")
+            value = first_value(schema)
+            unit = schema.field_limits(value.endpoint).get("unit", "") if value else ""
+            if printed != examples.js_output(made["js"], unit):
+                raise RuntimeError(f"the JavaScript example of {name} printed {printed!r}")
+            (target / "Example.ts").write_text(examples.ts_source(made["ts"]["code"]), encoding="utf-8")
+            run([*tsc, *tsc_flags, target / "Example.ts"], "example-ts-" + name)
+            report["executions"].append(dict(name="example-" + name, checks=3))
+        # The compilers do look at the lines: a path the device does not have is refused.
+        target = build / "examples/tree"
+        for source, command, pattern in (
+                ("Example.cpp", [*flags, *includes, "-I" + str(target / "cpp"), "-fsyntax-only"],
+                 "No endpoint at path P"),
+                ("Example.ts", [*tsc, *tsc_flags], "error TS")):
+            wrong = target / ("Wrong" + source)
+            shutil.copy2(target / source, wrong)
+            mutation = mutate_copy(wrong, "adc/channel1/Gain" + ('">(' if source.endswith("cpp") else "');"),
+                                   "adc/channel1/Pain" + ('">(' if source.endswith("cpp") else "');"))
+            refused([*command, wrong], "negative-example-" + source[-3:].strip("."), pattern,
+                    expected_returncode=1 if source.endswith("cpp") else 2, **mutation)
+
     snapshot = dict(started_at_utc=datetime.now(timezone.utc).isoformat(),
                     source_sha256_start=source_snapshot(), tool_sha256_start=tool_snapshot(args))
     report.setdefault("input_snapshots", []).append(snapshot)
@@ -545,6 +584,9 @@ def main():
                         r"\(SDK advisory, first on type 13\), 0x3f .*0x40 \(application, first on type 15\)")
 
         declared_limits()
+        import limits
+        first_programs({**{name: fixtures[name] for name in ("native", "hostile", "empty", "mixed", "edge", "tree")},
+                        "limits": limits.device(), "limits_hostile": limits.hostile()})
 
         # Wire editing is opt-in: isolated outputs leave the ordinary modules above
         # intact. Execute both JS and strict-compiled TS against native Descriptor.

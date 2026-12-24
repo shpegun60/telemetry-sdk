@@ -593,7 +593,7 @@ def _client_files(target, extensions):
     """Copy the optional self-contained runtime; codecs keep no runtime import."""
     from importlib.resources import files
     from pathlib import Path
-    packaged = files("tools.telemetry_codegen").joinpath("_runtime")
+    packaged = files(__package__.rpartition(".")[0]).joinpath("_runtime")
     if packaged.is_dir():
         if not all(packaged.joinpath(f"Client.{extension}").is_file() for extension in extensions):
             raise ValueError("Installed codegen client runtime assets are incomplete")

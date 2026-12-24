@@ -28,3 +28,5 @@ lib/delegate/tiny_delegate.hpp -text
 lib/delegate/LICENSE -text
 lib/magic_enum/magic_enum.hpp -text
 lib/magic_enum/LICENSE -text
+tools/pyserial/*.whl binary
+tools/pyserial/LICENSE.txt -text

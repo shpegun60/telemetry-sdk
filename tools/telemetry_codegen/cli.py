@@ -1,7 +1,8 @@
 """Offline CLI with deterministic receipts and guarded output publication.
 
-Generation finishes in memory before touching output. A sibling staging tree
-preserves unowned files; directory publication rolls back on replacement failure.
+Generation finishes in memory before touching output; publication.py then puts
+the files in place so that a cut or a failure leaves the old ones. With --json
+the same commands answer to a program: a state by name, its facts (answers.py).
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 """
 
@@ -11,19 +12,20 @@ import hashlib
 import importlib
 import json
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 import re
 import shutil
 import stat
 import sys
 import tempfile
 
-from . import __version__, table
+from . import __version__, publication, table
+from .answers import Problem, creating_problem, description_problem, print_answer, reading_problem
 from .parser import InvalidDescriptor, Limits
 from .schema import load_schema
 
 
-MANIFEST = "manifest.json"
+MANIFEST = publication.MANIFEST
 FORMAT = "telemetry-codegen-owned-output-v1"
 TARGETS = ("cpp", "js", "ts")
 
@@ -33,11 +35,8 @@ def _json(value):
 
 
 def _path(name):
-    if not isinstance(name, str) or not name or "\\" in name or ":" in name:
-        raise ValueError("generated paths must be portable relative paths")
-    path = PurePosixPath(name)
-    if (path.is_absolute() or any(part in ("", ".", "..") for part in name.split("/"))
-            or path.as_posix() != name or name.casefold() == MANIFEST.casefold()):
+    name = publication.portable(name)
+    if name.casefold() == MANIFEST.casefold():
         raise ValueError("invalid generated output path: " + name)
     return name
 
@@ -173,7 +172,7 @@ def _linked(path):
     return getattr(info, "st_reparse_tag", 0) == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", 0xa0000003)
 
 
-def _safe_output(output):
+def safe_output(output):
     output = Path(output).absolute()
     if output == output.parent:
         raise ValueError("output cannot be a filesystem root")
@@ -208,36 +207,30 @@ def _inventory(output):
     return files
 
 
-def _digest_file(path):
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
+def _foreign_manifest(text):
+    return Problem("file-in-the-way", text, path=MANIFEST, count=1)
 
 
-def _ownership(existing):
-    if MANIFEST not in existing:
-        return {}
-    path = existing[MANIFEST]
+def receipt(path):
+    """The manifest an earlier run wrote, checked; a manifest.json of another program is refused."""
     if path.stat().st_size > 64 * 1024 * 1024:
-        raise ValueError("existing generation manifest is too large")
+        raise _foreign_manifest("existing generation manifest is too large")
     try:
         manifest = json.loads(path.read_text(encoding="utf-8"))
     except (ValueError, UnicodeError) as error:
-        raise ValueError("existing manifest is not a generation ownership receipt") from error
+        raise _foreign_manifest("existing manifest is not a generation ownership receipt") from error
     if not isinstance(manifest, dict) or manifest.get("format") != FORMAT:
-        raise ValueError("existing manifest is not a generation ownership receipt")
+        raise _foreign_manifest("existing manifest is not a generation ownership receipt")
     owned = manifest.get("generated_files")
     if not isinstance(owned, dict):
-        raise ValueError("existing manifest has invalid generated_files")
+        raise _foreign_manifest("existing manifest has invalid generated_files")
     folded = set()
     for name, digest in owned.items():
         _path(name)
         if name.casefold() in folded or not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
-            raise ValueError("existing manifest has invalid output ownership")
+            raise _foreign_manifest("existing manifest has invalid output ownership")
         folded.add(name.casefold())
-    return owned
+    return manifest
 
 
 def _output_layout(names):
@@ -250,77 +243,79 @@ def _output_layout(names):
             directory = index + 1 < len(parts)
             previous = components.setdefault(prefix.casefold(), (prefix, directory))
             if previous[0] != prefix:
-                raise ValueError("case-colliding output path components: " + prefix)
+                raise Problem("file-in-the-way", "case-colliding output path components: " + prefix,
+                              path=previous[0], count=1)
             if previous[1] != directory:
-                raise ValueError("file/directory output path conflict: " + prefix)
+                raise Problem("file-in-the-way", "file/directory output path conflict: " + prefix,
+                              path=prefix, count=1)
 
 
-def publish(files, output, check=False):
-    """Keep modified/unowned application files intact, including stale outputs."""
-    if MANIFEST not in files:
-        raise ValueError("generation manifest is required")
-    seen = set()
-    for name, data in files.items():
-        if name != MANIFEST:
-            _path(name)
-        if name.casefold() in seen or not isinstance(data, bytes):
-            raise ValueError("invalid output publication plan")
-        seen.add(name.casefold())
-    output = _safe_output(output)
-    existing = _inventory(output)
-    owned = _ownership(existing)
-    for name, digest in owned.items():
-        if name in existing and _digest_file(existing[name]) != digest:
-            raise ValueError("refusing to overwrite modified generated file: " + name)
-    folded = {name.casefold(): name for name in existing}
-    for name in files:
-        other = folded.get(name.casefold())
-        if other is not None and (other != name or (name not in owned and name != MANIFEST)):
-            raise ValueError("refusing to overwrite unowned output file: " + other)
-    stale = set(owned) - set(files)
-    # Stale owned files are removed, while unrelated application paths retain
-    # their spelling. Check the resulting tree before creating a staging tree.
-    kept = (name for name in existing if name not in stale and name not in files)
-    _output_layout((*kept, *files))
-    if check:
-        different = [name for name, data in files.items()
-                     if name not in existing or existing[name].read_bytes() != data]
-        if stale or different:
-            raise ValueError("generated output is out of date: " + ", ".join(sorted(stale | set(different))))
-        return
-    output.parent.mkdir(parents=True, exist_ok=True)
-    staging = Path(tempfile.mkdtemp(prefix=".telemetry-codegen-stage-", dir=output.parent))
-    backup = None
-    try:
-        # Copy unrelated regular files without making them owned by the generator.
-        for name, path in existing.items():
-            if name in stale or name in files:
-                continue
-            destination = staging / name
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, destination)
+class Folder:
+    """The output folder against a set of files: what is there, whose it is, what would change."""
+
+    def __init__(self, files, output):
+        if MANIFEST not in files:
+            raise ValueError("generation manifest is required")
+        seen = set()
         for name, data in files.items():
-            destination = staging / name
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_bytes(data)
-        if output.exists():
-            backup = Path(tempfile.mkdtemp(prefix=".telemetry-codegen-backup-", dir=output.parent))
-            backup.rmdir()
-            os.replace(output, backup)
-        try:
-            os.replace(staging, output)
-        except BaseException:
-            if backup is not None:
-                os.replace(backup, output)
-                backup = None
-            raise
-        if backup is not None:
-            shutil.rmtree(backup)
-            backup = None
-    finally:
-        if staging.exists():
-            shutil.rmtree(staging)
-        # Retain an unexpected backup rather than deleting the only old output.
+            if name != MANIFEST:
+                _path(name)
+            if name.casefold() in seen or not isinstance(data, bytes):
+                raise ValueError("invalid output publication plan")
+            seen.add(name.casefold())
+        self.files, self.output = files, safe_output(output)
+        self.existing = _inventory(self.output)
+        self.owned = (receipt(self.existing[MANIFEST])["generated_files"] if MANIFEST in self.existing else {})
+        self.changed = [name for name, digest in self.owned.items()
+                        if name in self.existing and publication.digest_file(self.existing[name]) != digest]
+        folded = {name.casefold(): name for name in self.existing}
+        there = ((name, folded.get(name.casefold())) for name in files)
+        self.in_the_way = [other for name, other in there if other is not None
+                           and (other != name or (name not in self.owned and name != MANIFEST))]
+        self.stale = set(self.owned) - set(files)
+
+    def refuse(self, keep_changed=False):
+        """Keep modified/unowned application files intact, including stale outputs."""
+        if self.changed and not keep_changed:
+            raise Problem("changed-by-hand", "refusing to overwrite modified generated file: " + self.changed[0],
+                          path=self.changed[0], count=len(self.changed))
+        if self.in_the_way:
+            raise Problem("file-in-the-way", "refusing to overwrite unowned output file: " + self.in_the_way[0],
+                          path=self.in_the_way[0], count=len(self.in_the_way))
+        # Stale owned files are removed, while unrelated application paths retain
+        # their spelling. Check the resulting tree before creating a staging tree.
+        kept = (name for name in self.existing if name not in self.stale and name not in self.files)
+        _output_layout((*kept, *self.files))
+
+    def same(self, name):
+        return name in self.existing and self.existing[name].read_bytes() == self.files[name]
+
+    def kept_names(self):
+        """Where the user's version of each file changed by hand goes: Types.hpp.mine beside the new one."""
+        taken = {name.casefold() for name in (*self.existing, *self.files)}
+        result = {}
+        for name in self.changed:
+            result[name] = publication.kept_name(name, taken)
+            taken.add(result[name].casefold())
+        return result
+
+
+def publish(files, output, check=False, keep_changed=False):
+    """Replace the generated files of the output folder, or only compare them."""
+    if not check:
+        publication.recover(safe_output(output))
+    try:
+        folder = Folder(files, output)
+    except OSError as error:
+        error.unchanged = True  # It was only looked at.
+        raise
+    folder.refuse(keep_changed)
+    if check:
+        different = {name for name in files if not folder.same(name)}
+        if folder.stale or different:
+            raise ValueError("generated output is out of date: " + ", ".join(sorted(folder.stale | different)))
+        return
+    publication.replace(folder.output, files, folder.existing, folder.stale, folder.kept_names())
 
 
 def _read_descriptor(path):
@@ -389,7 +384,7 @@ def _print_table(text):
     stream.buffer.flush()
 
 
-def main(argv=None):
+def _arguments(argv):
     parser = argparse.ArgumentParser(description="Offline Telemetry Descriptor v3 SDK generator")
     subcommands = parser.add_subparsers(dest="command", required=True)
     inspect = subcommands.add_parser("inspect", help="validate and describe a local binary descriptor")
@@ -401,51 +396,195 @@ def main(argv=None):
     inspect.add_argument("--output", help="write to this file, in UTF-8, instead of the console")
     generate = subcommands.add_parser("generate", help="generate owned SDK output without a device")
     generate.add_argument("descriptor")
-    generate.add_argument("--targets", default="cpp,ts,js")
-    generate.add_argument("--client-runtime", action="store_true", help="include optional JS/TS asynchronous FIFO client")
+    generate.add_argument("--targets", help="cpp, ts and js, separated by commas; all three by default, "
+                                            "with --plan those of the folder")
+    generate.add_argument("--client-runtime", action="store_true",
+                          help="include optional JS/TS asynchronous FIFO client")
     generate.add_argument("--structural-metadata", action="store_true",
                           help="include optional wire type/catalog/endpoint metadata; declared units and "
                                "ranges are constants of the SDK without it")
     generate.add_argument('--wire-editing', action='store_true',
                           help='include optional C++/JS/TS codecs preserving original NaN wire bits')
-    generate.add_argument("--namespace", default="device_api")
+    generate.add_argument("--namespace", help="device_api by default, with --plan the folder's or the device's name")
     generate.add_argument("--output", required=True)
     generate.add_argument("--check", action="store_true", help="compare without modifying any files")
-    fetch = subcommands.add_parser("fetch", help="download using direct Resource UDP datagrams")
-    fetch.add_argument("--host", required=True)
-    fetch.add_argument("--port", required=True, type=int)
+    generate.add_argument("--keep-changed", action="store_true",
+                          help="update files that were changed by hand too, and keep those versions beside the new "
+                               "ones with .mine added to the name")
+    generate.add_argument("--plan", action="store_true", help="say what would happen to every file, and do nothing")
+    generate.add_argument("--inside", action="store_true",
+                          help="with --plan: --output is the folder that gets the device's own folder")
+    generate.add_argument("--device-name", help="with --plan: the name for that folder and the namespace; else "
+                                                "identity.bin beside the descriptor gives it")
+    generate.add_argument("--json", action="store_true", help="answer to a program: a state by name and its facts")
+    # A serial port has no address; every other link needs one.
+    over_serial = "serial" in argv or "--link=serial" in argv
+    fetch = subcommands.add_parser("fetch", help="download using direct Resource UDP datagrams, TCP or a serial port")
+    fetch.add_argument("--host", required=not over_serial)
+    fetch.add_argument("--port", required=not over_serial, type=int)
     fetch.add_argument("--timeout", type=float, default=2.0)
     fetch.add_argument("--path", default="/telemetry/descriptor.bin")
     fetch.add_argument("--output", required=True, help="binary descriptor destination")
+    fetch.add_argument("--link", choices=("udp", "tcp", "serial"), default="udp")
+    fetch.add_argument("--device", help="the serial port, for example COM3")
+    fetch.add_argument("--baud", type=int, default=115200)
+    fetch.add_argument("--identity", action="store_true",
+                       help="keep identity.bin beside the descriptor, so that the code is named after the device")
+    fetch.add_argument("--json", action="store_true",
+                       help="answer to a program, a line for each step and one for the end")
+    ports = subcommands.add_parser("ports", help="list this computer's serial ports without opening one")
+    ports.add_argument("--json", action="store_true", help="answer to a program")
     args = parser.parse_args(argv)
+    if args.command == "generate":
+        if args.plan and args.check:
+            generate.error("--plan and --check are two different questions")
+        if not args.plan and (args.inside or args.device_name is not None):
+            generate.error("--inside and --device-name belong to --plan")
+        if not args.plan:
+            args.targets = "cpp,ts,js" if args.targets is None else args.targets
+            args.namespace = "device_api" if args.namespace is None else args.namespace
+    if args.command == "fetch" and args.link == "serial" and not args.device:
+        fetch.error("--link serial needs --device")
+    return args
+
+
+def _exchange(args):
+    """The connection of fetch."""
+    if args.link == "serial":
+        from .streams import SerialExchange
+        return SerialExchange(args.device, args.baud, args.timeout)
+    if args.link == "tcp":
+        from .streams import TcpExchange
+        return TcpExchange(args.host, args.port, args.timeout)
+    from .resource import UdpExchange
+    return UdpExchange(args.host, args.port, args.timeout)
+
+
+def _read_device(args):
+    """fetch with the device's identity, and every failure by its name."""
+    from .plan import IDENTITY_FILE
+    from .resource import fetch_device
+    exchange, so_far = None, []
+    source = ({"port": args.device, "baud": args.baud} if args.link == "serial"
+              else {"host": args.host, "port": args.port})
+
+    def progress(read, size):
+        so_far[:] = [read, size]
+        if args.json:
+            print_answer({"progress": "reading", "read": read, "size": size}, line=True)
+
     try:
-        if args.command == "fetch":
-            from .resource import UdpExchange, fetch as download
-            with UdpExchange(args.host, args.port, args.timeout) as exchange:
-                data = download(exchange, args.path)
-            _write_descriptor(data, args.output)
-            print("Fetched " + str(len(data)) + " descriptor bytes")
-            return 0
-        schema = load_schema(_read_descriptor(args.descriptor), args.namespace)
-        if args.command == "inspect":
-            text = _inspect(schema, args)
-            # Excel takes a CSV without a byte order mark for the code page's text.
-            mark = "\ufeff" if args.csv and (args.output or not sys.stdout.isatty()) else ""
-            if args.output:
-                _write_descriptor((mark + text).encode("utf-8"), args.output)
-                print("Wrote " + str(len((mark + text).encode("utf-8"))) + " bytes")
-            elif args.csv or args.table:
-                _print_table(mark + text)
-            else:
-                print(text, end="")
-        else:
-            files = render(schema, _targets(args.targets), client_runtime=args.client_runtime,
-                           structural_metadata=args.structural_metadata, wire_editing=args.wire_editing)
-            publish(files, args.output, args.check)
-            print(("Verified " if args.check else "Generated ") + str(len(files) - 1) + " files")
+        if args.json:
+            print_answer({"progress": "connecting"}, line=True)
+        exchange = _exchange(args)
+        with exchange as connected:
+            data, identity = fetch_device(connected, args.path, progress)
+    except (ValueError, OSError) as error:
+        raise reading_problem(error, {"link": args.link, **source}, getattr(exchange, "answered", False),
+                              tuple(so_far)) from error
+    try:
+        load_schema(data)
+    except InvalidDescriptor as error:
+        raise description_problem(data, error, False) from error
+    _write_descriptor(data, args.output)
+    beside = Path(args.output).with_name(IDENTITY_FILE)
+    if identity is not None and args.identity:
+        _write_descriptor(identity, beside)
+    elif args.identity and beside.is_file():
+        beside.unlink()  # Another device's name.
+    return {"state": "read", "facts": source, "bytes": len(data), "output": str(Path(args.output).absolute())}
+
+
+def _fetch(args):
+    if args.json or args.identity or args.link != "udp":
+        answer = _read_device(args)
+        if args.json:
+            print_answer(answer, line=True)
+            return
+        size = answer["bytes"]
+    else:
+        from .resource import UdpExchange, fetch as download
+        with UdpExchange(args.host, args.port, args.timeout) as exchange:
+            data = download(exchange, args.path)
+        _write_descriptor(data, args.output)
+        size = len(data)
+    print("Fetched " + str(size) + " descriptor bytes")
+
+
+def _ports(args):
+    from .streams import SerialUnavailable, serial_ports
+    try:
+        found = serial_ports()
+    except SerialUnavailable as error:
+        raise reading_problem(error, {"link": "serial"}) from error
+    if args.json:
+        # The only USB port is most likely the device's.
+        usb = [port["port"] for port in found if port["usb"]]
+        print_answer({"state": "ports", "facts": {}, "ports": found, "suggested": usb[0] if len(usb) == 1 else None})
+        return
+    for port in found:
+        print("  ".join(filter(None, (port["port"], port["description"]))))
+
+
+def _plan(args):
+    from .plan import make_plan, plan_text
+    targets = args.targets if args.targets is None else _targets(args.targets) if args.targets else ()
+    answer = make_plan(args.descriptor, args.output, inside=args.inside, targets=targets, namespace=args.namespace,
+                       device_name=args.device_name, client_runtime=args.client_runtime,
+                       structural_metadata=args.structural_metadata, wire_editing=args.wire_editing)
+    if args.json:
+        print_answer(answer)
+    else:
+        print(plan_text(answer))
+
+
+def _generate(args):
+    schema = load_schema(_read_descriptor(args.descriptor), args.namespace)
+    files = render(schema, _targets(args.targets), client_runtime=args.client_runtime,
+                   structural_metadata=args.structural_metadata, wire_editing=args.wire_editing)
+    updated = (Path(args.output) / MANIFEST).exists()
+    try:
+        publish(files, args.output, args.check, **({"keep_changed": True} if args.keep_changed else {}))
+    except OSError as error:
+        if args.json:
+            raise creating_problem(error, args.output, files) from error
+        raise
+    if args.json:
+        print_answer({"state": "created", "facts": {"count": len(files), "updated": updated},
+                      "output": str(Path(args.output).absolute())})
+    else:
+        print(("Verified " if args.check else "Generated ") + str(len(files) - 1) + " files")
+
+
+def _inspect_file(args):
+    text = _inspect(load_schema(_read_descriptor(args.descriptor), args.namespace), args)
+    # Excel takes a CSV without a byte order mark for the code page's text.
+    mark = "\ufeff" if args.csv and (args.output or not sys.stdout.isatty()) else ""
+    if args.output:
+        _write_descriptor((mark + text).encode("utf-8"), args.output)
+        print("Wrote " + str(len((mark + text).encode("utf-8"))) + " bytes")
+    elif args.csv or args.table:
+        _print_table(mark + text)
+    else:
+        print(text, end="")
+
+
+def main(argv=None):
+    args = _arguments(sys.argv[1:] if argv is None else argv)
+    work = {"inspect": _inspect_file, "fetch": _fetch, "ports": _ports,
+            "generate": _plan if getattr(args, "plan", False) else _generate}[args.command]
+    as_answer = getattr(args, "json", False)
+    try:
+        work(args)
         return 0
     except (ValueError, TypeError, OSError, ImportError) as error:
-        print("telemetry_codegen: " + str(error), file=sys.stderr)
+        if as_answer:
+            problem = error if isinstance(error, Problem) else Problem(
+                "read-failed" if args.command in ("fetch", "ports") else "failed", str(error), reason=str(error))
+            print_answer(problem.answer(), line=args.command == "fetch")
+            return 1
+        words = error.words() if isinstance(error, Problem) and work is not _generate else str(error)
+        print("telemetry_codegen: " + words, file=sys.stderr)
         return 1
 
 
