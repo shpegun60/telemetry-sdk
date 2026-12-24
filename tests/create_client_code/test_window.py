@@ -661,6 +661,31 @@ class PageTests(WindowCase):
         self.app.key("<Escape>", tables[0])
         self.assertFalse(self.window.values.winfo_exists())
 
+    def test_the_values_are_of_the_device_on_the_page(self):
+        def tables():
+            return [part for part in self.app.root.winfo_children() if isinstance(part, tk.Toplevel)]
+
+        def rows(window):
+            table, = (part for part in window.winfo_children() if isinstance(part, ttk.Treeview))
+            return [table.item(row, "values") for row in table.get_children()]
+        self.app.read_device()
+        self.app.press("Show them all")
+        self.app.press("Show them all")  # A double click.
+        self.app.until(lambda: tables() and not self.window.waiting)
+        self.assertEqual(len(tables()), 1)
+        of_the_first = rows(tables()[0])
+        self.app.press("Another device")
+        self.assertEqual(tables(), [])
+        self.app.read_device(limits.device(), "Meter", "M-1")
+        self.app.press("Show them all")
+        self.app.press("Another device")  # Before the answer came.
+        self.app.read_device(limits.device(), "Meter", "M-1")
+        self.assertEqual(tables(), [])
+        self.app.press("Show them all")
+        self.app.until(lambda: tables() and not self.window.waiting)
+        self.assertEqual(tables()[0].title(), "Meter")
+        self.assertNotEqual(rows(tables()[0]), of_the_first)
+
     def test_the_bar_never_leaves_a_low_screen(self):
         """490 px of height, as 1920 x 1080 at 200 % leaves; a name of 64 letters; a path of 200."""
         px = self.window.px

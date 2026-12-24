@@ -59,7 +59,7 @@ class Window:
         self.reading = self.planning = self.creating = self.asking_ports = None
         self.first_plan = self.closing = self.over = self.enter_down = self.filling = False
         self.reads, self.read_from, self.after_typing, self.main = 0, "", None, None
-        self.wrapped, self.shown_rows, self.values = [], None, None
+        self.wrapped, self.shown_rows, self.values, self.asking_values = [], None, None, None
         self.forget_choices()
 
         root.title(words.TITLE)
@@ -370,6 +370,7 @@ class Window:
 
     def show_source(self, message=None, facts=None):
         self.answer = None
+        self.forget_table()
         self.show_view("source")
         self.files_title.configure(text="Files")
         self.filling = True
@@ -1008,10 +1009,18 @@ class Window:
     def show_table(self):
         if self.values is not None and self.values.winfo_exists():
             self.values.lift()
-            return
-        self.ask(self.on_table, "inspect", self.descriptor, "--csv")
+        elif self.asking_values is None:
+            self.asking_values = self.ask(self.on_table, "inspect", self.descriptor, "--csv")
+
+    def forget_table(self):
+        """It is of the device the user is leaving."""
+        self.drop(self.asking_values)
+        if self.values is not None:
+            self.values.destroy()
+        self.values = self.asking_values = None
 
     def on_table(self, answer, _):
+        self.asking_values = None
         if "text" not in answer:
             self.show_message(words.message(answer), answer["facts"])
             return
