@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <limits>
 #include <string_view>
 
 namespace {
@@ -247,6 +248,19 @@ int leave(std::string_view)
 #endif
 } // namespace
 
+// A range in front of a setter that returns nothing: what is outside is refused
+// before the class hears of it.
+void setting()
+{
+	constexpr const auto& speed = at<"kept/Speed">;
+	setter<at<"kept/Speed">>();
+	const auto starts = other.status().starts;
+	CHECK(speed.write(101.0f) == WR::InvalidValue);
+	CHECK(writeBytes(speed.id, std::numeric_limits<float>::quiet_NaN()).endpointStatus ==
+	      WR::InvalidValue);
+	CHECK(other.status().starts == starts && other.speed() == 7.5f);
+}
+
 int main(int argc, char** argv)
 {
 	if (argc > 1)
@@ -255,6 +269,7 @@ int main(int argc, char** argv)
 	ownerSlot();
 	functionsAndCallables();
 	variables();
+	setting();
 	std::printf("Ordinary class: %u checks, %u failures\n", checks, failures);
 	return failures == 0 ? 0 : 1;
 }

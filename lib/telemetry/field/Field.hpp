@@ -123,7 +123,111 @@ struct VariableSetterParts<detail::VariableSetter<T, Guard, Check, Applied>> {
 
 template<class>
 inline constexpr bool notAVariableField = false;
+
+// What setting() checks a written value with: both bounds included, every
+// element of an array. The bounds are converted as range() converts them, so
+// the device takes exactly the numbers a client is shown - 0.1 for a float is
+// 0.1f in both.
+template<class T, auto Low, auto High>
+[[nodiscard]] telemetry::WriteResult insideRange(const T& value) noexcept
+{
+	using Element = typename limits_detail::Element<T>::type;
+	constexpr Element low = limits_detail::convert<Element>(limits_detail::Bound{Low});
+	constexpr Element high = limits_detail::convert<Element>(limits_detail::Bound{High});
+	// Asked this way round a NaN, which compares with nothing, is outside.
+	const auto inside = [](Element number) {
+		return number >= low && number <= high;
+	};
+	bool all = true;
+	if constexpr (std::is_same_v<T, Element>)
+		all = inside(value);
+	else
+		for (const Element number : value)
+			all = all && inside(number);
+	return all ? telemetry::WriteResult::Applied : telemetry::WriteResult::InvalidValue;
+}
+
+template<class T, auto Low, auto High>
+struct RangeCheck : detail::StaticFunction<&insideRange<T, Low, High>> {};
+
+// A setter of the application's behind the same check: a value outside the
+// range is refused before the setter is called, whatever the setter returns.
+// Public methods:
+// - snapshot(): Select the setter's target.
+// - available(): Whether the setter is there.
+// - invoke(): Check the range, then call the setter.
+template<class T, class Inner, auto Low, auto High>
+struct RangeSetter {
+	using Signature = telemetry::WriteResult(const T&) noexcept;
+	[[no_unique_address]] Inner setter;
+
+	[[nodiscard]] constexpr auto snapshot() const noexcept
+	{
+		return setter.snapshot();
+	}
+
+	template<class Target>
+	[[nodiscard]] static constexpr bool available(const Target& selected) noexcept
+	{
+		return Inner::available(selected);
+	}
+
+	template<class Target>
+	static telemetry::WriteResult invoke(Target selected, const T& value) noexcept
+	{
+		const telemetry::WriteResult verdict = insideRange<T, Low, High>(value);
+		if (verdict != telemetry::WriteResult::Applied)
+			return verdict;
+		return callSetter<Inner>(selected, value);
+	}
+};
+
+// Whether a Field's setter came from setting().
+template<class>
+inline constexpr bool keepsRange = false;
+
+template<class T, class Guard, auto Low, auto High, class Applied>
+inline constexpr bool
+    keepsRange<detail::VariableSetter<T, Guard, RangeCheck<T, Low, High>, Applied>> = true;
+
+template<class T, class Inner, auto Low, auto High>
+inline constexpr bool keepsRange<RangeSetter<T, Inner, Low, High>> = true;
+
+// Whether setting<Low, High>() takes a value of type T; explains when not.
+template<class T, auto Low, auto High>
+consteval bool checkSettingRange()
+{
+	static_assert(
+	    limits_detail::limitable<T>,
+	    "setting() takes a number or an array of numbers: a bool, an enum or a struct has "
+	    "no range, ts::field() binds it");
+	if constexpr (limits_detail::limitable<T>) {
+		using Element = typename limits_detail::Element<T>::type;
+		static_assert(limits_detail::convert<Element>(limits_detail::Bound{Low}) <=
+		                  limits_detail::convert<Element>(limits_detail::Bound{High}),
+		              "setting<low, high>(): low is greater than high");
+	}
+	return limits_detail::limitable<T>;
+}
 } // namespace field_detail
+
+namespace detail {
+// A runtime entry keeps what the application's own setter needs: the range is
+// in the type.
+template<class T, class Inner, auto Low, auto High>
+struct ErasedBinding<field_detail::RangeSetter<T, Inner, Low, High>> {
+	[[nodiscard]] static constexpr const void*
+	context(const field_detail::RangeSetter<T, Inner, Low, High>& binding) noexcept
+	{
+		return ErasedBinding<Inner>::context(binding.setter);
+	}
+
+	[[nodiscard]] static auto snapshot(const void* context) noexcept
+	{
+		return ErasedBinding<Inner>::snapshot(context);
+	}
+};
+} // namespace detail
 
 // A named typed getter plus a declared optional setter capability. read()
 // returns optional<Value> for owning getters or BorrowedValue<Value> for a
@@ -155,13 +259,19 @@ public:
 	// The Field's range, both bounds included, for a number or an array of
 	// numbers (every element): each bound must be exactly a value of its type.
 	// Advisory: a client shows it and refuses outside it before sending; the
-	// setter still decides.
+	// device takes whatever its setter or check takes, a void setter and a
+	// variable any value, NaN too. setting<low, high>() shows the range and
+	// keeps it, for a variable and for a setter.
 	template<class Low, class High>
 	    requires(std::is_arithmetic_v<Low> && std::is_arithmetic_v<High>)
 	[[nodiscard]] constexpr auto range(Low low, High high) const noexcept
 	{
 		static_assert(limits_detail::limitable<Value>,
 		              "range() takes a Field of a number or an array of numbers");
+		static_assert(
+		    !(hasLimits && field_detail::keepsRange<Setter>),
+		    "A setting() has its range already, and another one would show a client other "
+		    "limits than the device keeps: write the range once, setting<low, high>()");
 		auto limits = startLimits();
 		using Element = typename limits_detail::Element<Value>::type;
 		limits.low = limits_detail::convert<Element>(limits_detail::Bound{low});
@@ -188,7 +298,12 @@ public:
 			    "ts::field(name, variable).check(&f); a Field with a setter checks in it");
 			return *this;
 		} else {
-			static_assert(std::is_same_v<typename Parts::CheckType, detail::NoCheck>,
+			static_assert(!field_detail::keepsRange<Setter>,
+			              "A setting() already has its check, the range: for one of your own write "
+			              "ts::field(name, variable).range(low, high).check(&f) and refuse what is "
+			              "outside the range in f too");
+			static_assert(field_detail::keepsRange<Setter> ||
+			                  std::is_same_v<typename Parts::CheckType, detail::NoCheck>,
 			              "This Field already has a check");
 			auto bound = detail::binding(std::forward<Check>(check));
 			static_assert(detail::checkHook<decltype(bound), typename Parts::Value>());
@@ -548,6 +663,86 @@ template<class... Explicit, class Variable, class Applied>
 	    detail::binding(std::forward<Applied>(applied)));
 }
 
+// A number the client may change and the device keeps within its range:
+//   ts::setting<100, 5000>("BlinkPeriod", blinkPeriodMs).unit("ms")
+// The range is written once, both bounds included. The client shows it, as with
+// range(); besides that a write outside it is refused - InvalidValue, NaN too -
+// and the variable stays as it was. For a number or an array of numbers, every
+// element; guarded(variable, guard) as with field(). A fraction as a bound
+// needs Clang 18, any GCC or MSVC with C++20.
+template<auto Low, auto High, class... Explicit, class Variable>
+    requires(sizeof...(Explicit) == 0 && detail::VariableArgument<Variable>)
+[[nodiscard]] constexpr auto setting(detail::Name name, Variable&& variable) noexcept
+{
+	const auto storage = detail::variableStorage(std::forward<Variable>(variable));
+	using T = std::remove_pointer_t<decltype(storage.variable)>;
+	using Value = std::remove_const_t<T>;
+	static_assert(!std::is_const_v<T>,
+	              "setting() needs a variable that can be written; this one is const or passed as "
+	              "std::cref: a value the client only reads is ts::field(name, variable)");
+	if constexpr (field_detail::checkSettingRange<Value, Low, High>() && !std::is_const_v<T>) {
+		return field_detail::variableField(name, storage,
+		                                   field_detail::RangeCheck<Value, Low, High>{},
+		                                   detail::NoNotification{})
+		    .range(Low, High);
+	}
+}
+
+namespace field_detail {
+template<auto Low, auto High, class Getter, class Setter>
+[[nodiscard]] constexpr auto rangedField(detail::Name name, Getter getter, Setter setter) noexcept
+{
+	// The Field without the range is formed first: it says what is wrong with
+	// the getter or the setter in the words of field().
+	using Value = typename FieldDefinition<Getter, Setter>::Value;
+	if constexpr (checkSettingRange<Value, Low, High>())
+		return FieldDefinition{name, getter, RangeSetter<Value, Setter, Low, High>{setter}}.range(
+		    Low, High);
+}
+} // namespace field_detail
+
+// The same for a value behind a getter and a setter - methods of a class,
+// functions or objects with a call operator, as field() takes them:
+//   ts::setting<0, 3000, &Motor::speed, &Motor::setSpeed>("Speed", motor)
+// Outside the range the setter is not called, so the class is as it was; it
+// need not know of the range or return anything. Inside, its answer is the
+// write's, so it may refuse for reasons of its own.
+template<auto Low, auto High, auto Get, auto Set>
+    requires(detail::functionPointer<decltype(Get)> && detail::functionPointer<decltype(Set)>)
+[[nodiscard]] constexpr auto setting(detail::Name name) noexcept
+{
+	return field_detail::rangedField<Low, High>(name, detail::StaticFunction<Get>{},
+	                                            detail::StaticFunction<Set>{});
+}
+
+template<auto Low, auto High, auto Get, auto Set, class... Explicit, class Owner>
+    requires(sizeof...(Explicit) == 0 && std::is_member_function_pointer_v<decltype(Get)> &&
+             std::is_member_function_pointer_v<decltype(Set)> && detail::StableOwner<Owner>)
+[[nodiscard]] constexpr auto setting(detail::Name name, Owner&& owner) noexcept
+{
+	return field_detail::rangedField<Low, High>(name,
+	                                            detail::method<Get>(std::forward<Owner>(owner)),
+	                                            detail::method<Set>(std::forward<Owner>(owner)));
+}
+
+template<auto Low, auto High, class... Explicit, class Getter, class Setter>
+    requires(sizeof...(Explicit) == 0 && detail::Bindable<Getter> && detail::Bindable<Setter> &&
+             !detail::VariableArgument<Getter>)
+[[nodiscard]] constexpr auto setting(detail::Name name, Getter&& getter, Setter&& setter) noexcept
+{
+	return field_detail::rangedField<Low, High>(name, detail::binding(std::forward<Getter>(getter)),
+	                                            detail::binding(std::forward<Setter>(setter)));
+}
+
+// The range is written first in every form; this one says so.
+template<auto Get, auto Set, auto Low, auto High, class... Owner>
+    requires(!std::is_arithmetic_v<decltype(Get)> && std::is_arithmetic_v<decltype(Low)>)
+constexpr void setting(detail::Name, Owner&&...) noexcept
+{
+	static_assert(std::is_arithmetic_v<decltype(Get)>,
+	              "setting<low, high, getter, setter>(): the range comes first");
+}
+
 // Refuse what field() cannot bind as a variable, saying why.
 template<class... Explicit, class Variable>
     requires(sizeof...(Explicit) == 0 && detail::RefusedVariable<Variable>)
@@ -559,6 +754,14 @@ constexpr void field(detail::Name, Variable&&) noexcept
 	    "guard it needs");
 	static_assert(std::is_lvalue_reference_v<Variable>,
 	              "A Field binds a variable that outlives it, not a temporary value");
+}
+
+// setting() refuses the same, with the words of field().
+template<auto Low, auto High, class... Explicit, class Variable>
+    requires(sizeof...(Explicit) == 0 && detail::RefusedVariable<Variable>)
+constexpr void setting(detail::Name name, Variable&& variable) noexcept
+{
+	field(name, std::forward<Variable>(variable));
 }
 
 // Explain legacy declaration mistakes at the factory boundary. These

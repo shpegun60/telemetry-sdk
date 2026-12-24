@@ -38,7 +38,9 @@ is summarized in [the API Map's table](APIOverview.md#one-operation-in-four-plac
 // A definition: a name + a binding; it goes straight into ts::group.
 ts::field<&Device::readVoltage, &Device::writeVoltage>("Voltage", device); // void setter: always Applied
 ts::field<&Device::borrowSettings>("Settings", device); // const T& output
-ts::field("Gain", gain).range(0, 10).unit("V/V");        // bound to a variable, with limits
+ts::field("Gain", gain).range(0, 10).unit("V/V");        // bound to a variable; the range is only shown
+ts::setting<0, 10>("Gain", gain).unit("V/V");            // the range is shown and kept: outside it InvalidValue
+ts::setting<0, 3000, &Motor::speed, &Motor::setSpeed>("Speed", motor); // the same; outside it the setter is not called
 ts::command<&Device::reset>("Reset", device);            // void reset() means always Executed
 ts::service<&Device::query>("Query", device);
 

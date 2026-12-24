@@ -28,14 +28,35 @@ struct Config {
 
 inline Config config{};
 inline std::int32_t offset = 0;
+inline float gain = 0;
 
 inline const Config& getConfig() noexcept
 {
 	return config;
 }
 
+class Motor {
+public:
+	float speed() const noexcept
+	{
+		return speed_;
+	}
+
+	void setSpeed(float next) noexcept
+	{
+		speed_ = next;
+	}
+
+private:
+	float speed_ = 0;
+};
+
+inline Motor motor;
+
 inline constexpr ts::Model variables{
-    ts::group("adc", ts::field("Config", config), ts::field("Offset", offset))};
+    ts::group("adc", ts::field("Config", config), ts::field("Offset", offset),
+              ts::setting<0.1f, 5.0f>("Gain", gain),
+              ts::setting<0.0f, 10.0f, &Motor::speed, &Motor::setSpeed>("Speed", motor))};
 inline constexpr ts::Model getters{ts::group("adc", ts::field<&getConfig>("Config"))};
 } // namespace arm
 
@@ -85,4 +106,30 @@ ROOT ts::WriteResult offset_direct(std::int32_t value) noexcept
 ROOT ts::WriteResult offset_variable(std::int32_t value) noexcept
 {
 	return ts::write<arm::variables, "adc/Offset">(value);
+}
+
+ROOT ts::WriteResult gain_by_hand(float value) noexcept
+{
+	if (!(value >= 0.1f && value <= 5.0f))
+		return ts::WriteResult::InvalidValue;
+	arm::gain = value;
+	return ts::WriteResult::Applied;
+}
+
+ROOT ts::WriteResult speed_by_hand(float value) noexcept
+{
+	if (!(value >= 0.0f && value <= 10.0f))
+		return ts::WriteResult::InvalidValue;
+	arm::motor.setSpeed(value);
+	return ts::WriteResult::Applied;
+}
+
+ROOT ts::WriteResult speed_setting(float value) noexcept
+{
+	return ts::write<arm::variables, "adc/Speed">(value);
+}
+
+ROOT ts::WriteResult gain_setting(float value) noexcept
+{
+	return ts::write<arm::variables, "adc/Gain">(value);
 }

@@ -19,7 +19,7 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-CHECKS = 119
+CHECKS = 129
 SWITCH = '-DTELEMETRY_REQUIRE_NOEXCEPT='
 # Name, how the class is written, what the build says.
 BUILDS = {
@@ -47,7 +47,7 @@ ALWAYS = {
 # Clang stops at the binding's own words, GCC goes on to the endpoint's.
 WAY_OUT = r': write noexcept after (the|its|their) parameters, or set TELEMETRY_REQUIRE_NOEXCEPT to 0'
 WORD = r'(Structured endpoints|Endpoint method|Endpoint callable) must be noexcept[^:]*' + WAY_OUT
-WHERE_ASKED = {**{case: WORD for case in range(20, 31)},
+WHERE_ASKED = {**{case: WORD for case in [*range(20, 31), 32]},
                31: r'A guard needs lock\(\) and unlock\(\), both noexcept' + WAY_OUT}
 
 

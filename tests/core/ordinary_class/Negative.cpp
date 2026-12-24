@@ -201,6 +201,8 @@ auto bad = ts::command<&Motor::plainStop>("Stop", motor);
 auto bad = ts::service<&Motor::plainLimits>("Limits", motor);
 #elif CASE == 31
 auto bad = ts::field("Level", ts::guarded(level, plainGuard));
+#elif CASE == 32
+auto bad = ts::setting<0, 9, &Motor::speed, &Motor::setPlain>("Speed", motor);
 #else
 #error "No such case"
 #endif

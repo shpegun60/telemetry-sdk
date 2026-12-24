@@ -1,6 +1,6 @@
 /*
  * @file Helpers.hpp
- * @brief What MyDevice.hpp uses: ADC inputs read in the background, settings with a range.
+ * @brief What MyDevice.hpp uses: ADC inputs read in the background, a slow setter.
  * @author Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT
  *
  * There is nothing to edit here to add a Field, a setting or a Command.
@@ -10,7 +10,6 @@
 #pragma once
 #include "main.h"
 #include <telemetry/Telemetry.hpp>
-#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -23,23 +22,8 @@
 namespace my_device {
 namespace ts = telemetry;
 
-template<auto Low, auto High, class T>
-[[nodiscard]] ts::WriteResult withinRange(const T& value) noexcept
-{
-	// NaN equals nothing, so it is refused too.
-	return std::clamp(value, static_cast<T>(Low), static_cast<T>(High)) == value
-	           ? ts::WriteResult::Applied
-	           : ts::WriteResult::InvalidValue;
-}
-
 // A number the client may change: setting<100, 5000>("BlinkPeriod", blinkPeriodMs).
-// The range is written once. The client shows it, and the device refuses a
-// number outside it (InvalidValue) and keeps the old one.
-template<auto Low, auto High, class T>
-[[nodiscard]] constexpr auto setting(const char* name, T& variable) noexcept
-{
-	return ts::field(name, variable).range(Low, High).check(&withinRange<Low, High, T>);
-}
+using ts::setting;
 
 // Waits in a build made for pulling the cable during a write; otherwise does nothing.
 inline void slowSetter() noexcept

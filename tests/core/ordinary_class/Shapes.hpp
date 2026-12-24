@@ -184,6 +184,7 @@ inline constexpr ts::Model model{
               ts::service<&Motor::status>("Status", motor),
               ts::service<&Motor::since>("Since", motor),
               ts::service<&Motor::clear>("Clear", motor)),
+    ts::group("kept", ts::setting<0, 100, &Motor::speed, &Motor::setSpeed>("Speed", other)),
     ts::group("late", ts::field<&Motor::speed, &Motor::setSpeed>("Speed", late),
               ts::command<&Motor::stop>("Stop", late), ts::service<&Motor::status>("Status", late)),
     ts::group("functions", ts::field<&readLevel, &setLevel>("Known"),

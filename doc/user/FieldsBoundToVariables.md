@@ -164,4 +164,6 @@ A type the variable cannot hold - a pointer, a container, a struct that is not
 a trivial aggregate - is refused with the same message as for a getter.
 
 A variable Field takes a range, a unit and a default like any Field:
-`ts::field("Gain", gain).range(0, 10).unit("V/V")` ([Value limits](ValueLimits.md)).
+`ts::field("Gain", gain).range(0, 10).unit("V/V")`. That range is only shown to the
+client. `ts::setting<0, 10>("Gain", gain).unit("V/V")` shows it and refuses a write
+outside it ([Value limits](ValueLimits.md#a-field-of-its-own)).

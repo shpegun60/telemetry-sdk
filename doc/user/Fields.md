@@ -174,6 +174,15 @@ ts::field("Speed",
 [OrdinaryClass.cpp](../../examples/user_guide/OrdinaryClass.cpp) is a complete
 program with such a class.
 
+When all there is to refuse is a number outside a range, the class need not change
+and no lambda is needed: `setting<low, high, getter, setter>()` shows the range to the
+client and refuses the rest, NaN included, before the setter is called
+([Value limits](ValueLimits.md#a-field-of-its-own)):
+
+```cpp
+ts::setting<0, 3000, &Motor::speed, &Motor::setSpeed>("Speed", motor)
+```
+
 `read()` contains no application validation. The getter has to form the needed
 value itself or return a live const reference. The setter has to check the
 application limits and perform the needed side effects. For example, `Applied`
@@ -207,14 +216,17 @@ objects.
 | Getter/setter slots | `field("Value", getterSlot, setterSlot)` | Two independently selected targets |
 | A variable or a struct member | `field("Config", config)`, `field("Serial", std::cref(serial))` | The borrowed address of the variable: read through a const reference, write by assignment; const or `std::cref` makes it read-only |
 | A variable with a check and a notification | `field("Config", config, &check, &applied)`, `field("Config", config, nullptr, &applied)` | The variable's address and the binding of each hook |
+| A number kept within a range | `setting<100, 5000>("Period", periodMs)` | The variable's address; the range is written once, shown to the client and kept by the device |
+| The same behind a setter | `setting<0, 3000, &Motor::speed, &Motor::setSpeed>("Speed", motor)`, `setting<0, 100>("Level", getter, setter)` | What `field()` stores; the setter is not called outside the range |
 | A variable under the application's guard | `field("Samples", guarded(samples, irq))` | The addresses of the variable and the guard; read is a copy under `lock()`/`unlock()` |
 
 A Field with no getter and no setter - bound straight to a variable, live or a
 snapshot under a guard, with a check before the assignment and a notification
 after it - is described in [Fields bound to variables](FieldsBoundToVariables.md).
 A Field gets its range, unit and default value through the options `.range()`,
-`.unit()` and `.defaultValue()` after any binding form -
-[Value limits](ValueLimits.md).
+`.unit()` and `.defaultValue()` after any binding form. `.range()` only shows the
+limits to a client; `setting<low, high>()` also refuses what is outside -
+[Value limits](ValueLimits.md#a-field-of-its-own).
 
 An owner is an actual object lvalue of the matching class, or a derived object
 with an accessible base adjustment. Pass a pointer or a smart pointer as

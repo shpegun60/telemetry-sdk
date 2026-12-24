@@ -227,7 +227,9 @@ Not arguments, but options after the binding:
 struct's members and a Command's or Service's arguments,
 `TypeReflection<T>::limits` sets them ([Value limits](ValueLimits.md)). In the
 descriptor they are only a hint to the client: the setter, Command or Service
-still checks the application's bound. Persistence is the application's
+still checks the application's bound. `ts::setting<100, 10000>("Rate", rate)`, or
+`ts::setting<100, 10000, &Adc::rate, &Adc::setRate>("Rate", adc)` for a class, does
+both: it shows the range and refuses what is outside. Persistence is the application's
 storage. The technical `telemetry::Limits` bound the type model's complexity
 and size, not an acceptable voltage or current.
 

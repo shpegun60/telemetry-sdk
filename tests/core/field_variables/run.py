@@ -7,7 +7,8 @@ Negative.cpp with CASE=0, which must build, and with every refused CASE,
 each of which must fail with its own message; with --arm-cxx, compiles
 Arm.cpp for Cortex-M7 at -O2 and -Os and requires each member read by path
 to disassemble to the same instructions and relocations as the direct load,
-and a control pair that differs to be told apart. No board is used.
+a setting's write as the same check written by hand, and a control pair that
+differs to be told apart. No board is used.
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 """
 import argparse
@@ -22,7 +23,7 @@ import time
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 SOURCES = ['lib/telemetry/model/Adapter.cpp', 'lib/telemetry/abi/StructuredAbi.cpp']
-CHECKS = 26
+CHECKS = 45
 REFUSALS = {
     1: 'A Field binds a variable that outlives it, not a temporary value',
     2: 'A Field cannot bind a volatile variable',
@@ -34,10 +35,24 @@ REFUSALS = {
     8: 'Structured endpoints must be noexcept',
     9: 'A guard needs lock\\(\\) and unlock\\(\\), both noexcept',
     10: r'(?:no matching|no viable|constraints not satisfied).*\bguarded\b',
+    11: r'setting\(\) needs a variable that can be written',
+    12: r'setting<low, high>\(\): low is greater than high',
+    13: 'boundDoesNotFitType',
+    14: r'setting\(\) takes a number or an array of numbers',
+    15: r'A setting\(\) has its range already',
+    16: r'A setting\(\) already has its check, the range',
+    17: 'A Field binds a variable that outlives it, not a temporary value',
+    18: r'setting<low, high, getter, setter>\(\): the range comes first',
+    19: r'Field setter must return telemetry::WriteResult, or void for always Applied',
+    20: r'setting\(\) takes a number or an array of numbers',
+    21: r'A setting\(\) has its range already',
+    22: r'a Field with a setter checks in it',
+    23: r'setting<low, high>\(\): low is greater than high',
 }
 PAIRS = [('rate_direct', 'rate_variable'), ('rate_direct', 'rate_getter'),
          ('gain_direct', 'gain_variable'), ('sequence_direct', 'sequence_variable'),
-         ('offset_direct', 'offset_variable')]
+         ('offset_direct', 'offset_variable'), ('gain_by_hand', 'gain_setting'),
+         ('speed_by_hand', 'speed_setting')]
 CONTROL = ('rate_direct', 'sequence_direct')
 
 
@@ -108,6 +123,11 @@ def main():
         if f'Field variables: {CHECKS} checks, 0 failures' not in output:
             raise RuntimeError('The program did not report its checks:\n' + output)
         report['checks'] = CHECKS
+        # Without the attributes the client is shown no range; the device keeps it all the same.
+        bare = out / ('field_variables_bare' + ('.exe' if os.name == 'nt' else ''))
+        run([*flags, '-DTELEMETRY_VALUE_LIMITS=0', HERE / 'main.cpp', *SOURCES, '-o', bare], 'build-bare')
+        if f'Field variables: {CHECKS} checks, 0 failures' not in run([bare], 'execute-bare'):
+            raise RuntimeError('The program without value limits did not report its checks')
 
         run([compiler, *common, '-DCASE=0', '-fsyntax-only', HERE / 'Negative.cpp'], 'accepted')
         for case, message in REFUSALS.items():

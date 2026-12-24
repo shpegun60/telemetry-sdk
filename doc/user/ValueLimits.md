@@ -93,20 +93,57 @@ ts::field("Taps", taps).range(-512, 511).defaultValue(std::array<std::int16_t, 4
 ts::field("Mode", mode).defaultValue(adc::Mode::Run)
 ```
 
-To refuse a value on the device, say so in code. A Field with a setter checks
-in the setter; a Field bound to a variable takes a check
+**`range()` only shows the limits; `setting()` also refuses.** A Field with
+`.range(0, 10)` and nothing more takes 50, and NaN, when a client sends it, and
+answers `Applied`: a variable stores it, a setter that returns nothing is called with
+it. The range is what the client's editor offers, and another client need not ask.
+For a number the device must keep within its range, write the range once, in
+`setting<low, high>()`:
+
+```cpp
+ts::field("Gain", gain).range(0, 10)                // shown; the device stores any value
+ts::setting<0, 10>("Gain", gain)                    // shown, and the device refuses the rest
+ts::setting<100, 5000>("BlinkPeriod", blinkPeriodMs).unit("ms").defaultValue(500)
+ts::setting<0.1f, 5.0f>("Level", level).onWrite(&levelChanged)
+ts::setting<-512, 511>("Taps", taps)                // every element of the array
+
+// Behind a getter and a setter, the range first as well:
+ts::setting<0, 3000, &Motor::speed, &Motor::setSpeed>("Speed", motor)   // methods of a class
+ts::setting<0, 100, &readLevel, &setLevel>("Level")                     // functions
+ts::setting<0, 100>("Level", getter, setter)                            // lambdas, objects, slots
+```
+
+A write outside the range, NaN included, answers `InvalidValue`. The variable
+stays as it was and `onWrite()` is not called; a setter is not called, so the class
+stays as it was and need not know of the range. Inside the range a setter's own
+answer counts: one that returns `WriteResult` may still refuse, one that returns
+nothing is `Applied`. The range stands in front of the client's writes only; your own
+code that calls `motor.setSpeed()` goes past it.
+
+Both bounds belong to the range and are taken in the value's own type, so `0.1` for a
+`float` is `0.1f`, for the client and for the device alike. `setting()` takes a number
+or a `std::array` of numbers; a variable must be one that can be written, also as
+`ts::guarded(variable, guard)`. A second `.range()` or a `.check()` after it does not
+compile. The range stays in force with `TELEMETRY_VALUE_LIMITS` 0, where no client is
+told of it. A fraction as a bound (`0.1f`) needs Clang 18 or newer; GCC and MSVC take
+it.
+
+Whatever else decides is code. A Field with a setter checks in the setter; a
+Field bound to a variable takes a check
 ([a check before, a notification after](FieldsBoundToVariables.md#a-check-before-a-notification-after)):
 
 ```cpp
 inline ts::WriteResult checkTrim(const float& value) noexcept
 {
+	if (motorRuns())
+		return ts::WriteResult::Busy;
 	return value >= -5.0f && value <= 5.0f ? ts::WriteResult::Applied : ts::WriteResult::InvalidValue;
 }
 ts::field("Trim", trim).range(-5.0f, 5.0f).unit("%").check(&checkTrim)
 ```
 
-The range tells the client what to offer and the check keeps the device honest;
-write both, with the same numbers.
+Here the range tells the client what to offer and the check keeps the device
+honest; write both, with the same numbers.
 
 `range()`, `unit()` and `step()` take a number or an array of numbers;
 `defaultValue()` takes any Field that is not a struct (a struct Field's

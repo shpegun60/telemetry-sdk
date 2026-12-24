@@ -17,11 +17,14 @@
 #include <telemetry/Telemetry.hpp>
 #include <telemetry/descriptor/Descriptor.hpp>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <limits>
 #include <type_traits>
 
 namespace ts = telemetry;
@@ -159,6 +162,129 @@ inline constexpr ts::Model model{
               ts::field("Limit", std::ref(adc::limit), nullptr, &adc::limitApplied),
               ts::field("Samples", ts::guarded(adc::samples, adc::guard)))};
 
+// Numbers kept within a range that is written once. 0.1 is not a float: as an
+// upper bound it lies below 0.1f, so the bound has to be compared as a float.
+namespace kept {
+inline float gain = 0.05f;
+inline double fine = 0.05;
+inline std::uint32_t period = 500;
+inline std::uint64_t big = 1;
+inline std::array<std::int16_t, 3> taps{};
+inline std::uint16_t shared = 5;
+inline adc::Guard guard;
+inline int notified = 0;
+
+inline void gainWritten(const float&) noexcept
+{
+	++notified;
+}
+} // namespace kept
+
+inline constexpr ts::Model settings{ts::group(
+    "kept",
+    ts::setting<-0.1, 0.1>("Gain", kept::gain)
+        .unit("V")
+        .defaultValue(0)
+        .onWrite(&kept::gainWritten),
+    ts::setting<-0.1f, 0.1f>("GainF", kept::gain), ts::setting<0, 0.1>("Fine", kept::fine),
+    ts::setting<100, 5000>("Period", kept::period).unit("ms").step(100),
+    ts::setting<1, 0xffffffffffffffffu>("Big", kept::big),
+    ts::setting<-512, 511>("Taps", kept::taps),
+    ts::setting<1, 9>("Shared", ts::guarded(kept::shared, kept::guard)))};
+
+// The same range in front of a setter of the application's: a class that knows
+// nothing of it, functions, objects with a call operator and a slot.
+namespace driven {
+using Trims = std::array<std::int16_t, 2>;
+
+class Motor {
+public:
+	int calls = 0;
+
+	float speed() const noexcept
+	{
+		return speed_;
+	}
+
+	void setSpeed(float next) noexcept
+	{
+		++calls;
+		speed_ = next;
+	}
+
+	// Refuses for a reason of its own, inside the range too.
+	ts::WriteResult trySpeed(const float& next) noexcept
+	{
+		++calls;
+		if (next == 7)
+			return ts::WriteResult::Busy;
+		speed_ = next;
+		return ts::WriteResult::Applied;
+	}
+
+	const Trims& trims() const noexcept
+	{
+		return trims_;
+	}
+
+	void setTrims(const Trims& next) noexcept
+	{
+		++calls;
+		trims_ = next;
+	}
+
+private:
+	float speed_ = 5;
+	Trims trims_{};
+};
+
+inline Motor motor;
+inline Motor spare;
+inline ts::OwnerSlot<Motor> late;
+inline float level = 5;
+inline int calls = 0;
+
+inline float getLevel() noexcept
+{
+	return level;
+}
+
+inline void setLevel(float next) noexcept
+{
+	++calls;
+	level = next;
+}
+
+inline ts::FunctionSlot<void(float) noexcept> slot;
+inline auto writer = [target = &level](float next) noexcept {
+	++calls;
+	*target = next;
+};
+} // namespace driven
+
+inline constexpr ts::Model setters{ts::group(
+    "driven",
+    ts::setting<0, 10, &driven::Motor::speed, &driven::Motor::setSpeed>("Speed", driven::motor)
+        .unit("V")
+        .defaultValue(5),
+    ts::setting<0.f, 10.f, &driven::Motor::speed, &driven::Motor::trySpeed>("Tried", driven::motor),
+    ts::setting<0, 10, &driven::Motor::speed, &driven::Motor::setSpeed>("Late", driven::late),
+    ts::setting<0, 10, &driven::getLevel, &driven::setLevel>("Known"),
+    ts::setting<0, 10>("Pointer", &driven::getLevel, &driven::setLevel),
+    ts::setting<0, 10>("Slot", &driven::getLevel, driven::slot),
+    ts::setting<0, 10>("Capturing", &driven::getLevel, driven::writer),
+    ts::setting<0, 10>(
+        "Lambda",
+        []() noexcept {
+	        return driven::level;
+        },
+        [](float next) noexcept {
+	        driven::setLevel(next);
+        }),
+    ts::setting<-5, 5, &driven::Motor::trims, &driven::Motor::setTrims>("Trims", driven::motor),
+    ts::field<&driven::Motor::speed, &driven::Motor::setSpeed>("Shown", driven::motor)
+        .range(0, 10))};
+
 inline constexpr ts::Model bound{ts::group(
     "adc", ts::field<&adc::getConfig, &adc::setConfig>("Config"),
     ts::field<&adc::getSerial>("Serial"), ts::field<&adc::getOffset, &adc::setOffset>("Offset"),
@@ -218,6 +344,35 @@ static void check(bool condition, const char* what)
 static bool sameBytes(const adc::Samples& a, const adc::Samples& b)
 {
 	return a.raw == b.raw && a.sequence == b.sequence;
+}
+
+// One setting of 0 to 10 behind a setter that counts its calls: taken inside,
+// refused outside before the setter is called, by path and through bytes.
+template<const auto& model, ts::EndpointPath path>
+bool keepsZeroToTen(const int& calls, ts::Workspace& workspace)
+{
+	constexpr auto endpoint = ts::endpoint<model, path>;
+	const float nan = std::numeric_limits<float>::quiet_NaN();
+	const float infinity = std::numeric_limits<float>::infinity();
+	const auto view = model.view();
+	const auto encoded = [&](float value) {
+		std::array<std::byte, 4> bytes{};
+		std::memcpy(bytes.data(), &value, sizeof value);
+		const auto result = view.fields.writeEncoded(endpoint.id, bytes, workspace);
+		return result.dispatch == ts::DispatchStatus::Ok ? result.endpointStatus
+		                                                 : ts::WriteResult::NotFound;
+	};
+	bool ok = true;
+	for (const float value : {0.0f, 9.0f, 10.0f}) {
+		const int before = calls;
+		ok = ok && endpoint.write(value) == ts::WriteResult::Applied && *endpoint.read() == value &&
+		     encoded(value) == ts::WriteResult::Applied && calls == before + 2;
+	}
+	const int before = calls;
+	for (const float value : {99.0f, -1.0f, std::nextafter(10.0f, 11.0f), nan, infinity, -infinity})
+		ok = ok && endpoint.write(value) == ts::WriteResult::InvalidValue &&
+		     encoded(value) == ts::WriteResult::InvalidValue;
+	return ok && calls == before && *endpoint.read() == 10.0f;
 }
 
 int main()
@@ -341,6 +496,109 @@ int main()
 	check(refused.dispatch == ts::DispatchStatus::Ok &&
 	          refused.endpointStatus == ts::WriteResult::InvalidValue && adc::config.rateHz == 3000,
 	      "the encoded write runs the check");
+
+	// setting<low, high>(): the client is shown the range and the device keeps it.
+	constexpr float up = 0.1f;
+	const float above = std::nextafter(up, 1.0f);
+	const float nan = std::numeric_limits<float>::quiet_NaN();
+	check(ts::write<settings, "kept/Gain">(up) == ts::WriteResult::Applied && kept::gain == up &&
+	          ts::write<settings, "kept/Gain">(-up) == ts::WriteResult::Applied &&
+	          kept::gain == -up && kept::notified == 2,
+	      "0.1 as a bound of a float takes 0.1f itself, at both ends");
+	check(ts::write<settings, "kept/GainF">(up) == ts::WriteResult::Applied && kept::gain == up,
+	      "0.1f as a bound of a float does the same");
+	check(ts::write<settings, "kept/Gain">(above) == ts::WriteResult::InvalidValue &&
+	          ts::write<settings, "kept/Gain">(-above) == ts::WriteResult::InvalidValue &&
+	          ts::write<settings, "kept/GainF">(above) == ts::WriteResult::InvalidValue,
+	      "the next float outside is refused, at both ends");
+	check(ts::write<settings, "kept/Gain">(nan) == ts::WriteResult::InvalidValue &&
+	          ts::write<settings, "kept/Gain">(std::numeric_limits<float>::infinity()) ==
+	              ts::WriteResult::InvalidValue &&
+	          kept::gain == up && kept::notified == 2,
+	      "NaN and infinity are refused; the variable stays and no one is notified");
+	check(ts::write<settings, "kept/Fine">(0.1) == ts::WriteResult::Applied &&
+	          ts::write<settings, "kept/Fine">(std::nextafter(0.1, 1.0)) ==
+	              ts::WriteResult::InvalidValue &&
+	          kept::fine == 0.1,
+	      "a double keeps its own 0.1");
+	check(ts::write<settings, "kept/Period">(std::uint32_t{100}) == ts::WriteResult::Applied &&
+	          ts::write<settings, "kept/Period">(std::uint32_t{5000}) == ts::WriteResult::Applied &&
+	          ts::write<settings, "kept/Period">(std::uint32_t{99}) ==
+	              ts::WriteResult::InvalidValue &&
+	          ts::write<settings, "kept/Period">(std::uint32_t{5001}) ==
+	              ts::WriteResult::InvalidValue &&
+	          kept::period == 5000,
+	      "an integer: both bounds are taken, one past either is not");
+	check(ts::write<settings, "kept/Big">(std::numeric_limits<std::uint64_t>::max()) ==
+	              ts::WriteResult::Applied &&
+	          ts::write<settings, "kept/Big">(std::uint64_t{0}) == ts::WriteResult::InvalidValue &&
+	          kept::big == std::numeric_limits<std::uint64_t>::max(),
+	      "a 64-bit bound past the largest double");
+	using Taps = std::array<std::int16_t, 3>;
+	check(ts::write<settings, "kept/Taps">(Taps{-512, 0, 511}) == ts::WriteResult::Applied &&
+	          ts::write<settings, "kept/Taps">(Taps{0, 0, 512}) == ts::WriteResult::InvalidValue &&
+	          ts::write<settings, "kept/Taps">(Taps{-513, 0, 0}) == ts::WriteResult::InvalidValue &&
+	          kept::taps == Taps{-512, 0, 511},
+	      "one element outside refuses the whole array");
+	check(ts::write<settings, "kept/Shared">(std::uint16_t{10}) == ts::WriteResult::InvalidValue &&
+	          kept::guard.locks == 0 &&
+	          ts::write<settings, "kept/Shared">(std::uint16_t{9}) == ts::WriteResult::Applied &&
+	          kept::guard.locks == 1 && kept::shared == 9,
+	      "a guarded setting is checked before the guard is taken");
+	std::array<std::byte, 4> gainBytes{};
+	std::memcpy(gainBytes.data(), &above, sizeof above);
+	const auto settingsView = settings.view();
+	const auto outside =
+	    settingsView.fields.writeEncoded(ts::idOf<settings, "kept/Gain">(), gainBytes, workspace);
+	check(outside.dispatch == ts::DispatchStatus::Ok &&
+	          outside.endpointStatus == ts::WriteResult::InvalidValue && kept::gain == up,
+	      "the encoded write is refused the same way");
+	constexpr auto shown = ts::setting<-0.1, 0.1>("Gain", kept::gain).unit("V");
+	constexpr auto ranged = ts::field("Gain", kept::gain).range(-0.1f, 0.1f).unit("V");
+	check(std::ranges::equal(shown.limitArea(), ranged.limitArea()) &&
+	          shown.limitArea().empty() == (TELEMETRY_VALUE_LIMITS == 0),
+	      "the client is told the range as range() tells it");
+
+	// The same in front of a setter: outside the range it is not called.
+	check(keepsZeroToTen<setters, "driven/Speed">(driven::motor.calls, workspace),
+	      "a void method behind a setting is not called outside the range");
+	driven::slot.bind(&driven::setLevel);
+	check(keepsZeroToTen<setters, "driven/Known">(driven::calls, workspace) &&
+	          keepsZeroToTen<setters, "driven/Pointer">(driven::calls, workspace) &&
+	          keepsZeroToTen<setters, "driven/Slot">(driven::calls, workspace) &&
+	          keepsZeroToTen<setters, "driven/Capturing">(driven::calls, workspace) &&
+	          keepsZeroToTen<setters, "driven/Lambda">(driven::calls, workspace),
+	      "nor is a function, a slot or an object with a call operator");
+	int before = driven::motor.calls;
+	check(keepsZeroToTen<setters, "driven/Tried">(driven::motor.calls, workspace) &&
+	          ts::write<setters, "driven/Tried">(7.0f) == ts::WriteResult::Busy &&
+	          driven::motor.calls == before + 7 && driven::motor.speed() == 10.0f,
+	      "a setter that answers still refuses for reasons of its own");
+	check(ts::write<setters, "driven/Late">(5.0f) == ts::WriteResult::Unavailable &&
+	          ts::write<setters, "driven/Late">(99.0f) == ts::WriteResult::Unavailable,
+	      "an empty owner slot is Unavailable whatever the value");
+	driven::late.bind(driven::spare);
+	check(keepsZeroToTen<setters, "driven/Late">(driven::spare.calls, workspace) &&
+	          driven::spare.calls == 6,
+	      "and keeps the range once the owner is there");
+	before = driven::motor.calls;
+	check(ts::write<setters, "driven/Trims">(driven::Trims{-5, 5}) == ts::WriteResult::Applied &&
+	          ts::write<setters, "driven/Trims">(driven::Trims{0, 6}) ==
+	              ts::WriteResult::InvalidValue &&
+	          driven::motor.calls == before + 1 && driven::motor.trims() == driven::Trims{-5, 5},
+	      "one element outside keeps an array from its setter");
+	check(ts::write<setters, "driven/Shown">(99.0f) == ts::WriteResult::Applied &&
+	          driven::motor.speed() == 99.0f,
+	      "range() alone keeps nothing: the setter gets 99 and the client is told Applied");
+	constexpr auto keeps =
+	    ts::setting<0, 10, &driven::Motor::speed, &driven::Motor::setSpeed>("S", driven::motor);
+	constexpr auto shows =
+	    ts::field<&driven::Motor::speed, &driven::Motor::setSpeed>("S", driven::motor).range(0, 10);
+	check(std::ranges::equal(keeps.limitArea(), shows.limitArea()) &&
+	          keeps.writeAs(99) == ts::WriteResult::InvalidValue &&
+	          keeps.writeAs(9) == ts::WriteResult::Applied && driven::motor.speed() == 9.0f &&
+	          sizeof(keeps) == sizeof(shows),
+	      "a setter's range is told as range() tells it and costs no storage");
 
 	// The client sees types, names and rw - never how a Field is bound.
 	constexpr auto variableBytes = ts::descriptor::packDescriptor<variableDescriptor>();

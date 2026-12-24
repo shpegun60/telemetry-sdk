@@ -144,9 +144,9 @@ another way (jumper for the 5 V source, ST's manual UM3276) and pull the cable.
 
 ## Good to know
 
-- **Room.** Of 65,536 bytes of flash the build takes 38,068 and leaves 27,468; of
+- **Room.** Of 65,536 bytes of flash the build takes 38,016 and leaves 27,520; of
   466,944 bytes of RAM it takes 28,908. The
-  four lines of this page cost 1,392 bytes of flash together.
+  four lines of this page cost 1,332 bytes of flash together.
 - **Taken pins.** PD8 and PD9 are the serial port, PD10 and PD13 the two lamps, PB7 the red one.
   Lamps and the button (PC13, low while pressed) are named in ST's `Drivers/BSP/STM32H7RSxx_Nucleo`.
 - **Nothing is kept.** A setting is back at its first value after a reset.

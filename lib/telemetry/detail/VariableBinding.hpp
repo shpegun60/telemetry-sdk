@@ -13,8 +13,9 @@
  * check runs before the assignment and may refuse it; an optional
  * notification runs after it. guarded(variable, guard) takes a copy under the
  * application's guard (guard.lock() and guard.unlock()) for every read, and
- * assigns under it, for a value an interrupt or a DMA changes. Every binding borrows the variable and the guard: both must
- * outlive the Field, and a variable is never volatile.
+ * assigns under it, for a value an interrupt or a DMA changes. Every binding
+ * borrows the variable and the guard: both must outlive the Field, and a
+ * variable is never volatile.
  */
 
 #ifndef TELEMETRY_DETAIL_VARIABLE_BINDING_HPP
