@@ -8,8 +8,16 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 ## 1.1.0: an ordinary class is bound as it is, and the compiler checks the buffers
 
 Compatible additions. No wire format, no fingerprint and no listed name changes, so a device and a
-host of 1.0.x and 1.1.0 work together. **One thing may stop a build that passed before, on purpose:
-a `DeviceServer` whose buffers are too small for its `Model`** (below).
+host of 1.0.x and 1.1.0 work together. Two things to know before you update:
+
+- **Settings that were skipped without a word may begin to act.** If your project has a
+  `telemetry_config.hpp`, look at its include guard. With `TELEMETRY_CONFIG_HPP`, the name an editor
+  gives it, everything in the file was skipped: the SDK's own `Config.hpp` had the same guard. 1.1.0
+  reads it. So go through the switches in it before you build, and take out what you do not want: a
+  feature switched off there, for example, is now really off. A file with `#pragma once` or another
+  guard was read before and means what it meant.
+- **A build that passed before may stop, on purpose:** a `DeviceServer` whose buffers are too small
+  for its `Model` (below).
 
 **An ordinary class is bound as it is.** A class that knows nothing of telemetry needed a `noexcept`
 on every bound function and a setter that returns `WriteResult`. Now:
@@ -94,11 +102,8 @@ request of the session comes or for about a second after the last file request.
 SDK's switches before, as `FreeRTOSConfig.h` does for FreeRTOS, but no document began with it. Now
 [telemetry_config_template.hpp](../lib/telemetry/telemetry_config_template.hpp) shows all six with
 their defaults: copy it, uncomment what you change
-([details](user/NativeApi.md#project-settings-telemetry_confighpp)). A switch means what it meant.
-
-- A `telemetry_config.hpp` with the include guard `TELEMETRY_CONFIG_HPP`, the one an editor gives a
-  file of that name, was skipped without a word: `Config.hpp` had the same guard. It is read now, so
-  settings in such a file begin to act.
+([details](user/NativeApi.md#project-settings-telemetry_confighpp)). A switch means what it meant; a
+file with the guard `TELEMETRY_CONFIG_HPP` is read now, see above.
 
 **`tiny_delegate` is v1.2.2, byte for byte.** `lib/delegate` held v1.2.1 with corrections of its own;
 they are in the release now. A check compares the header with its SHA-256. The code of the SDK's own
