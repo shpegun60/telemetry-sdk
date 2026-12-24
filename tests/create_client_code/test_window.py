@@ -703,6 +703,27 @@ class PageTests(WindowCase):
         self.app.read_device()
         self.assertEqual(self.window.folder.get(), str(self.folder / "motor code"))
 
+    def test_a_damaged_memory_is_as_good_as_none(self):
+        path = self.app.settings.path
+        half = '{"source": "serial", "addresses": [["10.0.0.2", "55'
+        for stored in (b"", b"\xff\xfe\x00", half.encode(), b"[]", b"7", b"[" * 100_000, b'{"addresses": [["one"]]}',
+                       b'{"source": "wire", "addresses": 5, "port": null, "baud": 9600, "file": [], "folder": {}, '
+                       b'"folders": {"M-1": 3}, "languages": "cpp"}', b'{"languages": ["cobol"]}', b'{"languages": []}',
+                       b'{"folder": "a\\u0000b"}', b'{"folder": "\\ud800", "addresses": [["\\ud800", "\\ud800"]]}'):
+            with self.subTest(stored=stored[:60]):
+                self.app.close()
+                path.write_bytes(stored)
+                self.app.settings = Settings(path)
+                self.app.open()
+                self.window = self.app.window
+                self.assertEqual(self.window.view, "source")
+                self.assertEqual(self.window.kind.get(), "tcp")
+                self.app.read_device()
+                self.app.choose_folder(self.folder / "code")
+                self.assertTrue(self.window.action.instate(["!disabled"]), self.app.text())
+        self.app.create()
+        self.assertEqual(Settings(path).folder, str(self.folder / "code"))
+
 
 class WordsTests(unittest.TestCase):
     """One generator: what the window knows is what the generator can say, no more and no less."""

@@ -167,29 +167,31 @@ class StartFileTests(unittest.TestCase):
                 self.assert_nothing_happened()
 
     def test_closing_the_console_downloads_nothing(self):
-        console = subprocess.Popen(
-            f'"{SYSTEM / "conhost.exe"}" "{SYSTEM / "cmd.exe"}" /d /s /c ""{self.sdk / FILE}""', env=self.env,
-            cwd=self.root)
+        console = subprocess.Popen(f'"{SYSTEM / "conhost.exe"}" "{self.sdk / FILE}"', env=self.env, cwd=self.root,
+                                   creationflags=subprocess.CREATE_NEW_CONSOLE)
         try:
-            window = self.window_of("ConsoleWindowClass")
-            time.sleep(1.5)  # It is at the question by now.
-            self.assertIsNone(console.poll())
+            self.wait_for_the_question()
+            window = [window for window, (_, kind) in desktop.windows().items() if kind == "ConsoleWindowClass"]
+            self.assertEqual(len(window), 1, desktop.windows())
             wm_close = 0x10
-            desktop.user32.PostMessageW(window, wm_close, 0, 0)
+            desktop.user32.PostMessageW(window[0], wm_close, 0, 0)
             console.wait(20)
         finally:
             if console.poll() is None:
                 console.kill()
         self.assert_nothing_happened()
 
-    def window_of(self, kind, seconds=30):
-        end = time.monotonic() + seconds
-        while time.monotonic() < end:
-            for window, (_, its_kind) in desktop.windows().items():
-                if its_kind == kind:
-                    return window
-            time.sleep(0.1)
-        self.fail("no window " + kind)
+    def wait_for_the_question(self):
+        """Until `choice` waits in the console of this test's own file."""
+        ask = ("Get-CimInstance Win32_Process -Filter \"Name='choice.exe'\" | ForEach-Object { (Get-CimInstance "
+               "Win32_Process -Filter \"ProcessId=$($_.ParentProcessId)\").CommandLine }")
+        for _ in range(20):
+            said = subprocess.run([str(SYSTEM / "WindowsPowerShell/v1.0/powershell.exe"), "-NoProfile", "-Command", ask],
+                                  capture_output=True, timeout=60).stdout
+            if self.root.name.encode() in said:
+                return
+            time.sleep(0.5)
+        self.fail("the question was not asked")
 
     def test_y_installs_and_opens_the_program(self):
         said = self.start(b"y")

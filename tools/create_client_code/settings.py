@@ -29,7 +29,9 @@ def documents():
 
 
 def _is_text(value):
-    return isinstance(value, str) and len(value) < 4096 and "\0" not in value
+    """Half a surrogate pair is a string in JSON, but no file name, and it could not be written back."""
+    return (isinstance(value, str) and len(value) < 4096
+            and not any(letter == "\0" or "\ud800" <= letter <= "\udfff" for letter in value))
 
 
 def _is_address(value):
