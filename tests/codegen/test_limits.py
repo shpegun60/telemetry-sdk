@@ -1,4 +1,7 @@
-"""Declared units, ranges, steps and defaults: the inspect table and its CSV.
+"""Declared units, ranges, steps and defaults: the inspect table, its CSV and the generated constants.
+
+run.py compiles and runs what is generated here (Limits.cpp, LimitsUsage.ts,
+Limits.mjs, LimitsProbe.cpp); this file reads it as text, without a compiler.
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 """
 import contextlib
@@ -19,10 +22,14 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(Path(__file__).resolve().parent)]
 import limits  # noqa: E402
 import names  # noqa: E402
+from names import golden  # noqa: E402
 from tools.telemetry_codegen import cli, table  # noqa: E402
+from tools.telemetry_codegen.cli import render  # noqa: E402
+from tools.telemetry_codegen.parser import InvalidDescriptor  # noqa: E402
 from tools.telemetry_codegen.schema import load_schema  # noqa: E402
 from tools.telemetry_codegen.values import F32, F64, number_text  # noqa: E402
 
+TARGETS = ("cpp", "js", "ts")
 UNITS = ("\u00b0C", "\u00b5V", "\"\\\u03a9*/")
 COLUMNS = ("path", "type", "access", "unit", "range", "step", "default")
 
@@ -38,7 +45,7 @@ def listing(schema, whole=False):
 
 class NumberTests(unittest.TestCase):
     def test_shortest_text(self):
-        """The client's form: the shortest decimal of the value's own width."""
+        """The client's form; Limits.cpp holds more than four thousand f32 texts against to_chars."""
         f32 = lambda value: struct.unpack("<f", struct.pack("<f", value))[0]  # noqa: E731
         for value, code, expected in (
                 (f32(0.1), F32, "0.1"), (0.1, F64, "0.1"), (f32(0.1), F64, "0.10000000149011612"),
@@ -215,6 +222,98 @@ class CommandLineTests(unittest.TestCase):
         self.assertIn({"class": "advisory", "record": "field 0x00010001", "tag": "0x02", "value": "03000000c2b043"},
                       result["attributes"])
         self.assertIn("adc/Measure -> Service, 0x00000000, (adc::Request) -> adc::Reading", result["endpoints"])
+
+
+class GeneratedTests(unittest.TestCase):
+    def both(self, model):
+        return [render(schema, TARGETS, client_runtime=True, structural_metadata=True)
+                for schema in limits.twins(model)]
+
+    def test_only_what_is_declared(self):
+        """As many constants as declared items: no empty unit, no bounds of the type."""
+        for model in (limits.device, limits.hostile):
+            schema = load_schema(model())
+            files = render(schema, ("cpp",))
+            constants = 0
+            for name in ("Types", "Endpoints"):
+                text = files[f"cpp/device_api/{name}.hpp"].decode()
+                for block in re.findall(r"(?m)^( *)struct \w+_ \{\n((?:.*\n)*?)\1\};", text):
+                    constants += len(re.findall(r"static constexpr .+;", block[1]))
+            self.assertEqual(constants, sum(1 for _ in limits.items(schema)))
+
+    def test_nothing_else_changes(self):
+        """The codecs, the client and the metadata of the same device are what they were without limits."""
+        for model in (limits.device, limits.hostile):
+            declared, plain = self.both(model)
+            self.assertEqual(set(declared) - set(plain),
+                             {"js/device.limits.js", "js/device.limits.d.ts", "ts/device.limits.ts"})
+            self.assertEqual(set(plain) - set(declared), set())
+            comment = re.compile(r"(?m)^ */\*\* Declared: .*\*/\n")
+            constants = re.compile(r"(?ms)^( *)struct \w+_ \{\n.*?^\1\};\n")
+            notes = re.compile(r"(?m)^(// (What the device declares|an underscore:|Gain_ is what|beside the members|"
+                               r"A declared range:).*|template<class T> struct Range_ .*|#include <(limits|string_view)>)\n")
+            for path in set(plain) - {"manifest.json"}:
+                before, after = plain[path].decode(), declared[path].decode()
+                if path.endswith((".d.ts", ".ts")):
+                    after = comment.sub("", after)
+                elif path.endswith(("Types.hpp", "Endpoints.hpp")):
+                    after = notes.sub("", constants.sub("", after))
+                    before = notes.sub("", before)
+                elif path.endswith("Bindings.hpp"):
+                    continue  # refused for a model with attributes, as before
+                self.assertEqual(after, before, path)
+
+    def test_a_device_that_declares_nothing(self):
+        for data in (limits.device(False), limits.hostile(False), names.fixture("tree"), names.fixture("attrs")):
+            files = render(load_schema(data), TARGETS, client_runtime=True, structural_metadata=True)
+            for path, content in files.items():
+                self.assertNotIn("limits", path)
+                self.assertNotIn("Declared:", content.decode())
+                if path.endswith(".hpp"):
+                    self.assertNotRegex(content.decode(), r"struct \w+_ \{|\bRange_\b")
+
+    def test_the_module_is_separate(self):
+        """device.js does not import the constants, and names them for the editor in its declarations."""
+        declared, _ = self.both(limits.device)
+        for path, content in declared.items():
+            if "limits" not in path:
+                self.assertNotRegex(content.decode(), r"(import|from) .*device\.limits")
+        declarations = declared["js/device.d.ts"].decode()
+        self.assertIn("    /** Declared: range 0 to 10, unit V/V, step 0.25, default 1."
+                      " Constants: device.limits.js, adc.channel1.Gain. */\n    const Gain: ", declarations)
+        self.assertIn('  /** Declared: range 100 to 10000, unit Hz, step 100, default 1000.'
+                      ' Constants: device.limits.js. */\n  "rateHz": ', declarations)
+
+    def test_a_bundler_can_drop_it(self):
+        """Nothing in the module but its own freezing is a call, and that is marked as one without effects."""
+        for model in (limits.device, limits.hostile):
+            text = render(load_schema(model()), ("js",))["js/device.limits.js"].decode()
+            constants = re.sub(r'"(\\.|[^"\\])*"', '""', text[text.index("\nconst _type_"):])
+            self.assertEqual(re.findall(r"(?<!/\* @__PURE__ \*/ )\b[\w.]+\(", constants), [])
+            self.assertNotRegex(constants, r"\b(Number|Math|globalThis)\.")
+
+    def test_text_cannot_leave_its_place(self):
+        """A unit or a name that closes a comment or a string stays inside it."""
+        declared, _ = self.both(limits.device)
+        for path in ("js/device.d.ts", "ts/device.ts"):
+            line = next(line for line in declared[path].decode().split("\n") if "\u03a9" in line)
+            self.assertEqual(line.count("*/"), 1)
+            self.assertTrue(line.endswith("*/"))
+        self.assertIn('unit{"\\042\\134\\316\\251*/"};', declared["cpp/device_api/Endpoints.hpp"].decode())
+        self.assertIn('unit: "\\"\\\\\\u03a9*/"', declared["js/device.limits.js"].decode())
+
+    def test_a_struct_field_carries_nothing_of_its_own(self):
+        """One struct in two Fields cannot have two sets of limits: the wire has no place for the second."""
+        area = golden.attribute(limits.DEFAULT, limits.pack(10, 1))
+        for type_id, accepted in ((10, True), (12, False)):
+            types = [limits.struct_type(12, 4, [(10, "value", {})], "Value", False)]
+            field = {limits.DEFAULT: area[5:]}
+            data = limits.tree(types, [("group", 0, [(type_id, "Field", 3, field)], [], [])], True)
+            if accepted:
+                self.assertEqual(load_schema(data).field_limits(load_schema(data).endpoints[0]), {"default": 1.0})
+            else:
+                with self.assertRaisesRegex(InvalidDescriptor, "struct Field"):
+                    load_schema(data)
 
 
 if __name__ == "__main__":

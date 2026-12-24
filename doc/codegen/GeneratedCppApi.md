@@ -40,6 +40,43 @@ Service has struct/void request and struct/void response. Endpoint metadata
 contains category, packed ID, original TypeIds, wire sizes, capabilities and
 schema fingerprint. A Field's `readOperation` and `writeOperation` are distinct.
 
+## Units, ranges, steps and defaults
+
+What the [device declares](../user/ValueLimits.md) for a value stands beside it, in a
+struct of the value's name and an underscore. For the Field `Gain` that is `Gain_`,
+for the member `rateHz` of `Config` it is `Config::rateHz_`:
+
+```cpp
+using device_api::adc::channel1::Gain_;
+using device_api::types::adc::Config;
+label = Gain_::unit;                                     // std::string_view "V/V"
+value = std::clamp(value, Gain_::range.low, Gain_::range.high);
+config.rateHz = Config::rateHz_::defaultValue;           // std::uint32_t 1000
+value += Gain_::step;                                    // float 0.25f
+```
+
+| Constant | Type |
+| --- | --- |
+| `range.low`, `range.high` | the value's own; an array's element |
+| `unit` | `std::string_view`, UTF-8 |
+| `step` | the value's own; an array's element |
+| `defaultValue` | the value's own type, an array, an enum or a struct included |
+
+- **Only what is declared exists.** `Temperature_` of a Field with a unit alone has no
+  `range`, a value that declares nothing has no struct, and using either does not
+  compile. There is no empty unit and no limits of the type to mistake for a promise.
+- **They are advice.** The codec and the client encode a value outside the range; the
+  device's setter decides.
+- A struct Field has no constants of its own: they stand in its type, and so once for
+  every Field, Command or Service that uses the struct. A request's and a response's
+  are reached through its alias: `adc::types::MeasureResponse::voltage_::unit`.
+- Every one is `static constexpr`. A constant a program does not use is not in the
+  image: a Cortex-M7 object is the same, byte for byte, with and without them, at
+  `-O0`, `-Og`, `-O2` and `-Os` ([LimitsProbe.cpp](../../tests/codegen/LimitsProbe.cpp)).
+  The DTO keeps its size and stays an aggregate.
+- The generator strips underscores from both ends of a device's own names, so a
+  device cannot have a name that meets one of these.
+
 ## Codec contract
 
 `codec::encode(value, output)` and `codec::decode(input, value)` return

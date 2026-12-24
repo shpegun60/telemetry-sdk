@@ -1,0 +1,58 @@
+// What the device declares for its values: ranges, units, steps and defaults. SPDX-License-Identifier: MIT.
+// Under the names device.js uses, and only where declared. Advice: nothing generated checks a value against it.
+function _freeze(value) {
+  if (value !== null && typeof value === 'object') {
+    for (const child of Object.values(value)) _freeze(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+const _type_14 = {
+  "size": {range: {low: 1, high: 4096}, unit: "samples", defaultValue: 512},
+};
+const _type_15 = {
+  "rateHz": {range: {low: 100, high: 10000}, unit: "Hz", step: 100, defaultValue: 1000},
+  "mode": {defaultValue: 1},
+  "enabled": {defaultValue: true},
+  "gains": {range: {low: -1.5, high: 10}, unit: "V/V", step: 0.5, defaultValue: [1, 2, 3]},
+  "setpoint": {unit: "\u00b0C"},
+  "counter": {range: {low: 0n, high: 18446744073709551615n}, defaultValue: 9007199254740993n},
+  "offset": {range: {low: -9223372036854775808n, high: 0n}, defaultValue: -9n},
+  "window": {defaultValue: {"size": 256, "mode": 2}, members: _type_14},
+};
+const _type_16 = {
+  "value": {range: {low: 0, high: 1}, unit: "V"},
+};
+const _type_17 = {
+  "value": {range: {low: -0.10000000149011612 /* -0.1 */, high: 0.10000000149011612 /* 0.1 */}, unit: "mV", step: 0.009999999776482582 /* 0.01 */},
+};
+const _type_19 = {
+  "delayMs": {range: {low: 1, high: 5000}, unit: "ms"},
+};
+const _type_20 = {
+  "voltage": {range: {low: 0, high: 300}, unit: "V"},
+  "windows": {members: _type_14},
+};
+export const adc = /* @__PURE__ */ _freeze({
+  channel1: {
+    Gain: {range: {low: 0, high: 10}, unit: "V/V", step: 0.25, defaultValue: 1},
+    Temperature: {unit: "\u00b0C"},
+    Level: {range: {low: 0, high: 200}},
+    Mode: {defaultValue: 1},
+    Enabled: {defaultValue: false},
+  },
+  Config: _type_15,
+  Backup: _type_15,
+  Trim: _type_16,
+  Windows: {members: _type_14},
+  Start: {request: _type_19},
+  Measure: {request: _type_19, response: _type_20},
+});
+export const dac = /* @__PURE__ */ _freeze({
+  Trim: _type_17,
+  Ratio: {range: {low: 0.1, high: 1.001}, unit: "%", step: 1e-07, defaultValue: 0.3},
+  Total: {range: {low: 9007199254740993n, high: 18446744073709551615n}, unit: "counts", step: 10n},
+  Bias: {range: {low: -0.10000000149011612 /* -0.1 */, high: 0.10000000149011612 /* 0.1 */}, unit: "\"\\\u03a9*/", step: 0.009999999776482582 /* 0.01 */, defaultValue: 0.10000000149011612 /* 0.1 */},
+  Taps: {range: {low: -512, high: 511}, defaultValue: [1, 2, 3, 4]},
+  Samples: {unit: "\u00b5V", defaultValue: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]},
+});

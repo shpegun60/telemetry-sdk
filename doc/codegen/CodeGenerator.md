@@ -58,9 +58,17 @@ For the default namespace the outputs are:
 | Target | Files |
 | --- | --- |
 | C++ | `cpp/device_api/Types.hpp`, `Schema.hpp`, `Endpoints.hpp`, `Codec.hpp`, `TelemetryBindings.hpp`, `EncodedBindings.hpp`, `RpcBindings.hpp`, `ClientBindings.hpp` |
-| JavaScript | `js/device.js`, `js/device.d.ts` |
-| TypeScript | `ts/device.ts` |
+| JavaScript | `js/device.js`, `js/device.d.ts`; with declared limits also `js/device.limits.js`, `js/device.limits.d.ts` |
+| TypeScript | `ts/device.ts`; with declared limits also `ts/device.limits.ts` |
 | Receipt | `manifest.json` |
+
+Units, ranges, steps and defaults the device declares become constants: beside the
+value in [C++](GeneratedCppApi.md#units-ranges-steps-and-defaults), in the module
+`device.limits` in [JS/TS](GeneratedTsJsApi.md#units-ranges-steps-and-defaults). A
+descriptor that declares none generates the same files as before, byte for byte. The
+limits are part of the descriptor's bytes and of its fingerprint, so a device with
+another range is another schema to the generated client
+([schema admission](GeneratedSchemaCompatibility.md)).
 
 The receipt records generator version, descriptor SHA-256, schema fingerprint,
 wire version, options, generated-file hashes and original-to-generated symbol

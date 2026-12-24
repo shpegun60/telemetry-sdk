@@ -1,0 +1,187 @@
+// Generated from a validated Telemetry Descriptor v3. Do not edit.
+// Descriptor SHA-256: 0e96ccc5e69ac7d0f5da6b83ca2eadbef6a2036182a9a65e4ee2988484781253
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string_view>
+
+namespace device_api {
+namespace detail {
+// A declared range: both bounds are values the device offers.
+template<class T> struct Range_ { T low, high; };
+// What the device declares for a member stands beside it, in a struct of its name and
+// an underscore: Config::rateHz_::unit. Advice: nothing here checks a value against it.
+using Type_0 = void;
+using Type_1 = bool;
+using Type_2 = std::uint8_t;
+using Type_4 = std::uint16_t;
+using Type_5 = std::int16_t;
+using Type_6 = std::uint32_t;
+using Type_8 = std::uint64_t;
+using Type_9 = std::int64_t;
+using Type_10 = float;
+using Type_11 = double;
+namespace adc {
+enum class Mode : Type_2 {
+    Idle = 0ULL,
+    Run = 1ULL,
+    Fault = 2ULL,
+};
+} // namespace adc
+using Type_12 = adc::Mode;
+using Type_13 = std::array<Type_10, 3>;
+namespace adc {
+struct Window {
+    Type_4 size;
+    struct size_ {
+        static constexpr ::device_api::detail::Range_<Type_4> range{1, 4096};
+        static constexpr std::string_view unit{"samples"};
+        static constexpr Type_4 defaultValue = 512;
+    };
+    Type_12 mode;
+};
+} // namespace adc
+using Type_14 = adc::Window;
+namespace adc {
+struct Config {
+    Type_6 rateHz;
+    struct rateHz_ {
+        static constexpr ::device_api::detail::Range_<Type_6> range{100, 10000};
+        static constexpr std::string_view unit{"Hz"};
+        static constexpr Type_6 step = 100;
+        static constexpr Type_6 defaultValue = 1000;
+    };
+    Type_12 mode;
+    struct mode_ {
+        static constexpr Type_12 defaultValue = Type_12::Run;
+    };
+    Type_1 enabled;
+    struct enabled_ {
+        static constexpr Type_1 defaultValue = true;
+    };
+    Type_13 gains;
+    struct gains_ {
+        static constexpr ::device_api::detail::Range_<Type_10> range{-1.5f, 10.0f};
+        static constexpr std::string_view unit{"V/V"};
+        static constexpr Type_10 step = 0.5f;
+        static constexpr Type_13 defaultValue{{1.0f, 2.0f, 3.0f}};
+    };
+    Type_11 setpoint;
+    struct setpoint_ {
+        static constexpr std::string_view unit{"\302\260C"};
+    };
+    Type_8 counter;
+    struct counter_ {
+        static constexpr ::device_api::detail::Range_<Type_8> range{0, 18446744073709551615ULL};
+        static constexpr Type_8 defaultValue = 9007199254740993ULL;
+    };
+    Type_9 offset;
+    struct offset_ {
+        static constexpr ::device_api::detail::Range_<Type_9> range{(-9223372036854775807LL - 1), 0};
+        static constexpr Type_9 defaultValue = -9;
+    };
+    Type_14 window;
+    struct window_ {
+        static constexpr Type_14 defaultValue{256, Type_12::Fault};
+    };
+    Type_10 spare;
+};
+} // namespace adc
+using Type_15 = adc::Config;
+namespace adc {
+struct Trim {
+    Type_10 value;
+    struct value_ {
+        static constexpr ::device_api::detail::Range_<Type_10> range{0.0f, 1.0f};
+        static constexpr std::string_view unit{"V"};
+    };
+};
+} // namespace adc
+using Type_16 = adc::Trim;
+namespace dac {
+struct Trim {
+    Type_10 value;
+    struct value_ {
+        static constexpr ::device_api::detail::Range_<Type_10> range{-0.1f, 0.1f};
+        static constexpr std::string_view unit{"mV"};
+        static constexpr Type_10 step = 0.01f;
+    };
+};
+} // namespace dac
+using Type_17 = dac::Trim;
+using Type_18 = std::array<Type_14, 2>;
+namespace adc {
+struct Request {
+    Type_4 delayMs;
+    struct delayMs_ {
+        static constexpr ::device_api::detail::Range_<Type_4> range{1, 5000};
+        static constexpr std::string_view unit{"ms"};
+    };
+};
+} // namespace adc
+using Type_19 = adc::Request;
+namespace adc {
+struct Reading {
+    Type_10 voltage;
+    struct voltage_ {
+        static constexpr ::device_api::detail::Range_<Type_10> range{0.0f, 300.0f};
+        static constexpr std::string_view unit{"V"};
+    };
+    Type_18 windows;
+};
+} // namespace adc
+using Type_20 = adc::Reading;
+using Type_21 = std::array<Type_5, 4>;
+using Type_22 = std::array<Type_10, 16>;
+} // namespace detail
+
+namespace adc::types {
+using Config = detail::Type_15;
+using Backup = detail::Type_15;
+using Trim = detail::Type_16;
+using Windows = detail::Type_18;
+using StartRequest = detail::Type_19;
+using ResetRequest = detail::Type_0;
+using MeasureRequest = detail::Type_19;
+using MeasureResponse = detail::Type_20;
+} // namespace adc::types
+
+namespace adc::channel1::types {
+using Gain = detail::Type_10;
+using Temperature = detail::Type_10;
+using Level = detail::Type_2;
+using Mode = detail::Type_12;
+using Enabled = detail::Type_1;
+} // namespace adc::channel1::types
+
+namespace dac::types {
+using Trim = detail::Type_17;
+using Ratio = detail::Type_11;
+using Total = detail::Type_8;
+using Bias = detail::Type_10;
+using Taps = detail::Type_21;
+using Samples = detail::Type_22;
+} // namespace dac::types
+
+namespace status::types {
+using Uptime = detail::Type_6;
+using ClearRequest = detail::Type_0;
+} // namespace status::types
+
+// Named types, by their wire scope: adc::Config is types::adc::Config.
+namespace types {
+namespace adc {
+using Mode = ::device_api::detail::adc::Mode;
+using Window = ::device_api::detail::adc::Window;
+using Config = ::device_api::detail::adc::Config;
+using Trim = ::device_api::detail::adc::Trim;
+using Request = ::device_api::detail::adc::Request;
+using Reading = ::device_api::detail::adc::Reading;
+} // namespace adc
+namespace dac {
+using Trim = ::device_api::detail::dac::Trim;
+} // namespace dac
+} // namespace types
+} // namespace device_api

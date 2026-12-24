@@ -169,6 +169,15 @@ becomes `std::abort()` there instead of a build error. Declare the Model
 | Default | `defaultValue`: its wire bytes; `type` decodes them | `defaultValue`, decoded | `'default'`, decoded |
 | Step | `step`: its bytes, `number`: its scalar code; `hasStep()` | `step` (BigInt for 64-bit) | `'step'` |
 
+A program built for one device does not read them at run time: the
+[generated SDK](../codegen/CodeGenerator.md) has them as constants,
+`Config::rateHz_::range.high` in
+[C++](../codegen/GeneratedCppApi.md#units-ranges-steps-and-defaults) and
+`limits.adc.Config.rateHz.range.high` in
+[JS/TS](../codegen/GeneratedTsJsApi.md#units-ranges-steps-and-defaults). To look at them,
+`telemetry-codegen inspect descriptor.bin --table`
+[prints a line for each value](../codegen/CodeGenerator.md#read-a-descriptor-inspect).
+
 A path names a Field, a member or an element: `adc/Config.gains[2]` has the
 range, unit and step of `gains` and the third of its defaults. A value without
 limits reads as empty limits.

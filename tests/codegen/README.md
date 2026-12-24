@@ -43,6 +43,18 @@ bytes, nested edits, offset views, seed ownership, invalid originals and ordinar
 finite writes. A deliberately corrupted preservation branch must fail the same
 byte oracle. Default generated SDKs retain their prior output without that option.
 
+Declared units, ranges, steps and defaults ([limits.py](limits.py),
+[test_limits.py](test_limits.py)): one readable device, one with names and values a
+generator could trip over, and the descriptor of the real
+[producer](../core/value_limits/README.md). Every C++ constant, encoded, is the bytes the
+descriptor carries; every JS and TS constant is what the SDK's own reader decodes
+([Limits.mjs](Limits.mjs)), and neither has one more. [Limits.cpp](Limits.cpp) and
+[LimitsUsage.ts](LimitsUsage.ts) use them as a program would, and what the device does not
+declare must not compile. [LimitsProbe.cpp](LimitsProbe.cpp) builds the same object, byte
+for byte, with and without limits it does not use, on the host and for the Cortex-M7. More
+than four thousand `f32` texts are held against `std::to_chars`. The goldens include the
+`inspect` table and its CSV.
+
 Descriptor v3.1 ([names.py](names.py), [test_names.py](test_names.py)): goldens for a
 named flat model and a two-branch tree ([goldens](goldens), refreshed only by
 `python tests/codegen/names.py write-goldens`); flat inputs, which get the same group

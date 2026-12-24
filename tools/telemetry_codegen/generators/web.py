@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 
+from .limits import web_comment, web_module
+
 
 def _quote(value: str) -> str:
     return json.dumps(value, ensure_ascii=True)
@@ -85,7 +87,10 @@ def _types(schema, wire_editing=False) -> list[str]:
                      f"{{ readonly length: {row['count']} }}")
         else:
             lines.append(f"export interface {name} {{")
-            for child, member in row["members"]:
+            limits = schema.member_limits(row["id"])
+            for index, (child, member) in enumerate(row["members"]):
+                if index in limits:
+                    lines.append("  " + web_comment(schema, child, limits[index]))
                 lines.append(f"  {_quote(member)}: {_type_name(child)};")
             lines.append("}")
             continue
@@ -384,6 +389,12 @@ def _named_types_declarations(schema) -> list[str]:
     return lines + ["}"]
 
 
+def _field_comment(schema, group, endpoint, symbol, pad) -> list[str]:
+    """What the device declares for a Field, shown by an editor with the Field itself."""
+    text = web_comment(schema, endpoint.value_type, schema.field_limits(endpoint), f", {group.js}.{symbol}")
+    return [pad + text] if text else []
+
+
 def _tree_members(schema):
     """Per group index: its endpoints with their sibling symbols, and its child groups."""
     endpoints, children = {}, {}
@@ -449,6 +460,7 @@ def _tree_runtime_ts(schema, wire_editing=False) -> list[str]:
         for child in children.get(group.index, ()):
             emit(child, depth + 1)
         for _, endpoint, symbol in rows:
+            lines.extend(_field_comment(schema, group, endpoint, symbol, pad + "  "))
             lines.append(f"{pad}  export const {symbol} = {_endpoint_expression(schema, endpoint, wire_editing)};")
         lines.append(f"{pad}}}")
 
@@ -506,6 +518,7 @@ def _tree_declarations(schema, wire_editing=False) -> list[str]:
         for child in children.get(group.index, ()):
             emit(child, depth + 1)
         for _, endpoint, symbol in rows:
+            lines.extend(_field_comment(schema, group, endpoint, symbol, pad + "  "))
             lines.append(f"{pad}  const {symbol}: {_endpoint_declaration(schema, endpoint, wire_editing)};")
         lines.append(f"{pad}}}")
 
@@ -555,7 +568,8 @@ def _runtime(schema, typed: bool, wire_editing=False) -> str:
 
 def generate_js(schema, client_runtime=False, wire_editing=False) -> dict[str, str]:
     """Return plain ESM plus declarations, without runtime descriptor parsing."""
-    files = {"js/device.js": _runtime(schema, False, wire_editing), "js/device.d.ts": _declarations(schema, wire_editing)}
+    files = {"js/device.js": _runtime(schema, False, wire_editing), "js/device.d.ts": _declarations(schema, wire_editing),
+             **web_module(schema, "js")}
     if client_runtime:
         files.update(_client_files("js", ("js", "d.ts")))
         # Endpoint handles over the bundled client, nested by group and by path.
@@ -567,7 +581,7 @@ def generate_js(schema, client_runtime=False, wire_editing=False) -> dict[str, s
 
 def generate_ts(schema, client_runtime=False, wire_editing=False) -> dict[str, str]:
     """Return strict ES2022 TypeScript, sharing all runtime codec statements."""
-    files = {"ts/device.ts": _runtime(schema, True, wire_editing)}
+    files = {"ts/device.ts": _runtime(schema, True, wire_editing), **web_module(schema, "ts")}
     if client_runtime:
         files.update(_client_files("ts", ("ts",)))
         from .handles import web_handles

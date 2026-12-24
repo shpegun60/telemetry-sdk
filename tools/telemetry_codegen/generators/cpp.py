@@ -4,6 +4,7 @@ The validated schema is used only while generating source. Runtime code has no
 descriptor graph, native offset table, allocation or transport state machine.
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 """
+from .limits import cpp_constants, cpp_includes, cpp_range
 
 SCALARS = {
     1: "bool", 2: "std::uint8_t", 3: "std::int8_t", 4: "std::uint16_t",
@@ -56,7 +57,10 @@ def _header(schema, name, includes):
 
 
 def _types(schema, reachable):
-    rows = [_header(schema, "Types", "#include <array>\n#include <cstdint>\n"), "namespace detail {\n"]
+    rows = ["namespace detail {\n", cpp_range(schema, reachable)]
+    if any(schema.member_limits(index) for index in reachable):
+        rows.append("// What the device declares for a member stands beside it, in a struct of its name and\n"
+                    "// an underscore: Config::rateHz_::unit. Advice: nothing here checks a value against it.\n")
     for index in reachable:
         item = schema.types[index]
         name = f"Type_{index}"
@@ -78,8 +82,10 @@ def _types(schema, reachable):
             rows.append("};\n")
         elif kind == 3:
             rows.append(f"struct {defined} {{\n")
-            for (child, _), symbol in zip(item["members"], schema.member_names[index]):
+            limits = schema.member_limits(index)
+            for number, ((child, _), symbol) in enumerate(zip(item["members"], schema.member_names[index])):
                 rows.append(f"    Type_{child} {symbol};\n")
+                rows.append(cpp_constants(schema, child, limits.get(number, {}), symbol, "", "    "))
             rows.append("};\n")
         elif kind == 4:
             rows.append(f"using {name} = std::array<Type_{item['element']}, {item['count']}>;\n")
@@ -103,7 +109,8 @@ def _types(schema, reachable):
         rows.append(f"}} // namespace {group}::types\n")
     rows.append(_named_types(schema, reachable))
     rows.append(f"}} // namespace {schema.namespace}\n")
-    return "".join(rows)
+    body = "".join(rows)
+    return _header(schema, "Types", "#include <array>\n#include <cstdint>\n" + cpp_includes(body)) + body
 
 
 def _named_types(schema, reachable):
@@ -206,12 +213,14 @@ def _endpoints(schema):
     Reset_Command) and have no path. Either way api::adc::channel1::Gain is the
     path adc/channel1/Gain: one form, with no per-family namespaces.
     """
-    rows = [_header(schema, "Endpoints", '#include "Types.hpp"\n#include "Schema.hpp"\n#include <type_traits>\n'),
-            ENDPOINTS]
+    rows = [ENDPOINTS]
     if schema.groups is not None:
         rows.append("\n// Group tree: api::adc::channel1::Gain is the path adc/channel1/Gain.\n")
     else:
         rows.append("\n// Groups: the catalogs of one name are one group; api::motor::Config is the path motor/Config.\n")
+    if any(schema.field_limits(endpoint) for endpoint in schema.endpoints):
+        rows.append("// Gain_ is what the device declares for the Field Gain: Gain_::unit. A struct Field has it\n"
+                    "// beside the members of its type. Advice: nothing here checks a value against it.\n")
     members = {}
     for endpoint, group, symbol in zip(schema.endpoints, schema.api_group_of, schema.api_symbols):
         members.setdefault(group, []).append((endpoint, symbol))
@@ -219,9 +228,12 @@ def _endpoints(schema):
         rows.append(f"namespace {group.qualified} {{\n")
         for endpoint, symbol in members.get(group.index, ()):
             rows.append(_endpoint_constant(schema, endpoint, symbol))
+            rows.append(cpp_constants(schema, endpoint.value_type, schema.field_limits(endpoint), symbol, "detail::"))
         rows.append(f"}} // namespace {group.qualified}\n")
     rows.append(f"}} // namespace {schema.namespace}\n")
-    return "".join(rows)
+    body = "".join(rows)
+    return _header(schema, "Endpoints", '#include "Types.hpp"\n#include "Schema.hpp"\n' + cpp_includes(body) +
+                   "#include <type_traits>\n") + body
 
 
 PRIMITIVES = r"""

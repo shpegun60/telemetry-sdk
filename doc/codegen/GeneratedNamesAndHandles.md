@@ -96,15 +96,20 @@ The handles of a bound device follow the same groups (`device.control.Reset_Fiel
 
 ## Attributes
 
-The IR keeps every attribute area raw, as (record, tag, bytes); host outputs (types,
-codecs, metadata) never read it, so an attributed descriptor generates the same host
-code as its stripped form apart from the descriptor identity literals.
+The IR keeps every attribute area raw, as (record, tag, bytes). The generator reads the
+[value limits](../user/ValueLimits.md) from it - range, unit, default and step - and
+writes them as constants
+([C++](GeneratedCppApi.md#units-ranges-steps-and-defaults),
+[JS/TS](GeneratedTsJsApi.md#units-ranges-steps-and-defaults)). Host outputs read no other
+tag: a descriptor with any other attribute generates the same host code as its stripped
+form apart from the descriptor identity literals.
 `TelemetryBindings.hpp` is refused for it with an `#error` naming every tag, because a
 native Model built from the DTOs cannot re-emit attributes yet; `RpcBindings.hpp`,
 which includes it, is refused with it.
 
 `inspect` lists every endpoint in the section-15 path grammar, the type names and
-the attributes:
+the attributes; [`inspect --table`](CodeGenerator.md#read-a-descriptor-inspect) shows
+the value limits as text:
 
 ```text
 "adc/channel1/Gain -> Field, 0x00010000, f32",

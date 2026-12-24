@@ -27,7 +27,7 @@ sys.path[:0] = [str(ROOT), str(HERE)]
 
 def source_snapshot():
     """Hash execution inputs; documentation edits do not change this code receipt."""
-    roots = ("tools/telemetry_codegen", "tests/codegen", "tests/core/descriptor", "web",
+    roots = ("tools/telemetry_codegen", "tests/codegen", "tests/core/descriptor", "tests/core/value_limits", "web",
              "examples/structured_client", "examples/codegen_cpp", "examples/codegen_web", "lib/telemetry", "lib/resource",
              "lib/client", "lib/common", "lib/wire", "lib/integration",
              "lib/delegate", "lib/boost_pfr/include", "lib/magic_enum")
@@ -168,6 +168,10 @@ def main():
             floor = 84
         elif name.startswith("wire-editing-"):
             floor = 250
+        elif name.startswith("limits-usage"):
+            floor = 8000  # Two checks for each f32 text.
+        elif name.startswith(("limits-wire-", "limits-web-")):
+            floor = 40  # One per declared constant, at least.
         elif name.startswith("names-parity-"):
             floor = 40  # Every type name and endpoint path of the fixture.
         elif name.startswith(("names-tree-", "names-aliases-", "names-handles-")):
@@ -225,6 +229,81 @@ def main():
                 stack_usage=stack_usage, frames=frames, maximum_individual_frame_bytes=max(f["bytes"] for f in frames),
                 object_bytes=obj.stat().st_size, linked_bytes=elf.stat().st_size)
             report["executions"].append(dict(name="arm-large-stack-" + optimization, checks=1))
+
+    def declared_limits():
+        """Units, ranges, steps and defaults as constants (tests/codegen/limits.py)."""
+        import limits
+        from tools.telemetry_codegen.cli import publish, render
+        from tools.telemetry_codegen.schema import load_schema
+        work = build / "limits"
+        work.mkdir(exist_ok=True)
+        # A real producer's descriptor beside the two built record by record.
+        producer = compile_program(ROOT / "tests/core/value_limits/Producer.cpp", "limits-producer",
+                                   [abi, ROOT / "lib/telemetry/model/Adapter.cpp"])
+        run([producer, work], "limits-producer")
+        descriptors = {"device": limits.device(), "hostile": limits.hostile(),
+                       "producer": (work / "limits.bin").read_bytes()}
+        tsc_flags = ["--strict", "--target", "ES2022", "--module", "ES2022", "--moduleResolution", "node"]
+        for name, data in descriptors.items():
+            schema, target = load_schema(data), work / name
+            publish(render(schema, ("cpp", "js", "ts")), target)
+            (work / (name + ".bin")).write_bytes(data)
+            # Each C++ constant, encoded, is the bytes the descriptor has for it.
+            source = work / (name + "-Wire.cpp")
+            source.write_text(limits.wire_source(schema), encoding="utf-8")
+            counted([compile_program(source, "limits-wire-" + name, (), target)], "limits-wire-" + name)
+            # Each JS and TS constant is the value the SDK's own reader decodes.
+            run([*tsc, *tsc_flags, "--declaration", "--outDir", target / "compiled", target / "ts/device.limits.ts",
+                 target / "ts/device.ts"], "compile-limits-ts-" + name)
+            run([*tsc, *tsc_flags, "--noEmit", target / "js/device.limits.d.ts"], "type-limits-js-" + name)
+            for kind, folder in (("js", target / "js"), ("ts", target / "compiled")):
+                counted([args.node, HERE / "Limits.mjs", folder / "device.limits.js", folder / "device.js",
+                         work / (name + ".bin"), target / "manifest.json"], f"limits-web-{name}-{kind}")
+        for kind in ("js", "ts"):
+            usage = work / "device" / kind / "LimitsUsage.ts"
+            shutil.copy2(HERE / "LimitsUsage.ts", usage)
+            run([*tsc, *tsc_flags, "--noEmit", usage], "type-limits-usage-" + kind)
+            report["executions"].append(dict(name="type-limits-usage-" + kind, checks=1))
+
+        # The program a person writes, against the same device without limits; what is
+        # not declared does not compile, and the text of an f32 is to_chars' own.
+        publish(render(load_schema(limits.device(False), "plain_api"), ("cpp",)), work / "plain")
+        (work / "numbers.txt").write_text(limits.numbers())
+        both = ["-I" + str(work / "plain/cpp")]
+        counted([compile_program(HERE / "Limits.cpp", "limits-usage", both, work / "device"),
+                 work / "numbers.txt"], "limits-usage")
+        for number, pattern in enumerate((r"Uptime_", r"spare_", r"range\W.*Temperature_|Temperature_\W.*range",
+                                          r"unit\W.*Level_|Level_\W.*unit"), 1):
+            refused([*flags, *both, "-I" + str(work / "device/cpp"), f"-DCODEGEN_UNDECLARED={number}",
+                     "-fsyntax-only", HERE / "Limits.cpp"], f"negative-limits-undeclared-{number}",
+                    r"error: .*(" + pattern + ")")
+
+        # Constants nobody uses cost nothing: the same object, byte for byte, as without them.
+        publish(render(limits.twins(limits.device)[1], ("cpp",)), work / "probe")
+        host = [args.cxx, "-std=c++20", "-Wall", "-Wextra", "-Werror"]
+        compilers = [("host-" + level, [*host, "-" + level]) for level in ("O0", "O2")]
+        if args.arm_cxx:
+            arm = [args.arm_cxx, "-mcpu=cortex-m7", "-mthumb", "-mfpu=fpv5-d16", "-mfloat-abi=hard", "-std=c++20",
+                   "-fno-exceptions", "-fno-rtti", "-ffunction-sections", "-fdata-sections", "-Wall", "-Wextra",
+                   "-Werror"]
+            compilers += [("arm-" + level, [*arm, "-" + level]) for level in ("O0", "Og", "O2", "Os")]
+        evidence = report["measurements"]["declared_limits"] = {}
+        for name, command in compilers:
+            objects = {}
+            for variant, sdk_name, define in (("plain", "probe", ()), ("limits", "device", ()),
+                                              ("used", "device", ("-DCODEGEN_USE_LIMITS=1",))):
+                objects[variant] = work / f"{name}-{variant}.o"
+                run([*command, *define, "-I" + str(work / sdk_name / "cpp"), "-c", HERE / "LimitsProbe.cpp",
+                     "-o", objects[variant]], f"compile-limits-{name}-{variant}")
+            if objects["plain"].read_bytes() != objects["limits"].read_bytes():
+                raise RuntimeError("declared limits nobody uses changed the object: " + name)
+            if objects["used"].read_bytes() == objects["limits"].read_bytes():
+                raise RuntimeError("the probe does not see a used limit: " + name)
+            report["executions"].append(dict(name="limits-unused-cost-" + name, checks=1))
+            size = shutil.which("arm-none-eabi-size") if name.startswith("arm") else None
+            if size:
+                evidence[name] = {variant: run([size, "-A", path], f"sections-limits-{name}-{variant}")
+                                  for variant, path in objects.items()}
 
     snapshot = dict(started_at_utc=datetime.now(timezone.utc).isoformat(),
                     source_sha256_start=source_snapshot(), tool_sha256_start=tool_snapshot(args))
@@ -462,6 +541,8 @@ def main():
                 refused(command, "negative-names-attrs-" + header,
                         r"TelemetryBindings\.hpp is refused: the descriptor carries attribute tags 0x3e "
                         r"\(SDK advisory, first on type 13\), 0x3f .*0x40 \(application, first on type 15\)")
+
+        declared_limits()
 
         # Wire editing is opt-in: isolated outputs leave the ordinary modules above
         # intact. Execute both JS and strict-compiled TS against native Descriptor.

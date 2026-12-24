@@ -1,0 +1,52 @@
+// What the device declares for its values: ranges, units, steps and defaults. SPDX-License-Identifier: MIT.
+// Under the names device.js uses, and only where declared. Advice: nothing generated checks a value against it.
+import type * as _api from './device.js';
+type _Type_14 = Readonly<{
+  "size": Readonly<{range: Readonly<{low: _api.Type_4; high: _api.Type_4}>; unit: string; defaultValue: _api.Type_4}>;
+}>;
+type _Type_15 = Readonly<{
+  "rateHz": Readonly<{range: Readonly<{low: _api.Type_6; high: _api.Type_6}>; unit: string; step: _api.Type_6; defaultValue: _api.Type_6}>;
+  "mode": Readonly<{defaultValue: _api.Type_12}>;
+  "enabled": Readonly<{defaultValue: _api.Type_1}>;
+  "gains": Readonly<{range: Readonly<{low: _api.Type_10; high: _api.Type_10}>; unit: string; step: _api.Type_10; defaultValue: _api.Type_13}>;
+  "setpoint": Readonly<{unit: string}>;
+  "counter": Readonly<{range: Readonly<{low: _api.Type_8; high: _api.Type_8}>; defaultValue: _api.Type_8}>;
+  "offset": Readonly<{range: Readonly<{low: _api.Type_9; high: _api.Type_9}>; defaultValue: _api.Type_9}>;
+  "window": Readonly<{defaultValue: _api.Type_14; members: _Type_14}>;
+}>;
+type _Type_16 = Readonly<{
+  "value": Readonly<{range: Readonly<{low: _api.Type_10; high: _api.Type_10}>; unit: string}>;
+}>;
+type _Type_17 = Readonly<{
+  "value": Readonly<{range: Readonly<{low: _api.Type_10; high: _api.Type_10}>; unit: string; step: _api.Type_10}>;
+}>;
+type _Type_19 = Readonly<{
+  "delayMs": Readonly<{range: Readonly<{low: _api.Type_4; high: _api.Type_4}>; unit: string}>;
+}>;
+type _Type_20 = Readonly<{
+  "voltage": Readonly<{range: Readonly<{low: _api.Type_10; high: _api.Type_10}>; unit: string}>;
+  "windows": Readonly<{members: _Type_14}>;
+}>;
+export declare const adc: Readonly<{
+  channel1: Readonly<{
+    Gain: Readonly<{range: Readonly<{low: _api.Type_10; high: _api.Type_10}>; unit: string; step: _api.Type_10; defaultValue: _api.Type_10}>;
+    Temperature: Readonly<{unit: string}>;
+    Level: Readonly<{range: Readonly<{low: _api.Type_2; high: _api.Type_2}>}>;
+    Mode: Readonly<{defaultValue: _api.Type_12}>;
+    Enabled: Readonly<{defaultValue: _api.Type_1}>;
+  }>;
+  Config: _Type_15;
+  Backup: _Type_15;
+  Trim: _Type_16;
+  Windows: Readonly<{members: _Type_14}>;
+  Start: Readonly<{request: _Type_19}>;
+  Measure: Readonly<{request: _Type_19; response: _Type_20}>;
+}>;
+export declare const dac: Readonly<{
+  Trim: _Type_17;
+  Ratio: Readonly<{range: Readonly<{low: _api.Type_11; high: _api.Type_11}>; unit: string; step: _api.Type_11; defaultValue: _api.Type_11}>;
+  Total: Readonly<{range: Readonly<{low: _api.Type_8; high: _api.Type_8}>; unit: string; step: _api.Type_8}>;
+  Bias: Readonly<{range: Readonly<{low: _api.Type_10; high: _api.Type_10}>; unit: string; step: _api.Type_10; defaultValue: _api.Type_10}>;
+  Taps: Readonly<{range: Readonly<{low: _api.Type_5; high: _api.Type_5}>; defaultValue: _api.Type_21}>;
+  Samples: Readonly<{unit: string; defaultValue: _api.Type_22}>;
+}>;

@@ -404,7 +404,8 @@ def main(argv=None):
     generate.add_argument("--targets", default="cpp,ts,js")
     generate.add_argument("--client-runtime", action="store_true", help="include optional JS/TS asynchronous FIFO client")
     generate.add_argument("--structural-metadata", action="store_true",
-                          help="include optional wire type/catalog/endpoint metadata; no UI hints")
+                          help="include optional wire type/catalog/endpoint metadata; declared units and "
+                               "ranges are constants of the SDK without it")
     generate.add_argument('--wire-editing', action='store_true',
                           help='include optional C++/JS/TS codecs preserving original NaN wire bits')
     generate.add_argument("--namespace", default="device_api")

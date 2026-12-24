@@ -6,8 +6,11 @@ structs of one shape with different limits, and a group that declares nothing.
 hostile() has the names and the values a generator could trip over. Both are
 packed here from the wire contract (WireV3, value limits) without the
 generator's or the producer's code, and both can be built without the limits.
+wire_source() writes a C++ program that holds every generated constant against
+the bytes the descriptor carries for it, split here a second time.
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 """
+import dataclasses
 import struct
 import sys
 
@@ -168,13 +171,133 @@ def hostile(limits=True):
     return tree(types, groups, limits)
 
 
+def twins(model):
+    """The schema with its limits, and the one without them under the same identity: limits are part
+    of the descriptor's bytes, so its size, its hashes and its header are otherwise its own."""
+    from tools.telemetry_codegen.schema import load_schema
+    declared, plain = load_schema(model()), load_schema(model(False))
+    identity = {name: value for name, value in declared.raw.items()
+                if name not in ("types", "groups", "catalogs", "endpoints", "attributes")}
+    return declared, dataclasses.replace(plain, raw={**plain.raw, **identity},
+                                         descriptor_sha256=declared.descriptor_sha256)
+
+
+# The generated files that show the limits, and the table with its CSV.
+GOLDEN_FILES = ("cpp/device_api/Types.hpp", "cpp/device_api/Endpoints.hpp", "js/device.d.ts", "js/device.limits.js",
+                "js/device.limits.d.ts", "ts/device.limits.ts", "manifest.json")
+
+
 def goldens():
-    """The reviewed table of device() and its CSV: their goldens' paths and bytes."""
+    """The reviewed output for device(): its goldens' paths and bytes."""
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
     from tools.telemetry_codegen import table
+    from tools.telemetry_codegen.cli import render
     from tools.telemetry_codegen.schema import load_schema
     schema = load_schema(device())
-    shown = {"inspect.txt": table.text(table.rows(schema)).encode("utf-8"),
-             "inspect.csv": table.csv_text(table.rows(schema, whole=True)).encode("utf-8")}
+    files = render(schema, ("cpp", "js", "ts"), structural_metadata=True)
+    shown = {path: files[path] for path in GOLDEN_FILES}
+    shown["inspect.txt"] = table.text(table.rows(schema)).encode("utf-8")
+    shown["inspect.csv"] = table.csv_text(table.rows(schema, whole=True)).encode("utf-8")
     return {golden_path("limits", path): data for path, data in shown.items()}
+
+
+def items(schema):
+    """Every declared item: (struct type ID and member index, or endpoint), value type, tag, bytes."""
+    def size(value_type, tag, data):
+        item = schema.types[value_type]
+        number = schema.types[item["element"]]["wire"] if item["kind"] == 4 else item["wire"]
+        return {RANGE: 2 * number, STEP: number, DEFAULT: item["wire"],
+                UNIT: 4 + struct.unpack_from("<I", data + bytes(4))[0]}[tag]
+
+    for type_id, item in enumerate(schema.types):
+        for tag, value in item.get("attributes", ()):
+            count = len(item["members"])
+            at = (count + 7) // 8
+            for index in range(count):
+                if value[index // 8] >> (index % 8) & 1:
+                    child = item["members"][index][0]
+                    length = size(child, tag, value[at:])
+                    yield (type_id, index), child, tag, value[at:at + length]
+                    at += length
+    fields = {endpoint.id: endpoint for endpoint in schema.endpoints if endpoint.category == 1}
+    for attribute in schema.attributes:
+        if attribute["record"] == "field":
+            endpoint = fields[attribute["id"]]
+            yield endpoint, endpoint.value_type, attribute["tag"], attribute["value"]
+
+
+def wire_source(schema):
+    """Every generated constant encoded with the generated codec, against the descriptor's own bytes."""
+    detail, rows = f"::{schema.namespace}::detail::", []
+    symbols = {endpoint.id: symbol for endpoint, symbol in zip(schema.endpoints, schema.api_symbols)
+               if endpoint.category == 1}
+    for owner, value_type, tag, data in items(schema):
+        if isinstance(owner, tuple):
+            where = f"{detail}Type_{owner[0]}::{schema.member_names[owner[0]][owner[1]]}_"
+        else:
+            where = f"::{schema.namespace}::{owner.group}::{symbols[owner.id]}_"
+        name = {RANGE: "range", UNIT: "unit", STEP: "step", DEFAULT: "defaultValue"}[tag]
+        if tag == RANGE:
+            half = len(data) // 2
+            rows += [(f"{where}::range.low", data[:half]), (f"{where}::range.high", data[half:])]
+        else:
+            rows.append((f"{where}::{name}", data[4:] if tag == UNIT else data))
+    checks = "".join(f'\tcheck({name}, "{data.hex()}", "{name}");\n' for name, data in rows)
+    return WIRE_SOURCE.replace("@NS@", schema.namespace).replace("@CHECKS@", checks)
+
+
+WIRE_SOURCE = """// Generated by tests/codegen/limits.py. SPDX-License-Identifier: MIT
+#include <@NS@/Codec.hpp>
+
+#include <array>
+#include <cstdio>
+#include <string>
+#include <string_view>
+
+static int checks = 0, failures = 0;
+
+static void compare(std::span<const std::byte> bytes, std::string_view expected, const char* name)
+{
+	std::string text;
+	char part[3];
+	for (const auto byte : bytes) {
+		std::snprintf(part, sizeof part, "%02x", std::to_integer<unsigned>(byte));
+		text += part;
+	}
+	++checks;
+	if (text != expected) {
+		++failures;
+		std::printf("FAIL %s: %s\\n", name, text.c_str());
+	}
+}
+
+template<class T> static void check(const T& value, std::string_view expected, const char* name)
+{
+	if constexpr (std::is_same_v<T, std::string_view>) {
+		compare(std::as_bytes(std::span{value}), expected, name);
+	} else {
+		std::array<std::byte, @NS@::codec::wireSize<T>> bytes{};
+		if (@NS@::codec::encode(value, bytes) != @NS@::codec::Status::Ok)
+			expected = "encoded";
+		compare(bytes, expected, name);
+	}
+}
+
+int main()
+{
+@CHECKS@	std::printf("declared constants checks=%d failures=%d\\n", checks, failures);
+	return failures == 0 ? 0 : 1;
+}
+"""
+
+
+def numbers():
+    """"<f32 bits> <text>" lines: every power of two and its neighbours, the ends, and a spread between."""
+    from tools.telemetry_codegen.values import F32, number_text
+    bits = {0x15ae43fd, 1, 2, 0x007fffff, 0x7f7fffff, 0x4b800000, 0x4b800001, 0x3dcccccd}
+    for exponent in range(1, 255):
+        bits.update((exponent << 23) + near for near in (-1, 0, 1))
+    bits.update(range(0x00000003, 0x7f800000, 0x00091e6b))
+    return "".join(f"{item:08x} {number_text(struct.unpack('<f', struct.pack('<I', item))[0], F32)}\n"
+                   for item in sorted(bits))

@@ -40,6 +40,43 @@ of the exact descriptor length. Decoded structs have null prototypes and
 preserve original member names, including literal `__proto__` and Unicode.
 Normalized exported symbols are recorded in the generated manifest.
 
+## Units, ranges, steps and defaults
+
+What the [device declares](../user/ValueLimits.md) for its values is in a module of its
+own, `device.limits`, under the names `device.js` uses:
+
+```ts
+import {adc} from './generated/js/device.js';
+import * as limits from './generated/js/device.limits.js';
+
+const gain = limits.adc.channel1.Gain;              // the Field adc.channel1.Gain
+label.textContent = gain.unit;                      // 'V/V'
+input.min = String(gain.range.low);                 // 0
+input.step = String(gain.step);                     // 0.25
+await client.write(adc.channel1.Gain, gain.defaultValue);
+
+limits.adc.Config.rateHz.range.high;                // a struct Field: its members
+limits.adc.Config.window.members.size.unit;         // the struct inside a member
+limits.adc.Measure.request.delayMs.unit;            // a Command or a Service
+limits.adc.Measure.response.voltage.unit;
+```
+
+- `range` (`low` and `high`), `unit`, `step` and `defaultValue` have the value's own
+  type: a `bigint` for a 64-bit integer, a number for an enum, an array or an object
+  where the value is one. `members` leads into the struct that a member or an array
+  holds.
+- **Only what is declared is there.** Anything else - a part, a value, a group whose
+  values declare nothing - is `undefined` in JavaScript and does not type-check in
+  TypeScript. The module itself is generated only when the device declares something.
+- **They are advice.** `encode` and the client take a value outside the range; the
+  device's setter decides.
+- An `f32` is the number the codec decodes: 0.1 is `0.10000000149011612`, so a value
+  read from the device compares equal to its declared default.
+- `device.js` does not import the module, so a page that does not use it does not load
+  it. A bundler drops the root groups that a program does not use.
+- An editor shows the declared values with the Field and with the member as well, in
+  the comments of `device.d.ts` and `device.ts`.
+
 ## Numeric semantics
 
 | Wire type | JS/TS value |
@@ -54,8 +91,8 @@ A finite number that rounds to F32 infinity is refused. F32 rounds through
 the wire's IEEE representation. JavaScript Number does not promise preservation
 of every NaN payload/signalling bit; tests compare the documented NaN semantic
 exception, while ordinary values and signed zero have exact canonical bytes.
-There are no physical-unit ranges, defaults, min/max/step assumptions or
-application validation inferred from a wire type.
+Nothing about a value is inferred from its wire type: a unit, a range, a step or a
+default exists only where the device declares it, and the codec validates against none.
 
 Invalid values, shapes, lengths and bool encodings throw TelemetryCodecError.
 `encodeInto` may write an earlier member's prefix before a later member is

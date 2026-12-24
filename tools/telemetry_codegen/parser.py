@@ -433,8 +433,9 @@ def parse(data, limits=Limits()):
     def keep(row, item, record, ident, category=None):
         """Keep one record's attribute area raw, as (record, tag, bytes).
 
-        Host outputs (types, codecs, metadata) never read it; inspect lists it
-        and the C++ bindings refuse a model that carries one.
+        inspect lists it and the C++ bindings refuse a model that carries one.
+        The value limits are also decoded, as `limits`; host outputs read those
+        and no other tag.
         """
         if row.items:
             item['attributes'] = row.items

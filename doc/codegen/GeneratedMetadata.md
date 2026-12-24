@@ -71,9 +71,14 @@ apply them to a DTO pointer or infer `offsetof`, alignment or object lifetime.
 Metadata is descriptive; endpoint invocation still uses the existing typed or
 dynamic client, admission, session and FIFO contracts.
 
-Units, UI controls, ranges, defaults, translations and layout hints belong in
-separate overlays. They cannot grant write permissions or replace wire
-validation. Metadata alone does not create a GUI, open a session, download a
+The units, ranges, steps and defaults a device declares are not in this document. The
+generated SDK has them as constants, with or without `--structural-metadata`: in
+[C++](GeneratedCppApi.md#units-ranges-steps-and-defaults) and in
+[JS/TS](GeneratedTsJsApi.md#units-ranges-steps-and-defaults). For another program
+`inspect --csv` [lists them](CodeGenerator.md#read-a-descriptor-inspect). UI controls,
+translations and layout hints are not declared by a device and belong in separate
+overlays. Neither can grant write permissions or replace wire validation. Metadata
+alone does not create a GUI, open a session, download a
 Descriptor or prove that a connected peer matches the generated schema.
 
 [Qualification](../../tests/sdk_metadata/README.md) checks independent Descriptor

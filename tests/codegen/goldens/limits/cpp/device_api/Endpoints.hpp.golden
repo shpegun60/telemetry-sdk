@@ -1,0 +1,120 @@
+// Generated from a validated Telemetry Descriptor v3. Do not edit.
+// Descriptor SHA-256: 0e96ccc5e69ac7d0f5da6b83ca2eadbef6a2036182a9a65e4ee2988484781253
+// SPDX-License-Identifier: MIT
+#pragma once
+
+#include "Types.hpp"
+#include "Schema.hpp"
+#include <string_view>
+#include <type_traits>
+
+namespace device_api {
+
+namespace endpoint {
+enum class Category : std::uint8_t { Field = 1, Command = 2, Service = 3 };
+enum class Operation : std::uint8_t { FieldWrite = 1, Command = 2, Service = 3, FieldRead = 4 };
+template<class T> struct Field {
+    static_assert(!std::is_void_v<T>);
+    using Value = T;
+    static constexpr Category category = Category::Field;
+    static constexpr Operation readOperation = Operation::FieldRead, writeOperation = Operation::FieldWrite;
+    std::uint32_t id, valueTypeId, valueBytes;
+    std::uint8_t capabilities;
+    std::uint64_t fingerprint = schema::fingerprint;
+    [[nodiscard]] constexpr bool readable() const noexcept { return (capabilities & 1) != 0; }
+    [[nodiscard]] constexpr bool writable() const noexcept { return (capabilities & 2) != 0; }
+};
+template<class Q = void> struct Command {
+    using Request = Q;
+    using Response = void;
+    static constexpr Category category = Category::Command;
+    static constexpr Operation operation = Operation::Command;
+    std::uint32_t id, requestTypeId, requestBytes;
+    static constexpr std::uint32_t responseBytes = 0;
+    std::uint64_t fingerprint = schema::fingerprint;
+};
+template<class Q, class R> struct Service {
+    using Request = Q;
+    using Response = R;
+    static constexpr Category category = Category::Service;
+    static constexpr Operation operation = Operation::Service;
+    std::uint32_t id, requestTypeId, responseTypeId, requestBytes, responseBytes;
+    std::uint64_t fingerprint = schema::fingerprint;
+};
+} // namespace endpoint
+
+// Group tree: api::adc::channel1::Gain is the path adc/channel1/Gain.
+// Gain_ is what the device declares for the Field Gain: Gain_::unit. A struct Field has it
+// beside the members of its type. Advice: nothing here checks a value against it.
+namespace adc {
+inline constexpr endpoint::Field<detail::Type_15> Config{0, 15, 49, 3};
+inline constexpr endpoint::Field<detail::Type_15> Backup{1, 15, 49, 1};
+inline constexpr endpoint::Field<detail::Type_16> Trim{2, 16, 4, 3};
+inline constexpr endpoint::Field<detail::Type_18> Windows{3, 18, 6, 3};
+inline constexpr endpoint::Command<detail::Type_19> Start{0, 19, 2};
+inline constexpr endpoint::Command<detail::Type_0> Reset{1, 0, 0};
+inline constexpr endpoint::Service<detail::Type_19, detail::Type_20> Measure{0, 19, 20, 2, 10};
+} // namespace adc
+namespace adc::channel1 {
+inline constexpr endpoint::Field<detail::Type_10> Gain{65536, 10, 4, 3};
+struct Gain_ {
+    static constexpr ::device_api::detail::Range_<detail::Type_10> range{0.0f, 10.0f};
+    static constexpr std::string_view unit{"V/V"};
+    static constexpr detail::Type_10 step = 0.25f;
+    static constexpr detail::Type_10 defaultValue = 1.0f;
+};
+inline constexpr endpoint::Field<detail::Type_10> Temperature{65537, 10, 4, 1};
+struct Temperature_ {
+    static constexpr std::string_view unit{"\302\260C"};
+};
+inline constexpr endpoint::Field<detail::Type_2> Level{65538, 2, 1, 3};
+struct Level_ {
+    static constexpr ::device_api::detail::Range_<detail::Type_2> range{0, 200};
+};
+inline constexpr endpoint::Field<detail::Type_12> Mode{65539, 12, 1, 3};
+struct Mode_ {
+    static constexpr detail::Type_12 defaultValue = detail::Type_12::Run;
+};
+inline constexpr endpoint::Field<detail::Type_1> Enabled{65540, 1, 1, 3};
+struct Enabled_ {
+    static constexpr detail::Type_1 defaultValue = false;
+};
+} // namespace adc::channel1
+namespace dac {
+inline constexpr endpoint::Field<detail::Type_17> Trim{131072, 17, 4, 3};
+inline constexpr endpoint::Field<detail::Type_11> Ratio{131073, 11, 8, 3};
+struct Ratio_ {
+    static constexpr ::device_api::detail::Range_<detail::Type_11> range{0.1, 1.001};
+    static constexpr std::string_view unit{"%"};
+    static constexpr detail::Type_11 step = 1e-07;
+    static constexpr detail::Type_11 defaultValue = 0.3;
+};
+inline constexpr endpoint::Field<detail::Type_8> Total{131074, 8, 8, 1};
+struct Total_ {
+    static constexpr ::device_api::detail::Range_<detail::Type_8> range{9007199254740993ULL, 18446744073709551615ULL};
+    static constexpr std::string_view unit{"counts"};
+    static constexpr detail::Type_8 step = 10;
+};
+inline constexpr endpoint::Field<detail::Type_10> Bias{131075, 10, 4, 3};
+struct Bias_ {
+    static constexpr ::device_api::detail::Range_<detail::Type_10> range{-0.1f, 0.1f};
+    static constexpr std::string_view unit{"\042\134\316\251*/"};
+    static constexpr detail::Type_10 step = 0.01f;
+    static constexpr detail::Type_10 defaultValue = 0.1f;
+};
+inline constexpr endpoint::Field<detail::Type_21> Taps{131076, 21, 8, 3};
+struct Taps_ {
+    static constexpr ::device_api::detail::Range_<detail::Type_5> range{-512, 511};
+    static constexpr detail::Type_21 defaultValue{{1, 2, 3, 4}};
+};
+inline constexpr endpoint::Field<detail::Type_22> Samples{131077, 22, 64, 1};
+struct Samples_ {
+    static constexpr std::string_view unit{"\302\265V"};
+    static constexpr detail::Type_22 defaultValue{{0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f}};
+};
+} // namespace dac
+namespace status {
+inline constexpr endpoint::Field<detail::Type_6> Uptime{196608, 6, 4, 1};
+inline constexpr endpoint::Command<detail::Type_0> Clear{196608, 0, 0};
+} // namespace status
+} // namespace device_api

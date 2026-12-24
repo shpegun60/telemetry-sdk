@@ -32,7 +32,8 @@ def digest(path):
 def input_hashes():
     production = ROOT / "tools/telemetry_codegen"
     paths = [production / name for name in
-             ("__init__.py", "parser.py", "schema.py", "naming.py", "generators/cpp.py")]
+             ("__init__.py", "parser.py", "schema.py", "naming.py", "values.py", "generators/cpp.py",
+              "generators/limits.py")]
     paths += [HERE / name for name in ("endian.py", "test_core.py", "test_cpp.py", "Standalone.cpp")]
     paths += [ROOT / "tests/core/descriptor" / name
               for name in ("parser.py", "golden.py", "empty.hex")]

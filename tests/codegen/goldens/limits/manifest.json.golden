@@ -1,0 +1,705 @@
+{
+  "descriptor_fingerprint": "0xb7abf20ba61c1b53",
+  "descriptor_sha256": "0e96ccc5e69ac7d0f5da6b83ca2eadbef6a2036182a9a65e4ee2988484781253",
+  "descriptor_wire_version": [
+    3,
+    1
+  ],
+  "format": "telemetry-codegen-owned-output-v1",
+  "generated_files": {
+    "cpp/device_api/ClientBindings.hpp": "2fc449684ef7288d4a6a211b91e587e98dc0e5740cb5a5d6ef04ced94d30fbe4",
+    "cpp/device_api/Codec.hpp": "ca3c5154a2b6e2e434f3ebfa4151908c55bcd2c8236085357a209db717edce88",
+    "cpp/device_api/EncodedBindings.hpp": "123f606e30a0a1ec13e39c111db54d64bf215203f231ceb36e474dee07e902a6",
+    "cpp/device_api/Endpoints.hpp": "0c04fbecaeda104d8b0c0f974a094787c86b11541cdc3b5ffe7c0ec6b8f6b354",
+    "cpp/device_api/Metadata.hpp": "d528ea93ae0d2bd4e2c34216dd5717b8edac22320e655d6389b2e451d9b8576d",
+    "cpp/device_api/RpcBindings.hpp": "e88b7bb3c3965ca480f77ee8197e8947b4b726ede174b07badf3296b76fbce24",
+    "cpp/device_api/Schema.hpp": "bd87d78ede1dc9243be14c0562b135d9686a28c74fd3f568b550eb291f3455de",
+    "cpp/device_api/TelemetryBindings.hpp": "979fdd06e92d0bd2bedf4a7078a569c3102209b8d31086d91a11500a674961d6",
+    "cpp/device_api/Types.hpp": "29747b1c5d67665149a915d0553472303d4d2bac5f7b00e4e326d665a17cbec3",
+    "js/device.d.ts": "a94759c975f8804c858fa78670f6bd5431d00b9f007e737d9d4450ded171e216",
+    "js/device.js": "40882679c3384999b750a66b2e6b5084dbd3def9624f1de572b6d1b8c821ee18",
+    "js/device.limits.d.ts": "333e0ad294e64b0c03dcbb85d4efa63aad6ca399b695a6dc19f82f4db4b8d67a",
+    "js/device.limits.js": "e8c3da808e9291b748e7ee68081681ce9b205745b21b2d7c02584fd84a8b7db2",
+    "js/device.metadata.d.ts": "6d43224c3c982067571d0ffd0e5cc8084ccf426422e65d6e803b6929f08adf7d",
+    "js/device.metadata.js": "cacc4d55d6c9cc7438612306ddfe9ca6eb328564b5e69a075f3cb5b19ef248e9",
+    "metadata/schema.json": "43a86e0ad5a9c5202316890c1e21b04bcbbe0ecb1ed791dbf35e544901a08c6c",
+    "ts/device.limits.ts": "a16102b9cb2a3084b15ee55236ff5611c30eaad88823e9fcaf814218527bfea0",
+    "ts/device.metadata.ts": "2b4a3de8216a86bda4098c8a77697ac1d0eb7e7d967e51ced8707d0d2ab13f3b",
+    "ts/device.ts": "078666572aee78dbf193ab111d2d81f11edcf6456d73ec2ef1fbf1a473d536a8"
+  },
+  "generated_symbol_mapping": {
+    "endpoints": [
+      {
+        "capabilities": 3,
+        "catalog_index": 0,
+        "catalog_name": "adc",
+        "category": 1,
+        "group": "adc",
+        "id": 0,
+        "name": "Config",
+        "path": "adc/Config",
+        "request_alias": "",
+        "request_type": 0,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Config",
+        "tree_symbol": "Config",
+        "value_alias": "Config",
+        "value_type": 15
+      },
+      {
+        "capabilities": 1,
+        "catalog_index": 0,
+        "catalog_name": "adc",
+        "category": 1,
+        "group": "adc",
+        "id": 1,
+        "name": "Backup",
+        "path": "adc/Backup",
+        "request_alias": "",
+        "request_type": 0,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Backup",
+        "tree_symbol": "Backup",
+        "value_alias": "Backup",
+        "value_type": 15
+      },
+      {
+        "capabilities": 3,
+        "catalog_index": 0,
+        "catalog_name": "adc",
+        "category": 1,
+        "group": "adc",
+        "id": 2,
+        "name": "Trim",
+        "path": "adc/Trim",
+        "request_alias": "",
+        "request_type": 0,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Trim",
+        "tree_symbol": "Trim",
+        "value_alias": "Trim",
+        "value_type": 16
+      },
+      {
+        "capabilities": 3,
+        "catalog_index": 0,
+        "catalog_name": "adc",
+        "category": 1,
+        "group": "adc",
+        "id": 3,
+        "name": "Windows",
+        "path": "adc/Windows",
+        "request_alias": "",
+        "request_type": 0,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Windows",
+        "tree_symbol": "Windows",
+        "value_alias": "Windows",
+        "value_type": 18
+      },
+      {
+        "capabilities": 3,
+        "catalog_index": 1,
+        "catalog_name": "channel1",
+        "category": 1,
+        "group": "adc::channel1",
+        "id": 65536,
+        "name": "Gain",
+        "path": "adc/channel1/Gain",
+        "request_alias": "",
+        "request_type": 0,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Gain",
+        "tree_symbol": "Gain",
+        "value_alias": "Gain",
+        "value_type": 10
+      },
+      {
+        "capabilities": 1,
+        "catalog_index": 1,
+        "catalog_name": "channel1",
+        "category": 1,
+        "group": "adc::channel1",
+        "id": 65537,
+        "name": "Temperature",
+        "path": "adc/channel1/Temperature",
+        "request_alias": "",
+        "request_type": 0,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Temperature",
+        "tree_symbol": "Temperature",
+        "value_alias": "Temperature",
+        "value_type": 10
+      },
+      {
+        "capabilities": 3,
+        "catalog_index": 1,
+        "catalog_name": "channel1",
+        "category": 1,
+        "group": "adc::channel1",
+        "id": 65538,
+        "name": "Level",
+        "path": "adc/channel1/Level",
+        "request_alias": "",
+        "request_type": 0,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Level",
+        "tree_symbol": "Level",
+        "value_alias": "Level",
+        "value_type": 2
+      },
+      {
+        "capabilities": 3,
+        "catalog_index": 1,
+        "catalog_name": "channel1",
+        "category": 1,
+        "group": "adc::channel1",
+        "id": 65539,
+        "name": "Mode",
+        "path": "adc/channel1/Mode",
+        "request_alias": "",
+        "request_type": 0,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Mode",
+        "tree_symbol": "Mode",
+        "value_alias": "Mode",
+        "value_type": 12
+      },
+      {
+        "capabilities": 3,
+        "catalog_index": 1,
+        "catalog_name": "channel1",
+        "category": 1,
+        "group": "adc::channel1",
+        "id": 65540,
+        "name": "Enabled",
+        "path": "adc/channel1/Enabled",
+        "request_alias": "",
+        "request_type": 0,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Enabled",
+        "tree_symbol": "Enabled",
+        "value_alias": "Enabled",
+        "value_type": 1
+      },
+      {
+        "capabilities": 3,
+        "catalog_index": 2,
+        "catalog_name": "dac",
+        "category": 1,
+        "group": "dac",
+        "id": 131072,
+        "name": "Trim",
+        "path": "dac/Trim",
+        "request_alias": "",
+        "request_type": 0,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Trim",
+        "tree_symbol": "Trim",
+        "value_alias": "Trim",
+        "value_type": 17
+      },
+      {
+        "capabilities": 3,
+        "catalog_index": 2,
+        "catalog_name": "dac",
+        "category": 1,
+        "group": "dac",
+        "id": 131073,
+        "name": "Ratio",
+        "path": "dac/Ratio",
+        "request_alias": "",
+        "request_type": 0,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Ratio",
+        "tree_symbol": "Ratio",
+        "value_alias": "Ratio",
+        "value_type": 11
+      },
+      {
+        "capabilities": 1,
+        "catalog_index": 2,
+        "catalog_name": "dac",
+        "category": 1,
+        "group": "dac",
+        "id": 131074,
+        "name": "Total",
+        "path": "dac/Total",
+        "request_alias": "",
+        "request_type": 0,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Total",
+        "tree_symbol": "Total",
+        "value_alias": "Total",
+        "value_type": 8
+      },
+      {
+        "capabilities": 3,
+        "catalog_index": 2,
+        "catalog_name": "dac",
+        "category": 1,
+        "group": "dac",
+        "id": 131075,
+        "name": "Bias",
+        "path": "dac/Bias",
+        "request_alias": "",
+        "request_type": 0,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Bias",
+        "tree_symbol": "Bias",
+        "value_alias": "Bias",
+        "value_type": 10
+      },
+      {
+        "capabilities": 3,
+        "catalog_index": 2,
+        "catalog_name": "dac",
+        "category": 1,
+        "group": "dac",
+        "id": 131076,
+        "name": "Taps",
+        "path": "dac/Taps",
+        "request_alias": "",
+        "request_type": 0,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Taps",
+        "tree_symbol": "Taps",
+        "value_alias": "Taps",
+        "value_type": 21
+      },
+      {
+        "capabilities": 1,
+        "catalog_index": 2,
+        "catalog_name": "dac",
+        "category": 1,
+        "group": "dac",
+        "id": 131077,
+        "name": "Samples",
+        "path": "dac/Samples",
+        "request_alias": "",
+        "request_type": 0,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Samples",
+        "tree_symbol": "Samples",
+        "value_alias": "Samples",
+        "value_type": 22
+      },
+      {
+        "capabilities": 1,
+        "catalog_index": 3,
+        "catalog_name": "status",
+        "category": 1,
+        "group": "status",
+        "id": 196608,
+        "name": "Uptime",
+        "path": "status/Uptime",
+        "request_alias": "",
+        "request_type": 0,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Uptime",
+        "tree_symbol": "Uptime",
+        "value_alias": "Uptime",
+        "value_type": 6
+      },
+      {
+        "capabilities": 0,
+        "catalog_index": 0,
+        "catalog_name": "adc",
+        "category": 2,
+        "group": "adc",
+        "id": 0,
+        "name": "Start",
+        "path": "adc/Start",
+        "request_alias": "StartRequest",
+        "request_type": 19,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Start",
+        "tree_symbol": "Start",
+        "value_alias": "",
+        "value_type": 0
+      },
+      {
+        "capabilities": 0,
+        "catalog_index": 0,
+        "catalog_name": "adc",
+        "category": 2,
+        "group": "adc",
+        "id": 1,
+        "name": "Reset",
+        "path": "adc/Reset",
+        "request_alias": "ResetRequest",
+        "request_type": 0,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Reset",
+        "tree_symbol": "Reset",
+        "value_alias": "",
+        "value_type": 0
+      },
+      {
+        "capabilities": 0,
+        "catalog_index": 3,
+        "catalog_name": "status",
+        "category": 2,
+        "group": "status",
+        "id": 196608,
+        "name": "Clear",
+        "path": "status/Clear",
+        "request_alias": "ClearRequest",
+        "request_type": 0,
+        "response_alias": "",
+        "response_type": 0,
+        "symbol": "Clear",
+        "tree_symbol": "Clear",
+        "value_alias": "",
+        "value_type": 0
+      },
+      {
+        "capabilities": 0,
+        "catalog_index": 0,
+        "catalog_name": "adc",
+        "category": 3,
+        "group": "adc",
+        "id": 0,
+        "name": "Measure",
+        "path": "adc/Measure",
+        "request_alias": "MeasureRequest",
+        "request_type": 19,
+        "response_alias": "MeasureResponse",
+        "response_type": 20,
+        "symbol": "Measure",
+        "tree_symbol": "Measure",
+        "value_alias": "",
+        "value_type": 0
+      }
+    ],
+    "groups": [
+      {
+        "cpp_symbol": "adc",
+        "depth": 0,
+        "index": 0,
+        "js_symbol": "adc",
+        "name": "adc",
+        "parent": null,
+        "path": "adc",
+        "symbol": "adc"
+      },
+      {
+        "cpp_symbol": "adc::channel1",
+        "depth": 1,
+        "index": 1,
+        "js_symbol": "adc.channel1",
+        "name": "channel1",
+        "parent": 0,
+        "path": "adc/channel1",
+        "symbol": "channel1"
+      },
+      {
+        "cpp_symbol": "dac",
+        "depth": 0,
+        "index": 2,
+        "js_symbol": "dac",
+        "name": "dac",
+        "parent": null,
+        "path": "dac",
+        "symbol": "dac"
+      },
+      {
+        "cpp_symbol": "status",
+        "depth": 0,
+        "index": 3,
+        "js_symbol": "status",
+        "name": "status",
+        "parent": null,
+        "path": "status",
+        "symbol": "status"
+      }
+    ],
+    "types": [
+      {
+        "canonical_name": "Type_0",
+        "type_id": 0
+      },
+      {
+        "canonical_name": "Type_1",
+        "type_id": 1
+      },
+      {
+        "canonical_name": "Type_2",
+        "type_id": 2
+      },
+      {
+        "canonical_name": "Type_3",
+        "type_id": 3
+      },
+      {
+        "canonical_name": "Type_4",
+        "type_id": 4
+      },
+      {
+        "canonical_name": "Type_5",
+        "type_id": 5
+      },
+      {
+        "canonical_name": "Type_6",
+        "type_id": 6
+      },
+      {
+        "canonical_name": "Type_7",
+        "type_id": 7
+      },
+      {
+        "canonical_name": "Type_8",
+        "type_id": 8
+      },
+      {
+        "canonical_name": "Type_9",
+        "type_id": 9
+      },
+      {
+        "canonical_name": "Type_10",
+        "type_id": 10
+      },
+      {
+        "canonical_name": "Type_11",
+        "type_id": 11
+      },
+      {
+        "canonical_name": "Type_12",
+        "cpp_symbol": "types::adc::Mode",
+        "enum_entries": [
+          {
+            "code": "0",
+            "generated_name": "Idle",
+            "index": 0,
+            "original_name": "Idle"
+          },
+          {
+            "code": "1",
+            "generated_name": "Run",
+            "index": 1,
+            "original_name": "Run"
+          },
+          {
+            "code": "2",
+            "generated_name": "Fault",
+            "index": 2,
+            "original_name": "Fault"
+          }
+        ],
+        "js_symbol": "types.adc.Mode",
+        "name": "adc::Mode",
+        "type_id": 12
+      },
+      {
+        "canonical_name": "Type_13",
+        "type_id": 13
+      },
+      {
+        "canonical_name": "Type_14",
+        "cpp_symbol": "types::adc::Window",
+        "js_symbol": "types.adc.Window",
+        "members": [
+          {
+            "cpp_name": "size",
+            "index": 0,
+            "js_name": "size",
+            "original_name": "size",
+            "type_id": 4
+          },
+          {
+            "cpp_name": "mode",
+            "index": 1,
+            "js_name": "mode",
+            "original_name": "mode",
+            "type_id": 12
+          }
+        ],
+        "name": "adc::Window",
+        "type_id": 14
+      },
+      {
+        "canonical_name": "Type_15",
+        "cpp_symbol": "types::adc::Config",
+        "js_symbol": "types.adc.Config",
+        "members": [
+          {
+            "cpp_name": "rateHz",
+            "index": 0,
+            "js_name": "rateHz",
+            "original_name": "rateHz",
+            "type_id": 6
+          },
+          {
+            "cpp_name": "mode",
+            "index": 1,
+            "js_name": "mode",
+            "original_name": "mode",
+            "type_id": 12
+          },
+          {
+            "cpp_name": "enabled",
+            "index": 2,
+            "js_name": "enabled",
+            "original_name": "enabled",
+            "type_id": 1
+          },
+          {
+            "cpp_name": "gains",
+            "index": 3,
+            "js_name": "gains",
+            "original_name": "gains",
+            "type_id": 13
+          },
+          {
+            "cpp_name": "setpoint",
+            "index": 4,
+            "js_name": "setpoint",
+            "original_name": "setpoint",
+            "type_id": 11
+          },
+          {
+            "cpp_name": "counter",
+            "index": 5,
+            "js_name": "counter",
+            "original_name": "counter",
+            "type_id": 8
+          },
+          {
+            "cpp_name": "offset",
+            "index": 6,
+            "js_name": "offset",
+            "original_name": "offset",
+            "type_id": 9
+          },
+          {
+            "cpp_name": "window",
+            "index": 7,
+            "js_name": "window",
+            "original_name": "window",
+            "type_id": 14
+          },
+          {
+            "cpp_name": "spare",
+            "index": 8,
+            "js_name": "spare",
+            "original_name": "spare",
+            "type_id": 10
+          }
+        ],
+        "name": "adc::Config",
+        "type_id": 15
+      },
+      {
+        "canonical_name": "Type_16",
+        "cpp_symbol": "types::adc::Trim",
+        "js_symbol": "types.adc.Trim",
+        "members": [
+          {
+            "cpp_name": "value",
+            "index": 0,
+            "js_name": "value",
+            "original_name": "value",
+            "type_id": 10
+          }
+        ],
+        "name": "adc::Trim",
+        "type_id": 16
+      },
+      {
+        "canonical_name": "Type_17",
+        "cpp_symbol": "types::dac::Trim",
+        "js_symbol": "types.dac.Trim",
+        "members": [
+          {
+            "cpp_name": "value",
+            "index": 0,
+            "js_name": "value",
+            "original_name": "value",
+            "type_id": 10
+          }
+        ],
+        "name": "dac::Trim",
+        "type_id": 17
+      },
+      {
+        "canonical_name": "Type_18",
+        "type_id": 18
+      },
+      {
+        "canonical_name": "Type_19",
+        "cpp_symbol": "types::adc::Request",
+        "js_symbol": "types.adc.Request",
+        "members": [
+          {
+            "cpp_name": "delayMs",
+            "index": 0,
+            "js_name": "delayMs",
+            "original_name": "delayMs",
+            "type_id": 4
+          }
+        ],
+        "name": "adc::Request",
+        "type_id": 19
+      },
+      {
+        "canonical_name": "Type_20",
+        "cpp_symbol": "types::adc::Reading",
+        "js_symbol": "types.adc.Reading",
+        "members": [
+          {
+            "cpp_name": "voltage",
+            "index": 0,
+            "js_name": "voltage",
+            "original_name": "voltage",
+            "type_id": 10
+          },
+          {
+            "cpp_name": "windows",
+            "index": 1,
+            "js_name": "windows",
+            "original_name": "windows",
+            "type_id": 18
+          }
+        ],
+        "name": "adc::Reading",
+        "type_id": 20
+      },
+      {
+        "canonical_name": "Type_21",
+        "type_id": 21
+      },
+      {
+        "canonical_name": "Type_22",
+        "type_id": 22
+      }
+    ]
+  },
+  "generator_version": "1.1.0",
+  "options": {
+    "namespace": "device_api",
+    "structural_metadata": true,
+    "targets": [
+      "cpp",
+      "js",
+      "ts"
+    ]
+  }
+}
