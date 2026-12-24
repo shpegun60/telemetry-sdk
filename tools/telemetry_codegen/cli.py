@@ -18,7 +18,7 @@ import stat
 import sys
 import tempfile
 
-from . import __version__
+from . import __version__, table
 from .parser import InvalidDescriptor, Limits
 from .schema import load_schema
 
@@ -83,32 +83,14 @@ def symbol_mapping(schema):
     return result
 
 
-SCALAR_LABELS = ("()", "bool", "u8", "i8", "u16", "i16", "u32", "i32", "u64", "i64", "f32", "f64")
-
-
-def type_text(schema, type_id):
-    """A type as inspect prints it: the wire name when named, else the generated symbol."""
-    item = schema.types[type_id]
-    if item["kind"] <= 1:
-        return SCALAR_LABELS[type_id]
-    if item["kind"] == 4:
-        return f"{type_text(schema, item['element'])}[{item['count']}]"
-    return item.get("name") or ("enum " if item["kind"] == 2 else "struct ") + f"Type_{type_id}"
-
-
 def endpoint_listing(schema):
     """Every endpoint as `path -> kind, PackedId, type` in the section-15 path grammar."""
     rows = []
     for endpoint in schema.endpoints:
-        if endpoint.category == 1:
-            signature = type_text(schema, endpoint.value_type)
-        else:
-            request = "" if endpoint.request_type == 0 else type_text(schema, endpoint.request_type)
-            signature = f"({request})"
-            if endpoint.category == 3:
-                signature += " -> " + type_text(schema, endpoint.response_type)
+        of = (table.type_text(schema, endpoint.value_type) if endpoint.category == 1
+              else table.signature(schema, endpoint))
         kind = ("", "Field", "Command", "Service")[endpoint.category]
-        rows.append(f"{schema.endpoint_path(endpoint)} -> {kind}, 0x{endpoint.id:08x}, {signature}")
+        rows.append(f"{schema.endpoint_path(endpoint)} -> {kind}, 0x{endpoint.id:08x}, {of}")
     return rows
 
 
@@ -369,12 +351,54 @@ def _write_descriptor(data, output):
             staging.unlink()
 
 
+def _inspect(schema, args):
+    """The inspect result as text: the JSON, the table a person reads, or the same table as CSV."""
+    if args.csv:
+        return table.csv_text(table.rows(schema, whole=True))
+    if args.table:
+        # One column less than the console has: a line that fills it would leave an empty one below.
+        console = sys.stdout.isatty() and not args.output
+        width = max(80, min(160, shutil.get_terminal_size().columns)) - 1 if console else 160
+        return table.text(table.rows(schema), width)
+    return _json(dict(descriptor_sha256=schema.descriptor_sha256,
+                      descriptor_fingerprint=f"0x{schema.fingerprint:016x}",
+                      descriptor_wire_version=[3, schema.minor], bytes=schema.raw["total"],
+                      type_count=len(schema.types), endpoint_count=len(schema.endpoints),
+                      group_tree=schema.groups is not None,
+                      endpoints=endpoint_listing(schema),
+                      type_names={str(item["id"]): item["name"] for item in schema.types
+                                  if item.get("name")},
+                      attributes=attribute_listing(schema),
+                      symbols=symbol_mapping(schema)))
+
+
+def _print_table(text):
+    """Units hold characters such as a degree sign: a redirected table is UTF-8 on every code page.
+
+    Windows gives a redirected stream the code page's encoding, which has no
+    ohm sign, for one. A Windows console takes the text itself on any code
+    page; a terminal that has no such character gets "?" and the rest.
+    """
+    stream = sys.stdout
+    if stream.isatty() or not hasattr(stream, "buffer"):
+        encoding = stream.encoding or "utf-8"
+        stream.write(text.encode(encoding, "replace").decode(encoding))
+        return
+    stream.flush()
+    stream.buffer.write(text.encode("utf-8"))
+    stream.buffer.flush()
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Offline Telemetry Descriptor v3 SDK generator")
     subcommands = parser.add_subparsers(dest="command", required=True)
     inspect = subcommands.add_parser("inspect", help="validate and describe a local binary descriptor")
     inspect.add_argument("descriptor")
     inspect.add_argument("--namespace", default="device_api")
+    inspect.add_argument("--table", action="store_true",
+                         help="a line for each value - type, access, unit, range, step, default - instead of the JSON")
+    inspect.add_argument("--csv", action="store_true", help="the same table for a spreadsheet, long arrays in full")
+    inspect.add_argument("--output", help="write to this file, in UTF-8, instead of the console")
     generate = subcommands.add_parser("generate", help="generate owned SDK output without a device")
     generate.add_argument("descriptor")
     generate.add_argument("--targets", default="cpp,ts,js")
@@ -403,16 +427,16 @@ def main(argv=None):
             return 0
         schema = load_schema(_read_descriptor(args.descriptor), args.namespace)
         if args.command == "inspect":
-            print(_json(dict(descriptor_sha256=schema.descriptor_sha256,
-                             descriptor_fingerprint=f"0x{schema.fingerprint:016x}",
-                             descriptor_wire_version=[3, schema.minor], bytes=schema.raw["total"],
-                             type_count=len(schema.types), endpoint_count=len(schema.endpoints),
-                             group_tree=schema.groups is not None,
-                             endpoints=endpoint_listing(schema),
-                             type_names={str(item["id"]): item["name"] for item in schema.types
-                                         if item.get("name")},
-                             attributes=attribute_listing(schema),
-                             symbols=symbol_mapping(schema))), end="")
+            text = _inspect(schema, args)
+            # Excel takes a CSV without a byte order mark for the code page's text.
+            mark = "\ufeff" if args.csv and (args.output or not sys.stdout.isatty()) else ""
+            if args.output:
+                _write_descriptor((mark + text).encode("utf-8"), args.output)
+                print("Wrote " + str(len((mark + text).encode("utf-8"))) + " bytes")
+            elif args.csv or args.table:
+                _print_table(mark + text)
+            else:
+                print(text, end="")
         else:
             files = render(schema, _targets(args.targets), client_runtime=args.client_runtime,
                            structural_metadata=args.structural_metadata, wire_editing=args.wire_editing)

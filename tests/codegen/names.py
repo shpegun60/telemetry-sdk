@@ -99,6 +99,10 @@ def write_goldens():
             target = golden_path(name, path)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(files[path])
+    import limits  # builds on this module
+    for target, data in limits.goldens().items():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
 
 
 def _include(schema, name):

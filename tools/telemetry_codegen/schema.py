@@ -135,6 +135,17 @@ class Schema:
         """Every attribute of the descriptor, raw: record, id, category, offset, tag, value bytes."""
         return self.raw["attributes"]
 
+    def member_limits(self, type_id):
+        """What a struct type declares for its members, by member index: range, unit, step, default."""
+        return self.types[type_id].get("limits", {})
+
+    def field_limits(self, endpoint):
+        """What a Field declares for its own value; a struct Field never does, its type's members do."""
+        if endpoint.category != 1:
+            return {}
+        first = self.raw["catalogs"][0][endpoint.catalog_index]["first"]
+        return self.raw["endpoints"][0][first + (endpoint.id & 0xffff)].get("limits", {})
+
     def type_symbol(self, type_id):
         return self.type_symbols[type_id] if self.type_symbols else None
 

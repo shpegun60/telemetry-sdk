@@ -1,0 +1,56 @@
+path                        type                            access      unit     range                                  step   default
+--------------------------  ------------------------------  ----------  -------  -------------------------------------  -----  ---------------------------------
+adc/Config                  adc::Config                     read/write
+adc/Config.rateHz           u32                             read/write  Hz       100 to 10000                           100    1000
+adc/Config.mode             adc::Mode                       read/write           Idle (0), Run (1), Fault (2)                  Run (1)
+adc/Config.enabled          bool                            read/write                                                         true
+adc/Config.gains            f32[3]                          read/write  V/V      -1.5 to 10                             0.5    [1, 2, 3]
+adc/Config.setpoint         f64                             read/write  °C
+adc/Config.counter          u64                             read/write           0 to 18446744073709551615                     9007199254740993
+adc/Config.offset           i64                             read/write           -9223372036854775808 to 0                     -9
+adc/Config.window           adc::Window                     read/write                                                         {size: 256, mode: Fault (2)}
+adc/Config.window.size      u16                             read/write  samples  1 to 4096                                     512
+adc/Config.window.mode      adc::Mode                       read/write           Idle (0), Run (1), Fault (2)
+adc/Config.spare            f32                             read/write
+adc/Backup                  adc::Config                     read
+adc/Backup.rateHz           u32                             read        Hz       100 to 10000                           100    1000
+adc/Backup.mode             adc::Mode                       read                 Idle (0), Run (1), Fault (2)                  Run (1)
+adc/Backup.enabled          bool                            read                                                               true
+adc/Backup.gains            f32[3]                          read        V/V      -1.5 to 10                             0.5    [1, 2, 3]
+adc/Backup.setpoint         f64                             read        °C
+adc/Backup.counter          u64                             read                 0 to 18446744073709551615                     9007199254740993
+adc/Backup.offset           i64                             read                 -9223372036854775808 to 0                     -9
+adc/Backup.window           adc::Window                     read                                                               {size: 256, mode: Fault (2)}
+adc/Backup.window.size      u16                             read        samples  1 to 4096                                     512
+adc/Backup.window.mode      adc::Mode                       read                 Idle (0), Run (1), Fault (2)
+adc/Backup.spare            f32                             read
+adc/Trim                    adc::Trim                       read/write
+adc/Trim.value              f32                             read/write  V        0 to 1
+adc/Windows                 adc::Window[2]                  read/write
+adc/Windows[].size          u16                             read/write  samples  1 to 4096                                     512
+adc/Windows[].mode          adc::Mode                       read/write           Idle (0), Run (1), Fault (2)
+adc/channel1/Gain           f32                             read/write  V/V      0 to 10                                0.25   1
+adc/channel1/Temperature    f32                             read        °C
+adc/channel1/Level          u8                              read/write           0 to 200
+adc/channel1/Mode           adc::Mode                       read/write           Idle (0), Run (1), Fault (2)                  Run (1)
+adc/channel1/Enabled        bool                            read/write                                                         false
+dac/Trim                    dac::Trim                       read/write
+dac/Trim.value              f32                             read/write  mV       -0.1 to 0.1                            0.01
+dac/Ratio                   f64                             read/write  %        0.1 to 1.001                           1e-07  0.3
+dac/Total                   u64                             read        counts   9007199254740993 to                    10
+                                                                                 18446744073709551615
+dac/Bias                    f32                             read/write  "\Ω*/    -0.1 to 0.1                            0.01   0.1
+dac/Taps                    i16[4]                          read/write           -512 to 511                                   [1, 2, 3, 4]
+dac/Samples                 f32[16]                         read        µV                                                     [0.5, 0.5, 0.5, 0.5, ... 16
+                                                                                                                               values]
+status/Uptime               u32                             read
+adc/Start                   (adc::Request)                  command
+adc/Start.delayMs           u16                             request     ms       1 to 5000
+adc/Reset                   ()                              command
+status/Clear                ()                              command
+adc/Measure                 (adc::Request) -> adc::Reading  service
+adc/Measure.delayMs         u16                             request     ms       1 to 5000
+adc/Measure.voltage         f32                             response    V        0 to 300
+adc/Measure.windows         adc::Window[2]                  response
+adc/Measure.windows[].size  u16                             response    samples  1 to 4096                                     512
+adc/Measure.windows[].mode  adc::Mode                       response             Idle (0), Run (1), Fault (2)

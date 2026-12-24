@@ -73,6 +73,53 @@ is the existing independently tested parser promoted from
 `tests/core/descriptor/parser.py`; that path remains a compatibility
 facade. There is one Python parser implementation.
 
+## Read a descriptor: `inspect`
+
+`inspect` prints JSON for a program: the identity, every endpoint, the symbols and
+the attribute areas as raw hexadecimal. `--table` prints what a person looks for, a
+line for each value with what the device
+[declares](../user/ValueLimits.md) for it:
+
+```sh
+python3 -m tools.telemetry_codegen inspect descriptor.bin --table
+python3 -m tools.telemetry_codegen inspect descriptor.bin --csv --output descriptor.csv
+```
+
+```text
+path                 type                            access      unit     range                         step  default
+-------------------  ------------------------------  ----------  -------  ----------------------------  ----  ----------------------------
+adc/Config           adc::Config                     read/write
+adc/Config.rateHz    u32                             read/write  Hz       100 to 10000                  100   1000
+adc/Config.mode      adc::Mode                       read/write           Idle (0), Run (1), Fault (2)        Run (1)
+adc/Config.gains     f32[3]                          read/write  V/V      -1.5 to 10                    0.5   [1, 2, 3]
+adc/Config.window    adc::Window                     read/write                                               {size: 256, mode: Fault (2)}
+adc/Windows[].size   u16                             read/write  samples  1 to 4096                           512
+adc/channel1/Gain    f32                             read/write  V/V      0 to 10                       0.25  1
+adc/Measure          (adc::Request) -> adc::Reading  service
+adc/Measure.delayMs  u16                             request     ms       1 to 5000
+adc/Measure.voltage  f32                             response    V        0 to 300
+```
+
+- A struct's members stand below its Field, the members of a request and of a
+  response below their Command or Service. An array is one line; `[]` in a path is
+  every element of an array of structs.
+- A cell is empty where the device declares nothing. An enum shows its names and
+  numbers in the range column.
+- A struct's limits belong to its type, so a struct used in two Fields shows the
+  same ones in both. A member that is a struct may have a default for the whole
+  struct beside the defaults of that struct's own members; both are shown.
+- An `f32` is the shortest decimal that reads back to the same `f32`.
+- In a console the table is as wide as the window, from 80 to 160 columns, and a
+  long cell goes on in the lines below. In a file it is up to 160 columns wide. The
+  table cuts an array of more than 8 elements; the CSV has all of it.
+- `--csv` writes the same rows as RFC 4180 says, with a byte order mark for Excel
+  when it does not go to a console.
+
+Units hold characters such as `°`, `µ` and `Ω`. A redirected table is UTF-8 on every
+code page. The one exception is `>` in Windows PowerShell 5.1, which reads a program's
+output in the console's code page and writes it again as UTF-16: give `--output FILE`
+there. It writes the table, the CSV or the JSON as UTF-8.
+
 ## Output ownership
 
 Generation validates and renders before publishing a sibling staging tree.
