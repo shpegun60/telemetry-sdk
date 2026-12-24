@@ -110,9 +110,12 @@ alone); anything else is refused with `TypeShape`:
 const auto* config = parsed.schema.findType("adc::Config"); // nullptr when absent
 ```
 
-`findType` is exact and case-sensitive; an empty name finds nothing. An
-attribute area is validated and skipped: the schema stores nothing for it,
-and a descriptor decodes to the same model as its bytes without attributes.
+`findType` is exact and case-sensitive; an empty name finds nothing.
+
+`limits(path)` gives the range, unit, default and step a device declares in the
+attribute areas ([Value limits](../user/ValueLimits.md)). Any other advisory attribute is
+validated and skipped: the schema stores nothing for it, and the model is the
+same as without it.
 
 ## Group trees and paths
 

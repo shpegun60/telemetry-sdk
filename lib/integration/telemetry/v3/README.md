@@ -57,11 +57,12 @@ The [wire v3 contract](../../../../doc/WireV3.md) defines the frozen bytes
 and the [architecture](../../../../doc/Architecture.md) explains the provider boundary. The file contains a 64-byte `TDS3` header, then Type,
 Catalog and Field/Command/Service records. Integers are canonical little-endian;
 strings are a u32 byte length followed by UTF-8 without NUL. Wire bytes contain
-no pointers, C++ padding, unit, limits, defaults or policy flags. The
+no pointers, C++ padding or policy flags. The
 descriptor is v3.1, the only version: an optional, unique type name on enums
 and structs, emitted when `TELEMETRY_TYPE_NAMES` (Config.hpp, default 1) is
-on, and a skippable attribute area that no SDK tag uses yet; with names off it
-is still v3.1. An endpoint record ends with its name unless its header flags
+on, and a skippable attribute area, which carries declared ranges, units,
+defaults and steps ([value limits](../../../../doc/WireV3.md#value-limits-range-unit-default-and-step));
+with names off it is still v3.1. An endpoint record ends with its name unless its header flags
 an attribute area. Readers refuse a v3.0 descriptor (minor 0).
 
 The one u64 fingerprint is FNV-1a over the entire descriptor with header

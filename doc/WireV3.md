@@ -214,9 +214,9 @@ string name
 PackedId: the high 16 bits are the group position, the low 16 bits the entry
 position ([PackedId](#packedid)). The categories have separate ID spaces. A
 Field's capabilities are 1 (read-only) or 3 (readable and writable). An
-endpoint record ends after its name unless its header flags an attribute area;
-no tag defines units, defaults, limits or metadata policy yet, and a tag
-enters the area only through its own reviewed contract. Request and Response members are described by the type
+endpoint record ends after its name unless its header flags an attribute area,
+where a Field's range, unit, default and step are ([value limits](#value-limits-range-unit-default-and-step)).
+Request and Response members are described by the type
 records, which the producer's TypeRegistry emits. Empty tables are allowed; endpoint holes and reserved placeholder
 entries are not introduced. Late-bound slot state changes neither the
 descriptor nor the fingerprint.
