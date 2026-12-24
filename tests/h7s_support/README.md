@@ -34,6 +34,18 @@ The second form reads a report that a runner wrote, here the offline
 [mcu/run.py](../core/mcu/run.py): its compiler is a name, its stack frames are
 named from the repository root and a compiler's own header from `<compiler>/`.
 
+[compile.py](compile.py) keeps the benches compiling. It finds every
+`tests/**/h7s`, lets its `run.py` build with its own sources and flags, and runs
+only the compiler for real: the HAL headers are ST's package, the project's own
+headers are stand-ins, so neither the scaffold nor 14.3.1 is needed. It also puts
+each image's objects together once, so a library source missing from a bench's
+list is found. It makes no image for a board and says nothing about size or time.
+CI runs it in the Cortex-M7 job:
+
+```sh
+python tests/h7s_support/compile.py --arm-cxx arm-none-eabi-g++ --cube-root <STM32CubeH7RS>
+```
+
 Each bench owns its protocol parser, correctness/timing coverage and optional
 device session. Its `--run` requires an explicit programmer, adapter serial
 and serial port, after both images have built. The session takes a fresh full

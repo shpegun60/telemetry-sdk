@@ -61,7 +61,7 @@ int correctness()
     if (rs::Exchange::process(peer, large, Output{output}.first(4119), workspace).dispatch != D::BufferTooSmall ||
         device.services != before) return 6;
     ++checked;
-    ts::Workspace shortScratch{Output{memory}.first(localServices.data()[3].scratchBytes - 1)};
+    ts::Workspace shortScratch{Output{memory}.first(view.services.catalogs()[0].entries[3].scratchBytes - 1)};
     if (rs::Exchange::process(peer, large, output, shortScratch).dispatch != D::WorkspaceTooSmall ||
         device.services != before) return 7;
     ++checked;

@@ -1132,6 +1132,10 @@ jobs:
           repository: STMicroelectronics/cmsis_device_h7rs
           ref: 7e6e213ddc397c76622a0aca2f623ccc3b34c010
           path: build/dependencies/stm32cube/Drivers/CMSIS/Device/ST/STM32H7RSxx
+      - name: Every H7S board bench compiles, without a board
+        run: |
+          python3 -B tests/h7s_support/compile.py --arm-cxx arm-none-eabi-g++ \
+            --cube-root build/dependencies/stm32cube
       - name: NUCLEO-H7S3L8 images, MyDevice.hpp and the mistakes its page explains
         run: |
           git -C build/dependencies/cobs submodule update --init libs/spsc

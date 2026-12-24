@@ -74,11 +74,9 @@ struct Device {
 };
 
 Device device;
-constexpr ts::ServiceTable services{ts::service<&Device::add>("Add", device)};
-constexpr ts::ServiceCatalogTable groups{ts::group("fixture", services)};
-constexpr ts::CommandTable commands{ts::command<&Device::increment>("Increment", device)};
-constexpr ts::CommandCatalogTable commandGroups{ts::group("fixture", commands)};
-constexpr ts::Model model{ts::emptyFields, commandGroups, groups};
+// One group: the Command and the Service keep packed ID zero, each in its own family.
+constexpr ts::Model model{ts::group("fixture", ts::command<&Device::increment>("Increment", device),
+                                    ts::service<&Device::add>("Add", device))};
 constexpr auto view = model.view();
 std::array<std::byte, 128> requestBytes;
 std::array<std::byte, ts::wireSize<Response>> resultBytes;

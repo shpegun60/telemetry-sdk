@@ -10,6 +10,10 @@ uses the real HAL tick for the 10-second Receiving timeout. It exercises
 compiled RpcMailbox, Resource Protocol, Model Adapter and structured ABI
 boundaries. The Model has one Service and one Command.
 
+The Model's declaration has moved to today's names since the recorded run (SDK
+1.1.0); its two endpoints, their IDs and the packets are the same. The receipt
+keeps the hashes of what was measured.
+
 The UART envelope and its session/hold controls belong only to this test
 fixture. They are not additions to the [RPC wire contract](../../../../doc/RpcMailboxV1.md).
 The session control simulates an application disconnect and drained new

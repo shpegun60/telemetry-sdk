@@ -26,6 +26,10 @@ The receipt's paths are neutral ones, not those of the measuring computer. The
 two images hold the original path of their source, so a rebuild byte for byte
 needs it given again: [the limit](../../resources/evidence/README.md#neutral-paths).
 
+The bench's source has moved to today's names since that run (SDK 1.1.0): one
+line that reads a Service's scratch size. The receipt keeps the hashes of what
+was measured, and a new measurement needs a new receipt.
+
 The adjacent `verify.py --self-test` performs offline receipt/mutation
 validation. It does not operate the device or establish a fresh run.
 
