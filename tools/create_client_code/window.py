@@ -640,6 +640,7 @@ class Window:
     def another_device(self):
         if self.creating:
             return
+        self.stop_waiting()
         self.drop(self.planning)
         self.planning = self.failure = None
         self.forget_choices()

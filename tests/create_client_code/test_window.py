@@ -486,6 +486,17 @@ class FolderTests(WindowCase):
         self.app.read_device(TREE)
         self.says("up-to-date", count=9)
 
+    def test_another_device_while_a_list_is_due(self):
+        """The files are listed 300 ms after the last letter; that list is of a device the user has left."""
+        self.app.read_device()
+        self.window.namespace.set("left_behind")
+        self.app.press("Another device")
+        end = time.monotonic() + 0.6
+        self.app.until(lambda: time.monotonic() > end)
+        self.app.settled()
+        self.assertEqual(self.window.view, "source")
+        self.app.button("Read device")
+
     def test_a_file_in_the_way(self):
         path = self.code / "cpp/motor_drive/Types.hpp"
         path.parent.mkdir(parents=True)
