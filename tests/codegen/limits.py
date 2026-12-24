@@ -49,12 +49,23 @@ def struct_type(index, wire, members, name, limits):
     return golden.struct_type(index, wire, [member[:2] for member in members], name=name, attributes=area)
 
 
-def tree(types, groups, limits):
-    """A GroupTree descriptor. groups: (name, depth, Fields (type, name, access, items), Commands, Services)."""
+def type_records(types):
+    """Void, the scalars, then the model's own types."""
     records = [golden.type_record(0, 0, 0)]
     for code, size in enumerate((1, 1, 1, 2, 2, 4, 4, 8, 8, 4, 8), 1):
         records.append(golden.type_record(code, 1, size, bytes((code, 0, 0, 0))))
-    records += types
+    return records + types
+
+
+def descriptor(flags, records, counts, catalogs, endpoints):
+    sections = [b"".join(records), b"".join(catalogs), b"".join(endpoints)]
+    starts = [64, 64 + len(sections[0]), 64 + len(sections[0]) + len(sections[1])]
+    return golden.rehash(b"TDS3" + struct.pack("<4HIQ10I", 3, 1, 64, flags, starts[2] + len(sections[2]), 0,
+                                               len(records), *counts, *starts) + b"".join(sections))
+
+
+def tree(types, groups, limits):
+    """A GroupTree descriptor. groups: (name, depth, Fields (type, name, access, items), Commands, Services)."""
     catalogs, families = [], ([], [], [])
     for index, (name, depth, fields, commands, services) in enumerate(groups):
         catalogs.append(golden.record(2, bytes((0, 0)) + struct.pack("<H", depth) +
@@ -67,15 +78,35 @@ def tree(types, groups, limits):
             families[1].append(golden.record(4, golden.u32(index << 16 | local, request) + golden.text(entry)))
         for local, (request, response, entry) in enumerate(services):
             families[2].append(golden.record(5, golden.u32(index << 16 | local, request, response) + golden.text(entry)))
-    sections = [b"".join(records), b"".join(catalogs), b"".join(map(b"".join, families))]
-    starts = [64, 64 + len(sections[0]), 64 + len(sections[0]) + len(sections[1])]
     counts = [count for family in families for count in (len(groups), len(family))]
-    data = b"TDS3" + struct.pack("<4HIQ10I", 3, 1, 64, 1, starts[2] + len(sections[2]), 0, len(records),
-                                 *counts, *starts) + b"".join(sections)
-    return golden.rehash(data)
+    return descriptor(1, type_records(types), counts, catalogs, map(b"".join, families))
 
 
 READ, WRITE = 1, 3
+
+
+def flat(limits=True):
+    """Catalogs instead of a tree: a list of groups per family, and one name for a Field and a Command."""
+    types = [struct_type(12, 4, [(10, "volts", declared(10, (0, 5), "V"))], "Request", limits)]
+    families = (
+        [("spare", [(10, "Idle", {})]), ("motor", [(10, "Speed", declared(10, (0, 3000), "rpm", 10, 0.1)),
+                                                 (12, "Config", {}), (4, "Reset", declared(4, default=7))])],
+        [("motor", [(12, "Reset", {})])],
+        [("other", [(12, "Ask", {})]), ("motor", [(12, "Measure", {})])])
+    catalogs, endpoints, counts = [], [], []
+    for category, groups in enumerate(families, 1):
+        first = 0
+        for index, (group, entries) in enumerate(groups):
+            catalogs.append(golden.record(2, bytes((category, 0, 0, 0)) + golden.u32(index, first, len(entries)) +
+                                          golden.text(group)))
+            first += len(entries)
+            for local, (type_id, entry, items) in enumerate(entries):
+                payload = golden.u32(index << 16 | local, type_id)
+                payload += bytes((WRITE, 0, 0, 0)) if category == 1 else golden.u32(12) if category == 3 else b""
+                area = b"".join(golden.attribute(tag, items[tag]) for tag in sorted(items)) if limits else b""
+                endpoints.append(golden.record(category + 2, payload + golden.text(entry), area))
+        counts += [len(groups), first]
+    return descriptor(0, type_records(types), counts, catalogs, endpoints)
 
 
 def device(limits=True):

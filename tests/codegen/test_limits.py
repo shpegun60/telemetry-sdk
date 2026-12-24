@@ -94,6 +94,14 @@ class TableTests(unittest.TestCase):
         self.assertEqual(rows["status/Uptime", "read"][3:], ("", "", "", ""))
         self.assertEqual(len(rows), len(list(table.rows(schema))), "no path is said twice for one access")
 
+    def test_a_flat_descriptor(self):
+        """Catalogs instead of a tree: each family counts its own groups, and a name may stand in two of them."""
+        rows = listing(load_schema(limits.flat()))
+        self.assertEqual(rows["motor/Speed", "read/write"][3:], ("rpm", "0 to 3000", "10", "0.1"))
+        self.assertEqual(rows["spare/Idle", "read/write"][3:], ("", "", "", ""))
+        self.assertEqual((rows["motor/Reset", "read/write"].default, rows["motor/Reset.volts", "request"].unit), ("7", "V"))
+        self.assertEqual(rows["other/Ask.volts", "response"][3:], ("V", "0 to 5", "", ""))
+
     def test_undeclared_is_empty(self):
         """The same device without its limits: the same lines, and only the enums' names in the last cells."""
         declared, plain = (list(table.rows(load_schema(limits.device(on)))) for on in (True, False))
@@ -231,7 +239,7 @@ class GeneratedTests(unittest.TestCase):
 
     def test_only_what_is_declared(self):
         """As many constants as declared items: no empty unit, no bounds of the type."""
-        for model in (limits.device, limits.hostile):
+        for model in (limits.device, limits.hostile, limits.flat):
             schema = load_schema(model())
             files = render(schema, ("cpp",))
             constants = 0
@@ -243,7 +251,7 @@ class GeneratedTests(unittest.TestCase):
 
     def test_nothing_else_changes(self):
         """The codecs, the client and the metadata of the same device are what they were without limits."""
-        for model in (limits.device, limits.hostile):
+        for model in (limits.device, limits.hostile, limits.flat):
             declared, plain = self.both(model)
             self.assertEqual(set(declared) - set(plain),
                              {"js/device.limits.js", "js/device.limits.d.ts", "ts/device.limits.ts"})
@@ -264,7 +272,7 @@ class GeneratedTests(unittest.TestCase):
                 self.assertEqual(after, before, path)
 
     def test_a_device_that_declares_nothing(self):
-        for data in (limits.device(False), limits.hostile(False), names.fixture("tree"), names.fixture("attrs")):
+        for data in (limits.device(False), limits.hostile(False), limits.flat(False), names.fixture("tree"), names.fixture("attrs")):
             files = render(load_schema(data), TARGETS, client_runtime=True, structural_metadata=True)
             for path, content in files.items():
                 self.assertNotIn("limits", path)

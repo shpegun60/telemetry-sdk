@@ -45,7 +45,7 @@ byte oracle. Default generated SDKs retain their prior output without that optio
 
 Declared units, ranges, steps and defaults ([limits.py](limits.py),
 [test_limits.py](test_limits.py)): one readable device, one with names and values a
-generator could trip over, and the descriptor of the real
+generator could trip over, a flat one with catalogs instead of a tree, and the descriptor of the real
 [producer](../core/value_limits/README.md). Every C++ constant, encoded, is the bytes the
 descriptor carries; every JS and TS constant is what the SDK's own reader decodes
 ([Limits.mjs](Limits.mjs)), and neither has one more. [Limits.cpp](Limits.cpp) and

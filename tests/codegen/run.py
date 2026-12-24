@@ -170,6 +170,8 @@ def main():
             floor = 250
         elif name.startswith("limits-usage"):
             floor = 8000  # Two checks for each f32 text.
+        elif name in ("limits-wire-flat", "limits-web-flat-js", "limits-web-flat-ts"):
+            floor = 8  # A small model: the form of the descriptor is what it is there for.
         elif name.startswith(("limits-wire-", "limits-web-")):
             floor = 40  # One per declared constant, at least.
         elif name.startswith("names-parity-"):
@@ -241,7 +243,7 @@ def main():
         producer = compile_program(ROOT / "tests/core/value_limits/Producer.cpp", "limits-producer",
                                    [abi, ROOT / "lib/telemetry/model/Adapter.cpp"])
         run([producer, work], "limits-producer")
-        descriptors = {"device": limits.device(), "hostile": limits.hostile(),
+        descriptors = {"device": limits.device(), "hostile": limits.hostile(), "flat": limits.flat(),
                        "producer": (work / "limits.bin").read_bytes()}
         tsc_flags = ["--strict", "--target", "ES2022", "--module", "ES2022", "--moduleResolution", "node"]
         for name, data in descriptors.items():
