@@ -242,6 +242,18 @@ list(REMOVE_ITEM _telemetry_other_versions "${_telemetry_kept}/${PROJECT_VERSION
 if(_telemetry_other_versions)
     file(REMOVE_RECURSE ${_telemetry_other_versions})
 endif()
+# A release before 1.2.0, built here in between, made the stage without the copies, and newer
+# than they are: they say nothing of its objects, and go.
+file(GLOB_RECURSE _telemetry_staged RELATIVE "${CMAKE_CURRENT_BINARY_DIR}/module-headers"
+    "${CMAKE_CURRENT_BINARY_DIR}/module-headers/*")
+foreach(_name IN LISTS _telemetry_staged)
+    set(_copy "${_telemetry_kept}/${PROJECT_VERSION}/${_name}")
+    # True for equal times as well.
+    if(EXISTS "${_copy}" AND NOT "${_copy}" IS_NEWER_THAN "${CMAKE_CURRENT_BINARY_DIR}/module-headers/${_name}")
+        file(REMOVE_RECURSE "${_telemetry_kept}")
+        break()
+    endif()
+endforeach()
 function(_telemetry_stage source destination)
     file(RELATIVE_PATH _name "${CMAKE_CURRENT_BINARY_DIR}/module-headers" "${destination}")
     set(_kept "${_telemetry_kept}/${PROJECT_VERSION}/${_name}")

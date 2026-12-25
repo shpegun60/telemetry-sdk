@@ -652,7 +652,15 @@ def check_update_from_archive(args, out, run, extra_config, flags):
     shutil.copytree(ROOT, sdk, ignore=lambda folder, names: [name for name in names if name == '__pycache__' or (
         Path(folder) == ROOT and name in ('.git', '.github', 'api', 'doc', 'examples', 'tests', 'tools', 'web'))])
     header, source, version = sdk / 'lib/telemetry/Config.hpp', sdk / 'lib/telemetry/model/Adapter.cpp', sdk / 'VERSION'
-    plain = {path: path.read_text(encoding='utf-8') for path in (header, source)}
+    staging = sdk / 'cmake/Modules.cmake'
+    plain = {path: path.read_text(encoding='utf-8') for path in (header, source, staging)}
+    # Until 1.1.0 each header was copied into the stage by every run, and nothing was kept beside it.
+    first, last = 'set(_telemetry_kept ', '    file(COPY "${_kept}" DESTINATION "${_parent}")\nendfunction()\n'
+    if plain[staging].count(first) != 1 or plain[staging].count(last) != 1:
+        raise RuntimeError('The staging of the headers is written another way: make this check follow it')
+    before, rest = plain[staging].split(first)
+    staged_by_every_run = (before + 'function(_telemetry_stage source destination)\n'
+                           '    configure_file("${source}" "${destination}" COPYONLY)\nendfunction()\n' + rest.split(last)[1])
     project.mkdir()
     (project / 'main.cpp').write_text(
         '#include <telemetry/Config.hpp>\n#include <cstdio>\nint updateCheckInSource();\n'
@@ -663,7 +671,8 @@ def check_update_from_archive(args, out, run, extra_config, flags):
         'add_subdirectory("' + sdk.as_posix() + '" sdk)', 'endif()',
         'add_executable(told main.cpp)', 'target_link_libraries(told PRIVATE Telemetry::core)')) + '\n', encoding='utf-8')
 
-    def unpack(in_header, in_source, number):
+    def unpack(in_header, in_source, number, stages=plain[staging]):
+        staging.write_text(stages, encoding='utf-8')
         header.write_text(plain[header] + f'\n#define UPDATE_CHECK_IN_HEADER {in_header}\n', encoding='utf-8')
         source.write_text(plain[source] + f'\nint updateCheckInSource() {{ return {in_source}; }}\n', encoding='utf-8')
         version.write_text(number + '\n', encoding='utf-8')
@@ -692,12 +701,15 @@ def check_update_from_archive(args, out, run, extra_config, flags):
     number = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
     newer = number.rsplit('.', 1)[0] + '.' + str(int(number.rsplit('.', 1)[1]) + 1)
     result, wrong = {}, []
-    for step, unpacked in (('first', (1, 1, number)), ('header', (2, 1, number)), ('release', (2, 2, newer)), ('release-before', (2, 1, number))):
+    for step, unpacked in (('first', (1, 1, number)), ('header', (2, 1, number)), ('release', (2, 2, newer)), ('release-before', (2, 1, number)),
+                           ('release-1.1', (3, 3, '1.1.0', staged_by_every_run)), ('back-from-1.1', (2, 1, number))):
         unpack(*unpacked)
         _, says = everything(step)
         result[step] = says
         if says != ['header %d, source %d' % unpacked[:2]] * 2:
             wrong.append(f'{step}: header {unpacked[0]}, source {unpacked[1]} unpacked; inside the project: {says[0]}; installed: {says[1]}')
+        if len(unpacked) == 4:
+            continue  # it builds all again at every run
         done, _ = everything(step + '-again')
         if any('no work to do' not in text for text in done):
             wrong.append(step + ': configured again, it built again what had not changed')

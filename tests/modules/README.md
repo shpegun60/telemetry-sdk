@@ -27,7 +27,8 @@ file in the log; the fix is the include the header lacks or the header its compo
 Another SDK is unpacked over the one a project was built with (`update/`): files with the time of
 their release, older than the project's objects. A changed header, and a changed source of another
 version, forth and back, must reach the program, with the SDK inside the project and from an
-installed prefix; configured again with nothing changed there must be no work to do.
+installed prefix, also when a release that stages its headers as 1.1.0 did was built there in
+between; configured again with nothing changed there must be no work to do.
 
 The default selection is also asked, through CMake's file API, whether each public header stands in a
 target: an IDE then shows it under its module, not among the files CMake itself reads.
