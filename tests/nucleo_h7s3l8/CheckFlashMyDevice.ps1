@@ -1,5 +1,6 @@
 # Author: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
-# OFFLINE controls of examples/nucleo_h7s3l8/my_device/FlashMyDevice.bat: the programmer is
+# OFFLINE controls of examples/nucleo_h7s3l8/my_device/FlashMyDevice.bat and of bench/FlashBench.bat,
+# which starts the same script for the other device: the programmer is
 # MockHardware.cs over a file, the build is a stand-in. No board, ST-LINK, USB or COM port.
 [CmdletBinding()]
 param([Parameter(Mandatory = $true)][string]$ExternalOutput)
@@ -21,12 +22,15 @@ if ($LASTEXITCODE -ne 0) { throw "The stand-in does not compile: $said" }
 
 # The real folder beside a stand-in of Build.ps1, which leaves what the real one leaves.
 $example = Join-Path $output 'example with a space'
-Copy-Item -LiteralPath (Join-Path $repo 'examples\nucleo_h7s3l8\my_device') -Destination (Join-Path $example 'my_device') -Recurse
+foreach ($folder in 'my_device', 'bench') {
+    Copy-Item -LiteralPath (Join-Path $repo "examples\nucleo_h7s3l8\$folder") -Destination (Join-Path $example $folder) -Recurse
+}
 [IO.File]::WriteAllText((Join-Path $example 'Build.ps1'), @'
-param($OutputDirectory, $CobsRoot, $Stm32CubeRoot, $ArmGccBin, $CMake, $Ninja, [switch]$MyDevice, [int]$SlowSetterMs)
+param($OutputDirectory, $CobsRoot, $Stm32CubeRoot, $ArmGccBin, $CMake, $Ninja, [switch]$MyDevice, $MyDeviceDirectory, [int]$SlowSetterMs)
 if (-not $MyDevice) { throw 'the wrong image was asked for' }
 $build = (New-Item -ItemType Directory -Path (Join-Path $OutputDirectory 'build') -Force).FullName
 "$SlowSetterMs $Stm32CubeRoot" | Set-Content (Join-Path $OutputDirectory 'asked.txt')
+if ($MyDeviceDirectory) { (Resolve-Path (Join-Path $MyDeviceDirectory 'MyDevice.hpp')).Path | Set-Content (Join-Path $OutputDirectory 'device.txt') }
 if ($env:TELEMETRY_MOCK_MODE -eq 'doesnotcompile') {
     "MyDevice.hpp:75:26: error: expected ')' before 'ts'" | Set-Content (Join-Path $OutputDirectory 'build.log')
     '{"passed":false}' | Set-Content (Join-Path $OutputDirectory 'summary.json')
@@ -45,7 +49,7 @@ $other = New-Object byte[] 65536
 $cases = @()
 
 # Runs the .bat as a double-click would, with these keys typed, and gives back what happened.
-function Invoke-Flash([string]$Name, [string]$Mode, [string]$Keys, [string[]]$Arguments, [string]$UserFolder) {
+function Invoke-Flash([string]$Name, [string]$Mode, [string]$Keys, [string[]]$Arguments, [string]$UserFolder, [string]$Bat = 'my_device\FlashMyDevice.bat') {
     $folder = (New-Item -ItemType Directory -Path (Join-Path $output $Name)).FullName
     $flash = Join-Path $folder 'flash.bin'
     $calls = Join-Path $folder 'calls.txt'
@@ -57,7 +61,7 @@ function Invoke-Flash([string]$Name, [string]$Mode, [string]$Keys, [string[]]$Ar
     $start.FileName = $env:ComSpec
     $quoted = ($Arguments + @('-Programmer', $programmer, '-WorkDirectory', (Join-Path $folder 'work')) |
         ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
-    $start.Arguments = '/d /s /c ""' + (Join-Path $example 'my_device\FlashMyDevice.bat') + '" ' + $quoted + ' < keys.txt"'
+    $start.Arguments = '/d /s /c ""' + (Join-Path $example $Bat) + '" ' + $quoted + ' < keys.txt"'
     $start.WorkingDirectory = $folder
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true
@@ -77,6 +81,7 @@ function Invoke-Flash([string]$Name, [string]$Mode, [string]$Keys, [string[]]$Ar
     return [pscustomobject]@{ Name = $Name; Code = $process.ExitCode; Text = $all
         Calls = @([IO.File]::ReadAllLines($calls)); Flash = [IO.File]::ReadAllBytes($flash)
         Asked = "$(Get-Content -LiteralPath (Join-Path $folder 'work\build\asked.txt') -ErrorAction SilentlyContinue)"
+        Device = "$(Get-Content -LiteralPath (Join-Path $folder 'work\build\device.txt') -ErrorAction SilentlyContinue)"
         Saved = @(Get-ChildItem -Path (Join-Path $folder 'work\saved-flash') -File -ErrorAction SilentlyContinue) }
 }
 
@@ -123,6 +128,14 @@ try {
     Assert-Case $run 'must say what is left' ($run.Text -match '35.436 left' -and $run.Text -match '446.844 left')
     Assert-Case $run 'must name the board and the port to choose' (
         $run.Text -like "*NUCLEO-H7S3L8, ST-LINK $serial*" -and $run.Text -like '*STLink Virtual COM Port, 115200*')
+
+    Assert-Case $run 'must build the simple example' ($run.Device -eq '' -and $run.Text -like '*Building MyDevice.hpp.*')
+
+    $run = Invoke-Flash 'the-bench' 'pass' "S`r`n" $build '' 'bench\FlashBench.bat'
+    Assert-Written $run $built
+    Assert-Case $run 'must build the bench device' ($run.Device -like '*\bench\MyDevice.hpp' -and $run.Text -like '*Building bench\MyDevice.hpp.*')
+    $run = Invoke-Flash 'put-back-by-the-bench' 'pass' "W`r`n" @($image) '' 'bench\FlashBench.bat'
+    Assert-Written $run $other
 
     $run = Invoke-Flash 'write-only' 'pass' "w`r`n" ($build + @('-SlowSetterMs', '1000'))
     Assert-Written $run $built

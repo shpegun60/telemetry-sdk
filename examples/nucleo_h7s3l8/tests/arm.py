@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Every image of this example for the real processor, and what my_device/README.md says. MIT.
 
-Builds the example, its ReadMany variant and MyDevice.hpp three ways: as it is, with
-a setter that waits, and with the lines of the page in it. No image may hold an
-allocator. Then it makes each mistake of the page's table and looks for the words the
+Builds the example, its ReadMany variant, MyDevice.hpp three ways - as it is, with
+a setter that waits, and with the lines of the page in it - and the bench device. No
+image may hold an allocator, and each says how much flash it leaves: with less than
+LEAST_LEFT the check fails, before the linker would. Then it makes each mistake of the page's table and looks for the words the
 page promises in what the compiler says. No board, programmer or port is touched.
 """
 import argparse
@@ -21,6 +22,7 @@ EXAMPLE = Path(__file__).resolve().parents[1]
 ROOT = EXAMPLE.parents[1]
 FLASH_BYTES = 64 * 1024
 RAM_BYTES = 456 * 1024
+LEAST_LEFT = 1024
 IMAGE = 'telemetry-nucleo-h7s3.elf'
 ALLOCATOR = re.compile(r'\b(operator new|operator delete|malloc|calloc|realloc|free|_sbrk)\b')
 
@@ -113,7 +115,9 @@ def main():
                 'my-device': ['NUCLEO_MY_DEVICE=ON'],
                 'my-device-slow': ['NUCLEO_MY_DEVICE=ON', 'NUCLEO_SLOW_SETTER_MS=1000'],
                 'my-device-readme': ['NUCLEO_MY_DEVICE=ON',
-                                     directory('readme', readme_lines.readme_lines())]}.items():
+                                     directory('readme', readme_lines.readme_lines())],
+                'bench': ['NUCLEO_MY_DEVICE=ON',
+                          'NUCLEO_MY_DEVICE_DIRECTORY=' + (EXAMPLE / 'bench').as_posix()]}.items():
             build = configure(name, options)
             run([args.cmake, '--build', build, '-j', args.jobs])
             symbols = run([binaries / 'arm-none-eabi-nm', '-C', build / IMAGE]).stdout
@@ -126,6 +130,10 @@ def main():
                                           ram=data + bss, ramLeft=RAM_BYTES - data - bss)
             print(f'{name}: flash {text + data} (left {FLASH_BYTES - text - data}), '
                   f'RAM {data + bss} (left {RAM_BYTES - data - bss}), no allocator', flush=True)
+            left = FLASH_BYTES - text - data
+            if left < LEAST_LEFT:
+                raise RuntimeError(f'{name}: {left} bytes of flash are left and {LEAST_LEFT} are wanted: '
+                                   'take something out of it before anything is added')
 
         if promised() != {words for words, _ in MISTAKES}:
             raise RuntimeError('README.md and MISTAKES name different messages: ' +

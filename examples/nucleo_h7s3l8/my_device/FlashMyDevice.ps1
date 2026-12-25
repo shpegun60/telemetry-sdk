@@ -1,10 +1,12 @@
 # Builds MyDevice.hpp and writes it to a NUCLEO-H7S3L8. README.md explains it. MIT.
-# FlashMyDevice.bat starts it. Nothing is written to a board before the one question below,
+# FlashMyDevice.bat starts it, and ..\bench\FlashBench.bat for the bench device. Nothing is written to a board before the one question below,
 # and never to another kind of board.
 [CmdletBinding()]
 param(
     # A file this script saved earlier: written back as it is, nothing is built.
     [Parameter(Position=0)][string]$SavedFlash,
+    # Whose MyDevice.hpp: this folder's, or the one of ..\bench.
+    [ValidateSet('my_device', 'bench')][string]$Device = 'my_device',
     [switch]$BuildOnly,
     [ValidateRange(0,60000)][int]$SlowSetterMs = 0,
     [string]$WorkDirectory = (Join-Path $env:LOCALAPPDATA 'telemetry-nucleo'),
@@ -80,6 +82,7 @@ function Build-Image {
     if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output -Recurse -Force }
     $options = @{ OutputDirectory = $output; CobsRoot = $CobsRoot; Stm32CubeRoot = $Stm32CubeRoot
         MyDevice = $true; SlowSetterMs = $SlowSetterMs }
+    if ($Device -ne 'my_device') { $options.MyDeviceDirectory = Join-Path $PSScriptRoot "..\$Device" }
     if ($ArmGccBin) { $options.ArmGccBin = $ArmGccBin }
     # STM32CubeIDE brings its own CMake and Ninja; Build.ps1 looks elsewhere without them.
     $tools = 'C:\ST\STM32CubeIDE_*\STM32CubeIDE\plugins\com.st.stm32cube.ide.mcu.externaltools.'
@@ -87,7 +90,8 @@ function Build-Image {
     $ninja = Find-Newest ($tools + 'ninja.win32_*\tools\bin\ninja.exe')
     if ($cmake) { $options.CMake = $cmake }
     if ($ninja) { $options.Ninja = $ninja }
-    Write-Host 'Building MyDevice.hpp. It takes about a minute.'
+    $source = if ($Device -eq 'my_device') { 'MyDevice.hpp' } else { "$Device\MyDevice.hpp" }
+    Write-Host "Building $source. It takes about a minute."
     $said = & (Join-Path $PSScriptRoot '..\Build.ps1') @options *>&1 | Out-String
     $receiptFile = Join-Path $output 'summary.json'
     $receipt = if (Test-Path -LiteralPath $receiptFile) { Get-Content -LiteralPath $receiptFile -Raw | ConvertFrom-Json }

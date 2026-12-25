@@ -37,6 +37,13 @@ foreach(variant my_device my_device_slow my_device_readme)
   target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/fake_hal"
     "$<$<STREQUAL:${variant},my_device_readme>:${README_DEVICE}>" "${CMAKE_CURRENT_LIST_DIR}/../my_device")
 endforeach()
+# bench/MyDevice.hpp: its spectrum, its motor and what it refuses.
+add_executable(nucleo_h7s_bench Bench.cpp ${BOARD_SOURCES})
+list(APPEND BOARD_TARGETS nucleo_h7s_bench)
+target_compile_definitions(nucleo_h7s_bench PRIVATE TELEMETRY_NUCLEO_MY_DEVICE=1
+  TELEMETRY_REQUIRE_NOEXCEPT=0 TELEMETRY_NUCLEO_SLOW_SETTER_MS=0)
+target_include_directories(nucleo_h7s_bench PRIVATE "${CMAKE_CURRENT_LIST_DIR}/fake_hal"
+  "${CMAKE_CURRENT_LIST_DIR}/../bench" "${CMAKE_CURRENT_LIST_DIR}/../my_device")
 foreach(target ${BOARD_TARGETS})
   target_compile_features(${target} PRIVATE cxx_std_20)
   target_compile_options(${target} PRIVATE -Wall -Wextra -Werror -pedantic-errors)

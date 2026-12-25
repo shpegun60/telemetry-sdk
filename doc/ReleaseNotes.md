@@ -46,6 +46,12 @@ limit.read<float>(this, [this, limit](const auto& now) {
 connection". Now `lastError()` says "Another program is using this device, it seems", what to do about it, and what
 else it may be.
 
+**A board with something to show.** Double-click
+[`FlashBench.bat`](../examples/nucleo_h7s3l8/bench/README.md), and a NUCLEO-H7S3L8 serves waves, a scope with its
+spectrum, a motor that starts, trips and stops, and one value of every type, with nothing connected to it: to try
+a client, or a program of your own, with a device that moves. The page says what to try. The simple example to begin
+your own device from is `my_device`, as before.
+
 **`COBS_ROOT` set in your own `CMakeLists.txt` is heard.** With the SDK added by `add_subdirectory()`, an ordinary
 `set(COBS_ROOT ...)` before it was lost, and the serial transport asked for it all the same.
 

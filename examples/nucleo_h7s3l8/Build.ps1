@@ -9,12 +9,18 @@ param(
     [string]$Ninja,
     [switch]$ReadMany,
     [switch]$MyDevice,
+    # With -MyDevice: the folder whose MyDevice.hpp is served; my_device by default.
+    [string]$MyDeviceDirectory,
     [ValidateRange(0,60000)][int]$SlowSetterMs = 0,
     [ValidateRange(1,32)][int]$Jobs = 4
 )
 $ErrorActionPreference = 'Stop'
 if ($MyDevice -and $ReadMany) { throw 'Choose -MyDevice or -ReadMany, not both.' }
 if ($SlowSetterMs -and -not $MyDevice) { throw '-SlowSetterMs needs -MyDevice.' }
+if ($MyDeviceDirectory -and -not $MyDevice) { throw '-MyDeviceDirectory needs -MyDevice.' }
+if (-not $MyDeviceDirectory) { $MyDeviceDirectory = Join-Path $PSScriptRoot 'my_device' }
+$MyDeviceDirectory = (Resolve-Path -LiteralPath $MyDeviceDirectory).Path
+if (-not (Test-Path -LiteralPath (Join-Path $MyDeviceDirectory 'MyDevice.hpp'))) { throw "No MyDevice.hpp in $MyDeviceDirectory" }
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $cobs = (Resolve-Path -LiteralPath $CobsRoot).Path
 $sdk = (Resolve-Path -LiteralPath $Stm32CubeRoot).Path
@@ -64,6 +70,7 @@ foreach ($tool in @($gcc, $gxx, $CMake, $Ninja)) {
 }
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 $receipt = [ordered]@{passed=$false; hardware=$false; flash=$false; readMany=[bool]$ReadMany; myDevice=[bool]$MyDevice;
+    myDeviceDirectory=$(if ($MyDevice) { $MyDeviceDirectory });
     slowSetterMs=$SlowSetterMs; startedUtc=[DateTime]::UtcNow.ToString('o');
     sourceRoot=$repo; cobsRoot=$cobs; stm32CubeRoot=$sdk; toolchain=$gcc; commands=@()}
 $oldPath = $env:PATH
@@ -115,6 +122,7 @@ try {
         "-DCOBS_ROOT=$cobs", "-DSTM32_CUBE_ROOT=$sdk", "-DCMAKE_MAKE_PROGRAM=$Ninja",
         "-DNUCLEO_ENABLE_READ_MANY=$($ReadMany.IsPresent.ToString().ToUpperInvariant())",
         "-DNUCLEO_MY_DEVICE=$($MyDevice.IsPresent.ToString().ToUpperInvariant())",
+        "-DNUCLEO_MY_DEVICE_DIRECTORY=$($MyDeviceDirectory.Replace('\', '/'))",
         "-DNUCLEO_SLOW_SETTER_MS=$SlowSetterMs",
         '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON') | Out-Null
     Run-Logged 'build' $CMake @('--build',$build,'-j',"$Jobs") | Out-Null

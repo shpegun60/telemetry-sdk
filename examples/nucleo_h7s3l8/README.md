@@ -16,7 +16,8 @@ clock is 600 MHz, AXI 300 MHz and APB1 150 MHz, matching the local H7S bench.
 
 **To put your own Fields, settings and Commands on the board, start with
 [my_device](my_device/README.md)**: one file to edit and one file to double-click. It is this
-same firmware with another Model.
+same firmware with another Model. **[bench](bench/README.md)** is a second such device, for trying a
+client: waves, a spectrum, a motor and a value of every type.
 
 ## Wire profile and ownership
 
@@ -210,7 +211,8 @@ read through ADC1, a lamp's blink period with a range the device enforces, and a
 loop, the UART and the whole [Protocol.hpp](Protocol.hpp) are the ones described here; `main.cpp`
 calls two empty functions more, and the default and `-ReadMany` images stay byte for byte what they
 were. `-SlowSetterMs 1000` makes the setter of `BlinkPeriod` wait, to break the link during a write.
-`-DNUCLEO_MY_DEVICE_DIRECTORY=...` takes a `MyDevice.hpp` from another directory.
+`-MyDeviceDirectory ...\bench` (or CMake `-DNUCLEO_MY_DEVICE_DIRECTORY=...`) takes the `MyDevice.hpp` of
+another directory.
 [Helpers.hpp](my_device/Helpers.hpp) holds the ADC driver.
 
 The announced limits are those of the profile: 2016 bytes each way for a Batch, 130 and 514 for a
@@ -249,10 +251,12 @@ Three more programs run `MyDevice.hpp` over a stand-in for ST's HAL: as it is, w
 waits a second of a counted clock, and with every line of
 [its page](my_device/README.md#add-a-line) put in at the marks. They look every endpoint up by its
 path, so a line you add breaks nothing. They read, write in and out of the range, run the Command
-once for each request, and repeat a frame.
+once for each request, and repeat a frame. A fourth holds the [bench device](bench/README.md) to its
+figures: the spectrum of a sine and of a square against theory, the waves, the motor's states, and what
+it refuses.
 
-[arm.py](tests/arm.py) builds all five images for the processor, refuses an allocator symbol, and
-makes each mistake of [the page's table](my_device/README.md#when-it-does-not-compile) to see that
+[arm.py](tests/arm.py) builds all six images for the processor, refuses an allocator symbol, says how much
+flash each one leaves and fails when that is less than 1 KB, and makes each mistake of [the page's table](my_device/README.md#when-it-does-not-compile) to see that
 the compiler says those words:
 
 ```sh
