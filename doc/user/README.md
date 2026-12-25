@@ -59,6 +59,7 @@ programs.
 | [Model: the group tree](Model.md#group-tree-модель-із-файлів-гілок) | Groups from branch files, the path `group/.../endpoint`, named handles, type names | [group_tree](../../examples/group_tree/README.md) |
 | [Fields](Fields.md) | Getter and setter forms, exact and As access, owning and borrowed results, callbacks | [Tables and catalogs](../TablesAndCatalogs.md) |
 | [Using only what you need](UsingOnlyWhatYouNeed.md) | The codec, a Service or the dispatch alone, beside the application's own code and transport | [YourOwnParts.cpp](../../examples/user_guide/YourOwnParts.cpp) |
+| [Values by name in a Qt program](QtByName.md) | A program on a computer that reads, writes and calls a device by its own names, with one shape of answer | [Runnable example](../../examples/qt_by_name/README.md) |
 | [Value limits](ValueLimits.md) | Ranges, units and defaults of values in the descriptor: for a struct's members and for a Field, read in C++, JS and Python | [tests/core/value_limits](../../tests/core/value_limits/README.md) |
 | [Serving Modbus from the Model](ModbusServer.md) | A Modbus map declared beside the Model, served to SCADA and PLC masters over Modbus TCP and published as `/telemetry/modbus.bin` | [tests/modbus_server](../../tests/modbus_server/README.md) |
 | [Fields bound to variables](FieldsBoundToVariables.md) | A Field straight on a variable: read-only by constness, a check and a notification, live or a snapshot under a guard | [tests/core/field_variables](../../tests/core/field_variables/README.md) |

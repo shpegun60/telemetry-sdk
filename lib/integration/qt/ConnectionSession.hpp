@@ -9,9 +9,11 @@
 
 #include <integration/read_many/Watch.hpp>
 #include <integration/encoded/Subscriber.hpp>
+#include <integration/qt/Answer.hpp>
 #include <integration/qt/ConnectionStorage.hpp>
 #include <integration/qt/SessionTransport.hpp>
 #include <integration/qt/Values.hpp>
+#include <integration/qt/detail/Answering.hpp>
 #include <integration/workbench/Operations.hpp>
 #include <QtCore/QPointer>
 #include <integration/read_many/Workbench.hpp>
@@ -593,6 +595,7 @@ public:
 		// in Qt's shapes. A read is never refused because a write or a call is
 		// still out. Refused before anything is sent, problem says why.
 		template<class F>
+		    requires(!detail::AskerPointer<F>)
 		client::Submission read(F&& callback, std::uint32_t timeoutMs = 30000,
 		                        QString* problem = nullptr) const noexcept
 		{
@@ -685,10 +688,67 @@ public:
 		}
 
 		template<class F>
+		    requires(!detail::AskerPointer<F>)
 		client::Submission call(F&& callback, std::uint32_t timeoutMs = 30000,
 		                        QString* problem = nullptr) const
 		{
 			return call(QVariant{}, std::forward<F>(callback), timeoutMs, problem);
+		}
+
+		// The same three with the asker first, usually this, and one shape of
+		// answer (Answer.hpp): its value or the reason there is none, a refusal
+		// before anything is sent included.
+		//   limit.read<float>(this, [this, limit](const auto& now) {
+		//       if (!now) return say(now.problem());
+		//       limit.write(this, now.value() + 0.5F, [this](const auto& answer) {
+		//           say(answer ? "done" : answer.problem());
+		//       });
+		//   });
+		// The callback runs once for each request, whatever becomes of it, on a
+		// turn of the event loop of its own: it may ask for the next thing at
+		// once, and need not be noexcept. It does not run once the asker, an
+		// object of the session's thread, is gone; the request goes on. Nothing
+		// is ever sent twice. What the program has wrong - a path this device
+		// does not have, a T the value is not, a value that does not fit - is
+		// also said in Qt's log, once for each path on a connection.
+		// May still change.
+
+		// The Field's value, or a member's, as T: a number (a real one takes a
+		// whole one too), bool, QString (an enum's name, a number's text),
+		// QVariantMap for a struct, QVariantList for an array; without <T>,
+		// QVariant, whatever it is. Another T is refused before anything is sent.
+		template<class T = QVariant, detail::Asker A, detail::Hears<T> F>
+		void read(A* asker, F&& done, std::uint32_t timeoutMs = 30000) const
+		{
+			ask<T>(detail::Verb::Read, asker, std::forward<F>(done), {}, timeoutMs);
+		}
+
+		// Writes the whole Field from a bool, a number, text, an enum's name, a
+		// QVariantMap or a QVariantList. Without done, a write that was not done
+		// is said in Qt's log.
+		template<detail::Asker A, class V = QVariant, detail::Hears<void> F = detail::Unheard>
+		void write(A* asker, V&& value, F&& done = {}, std::uint32_t timeoutMs = 30000) const
+		{
+			ask<void>(detail::Verb::Write, asker, std::forward<F>(done),
+			          detail::given(std::forward<V>(value)), timeoutMs);
+		}
+
+		// Calls the Command or the Service, one that takes nothing or with its
+		// request; call<T>() gives a Service's response as T, as read<T>() does.
+		// Without done, a call that was not done is said in Qt's log.
+		template<class T = void, detail::Asker A, detail::Hears<T> F = detail::Unheard>
+		void call(A* asker, F&& done = {}, std::uint32_t timeoutMs = 30000) const
+		{
+			ask<T>(detail::Verb::Call, asker, std::forward<F>(done), {}, timeoutMs);
+		}
+
+		template<class T = void, detail::Asker A, class V = QVariant,
+		         detail::Hears<T> F = detail::Unheard>
+		    requires(!detail::Hears<V, T>)
+		void call(A* asker, V&& request, F&& done = {}, std::uint32_t timeoutMs = 30000) const
+		{
+			ask<T>(detail::Verb::Call, asker, std::forward<F>(done),
+			       detail::given(std::forward<V>(request)), timeoutMs);
 		}
 
 	private:
@@ -704,12 +764,35 @@ public:
 		client::Submission explained(client::Submission submitted, QString* problem,
 		                             bool change) const;
 
+		template<class T, class F>
+		void ask(detail::Verb verb, const QObject* asker, F&& done, const QVariant& value,
+		         std::uint32_t timeoutMs) const
+		{
+			constexpr auto shape = detail::shapeOf<T>();
+			static_assert(shape != detail::Shape::Unknown,
+			              "read<T>() and call<T>() give a bool, a number, QString (an enum's "
+			              "name), QVariantMap (a struct), QVariantList (an array) or QVariant");
+			ask(verb, shape, value, timeoutMs,
+			    std::make_shared<detail::Asked<T, std::decay_t<F>>>(asker, std::forward<F>(done),
+			                                                        path_));
+		}
+
+		// Sends it through the calls above, which carry no template of the caller's here.
+		void ask(detail::Verb verb, detail::Shape shape, const QVariant& value,
+		         std::uint32_t timeoutMs, const std::shared_ptr<detail::Request>& request) const;
+		// Why this endpoint's value cannot be taken in shape; empty when it can,
+		// or when the request itself will be refused with its own reason.
+		QString unfit(detail::Shape shape, bool call) const;
+		// Whether a refusal is the program's mistake; it is in Qt's log then,
+		// once for each path on a connection.
+		bool mistaken(client::Status status, const QString& why) const;
+
 		QPointer<ConnectionSession> session_;
 		std::weak_ptr<ConnectionStorage> storage_;
 		QString path_, problem_;
 		dynamic::PathStatus status_ = dynamic::PathStatus::NotAdmitted;
 		std::uint32_t id_ = 0, offset_ = 0, size_ = 0;
-		TypeId type_ = 0, leaf_ = 0;
+		TypeId type_ = 0, leaf_ = 0, response_ = 0;
 		descriptor::Category category_ = descriptor::Category::Field;
 		std::uint8_t capabilities_ = 0;
 		bool member_ = false;

@@ -79,14 +79,31 @@ def main():
         prefix.rename(relocated)
         consumer = out / 'consumer'
         consumer.mkdir()
-        for name in ('Reader.cpp', 'Writer.cpp', 'Values.cpp', 'Session.cpp', 'FilesOnly.cpp', 'Watch.cpp', 'Endpoint.cpp', 'ModbusMap.cpp', 'DeviceServer.cpp', 'DeviceServerFrames.cpp', 'FrameHosts.cpp', 'Limits.cpp', 'LimitsDevice.hpp', 'Offers.cpp', 'Listener.cpp', 'Served.hpp',
+        for name in ('Reader.cpp', 'Writer.cpp', 'Values.cpp', 'Session.cpp', 'FilesOnly.cpp', 'Watch.cpp', 'Endpoint.cpp', 'Answer.cpp', 'ModbusMap.cpp', 'DeviceServer.cpp', 'DeviceServerFrames.cpp', 'FrameHosts.cpp', 'Limits.cpp', 'LimitsDevice.hpp', 'Offers.cpp', 'Listener.cpp', 'Served.hpp',
                      'IdentityGolden.hpp',
                      'CMakeLists.txt'):
             shutil.copy2(HERE / name, consumer / name)
+        # The page for a program that works by name shows the example's own class.
+        example, page = ROOT / 'examples/qt_by_name', ROOT / 'doc/user/QtByName.md'
+        shown = re.search(r'<!-- heating:begin -->\n```cpp\n(.*?)```\n<!-- heating:end -->',
+                          page.read_text(encoding='utf-8'), re.S)
+        built = re.search(r'// heating:begin\n(.*?)// heating:end\n',
+                          (example / 'Heating.hpp').read_text(encoding='utf-8'), re.S)
+        if not shown or not built or shown[1] != built[1]:
+            raise RuntimeError('doc/user/QtByName.md and examples/qt_by_name/Heating.hpp differ')
+        shutil.copytree(example, out / 'by-name')
         search = str(relocated) + (';' + args.qt_prefix if args.qt_prefix else '')
         run('consumer-configure', [cmake, '-S', consumer, '-B', out / 'consumer-build', *common,
                                    '-DCMAKE_PREFIX_PATH=' + search])
         run('consumer-build', [cmake, '--build', out / 'consumer-build', '-j2'])
+        # With every warning: what a program of one's own is built from has to be quiet.
+        run('by-name-configure', [cmake, '-S', out / 'by-name', '-B', out / 'by-name-build', *common,
+                                  '-DCMAKE_PREFIX_PATH=' + search, '-DCMAKE_CXX_FLAGS=-Wall -Wextra -Werror' + (
+                                      ' -fsanitize=address,undefined -fno-omit-frame-pointer' if args.sanitize else '')])
+        run('by-name-build', [cmake, '--build', out / 'by-name-build'])
+        by_name = run('by-name-execute', [next((out / 'by-name-build').glob('qt_by_name*'))], 60)
+        if by_name.split() != ['connected', 'done', '7', 'restarting']:
+            raise RuntimeError('examples/qt_by_name says something else:\n' + by_name)
         commands = (out / 'consumer-build/compile_commands.json').read_text(encoding='utf-8').replace('\\', '/')
         if str(ROOT / 'lib').replace('\\', '/') in commands:
             raise RuntimeError('Installed consumer leaked SDK source include paths')
@@ -97,6 +114,7 @@ def main():
                                        ('files_only', r'Files-only connection: (\d+) checks, 0 failures', 30),
                                        ('watch', r'Watch: (\d+) checks, 0 failures', 140),
                                        ('endpoint', r'Endpoint: (\d+) checks, 0 failures', 58),
+                                       ('answer', r'Answer: (\d+) checks, 0 failures', 300),
                                        ('modbus_map', r'Modbus map: (\d+) checks, 0 failures', 62),
                                        ('device_server', r'DeviceServer: (\d+) checks, 0 failures', 60),
                                        ('device_server_frames', r'DeviceServer frames: (\d+) checks, 0 failures', 60),
@@ -109,6 +127,11 @@ def main():
             if len(found) != 1 or int(found[0]) < floor:
                 raise RuntimeError('Missing maintained nonzero check count: ' + target)
             report['executions'][target] = int(found[0])
+        # value() of an answer that has none ends the program with the reason.
+        ended = subprocess.run([str(out / 'consumer-build' / ('answer' + ('.exe' if os.name == 'nt' else ''))),
+                                '--value-of-none'], env=env, text=True, stdout=subprocess.PIPE, timeout=60)
+        if ended.returncode != 42 or 'value() of an answer that has none: not connected' not in ended.stdout:
+            raise RuntimeError('value() of an answer without one: %d %s' % (ended.returncode, ended.stdout))
         report['passed'] = True
     except BaseException as error:
         report['error'] = str(error)

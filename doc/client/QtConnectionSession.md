@@ -108,6 +108,12 @@ does not read it. The map is never a condition of the connection.
 
 ### Endpoints by path: `endpoint()`
 
+A program that wants values and words, not codes, begins with
+[Values by name in a Qt program](../user/QtByName.md): `read<T>(this, done)`, `write(this, value, done)` and
+`call<T>(this, request, done)`, with one [`Answer<T>`](../../lib/integration/qt/Answer.hpp) for all of them.
+They [may still change](../ReleaseNotes.md#what-may-still-change). They go through the calls below, which
+stay as they are.
+
 `endpoint(path)` resolves a Field, a Command or a Service once against this
 connection: `group/.../name`, then `.member` and `[i]` for part of a Field.
 Its calls go through the session's own queue, so nothing waits for `wake()`.

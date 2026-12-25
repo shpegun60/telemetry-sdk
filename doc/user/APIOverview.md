@@ -57,7 +57,8 @@ A complete program with two branches, handles and the descriptor is
   (`handle.write(2.5, cb)`) and a struct or an array as canonical bytes
   (`bytes`); Dynamic JS takes a plain value. A Qt
   program writes a value as a `QVariant` through
-  `ConnectionSession::endpoint(path)` ([QtConnectionSession](../client/QtConnectionSession.md#endpoints-by-path-endpoint)).
+  `ConnectionSession::endpoint(path)` ([QtConnectionSession](../client/QtConnectionSession.md#endpoints-by-path-endpoint)); with one
+  shape of answer in words: [Values by name in a Qt program](QtByName.md).
 - A member is read only as part of the whole Field: the getter runs for the
   whole Field. There is no member write anywhere, as the wire writes whole
   Fields. The Static client has no member path; the Dynamic client and the
@@ -99,7 +100,7 @@ For remote access choose a client over these APIs:
 | --- | --- |
 | Known DTOs and Codec, asynchronous calls through Encoded or RPC | [DeviceClient](../client/AsyncClient.md); the generated SDK is optional |
 | Types and endpoints taken from the Descriptor at run time | [DynamicClient](../client/DynamicClientUsage.md), [RuntimeSchema](../client/RuntimeSchema.md) |
-| A Qt program on an event loop | [QtConnectionSession](../client/QtConnectionSession.md): `endpoint(path)`, `watch(paths)`, files |
+| A Qt program on an event loop | [Values by name in a Qt program](QtByName.md), then [QtConnectionSession](../client/QtConnectionSession.md): `endpoint(path)`, `watch(paths)`, files |
 | A ready read-only GUI for an unknown device | [Qt/QML Inspector](https://github.com/shpegun60/telemetry-ux/blob/main/examples/inspector/README.md) |
 | Only the low-level RPC packet engine | [RpcClient](../RpcClientV1.md) |
 

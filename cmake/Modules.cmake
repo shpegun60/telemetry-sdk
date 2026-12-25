@@ -368,7 +368,8 @@ foreach(_module IN LISTS _telemetry_modules)
         add_library(${_target} STATIC lib/integration/qt/ConnectionStorage.cpp
             lib/integration/qt/ConnectionStorage.hpp lib/integration/qt/ConnectionSession.cpp
             lib/integration/qt/ConnectionSession.hpp lib/integration/qt/Values.cpp
-            lib/integration/qt/Values.hpp)
+            lib/integration/qt/Values.hpp lib/integration/qt/Answer.cpp lib/integration/qt/Answer.hpp
+            lib/integration/qt/detail/Answering.hpp)
         set_target_properties(${_target} PROPERTIES AUTOMOC ON)
         target_link_libraries(${_target} PUBLIC Qt6::Core)
     else()
@@ -474,7 +475,7 @@ foreach(_module IN LISTS _telemetry_modules)
     elseif(_module STREQUAL "qt_device_server")
         telemetry_header(${_target} ${_module} lib/integration/qt/DeviceListener.hpp integration/qt/DeviceListener.hpp)
     elseif(_module STREQUAL "qt_connection")
-        foreach(_header ConnectionStorage.hpp ConnectionSession.hpp Values.hpp)
+        foreach(_header ConnectionStorage.hpp ConnectionSession.hpp Values.hpp Answer.hpp detail/Answering.hpp)
             telemetry_header(${_target} ${_module} lib/integration/qt/${_header} integration/qt/${_header})
         endforeach()
     elseif(_module STREQUAL "codec")

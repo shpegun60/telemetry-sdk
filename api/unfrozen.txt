@@ -6,3 +6,8 @@
 # The same names say "May still change." in their comments.
 #
 # Taking a pattern out freezes its lines, for good: what is frozen cannot be put here.
+
+# A program of one's own for one device: until its first owner has worked with one.
+# In ConnectionSession.hpp, which has no line for what stands in it: Endpoint::read<T>(asker, ...),
+# write(asker, ...) and call<T>(asker, ...).
+header telemetry-qt_connection/integration/qt/Answer.hpp

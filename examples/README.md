@@ -17,6 +17,7 @@ required only by the examples that explicitly select them.
 
 | Task | Example and build entry point |
 | --- | --- |
+| Read, write and call by name from a class of a Qt program | [Qt by name](qt_by_name/README.md), `qt_by_name/CMakeLists.txt`; no window |
 | Connect a browser to the reference WebSocket server with an owned Session | [Connection Session](connection_session/README.md), no GUI package required |
 | Build the Model from one file per subsystem, with named handles, paths and type names | [Group tree](group_tree/README.md), `group_tree/CMakeLists.txt` |
 | A first Model: one group, handles and a member path | [User-guide programs](user_guide/README.md); start with `OrdinaryClass.cpp`, then `QuickStart.cpp`; no Qt or transport |

@@ -20,6 +20,28 @@ Compatible: an application changes nothing. No wire format and no fingerprint ch
 **New things may still change for a while**, and say so:
 [What may still change](#what-may-still-change). 1.3.0 is the first version that has such.
 
+**A Qt program reads, writes and calls by name, and is told in words** ([page](user/QtByName.md),
+[example](../examples/qt_by_name/README.md)):
+
+```cpp
+const auto limit = session.endpoint("room/Limit");
+limit.read<float>(this, [this, limit](const auto& now) {
+    if (!now)
+        return say(now.problem());
+    limit.write(this, now.value() + 0.5F, [this](const auto& answer) {
+        say(answer ? "done" : answer.problem());
+    });
+});
+```
+
+- One shape of answer for a value, a write and a call: true when done, `value()`, `problem()`. `busy()`,
+  `refused()` and `unknown()` tell apart a change that has to wait, the device's no, and a write or a call that may have
+  been done although no answer came.
+- The answer comes once, on a turn of the event loop of its own, so the next request may go straight into it, and
+  not at all once the object that asked is gone. Nothing is sent twice.
+- A misspelt name or a wrong type is in Qt's log, also when nobody looks at the answer.
+- The calls of before - `read(callback)`, `write(value, callback)`, `call(request, callback)` - are what they were.
+
 ## 1.2.0: code for one device, from a window
 
 Compatible additions to the code generator. No wire format, no fingerprint and no listed name changes.

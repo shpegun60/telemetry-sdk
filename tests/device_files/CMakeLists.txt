@@ -23,6 +23,9 @@ target_link_libraries(watch PRIVATE Telemetry::qt_connection Telemetry::tcp_serv
 # Endpoints by path: read, write and call by value, through the session.
 add_executable(endpoint Endpoint.cpp)
 target_link_libraries(endpoint PRIVATE Telemetry::qt_connection Telemetry::qt_device_server)
+# The same with the asker first and one shape of answer.
+add_executable(answer Answer.cpp)
+target_link_libraries(answer PRIVATE Telemetry::qt_connection Telemetry::qt_device_server)
 # The device's Modbus map read and checked by the session.
 add_executable(modbus_map ModbusMap.cpp)
 target_link_libraries(modbus_map PRIVATE Telemetry::qt_connection Telemetry::qt_device_server
@@ -45,10 +48,10 @@ target_link_libraries(device_server_frames PRIVATE Telemetry::device_server)
 # One host after another on such a link, with pushes running.
 add_executable(frame_hosts FrameHosts.cpp)
 target_link_libraries(frame_hosts PRIVATE Telemetry::device_server)
-foreach(target session files_only watch endpoint modbus_map device_server limits offers listener)
+foreach(target session files_only watch endpoint answer modbus_map device_server limits offers listener)
     target_compile_definitions(${target} PRIVATE QT_NO_KEYWORDS)
 endforeach()
-foreach(target reader writer values session files_only watch endpoint modbus_map device_server device_server_frames frame_hosts limits offers listener)
+foreach(target reader writer values session files_only watch endpoint answer modbus_map device_server device_server_frames frame_hosts limits offers listener)
     target_compile_options(${target} PRIVATE -Wall -Wextra -Werror)
 endforeach()
 # GCC 13 at -O3 reports the always-emplaced std::optional inside the ReadMany
@@ -61,6 +64,8 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     target_compile_options(files_only PRIVATE -Wno-error=maybe-uninitialized)
     target_compile_options(watch PRIVATE -Wno-error=maybe-uninitialized)
     target_compile_options(endpoint PRIVATE -Wno-error=maybe-uninitialized)
+    # For the one call of before that it makes; examples/qt_by_name makes none and is built with -Werror.
+    target_compile_options(answer PRIVATE -Wno-error=maybe-uninitialized)
     target_compile_options(modbus_map PRIVATE -Wno-error=maybe-uninitialized)
     target_compile_options(device_server PRIVATE -Wno-error=maybe-uninitialized)
     target_compile_options(limits PRIVATE -Wno-error=maybe-uninitialized)

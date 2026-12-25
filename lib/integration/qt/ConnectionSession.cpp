@@ -10,6 +10,7 @@
 #include <wire/SubscribeWire.hpp>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QPointer>
+#include <QtCore/QSet>
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
 #include <QtNetwork/QHostAddress>
@@ -30,6 +31,8 @@ struct ConnectionSession::Impl {
 	std::unique_ptr<SessionTransport> transport;
 	ConnectionSession::Limitation limitation = ConnectionSession::Limitation::None;
 	QStringList discoveredPaths;
+	// The paths whose mistakes are in Qt's log already (Endpoint::mistaken()).
+	QSet<QString> mistakenPaths;
 	QString limitationText;
 	quint64 refusedDescriptorSize = 0, descriptorReceived = 0, descriptorTotal = 0;
 	// Where the transport connects (SessionTransport::target()), and the one a
@@ -1571,6 +1574,7 @@ bool ConnectionSession::connectTransport(std::unique_ptr<SessionTransport> given
 	state->error.clear();
 	state->limitation = Limitation::None;
 	state->discoveredPaths.clear();
+	state->mistakenPaths.clear();
 	state->refusedDescriptorSize = 0;
 	state->descriptorReceived = state->descriptorTotal = 0;
 	state->opening = true;
@@ -1948,6 +1952,7 @@ ConnectionSession::Endpoint ConnectionSession::endpoint(const QString& path) con
 	found.capabilities_ = endpoint.capabilities;
 	found.type_ = endpoint.typeId;
 	found.leaf_ = leaf;
+	found.response_ = endpoint.responseTypeId;
 	found.offset_ = target.value.handle.wireOffset();
 	found.size_ = type ? type->wireBytes : 0;
 	found.status_ = dynamic::PathStatus::Ok;
@@ -2047,6 +2052,115 @@ client::Submission ConnectionSession::Endpoint::refusedPath(dynamic::PathStatus 
 	return {status == dynamic::PathStatus::ReadOnly ? client::Status::ReadOnly
 	                                                : client::Status::InvalidArgument,
 	        {}};
+}
+
+void ConnectionSession::Endpoint::ask(detail::Verb verb, detail::Shape shape, const QVariant& value,
+                                      std::uint32_t timeoutMs,
+                                      const std::shared_ptr<detail::Request>& request) const
+{
+	const auto completion = [request](const dynamic::DynamicResult& result) noexcept {
+		request->complete(result);
+	};
+	QString why = unfit(shape, verb == detail::Verb::Call);
+	client::Submission sent;
+	if (why.isEmpty())
+		switch (verb) {
+			case detail::Verb::Read:
+				sent = read(completion, timeoutMs, &why);
+				break;
+			case detail::Verb::Write:
+				sent = write(value, completion, timeoutMs, &why);
+				break;
+			case detail::Verb::Call:
+				sent = call(value, completion, timeoutMs, &why);
+				break;
+		}
+	if (!sent)
+		request->refuse(sent.status, why, mistaken(sent.status, why));
+}
+
+QString ConnectionSession::Endpoint::unfit(detail::Shape shape, bool call) const
+{
+	if (status_ == dynamic::PathStatus::NotAdmitted)
+		return session_ && session_->ready()
+		           ? QStringLiteral("\"%1\" was looked up before the device was connected: call "
+		                            "endpoint() again")
+		                 .arg(path_)
+		           : QStringLiteral("not connected to a device");
+	client::Status status;
+	const auto owner = current(status);
+	if (!owner || shape == detail::Shape::Nothing || shape == detail::Shape::Any)
+		return {};
+	// Read what is called, or the other way round: the request says so itself.
+	if (call == (category_ == descriptor::Category::Field))
+		return {};
+	const auto* type = owner->schema.type(call ? response_ : leaf_);
+	if (!type)
+		return {};
+	if (type->kind == TypeKind::Void)
+		return QStringLiteral("\"%1\" gives no value: call it without a type").arg(path_);
+	using detail::Shape;
+	const char* gives = nullptr;
+	const char* takeAs = nullptr;
+	bool fits = false;
+	switch (type->kind) {
+		case TypeKind::Void:
+			break;
+		case TypeKind::Enum:
+			gives = "one of a list of names";
+			takeAs = "QString";
+			fits = shape == Shape::Text;
+			break;
+		case TypeKind::Struct:
+			gives = "a struct";
+			takeAs = "QVariantMap";
+			fits = shape == Shape::Struct;
+			break;
+		case TypeKind::Array:
+			gives = "an array";
+			takeAs = "QVariantList";
+			fits = shape == Shape::Array;
+			break;
+		case TypeKind::Scalar:
+			switch (type->scalarCode) {
+				case ScalarCode::Bool:
+					gives = "true or false";
+					takeAs = "bool";
+					fits = shape == Shape::Bool || shape == Shape::Text;
+					break;
+				case ScalarCode::F32:
+				case ScalarCode::F64:
+					gives = "a number with a fraction";
+					takeAs = "float or double";
+					fits = shape == Shape::Real || shape == Shape::Text;
+					break;
+				default:
+					gives = "a whole number";
+					takeAs = "an integer";
+					fits = shape == Shape::Whole || shape == Shape::Real || shape == Shape::Text;
+					break;
+			}
+			break;
+	}
+	if (fits)
+		return {};
+	return QStringLiteral("\"%1\" gives %2: take it as %3")
+	    .arg(path_, QLatin1StringView(gives), QLatin1StringView(takeAs));
+}
+
+bool ConnectionSession::Endpoint::mistaken(client::Status status, const QString& why) const
+{
+	// Without a connection nothing is known of the path; the rest of the
+	// refusals are the connection's or the moment's.
+	if (!session_ || !session_->ready() ||
+	    (status != client::Status::InvalidArgument && status != client::Status::ReadOnly))
+		return false;
+	auto& said = session_->d->mistakenPaths;
+	if (!said.contains(path_)) {
+		said.insert(path_);
+		detail::warn(path_, why);
+	}
+	return true;
 }
 
 void ConnectionSession::stopWatching()

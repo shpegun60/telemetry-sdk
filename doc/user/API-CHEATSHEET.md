@@ -113,6 +113,10 @@ client.endpoint("adc/Calibrate").handle.call(requestBytes, cb);
 // Qt: ConnectionSession, values as QVariant, through the session's queue.
 session.endpoint("adc/Config.rateHz").read(cb);       // toVariant(result.value)
 session.endpoint("adc/Rate").write("1000", cb);       // a number, text, an enum's name
+// ... with one shape of answer, in words (doc/user/QtByName.md):
+session.endpoint("adc/Rate").read<int>(this, [this](const auto& rate) {
+    if (rate) show(rate.value()); else say(rate.problem());
+});
 session.watch({"adc/Ua", "adc/Ub"}, Options::every(100), onValues); // pushed, decoded
 ```
 

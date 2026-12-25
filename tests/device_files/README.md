@@ -188,6 +188,24 @@ the relocated installed package. No board; only ephemeral localhost sockets.
     trip, refusals that leave the output alone, enums by number and text, a
     negative number for an unsigned type, an f32 overflow, a u32's upper
     bound, and no schema.
+- **Answer** (`Answer.cpp`). The same endpoints asked with the asker first, and one
+  [`Answer<T>`](../../doc/user/QtByName.md) for all of it, against a device that can hold its
+  replies back and cut the line:
+  - every shape of a value read, written and called with, and what stays today's call;
+  - an answer never comes on the turn that asked; read, change and write twenty times, each
+    straight from the answer before, and never busy;
+  - an asker gone before the request leaves, while the answer is on its way, or with the
+    answer already queued is not told, and its write is done;
+  - busy, the device's no and a lost answer told apart; a write whose answer was lost counted
+    once at the device, a new connection included;
+  - one answer for each request when the connection is ended or the session deleted with
+    some sent, some waiting and some refused;
+  - each mistake of a program in words, and once in Qt's log over three tries that nobody
+    looks at;
+  - `value()` of an answer that has none ends the program with the reason.
+
+  The runner also builds and runs [examples/qt_by_name](../../examples/qt_by_name/README.md)
+  and compares its class with the page that shows it.
 - **Modbus map** (`ModbusMap.cpp`). A `ConnectionSession` reads the
   `modbus.bin` a `modbus::Server` serves as the connection becomes ready: it is
   `Reading` when `ready()` turns true, then `Known` with the served bytes, which
