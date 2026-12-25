@@ -46,6 +46,9 @@ limit.read<float>(this, [this, limit](const auto& now) {
 connection". Now `lastError()` says "Another program is using this device, it seems", what to do about it, and what
 else it may be.
 
+**`COBS_ROOT` set in your own `CMakeLists.txt` is heard.** With the SDK added by `add_subdirectory()`, an ordinary
+`set(COBS_ROOT ...)` before it was lost, and the serial transport asked for it all the same.
+
 ## 1.2.0: code for one device, from a window
 
 Compatible additions to the code generator. No wire format, no fingerprint and no listed name changes.

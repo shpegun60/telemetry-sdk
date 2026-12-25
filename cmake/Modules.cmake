@@ -86,6 +86,11 @@ if(qt_tcp_transport IN_LIST _telemetry_selected OR qt_device_server IN_LIST _tel
 endif()
 if(qt_serial_transport IN_LIST _telemetry_selected)
     find_package(Qt6 6.12 REQUIRED COMPONENTS SerialPort)
+    # A project may set COBS_ROOT as an ordinary variable before add_subdirectory(). Without this policy (CMake
+    # 3.21) making the cache entry would drop that variable, and the empty entry would stand in its place.
+    if(POLICY CMP0126)
+        cmake_policy(SET CMP0126 NEW)
+    endif()
     set(COBS_ROOT "" CACHE PATH "COBS source checkout used privately by the optional serial transport")
     foreach(_file src/cobs/Cobs.h src/cobs/Encoder.cpp src/cobs/Decoder.cpp LICENSE)
         if(NOT EXISTS "${COBS_ROOT}/${_file}")

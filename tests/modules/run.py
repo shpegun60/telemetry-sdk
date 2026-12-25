@@ -735,6 +735,56 @@ def check_update_from_archive(args, out, run, extra_config, flags):
     return result
 
 
+def check_cobs_root(args, out, run, extra_config):
+    """COBS_ROOT for the SDK inside a project: set there as an ordinary variable, or given to CMake.
+
+    Only configured, with stand-ins for Qt and COBS: which COBS the serial transport takes its
+    sources from is the question.
+    """
+    root = out / 'cobs-root'
+    project = root / 'project'
+    project.mkdir(parents=True)
+    for name in ('ordinary', 'given'):
+        (root / name / 'src/cobs').mkdir(parents=True)
+        for file in ('src/cobs/Cobs.h', 'src/cobs/Encoder.cpp', 'src/cobs/Decoder.cpp', 'LICENSE'):
+            (root / name / file).write_text('', encoding='utf-8')
+    (root / 'Qt6Config.cmake').write_text(
+        'foreach(t Core SerialPort)\n  if(NOT TARGET Qt6::${t})\n    add_library(Qt6::${t} INTERFACE IMPORTED)\n'
+        '  endif()\nendforeach()\nset(Qt6_FOUND TRUE)\n', encoding='utf-8')
+    (root / 'Qt6ConfigVersion.cmake').write_text(
+        'set(PACKAGE_VERSION 6.12.0)\nset(PACKAGE_VERSION_COMPATIBLE TRUE)\n', encoding='utf-8')
+    (project / 'CMakeLists.txt').write_text('\n'.join((
+        'cmake_minimum_required(VERSION 3.20)', 'project(OwnCobs LANGUAGES CXX)',
+        'set(TELEMETRY_COMPONENTS qt_serial_transport)', 'if(ORDINARY)', 'set(COBS_ROOT "${ORDINARY}")', 'endif()',
+        'add_subdirectory("' + ROOT.as_posix() + '" sdk)',
+        'get_target_property(sources telemetry_qt_serial_transport SOURCES)',
+        'message(STATUS "sources: ${sources}")')) + '\n', encoding='utf-8')
+    ordinary, given = '-DORDINARY=' + (root / 'ordinary').as_posix(), '-DCOBS_ROOT=' + (root / 'given').as_posix()
+    # A path given to CMake may be relative to where it is run.
+    relative = '-DCOBS_ROOT=' + (root / 'given').relative_to(out).as_posix()
+    wrong = []
+    for name, options, wanted in (('ordinary', [ordinary], 'ordinary'), ('given', [given], 'given'),
+                                  ('relative', [relative], 'given'), ('both', [ordinary, given], 'ordinary')):
+        command = [args.cmake, '-S', project, '-B', root / (name + '-build'), '-G', 'Ninja',
+                   '-DCMAKE_CXX_COMPILER=' + args.cxx, '-DCMAKE_PREFIX_PATH=' + str(root), *options, *extra_config]
+        for again in ('', '-again'):  # The second time the cache holds what the first one left there.
+            try:
+                text = run(command, 'cobs-root-' + name + again)
+            except RuntimeError as error:
+                wrong.append(name + again + ': ' + str(error)[-600:])
+                continue
+            if (root / wanted / 'src/cobs/Encoder.cpp').as_posix() not in text.replace('\\', '/'):
+                wrong.append(name + again + ': another COBS than ' + wanted + ' is built')
+    missing = run([args.cmake, '-S', project, '-B', root / 'missing-build', '-G', 'Ninja',
+                   '-DCMAKE_CXX_COMPILER=' + args.cxx, '-DCMAKE_PREFIX_PATH=' + str(root), *extra_config],
+                  'cobs-root-missing', expected_failure=True)
+    if 'requires COBS_ROOT' not in missing:
+        wrong.append('missing: refused for another reason\n' + missing)
+    if wrong:
+        raise RuntimeError('COBS_ROOT for an SDK inside a project\n' + '\n'.join(wrong))
+    return True
+
+
 def check_each_header_alone(args, directory, relocated, module, flags, extra_config, run):
     """Compile every header the component installs as the only include of its own translation unit.
 
@@ -821,6 +871,7 @@ def main():
         report['default_install'] = check_default_install(args, out, run, extra_config, flags)
         # It runs what it builds; the staging is the same for a device's compiler.
         report['update'] = 'not with --arm' if args.arm else check_update_from_archive(args, out, run, extra_config, flags)
+        report['cobs_root'] = check_cobs_root(args, out, run, extra_config)
         for module in args.modules:
             directory = out / module
             build, prefix = directory / 'build', directory / 'install'

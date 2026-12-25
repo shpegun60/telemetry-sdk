@@ -30,6 +30,10 @@ version, forth and back, must reach the program, with the SDK inside the project
 installed prefix, also when a release that stages its headers as 1.1.0 did was built there in
 between; configured again with nothing changed there must be no work to do.
 
+The serial transport's COBS is looked for with the SDK inside a project (`cobs-root/`): `COBS_ROOT` set
+there as an ordinary variable, given to CMake, given as a relative path, and both, configured twice each.
+Qt and COBS are stand-ins; nothing is built.
+
 The default selection is also asked, through CMake's file API, whether each public header stands in a
 target: an IDE then shows it under its module, not among the files CMake itself reads.
 

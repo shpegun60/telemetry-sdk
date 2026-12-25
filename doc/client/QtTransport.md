@@ -78,7 +78,7 @@ with the firmware and host tests. Its geometry, CRC and timeout formula are
 unchanged. The private profile is not installed as a Qt public header.
 
 The Qt transports are CMake components only (`qt_transport`, `qt_serial_transport`).
-The serial component requires `COBS_ROOT` and compiles the same source files into the application.
+The serial component requires `COBS_ROOT`, given to CMake or set by your project before `add_subdirectory()`, and compiles the same source files into the application.
 
 This extraction changes the former example-only include paths and namespace.
 There are no compatibility forwarding headers. Historical hardware receipts
