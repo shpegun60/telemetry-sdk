@@ -672,6 +672,12 @@ def check_update_from_archive(args, out, run, extra_config, flags):
         'add_executable(told main.cpp)', 'target_link_libraries(told PRIVATE Telemetry::core)')) + '\n', encoding='utf-8')
 
     def unpack(in_header, in_source, number, stages=plain[staging]):
+        # On Linux and macOS file(COPY) and install() give a copy the time of its original in whole
+        # seconds, cut off. A header that changes in the second in which an object was made is older
+        # than the object then, and Ninja leaves it alone. A person is never that quick, a fast
+        # computer in this check is: begin in the next second. The margin is for the file system's
+        # clock, which runs a few milliseconds behind.
+        time.sleep(1.05 - time.time() % 1)
         staging.write_text(stages, encoding='utf-8')
         header.write_text(plain[header] + f'\n#define UPDATE_CHECK_IN_HEADER {in_header}\n', encoding='utf-8')
         source.write_text(plain[source] + f'\nint updateCheckInSource() {{ return {in_source}; }}\n', encoding='utf-8')
@@ -698,6 +704,13 @@ def check_update_from_archive(args, out, run, extra_config, flags):
         return [inside, library, installed], [run([root / tree / program], f'update-{step}-{tree}-told').strip()
                                               for tree in ('inside', 'installed')]
 
+    def times():
+        """When each copy of the header and each object of the project was written, for a failure."""
+        found = [path for path in root.rglob('*') if path.name in ('main.cpp.o', 'main.cpp.obj') or (
+            path.name == 'Config.hpp' and path.parent.name == 'telemetry')]
+        return [f'  {time.strftime("%H:%M:%S", time.localtime(written // 10**9))}.{written % 10**9:09d} '
+                f'{path.relative_to(root).as_posix()}' for written, path in sorted((path.stat().st_mtime_ns, path) for path in found)]
+
     number = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
     newer = number.rsplit('.', 1)[0] + '.' + str(int(number.rsplit('.', 1)[1]) + 1)
     result, wrong = {}, []
@@ -708,11 +721,14 @@ def check_update_from_archive(args, out, run, extra_config, flags):
         result[step] = says
         if says != ['header %d, source %d' % unpacked[:2]] * 2:
             wrong.append(f'{step}: header {unpacked[0]}, source {unpacked[1]} unpacked; inside the project: {says[0]}; installed: {says[1]}')
+            wrong += times()
         if len(unpacked) == 4:
             continue  # it builds all again at every run
         done, _ = everything(step + '-again')
-        if any('no work to do' not in text for text in done):
-            wrong.append(step + ': configured again, it built again what had not changed')
+        built = [text for text in done if 'no work to do' not in text]
+        if built:
+            # Objects out of their order in the times below: the computer's clock went back in between.
+            wrong += [step + ': configured again, it built again what had not changed', *built, *times()]
     if wrong:
         raise RuntimeError('An SDK unpacked from an archive\n' + '\n'.join(wrong))
     return result

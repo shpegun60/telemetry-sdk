@@ -38,7 +38,9 @@ libraries and the installed package are what they were.
 **Running CMake again no longer builds everything again.** The SDK copied its headers into the build directory
 anew on every run, so each object of your project was older than they are. A copy is renewed now when the content of its
 header has changed, and all of them are when the SDK is another version. (Between two releases the version stays the
-same: after unpacking an archive of `main` over another one, take a new build directory.)
+same: after unpacking an archive of `main` over another one, take a new build directory. So should a script on
+Linux or macOS that builds a project, replaces the SDK and builds again at once: CMake keeps the time of a copied
+file there in whole seconds, and a header replaced in the second in which an object was compiled looks older than it.)
 
 ## 1.1.0: an ordinary class is bound as it is, and the compiler checks the buffers
 
