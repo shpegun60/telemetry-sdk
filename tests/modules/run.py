@@ -672,7 +672,7 @@ def check_update_from_archive(args, out, run, extra_config, flags):
         'add_executable(told main.cpp)', 'target_link_libraries(told PRIVATE Telemetry::core)')) + '\n', encoding='utf-8')
 
     def unpack(in_header, in_source, number, stages=plain[staging]):
-        # On Linux and macOS file(COPY) and install() give a copy the time of its original in whole
+        # On Linux file(COPY) and install() give a copy the time of its original in whole
         # seconds, cut off. A header that changes in the second in which an object was made is older
         # than the object then, and Ninja leaves it alone. A person is never that quick, a fast
         # computer in this check is: begin in the next second. The margin is for the file system's
@@ -705,10 +705,10 @@ def check_update_from_archive(args, out, run, extra_config, flags):
                                               for tree in ('inside', 'installed')]
 
     def times():
-        """When each copy of the header and each object of the project was written, for a failure."""
-        found = [path for path in root.rglob('*') if path.name in ('main.cpp.o', 'main.cpp.obj') or (
+        """When each copy of the header and all that was built from it was written, for a failure."""
+        found = [path for path in root.rglob('*') if path.suffix in ('.o', '.obj', '.a') or path.name in ('told', 'told.exe') or (
             path.name == 'Config.hpp' and path.parent.name == 'telemetry')]
-        return [f'  {time.strftime("%H:%M:%S", time.localtime(written // 10**9))}.{written % 10**9:09d} '
+        return [f'  {time.strftime("%d %H:%M:%S", time.localtime(written // 10**9))}.{written % 10**9:09d} '
                 f'{path.relative_to(root).as_posix()}' for written, path in sorted((path.stat().st_mtime_ns, path) for path in found)]
 
     number = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
@@ -724,11 +724,12 @@ def check_update_from_archive(args, out, run, extra_config, flags):
             wrong += times()
         if len(unpacked) == 4:
             continue  # it builds all again at every run
+        written = times()  # before a build takes the time that explains it away
         done, _ = everything(step + '-again')
         built = [text for text in done if 'no work to do' not in text]
         if built:
-            # Objects out of their order in the times below: the computer's clock went back in between.
-            wrong += [step + ': configured again, it built again what had not changed', *built, *times()]
+            # A program or a library before its object in these times: the computer's clock went back in between.
+            wrong += [step + ': configured again, it built again what had not changed', *built, *written]
     if wrong:
         raise RuntimeError('An SDK unpacked from an archive\n' + '\n'.join(wrong))
     return result

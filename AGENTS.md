@@ -20,6 +20,8 @@ request before a version tag.
   the commit and both labels are gone.
 - It comes from the owner's GitHub account but is automatic. It is not the
   owner's approval.
+- After a merge that a version tag is to follow, wait until the CI run on
+  `main` itself is green, and only then tag.
 - Fix or answer every finding before the merge. A review is of the one commit
   it was started on. Put the label on again only after a blocking finding or a
   large change.
