@@ -342,7 +342,7 @@ def cmake_check(args, out):
     (consumer / 'CMakeLists.txt').write_text(
         'cmake_minimum_required(VERSION 3.21)\n'
         'project(LockConsumer LANGUAGES CXX)\n'
-        'find_package(Telemetry 1.1.0 EXACT CONFIG REQUIRED COMPONENTS modbus_server)\n'
+        'find_package(Telemetry 1.2.0 EXACT CONFIG REQUIRED COMPONENTS modbus_server)\n'
         'add_executable(image Image.cpp)\n'
         'target_compile_features(image PRIVATE cxx_std_20)\n'
         'target_link_libraries(image PRIVATE Telemetry::modbus_server)\n'

@@ -5,7 +5,7 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 [Documentation](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
-## 1.2.0: code for one device, from a window (in work)
+## 1.2.0: code for one device, from a window
 
 Compatible additions to the code generator. No wire format, no fingerprint and no listed name changes.
 
