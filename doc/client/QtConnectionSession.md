@@ -387,6 +387,11 @@ uses a provider. Borrowed pointers/views cannot outlive their admission/storage.
 
 - `disconnect()` revokes transmission and closes/drains local work. It can reconnect.
 - `close()` does the same and permanently prevents new admission.
+- A device serves one program at a time and closes a second connection at once. `lastError()` then says "Another
+  program is using this device, it seems: ..." and what to do. It says so for every TCP connection that was
+  accepted and closed before a single byte came back. A device that restarts just then, one that still holds an
+  earlier connection, and a port of something else look the same from here, so the words name them too. After any
+  answer the connection's own reason stands. A serial line has no such case.
 - No operation is replayed automatically, including after `OutcomeUnknown`.
 - Before handoff, cancelled queued/offered mutations remain `Cancelled`.
 - After authorized handoff without a known result, mutation facts retain

@@ -1042,12 +1042,58 @@ void cancelOfASentRequest()
 	}));
 	CHECK(first == cl::Status::Timeout);
 }
+
+// A device serves one program and closes a second connection at once: the
+// words say that and what to do, and only where nothing was ever answered.
+void anotherProgramHasIt()
+{
+	const auto taken = QStringLiteral("Another program is using this device, it seems:");
+	const auto ended = [](qt::ConnectionSession& session, quint16 port) {
+		CHECK(session.connectTcpReference(QStringLiteral("127.0.0.1"), port));
+		CHECK(await([&] {
+			return !session.connecting();
+		}));
+		return session.lastError();
+	};
+	Peer peer{table.view()};
+	qt::ConnectionSession first, second;
+	becomesReady(first, peer);
+	for (int i = 0; i != 5; ++i) {
+		const auto said = ended(second, peer.listener.port());
+		CHECK(!second.ready() && said.startsWith(taken) &&
+		      said.contains(QStringLiteral("Disconnect that program and connect again")));
+	}
+	CHECK(first.ready() && first.lastError().isEmpty());
+	first.disconnect();
+	CHECK(await([&] {
+		return !peer.listener.connected();
+	}));
+	becomesReady(second, peer);
+	CHECK(second.lastError().isEmpty());
+
+	// An answer came before: the connection was simply lost.
+	peer.listener.disconnectClient();
+	CHECK(await([&] {
+		return !second.ready();
+	}));
+	CHECK(!second.lastError().isEmpty() && !second.lastError().startsWith(taken));
+	// Something answered, and it is no Telemetry device.
+	peer.device.garbage = true;
+	CHECK(!ended(second, peer.listener.port()).startsWith(taken));
+	peer.device.garbage = false;
+	// Nobody listens there.
+	const auto port = peer.listener.port();
+	peer.listener.close();
+	const auto nobody = ended(second, port);
+	CHECK(!nobody.isEmpty() && !nobody.startsWith(taken));
+}
 } // namespace
 
 int main(int argc, char** argv)
 {
 	QCoreApplication app(argc, argv);
 	refusedWithoutConnection();
+	anotherProgramHasIt();
 	reading();
 	profileWithApplicationFiles();
 	identityBytes();

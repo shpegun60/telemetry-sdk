@@ -42,6 +42,10 @@ limit.read<float>(this, [this, limit](const auto& now) {
 - A misspelt name or a wrong type is in Qt's log, also when nobody looks at the answer.
 - The calls of before - `read(callback)`, `write(value, callback)`, `call(request, callback)` - are what they were.
 
+**A device that another program is using says so.** Connecting to it ended with "The remote host closed the
+connection". Now `lastError()` says "Another program is using this device, it seems", what to do about it, and what
+else it may be.
+
 ## 1.2.0: code for one device, from a window
 
 Compatible additions to the code generator. No wire format, no fingerprint and no listed name changes.

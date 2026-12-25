@@ -86,6 +86,9 @@ the relocated installed package. No board; only ephemeral localhost sockets.
     the owner loop, with Field reads queued between its pieces;
   - the connection is cut in the middle of a read, which never ends as complete;
   - without a connection, the file requests are refused;
+  - a second program is told that another one is using the device, and connects once the
+    first has left; a connection lost after an answer, an answer that is no protocol and a
+    port where nobody listens keep their own words;
   - a device with the encoded profile and its own file after the profile's
     (`resource::filesystem(profile.systemFiles(), ...)`) connects as a telemetry
     session, not files only, lists the profile's four files then its own, and has

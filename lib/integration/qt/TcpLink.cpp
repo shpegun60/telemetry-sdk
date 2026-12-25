@@ -45,8 +45,10 @@ public:
 			lost(QStringLiteral("TCP peer disconnected"));
 		});
 		QObject::connect(socket, &QTcpSocket::errorOccurred, this,
-		                 [this](QAbstractSocket::SocketError) {
-			                 lost(socket->errorString());
+		                 [this](QAbstractSocket::SocketError error) {
+			                 lost(!heard && error == QAbstractSocket::RemoteHostClosedError
+			                          ? closedUnheard()
+			                          : socket->errorString());
 		                 });
 	}
 
@@ -55,6 +57,7 @@ public:
 		generation = to;
 		socket->abort();
 		unread = 0;
+		heard = false;
 		outgoing.clear();
 		socket->connectToHost(host, port);
 	}
@@ -100,6 +103,7 @@ public:
 			const auto bytes = socket->read(std::min(room, socket->bytesAvailable()));
 			if (bytes.isEmpty())
 				return;
+			heard = true;
 			unread += bytes.size();
 			post([bytes, arrivalNs](TcpLink& link, quint64) {
 				link.device_.receive(bytes, arrivalNs);
@@ -111,8 +115,22 @@ public:
 	QByteArray outgoing;
 	const qint64 bound;
 	std::atomic<qint64> unread{0};
+	// Whether a byte has come on this connection.
+	bool heard = false;
 
 private:
+	// The far end took the connection and closed it without a word. That is how a
+	// device that serves another program answers (DeviceListener does), and from
+	// here nothing tells it from the rest that the words name.
+	static QString closedUnheard()
+	{
+		return QStringLiteral(
+		    "Another program is using this device, it seems: the device closed the connection "
+		    "before any answer. Disconnect that program and connect again. If there is none, the "
+		    "device may be restarting or still hold an earlier connection, or this port is not a "
+		    "Telemetry device's.");
+	}
+
 	void lost(const QString& reason)
 	{
 		post([reason](TcpLink& link, quint64) {
