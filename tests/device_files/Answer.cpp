@@ -620,6 +620,13 @@ void mistakes()
 	once(u"\"room/Trim\": 70000 is outside -32768 to 32767"_s, [&] {
 		session.endpoint(u"room/Trim"_s).write(&self, 70000);
 	});
+	// A Command is not run for a value it does not have, whatever value would do.
+	const auto restartedTimes = restarts;
+	const auto valueless = answer<QVariant>([&](auto done) {
+		session.endpoint(u"system/Restart"_s).call<QVariant>(&self, std::move(done));
+	});
+	CHECK(restarts == restartedTimes && !valueless.done &&
+	      valueless.problem == u"\"system/Restart\" gives no value: call it without a type"_s);
 	CHECK(writes == refusedTimes);
 
 	// The asker hears the same words.

@@ -2089,7 +2089,7 @@ QString ConnectionSession::Endpoint::unfit(detail::Shape shape, bool call) const
 		           : QStringLiteral("not connected to a device");
 	client::Status status;
 	const auto owner = current(status);
-	if (!owner || shape == detail::Shape::Nothing || shape == detail::Shape::Any)
+	if (!owner || shape == detail::Shape::Nothing)
 		return {};
 	// Read what is called, or the other way round: the request says so itself.
 	if (call == (category_ == descriptor::Category::Field))
@@ -2099,6 +2099,8 @@ QString ConnectionSession::Endpoint::unfit(detail::Shape shape, bool call) const
 		return {};
 	if (type->kind == TypeKind::Void)
 		return QStringLiteral("\"%1\" gives no value: call it without a type").arg(path_);
+	if (shape == detail::Shape::Any)
+		return {};
 	using detail::Shape;
 	const char* gives = nullptr;
 	const char* takeAs = nullptr;
