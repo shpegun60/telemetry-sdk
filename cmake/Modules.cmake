@@ -229,14 +229,25 @@ install(CODE "${_telemetry_path_guard}")
 # tree, and the sources a target compiles (ManualIntegration.cmake writes it).
 include("${CMAKE_CURRENT_LIST_DIR}/ManualIntegrationRecord.cmake")
 
-# The stage is made anew by every run of CMake. file(COPY) keeps the time of the
-# header, so nothing is built again that has not changed; configure_file() would
-# give each copy the time of the run. It would also run CMake again after a
-# header was edited, which is asked for here by name.
+# The stage is made anew by every run of CMake, out of copies that are kept beside it: a
+# header there has the time at which this build first saw its content. So nothing is built
+# again that has not changed, and what has changed is, whatever time its file has: one
+# unpacked from an archive has the time of its release, older than the objects of a project.
+# Another version of the SDK starts with no copies, so all of it is built again, its sources
+# too. configure_file() leaves an equal copy alone, and asks for CMake after a header is edited.
+set(_telemetry_kept "${CMAKE_CURRENT_BINARY_DIR}/kept")
+_telemetry_require_owned_path("${CMAKE_CURRENT_BINARY_DIR}" "${_telemetry_kept}" "Copies of the headers")
+file(GLOB _telemetry_other_versions "${_telemetry_kept}/*")
+list(REMOVE_ITEM _telemetry_other_versions "${_telemetry_kept}/${PROJECT_VERSION}")
+if(_telemetry_other_versions)
+    file(REMOVE_RECURSE ${_telemetry_other_versions})
+endif()
 function(_telemetry_stage source destination)
+    file(RELATIVE_PATH _name "${CMAKE_CURRENT_BINARY_DIR}/module-headers" "${destination}")
+    set(_kept "${_telemetry_kept}/${PROJECT_VERSION}/${_name}")
+    configure_file("${source}" "${_kept}" COPYONLY)
     get_filename_component(_parent "${destination}" DIRECTORY)
-    file(COPY "${source}" DESTINATION "${_parent}")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
+    file(COPY "${_kept}" DESTINATION "${_parent}")
 endfunction()
 
 # Copy only a component's public headers; never export the repository's lib root.

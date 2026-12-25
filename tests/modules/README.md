@@ -24,6 +24,11 @@ directory), with the same flags and, in the `--arm` run, the Cortex-M7 flags. Th
 `boost::pfr` and `magic_enum` trees (`telemetry-reflection`) are skipped. A failing header names the
 file in the log; the fix is the include the header lacks or the header its component fails to install.
 
+Another SDK is unpacked over the one a project was built with (`update/`): files with the time of
+their release, older than the project's objects. A changed header, and a changed source of another
+version, forth and back, must reach the program, with the SDK inside the project and from an
+installed prefix; configured again with nothing changed there must be no work to do.
+
 The default selection is also asked, through CMake's file API, whether each public header stands in a
 target: an IDE then shows it under its module, not among the files CMake itself reads.
 

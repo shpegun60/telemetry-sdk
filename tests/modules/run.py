@@ -640,6 +640,72 @@ def check_default_install(args, out, run, extra_config, flags):
             'paths_with_spaces': True, 'executed': not args.arm}
 
 
+def check_update_from_archive(args, out, run, extra_config, flags):
+    """Unpack another SDK over the one that a project was built with.
+
+    An archive gives its files the time of their release, which is older than the project's
+    objects. They are built again all the same, with the SDK inside the project and from an
+    installed prefix; what has not changed is not.
+    """
+    root = out / 'update'
+    sdk, project = root / 'sdk', root / 'project'
+    shutil.copytree(ROOT, sdk, ignore=lambda folder, names: [name for name in names if name == '__pycache__' or (
+        Path(folder) == ROOT and name in ('.git', '.github', 'api', 'doc', 'examples', 'tests', 'tools', 'web'))])
+    header, source, version = sdk / 'lib/telemetry/Config.hpp', sdk / 'lib/telemetry/model/Adapter.cpp', sdk / 'VERSION'
+    plain = {path: path.read_text(encoding='utf-8') for path in (header, source)}
+    project.mkdir()
+    (project / 'main.cpp').write_text(
+        '#include <telemetry/Config.hpp>\n#include <cstdio>\nint updateCheckInSource();\n'
+        'int main() { std::printf("header %d, source %d\\n", UPDATE_CHECK_IN_HEADER, updateCheckInSource()); }\n', encoding='utf-8')
+    (project / 'CMakeLists.txt').write_text('\n'.join((
+        'cmake_minimum_required(VERSION 3.20)', 'project(Update LANGUAGES CXX)', 'if(SDK_INSTALLED)',
+        'find_package(Telemetry REQUIRED COMPONENTS core)', 'else()', 'set(TELEMETRY_COMPONENTS core)',
+        'add_subdirectory("' + sdk.as_posix() + '" sdk)', 'endif()',
+        'add_executable(told main.cpp)', 'target_link_libraries(told PRIVATE Telemetry::core)')) + '\n', encoding='utf-8')
+
+    def unpack(in_header, in_source, number):
+        header.write_text(plain[header] + f'\n#define UPDATE_CHECK_IN_HEADER {in_header}\n', encoding='utf-8')
+        source.write_text(plain[source] + f'\nint updateCheckInSource() {{ return {in_source}; }}\n', encoding='utf-8')
+        version.write_text(number + '\n', encoding='utf-8')
+        released = time.time() - 86400
+        for path in sdk.rglob('*'):
+            if path.is_file():
+                os.utime(path, (released, released))
+
+    def build(label, tree, folder, *options):
+        run([args.cmake, '-S', folder, '-B', tree, '-G', 'Ninja', '-DCMAKE_CXX_COMPILER=' + args.cxx,
+             '-DCMAKE_CXX_FLAGS=' + flags, *options, *extra_config], label + '-configure')
+        return run([args.cmake, '--build', tree, '-j2'], label + '-build')
+
+    def everything(step):
+        """What each of the three builds had to do, and what the two programs say."""
+        prefix, program = root / 'prefix', 'told.exe' if os.name == 'nt' else 'told'
+        inside = build(f'update-{step}-inside', root / 'inside', project)
+        library = build(f'update-{step}-sdk', root / 'sdk-build', sdk, '-DTELEMETRY_COMPONENTS=core',
+                        '-DCMAKE_INSTALL_PREFIX=' + str(prefix))
+        run([args.cmake, '--install', root / 'sdk-build'], f'update-{step}-install')
+        installed = build(f'update-{step}-installed', root / 'installed', project, '-DSDK_INSTALLED=ON',
+                          '-DCMAKE_PREFIX_PATH=' + str(prefix))
+        return [inside, library, installed], [run([root / tree / program], f'update-{step}-{tree}-told').strip()
+                                              for tree in ('inside', 'installed')]
+
+    number = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
+    newer = number.rsplit('.', 1)[0] + '.' + str(int(number.rsplit('.', 1)[1]) + 1)
+    result, wrong = {}, []
+    for step, unpacked in (('first', (1, 1, number)), ('header', (2, 1, number)), ('release', (2, 2, newer)), ('release-before', (2, 1, number))):
+        unpack(*unpacked)
+        _, says = everything(step)
+        result[step] = says
+        if says != ['header %d, source %d' % unpacked[:2]] * 2:
+            wrong.append(f'{step}: header {unpacked[0]}, source {unpacked[1]} unpacked; inside the project: {says[0]}; installed: {says[1]}')
+        done, _ = everything(step + '-again')
+        if any('no work to do' not in text for text in done):
+            wrong.append(step + ': configured again, it built again what had not changed')
+    if wrong:
+        raise RuntimeError('An SDK unpacked from an archive\n' + '\n'.join(wrong))
+    return result
+
+
 def check_each_header_alone(args, directory, relocated, module, flags, extra_config, run):
     """Compile every header the component installs as the only include of its own translation unit.
 
@@ -724,6 +790,8 @@ def main():
     try:
         report['containment'] = check_containment(args, out, run, extra_config)
         report['default_install'] = check_default_install(args, out, run, extra_config, flags)
+        # It runs what it builds; the staging is the same for a device's compiler.
+        report['update'] = 'not with --arm' if args.arm else check_update_from_archive(args, out, run, extra_config, flags)
         for module in args.modules:
             directory = out / module
             build, prefix = directory / 'build', directory / 'install'

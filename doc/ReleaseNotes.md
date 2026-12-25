@@ -36,7 +36,8 @@ constants ([C++](codegen/GeneratedCppApi.md), [JS/TS](codegen/GeneratedTsJsApi.m
 libraries and the installed package are what they were.
 
 **Running CMake again no longer builds everything again.** The SDK copied its headers into the build directory
-anew on every run, so each object of your project was older than they are. A copy keeps the time of its header now.
+anew on every run, so each object of your project was older than they are. A copy is renewed now when the content of its
+header has changed, and all of them are when the SDK is another version.
 
 ## 1.1.0: an ordinary class is bound as it is, and the compiler checks the buffers
 
