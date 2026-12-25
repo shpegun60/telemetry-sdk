@@ -83,3 +83,6 @@ regenerate it with `python tools/api_listing/check.py --write` after a header, `
 `Status` change. Adding lines is allowed; removing or changing a listed line needs a
 higher major `VERSION` and a `doc/ReleaseNotes.md` change in the same pull request, and CI
 fails otherwise. Wire formats keep their own versions.
+What is so new that nobody has worked with it may stay unfrozen: its comment says "May still
+change.", and a pattern in `api/unfrozen.txt` covers its lines. What is frozen cannot be put
+there later. The rules are in `api/README.md`.

@@ -1,0 +1,8 @@
+# What may still change: lines of api/listing.txt that are not frozen yet, until somebody has worked
+# with them and says that they stay. api/README.md has the rules.
+#
+# One pattern a line, held against whole lines of the listing: * is any text, ? any character (write
+# ? for a [ too). A line that begins with # is a comment; each group says why it is not frozen yet.
+# The same names say "May still change." in their comments.
+#
+# Taking a pattern out freezes its lines, for good: what is frozen cannot be put here.

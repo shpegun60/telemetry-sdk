@@ -5,6 +5,21 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 [Documentation](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## What may still change
+
+The API is frozen, but for what is so new that nobody has worked with it. Its comment says "May
+still change.", and [`api/unfrozen.txt`](../api/unfrozen.txt) names it. You may use it like the rest.
+A later version of the same major number, `1.4.0` for one, may rename it, change it or take it away;
+this file then says what to write instead. Everything else keeps its promise. Once the comment no
+longer says so, the thing is frozen like the rest and stays so.
+
+## 1.3.0 (not released)
+
+Compatible: an application changes nothing. No wire format and no fingerprint changes.
+
+**New things may still change for a while**, and say so:
+[What may still change](#what-may-still-change). 1.3.0 is the first version that has such.
+
 ## 1.2.0: code for one device, from a window
 
 Compatible additions to the code generator. No wire format, no fingerprint and no listed name changes.
@@ -238,7 +253,8 @@ no wire change), and `tests/sdk_packages` holds it equal to the decoders.
 
 **Policy.** An addition is a minor or patch release. Removing or changing a listed line
 needs a higher major version and a release note in the same pull request; on a pull request
-CI fetches the base and fails otherwise. A change inside a signature that no compiled
+CI fetches the base and fails otherwise. The lines
+[that may still change](#what-may-still-change) do not. A change inside a signature that no compiled
 consumer uses (a default argument, a narrowed template) is not in the listing and stays
 the reviewer's.
 
