@@ -7,7 +7,7 @@
     {
       "variant": "Natural",
       "optimization": "O2",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\structured-stage08-h7s-final\\Natural\\O2\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\structured-stage08-h7s-final\\Natural\\O2\\benchmark.elf",
       "elf_sha256": "138460a06e6ecb31ecf301274aecdfeef24eacef127b81ba15b375c835419f40",
       "binary_sha256": "b40508c6f384a40e0f101e84023354c5975bbff050eb7fd2d07014aa52d4eb12",
       "flash_bytes": 47208,
@@ -196,7 +196,7 @@
     {
       "variant": "Aligned8",
       "optimization": "O2",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\structured-stage08-h7s-final\\Aligned8\\O2\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\structured-stage08-h7s-final\\Aligned8\\O2\\benchmark.elf",
       "elf_sha256": "9f01ec96fb30d46f45bc389fe0b128481b90d5b8f5bd1dab42a343f02bbf4821",
       "binary_sha256": "836bf3698c9d8ee0125adb5ddcacb71e4aa5eb70215cfe6659592c5748c87a17",
       "flash_bytes": 47496,
@@ -385,7 +385,7 @@
     {
       "variant": "Aligned32",
       "optimization": "O2",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\structured-stage08-h7s-final\\Aligned32\\O2\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\structured-stage08-h7s-final\\Aligned32\\O2\\benchmark.elf",
       "elf_sha256": "53934e066a86b87c245e05ccff55f3523d8efc2561bac9d1cac90fe2b1c616be",
       "binary_sha256": "28561c8eb743b925571afe5ac689b8b2d784871ca0f063dd7aa8766eb746a462",
       "flash_bytes": 49296,
@@ -574,7 +574,7 @@
     {
       "variant": "Natural",
       "optimization": "Os",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\structured-stage08-h7s-final\\Natural\\Os\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\structured-stage08-h7s-final\\Natural\\Os\\benchmark.elf",
       "elf_sha256": "38693295692518e30fe6ded42c2b723556179405a6e7c83bad85bc107061d6da",
       "binary_sha256": "9b16572ba2396eba18c8c368956a3bb4aaf79ba514de457333e74227a7e7631e",
       "flash_bytes": 47608,
@@ -763,7 +763,7 @@
     {
       "variant": "Aligned8",
       "optimization": "Os",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\structured-stage08-h7s-final\\Aligned8\\Os\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\structured-stage08-h7s-final\\Aligned8\\Os\\benchmark.elf",
       "elf_sha256": "03536059795c223118bea6bb8e2b093d2fd00249b03ee224a0eedcf890bb958a",
       "binary_sha256": "a3cff2a93d748bf462d460bfd1bfb327abaf2a7f139c8f7d77c12bbd20e81b0e",
       "flash_bytes": 47896,
@@ -952,7 +952,7 @@
     {
       "variant": "Aligned32",
       "optimization": "Os",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\structured-stage08-h7s-final\\Aligned32\\Os\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\structured-stage08-h7s-final\\Aligned32\\Os\\benchmark.elf",
       "elf_sha256": "39a3d91ccc1663683f533d3870221115871df10a80b7e9c7c8e348ee5086e22c",
       "binary_sha256": "0ea193c39e5a13a3815dcd1d3cbf0e126f86df1d35b11abd1f947c22fa1e56f6",
       "flash_bytes": 49744,

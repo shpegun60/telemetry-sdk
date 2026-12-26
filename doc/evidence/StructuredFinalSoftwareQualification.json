@@ -329,7 +329,7 @@
           "command": [
             "wsl",
             "--cd",
-            "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry",
+            "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry",
             "--",
             "python3",
             "tests/structured/mcu/run.py",
@@ -347,7 +347,7 @@
           "command": [
             "wsl",
             "--cd",
-            "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry",
+            "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry",
             "--",
             "python3",
             "tests/structured/mcu/run.py",
@@ -394,7 +394,7 @@
           "command": [
             "wsl",
             "--cd",
-            "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry",
+            "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry",
             "--",
             "python3",
             "tests/structured/mcu/run.py",
@@ -412,7 +412,7 @@
           "command": [
             "wsl",
             "--cd",
-            "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry",
+            "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry",
             "--",
             "python3",
             "tests/structured/mcu/run.py",

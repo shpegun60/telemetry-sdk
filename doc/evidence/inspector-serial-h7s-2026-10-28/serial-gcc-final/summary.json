@@ -33,7 +33,7 @@
       "command": [
         "/usr/bin/cmake",
         "-S",
-        "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/inspector_serial",
+        "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/inspector_serial",
         "-B",
         "/mnt/c/Users/admin/.codex/artifacts/telemetry-inspector-serial-h7s-2026-10-28/serial-gcc-final-v4/build",
         "-G",

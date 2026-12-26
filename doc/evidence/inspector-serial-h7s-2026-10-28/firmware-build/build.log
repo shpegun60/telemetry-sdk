@@ -23,10 +23,10 @@ C:/Users/admin/STM32Cube/Repository/STM32Cube_FW_H7RS_V1.3.0/Drivers/CMSIS/Devic
 [19/26] Building CXX object CMakeFiles/telemetry-nucleo-h7s3.dir/C_/Users/admin/Documents/my_workspace/Qt/COBS/src/cobs/Decoder.cpp.obj
 [20/26] Building CXX object CMakeFiles/telemetry-nucleo-h7s3.dir/C_/Users/admin/Documents/my_workspace/Qt/COBS/src/cobs/Encoder.cpp.obj
 [21/26] Building CXX object CMakeFiles/telemetry-nucleo-h7s3.dir/main.cpp.obj
-[22/26] Building CXX object CMakeFiles/telemetry-nucleo-h7s3.dir/C_/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/lib/resource/protocol/Protocol.cpp.obj
-[23/26] Building CXX object CMakeFiles/telemetry-nucleo-h7s3.dir/C_/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/lib/telemetry/abi/StructuredAbi.cpp.obj
-[24/26] Building CXX object CMakeFiles/telemetry-nucleo-h7s3.dir/C_/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/lib/telemetry/model/Adapter.cpp.obj
-[25/26] Building CXX object CMakeFiles/telemetry-nucleo-h7s3.dir/C_/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/lib/integration/encoded/Dispatcher.cpp.obj
+[22/26] Building CXX object CMakeFiles/telemetry-nucleo-h7s3.dir/C_/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/lib/resource/protocol/Protocol.cpp.obj
+[23/26] Building CXX object CMakeFiles/telemetry-nucleo-h7s3.dir/C_/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/lib/telemetry/abi/StructuredAbi.cpp.obj
+[24/26] Building CXX object CMakeFiles/telemetry-nucleo-h7s3.dir/C_/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/lib/telemetry/model/Adapter.cpp.obj
+[25/26] Building CXX object CMakeFiles/telemetry-nucleo-h7s3.dir/C_/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/lib/integration/encoded/Dispatcher.cpp.obj
 [26/26] Linking CXX executable telemetry-nucleo-h7s3.elf
 Memory region         Used Size  Region Size  %age Used
 

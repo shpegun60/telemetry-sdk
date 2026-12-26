@@ -7,7 +7,7 @@
     {
       "variant": "Before",
       "optimization": "O2",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\dispatch-phases-h7s\\Before\\O2\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\dispatch-phases-h7s\\Before\\O2\\benchmark.elf",
       "elf_sha256": "98f76cdd86bab163213599d128d2846d7433eae6847d2b2b8955b376729f401d",
       "binary_sha256": "267b52859798ca4e65f87ac908b276a8c060ee3d1330679bd6338e5ffe4e73e4",
       "flash_bytes": 50812,
@@ -200,7 +200,7 @@
     {
       "variant": "Local",
       "optimization": "O2",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\dispatch-phases-h7s\\Local\\O2\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\dispatch-phases-h7s\\Local\\O2\\benchmark.elf",
       "elf_sha256": "686c0c07acdf971a7f2f582b6382930ad6322860239df68ef7cfabeb5dece736",
       "binary_sha256": "bf92a8ee3f11dac67e63e035b50e25d8a6a351c4fdb3c642427a16978a12753a",
       "flash_bytes": 50236,
@@ -393,7 +393,7 @@
     {
       "variant": "Pointer",
       "optimization": "O2",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\dispatch-phases-h7s\\Pointer\\O2\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\dispatch-phases-h7s\\Pointer\\O2\\benchmark.elf",
       "elf_sha256": "5ca837136cbada90ad46633c79be092c7db3377f8641b588c0e148152e03ed0e",
       "binary_sha256": "6be0c5a4dc2910cfb0e628dbee25339d0a75cbe674458c99ea7eedb7dfd57bbf",
       "flash_bytes": 50076,
@@ -586,7 +586,7 @@
     {
       "variant": "Context",
       "optimization": "O2",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\dispatch-phases-h7s\\Context\\O2\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\dispatch-phases-h7s\\Context\\O2\\benchmark.elf",
       "elf_sha256": "79ba73e090cdf00a1182b3ec3e968d6a77aed50722a24d26e5ba470fd3868817",
       "binary_sha256": "ce1723ae24ea189c876041d7bd0293107ef0551642a8d6f76c7cb1a8b0a8413f",
       "flash_bytes": 49908,
@@ -779,7 +779,7 @@
     {
       "variant": "Before",
       "optimization": "Os",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\dispatch-phases-h7s\\Before\\Os\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\dispatch-phases-h7s\\Before\\Os\\benchmark.elf",
       "elf_sha256": "c6942599a8d58efcf014b8cd8d335682967f0fc218ed8aa3e8c1f03c981c0c07",
       "binary_sha256": "dc19949c44e62bc7e6b072609fe2dfd2500414beac0d6cbbf9c2e83240e48e94",
       "flash_bytes": 50828,
@@ -972,7 +972,7 @@
     {
       "variant": "Local",
       "optimization": "Os",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\dispatch-phases-h7s\\Local\\Os\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\dispatch-phases-h7s\\Local\\Os\\benchmark.elf",
       "elf_sha256": "50141c409a5f04560f57f04f981b8022f92de63f0d9a2c0ae035b420ba0243d3",
       "binary_sha256": "b69a7bbb7adf7ab924e1da1aee34ff7c41549171308440e562631bb48842af9c",
       "flash_bytes": 50316,
@@ -1165,7 +1165,7 @@
     {
       "variant": "Pointer",
       "optimization": "Os",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\dispatch-phases-h7s\\Pointer\\Os\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\dispatch-phases-h7s\\Pointer\\Os\\benchmark.elf",
       "elf_sha256": "f6775890614485b41afb88153274a9aa8559464d5f97f97c161a158d1d00956b",
       "binary_sha256": "ee32623fd77689589448ac899ececbee2abe6ea553490d276244ad297a34eaf2",
       "flash_bytes": 50112,
@@ -1358,7 +1358,7 @@
     {
       "variant": "Context",
       "optimization": "Os",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\dispatch-phases-h7s\\Context\\Os\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\dispatch-phases-h7s\\Context\\Os\\benchmark.elf",
       "elf_sha256": "dd731c55370f465083dde8896514c6b42b8b1c2039bfaa113743a3a6b00ccf29",
       "binary_sha256": "615491a4057b765765887d19de2272397da8a2fc9fc600435abb03e584a0bb26",
       "flash_bytes": 50168,

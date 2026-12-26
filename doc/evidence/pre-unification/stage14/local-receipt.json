@@ -232,27 +232,27 @@
           "checks": 12230,
           "consumer_checks": 97,
           "big_probe_frames": {
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 320,
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 288,
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 288
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 320,
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 288,
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 288
           }
         },
         "Mixed-Os": {
           "checks": 12230,
           "consumer_checks": 97,
           "big_probe_frames": {
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 336,
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 304,
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 304
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 336,
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 304,
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 304
           }
         },
         "Mixed-Og": {
           "checks": 12230,
           "consumer_checks": 97,
           "big_probe_frames": {
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 368,
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 336,
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 336
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 368,
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 336,
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 336
           }
         },
         "Scale-O2": {
@@ -307,27 +307,27 @@
           "checks": 12230,
           "consumer_checks": 97,
           "big_probe_frames": {
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 240,
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 240,
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 240
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 240,
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 240,
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 240
           }
         },
         "Mixed-Os": {
           "checks": 12230,
           "consumer_checks": 97,
           "big_probe_frames": {
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 240,
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 240,
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 240
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 240,
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 240,
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 240
           }
         },
         "Mixed-Og": {
           "checks": 12230,
           "consumer_checks": 97,
           "big_probe_frames": {
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 240,
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 240,
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 240
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 240,
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 240,
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 240
           }
         },
         "Scale-O2": {
@@ -566,9 +566,9 @@
             }
           ],
           "big_probe_frames": {
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 216,
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 176,
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 192
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 216,
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 176,
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 192
           }
         },
         "Mixed-Os": {
@@ -665,9 +665,9 @@
             }
           ],
           "big_probe_frames": {
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 192,
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 152,
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 168
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 192,
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 152,
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 168
           }
         },
         "Mixed-Og": {
@@ -816,9 +816,9 @@
             }
           ],
           "big_probe_frames": {
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 192,
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 152,
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 168
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 192,
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 152,
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 168
           }
         },
         "Scale-O2": {
@@ -1148,9 +1148,9 @@
             }
           ],
           "big_probe_frames": {
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 216,
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 176,
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 192
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 216,
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 176,
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 192
           }
         },
         "Mixed-Os": {
@@ -1261,9 +1261,9 @@
             }
           ],
           "big_probe_frames": {
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 192,
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 152,
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 168
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 192,
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 152,
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 168
           }
         },
         "Mixed-Og": {
@@ -1396,9 +1396,9 @@
             }
           ],
           "big_probe_frames": {
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 192,
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 152,
-            "C:/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 168
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 192,
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 152,
+            "C:/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 168
           }
         },
         "Scale-O2": {
@@ -1713,9 +1713,9 @@
             }
           ],
           "big_probe_frames": {
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 216,
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 176,
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 192
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 216,
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 176,
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 192
           }
         },
         "Mixed-Os": {
@@ -1812,9 +1812,9 @@
             }
           ],
           "big_probe_frames": {
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 192,
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 152,
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 168
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 192,
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 152,
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 168
           }
         },
         "Mixed-Og": {
@@ -1957,9 +1957,9 @@
             }
           ],
           "big_probe_frames": {
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 192,
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 152,
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 168
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 192,
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 152,
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 168
           }
         },
         "Scale-O2": {
@@ -2301,9 +2301,9 @@
             }
           ],
           "big_probe_frames": {
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 216,
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 176,
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 192
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 216,
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 176,
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 192
           }
         },
         "Mixed-Os": {
@@ -2416,9 +2416,9 @@
             }
           ],
           "big_probe_frames": {
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 192,
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 152,
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 168
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 192,
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 152,
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 168
           }
         },
         "Mixed-Og": {
@@ -2549,9 +2549,9 @@
             }
           ],
           "big_probe_frames": {
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 192,
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 152,
-            "/mnt/c/Users/admin/Documents/my_workspace/stm32/triol/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 168
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:130:15:uint32_t mcu::{anonymous}::bigService(uint32_t)": 192,
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:124:15:uint32_t mcu::{anonymous}::bigCommand(uint32_t)": 152,
+            "/mnt/c/Users/admin/Documents/my_workspace/stm32/example/power_analyzer/telemetry/tests/structured/mcu/Mixed.cpp:116:15:uint32_t mcu::{anonymous}::bigRead(uint32_t)": 168
           }
         },
         "Scale-O2": {

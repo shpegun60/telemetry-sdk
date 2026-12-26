@@ -7,7 +7,7 @@
     {
       "variant": "Local0",
       "optimization": "O2",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\storage-policy-final\\Local0\\O2\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\storage-policy-final\\Local0\\O2\\benchmark.elf",
       "elf_sha256": "c191009aeb3a0f138d9c92fdcde2ccb17c4792557b51c8b408ecb5d6764354e0",
       "binary_sha256": "024edc3ba97dac71d85465f324d454cbef0ef9f13cb979cd275c2e375cf94e30",
       "flash_bytes": 52668,
@@ -199,7 +199,7 @@
     {
       "variant": "Local16",
       "optimization": "O2",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\storage-policy-final\\Local16\\O2\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\storage-policy-final\\Local16\\O2\\benchmark.elf",
       "elf_sha256": "b962522b628e8d73915119aef5e7849f5bf663b370434475ec3869f5d7344d62",
       "binary_sha256": "9d0d3cdf4bd34a79e92526f0a541ea0d0bc40ce4356cb8492bae80a66a943e8b",
       "flash_bytes": 51164,
@@ -391,7 +391,7 @@
     {
       "variant": "Local32",
       "optimization": "O2",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\storage-policy-final\\Local32\\O2\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\storage-policy-final\\Local32\\O2\\benchmark.elf",
       "elf_sha256": "98f76cdd86bab163213599d128d2846d7433eae6847d2b2b8955b376729f401d",
       "binary_sha256": "267b52859798ca4e65f87ac908b276a8c060ee3d1330679bd6338e5ffe4e73e4",
       "flash_bytes": 50812,
@@ -583,7 +583,7 @@
     {
       "variant": "Local64",
       "optimization": "O2",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\storage-policy-final\\Local64\\O2\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\storage-policy-final\\Local64\\O2\\benchmark.elf",
       "elf_sha256": "98a480b0615df56b7f04747056a451061ccb48569cfba9cdeddf21a90c577f92",
       "binary_sha256": "5fb1b780195f44d0d5b7913105c8cc2a7ac126eb42debd777567135b06290cbb",
       "flash_bytes": 50524,
@@ -775,7 +775,7 @@
     {
       "variant": "Local0",
       "optimization": "Os",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\storage-policy-final\\Local0\\Os\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\storage-policy-final\\Local0\\Os\\benchmark.elf",
       "elf_sha256": "5fcbf711da865dcd014ae798de894d5ff27b80fa94934116b7b492d163f80b76",
       "binary_sha256": "e687669fb1d9a66987eafac672b7016d6d7ca5917b3a37e2f9cfec405b92a36a",
       "flash_bytes": 52588,
@@ -967,7 +967,7 @@
     {
       "variant": "Local16",
       "optimization": "Os",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\storage-policy-final\\Local16\\Os\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\storage-policy-final\\Local16\\Os\\benchmark.elf",
       "elf_sha256": "514b5b1d31f49a89b98d48c7717937832082d0ec6666606f6ccb4faf38b8c6ed",
       "binary_sha256": "526283bef33d25ddf8205c3a093f871dc943fa1f05ee309646418f6ddcf73eeb",
       "flash_bytes": 51180,
@@ -1159,7 +1159,7 @@
     {
       "variant": "Local32",
       "optimization": "Os",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\storage-policy-final\\Local32\\Os\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\storage-policy-final\\Local32\\Os\\benchmark.elf",
       "elf_sha256": "c6942599a8d58efcf014b8cd8d335682967f0fc218ed8aa3e8c1f03c981c0c07",
       "binary_sha256": "dc19949c44e62bc7e6b072609fe2dfd2500414beac0d6cbbf9c2e83240e48e94",
       "flash_bytes": 50828,
@@ -1351,7 +1351,7 @@
     {
       "variant": "Local64",
       "optimization": "Os",
-      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\triol\\power_analyzer\\telemetry\\build\\storage-policy-final\\Local64\\Os\\benchmark.elf",
+      "elf": "C:\\Users\\admin\\Documents\\my_workspace\\stm32\\example\\power_analyzer\\telemetry\\build\\storage-policy-final\\Local64\\Os\\benchmark.elf",
       "elf_sha256": "80124fbfe3148cf3a1c27f40eaad51fe7648d90f8d2e926b0999abcf136cda83",
       "binary_sha256": "db2a402fbe4abee48c508d0c28ea675462896a1ccafaf6ba5e9b873c465750dc",
       "flash_bytes": 50476,
