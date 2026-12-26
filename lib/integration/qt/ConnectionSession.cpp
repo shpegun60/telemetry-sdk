@@ -4,6 +4,8 @@
  * @author Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT
  */
 #include <integration/qt/ConnectionSession.hpp>
+#include <integration/qt/DescriptionChanges.hpp>
+#include <integration/qt/DeviceTypes.hpp>
 #include <integration/qt/TcpTransport.hpp>
 #include <wire/IdentityWire.hpp>
 #include <wire/ModbusMapWire.hpp>
@@ -51,6 +53,21 @@ struct ConnectionSession::Impl {
 	// A transport error that came while a pass was running (a nested event
 	// loop in a completion delivers it): the pass retires with it when it ends.
 	QString deferredError;
+
+	// The types a connection is held to, and the device refused for them.
+	struct Types {
+		QString name;
+		// setTypes() was called; name counts then, "" included.
+		bool said = false;
+		// The description this connection must have; empty when it is held to none.
+		QByteArray required;
+		// A device is being refused: its identity is read, so that the refusal can
+		// name it, on a connection that is nobody else's. It still counts as connecting.
+		bool refusing = false;
+		ConnectionSession::RefusedDevice device;
+		QString unread;
+		std::optional<ConnectionSession::RefusedDevice> refused;
+	} types;
 
 	// The device's identity file: Stat, then Read until its end, one request
 	// at a time. Completions only record; progress() submits the next step,
@@ -267,7 +284,7 @@ struct ConnectionSession::Impl {
 
 	void publishProgress()
 	{
-		if (owner)
+		if (owner && !types.refusing)
 			Q_EMIT owner->progressed();
 	}
 
@@ -294,7 +311,7 @@ struct ConnectionSession::Impl {
 		deferredError.clear();
 		timer.stop();
 		++generation;
-		connected = opening = false;
+		connected = opening = types.refusing = false;
 		if (current && owner)
 			Q_EMIT owner->aboutToRetire();
 		closeNative();
@@ -688,6 +705,9 @@ struct ConnectionSession::Impl {
 	// with no watch, or another session's - is handed on (SUB-2).
 	void pushed(const QByteArray& bytes, qint64 arrivalNs)
 	{
+		// Values nobody asked for, of a device that is not to be used.
+		if (types.refusing)
+			return;
 		const std::span<const std::byte> frame{
 		    reinterpret_cast<const std::byte*>(bytes.constData()),
 		    static_cast<std::size_t>(bytes.size())};
@@ -1075,9 +1095,20 @@ struct ConnectionSession::Impl {
 			};
 
 			const Step step{owner->d, read.epoch};
-			const auto submitted = read.step == IdentityRead::Step::Stat
-			                           ? files::stat(*owner, read.index, step)
-			                           : files::read(*owner, read.index, read.cursor, step);
+			// Of a device being refused past the session, which lets nobody through.
+			const auto ask = [&](auto& files, std::uint32_t timeoutMs) {
+				return read.step == IdentityRead::Step::Stat
+				           ? files::stat(files, read.index, step, timeoutMs)
+				           : files::read(files, read.index, read.cursor, step, timeoutMs);
+			};
+			const auto submitted =
+			    types.refusing
+			        ? ask(filesOnly->client,
+			              static_cast<std::uint32_t>(
+			                  exchangeTimeout > 0 ? exchangeTimeout : defaultExchangeTimeoutMs))
+			        : ask(*owner, 30000);
+			if (submitted && types.refusing)
+				owner->pumpSoon();
 			if (submitted) {
 				read.due = false;
 				read.inFlight = true;
@@ -1140,7 +1171,7 @@ struct ConnectionSession::Impl {
 				          QStringLiteral("the request could not be sent"));
 			}
 		}
-		if (read.changed && owner) {
+		if (read.changed && owner && !types.refusing) {
 			read.changed = false;
 			Q_EMIT owner->identityChanged();
 		}
@@ -1150,8 +1181,110 @@ struct ConnectionSession::Impl {
 
 	void fail(QString reason)
 	{
-		error = std::move(reason);
+		// Lost while it was being refused: it is refused all the same.
+		error = types.refusing ? refusal() : std::move(reason);
 		retire();
+	}
+
+	// The description the next connection must have, empty for none, or why none
+	// may be opened.
+	QString required(QByteArray& descriptor) const
+	{
+		const auto sets = deviceTypes();
+		if (types.said ? types.name.isEmpty() : sets.isEmpty())
+			return {};
+		QStringList names;
+		qsizetype found = 0;
+		for (const auto& set : sets) {
+			names.append(set.name);
+			if (types.said ? set.name == types.name : sets.size() == 1) {
+				descriptor = set.descriptor;
+				++found;
+			}
+		}
+		if (found == 1)
+			return {};
+		const auto all = names.join(QStringLiteral(", "));
+		if (found > 1)
+			return QStringLiteral("This program has two sets of types called \"%1\": give one of "
+			                      "them another name")
+			    .arg(types.name);
+		if (!types.said)
+			return QStringLiteral("This program has the types of several devices: %1. Say which of "
+			                      "them this connection is for (types), or \"\" for a device used "
+			                      "by its names")
+			    .arg(all);
+		return names.isEmpty()
+		           ? QStringLiteral("This program has no types called \"%1\": it was built "
+		                            "without any")
+		                 .arg(types.name)
+		           : QStringLiteral("This program has no types called \"%1\", it has: %2")
+		                 .arg(types.name, all);
+	}
+
+	// Not the device the types were made for. bytes is its description; unread, when
+	// given, says why it has none to compare. The connection never becomes ready: one
+	// more file is read, the identity, and it ends (refusal()).
+	void refuse(QByteArray bytes, QString unread = {})
+	{
+		types.device = {};
+		types.unread = std::move(unread);
+		if (types.unread.isEmpty()) {
+			const auto changes = descriptionChanges(types.required, bytes);
+			types.unread = changes.problem;
+			types.device.otherDevice = changes.otherDevice;
+			if (changes.problem.isEmpty())
+				types.device.descriptor = std::move(bytes);
+		}
+		// The number offered may be the device's session by now: never offer it again.
+		if (lastSession != std::numeric_limits<quint32>::max())
+			++lastSession;
+		auto storage = std::make_shared<FilesOnlyStorage>();
+		const bool readable = storage->admit() && transport && transport->restrictToFiles() &&
+		                      transport->supportsResourceReplies();
+		types.refusing = true;
+		if (readable) {
+			filesOnly = std::move(storage);
+			connected = true;
+			opening = false;
+			beginIdentity();
+		}
+		if (!readable || identityState != ConnectionSession::IdentityState::Reading) {
+			fail({});
+			return;
+		}
+		rearm();
+		if (owner)
+			owner->pumpSoon();
+	}
+
+	// The device refused is known as far as it told: keeps it, and says it in words.
+	QString refusal()
+	{
+		auto& device = types.device;
+		device.name = identityName;
+		device.model = identityModel;
+		device.firmware = identityFirmware;
+		types.refused = device;
+		// What was read for the refusal was never the session's to show.
+		identityRead = {};
+		identityState = ConnectionSession::IdentityState::Absent;
+		if (!types.unread.isEmpty())
+			return QStringLiteral(
+			           "This program was built with the types of its device, and this one "
+			           "has no description to compare them with: ") +
+			       types.unread;
+		auto who = device.name;
+		if (who.isEmpty())
+			who = device.model.isEmpty()
+			          ? QStringLiteral("a device without a name")
+			          : QStringLiteral("a device without a name (%1)").arg(device.model);
+		if (!device.firmware.isEmpty())
+			who += QStringLiteral(", firmware ") + device.firmware;
+		return (device.otherDevice
+		            ? QStringLiteral("This is another device: ")
+		            : QStringLiteral("This program was built for another firmware. Connected: ")) +
+		       who;
 	}
 
 	static QString describe(ConnectionSession::Limitation limitation, quint64 size)
@@ -1231,30 +1364,56 @@ struct ConnectionSession::Impl {
 		using R = DescriptorBootstrap::Refusal;
 		using L = ConnectionSession::Limitation;
 		discoveredPaths = transport->discoveredPaths();
+		auto reason = L::None;
+		QString detail;
 		switch (transport->discoveryRefusal()) {
 			case R::NoDescriptor:
-				enterFilesOnly(L::NoDescriptor);
-				return;
+				reason = L::NoDescriptor;
+				break;
 			case R::DescriptorUnreadable:
-				enterFilesOnly(L::DescriptorUnreadable);
-				return;
+				reason = L::DescriptorUnreadable;
+				break;
 			case R::DescriptorSize:
-				enterFilesOnly(L::DescriptorSize);
-				return;
+				reason = L::DescriptorSize;
+				break;
 			case R::DescriptorLength:
-				enterFilesOnly(
-				    L::DescriptorRejected,
-				    QStringLiteral("Telemetry is not available: /telemetry/descriptor.bin "
-				                   "did not have the length the device listed"));
-				return;
+				reason = L::DescriptorRejected;
+				detail = QStringLiteral("Telemetry is not available: /telemetry/descriptor.bin "
+				                        "did not have the length the device listed");
+				break;
 			case R::Capability:
-				enterFilesOnly(L::Capability);
-				return;
+				reason = L::Capability;
+				break;
 			case R::None:
 			case R::Protocol:
-				break;
+				fail(QStringLiteral("Invalid Descriptor discovery reply"));
+				return;
 		}
-		fail(QStringLiteral("Invalid Descriptor discovery reply"));
+		// Nothing was compared, so with types nothing of the device is open, its files neither.
+		if (types.required.isEmpty())
+			enterFilesOnly(reason, std::move(detail));
+		else
+			refuse({}, detail.isEmpty() ? describe(reason, transport->refusedDescriptorSize())
+			                            : std::move(detail));
+	}
+
+	// The session to recover is over once its peer has gone through a new
+	// opening. This named server profile serializes each client and completes
+	// old native work before allowing the next full Resource transcript; TCP
+	// closure alone never supplies this remote supersession proof. Says why
+	// that cannot be taken as shown.
+	QString supersedeRetired()
+	{
+		if (!retired)
+			return {};
+		if (target != retiredTarget || transport->peerAddress() != retiredAddress)
+			return QStringLiteral("Reconnect the previous peer to finish session recovery");
+		if (!retired->inspector.confirmQuiescence({retired->inspector.session(), true, true, true}))
+			return QStringLiteral("Previous session recovery could not be confirmed");
+		retired.reset();
+		retiredTarget.clear();
+		retiredAddress.clear();
+		return {};
 	}
 
 	void descriptor(quint64 epoch, QByteArray bytes)
@@ -1263,6 +1422,17 @@ struct ConnectionSession::Impl {
 			return;
 		working = true;
 		discoveredPaths = transport->discoveredPaths();
+		if (!types.required.isEmpty() && bytes != types.required) {
+			// The device itself went through the opening: what was lost with the
+			// session before is over, and another device may be connected next.
+			(void)supersedeRetired();
+			working = false;
+			if (!owner || closeRequested)
+				retire();
+			else
+				refuse(std::move(bytes));
+			return;
+		}
 		std::shared_ptr<ConnectionStorage> candidate;
 		QString failure;
 		// A failure of the device's own files leaves its files readable.
@@ -1326,21 +1496,8 @@ struct ConnectionSession::Impl {
 					candidate->batch = parsed.value;
 			}
 		}
-		if (failure.isEmpty() && retired) {
-			// This named server profile serializes each client and completes old
-			// native work before allowing the next full Resource transcript. TCP
-			// closure alone never supplies this remote supersession proof.
-			if (target != retiredTarget || transport->peerAddress() != retiredAddress)
-				failure = QStringLiteral("Reconnect the previous peer to finish session recovery");
-			else if (!retired->inspector.confirmQuiescence(
-			             {retired->inspector.session(), true, true, true}))
-				failure = QStringLiteral("Previous session recovery could not be confirmed");
-			else {
-				retired.reset();
-				retiredTarget.clear();
-				retiredAddress.clear();
-			}
-		}
+		if (failure.isEmpty())
+			failure = supersedeRetired();
 		if (failure.isEmpty())
 			failure = candidate->admitSession(lastSession + 1);
 		if (!failure.isEmpty() && limited != ConnectionSession::Limitation::None && owner &&
@@ -1435,6 +1592,10 @@ struct ConnectionSession::Impl {
 				    "A request to the device was lost on the connection; connect again"));
 			} else {
 				advanceIdentity();
+				if (types.refusing && identityState != ConnectionSession::IdentityState::Reading) {
+					fail({});
+					return;
+				}
 				if ((moved.settled || moved.completed) && owner)
 					owner->pumpSoon();
 			}
@@ -1535,6 +1696,7 @@ bool ConnectionSession::connectTcpReference(const QString& inputHost, quint16 in
 	if (numeric.setAddress(normalized))
 		normalized = numeric.toString().toLower();
 	if (normalized.isEmpty() || !inputPort) {
+		state->types.refused.reset();
 		state->error = QStringLiteral("A host, nonzero port and unused session ID are required");
 		state->notify();
 		return false;
@@ -1550,10 +1712,15 @@ bool ConnectionSession::connectTransport(std::unique_ptr<SessionTransport> given
 	const auto state = d;
 	if (state->terminal || state->working || state->retiring)
 		return false;
+	state->types.refused.reset();
 	const auto target = given ? given->target() : QString{};
-	if (target.isEmpty() || state->lastSession == std::numeric_limits<quint32>::max()) {
-		state->error =
-		    QStringLiteral("A transport with a target and an unused session ID are required");
+	QByteArray required;
+	auto refusal =
+	    target.isEmpty() || state->lastSession == std::numeric_limits<quint32>::max()
+	        ? QStringLiteral("A transport with a target and an unused session ID are required")
+	        : state->required(required);
+	if (!refusal.isEmpty()) {
+		state->error = std::move(refusal);
 		state->notify();
 		return false;
 	}
@@ -1571,6 +1738,7 @@ bool ConnectionSession::connectTransport(std::unique_ptr<SessionTransport> given
 		return false;
 	}
 	state->target = target;
+	state->types.required = std::move(required);
 	state->error.clear();
 	state->limitation = Limitation::None;
 	state->discoveredPaths.clear();
@@ -1703,7 +1871,26 @@ bool ConnectionSession::ready() const
 
 bool ConnectionSession::connecting() const
 {
-	return d->opening;
+	return d->opening || d->types.refusing;
+}
+
+void ConnectionSession::setTypes(const QString& name)
+{
+	d->types.name = name;
+	d->types.said = true;
+}
+
+QString ConnectionSession::types() const
+{
+	if (d->types.said)
+		return d->types.name;
+	const auto sets = deviceTypes();
+	return sets.size() == 1 ? sets.first().name : QString{};
+}
+
+std::optional<ConnectionSession::RefusedDevice> ConnectionSession::refusedDevice() const
+{
+	return d->types.refused;
 }
 
 bool ConnectionSession::recoveryRequired() const
@@ -2228,7 +2415,7 @@ bool ConnectionSession::filesSupported() const noexcept
 
 bool ConnectionSession::filesOnly() const noexcept
 {
-	return d->connected && d->filesOnly && d->transport;
+	return d->connected && d->filesOnly && d->transport && !d->types.refusing;
 }
 
 ConnectionSession::Limitation ConnectionSession::limitation() const noexcept

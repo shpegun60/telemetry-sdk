@@ -211,6 +211,46 @@ public:
 	// recovered is recovered only with the same target. False, with
 	// lastError() saying why, when nothing was opened.
 	bool connectTransport(std::unique_ptr<SessionTransport> transport);
+
+	// The types of the device (DeviceTypes.hpp). In a program that was built with
+	// them every connection, the first and each one after it, begins with the
+	// device's description held against the one the types were made from. When the
+	// two are not the same the device is refused as a whole: ready() stays false, and
+	// no value was read or written, no Command or Service called and nothing
+	// subscribed to. What such a device has been asked for is its list of files,
+	// its description, its capability files, its identity, and to take the
+	// session's number. The session does not connect again by itself, and there
+	// is no switch to go on all the same.
+	//
+	// Which set, for a program that has several: its name. A program with one set
+	// need not say it: every connection takes that one. With two or more
+	// connecting is refused until it is said. "" is none, on purpose: a device
+	// used by its names beside one with types. A connection keeps what was said
+	// when it began. A program without types compares nothing. May still change.
+	void setTypes(const QString& name);
+	// The set's name: the one said, or the program's only one; empty otherwise.
+	// May still change.
+	QString types() const;
+
+	// The device the last connection was refused for, since it is not the one the
+	// types were made for. May still change.
+	struct RefusedDevice {
+		// Its description, whole, to compare (DescriptionChanges.hpp) or to keep.
+		// Empty when it has none that can be read: lastError() says so.
+		QByteArray descriptor;
+		// From its identity; each empty when the device does not say it.
+		QString name, model, firmware;
+		// Another product, not another firmware of the same one
+		// (DescriptionChanges::otherDevice).
+		bool otherDevice = false;
+	};
+
+	// There from the moment that connection has ended, with lastError() saying the
+	// same in English, until the next one is asked for. Whoever connects again
+	// after an error does not while this has a value: the device would be refused
+	// again. May still change.
+	std::optional<RefusedDevice> refusedDevice() const;
+
 	Q_INVOKABLE void disconnect();
 	Q_INVOKABLE void close();
 	bool ready() const;
