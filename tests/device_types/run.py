@@ -89,7 +89,8 @@ def main():
         if not condition:
             raise RuntimeError(words + (':\n' + text[-6000:] if text else ''))
 
-    flags = '-fsanitize=address,undefined -fno-omit-frame-pointer' if args.sanitize else ''
+    # With the library's own bounds as well: a read past a part of a description may stay inside the whole.
+    flags = '-fsanitize=address,undefined -fno-omit-frame-pointer -D_GLIBCXX_ASSERTIONS' if args.sanitize else ''
     common = ['-G', 'Ninja', '-DCMAKE_CXX_COMPILER=' + str(compiler), '-DCMAKE_MAKE_PROGRAM=' + str(ninja),
               '-DPython3_EXECUTABLE=' + sys.executable]
     if args.sanitize:
@@ -124,6 +125,8 @@ def main():
         run('descriptions', [out / 'consumer-build' / ('changes' + suffix), '--write', descriptions])
         same_words(descriptions, lambda a, b: run(f'changes-{a.stem}-{b.stem}', [
             out / 'consumer-build' / ('changes' + suffix), a, b]), need)
+        random_pairs(out / 'pairs.bin', lambda file: run('changes-pairs', [
+            out / 'consumer-build' / ('changes' + suffix), '--pairs', file]), need)
 
         typed = consumer / 'typed'
         for place, name in (('two/thermostat', 'right'), ('two/pump', 'pump'), ('one', 'right'), ('awkward', 'awkward')):
@@ -192,6 +195,29 @@ def same_words(descriptions, lines, need):
              '\n'.join(('program:', *shown, 'build:', *built)))
         several += len(built)
     need(several > 300, 'too few changes compared')
+
+
+def random_pairs(file, lines, need):
+    """A thousand pairs whose types, sizes, counts and nesting changed under names that stayed: the program
+    and the build say the same of each, and nothing that did not change."""
+    from tools.telemetry_codegen.changes import changes, line
+    from tools.telemetry_codegen.schema import load_schema
+    import pairs
+    made = list(pairs.pairs(1000, 'device types'))
+    pairs.write(file, made)
+    told = re.split(r'^# ', lines(file), flags=re.M)[1:]
+    need(len(told) == len(made), 'not every pair was compared')
+    several = 0
+    for number, ((was, now), shown) in enumerate(zip(made, told)):
+        problem, *shown = shown.splitlines()
+        rows = changes(load_schema(was), load_schema(now))
+        built = [line(row) for row in rows]
+        need(not problem and shown == built, f'pair {number} is told apart in other words',
+             '\n'.join((f'program: {problem}', *shown, 'build:', *built)))
+        untrue = [line(row) for row in rows if row.what not in ('added', 'gone', 'order', 'other') and row.was == row.now]
+        need(not untrue, f'pair {number}: told as changed, and is as it was', '\n'.join(untrue))
+        several += len(built)
+    need(several > 4000, 'too few changes made')
 
 
 def places(project, mark):

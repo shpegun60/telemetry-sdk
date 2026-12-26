@@ -147,6 +147,20 @@ class ChangeTests(unittest.TestCase):
         self.assertEqual(self.lines(place(-0.0, "m"), place(0.0, "m")),
                          ["room/Place.depth has the range 0 to 1 now, was -0 to 1"])
 
+    def test_a_list_of_names_of_another_size(self):
+        """The same default over other bytes is no change; the type has its row."""
+        def modes(code, width, default):
+            types = [limits.golden.enum_type(12, code, width, [(0, "Off"), (1, "Auto")], name="Mode"),
+                     limits.golden.type_record(13, 4, 2 * width, limits.golden.u32(12, 2))]
+            one = bytes([default]) + bytes(width - 1)
+            return limits.tree(types, [("g", 0, [(12, "Mode", 3, {limits.DEFAULT: one}),
+                                                 (13, "Modes", 3, {limits.DEFAULT: one + one})], [], [])], True)
+        for default in (0, 1):
+            self.assertEqual(self.lines(modes(4, 2, default), modes(2, 1, default)),
+                             ["g/Mode is u8 now, was u16", "g/Modes is u8 now, was u16"])
+            self.assertEqual(self.lines(modes(2, 1, default), modes(4, 2, default)),
+                             ["g/Mode is u16 now, was u8", "g/Modes is u16 now, was u8"])
+
     def test_every_fixture_against_every_other(self):
         """No two descriptions are told as the same, and none ends in an exception."""
         fixtures = [room(), limits.device(), limits.device(False), limits.hostile(), limits.hostile(False), limits.flat(),

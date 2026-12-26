@@ -8,6 +8,7 @@
  * built; tests/device_types holds the two to each other.
  */
 #include <integration/qt/DescriptionChanges.hpp>
+#include <QtCore/QSet>
 #include <telemetry/runtime/OwnedSchema.hpp>
 #include <telemetry/runtime/detail/LimitAreas.hpp>
 
@@ -107,7 +108,9 @@ const char* scalarName(ScalarCode code)
 	return index < std::size(names) ? names[index] : "?";
 }
 
-// What a device declares for one value: each as the descriptor has it, empty when it does not.
+// What a device declares for one value: each as the descriptor has it, empty when it does not. It is
+// read by the types of the same description, never by those of the other: the two may give one name
+// another number of bytes.
 struct Limits {
 	Bytes range, unit, step, byDefault;
 };
@@ -275,20 +278,26 @@ public:
 		return text;
 	}
 
-	// An enum's list: "Off (0), Auto (1)"; of a long one how many, and those the other lacks.
-	QString namesText(const runtime::RuntimeType& of,
-	                  std::span<const runtime::RuntimeEnumEntry> other) const
+	// An enum's list, each as "Auto (1)", made once. The number is part of it as it reads: the bits
+	// of -1 are others in another size.
+	const QStringList& names(TypeId id) const
 	{
-		const auto entries = schema().enumEntries(of.id);
+		const auto [found, added] = names_.try_emplace(id);
+		if (added)
+			for (const auto& entry : schema().enumEntries(id))
+				found->second.append(entryText(type(id), entry));
+		return found->second;
+	}
+
+	// The list in words; of a long one how many, and those the other lacks.
+	static QString namesText(const QStringList& entries, const QStringList& other)
+	{
 		const bool whole = entries.size() <= shownItems;
-		std::unordered_map<std::uint64_t, std::string_view> there;
-		for (const auto& entry : other)
-			there.emplace(entry.codeBits, entry.name);
+		const QSet<QString> there(other.cbegin(), other.cend());
 		QStringList names;
 		for (const auto& entry : entries) {
-			const auto found = there.find(entry.codeBits);
-			if (whole || found == there.end() || found->second != entry.name)
-				names.append(entryText(of, entry));
+			if (whole || !there.contains(entry))
+				names.append(entry);
 			if (!whole && names.size() == shownOfMore)
 				break;
 		}
@@ -455,6 +464,7 @@ private:
 	const runtime::OwnedSchema owned_;
 	std::vector<Named> endpoints_;
 	std::unordered_map<std::string, std::vector<std::uint32_t>> byPath_;
+	mutable std::unordered_map<TypeId, QStringList> names_;
 	mutable const runtime::RuntimeMember* members_ = nullptr;
 	mutable const runtime::RuntimeEnumEntry* entries_ = nullptr;
 };
@@ -543,9 +553,11 @@ private:
 				row(What::Type, path, wasType == isType ? kindName(wasInner.kind) : wasType,
 				    wasType == isType ? kindName(isInner.kind) : isType);
 		} else if (wasInner.kind == TypeKind::Enum && !same(innerA, innerB)) {
-			if (!sameNames(innerA, innerB))
-				row(What::Type, path, was_.namesText(wasInner, is_.schema().enumEntries(innerB)),
-				    is_.namesText(isInner, was_.schema().enumEntries(innerA)));
+			const auto& wasNames = was_.names(innerA);
+			const auto& isNames = is_.names(innerB);
+			if (wasNames != isNames)
+				row(What::Type, path, Side::namesText(wasNames, isNames),
+				    Side::namesText(isNames, wasNames));
 			else if (!same(wasInner.relatedTypeId, isInner.relatedTypeId))
 				row(What::Type, path, was_.typeText(wasInner.relatedTypeId),
 				    is_.typeText(isInner.relatedTypeId));
@@ -592,14 +604,12 @@ private:
 	{
 		if (!sameBytes(before.unit, now.unit))
 			row(What::Unit, path, was_.unitText(before.unit), is_.unitText(now.unit));
-		// Of the same numbers the bytes tell; of another type what is written does.
-		const bool sameNumbers = was_.number(a) == is_.number(b);
+		// What is written tells, and each side writes its own bytes by its own types.
 		const auto compare = [&](What what, Bytes x, Bytes y, auto text) {
-			if (sameNumbers && sameBytes(x, y))
-				return;
 			const auto was = text(was_, a, x), is = text(is_, b, y);
-			if (was != is || (sameNumbers && !otherType))
+			if (was != is)
 				row(what, path, was, is);
+			return was == is;
 		};
 		compare(What::Range, before.range, now.range, [](const Side& side, TypeId id, Bytes item) {
 			return side.rangeText(id, item);
@@ -612,27 +622,61 @@ private:
 		if (otherType &&
 		    (was_.type(a).kind != TypeKind::Scalar || is_.type(b).kind != TypeKind::Scalar))
 			return;
-		// Where a long array is cut its first other element is told, with its place.
-		const auto& type = was_.type(a);
-		if (type.kind == TypeKind::Array && !before.byDefault.empty() && !now.byDefault.empty() &&
-		    was_.valueText(a, before.byDefault) == is_.valueText(b, now.byDefault)) {
-			const auto x = before.byDefault, y = now.byDefault;
-			const auto at = static_cast<std::size_t>(
-			    std::mismatch(x.begin(), x.end(), y.begin(), y.end()).first - x.begin());
-			const std::size_t size = was_.type(type.relatedTypeId).wireBytes;
-			if (at == x.size())
-				return;
-			const auto place = QStringLiteral(" at [%1]").arg(at / size);
-			const auto first = at / size * size;
-			row(What::Default, path,
-			    was_.valueText(type.relatedTypeId, x.subspan(first, size)) + place,
-			    is_.valueText(is_.type(b).relatedTypeId, y.subspan(first, size)) + place);
-			return;
+		const bool alike = compare(What::Default, before.byDefault, now.byDefault,
+		                           [](const Side& side, TypeId id, Bytes item) {
+			                           return side.valueText(id, item);
+		                           });
+		// A long one is cut: what is otherwise further on is told, with its place.
+		Difference found;
+		if (alike && !before.byDefault.empty() && !now.byDefault.empty() &&
+		    firstOther(a, before.byDefault, b, now.byDefault, found)) {
+			const auto place =
+			    QStringLiteral(" at ") + found.place.mid(found.place.startsWith(QLatin1Char('.')));
+			row(What::Default, path, found.was + place, found.is + place);
 		}
-		compare(What::Default, before.byDefault, now.byDefault,
-		        [](const Side& side, TypeId id, Bytes item) {
-			        return side.valueText(id, item);
-		        });
+	}
+
+	struct Difference {
+		QString place, was, is;
+	};
+
+	// The first number or name in which two values differ, and where: "[3].gain". Each goes by its
+	// own types and its own bytes. What only one of them has is told as a change of the type.
+	bool firstOther(TypeId a, Bytes x, TypeId b, Bytes y, Difference& found)
+	{
+		if (same(a, b) && sameBytes(x, y))
+			return false;
+		const auto& of = was_.type(a);
+		const auto& to = is_.type(b);
+		if (of.kind != to.kind)
+			return false;
+		if (of.kind == TypeKind::Array) {
+			const std::size_t wasSize = was_.type(of.relatedTypeId).wireBytes;
+			const std::size_t isSize = is_.type(to.relatedTypeId).wireBytes;
+			for (std::uint32_t i = 0; i < std::min(of.elementCount, to.elementCount); ++i)
+				if (firstOther(of.relatedTypeId, x.subspan(i * wasSize, wasSize), to.relatedTypeId,
+				               y.subspan(i * isSize, isSize), found)) {
+					found.place.prepend(QStringLiteral("[%1]").arg(i));
+					return true;
+				}
+			return false;
+		}
+		if (of.kind == TypeKind::Struct) {
+			const auto wasMembers = was_.schema().members(a), isMembers = is_.schema().members(b);
+			for (const auto& both : pair(a, b).both) {
+				const auto& p = wasMembers[both.was];
+				const auto& q = isMembers[both.is];
+				if (firstOther(p.typeId, x.subspan(p.wireOffset, was_.type(p.typeId).wireBytes),
+				               q.typeId, y.subspan(q.wireOffset, is_.type(q.typeId).wireBytes),
+				               found)) {
+					found.place.prepend(QLatin1Char('.') + utf8(p.name));
+					return true;
+				}
+			}
+			return false;
+		}
+		found = {{}, was_.valueText(a, x), is_.valueText(b, y)};
+		return found.was != found.is;
 	}
 
 	// Whether two types are the same to the last limit, whatever their numbers are.
@@ -644,14 +688,6 @@ private:
 		const bool found = compareTypes(was_.type(a), is_.type(b));
 		same_.emplace(key, found);
 		return found;
-	}
-
-	bool sameNames(TypeId a, TypeId b) const
-	{
-		const auto x = was_.schema().enumEntries(a), y = is_.schema().enumEntries(b);
-		return std::equal(x.begin(), x.end(), y.begin(), y.end(), [](const auto& p, const auto& q) {
-			return p.codeBits == q.codeBits && p.name == q.name;
-		});
 	}
 
 	bool compareTypes(const runtime::RuntimeType& a, const runtime::RuntimeType& b)
@@ -668,7 +704,8 @@ private:
 			case TypeKind::Array:
 				return a.elementCount == b.elementCount && same(a.relatedTypeId, b.relatedTypeId);
 			case TypeKind::Enum:
-				return same(a.relatedTypeId, b.relatedTypeId) && sameNames(a.id, b.id);
+				return same(a.relatedTypeId, b.relatedTypeId) &&
+				       was_.names(a.id) == is_.names(b.id);
 			case TypeKind::Struct: {
 				const auto x = was_.schema().members(a.id), y = is_.schema().members(b.id);
 				return std::equal(x.begin(), x.end(), y.begin(), y.end(),

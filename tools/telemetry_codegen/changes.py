@@ -8,7 +8,7 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 from typing import NamedTuple
 
 from . import table
-from .parser import LIMIT_KEYS, limit_item, number_code
+from .parser import LIMIT_KEYS
 from .values import ARRAY, ENUM, SCALAR, STRUCT, innermost, range_text, step_text, value_text, visible
 
 SHOWN_ITEMS, SHOWN_OF_MORE, SHOWN_TEXT = 8, 4, 160
@@ -77,36 +77,14 @@ def _kind_name(kind):
     return ("nothing", "a number", "a list of names", "a struct", "an array")[kind]
 
 
-def _field_bytes(schema, endpoint):
-    """What a Field declares, each limit as the bytes the descriptor has for it."""
-    if endpoint.category != 1:
-        return {}
-    first = schema.raw["catalogs"][0][endpoint.catalog_index]["first"]
-    items = schema.raw["endpoints"][0][first + (endpoint.id & 0xffff)].get("attributes", ())
-    return {LIMIT_KEYS[tag]: value for tag, value in items if tag in LIMIT_KEYS}
-
-
-def _member_bytes(schema, type_id):
-    """The same for the members of a struct type, by member index."""
-    item, found = schema.types[type_id], {}
-    count = len(item["members"])
-    for tag, value in item.get("attributes", ()):
-        at = (count + 7) // 8
-        for index, (child, _) in enumerate(item["members"]) if tag in LIMIT_KEYS else ():
-            if value[index >> 3] >> (index & 7) & 1:
-                size, _ = limit_item(schema.types, tag, child, value, at, len(value))
-                found.setdefault(index, {})[LIMIT_KEYS[tag]] = value[at:at + size]
-                at += size
-    return found
-
-
 def _shown(schema, type_id, value):
     text = value_text(schema.types, type_id, value, whole=False)
     return text[:SHOWN_TEXT] + "..." if len(text) > SHOWN_TEXT else text
 
 
-# No limits: as values and as bytes.
-NONE = ({}, {})
+def _as_it_was(was, now):
+    """Two numbers that are written alike, found without writing them: -0 is not 0."""
+    return was == now and (was != 0 or str(was) == str(now))
 
 
 class _Comparison:
@@ -144,13 +122,12 @@ class _Comparison:
             if a.capabilities != b.capabilities:
                 self.row("access", path, *("read and written" if each.capabilities == 3 else "only read"
                                            for each in (a, b)))
-            self.value(path, a.value_type, (self.was.field_limits(a), _field_bytes(self.was, a)),
-                       b.value_type, (self.now.field_limits(b), _field_bytes(self.now, b)))
+            self.value(path, a.value_type, self.was.field_limits(a), b.value_type, self.now.field_limits(b))
         else:
-            self.value(path, a.request_type, NONE, b.request_type, NONE, told)
+            self.value(path, a.request_type, {}, b.request_type, {}, told)
             if a.category == 3:
                 self.answer = True
-                self.value(path, a.response_type, NONE, b.response_type, NONE, told)
+                self.value(path, a.response_type, {}, b.response_type, {}, told)
                 self.answer = False
         if not self.same_attributes(("", "field", "command", "service")[a.category], a.id, b.id):
             self.row("other", path)
@@ -178,8 +155,7 @@ class _Comparison:
 
     def members(self, path, within, a, b):
         x, y = self.was.types[a]["members"], self.now.types[b]["members"]
-        was_limits, now_limits = ([schema.member_limits(type_id), _member_bytes(schema, type_id)]
-                                  for schema, type_id in ((self.was, a), (self.now, b)))
+        was_limits, now_limits = self.was.member_limits(a), self.now.member_limits(b)
         places = {name: index for index, (_, name) in enumerate(y)}
         gone, last, moved = [], 0, False
         for index, (child, name) in enumerate(x):
@@ -188,8 +164,7 @@ class _Comparison:
                 gone.append((child, name))
                 continue
             moved, last = moved or at < last, max(last, at)
-            self.value(f"{within}.{name}", child, [each.get(index, {}) for each in was_limits],
-                       y[at][0], [each.get(at, {}) for each in now_limits])
+            self.value(f"{within}.{name}", child, was_limits.get(index, {}), y[at][0], now_limits.get(at, {}))
         for child, name in gone:
             self.row("gone", f"{within}.{name}", _type_text(self.was, child))
         for name, at in places.items():
@@ -200,37 +175,49 @@ class _Comparison:
             self.row("other", path)
 
     def limits(self, path, a, before, b, now, another):
-        """Of the same numbers the bytes tell; of another type what is written does."""
-        types = self.was.types, self.now.types
-        (before, was_bytes), (now, now_bytes) = before, now
-        same_numbers = number_code(types[0], a) == number_code(types[1], b)
-
+        """Each side is written by its own types, and what is written tells: the bytes of the two may be laid out otherwise."""
         def tell(what, text):
-            if same_numbers and was_bytes.get(what) == now_bytes.get(what):
-                return
             texts = [text(schema, type_id, limits[what]) if what in limits else ""
                      for schema, type_id, limits in ((self.was, a, before), (self.now, b, now))]
-            if texts[0] != texts[1] or (same_numbers and not another):
+            if texts[0] != texts[1]:
                 self.row(what, path, *texts)
-        if before.get("unit") != now.get("unit"):
-            self.row("unit", path, before.get("unit", ""), now.get("unit", ""))
+            return texts
+        tell("unit", lambda schema, type_id, unit: unit)
         tell("range", lambda schema, type_id, bounds: range_text(schema.types, type_id, bounds))
         tell("step", lambda schema, type_id, step: step_text(schema.types, type_id, step))
-        kinds = types[0][a]["kind"], types[1][b]["kind"]
-        if another and kinds != (SCALAR, SCALAR):
+        # The default of an array of another length, or of another struct, is another for that reason alone.
+        if another and (self.was.types[a]["kind"], self.now.types[b]["kind"]) != (SCALAR, SCALAR):
             return
-        if (kinds[0] == ARRAY and "default" in before and "default" in now
-                and _shown(self.was, a, before["default"]) == _shown(self.now, b, now["default"])):
-            was, now_ = was_bytes["default"], now_bytes["default"]
-            at = next((place for place, pair in enumerate(zip(was, now_)) if pair[0] != pair[1]), None)
-            if at is not None:
-                elements = types[0][a]["element"], types[1][b]["element"]
-                index = at // types[0][elements[0]]["wire"]
-                self.row("default", path, *(f"{_shown(schema, element, limits['default'][index])} at [{index}]" for
-                                            schema, element, limits in ((self.was, elements[0], before),
-                                                                        (self.now, elements[1], now))))
-            return
-        tell("default", _shown)
+        was, now_ = tell("default", _shown)
+        if was and was == now_:
+            # A long one is cut: what is otherwise further on is told, with its place.
+            found = self.first_other(a, before["default"], b, now["default"])
+            if found:
+                place, was, now_ = found
+                self.row("default", path, f"{was} at {place.lstrip('.')}", f"{now_} at {place.lstrip('.')}")
+
+    def first_other(self, a, was, b, now):
+        """(place, was, now) of the first number or name in which two values differ, or None.
+
+        Each goes by its own types. What only one of them has is told as a change of the type.
+        """
+        x, y = self.was.types[a], self.now.types[b]
+        if x["kind"] != y["kind"]:
+            return None
+        if x["kind"] == ARRAY:
+            inner = ((f"[{index}]", x["element"], p, y["element"], q) for index, (p, q) in enumerate(zip(was, now)))
+        elif x["kind"] == STRUCT:
+            there = {name: child for child, name in y["members"]}
+            inner = ((f".{name}", child, was[name], there[name], now[name]) for child, name in x["members"] if name in there)
+        else:
+            texts = ("", "") if x["kind"] == SCALAR and _as_it_was(was, now) else (
+                _shown(self.was, a, was), _shown(self.now, b, now))
+            return ("", *texts) if texts[0] != texts[1] else None
+        for step, *pair in inner:
+            found = self.first_other(*pair)
+            if found:
+                return step + found[0], *found[1:]
+        return None
 
     def same(self, a, b):
         """Whether two types are the same to the last limit, whatever their numbers are."""

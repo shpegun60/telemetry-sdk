@@ -3,9 +3,11 @@
 // firmware, and descriptions as large as one may be. No network.
 //   changes                      the checks
 //   changes <was.bin> <is.bin>   the lines, which run.py holds to the build's own
+//   changes --pairs <file>       the same for each pair pairs.py made, one after another
 //   changes --write <folder>     the descriptions of Devices.hpp and of this file
 // MIT.
 #include "Devices.hpp"
+#include "Layouts.hpp"
 #include <integration/qt/DescriptionChanges.hpp>
 #include <telemetry/runtime/OwnedSchema.hpp>
 #include <QCoreApplication>
@@ -286,6 +288,36 @@ void everyKind()
 	CHECK(!compared<was, is>().otherDevice);
 }
 
+// The same names over other bytes. Each side is read by its own sizes, and a default that
+// reads as it did is no change: the type has its row already.
+void otherLayouts()
+{
+	LINES((compared<layouts::was, layouts::is>()),
+	      {
+	          u"ways/Slow is u8 now, was u16"_s,
+	          u"ways/Fast is u8 now, was u16"_s,
+	          u"ways/Speed is u8 now, was u16"_s,
+	          u"ways/Turn is i16 now, was i8"_s,
+	          u"ways/Parts[].spare is gone"_s,
+	          u"ways/Grid is u8 now, was u16"_s,
+	          u"ways/Grid has the default Fast (1) at [9][11] now, was Slow (0) at [9][11]"_s,
+	          u"ways/Holder.speed is u8 now, was u16"_s,
+	          u"ways/Holder.plan has the default 2 at end now, was 1 at end"_s,
+	      });
+	LINES((compared<layouts::is, layouts::was>()),
+	      {
+	          u"ways/Slow is u16 now, was u8"_s,
+	          u"ways/Fast is u16 now, was u8"_s,
+	          u"ways/Speed is u16 now, was u8"_s,
+	          u"ways/Turn is i8 now, was i16"_s,
+	          u"ways/Parts[].spare is new"_s,
+	          u"ways/Grid is u16 now, was u8"_s,
+	          u"ways/Grid has the default Slow (0) at [9][11] now, was Fast (1) at [9][11]"_s,
+	          u"ways/Holder.speed is u16 now, was u8"_s,
+	          u"ways/Holder.plan has the default 1 at end now, was 2 at end"_s,
+	      });
+}
+
 void anotherProduct()
 {
 	CHECK((compared<house::right, house::pump>().otherDevice));
@@ -500,6 +532,28 @@ int main(int argc, char** argv)
 		write<was>(arguments[2], "was.bin");
 		write<is>(arguments[2], "is.bin");
 		write<awkward>(arguments[2], "awkward.bin");
+		write<layouts::was>(arguments[2], "layout_was.bin");
+		write<layouts::is>(arguments[2], "layout_is.bin");
+		return 0;
+	}
+	if (arguments.size() == 3 && arguments[1] == u"--pairs"_s) {
+		const auto all = content(arguments[2]);
+		qsizetype at = 0;
+		const auto next = [&] {
+			std::uint32_t size = 0;
+			CHECK(at + 4 <= all.size());
+			std::memcpy(&size, all.constData() + at, 4);
+			CHECK(size <= std::size_t(all.size() - at - 4));
+			at += 4 + qsizetype(size);
+			return all.mid(at - qsizetype(size), qsizetype(size));
+		};
+		while (at < all.size()) {
+			const auto before = next(), now = next();
+			const auto changes = qt::descriptionChanges(before, now);
+			std::printf("# %s\n", qUtf8Printable(changes.problem));
+			for (const auto& line : changes.lines())
+				std::printf("%s\n", qUtf8Printable(line));
+		}
 		return 0;
 	}
 	if (arguments.size() == 3) {
@@ -510,6 +564,7 @@ int main(int argc, char** argv)
 	}
 	firmwares();
 	everyKind();
+	otherLayouts();
 	anotherProduct();
 	byHand();
 	notDescriptions();
