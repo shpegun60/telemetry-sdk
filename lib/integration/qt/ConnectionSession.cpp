@@ -31,8 +31,8 @@ struct ConnectionSession::Impl {
 	std::unique_ptr<SessionTransport> transport;
 	ConnectionSession::Limitation limitation = ConnectionSession::Limitation::None;
 	QStringList discoveredPaths;
-	// The paths whose mistakes are in Qt's log already (Endpoint::mistaken()).
-	QSet<QString> mistakenPaths;
+	// The mistakes that are in Qt's log already, path and words (Endpoint::mistaken()).
+	QSet<QString> mistakes;
 	QString limitationText;
 	quint64 refusedDescriptorSize = 0, descriptorReceived = 0, descriptorTotal = 0;
 	// Where the transport connects (SessionTransport::target()), and the one a
@@ -1574,7 +1574,7 @@ bool ConnectionSession::connectTransport(std::unique_ptr<SessionTransport> given
 	state->error.clear();
 	state->limitation = Limitation::None;
 	state->discoveredPaths.clear();
-	state->mistakenPaths.clear();
+	state->mistakes.clear();
 	state->refusedDescriptorSize = 0;
 	state->descriptorReceived = state->descriptorTotal = 0;
 	state->opening = true;
@@ -2157,10 +2157,17 @@ bool ConnectionSession::Endpoint::mistaken(client::Status status, const QString&
 	if (!session_ || !session_->ready() ||
 	    (status != client::Status::InvalidArgument && status != client::Status::ReadOnly))
 		return false;
-	auto& said = session_->d->mistakenPaths;
-	if (!said.contains(path_)) {
-		said.insert(path_);
+	// One that names a value of its own may be another at every turn.
+	constexpr qsizetype most = 200;
+	auto& said = session_->d->mistakes;
+	const auto mistake = path_ + QLatin1Char('\n') + why;
+	if (said.size() < most && !said.contains(mistake)) {
+		said.insert(mistake);
 		detail::warn(path_, why);
+		if (said.size() == most)
+			detail::warn(path_,
+			             QStringLiteral("so many mistakes on one connection: no more of them "
+			                            "are written here"));
 	}
 	return true;
 }

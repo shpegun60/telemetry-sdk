@@ -80,7 +80,8 @@ is how long to wait in milliseconds, 30 000 when you leave it out.
 | an array | `QVariantList` | a `QVariantList` of the same length |
 | anything | `QVariant`, which is `T` when you leave it out | |
 
-A number that `T` cannot hold is not cut: the answer says that it does not fit.
+A number that `T` cannot hold is not cut: the answer says that it does not fit. So it is with a large whole number asked for as
+`float` or `double`, which would come rounded: take it as `qint64`.
 
 ## What an answer says
 
@@ -91,7 +92,7 @@ ends with the reason. When it is false, `problem()` says why, in words you can s
 | --- | --- | --- |
 | `answer.busy()` | nothing was sent: another change is still on its way, or too many requests wait | ask again a little later |
 | `answer.refused()` | the device said no: the value is outside its range, or it is busy itself | show `problem()` |
-| `answer.unknown()` | a write or a call was sent and no answer came: **it may have been done** | read the device before you send it again |
+| `answer.unknown()` | a write or a call was sent and no answer came, or the device failed while doing it: **it may have been done** | read the device before you send it again |
 | none of them | not connected, a name this device does not have, a read that got no answer | show `problem()` |
 
 One change is on its way at a time, whoever makes it: another class of your program, or a panel in the same window. Reads do not
@@ -104,7 +105,7 @@ wait for it.
   `warmer()` above.
 - **It does not run once `this` is gone.** Close the window while a request is out, and nothing happens. The request itself goes on.
 - **Nothing is sent twice.** Neither a write whose answer was lost nor one that was busy is repeated for you.
-- **A mistake of the program is in the log**, once for each name on a connection, also when nobody looks at the answer: a misspelt
+- **A mistake of the program is in the log**, each once on a connection, also when nobody looks at the answer: a misspelt
   name, a `T` the value is not, a value that does not fit. In Qt Creator it is in *Application Output*:
 
   ```

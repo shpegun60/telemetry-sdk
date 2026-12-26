@@ -117,6 +117,15 @@ QString serviceWords(std::uint8_t code)
 }
 } // namespace
 
+bool mayHaveRun(const client::ResultView& result) noexcept
+{
+	// BufferTooSmall, WorkspaceTooSmall and InternalError are also what the router
+	// says when the Command, the Service or the setter has run and its answer
+	// could not be made or was none.
+	return result.status == client::Status::Ok && !client::isReadOnly(result.operation) &&
+	       result.dispatch >= 6 && result.dispatch <= 8;
+}
+
 QString whyNot(const client::ResultView& result)
 {
 	using S = client::Status;
@@ -144,6 +153,10 @@ QString whyNot(const client::ResultView& result)
 	}
 	if (result.succeeded())
 		return {};
+	if (mayHaveRun(result))
+		return (result.dispatch == 8 ? QStringLiteral("the device failed while doing it")
+		                             : dispatchWords(result.dispatch)) +
+		       QStringLiteral(": it may have been done");
 	if (result.dispatch != 0)
 		return dispatchWords(result.dispatch);
 	switch (result.operation) {
