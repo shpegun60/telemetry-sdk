@@ -49,7 +49,7 @@
  * leaves a hole. Pins win over the lock. mb::lock(entries) gives a map its
  * own lock, mb::noLock() none; tools/modbus_map/modbus_map.py records it.
  *
- * mb::vendor("Triol") names the vendor a master reads with function code 43/14
+ * mb::vendor("example") names the vendor a master reads with function code 43/14
  * (MB-1e): the device's identity (identity.bin) has none. Printable ASCII, at
  * most 64 characters.
  */
