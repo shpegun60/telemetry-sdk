@@ -1,6 +1,6 @@
 {
   "name": "telemetry-sdk",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "Headless Telemetry client, Descriptor codecs and runtime sessions",
   "license": "MIT",

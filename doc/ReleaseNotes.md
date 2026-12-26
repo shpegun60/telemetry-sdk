@@ -9,11 +9,11 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
 The API is frozen, but for what is so new that nobody has worked with it. Its comment says "May
 still change.", and [`api/unfrozen.txt`](../api/unfrozen.txt) names it. You may use it like the rest.
-A later version of the same major number, `1.4.0` for one, may rename it, change it or take it away;
+A later version of the same major number, `1.5.0` for one, may rename it, change it or take it away;
 this file then says what to write instead. Everything else keeps its promise. Once the comment no
 longer says so, the thing is frozen like the rest and stays so.
 
-## 1.4.0 (not released)
+## 1.4.0: the types of a device in a Qt program
 
 Compatible: an application changes nothing. No wire format, no fingerprint and nothing on the device's side changes,
 and code generated without the new option is what it was, byte for byte.

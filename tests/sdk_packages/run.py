@@ -185,7 +185,7 @@ int main() {
         (compiled_consumer / 'CMakeLists.txt').write_text('''cmake_minimum_required(VERSION 3.20)
 project(CompiledConsumer LANGUAGES CXX)
 set(CMAKE_SIZEOF_VOID_P 4)
-find_package(Telemetry 1.3.0 EXACT CONFIG REQUIRED COMPONENTS resource_protocol)
+find_package(Telemetry 1.4.0 EXACT CONFIG REQUIRED COMPONENTS resource_protocol)
 ''')
         run('cmake-compiled-cross-size-refusal', [args.cmake, '-S', compiled_consumer,
              '-B', out / 'compiled-cross-size', '-G', 'Ninja',
