@@ -13,7 +13,7 @@ A later version of the same major number, `1.4.0` for one, may rename it, change
 this file then says what to write instead. Everything else keeps its promise. Once the comment no
 longer says so, the thing is frozen like the rest and stays so.
 
-## 1.3.0 (not released)
+## 1.3.0: a Qt program by names
 
 Compatible: an application changes nothing. No wire format and no fingerprint changes.
 
