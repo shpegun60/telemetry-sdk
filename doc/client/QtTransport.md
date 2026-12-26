@@ -14,7 +14,7 @@ Two optional CMake components keep their dependencies explicit:
 Both are excluded from the default SDK build. The portable modules never search
 for Qt, SerialPort or COBS. Source builds of the serial component require the
 existing external COBS checkout, qualified at revision
-`2e0abf260848fcb74e4a57b37532188047759643`:
+`da93b2fc21c9bf098e3784c15c39df84f882ee67`:
 
 ```sh
 cmake -S /path/to/telemetry-sdk -B /tmp/sdk-qt -G Ninja \

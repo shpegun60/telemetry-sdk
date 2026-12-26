@@ -49,6 +49,8 @@ device.room.Limit.read(this, [this](const auto& now) {
 - An installed SDK has the code generator with it when it has `qt_connection`: `share/telemetry/tools`. So it can also read a
   device's description, over TCP or a serial port.
 
+The checks and `FlashMyDevice` take COBS at its commit `da93b2f` now. Its sources are those of `2e0abf2`, byte for byte.
+
 New: `ConnectionSession::setTypes()`, `types()`, `RefusedDevice`, `refusedDevice()`; `qt/DeviceTypes.hpp`,
 `qt/DescriptionChanges.hpp`; `telemetry_device_types()`; `generate --qt-session`.
 [They may still change](#what-may-still-change).

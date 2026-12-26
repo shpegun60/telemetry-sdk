@@ -2,7 +2,7 @@
 
 Unmodified header and MIT license from
 [tiny_delegate v1.2.2](https://github.com/shpegun60/delegate/releases/tag/v1.2.2),
-commit `999ce766c6ffbf8d226e27483ae88b95e3128303`.
+commit `dc9bc5220b8133f95ed1eeae68b3276b8d2b717d`.
 
 Header SHA-256:
 `e1fd07281e988a310158a7bceee18112841492f73fc6a36e0c38080ac69db0e0`.

@@ -23,7 +23,7 @@ $flashStart = '0x08000000'
 $flashBytes = 65536
 $ramBytes = 456 * 1024
 $cobsUrl = 'https://github.com/shpegun60/cobs'
-$cobsRevision = '2e0abf260848fcb74e4a57b37532188047759643'
+$cobsRevision = 'da93b2fc21c9bf098e3784c15c39df84f882ee67'
 $WorkDirectory = [IO.Path]::GetFullPath($WorkDirectory)
 
 function Find-Newest([string[]]$Patterns) {

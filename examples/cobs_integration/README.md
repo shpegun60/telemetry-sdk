@@ -23,13 +23,13 @@ COBS encoder, decoder, CRC, storage or the telemetry codec.
 ## Build it separately
 
 The upstream revision that is checked:
-[`2e0abf260848fcb74e4a57b37532188047759643`](https://github.com/shpegun60/cobs/commit/2e0abf260848fcb74e4a57b37532188047759643).
+[`da93b2fc21c9bf098e3784c15c39df84f882ee67`](https://github.com/shpegun60/cobs/commit/da93b2fc21c9bf098e3784c15c39df84f882ee67).
 COBS is taken as a separate checkout. Its source files are not copied into
 `lib/telemetry`, and the COBS repository is not changed.
 
 ```sh
 git clone https://github.com/shpegun60/cobs.git /path/to/cobs
-git -C /path/to/cobs checkout 2e0abf260848fcb74e4a57b37532188047759643
+git -C /path/to/cobs checkout da93b2fc21c9bf098e3784c15c39df84f882ee67
 cmake -S examples/cobs_integration -B /path/to/output/cobs \
   -DCOBS_ROOT=/path/to/cobs -DCMAKE_BUILD_TYPE=Release
 cmake --build /path/to/output/cobs
