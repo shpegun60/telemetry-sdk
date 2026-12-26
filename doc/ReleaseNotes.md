@@ -52,7 +52,7 @@ New: `ConnectionSession::setTypes()`, `types()`, `RefusedDevice`, `refusedDevice
 `qt/DescriptionChanges.hpp`; `telemetry_device_types()`; `generate --qt-session`.
 [They may still change](#what-may-still-change).
 
-## 1.3.0 (not released)
+## 1.3.0: a Qt program by names
 
 Compatible: an application changes nothing. No wire format and no fingerprint changes.
 

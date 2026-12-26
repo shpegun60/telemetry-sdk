@@ -2,7 +2,7 @@
 # host, each from its one header and its one component. MIT.
 cmake_minimum_required(VERSION 3.21)
 project(InstalledComponentSets LANGUAGES CXX)
-find_package(Telemetry 1.2.0 EXACT CONFIG REQUIRED COMPONENTS device host)
+find_package(Telemetry 1.3.0 EXACT CONFIG REQUIRED COMPONENTS device host)
 add_executable(device_set Device.cpp)
 target_link_libraries(device_set PRIVATE Telemetry::device)
 add_executable(host_set Host.cpp)
