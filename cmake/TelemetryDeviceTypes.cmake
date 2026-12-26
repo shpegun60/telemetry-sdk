@@ -55,8 +55,8 @@ function(telemetry_device_types target)
 
     get_property(_generator GLOBAL PROPERTY TELEMETRY_CODE_GENERATOR)
     if(NOT EXISTS "${_generator}/__main__.py")
-        message(FATAL_ERROR "${_call}: this installation of the SDK has no code generator (${_generator}). "
-            "Install the SDK again")
+        message(FATAL_ERROR "${_call}: the SDK here has no code generator, ${_generator}. "
+            "Take the SDK's folder whole, with its tools, and install it again")
     endif()
     find_package(Python3 3.10 QUIET COMPONENTS Interpreter)
     if(NOT Python3_Interpreter_FOUND)

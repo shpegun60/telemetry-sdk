@@ -487,16 +487,19 @@ foreach(_module IN LISTS _telemetry_modules)
             telemetry_header(${_target} ${_module} lib/integration/qt/${_header} integration/qt/${_header})
         endforeach()
         # The types of a device: telemetry_device_types() and the code generator it runs, whole, so that
-        # an installed SDK also reads a device's description (fetch, over TCP or a serial port).
+        # an installed SDK also reads a device's description (fetch, over TCP or a serial port). A project
+        # that took lib and cmake alone goes on without: the command says then what is missing.
         set_property(GLOBAL PROPERTY TELEMETRY_CODE_GENERATOR "${PROJECT_SOURCE_DIR}/tools/telemetry_codegen")
         include("${CMAKE_CURRENT_LIST_DIR}/TelemetryDeviceTypes.cmake")
         install(FILES "${CMAKE_CURRENT_LIST_DIR}/TelemetryDeviceTypes.cmake"
             DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Telemetry)
-        install(DIRECTORY tools/telemetry_codegen DESTINATION ${CMAKE_INSTALL_DATADIR}/telemetry/tools
-            FILES_MATCHING PATTERN "*.py" PATTERN __pycache__ EXCLUDE)
-        install(FILES lib/client/web/Client.ts lib/client/web/Client.js lib/client/web/Client.d.ts
-            DESTINATION ${CMAKE_INSTALL_DATADIR}/telemetry/tools/telemetry_codegen/_runtime)
-        install(DIRECTORY tools/pyserial DESTINATION ${CMAKE_INSTALL_DATADIR}/telemetry/tools)
+        if(EXISTS "${PROJECT_SOURCE_DIR}/tools/telemetry_codegen" AND EXISTS "${PROJECT_SOURCE_DIR}/tools/pyserial")
+            install(DIRECTORY tools/telemetry_codegen DESTINATION ${CMAKE_INSTALL_DATADIR}/telemetry/tools
+                FILES_MATCHING PATTERN "*.py" PATTERN __pycache__ EXCLUDE)
+            install(FILES lib/client/web/Client.ts lib/client/web/Client.js lib/client/web/Client.d.ts
+                DESTINATION ${CMAKE_INSTALL_DATADIR}/telemetry/tools/telemetry_codegen/_runtime)
+            install(DIRECTORY tools/pyserial DESTINATION ${CMAKE_INSTALL_DATADIR}/telemetry/tools)
+        endif()
     elseif(_module STREQUAL "codec")
         foreach(_part codec reflection result)
             telemetry_headers(${_target} ${_module} telemetry/${_part} "${PROJECT_SOURCE_DIR}/lib/telemetry/${_part}")

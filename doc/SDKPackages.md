@@ -107,6 +107,10 @@ On Windows, use the environment's `Scripts/python.exe` and
 `Scripts/telemetry-codegen.exe`. `python -m tools.telemetry_codegen` remains a
 compatible module invocation, including from the installed environment.
 
+A C++ installation with `qt_connection` has the generator too, with the client's files and pyserial, under
+`share/telemetry/tools`: `python <prefix>/share/telemetry/tools/telemetry_codegen generate ...`. It needs no environment of its
+own. [`telemetry_device_types()`](user/DeviceTypes.md) runs that one.
+
 The headless distribution is `telemetry-codegen-core`. It owns the sole
 `telemetry-codegen` command and `tools.telemetry_codegen` modules. The generator
 defaults to `cpp,ts,js`. `--client-runtime` includes the same

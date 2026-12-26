@@ -26,8 +26,8 @@ ERRORS = {
     'read_only': r"no member named .write.",
     'read_only_path': r"no matching (?:member )?function for call",
     'fraction': r"This Field holds whole numbers, and the value given may have a fraction",
-    'wide_real': r"is not a constant expression",
-    'wide_whole': r"is not a constant expression",
+    'wide_real': r"not (?:usable in )?a constant expression",
+    'wide_whole': r"not (?:usable in )?a constant expression",
     'too_large': r"thisFieldCannotHoldThatNumber",
     'not_a_bool': r"could not convert|no viable conversion|cannot convert",
     'another_type': r"cannot convert|invalid (?:initialization|conversion)|no viable conversion",
@@ -62,7 +62,8 @@ def main():
     for tool in (compiler, cmake, ninja):
         if not tool.is_file():
             parser.error('Missing tool: ' + str(tool))
-    env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', LC_ALL='C',
+    # The compiler's words in English; Qt says a line of its own about a locale without UTF-8.
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE='1', LC_ALL='C.UTF-8',
                ASAN_OPTIONS='detect_leaks=1:halt_on_error=1',
                UBSAN_OPTIONS='halt_on_error=1:print_stacktrace=1')
     env['PATH'] = os.pathsep.join([str(compiler.parent),

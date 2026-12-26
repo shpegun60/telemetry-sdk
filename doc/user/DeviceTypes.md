@@ -129,7 +129,7 @@ The whole program is [examples/device_types](../../examples/device_types/README.
 | `device.read<"room/Temprature">(...)` | no matching function, with the path |
 | `write` to a value the device only lets be read | no member named `write` |
 | `21.5` into a whole number | "This Field holds whole numbers, and the value given may have a fraction. Round it first" |
-| a `double` into a `float`, an `int` into an `i16` | not a constant expression |
+| a `double` into a `float`, an `int` into an `i16` | the value is not usable in a constant expression |
 | `300` into a `u8` | `thisFieldCannotHoldThatNumber` |
 
 A number that stands in the program is looked at itself: `25.0` goes into a `float` and `5` into a `u8`. A value that is
@@ -195,8 +195,8 @@ This is no protection against anybody. It keeps a program from misunderstanding 
 
 ## Take the new description
 
-Put the new firmware's description over the old one, `device/descriptor.bin`, and build. The build makes the types anew, and
-then tells you what to look at:
+Read the description from the device again ([above](#add-the-types)), over the old `device/descriptor.bin`, and build. The build makes
+the types anew, and then tells you what to look at:
 
 - **C++ with types** does not compile where a value is gone or has another type.
 - **A name in QML, or by name in C++,** that the new description lacks is a warning with its file and line:
