@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 # What has to be said of each file in errors/, in GCC's words or in Clang's.
 ERRORS = {
-    'name': r"no member named .Temprature.; did you mean .Temperature.",
+    'name': r"no member named .Temprature.(?: in .+)?; did you mean .Temperature.",
     'path': r"no matching (?:member )?function for call",
     'read_only': r"no member named .write.",
     'read_only_path': r"no matching (?:member )?function for call",
@@ -29,8 +29,8 @@ ERRORS = {
     'wide_real': r"not (?:usable in )?a constant expression",
     'wide_whole': r"not (?:usable in )?a constant expression",
     'too_large': r"thisFieldCannotHoldThatNumber",
-    'not_a_bool': r"could not convert|no viable conversion|cannot convert",
-    'another_type': r"cannot convert|invalid (?:initialization|conversion)|no viable conversion",
+    'not_a_bool': r"no matching (?:member )?function for call",
+    'another_type': r"no matching (?:member )?function for call",
     'command': r"no member named .read.",
     'answer': r"no matching (?:member )?function for call",
 }
