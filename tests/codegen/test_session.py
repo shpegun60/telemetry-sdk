@@ -308,6 +308,21 @@ device.pid.Loop.write(this, {1, 2, 3});
         self.assertEqual(self.said(files, loops("Ki", "Kp", "Kd"), loops("Kp", "Ki", "Kd")),
                          {"Main.qml": {2: [one], 4: [both]}, "Code.cpp": {2: [one]}})
 
+    def test_a_member_gone_or_new_where_the_struct_is_written_whole(self):
+        """{1, 2, 3} still compiles, and the numbers after that place are other members' now."""
+        def loop(*members):
+            return limits.tree([limits.struct_type(12, len(members), [(2, name, {}) for name in members], "Loop", True)],
+                               [("pid", 0, [(12, "Loop", 3, {}), (2, "Speed", 3, {})], [], [])], True)
+        files = {"Main.qml": 'Item { path: "pid/Loop" }\nItem { path: "pid/Loop.Ki" }\n',
+                 "Code.cpp": "\ndevice.pid.Loop.write(this, {1, 2, 3});\ndevice.pid.Speed.write(this, 4);\n"}
+        for now, words in ((("Ki", "Kd", "Tf"), ["pid/Loop.Kp is gone", "pid/Loop.Tf is new"]),
+                           (("Tf", "Kp", "Ki"), ["pid/Loop.Kd is gone", "pid/Loop.Tf is new"]),
+                           (("Filter", "Kp", "Ki", "Kd"), ["pid/Loop.Filter is new"])):
+            with self.subTest(now=now):
+                self.assertEqual({file: {number: sorted(each) for number, each in lines.items()}
+                                  for file, lines in self.said(files, loop(*now), loop("Kp", "Ki", "Kd")).items()},
+                                 {"Code.cpp": {2: words}})
+
     def test_several_devices(self):
         hall = room(others=[(10, "Humidity", 1, {})])
         files = {"Main.qml": 'Item { path: "room/Humidity" }\nItem { path: "room/Pressure" }\nItem { path: "pump/Speed" }\n'}

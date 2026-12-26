@@ -215,7 +215,8 @@ the types anew, and then tells you what to look at:
   ```
 
   Look at the second kind where you write a struct in braces: `write(this, {2, 0.5F, 0})` still compiles, and gives its numbers to
-  other members. Of a struct with many members only the place is shown where the two orders differ:
+  other members. So it does when a member of it is gone or new, and typed C++ that has the struct whole is told of that too:
+  "room/Settings.Tf is new". Of a struct with many members only the place is shown where the two orders differ:
   "..., Ki, Kp, ... (12 members)".
 
   These are repeated at every build until one succeeds. After that the new description is the one the next is compared with.

@@ -153,9 +153,12 @@ class Set:
         if Path(last).is_file():
             for row in changes(load_schema(Path(last).read_bytes()), self.schema):
                 # The order of the values themselves changes nothing where one is used.
-                if row.what in SAID and row.path:
+                # A member gone or new moves those after it: told where typed code has the struct whole,
+                # which may write it in braces. A name asks for a member by itself.
+                member = row.what in ("added", "gone") and _endpoint_of(row.path) != row.path
+                if (row.what in SAID or member) and row.path:
                     self.changed.setdefault(_endpoint_of(row.path), []).append(
-                        (row.path, line(row), row.what == "order"))
+                        (row.path, line(row), row.what == "order", member))
         chains = zip(self.schema.endpoints, accesses(self.schema))
         self.chains = [(path, re.compile(r"\b" + r"\s*\.\s*".join(map(re.escape, chain.split("."))) + r"\b"))
                        for path, chain in ((self.schema.endpoint_path(endpoint), chain) for endpoint, chain in chains)
@@ -177,12 +180,12 @@ def findings(sets, sources, others=False):
         for each in sets:
             for place, path in source.strings:
                 path = _plain(path)
-                for changed, words, order in each.changed.get(_endpoint_of(path), ()):
-                    if _touches(path, changed, order):
+                for changed, words, order, member in each.changed.get(_endpoint_of(path), ()):
+                    if not member and _touches(path, changed, order):
                         said[source.line(place), words] = True
             for path, chain in each.chains if source.cpp else ():
                 for found in chain.finditer(source.code):
-                    said.update({(source.line(found.start()), words): True for _, words, _ in each.changed[path]})
+                    said.update({(source.line(found.start()), words): True for _, words, *_ in each.changed[path]})
         for number, words in sorted(said, key=lambda row: row[0]):
             yield source.name, number, words
 

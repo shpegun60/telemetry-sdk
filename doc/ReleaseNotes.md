@@ -45,7 +45,7 @@ device.room.Limit.read(this, [this](const auto& now) {
   number, a `double` into a `float`.
 - **The build makes the types** when the description changes, with Python 3.10 and without the device. Then it names, with file
   and line, the places in QML and C++ that use a value whose unit, range, type or access is another now, or a struct whose
-  members stand in another order, and every name the device lacks. Two devices have a folder each.
+  members stand in another order, are gone or new, and every name the device lacks. Two devices have a folder each.
 - An installed SDK has the code generator with it when it has `qt_connection`: `share/telemetry/tools`. So it can also read a
   device's description, over TCP or a serial port.
 
