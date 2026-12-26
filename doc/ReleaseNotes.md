@@ -94,6 +94,9 @@ your own device from is `my_device`, as before.
 **`COBS_ROOT` set in your own `CMakeLists.txt` is heard.** With the SDK added by `add_subdirectory()`, an ordinary
 `set(COBS_ROOT ...)` before it was lost, and the serial transport asked for it all the same.
 
+**Text for a whole number is decimal**, or `0x` for hex. Given to a write by name, `"010"` was eight, as C reads it, and
+the device got 8; it is ten now. A `0b` text, which was never described, is refused.
+
 ## 1.2.0: code for one device, from a window
 
 Compatible additions to the code generator. No wire format, no fingerprint and no listed name changes.

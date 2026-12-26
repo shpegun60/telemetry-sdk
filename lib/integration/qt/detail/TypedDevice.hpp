@@ -85,8 +85,8 @@ inline constexpr bool isNumber = std::is_arithmetic_v<T> && !std::same_as<T, boo
 // compile: one with a fraction for a whole number, a type wider than the Field's
 // for a value that is known only when the program runs. One that stands in the
 // program is looked at by the compiler: 5 goes into a u8 and 25.0 into a float,
-// 300 and 1e300 do not. A type as wide as the Field's with the other sign
-// compiles, and the value is looked at before it is sent.
+// 300 and 1e300 do not. A type as wide as the Field's with the other sign, and
+// an int for a float, compile, and the value is looked at before it is sent.
 template<class T>
 class Given {
 	template<class V>
@@ -100,8 +100,9 @@ public:
 	    requires(isNumber<V> && !fraction<V> && narrow<V>)
 	constexpr Given(V value) noexcept : value_(static_cast<T>(value))
 	{
-		if constexpr (std::integral<T>) {
+		if constexpr (std::integral<V>) {
 			given_ = static_cast<std::uint64_t>(value);
+			negative_ = value < V{};
 			fits_ = same(value);
 		}
 	}
@@ -110,7 +111,7 @@ public:
 	    requires(isNumber<V> && !fraction<V> && !narrow<V>)
 	consteval Given(V value) : value_(static_cast<T>(value))
 	{
-		if (std::floating_point<T> ? !(value <= std::numeric_limits<T>::max() &&
+		if (std::floating_point<V> ? !(value <= std::numeric_limits<T>::max() &&
 		                               value >= std::numeric_limits<T>::lowest())
 		                           : !same(value))
 			thisFieldCannotHoldThatNumber<T>();
@@ -135,23 +136,29 @@ public:
 	{
 		return fits_ ? QString{}
 		             : QStringLiteral("%1 does not fit this Field")
-		                   .arg(std::is_signed_v<T>
-		                            ? QString::number(given_)
-		                            : QString::number(static_cast<std::int64_t>(given_)));
+		                   .arg(negative_ ? QString::number(static_cast<std::int64_t>(given_))
+		                                  : QString::number(given_));
 	}
 
 private:
+	// Whether a whole number is itself as a T. A float that rounds it holds another one.
 	template<class V>
 	static constexpr bool same(V value) noexcept
 	{
 		const auto kept = static_cast<T>(value);
-		return static_cast<V>(kept) == value && (kept < T{}) == (value < V{});
+		if constexpr (std::floating_point<T>) {
+			// The first number past the integer's own; what is there cannot be turned back.
+			constexpr auto end = T(std::numeric_limits<V>::max() / 2 + 1) * 2;
+			return kept < end && static_cast<V>(kept) == value;
+		} else {
+			return static_cast<V>(kept) == value && (kept < T{}) == (value < V{});
+		}
 	}
 
 	T value_;
-	// The number as it was given, for the words: one of T's size and the other sign.
+	// The whole number as it was given, for the words.
 	std::uint64_t given_ = 0;
-	bool fits_ = true;
+	bool negative_ = false, fits_ = true;
 };
 
 template<>

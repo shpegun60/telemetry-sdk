@@ -134,7 +134,8 @@ The whole program is [examples/device_types](../../examples/device_types/README.
 
 A number that stands in the program is looked at itself: `25.0` goes into a `float` and `5` into a `u8`. A value that is
 known only when the program runs needs a type the Field holds; say that you mean it, `float(box->value())`. An `int` goes into
-a `u32`, and -5 in it is refused before it is sent: "-5 does not fit this Field".
+a `u32` and into a `float`, and is looked at before it is sent: "-5 does not fit this Field". So is a whole number that the `float`
+would round.
 
 **What no compiler sees:** that a limit is in kelvin now, or takes another range. The build [names these places](#take-the-new-description)
 instead.

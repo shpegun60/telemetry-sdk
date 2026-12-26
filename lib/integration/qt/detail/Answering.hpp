@@ -99,6 +99,16 @@ template<class T>
 			to = static_cast<T>(whole);
 		}
 	} else if constexpr (std::floating_point<T>) {
+		// A whole number comes as itself or not at all: rounded, and written back, it
+		// would be another one. The ends are the first numbers past the integer's own.
+		const auto kept = [&to](auto whole, T end) {
+			to = static_cast<T>(whole);
+			return to < end && static_cast<decltype(whole)>(to) == whole;
+		};
+		if (from.typeId() == QMetaType::ULongLong || from.typeId() == QMetaType::UInt)
+			return kept(from.toULongLong(), T(18446744073709551616.0));
+		if (from.typeId() == QMetaType::LongLong || from.typeId() == QMetaType::Int)
+			return kept(from.toLongLong(), T(9223372036854775808.0));
 		const auto real = from.toDouble();
 		if (std::isfinite(real) && std::abs(real) > double(std::numeric_limits<T>::max()))
 			return false;
@@ -128,6 +138,9 @@ template<class V>
 	}
 }
 
+// The device answered that it failed, and its own code may have run by then: for a
+// write or a call that is not a refusal, which a program may send again.
+[[nodiscard]] bool mayHaveRun(const client::ResultView& result) noexcept;
 // Why the device, or the connection, did not do it; empty when it was done.
 [[nodiscard]] QString whyNot(const client::ResultView& result);
 // The same for a request that was not sent and whose refusal has no words yet.
@@ -175,9 +188,11 @@ struct Answering {
 		const auto& operation = result.operation;
 		answer.problem_ = whyNot(operation);
 		if (!operation.succeeded()) {
-			answer.ending_ = operation.status == client::Status::OutcomeUnknown ? Ending::Unknown
-			                 : operation.status == client::Status::Ok           ? Ending::Refused
-			                                                                    : Ending::NotDone;
+			answer.ending_ =
+			    operation.status == client::Status::OutcomeUnknown || mayHaveRun(operation)
+			        ? Ending::Unknown
+			    : operation.status == client::Status::Ok ? Ending::Refused
+			                                             : Ending::NotDone;
 			return answer;
 		}
 		answer.ending_ = Ending::Done;

@@ -304,8 +304,15 @@ void refusals()
 		CHECK(!small.done && !small.busy && !small.refused &&
 		      small.problem == u"-5 does not fit this Field"_s);
 	}
+	// A whole number that a float would round is another one.
+	const int odd = 16777217;
+	const auto rounded = answer<int>([&](auto done) {
+		device.room.Limit.write(&self, odd, std::move(done));
+	});
+	CHECK(!rounded.done && rounded.problem == u"16777217 does not fit this Field"_s);
 	CHECK(house.values == asked && house::period != std::uint32_t(-5));
-	CHECK(logged == QStringList{u"Telemetry: \"system/Period\": -5 does not fit this Field"_s});
+	CHECK(logged == QStringList{u"Telemetry: \"system/Period\": -5 does not fit this Field"_s,
+	                            u"Telemetry: \"room/Limit\": 16777217 does not fit this Field"_s});
 	logged.clear();
 
 	// Nobody listens; the asker is gone.

@@ -620,6 +620,39 @@ void mistakes()
 	once(u"\"room/Trim\": 70000 is outside -32768 to 32767"_s, [&] {
 		session.endpoint(u"room/Trim"_s).write(&self, 70000);
 	});
+	// Each mistake once, not each path: nobody looks at these three, and none is lost.
+	logged.clear();
+	for (int i = 0; i != 2; ++i) {
+		session.endpoint(u"room/Gain"_s).write(&self, "warm");
+		session.endpoint(u"room/Trim"_s).write(&self, 70000);
+		session.endpoint(u"room/Trim"_s).write(&self, 80000);
+		session.endpoint(u"room/Trim"_s).write(&self, "cold");
+	}
+	settle();
+	CHECK(logged.size() == 2 && logged[0].contains(u"80000 is outside"_s) &&
+	      logged[1].contains(u"cold"_s));
+	// Text for a whole number is decimal, a leading zero too, or 0x for hex.
+	for (const auto& [text, value] :
+	     {std::pair{"010", 10}, {"-010", -10}, {"0x10", 16}, {"-0X10", -16}, {"+7", 7}, {"0", 0}}) {
+		Told wrote;
+		session.endpoint(u"room/Trim"_s).write(&self, text, into<void>(wrote));
+		CHECK(await([&] {
+			return wrote.times != 0;
+		}));
+		CHECK(wrote.done && trim == value);
+	}
+	// And a program that makes a new one at every turn does not fill the log.
+	logged.clear();
+	for (int i = 0; i != 1000; ++i)
+		session.endpoint(u"room/Trim"_s).write(&self, 100000 + i);
+	settle();
+	CHECK(logged.size() > 50 && logged.size() < 300 &&
+	      logged.back().contains(u"no more of them"_s));
+	session.disconnect();
+	CHECK(await([&] {
+		return !session.ready();
+	}));
+	connectTo(session, device);
 	// A Command is not run for a value it does not have, whatever value would do.
 	const auto restartedTimes = restarts;
 	const auto valueless = answer<QVariant>([&](auto done) {
@@ -640,6 +673,27 @@ void mistakes()
 	const auto large = read<int>(session, self, "room/Big");
 	CHECK(!large.done &&
 	      large.problem == u"4000000000 does not fit the type it was asked for in"_s);
+	// A whole number as a number with a fraction: as it is, or not at all.
+	big = 16'777'216;
+	CHECK(read<float>(session, self, "room/Big").value == 16777216.0f);
+	big = 16'777'217;
+	const auto between = read<float>(session, self, "room/Big");
+	CHECK(!between.done &&
+	      between.problem == u"16777217 does not fit the type it was asked for in"_s);
+	CHECK(read<double>(session, self, "room/Big").value == 16777217.0);
+	{
+		using qt::detail::take;
+		double real = 0;
+		CHECK(take(QVariant(9007199254740992LL), real) && real == 9007199254740992.0);
+		CHECK(!take(QVariant(-9007199254740993LL), real) &&
+		      !take(QVariant(9007199254740993ULL), real));
+		CHECK(!take(QVariant(std::numeric_limits<qlonglong>::max()), real) &&
+		      !take(QVariant(std::numeric_limits<qulonglong>::max()), real));
+		CHECK(take(QVariant(std::numeric_limits<qlonglong>::min()), real) &&
+		      real == -9223372036854775808.0);
+		float small = 0;
+		CHECK(take(QVariant(0.1), small) && small == 0.1f);
+	}
 	CHECK(logged.isEmpty());
 
 	// Nobody listens: a request that was not done is in the log, whoever's fault it is.
@@ -705,6 +759,24 @@ void wordsOfTheCodes()
 	      words(read, D::WorkspaceTooSmall) == u"the device has too little memory for it"_s &&
 	      words(read, D::InternalError) == u"the device refused it (code 8)"_s &&
 	      words(read, D::Unavailable) == gone);
+	// What comes after the device has begun is not a refusal: it may have been done.
+	for (const auto operation : {write, command, service}) {
+		const auto maybe = u": it may have been done"_s;
+		CHECK(words(operation, D::InternalError) == u"the device failed while doing it"_s + maybe &&
+		      words(operation, D::BufferTooSmall) ==
+		          u"the answer is too large for the device to send"_s + maybe &&
+		      words(operation, D::WorkspaceTooSmall) ==
+		          u"the device has too little memory for it"_s + maybe &&
+		      words(operation, D::NotFound) == absent);
+		dy::DynamicResult result;
+		result.operation = {.operation = operation,
+		                    .dispatch = static_cast<std::uint8_t>(D::InternalError)};
+		const auto answer = qt::detail::Answering::of<void>(result);
+		CHECK(!answer && answer.unknown() && !answer.refused());
+		result.operation.dispatch = static_cast<std::uint8_t>(D::NotFound);
+		const auto none = qt::detail::Answering::of<void>(result);
+		CHECK(!none && !none.unknown() && none.refused());
+	}
 	CHECK(words(write, W::Applied).isEmpty() && words(write, W::NotFound) == absent &&
 	      words(write, W::ReadOnly) == u"the device does not let it be written"_s &&
 	      words(write, W::InvalidValue) == u"the device does not take this value"_s &&

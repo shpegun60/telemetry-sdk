@@ -34,8 +34,8 @@ struct ConnectionSession::Impl {
 	std::unique_ptr<SessionTransport> transport;
 	ConnectionSession::Limitation limitation = ConnectionSession::Limitation::None;
 	QStringList discoveredPaths;
-	// The paths whose mistakes are in Qt's log already (sayMistake()).
-	QSet<QString> mistakenPaths;
+	// The mistakes that are in Qt's log already, path and words (sayMistake()).
+	QSet<QString> mistakes;
 	QString limitationText;
 	quint64 refusedDescriptorSize = 0, descriptorReceived = 0, descriptorTotal = 0;
 	// Where the transport connects (SessionTransport::target()), and the one a
@@ -283,13 +283,19 @@ struct ConnectionSession::Impl {
 			Q_EMIT owner->stateChanged();
 	}
 
-	// The program's own mistake, in Qt's log once for each path on a connection.
+	// The program's own mistake, in Qt's log once on a connection.
 	void sayMistake(const QString& path, const QString& why)
 	{
-		if (mistakenPaths.contains(path))
+		// One that names a value of its own may be another at every turn.
+		constexpr qsizetype most = 200;
+		const auto mistake = path + QLatin1Char('\n') + why;
+		if (mistakes.size() >= most || mistakes.contains(mistake))
 			return;
-		mistakenPaths.insert(path);
+		mistakes.insert(mistake);
 		detail::warn(path, why);
+		if (mistakes.size() == most)
+			detail::warn(path, QStringLiteral("so many mistakes on one connection: no more of them "
+			                                  "are written here"));
 	}
 
 	void publishProgress()
@@ -1752,7 +1758,7 @@ bool ConnectionSession::connectTransport(std::unique_ptr<SessionTransport> given
 	state->error.clear();
 	state->limitation = Limitation::None;
 	state->discoveredPaths.clear();
-	state->mistakenPaths.clear();
+	state->mistakes.clear();
 	state->refusedDescriptorSize = 0;
 	state->descriptorReceived = state->descriptorTotal = 0;
 	state->opening = true;

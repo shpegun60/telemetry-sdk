@@ -193,10 +193,15 @@ private:
 		bool ok = false;
 		if (value.typeId() == QMetaType::QString || value.typeId() == QMetaType::QByteArray) {
 			const auto text = value.toString().trimmed();
+			// Base 0 alone would read "010" as eight, as C does.
+			const bool hex =
+			    QStringView(text)
+			        .mid(text.startsWith(QLatin1Char('-')) || text.startsWith(QLatin1Char('+')))
+			        .startsWith(QLatin1StringView("0x"), Qt::CaseInsensitive);
 			if (wantSigned)
-				signedValue = text.toLongLong(&ok, 0);
+				signedValue = text.toLongLong(&ok, hex ? 0 : 10);
 			else
-				unsignedValue = text.toULongLong(&ok, 0);
+				unsignedValue = text.toULongLong(&ok, hex ? 0 : 10);
 			if (ok)
 				return true;
 			const auto real = text.toDouble(&ok);
