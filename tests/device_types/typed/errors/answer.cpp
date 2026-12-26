@@ -3,6 +3,7 @@
 
 void wrong(const thermostat::Device& device, const QObject* self)
 {
-	device.room.Limit.read(self, [](const QString&) {
-	}); // here
+	const auto takesText = [](const QString&) {
+	};
+	device.room.Limit.read(self, takesText); // here
 }

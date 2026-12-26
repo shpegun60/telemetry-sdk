@@ -33,9 +33,11 @@ include(cmake/Modules.cmake)
 
 install(EXPORT TelemetryTargets NAMESPACE Telemetry:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Telemetry)
 string(REPLACE ";" " " TELEMETRY_LEGACY_COMPONENTS "${_telemetry_legacy}")
+set(TELEMETRY_CODE_GENERATOR "${CMAKE_INSTALL_DATADIR}/telemetry/tools/telemetry_codegen")
 configure_package_config_file(cmake/TelemetryConfig.cmake.in
     "${CMAKE_CURRENT_BINARY_DIR}/TelemetryConfig.cmake"
-    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Telemetry)
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Telemetry
+    PATH_VARS TELEMETRY_CODE_GENERATOR)
 set(_version_architecture ARCH_INDEPENDENT)
 foreach(_component IN LISTS _telemetry_selected)
     get_target_property(_component_type telemetry_${_component} TYPE)

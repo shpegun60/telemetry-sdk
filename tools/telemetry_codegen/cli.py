@@ -432,6 +432,9 @@ def _arguments(argv):
                        help="keep identity.bin beside the descriptor, so that the code is named after the device")
     fetch.add_argument("--json", action="store_true",
                        help="answer to a program, a line for each step and one for the end")
+    names = subcommands.add_parser("names", help="for telemetry_device_types() in CMake: a program's files held "
+                                                 "against the description of its device")
+    names.add_argument("list", help="what the build wrote for this")
     ports = subcommands.add_parser("ports", help="list this computer's serial ports without opening one")
     ports.add_argument("--json", action="store_true", help="answer to a program")
     args = parser.parse_args(argv)
@@ -540,7 +543,14 @@ def _plan(args):
 
 
 def _generate(args):
-    schema = load_schema(_read_descriptor(args.descriptor), args.namespace)
+    data = _read_descriptor(args.descriptor)
+    try:
+        schema = load_schema(data, args.namespace)
+    except InvalidDescriptor as error:
+        if not args.qt_session or args.json:
+            raise
+        # Read in the output of a build, by somebody who put the file there.
+        raise ValueError(f"{args.descriptor}: {description_problem(data, error, True).words()}") from error
     files = render(schema, _targets(args.targets), client_runtime=args.client_runtime,
                    structural_metadata=args.structural_metadata, wire_editing=args.wire_editing,
                    qt_session=args.qt_session)
@@ -571,9 +581,14 @@ def _inspect_file(args):
         print(text, end="")
 
 
+def _names(args):
+    from .names_in_code import main as told
+    told(args.list)
+
+
 def main(argv=None):
     args = _arguments(sys.argv[1:] if argv is None else argv)
-    work = {"inspect": _inspect_file, "fetch": _fetch, "ports": _ports,
+    work = {"inspect": _inspect_file, "fetch": _fetch, "ports": _ports, "names": _names,
             "generate": _plan if getattr(args, "plan", False) else _generate}[args.command]
     as_answer = getattr(args, "json", False)
     try:

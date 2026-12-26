@@ -1516,3 +1516,15 @@ jobs:
           cmake -S examples/structured_client -B build/client-qt -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build/client-qt -j2
           ./build/client-qt/structured_client_qt
+      - name: Types of a device in a Qt program, its build and its example in two firmwares
+        run: |
+          python3 -B tests/device_types/run.py --build-dir "$RUNNER_TEMP/device-types" \
+            --qt-prefix "$QT_ROOT_DIR" --cxx /usr/bin/g++ --cmake cmake --ninja ninja --jobs 4
+      - name: Install the sanitizing compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-18
+      - name: Sanitized types of a device in a Qt program
+        run: |
+          python3 -B tests/device_types/run.py --build-dir "$RUNNER_TEMP/device-types-sanitized" \
+            --qt-prefix "$QT_ROOT_DIR" --cxx /usr/bin/clang++-18 --sanitize --cmake cmake --ninja ninja --jobs 4

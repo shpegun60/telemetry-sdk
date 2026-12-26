@@ -1,6 +1,8 @@
-"""--qt-session: generation without the option is what it was, and the names a typed device has.
+"""--qt-session, and what the build says about a program's own files.
 
-The compiler and the connection are in tests/device_types.
+The compiler, the connection and the build itself are in tests/device_types; here is
+what needs none of them: that generation without the option is what it was, the names a
+typed device has, and which places of QML and C++ are told of.
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 """
 import contextlib
@@ -17,7 +19,8 @@ sys.path[:0] = [path for path in (str(HERE.parents[1]), str(HERE)) if path not i
 
 import limits  # noqa: E402
 import names  # noqa: E402
-from tools.telemetry_codegen import cli  # noqa: E402
+from tools.telemetry_codegen import cli, names_in_code  # noqa: E402
+from tools.telemetry_codegen.changes import changes, line  # noqa: E402
 from tools.telemetry_codegen.generators.session import accesses  # noqa: E402
 from tools.telemetry_codegen.schema import load_schema  # noqa: E402
 
@@ -53,6 +56,19 @@ class DeviceTests(unittest.TestCase):
         # A namespace that is a word of Qt cannot be written in a Qt program.
         with self.assertRaisesRegex(ValueError, "signals is a word of Qt"):
             cli.render(load_schema(room(), "signals"), ("cpp",), qt_session=True)
+
+    def test_a_file_that_is_no_description(self):
+        """Said in the output of a build, so with the file and what to do."""
+        with tempfile.TemporaryDirectory() as folder:
+            descriptor = Path(folder) / "descriptor.bin"
+            for data, words in ((room()[:-1], "The description did not arrive whole"), (b"hello", "not a device's description")):
+                descriptor.write_bytes(data)
+                said = io.StringIO()
+                with contextlib.redirect_stderr(said):
+                    self.assertEqual(cli.main(["generate", str(descriptor), "--targets", "cpp", "--qt-session",
+                                               "--output", str(Path(folder) / "sdk")]), 1)
+                self.assertIn(str(descriptor), said.getvalue())
+                self.assertIn(words, said.getvalue())
 
     def test_the_description_is_whole(self):
         for data in (room(), limits.hostile()):
@@ -101,6 +117,167 @@ class DeviceTests(unittest.TestCase):
             plan = json.loads(said.getvalue())
             self.assertEqual(plan["state"], "device-changed")
             self.assertIn("--qt-session", plan["create"])
+
+
+class ChangeTests(unittest.TestCase):
+    def lines(self, was, now):
+        return [line(row) for row in changes(load_schema(was), load_schema(now))]
+
+    def test_the_words(self):
+        self.assertEqual(self.lines(room(), room()), [])
+        self.assertEqual(self.lines(room(limit("\u00b0C", (5, 30))), room(limit("K", (278, 303)))),
+                         ["room/Limit is in K now, was in \u00b0C", "room/Limit has the range 278 to 303 now, was 5 to 30"])
+        self.assertEqual(self.lines(room(limit("K")), room()), ["room/Limit has no unit now, was in K"])
+        self.assertEqual(self.lines(room(), room((6, "Limit", 1, {}))),
+                         ["room/Limit is only read now, was read and written", "room/Limit is u32 now, was f32"])
+
+    def test_every_fixture_against_every_other(self):
+        """No two descriptions are told as the same, and none ends in an exception."""
+        fixtures = [room(), limits.device(), limits.device(False), limits.hostile(), limits.hostile(False), limits.flat(),
+                    limits.flat(False), *map(names.fixture, ("mixed", "named", "tree", "tree_unnamed"))]
+        for a in fixtures:
+            for b in fixtures:
+                self.assertEqual(bool(self.lines(a, b)), a != b)
+
+
+class NameTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.root = Path(self.folder.name)
+
+    def said(self, files, now, last=None, **others):
+        """{file: {line: [words]}} of a build with these files; others: more sets, (now, last)."""
+        rows, stamp = [], self.root / "stamp"
+        for name, (new, old) in {"room": (now, last), **others}.items():
+            (self.root / f"{name}.bin").write_bytes(new)
+            before = self.root / f"{name}.last"
+            before.unlink(missing_ok=True)
+            if old is not None:
+                before.write_bytes(old)
+            rows.append(f"types\t{name}\t{self.root / name}.bin\t{before}")
+        for name, text in files.items():
+            (self.root / name).write_text(text, encoding="utf-8")
+            rows.append(f"file\t{self.root / name}")
+        (self.root / "list").write_text("\n".join([f"stamp\t{stamp}", *rows]) + "\n", encoding="utf-8")
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            self.assertEqual(cli.main(["names", str(self.root / "list")]), 0)
+        self.stamp = stamp.exists()
+        result = {}
+        for row in printed.getvalue().splitlines():
+            place, number, words = re.fullmatch(r"(.+):(\d+): warning: (.+)", row).groups()
+            result.setdefault(Path(place).name, {}).setdefault(int(number), []).append(words)
+        return result
+
+    def test_names_the_device_lacks(self):
+        lacks = 'the device has nothing at "{}"'.format
+        said = self.said({"Main.qml": """
+import "x/y.js" as Rules // path: "room/Not"
+Item { path: "room/Limt"; other: "room/Else" }
+Item { path: 'room/Settings.targit' }
+/* path: "room/Never"
+*/ Plot { paths: ["room/Limit",
+    "room/Settings.target", "rooms/Limit"
+    ] }
+List { watchPaths: ["room", "signals/Wave", "heap/Free"] }
+Made { path: "room/" + name }
+Made { path: here ? "room/Limit" : "room/There" }
+File { path: "/logs/today" }
+Image { path: "M 0 0 L 10 10" }
+""", "Code.cpp": """
+// session.endpoint("room/Commented")
+auto a = session.endpoint("room/Limt"), b = session.endpoint(u"room/Limit"_s);
+auto c = session.endpoint(QStringLiteral("Temperature"));
+session.watch({"room/Limit", "room/Wave"}, WatchOptions::every(1'000), [](auto&) { say("room/Said"); });
+auto d = session.endpoint("room/" + name), e = session.endpoint(QString("room/%1").arg(1));
+auto f = R"(endpoint("room/Raw"))"; auto g = "room/Limt";
+""", "Rules.js": """
+function f(session) { return session.endpoint("room/Nowhere") }
+"""}, room())
+        self.assertEqual(said, {
+            "Main.qml": {3: [lacks("room/Limt")], 4: [lacks("room/Settings.targit")], 7: [lacks("rooms/Limit")],
+                         9: [lacks("heap/Free")], 11: [lacks("room/There")]},
+            "Code.cpp": {3: [lacks("room/Limt")], 4: [lacks("Temperature")], 5: [lacks("room/Wave")]},
+            "Rules.js": {2: [lacks("room/Nowhere")]}})
+        self.assertTrue(self.stamp)
+
+    def test_another_unit_wherever_it_is_used(self):
+        files = {"Main.qml": """
+Item { path: "room/Limit" }
+Label { text: "room/Limit" }
+Item { path: "room/Settings" }
+""", "Code.cpp": """
+device.room.Limit.read(this, done);
+auto& of = device.room; of.Limit.read(this, done);
+device . room
+    . Limit.write(this, 1);
+device.read<"room/Limit">(this, done); // device.room.Limit
+session.endpoint("room/Settings.mode"); session.endpoint("room/Settings");
+broom.Limit.read(); room.Limits.read();
+"""}
+        words = "room/Limit is in K now, was in \u00b0C"
+        now, last = room(limit("K")), room(limit("\u00b0C"))
+        self.assertEqual(self.said(files, now, last), {"Main.qml": {2: [words], 3: [words]},
+                                                       "Code.cpp": {2: [words], 4: [words], 6: [words]}})
+        # Said again until a build succeeded: the build runs this again while there is no stamp.
+        self.assertFalse(self.stamp)
+        self.assertEqual(self.said(files, now, now), {})
+        self.assertTrue(self.stamp)
+
+    def test_a_member_where_the_struct_is_used_whole(self):
+        def settings(unit):
+            data = room()
+            return limits.golden.rehash(data.replace("\u00b0C".encode(), unit.encode().ljust(3), 1))
+        files = {"Main.qml": """
+Item { path: "room/Settings" }
+Item { path: "room/Settings.target" }
+Item { path: "room/Settings.mode" }
+""", "Code.cpp": """
+device.room.Settings.read(this, done);
+"""}
+        words = ["room/Settings.target is in K   now, was in \u00b0C"]
+        self.assertEqual(self.said(files, settings("K"), room()),
+                         {"Main.qml": {2: words, 3: words}, "Code.cpp": {2: words}})
+
+    def test_several_devices(self):
+        hall = room(others=[(10, "Humidity", 1, {})])
+        files = {"Main.qml": 'Item { path: "room/Humidity" }\nItem { path: "room/Pressure" }\nItem { path: "pump/Speed" }\n'}
+        lacks = 'no device of this program has "{}"'.format
+        self.assertEqual(self.said(files, room(), hall=(hall, None)),
+                         {"Main.qml": {2: [lacks("room/Pressure")], 3: [lacks("pump/Speed")]}})
+        # A third one has no types on purpose: what its names are, nobody here knows.
+        files["Pump.qml"] = 'TelemetrySession { types: "" }\n'
+        self.assertEqual(self.said(files, room(), hall=(hall, None)), {"Main.qml": {2: [lacks("room/Pressure")]}})
+
+    def test_a_description_that_is_none(self):
+        """The types cannot be made of it; the error is said there, and this ends quietly."""
+        self.assertEqual(self.said({"Main.qml": 'Item { path: "a/b" }\n'}, b"TDS3"), {})
+        self.assertFalse(self.stamp)
+
+    def test_adc_gains(self):
+        """Elements of arrays: a place in an array is every place."""
+        was = limits.device()
+        now = limits.golden.rehash(was.replace(b"samples", b"Samples"))
+        files = {"Main.qml": 'A { path: "adc/Windows[1].size" }\nA { path: "adc/Windows[0].mode" }\nA { path: "adc/Windows" }\n'
+                             'A { path: "adc/Config.window.size" }\nA { path: "adc/Config.gains[2]" }\nA { path: "adc/Config.gans[2]" }\n'}
+        said = self.said(files, now, was)["Main.qml"]
+        self.assertEqual({number: words for number, words in said.items() if number != 6}, {
+            1: ["adc/Windows[].size is in Samples now, was in samples"],
+            3: ["adc/Windows[].size is in Samples now, was in samples"],
+            4: ["adc/Config.window.size is in Samples now, was in samples"]})
+        self.assertEqual(said[6], ['the device has nothing at "adc/Config.gans[2]"'])
+
+
+class SourceTests(unittest.TestCase):
+    def test_quotes_and_separators(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "a.cpp"
+            path.write_text("int a = 1'000'000; char b = '\\''; auto c = \"x\\\"//y\"; // \"z\"\nint d = 0x1'F; \"w\";\n",
+                            encoding="utf-8")
+            source = names_in_code.Source(str(path))
+            self.assertEqual([text for _, text in source.strings], ["w"])
+            self.assertEqual(source.line(source.text.index('"w"')), 2)
 
 
 if __name__ == "__main__":

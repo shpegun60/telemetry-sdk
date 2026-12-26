@@ -98,10 +98,13 @@ class Given {
 public:
 	template<class V>
 	    requires(isNumber<V> && !fraction<V> && narrow<V>)
-	constexpr Given(V value) noexcept
-	    : value_(static_cast<T>(value)), given_(static_cast<std::uint64_t>(value)),
-	      fits_(std::floating_point<T> || same(value))
-	{}
+	constexpr Given(V value) noexcept : value_(static_cast<T>(value))
+	{
+		if constexpr (std::integral<T>) {
+			given_ = static_cast<std::uint64_t>(value);
+			fits_ = same(value);
+		}
+	}
 
 	template<class V>
 	    requires(isNumber<V> && !fraction<V> && !narrow<V>)
