@@ -57,11 +57,16 @@ scratch DTO is introduced. See the [C++ contract](GeneratedCppApi.md).
 JS/TS adds `encodePreserving(value, originalPayload)` to value codecs and writable
 bindings; it owns an original-payload copy before reading edited properties.
 
+Optional `--qt-session` is for a Qt program: it adds `<namespace>::Device`, the device with its types over a
+[`ConnectionSession`](../client/QtConnectionSession.md), and the description that every connection is compared with. In a CMake project
+[`telemetry_device_types()`](../user/DeviceTypes.md) runs it when the description changes, and the generator that comes with an
+installed `qt_connection` (`share/telemetry/tools/telemetry_codegen`) is the one it runs.
+
 For the default namespace the outputs are:
 
 | Target | Files |
 | --- | --- |
-| C++ | `cpp/device_api/Types.hpp`, `Schema.hpp`, `Endpoints.hpp`, `Codec.hpp`, `TelemetryBindings.hpp`, `EncodedBindings.hpp`, `RpcBindings.hpp`, `ClientBindings.hpp` |
+| C++ | `cpp/device_api/Types.hpp`, `Schema.hpp`, `Endpoints.hpp`, `Codec.hpp`, `TelemetryBindings.hpp`, `EncodedBindings.hpp`, `RpcBindings.hpp`, `ClientBindings.hpp`; with `--qt-session` also `Device.hpp`, `Description.cpp` |
 | JavaScript | `js/device.js`, `js/device.d.ts`; with declared limits also `js/device.limits.js`, `js/device.limits.d.ts` |
 | TypeScript | `ts/device.ts`; with declared limits also `ts/device.limits.ts` |
 | Receipt | `manifest.json` |
