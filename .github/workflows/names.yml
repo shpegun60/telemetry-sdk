@@ -1,0 +1,47 @@
+# The names kept out of a public repository, looked for in its files and in every new commit. MIT.
+# Called by telemetry-ux and telemetry-qt-client too; the names are each repository's own secret, never in a file.
+name: Neutral names
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+    secrets:
+      NEUTRAL_NAMES:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  names:
+    name: No private name in the files or the new commits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The commits of the branch itself, not GitHub's trial merge of it.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+          path: repository
+      - uses: actions/checkout@v4
+        with:
+          repository: shpegun60/telemetry-sdk
+          # A pull request to the SDK tries its own check; everyone else takes the one on main.
+          ref: ${{ github.repository == 'shpegun60/telemetry-sdk' && (github.event.pull_request.head.sha || github.sha) || 'main' }}
+          persist-credentials: false
+          sparse-checkout: tools/neutral_names
+          path: sdk
+      - name: Look for them
+        env:
+          # One name per line. Empty in a pull request from a fork: the check says it was skipped.
+          NEUTRAL_NAMES: ${{ secrets.NEUTRAL_NAMES }}
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          check=sdk/tools/neutral_names/check.py
+          python3 -B "$check" --self-test
+          python3 -B "$check" --root repository
+          python3 -B "$check" --root repository --commits "$BEFORE..HEAD"

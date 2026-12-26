@@ -32,7 +32,11 @@ inventory, including new untracked authored files.
 
 [Neutral names](neutral_names/check.py) refuses a tracked file, by its content or
 its name, that holds one of the names in the environment variable
-`NEUTRAL_NAMES`, one per line. In CI they come from a repository secret of the
-same name. A find is printed as a file and a line number, never the name;
-without the variable, as in a pull request from a fork, the check says that it
-was skipped and passes. `--self-test` runs it with invented names.
+`NEUTRAL_NAMES`, one per line. With `--commits origin/main..HEAD` it reads those
+commits instead: the people and addresses they are signed with, their messages,
+and every file they brought, also one that a later commit took away again. In CI
+the names come from a repository secret of the same name, and
+[one workflow](../.github/workflows/names.yml) does both for this repository and
+for those that call it. A find is printed as a file and a line number, never the
+name; without the variable, as in a pull request from a fork, the check says that
+it was skipped and passes. `--self-test` runs it with invented names.

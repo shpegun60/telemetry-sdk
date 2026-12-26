@@ -426,13 +426,6 @@ jobs:
           python3 tools/source_style/check.py --clang-format build/source-style-venv/bin/clang-format --self-test
       - name: Verify Markdown files and local heading navigation
         run: python3 tools/documentation_navigation/check.py --self-test
-      - name: Tracked files hold none of the names kept out of this repository
-        env:
-          # One name per line. Empty in a pull request from a fork: the check says it was skipped.
-          NEUTRAL_NAMES: ${{ secrets.NEUTRAL_NAMES }}
-        run: |
-          python3 -B tools/neutral_names/check.py --self-test
-          python3 -B tools/neutral_names/check.py
       - name: Model.hpp opens in clangd, with hover, AST and definition
         run: |
           python3 -m venv build/clangd-venv
