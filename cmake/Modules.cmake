@@ -376,7 +376,7 @@ foreach(_module IN LISTS _telemetry_modules)
             lib/integration/qt/Values.hpp lib/integration/qt/Answer.cpp lib/integration/qt/Answer.hpp
             lib/integration/qt/DescriptionChanges.cpp lib/integration/qt/DescriptionChanges.hpp
             lib/integration/qt/DeviceTypes.cpp lib/integration/qt/DeviceTypes.hpp
-            lib/integration/qt/detail/Answering.hpp)
+            lib/integration/qt/detail/Answering.hpp lib/integration/qt/detail/TypedDevice.hpp)
         set_target_properties(${_target} PROPERTIES AUTOMOC ON)
         target_link_libraries(${_target} PUBLIC Qt6::Core)
     else()
@@ -483,7 +483,7 @@ foreach(_module IN LISTS _telemetry_modules)
         telemetry_header(${_target} ${_module} lib/integration/qt/DeviceListener.hpp integration/qt/DeviceListener.hpp)
     elseif(_module STREQUAL "qt_connection")
         foreach(_header ConnectionStorage.hpp ConnectionSession.hpp Values.hpp Answer.hpp DescriptionChanges.hpp
-                DeviceTypes.hpp detail/Answering.hpp)
+                DeviceTypes.hpp detail/Answering.hpp detail/TypedDevice.hpp)
             telemetry_header(${_target} ${_module} lib/integration/qt/${_header} integration/qt/${_header})
         endforeach()
     elseif(_module STREQUAL "codec")

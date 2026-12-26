@@ -25,6 +25,10 @@
 #include <optional>
 
 namespace telemetry::integration::qt {
+namespace detail {
+struct TypedCalls;
+}
+
 // Host-only convenience owner. TCP here means the documented, exclusive
 // Resource bootstrap + Encoded stream reference profile, not an arbitrary TCP
 // server inferred from its URL. Reconnect is explicit and never replays I/O.
@@ -900,6 +904,8 @@ Q_SIGNALS:
 	void modbusMapChanged();
 
 private:
+	// A generated <name>::Device asks through the same queue (detail/TypedDevice.hpp).
+	friend struct detail::TypedCalls;
 	// Whether request is a WRITE or SAVE to one of the SDK's own files from outside the session.
 	bool writeRefused(client::Input request) const noexcept;
 	std::shared_ptr<ConnectionStorage> operationStorage(client::Status& status) const noexcept;

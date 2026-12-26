@@ -7,6 +7,7 @@
 #include <integration/qt/DescriptionChanges.hpp>
 #include <integration/qt/DeviceTypes.hpp>
 #include <integration/qt/TcpTransport.hpp>
+#include <integration/qt/detail/TypedDevice.hpp>
 #include <wire/IdentityWire.hpp>
 #include <wire/ModbusMapWire.hpp>
 #include <wire/SubscribeWire.hpp>
@@ -33,7 +34,7 @@ struct ConnectionSession::Impl {
 	std::unique_ptr<SessionTransport> transport;
 	ConnectionSession::Limitation limitation = ConnectionSession::Limitation::None;
 	QStringList discoveredPaths;
-	// The paths whose mistakes are in Qt's log already (Endpoint::mistaken()).
+	// The paths whose mistakes are in Qt's log already (sayMistake()).
 	QSet<QString> mistakenPaths;
 	QString limitationText;
 	quint64 refusedDescriptorSize = 0, descriptorReceived = 0, descriptorTotal = 0;
@@ -280,6 +281,15 @@ struct ConnectionSession::Impl {
 	{
 		if (owner)
 			Q_EMIT owner->stateChanged();
+	}
+
+	// The program's own mistake, in Qt's log once for each path on a connection.
+	void sayMistake(const QString& path, const QString& why)
+	{
+		if (mistakenPaths.contains(path))
+			return;
+		mistakenPaths.insert(path);
+		detail::warn(path, why);
 	}
 
 	void publishProgress()
@@ -2167,6 +2177,48 @@ ConnectionSession::Endpoint::current(client::Status& status) const noexcept
 	return owner;
 }
 
+namespace {
+// Why the session takes no request now, by the status of operationStorage().
+QString sessionWords(client::Status status)
+{
+	switch (status) {
+		case client::Status::Busy:
+			return QStringLiteral(
+			    "the session is delivering a result: ask again on a later turn of the event loop");
+		case client::Status::Closed:
+			return QStringLiteral("the session is closed");
+		case client::Status::RecoveryRequired:
+			return QStringLiteral(
+			    "the connection needs recovery: connect to the same device again");
+		default:
+			return QStringLiteral("not connected to a device");
+	}
+}
+
+// Why its queue did not take one: change is a write or a call.
+QString queueWords(client::Status status, bool change)
+{
+	switch (status) {
+		case client::Status::Busy:
+			return change ? QStringLiteral("another change is still on its way")
+			              : QStringLiteral("a result is being delivered: ask again on a "
+			                               "later turn of the event loop");
+		case client::Status::QueueFull:
+			return QStringLiteral("the queue of requests is full: ask again when it has room");
+		case client::Status::PayloadFull:
+			return QStringLiteral("the queue has no room for this request: ask again when it has");
+		case client::Status::Unsupported:
+			return QStringLiteral("the device does not support it");
+		case client::Status::InvalidArgument:
+			return QStringLiteral("the request is not valid: a timeout of 0 or past the "
+			                      "longest allowed, or no callback");
+		default:
+			return QStringLiteral("the request was refused (status %1)")
+			    .arg(static_cast<unsigned>(status));
+	}
+}
+} // namespace
+
 client::Submission ConnectionSession::Endpoint::refused(client::Status status,
                                                         QString* problem) const
 {
@@ -2176,16 +2228,8 @@ client::Submission ConnectionSession::Endpoint::refused(client::Status status,
 		else if (status == client::Status::NotAdmitted)
 			*problem = QStringLiteral("\"%1\" was resolved on another connection: resolve it again")
 			               .arg(path_);
-		else if (status == client::Status::Busy)
-			*problem = QStringLiteral(
-			    "the session is delivering a result: ask again on a later turn of the event loop");
-		else if (status == client::Status::Closed)
-			*problem = QStringLiteral("the session is closed");
-		else if (status == client::Status::RecoveryRequired)
-			*problem =
-			    QStringLiteral("the connection needs recovery: connect to the same device again");
 		else
-			*problem = QStringLiteral("not connected to a device");
+			*problem = sessionWords(status);
 	}
 	return {status, {}};
 }
@@ -2195,35 +2239,10 @@ client::Submission ConnectionSession::Endpoint::explained(client::Submission sub
 {
 	if (submitted || !problem || !problem->isEmpty())
 		return submitted;
-	switch (submitted.status) {
-		case client::Status::Busy:
-			*problem = change ? QStringLiteral("another change is still on its way")
-			                  : QStringLiteral("a result is being delivered: ask again on a "
-			                                   "later turn of the event loop");
-			break;
-		case client::Status::QueueFull:
-			*problem = QStringLiteral("the queue of requests is full: ask again when it has room");
-			break;
-		case client::Status::PayloadFull:
-			*problem =
-			    QStringLiteral("the queue has no room for this request: ask again when it has");
-			break;
-		case client::Status::NotAdmitted:
-			*problem = QStringLiteral("\"%1\" was resolved on another connection: resolve it again")
-			               .arg(path_);
-			break;
-		case client::Status::Unsupported:
-			*problem = QStringLiteral("the device does not support it");
-			break;
-		case client::Status::InvalidArgument:
-			*problem = QStringLiteral("the request is not valid: a timeout of 0 or past the "
-			                          "longest allowed, or no callback");
-			break;
-		default:
-			*problem = QStringLiteral("the request was refused (status %1)")
-			               .arg(static_cast<unsigned>(submitted.status));
-			break;
-	}
+	*problem = submitted.status == client::Status::NotAdmitted
+	               ? QStringLiteral("\"%1\" was resolved on another connection: resolve it again")
+	                     .arg(path_)
+	               : queueWords(submitted.status, change);
 	return submitted;
 }
 
@@ -2344,13 +2363,83 @@ bool ConnectionSession::Endpoint::mistaken(client::Status status, const QString&
 	if (!session_ || !session_->ready() ||
 	    (status != client::Status::InvalidArgument && status != client::Status::ReadOnly))
 		return false;
-	auto& said = session_->d->mistakenPaths;
-	if (!said.contains(path_)) {
-		said.insert(path_);
-		detail::warn(path_, why);
-	}
+	session_->d->sayMistake(path_, why);
 	return true;
 }
+
+namespace detail {
+namespace {
+// The session's storage when it is connected to the device the types were made
+// from; otherwise nothing, with request told why.
+std::shared_ptr<ConnectionStorage> held(const QPointer<ConnectionSession>& session,
+                                        const std::shared_ptr<ConnectionStorage>& storage,
+                                        std::uint64_t fingerprint, client::Status status,
+                                        const std::shared_ptr<Request>& request)
+{
+	if (!session || !storage) {
+		request->refuse(status, sessionWords(status), false);
+		return {};
+	}
+	// With setTypes() a connection of another device is not there at all. This is
+	// one with types of none, or of another set.
+	if (storage->schema.fingerprint() != fingerprint) {
+		request->refuse(client::Status::NotAdmitted,
+		                QStringLiteral("these types are of another device than the connected one"),
+		                false);
+		return {};
+	}
+	return storage;
+}
+} // namespace
+
+void TypedCalls::read(const QPointer<ConnectionSession>& session, const TypedPlace& place,
+                      std::uint64_t fingerprint, std::uint32_t timeoutMs,
+                      const std::shared_ptr<Request>& request)
+{
+	auto status = client::Status::NotAdmitted;
+	const auto storage =
+	    session ? session->operationStorage(status) : std::shared_ptr<ConnectionStorage>{};
+	if (!held(session, storage, fingerprint, status, request))
+		return;
+	const auto sent = session->readFieldValue(
+	    place.id,
+	    [request](const dynamic::DynamicResult& result) noexcept {
+		    request->complete(result);
+	    },
+	    timeoutMs);
+	if (!sent)
+		request->refuse(sent.status, queueWords(sent.status, false), false);
+}
+
+void TypedCalls::change(const QPointer<ConnectionSession>& session, const TypedPlace& place,
+                        std::uint64_t fingerprint, const QByteArray& bytes, const QString& misfit,
+                        std::uint32_t timeoutMs, const std::shared_ptr<Request>& request)
+{
+	auto status = client::Status::NotAdmitted;
+	const auto storage =
+	    session ? session->operationStorage(status) : std::shared_ptr<ConnectionStorage>{};
+	if (!held(session, storage, fingerprint, status, request))
+		return;
+	if (!misfit.isEmpty()) {
+		const auto path = QString::fromUtf8(place.path);
+		session->d->sayMistake(path, misfit);
+		request->refuse(client::Status::InvalidArgument, misfit, true);
+		return;
+	}
+	const auto operation = place.kind == TypedPlace::Kind::Command ? client::Operation::Command
+	                       : place.kind == TypedPlace::Kind::Service
+	                           ? client::Operation::Service
+	                           : client::Operation::FieldWrite;
+	const auto sent = session->submitOperation(
+	    storage, operation, place.id, bytes,
+	    [request](const dynamic::DynamicResult& result) noexcept {
+		    request->complete(result);
+	    },
+	    timeoutMs);
+	if (!sent)
+		request->refuse(sent.status, queueWords(sent.status, true), false);
+}
+} // namespace detail
 
 void ConnectionSession::stopWatching()
 {

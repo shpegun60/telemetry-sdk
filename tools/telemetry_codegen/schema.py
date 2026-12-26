@@ -111,6 +111,7 @@ class Schema:
     api_groups: tuple[Group, ...] = ()
     api_group_of: tuple[int, ...] = ()  # per endpoint: its index in api_groups
     api_symbols: tuple[str, ...] = ()  # per endpoint: its symbol in its api group
+    descriptor: bytes = b""  # the descriptor itself, for a program that carries it
 
     @property
     def types(self):
@@ -285,7 +286,7 @@ def load_schema(data: bytes, namespace="device_api", limits=Limits()):
         item["symbol"] = symbol
     return Schema(_freeze(raw), namespace, hashlib.sha256(data).hexdigest(),
                   tuple(Endpoint(**item) for item in pending), member_names, enum_names,
-                  _type_symbols(raw), groups, tuple(siblings), api_groups, api_group_of, api_symbols)
+                  _type_symbols(raw), groups, tuple(siblings), api_groups, api_group_of, api_symbols, data)
 
 
 KIND_WORDS = ("", "Field", "Command", "Service")

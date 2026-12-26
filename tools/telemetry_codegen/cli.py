@@ -110,11 +110,13 @@ def attribute_listing(schema):
     return rows
 
 
-def render(schema, targets, client_runtime=False, structural_metadata=False, wire_editing=False):
+def render(schema, targets, client_runtime=False, structural_metadata=False, wire_editing=False, qt_session=False):
     """Import selected emitters lazily; no transport or compiler is required."""
     targets = _targets(targets)
     if client_runtime and not set(targets) & {"js", "ts"}:
         raise ValueError("--client-runtime requires a js or ts target")
+    if qt_session and "cpp" not in targets:
+        raise ValueError("--qt-session requires the cpp target")
     files, seen = {}, set()
 
     def append(result):
@@ -139,6 +141,9 @@ def render(schema, targets, client_runtime=False, structural_metadata=False, wir
             options['wire_editing'] = True
         result = generate(schema, **options)
         append(result)
+    if qt_session:
+        from .generators.session import generate as typed_device
+        append(typed_device(schema))
     if structural_metadata:
         from .generators.metadata import generate
         append(generate(schema, targets))
@@ -154,6 +159,8 @@ def render(schema, targets, client_runtime=False, structural_metadata=False, wir
         manifest["options"]["structural_metadata"] = True
     if wire_editing:
         manifest['options']['wire_editing'] = True
+    if qt_session:
+        manifest["options"]["qt_session"] = True
     files[MANIFEST] = _json(manifest).encode("utf-8")
     return files
 
@@ -395,6 +402,9 @@ def _arguments(argv):
                                "ranges are constants of the SDK without it")
     generate.add_argument('--wire-editing', action='store_true',
                           help='include optional C++/JS/TS codecs preserving original NaN wire bits')
+    generate.add_argument("--qt-session", action="store_true",
+                          help="C++ for a Qt program: <namespace>::Device, the device with its types over a "
+                               "qt::ConnectionSession, and the description every connection is compared with")
     generate.add_argument("--namespace", help="device_api by default, with --plan the folder's or the device's name")
     generate.add_argument("--output", required=True)
     generate.add_argument("--check", action="store_true", help="compare without modifying any files")
@@ -521,7 +531,8 @@ def _plan(args):
     targets = args.targets if args.targets is None else _targets(args.targets) if args.targets else ()
     answer = make_plan(args.descriptor, args.output, inside=args.inside, targets=targets, namespace=args.namespace,
                        device_name=args.device_name, client_runtime=args.client_runtime,
-                       structural_metadata=args.structural_metadata, wire_editing=args.wire_editing)
+                       structural_metadata=args.structural_metadata, wire_editing=args.wire_editing,
+                       qt_session=args.qt_session)
     if args.json:
         print_answer(answer)
     else:
@@ -531,7 +542,8 @@ def _plan(args):
 def _generate(args):
     schema = load_schema(_read_descriptor(args.descriptor), args.namespace)
     files = render(schema, _targets(args.targets), client_runtime=args.client_runtime,
-                   structural_metadata=args.structural_metadata, wire_editing=args.wire_editing)
+                   structural_metadata=args.structural_metadata, wire_editing=args.wire_editing,
+                   qt_session=args.qt_session)
     updated = (Path(args.output) / MANIFEST).exists()
     try:
         publish(files, args.output, args.check, **({"keep_changed": True} if args.keep_changed else {}))

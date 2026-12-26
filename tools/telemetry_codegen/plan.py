@@ -138,7 +138,7 @@ def _state(folder, receipt, schema, names, rows):
 
 
 def make_plan(descriptor, output, *, inside=False, targets=None, namespace=None, device_name=None,
-              client_runtime=False, structural_metadata=False, wire_editing=False):
+              client_runtime=False, structural_metadata=False, wire_editing=False, qt_session=False):
     """The answer as a dict: its state, the files, and the command that makes them.
 
     inside: `output` is the folder the user chose for the code of any device.
@@ -161,7 +161,7 @@ def make_plan(descriptor, output, *, inside=False, targets=None, namespace=None,
     try:
         _plan_folder(answer, data, schema, str(Path(descriptor).absolute()), target, inside, targets, namespace,
                      {"client_runtime": client_runtime, "structural_metadata": structural_metadata,
-                      "wire_editing": wire_editing})
+                      "wire_editing": wire_editing, "qt_session": qt_session})
     except Problem as problem:
         answer.update(problem.answer())
     except OSError as error:
@@ -187,6 +187,7 @@ def _plan_folder(answer, data, schema, descriptor, target, inside, targets, name
     # What the command line once added to this folder stays: without it the update would remove those files.
     options = {name: wanted or (ours and receipt.options.get(name) is True) for name, wanted in options.items()}
     options["client_runtime"] = options["client_runtime"] and bool({"js", "ts"} & set(targets))
+    options["qt_session"] = options["qt_session"] and "cpp" in targets
     answer.update(output=str(target), from_folder=ours, targets=list(targets), namespace=namespace)
     if not targets:
         answer["state"] = "no-target"

@@ -138,7 +138,7 @@ QString whyNot(const client::ResultView& result)
 			            : QStringLiteral("the connection was lost before it was sent");
 		case S::MalformedReply:
 		case S::CodecError:
-			return QStringLiteral("the answer could not be read");
+			return unreadable();
 		default:
 			return whyNotSent(result.status);
 	}
@@ -173,6 +173,11 @@ QString whyNotSent(client::Status status)
 			return QStringLiteral("the request was refused (status %1)")
 			    .arg(static_cast<unsigned>(status));
 	}
+}
+
+QString unreadable()
+{
+	return QStringLiteral("the answer could not be read");
 }
 
 void warn(const QString& path, const QString& why)
