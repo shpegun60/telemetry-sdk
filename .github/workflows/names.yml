@@ -44,4 +44,4 @@ jobs:
           check=sdk/tools/neutral_names/check.py
           python3 -B "$check" --self-test
           python3 -B "$check" --root repository
-          python3 -B "$check" --root repository --commits "$BEFORE..HEAD"
+          python3 -B "$check" --root repository --commits "${BEFORE:?this event says of no commit to begin from}..HEAD"

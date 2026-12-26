@@ -49,19 +49,22 @@ def working(root):
 
 
 def committed(root, span):
-    """What the commits of a range brought: each commit as Git keeps it, and each file by its path."""
+    """What the commits of a range brought: each commit as Git keeps it, each directory, which has the names of
+    what lies in it, and each file. Git names a file once and by one path: another it had is only in a directory."""
     listing = subprocess.run(['git', 'rev-list', '--objects', span, '--'], cwd=root, stdout=subprocess.PIPE, check=True).stdout
     with subprocess.Popen(['git', 'cat-file', '--batch'], cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as reader:
-        for line in listing.decode('utf-8', 'surrogateescape').splitlines():
-            commit, _, name = line.partition(' ')
-            reader.stdin.write(commit.encode('ascii') + b'\n')
+        for line in listing.decode('utf-8', 'surrogateescape').split('\n')[:-1]:
+            number, _, name = line.partition(' ')
+            reader.stdin.write(number.encode('ascii') + b'\n')
             reader.stdin.flush()
             _, kind, size = reader.stdout.readline().split()
             data = reader.stdout.read(int(size) + 1)[:-1]
             if kind == b'commit':
-                yield 'commit ' + commit[:10], data
-            elif name:
-                yield name, data if kind == b'blob' else None
+                yield 'commit ' + number[:10], data
+            elif kind == b'tree':
+                yield 'directory ' + (name or '.'), data
+            else:
+                yield name, data
         reader.stdin.close()
 
 
@@ -134,7 +137,11 @@ def self_test():
             git('-c', 'user.name=' + person, '-c', 'user.email=' + address, '-c', 'commit.gpgsign=false',
                 'commit', '-q', '--allow-empty', '-m', message)
 
-        # Each range is one commit but the last, whose second commit takes the file away again.
+        def move(old, new):
+            git('mv', old, new)
+            commit('Move')
+
+        # What a later commit takes away again, or gives another name, was brought all the same.
         commit('First of all: Quillbrook Works')
         for prepare, place in (
                 (lambda: commit('Nothing to hide'), None),
@@ -142,7 +149,9 @@ def self_test():
                 (lambda: commit('Nothing to hide', address='person@quillbrook works.example'), 'commit'),
                 (lambda: commit('Nothing to hide', person='Вигаданівка'), 'commit'),
                 (lambda: ((root / 'gone.txt').write_text('one\nQuillbrook Works\n', encoding='utf-8'), git('add', 'gone.txt'),
-                          commit('Add'), git('rm', '-q', 'gone.txt'), commit('Take away')), 'gone.txt:2')):
+                          commit('Add'), git('rm', '-q', 'gone.txt'), commit('Take away')), 'gone.txt:2'),
+                (lambda: (move('clean.txt', 'Quillbrook Works.txt'), move('Quillbrook Works.txt', 'clean.txt')), 'directory .:'),
+                (lambda: ((root / 'line\u2028end.txt').write_text('x', encoding='utf-8'), git('add', 'line\u2028end.txt'), commit('Add')), None)):
             git('tag', '-f', 'before')
             prepare()
             code, output = run(secret, '--commits', 'before..HEAD')

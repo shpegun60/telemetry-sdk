@@ -34,7 +34,7 @@ inventory, including new untracked authored files.
 its name, that holds one of the names in the environment variable
 `NEUTRAL_NAMES`, one per line. With `--commits origin/main..HEAD` it reads those
 commits instead: the people and addresses they are signed with, their messages,
-and every file they brought, also one that a later commit took away again. In CI
+and every file they brought with its name, also one that a later commit took away or renamed. In CI
 the names come from a repository secret of the same name, and
 [one workflow](../.github/workflows/names.yml) does both for this repository and
 for those that call it. A find is printed as a file and a line number, never the
