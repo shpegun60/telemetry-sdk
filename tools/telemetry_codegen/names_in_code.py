@@ -10,9 +10,9 @@ an IDE opens; none of them stops the build.
   (`endpoint("room/Limit")`, `watch({"room/Limit"}, ...)`) that no description has.
 - A place that uses a value whose unit, range, type or access is another than in the last program that
   was built: by its path, or as `device.room.Limit`. For a member of a struct also where the
-  struct is used as a whole. This is said at every build until one succeeds, since then
-  the build keeps the new description as the last one; so the list's stamp is written only
-  when there is nothing of this kind to say.
+  struct is used as a whole, and there also when its members stand in another order. This is
+  said at every build until one succeeds, since then the build keeps the new description as the
+  last one; so the list's stamp is written only when there is nothing of this kind to say.
 
 A path put together while the program runs is not seen.
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
@@ -28,7 +28,7 @@ from .parser import InvalidDescriptor
 from .schema import load_schema
 from .values import STRUCT, innermost, visible
 
-SAID = ("type", "access", "unit", "range")
+SAID = ("type", "access", "unit", "range", "order")
 CPP = re.compile(r"""//[^\n]*|/\*.*?(?:\*/|\Z)|(?:u8|[uUL])?R"(?P<raw>[^()\\\s]{0,16})\(.*?\)(?P=raw)"|"(?:\\.|[^"\\\n])*"|(?<![0-9A-Fa-f])'(?:\\.|[^'\\\n])*'""", re.S)
 SCRIPT = re.compile(r"""//[^\n]*|/\*.*?(?:\*/|\Z)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`""", re.S)
 CALL = re.compile(r"\b(endpoint|watch)\s*\(")
@@ -131,10 +131,15 @@ def _endpoint_of(path):
     return re.split(r"[.\[]", path, maxsplit=1)[0]
 
 
-def _touches(used, changed):
-    """Whether a use of one path is one of what changed at another: itself, a whole it is in, a part of it."""
-    return any(whole == part or (part.startswith(whole) and part[len(whole)] in ".[")
-               for whole, part in ((used, changed), (changed, used)))
+def _touches(used, changed, order):
+    """Whether a use of one path is one of what changed at another: itself, a whole it is in, a part of it.
+
+    order: the members stand in another order, which one of them, used by its name, is not touched by.
+    """
+    ways = [(used, changed), (changed, used)]
+    if order:
+        ways = [(re.sub(r"(\[\])+$", "", used), changed)]
+    return any(whole == part or (part.startswith(whole) and part[len(whole)] in ".[") for whole, part in ways)
 
 
 class Set:
@@ -147,8 +152,10 @@ class Set:
         self.changed = {}
         if Path(last).is_file():
             for row in changes(load_schema(Path(last).read_bytes()), self.schema):
-                if row.what in SAID:
-                    self.changed.setdefault(_endpoint_of(row.path), []).append((row.path, line(row)))
+                # The order of the values themselves changes nothing where one is used.
+                if row.what in SAID and row.path:
+                    self.changed.setdefault(_endpoint_of(row.path), []).append(
+                        (row.path, line(row), row.what == "order"))
         chains = zip(self.schema.endpoints, accesses(self.schema))
         self.chains = [(path, re.compile(r"\b" + r"\s*\.\s*".join(map(re.escape, chain.split("."))) + r"\b"))
                        for path, chain in ((self.schema.endpoint_path(endpoint), chain) for endpoint, chain in chains)
@@ -170,12 +177,12 @@ def findings(sets, sources, others=False):
         for each in sets:
             for place, path in source.strings:
                 path = _plain(path)
-                for changed, words in each.changed.get(_endpoint_of(path), ()):
-                    if _touches(path, changed):
+                for changed, words, order in each.changed.get(_endpoint_of(path), ()):
+                    if _touches(path, changed, order):
                         said[source.line(place), words] = True
             for path, chain in each.chains if source.cpp else ():
                 for found in chain.finditer(source.code):
-                    said.update({(source.line(found.start()), words): True for _, words in each.changed[path]})
+                    said.update({(source.line(found.start()), words): True for _, words, _ in each.changed[path]})
         for number, words in sorted(said, key=lambda row: row[0]):
             yield source.name, number, words
 

@@ -161,6 +161,26 @@ class ChangeTests(unittest.TestCase):
             self.assertEqual(self.lines(modes(2, 1, default), modes(4, 2, default)),
                              ["g/Mode is u16 now, was u8", "g/Modes is u16 now, was u8"])
 
+    def test_members_in_another_order(self):
+        """Both orders are said, of what both have; many are cut to where they differ."""
+        def settings(*members):
+            types = [limits.struct_type(12, len(members), [(2, name, {}) for name in members], "Settings", True)]
+            return limits.tree(types, [("room", 0, [(12, "Settings", 3, {})], [], [])], True)
+        said = "room/Settings has its members in the order {} now, was {}".format
+        self.assertEqual(self.lines(settings("Kp", "Ki", "Kd"), settings("Ki", "Kp", "Kd")),
+                         [said("Ki, Kp, Kd", "Kp, Ki, Kd")])
+        many = list("abcdefghijkl")
+        for change, now, was in (
+                ("bacdefghijkl", "b, a, ... (12 members)", "a, b, ... (12 members)"),
+                ("abcdegfhijkl", "..., g, f, ... (12 members)", "..., f, g, ... (12 members)"),
+                ("abcdefghijlk", "..., l, k (12 members)", "..., k, l (12 members)"),
+                ("lkjihgfedcba", "l, k, j, i, ... (12 members)", "a, b, c, d, ... (12 members)"),
+                ("acdefghijklb", "..., c, d, e, f, ... (12 members)", "..., b, c, d, e, ... (12 members)")):
+            self.assertEqual(self.lines(settings(*many), settings(*change)), [said(now, was)])
+        # One that is new or gone has a row of its own, and is in neither list.
+        self.assertEqual(self.lines(settings("a", "x", "b", "c"), settings("b", "y", "a", "c")),
+                         ["room/Settings.x is gone", "room/Settings.y is new", said("b, a, c", "a, b, c")])
+
     def test_every_fixture_against_every_other(self):
         """No two descriptions are told as the same, and none ends in an exception."""
         fixtures = [room(), limits.device(), limits.device(False), limits.hostile(), limits.hostile(False), limits.flat(),
@@ -269,6 +289,24 @@ device.room.Settings.read(this, done);
         words = ["room/Settings.target is in K   now, was in \u00b0C"]
         self.assertEqual(self.said(files, settings("K"), room()),
                          {"Main.qml": {2: words, 3: words}, "Code.cpp": {2: words}})
+
+    def test_another_order_where_the_struct_is_used_whole(self):
+        """Written in braces, its numbers are others now; a member by its name is what it was."""
+        def loops(*members):
+            types = [limits.struct_type(12, len(members), [(2, name, {}) for name in members], "Loop", True),
+                     limits.golden.type_record(13, 4, 2 * len(members), limits.golden.u32(12, 2))]
+            return limits.tree(types, [("pid", 0, [(12, "Loop", 3, {}), (13, "Loops", 3, {})], [], [])], True)
+        files = {"Main.qml": """
+Item { path: "pid/Loop" }
+Item { path: "pid/Loop.Kp" }
+Item { path: "pid/Loops[1]" }
+Item { path: "pid/Loops[1].Kp" }
+""", "Code.cpp": """
+device.pid.Loop.write(this, {1, 2, 3});
+"""}
+        one, both = (f"pid/{name} has its members in the order Ki, Kp, Kd now, was Kp, Ki, Kd" for name in ("Loop", "Loops"))
+        self.assertEqual(self.said(files, loops("Ki", "Kp", "Kd"), loops("Kp", "Ki", "Kd")),
+                         {"Main.qml": {2: [one], 4: [both]}, "Code.cpp": {2: [one]}})
 
     def test_several_devices(self):
         hall = room(others=[(10, "Humidity", 1, {})])

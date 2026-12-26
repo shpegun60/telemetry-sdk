@@ -1,7 +1,7 @@
 // Two descriptions with the same names whose values are laid out otherwise: lists of
 // names that take another number of bytes, a struct with a member fewer, in arrays
 // and in each other, each with a default. What is said of one must never be cut out
-// of it by the sizes of the other. MIT.
+// of it by the sizes of the other. And structs whose members stand in another order. MIT.
 #ifndef TELEMETRY_TESTS_DEVICE_TYPES_LAYOUTS_HPP
 #define TELEMETRY_TESTS_DEVICE_TYPES_LAYOUTS_HPP
 #pragma once
@@ -34,6 +34,25 @@ struct Plan {
 	LAYOUTS_FILLING
 	std::int32_t end = 1;
 };
+
+struct Gains {
+	float Kp = 1, Ki = 0, Kd = 0;
+};
+
+// Two neighbours in the middle of many.
+struct Loop {
+	std::uint8_t mode, target, limit, band, Kp, Ki, Kd, ramp, hold, delay, gain, offset;
+};
+
+// The first one moved to the end, beside one that is gone and one that is new.
+struct Ring {
+	std::uint8_t first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, gone;
+};
+
+// The last two.
+struct Tail {
+	std::uint8_t first, second, third, fourth, fifth, sixth, seventh, eighth, ninth;
+};
 } // namespace wide
 
 namespace narrow {
@@ -55,6 +74,22 @@ struct Part {
 struct Plan {
 	LAYOUTS_FILLING
 	std::int32_t end = 2;
+};
+
+struct Gains {
+	float Ki = 0, Kp = 1, Kd = 0;
+};
+
+struct Loop {
+	std::uint8_t mode, target, limit, band, Ki, Kp, Kd, ramp, hold, delay, gain, offset;
+};
+
+struct Ring {
+	std::uint8_t added, second, third, fourth, fifth, sixth, seventh, eighth, ninth, first;
+};
+
+struct Tail {
+	std::uint8_t first, second, third, fourth, fifth, sixth, seventh, ninth, eighth;
 };
 } // namespace narrow
 
@@ -86,6 +121,14 @@ struct Values {
 	Holder<Speed, Plan> holder{};
 };
 
+template<class Gains, class Loop, class Ring, class Tail>
+struct Orders {
+	Gains gains{};
+	Loop loop{};
+	Ring ring{};
+	Tail tail{};
+};
+
 #define LAYOUTS_NAME(type, text)                                                                   \
 	template<>                                                                                     \
 	struct telemetry::reflection::TypeReflection<type> {                                           \
@@ -95,7 +138,11 @@ struct Values {
 	LAYOUTS_NAME(place::Speed, "Speed")                                                            \
 	LAYOUTS_NAME(place::Turn, "Turn")                                                              \
 	LAYOUTS_NAME(place::Part, "Part")                                                              \
-	LAYOUTS_NAME(place::Plan, "Plan")
+	LAYOUTS_NAME(place::Plan, "Plan")                                                              \
+	LAYOUTS_NAME(place::Gains, "Gains")                                                            \
+	LAYOUTS_NAME(place::Loop, "Loop")                                                              \
+	LAYOUTS_NAME(place::Ring, "Ring")                                                              \
+	LAYOUTS_NAME(place::Tail, "Tail")
 LAYOUTS_NAMES(wide)
 LAYOUTS_NAMES(narrow)
 
@@ -108,6 +155,8 @@ struct telemetry::reflection::TypeReflection<Holder<Speed, Plan>> {
 namespace layouts {
 inline Values<wide::Speed, wide::Turn, wide::Part, wide::Plan> before{};
 inline Values<narrow::Speed, narrow::Turn, narrow::Part, narrow::Plan> after{};
+inline Orders<wide::Gains, wide::Loop, wide::Ring, wide::Tail> ordersBefore{};
+inline Orders<narrow::Gains, narrow::Loop, narrow::Ring, narrow::Tail> ordersAfter{};
 
 template<class Speed, class Turn, class Part, class Of>
 constexpr auto group(Of& of, Speed last)
@@ -123,9 +172,18 @@ constexpr auto group(Of& of, Speed last)
 	    telemetry::field("Holder", of.holder));
 }
 
+template<class Of>
+constexpr auto orders(Of& of)
+{
+	return telemetry::group("order", telemetry::field("Gains", of.gains),
+	                        telemetry::field("Loop", of.loop), telemetry::field("Ring", of.ring),
+	                        telemetry::field("Tail", of.tail));
+}
+
 inline constexpr telemetry::Model was{
-    group<wide::Speed, wide::Turn, wide::Part>(before, wide::Speed::Slow)};
+    group<wide::Speed, wide::Turn, wide::Part>(before, wide::Speed::Slow), orders(ordersBefore)};
 inline constexpr telemetry::Model is{
-    group<narrow::Speed, narrow::Turn, narrow::Part>(after, narrow::Speed::Fast)};
+    group<narrow::Speed, narrow::Turn, narrow::Part>(after, narrow::Speed::Fast),
+    orders(ordersAfter)};
 } // namespace layouts
 #endif

@@ -56,7 +56,8 @@ to change.
    or newer, and neither the device nor a network.
 
 The line may stand there before the file does. Without `device/descriptor.bin` CMake says that values are used by name, and
-goes on.
+goes on. It may also stand there twice, for example beside a command that has it in it already: the same description under
+the same name is taken once.
 
 ## Use them
 
@@ -189,7 +190,7 @@ This is no protection against anybody. It keeps a program from misunderstanding 
 | Changes it | Does not |
 | --- | --- |
 | a value, a Command, a Service or a group added, taken away, renamed or moved | the values themselves |
-| a type, a list of names, a member of a struct | the device's name, its id and its firmware version |
+| a type, a list of names, a member of a struct, the order of its members | the device's name, its id and its firmware version |
 | whether a value can be written | code that leaves the description as it was |
 | a unit, a range, a step, a default | the address, the port, how it is connected |
 
@@ -206,11 +207,16 @@ the types anew, and then tells you what to look at:
   ```
 
 - **A place that uses a value whose unit, range, type or access is another now** is a warning too, in QML and in C++, by name and
-  with types; also where a whole struct is used and one member of it changed:
+  with types; also where a whole struct is used and one member of it changed, or its members stand in another order:
 
   ```
   Heating.cpp:20: warning: room/Limit is in K now, was in °C
+  Heating.cpp:31: warning: room/Settings has its members in the order Ki, Kp, Kd now, was Kp, Ki, Kd
   ```
+
+  Look at the second kind where you write a struct in braces: `write(this, {2, 0.5F, 0})` still compiles, and gives its numbers to
+  other members. Of a struct with many members only the place is shown where the two orders differ:
+  "..., Ki, Kp, ... (12 members)".
 
   These are repeated at every build until one succeeds. After that the new description is the one the next is compared with.
   What is compared is the last program built in the same build folder: in a new one, after `git clone` for example, only the names the

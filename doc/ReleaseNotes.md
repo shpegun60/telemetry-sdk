@@ -39,12 +39,13 @@ device.room.Limit.read(this, [this](const auto& now) {
 - **Another firmware is refused as a whole**, at every connection, before anything is read, written, called or subscribed
   to. `lastError()` says which device it is, or that it is another product; `refusedDevice()` has its description. There is
   nothing to switch on for that, and nothing to switch it off. A program without types compares nothing.
-- **What is otherwise in it is said**: `descriptionChanges()` gives rows and lines such as "room/Limit is in K now, was in °C".
+- **What is otherwise in it is said**: `descriptionChanges()` gives rows and lines such as "room/Limit is in K now, was in °C"
+  or "room/Settings has its members in the order Ki, Kp, Kd now, was Kp, Ki, Kd".
 - **A mistake does not compile**: a misspelt name, a write to a value the device only lets be read, a fraction into a whole
   number, a `double` into a `float`.
 - **The build makes the types** when the description changes, with Python 3.10 and without the device. Then it names, with file
-  and line, the places in QML and C++ that use a value whose unit, range, type or access is another now, and every name the
-  device lacks. Two devices have a folder each.
+  and line, the places in QML and C++ that use a value whose unit, range, type or access is another now, or a struct whose
+  members stand in another order, and every name the device lacks. Two devices have a folder each.
 - An installed SDK has the code generator with it when it has `qt_connection`: `share/telemetry/tools`. So it can also read a
   device's description, over TCP or a serial port.
 

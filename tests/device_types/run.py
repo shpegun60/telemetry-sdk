@@ -118,7 +118,7 @@ def main():
             if len(found) != 1 or int(found[0]) < floor:
                 raise RuntimeError('Missing maintained nonzero check count: ' + target)
             report['executions'][target] = int(found[0])
-        execute('consumer-build', 'changes', r'Changes: (\d+) checks, 0 failures', 21)
+        execute('consumer-build', 'changes', r'Changes: (\d+) checks, 0 failures', 24)
         execute('consumer-build', 'refusal', r'Refusal: (\d+) checks, 0 failures', 200)
         descriptions = out / 'descriptions'
         descriptions.mkdir()
@@ -207,17 +207,18 @@ def random_pairs(file, lines, need):
     pairs.write(file, made)
     told = re.split(r'^# ', lines(file), flags=re.M)[1:]
     need(len(told) == len(made), 'not every pair was compared')
-    several = 0
+    several, orders = 0, []
     for number, ((was, now), shown) in enumerate(zip(made, told)):
         problem, *shown = shown.splitlines()
         rows = changes(load_schema(was), load_schema(now))
         built = [line(row) for row in rows]
         need(not problem and shown == built, f'pair {number} is told apart in other words',
              '\n'.join((f'program: {problem}', *shown, 'build:', *built)))
-        untrue = [line(row) for row in rows if row.what not in ('added', 'gone', 'order', 'other') and row.was == row.now]
+        untrue = [line(row) for row in rows if row.what not in ('added', 'gone', 'other') and row.was == row.now]
         need(not untrue, f'pair {number}: told as changed, and is as it was', '\n'.join(untrue))
         several += len(built)
-    need(several > 4000, 'too few changes made')
+        orders += [row.was for row in rows if row.what == 'order']
+    need(several > 4000 and len(orders) > 200 and sum('...' in each for each in orders) > 50, 'too few changes made')
 
 
 def places(project, mark):
@@ -325,14 +326,15 @@ def life_of_a_project(out, descriptions, relocated, qt, cmake, common, search, r
     need(sets('types-again') == ['sets', 'app', size], 'a folder that was put in is found by the build')
     shutil.rmtree(description.parent)
 
-    # Two sets in a call each, and one name for two.
+    # Two sets in a call each, and once more both in one call, which adds nothing; and one name for two.
     file = project / 'CMakeLists.txt'
     lines = file.read_text(encoding='utf-8')
     for name, source in (('kitchen', 'right'), ('hall', 'grown')):
         (project / 'rooms' / name).mkdir(parents=True)
         shutil.copyfile(descriptions / (source + '.bin'), project / 'rooms' / name / 'descriptor.bin')
     calls = 'telemetry_device_types(app FOLDER rooms/kitchen)\ntelemetry_device_types(app FOLDER rooms/hall/)'
-    file.write_text(lines.replace('telemetry_device_types(app)', calls), encoding='utf-8')
+    file.write_text(lines.replace('telemetry_device_types(app)', calls + '\ntelemetry_device_types(app FOLDER rooms)'),
+                    encoding='utf-8')
     built('two-calls')
     need(sets('two-calls')[1::2] == ['hall', 'kitchen'], 'a call for each device')
     for mistake, call, words in (

@@ -263,12 +263,12 @@ void everyKind()
 	          u"adc/Channels[].gain has the default 1 now, was 0.5"_s,
 	          u"adc/Channels[].offset is gone"_s,
 	          u"adc/Channels[].filter is new"_s,
-	          u"adc/Channels has its members in another order"_s,
+	          u"adc/Channels has its members in the order on, gain now, was gain, on"_s,
 	          u"adc/First.gain is in mV now, was in V"_s,
 	          u"adc/First.gain has the default 1 now, was 0.5"_s,
 	          u"adc/First.offset is gone"_s,
 	          u"adc/First.filter is new"_s,
-	          u"adc/First has its members in another order"_s,
+	          u"adc/First has its members in the order on, gain now, was gain, on"_s,
 	          u"adc/Mode is Off (0), Auto (1), Eco (7) now, was Off (0), Auto (1)"_s,
 	          u"adc/Mode has the default Auto (1) now, was Off (0)"_s,
 	          u"adc/Rate has no unit now, was in Hz"_s,
@@ -283,7 +283,8 @@ void everyKind()
 	          u"move/Stop is a Command that takes Move now, was a Command"_s,
 	          u"move/Where.x (its answer) is in mm now, had no unit"_s,
 	          u"move/Where.depth (its answer) has the range 0 to 1 now, was -0 to 1"_s,
-	          u"the same things stand in another order"_s,
+	          u"the same things stand in the order ..., adc/Count, adc/Rate, ... (11 things) now, "
+	          u"was ..., adc/Rate, adc/Count, ... (11 things)"_s,
 	      });
 	CHECK(!compared<was, is>().otherDevice);
 }
@@ -303,6 +304,15 @@ void otherLayouts()
 	          u"ways/Grid has the default Fast (1) at [9][11] now, was Slow (0) at [9][11]"_s,
 	          u"ways/Holder.speed is u8 now, was u16"_s,
 	          u"ways/Holder.plan has the default 2 at end now, was 1 at end"_s,
+	          u"order/Gains has its members in the order Ki, Kp, Kd now, was Kp, Ki, Kd"_s,
+	          u"order/Loop has its members in the order ..., Ki, Kp, ... (12 members) now, "
+	          u"was ..., Kp, Ki, ... (12 members)"_s,
+	          u"order/Ring.gone is gone"_s,
+	          u"order/Ring.added is new"_s,
+	          u"order/Ring has its members in the order second, third, fourth, fifth, ... "
+	          u"(9 members) now, was first, second, third, fourth, ... (9 members)"_s,
+	          u"order/Tail has its members in the order ..., ninth, eighth (9 members) now, "
+	          u"was ..., eighth, ninth (9 members)"_s,
 	      });
 	LINES((compared<layouts::is, layouts::was>()),
 	      {
@@ -315,7 +325,18 @@ void otherLayouts()
 	          u"ways/Grid has the default Slow (0) at [9][11] now, was Fast (1) at [9][11]"_s,
 	          u"ways/Holder.speed is u16 now, was u8"_s,
 	          u"ways/Holder.plan has the default 1 at end now, was 2 at end"_s,
+	          u"order/Gains has its members in the order Kp, Ki, Kd now, was Ki, Kp, Kd"_s,
+	          u"order/Loop has its members in the order ..., Kp, Ki, ... (12 members) now, "
+	          u"was ..., Ki, Kp, ... (12 members)"_s,
+	          u"order/Ring.added is gone"_s,
+	          u"order/Ring.gone is new"_s,
+	          u"order/Ring has its members in the order first, second, third, fourth, ... "
+	          u"(9 members) now, was second, third, fourth, fifth, ... (9 members)"_s,
+	          u"order/Tail has its members in the order ..., eighth, ninth (9 members) now, "
+	          u"was ..., ninth, eighth (9 members)"_s,
 	      });
+	const auto order = compared<layouts::was, layouts::is>().rows[9];
+	CHECK(order.what == What::Order && order.was == u"Kp, Ki, Kd"_s && order.is == u"Ki, Kp, Kd"_s);
 }
 
 void anotherProduct()

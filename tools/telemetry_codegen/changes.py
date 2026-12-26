@@ -39,7 +39,7 @@ def line(row):
     if row.what in ("range", "step", "default"):
         return changed(f" has the {row.what} ", row.what)
     if row.what == "order":
-        return of + " has its members in another order" if row.path else "the same things stand in another order"
+        return changed(" has its members in the order " if row.path else "the same things stand in the order ", "order")
     return (of + " has another attribute of the application's own" if row.path
             else "something else in the description is another")
 
@@ -109,6 +109,22 @@ class _Comparison:
     def row(self, what, path, was="", now=""):
         self.rows.append(Row(what, path, was, now, self.answer))
 
+    def order(self, path, both, things):
+        """The names of what both have, one after another as they stood and as they stand.
+
+        both: (its place now, its name), in the old order. Of many only those from the first one that
+        differs: "..., Ki, Kp, ...".
+        """
+        now = sorted(both)
+        first, end, more = 0, len(both), ""
+        if len(both) > SHOWN_ITEMS:
+            other = [index for index, (x, y) in enumerate(zip(both, now)) if x != y]
+            first, end = other[0], min(other[-1] + 1, other[0] + SHOWN_OF_MORE)
+            more = f" ({len(both)} {things})"
+        self.row("order", path, *(", ".join(
+            [*["..."] * bool(first), *(name for _, name in each[first:end]), *["..."] * (end < len(each))]) + more
+            for each in (both, now)))
+
     def endpoint(self, a, b, path):
         if a.category != b.category:
             kind = [("a value, " if each.category == 1 else "") + _endpoint_text(schema, each)
@@ -157,20 +173,21 @@ class _Comparison:
         x, y = self.was.types[a]["members"], self.now.types[b]["members"]
         was_limits, now_limits = self.was.member_limits(a), self.now.member_limits(b)
         places = {name: index for index, (_, name) in enumerate(y)}
-        gone, last, moved = [], 0, False
+        gone, both, last, moved = [], [], 0, False
         for index, (child, name) in enumerate(x):
             at = places.pop(name, None)
             if at is None:
                 gone.append((child, name))
                 continue
             moved, last = moved or at < last, max(last, at)
+            both.append((at, name))
             self.value(f"{within}.{name}", child, was_limits.get(index, {}), y[at][0], now_limits.get(at, {}))
         for child, name in gone:
             self.row("gone", f"{within}.{name}", _type_text(self.was, child))
         for name, at in places.items():
             self.row("added", f"{within}.{name}", "", _type_text(self.now, y[at][0]))
         if moved:
-            self.row("order", path)
+            self.order(path, both, "members")
         if not self.same_attributes("type", a, b):
             self.row("other", path)
 
@@ -249,7 +266,7 @@ def changes(was, now):
     places = {}
     for index, endpoint in enumerate(now.endpoints):
         places.setdefault(now.endpoint_path(endpoint), []).append(index)
-    taken, last, moved = set(), 0, False
+    taken, both, last, moved = set(), [], 0, False
     for endpoint in was.endpoints:
         path = was.endpoint_path(endpoint)
         there = places.get(path, ())
@@ -261,12 +278,13 @@ def changes(was, now):
         taken.add(at)
         if now.endpoints[at].category == endpoint.category:
             moved, last = moved or at < last, max(last, at)
+            both.append((at, path))
         comparison.endpoint(endpoint, now.endpoints[at], path)
     for index, endpoint in enumerate(now.endpoints):
         if index not in taken:
             comparison.row("added", now.endpoint_path(endpoint), "", _endpoint_text(now, endpoint))
     if moved:
-        comparison.row("order", "")
+        comparison.order("", both, "things")
     if not comparison.rows:
         comparison.row("other", "")
     return comparison.rows

@@ -12,7 +12,8 @@
 # The types stand in the build folder and are made anew when the description changes. That
 # takes Python 3.10 or newer, no device and no network. The build also holds the names in the
 # program's QML, C++ and JavaScript files against the description (<target>_names): warnings.
-# The line goes after the one that makes the target. May still change.
+# The line goes after the one that makes the target. Where another command has it in it already, it
+# may be written once more: one description under one name is taken once. May still change.
 include_guard(GLOBAL)
 
 function(telemetry_device_types target)
@@ -98,6 +99,9 @@ function(_telemetry_device_types_set target name descriptor)
     get_property(_sets TARGET ${target} PROPERTY TELEMETRY_DEVICE_TYPES)
     foreach(_set IN LISTS _sets)
         if(_set MATCHES "^${name}=(.*)$")
+            if("${CMAKE_MATCH_1}" STREQUAL "${descriptor}")
+                return()
+            endif()
             message(FATAL_ERROR "telemetry_device_types(${target}): two sets of types would be called ${name}, of "
                 "${CMAKE_MATCH_1} and of ${descriptor}. Give one of the folders another name, or say NAME")
         endif()

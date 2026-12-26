@@ -68,7 +68,7 @@ class Maker:
     def change(self):
         """One or a few things, the names mostly kept."""
         for _ in range(self.random.randint(1, 4)):
-            what = self.random.randrange(8)
+            what = self.random.randrange(9)
             if what == 0:
                 chosen = self.random.choice(list(self.lists.values()))
                 codes = [code for code in WHOLE if min(chosen[2]) >= 0 or code % 2]
@@ -95,6 +95,10 @@ class Maker:
                 self.random.choice(self.fields)[1] = self.type()
             elif what == 6:
                 self.random.choice(self.fields)[3] = self.random.random()
+            elif what == 7:
+                # One goes to another place, in a struct or among the Fields.
+                row = self.random.choice([*(members for _, members in self.structs.values()), self.fields])
+                row.insert(self.random.randrange(len(row)), row.pop(self.random.randrange(len(row))))
             else:
                 field = self.random.choice(self.fields)
                 field[2] = 4 - field[2]

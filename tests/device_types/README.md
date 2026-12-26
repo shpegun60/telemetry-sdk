@@ -24,8 +24,8 @@ python tests/device_types/run.py --build-dir <fresh-external-directory> --qt-pre
   from a renamed group; 20,000 values that all changed and an array of 16,000 numbers in one description; what is no
   description. `run.py` then holds the lines to those the build says ([changes.py](../../tools/telemetry_codegen/changes.py)),
   for each two of twelve descriptions, both ways, and for a thousand pairs made at random ([pairs.py](pairs.py)), whose types,
-  sizes, counts and nesting changed under names that stayed (`Layouts.hpp` has the plain cases). Nothing is told as changed
-  that reads as it did.
+  sizes, counts, nesting and order changed under names that stayed (`Layouts.hpp` has the plain cases). Nothing is told as
+  changed that reads as it did.
 - **Typed** (`typed/`). Programs made by `telemetry_device_types()`:
   - `Typed.cpp`: one value read three ways, every shape of a value written and read, a Command and a Service, read-change-write
     from inside the answer, one change at a time whoever makes it, -5 for a `u32`, a lost answer, an asker that is gone, a
@@ -40,7 +40,7 @@ python tests/device_types/run.py --build-dir <fresh-external-directory> --qt-pre
 - **Project** (`project/`). A program as it lives, in a folder with a space: by name without Python; the description put in;
   nothing changed and nothing built; another unit, whose places are named until a build succeeds; a renamed value in typed
   C++; cleaned; built as Release, which does not know the project's folder; the description taken away and put back; two
-  sets in a call each; the mistakes of the CMake line in words; the SDK's folder inside the project.
+  sets in a call each, and the same once more; the mistakes of the CMake line in words; the SDK's folder inside the project.
 - **The installed code generator** does all that the one in the repository does.
 - **The example** ([examples/device_types](../../examples/device_types/README.md)) is built and run as its page says: with the right
   firmware it works, the next one is refused, and with the next one's description the renamed value does not compile. The

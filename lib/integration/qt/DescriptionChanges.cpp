@@ -517,13 +517,48 @@ public:
 		rows_.append({what, path, was, is, answer_});
 	}
 
+	// One thing of both descriptions, by its place in each.
+	struct Both {
+		std::uint32_t was, is;
+	};
+
+	// The names of what both have, one after another as they stood and as they stand. both is
+	// in the old order. Of many only those from the first one that differs: "..., Ki, Kp, ...".
+	template<class Name>
+	void order(const QString& path, const std::vector<Both>& both, const char* things, Name name)
+	{
+		auto now = both;
+		std::sort(now.begin(), now.end(), [](const Both& a, const Both& b) {
+			return a.is < b.is;
+		});
+		std::size_t first = 0, end = both.size();
+		if (both.size() > shownItems) {
+			while (both[first].is == now[first].is)
+				++first;
+			while (both[end - 1].is == now[end - 1].is)
+				--end;
+			end = std::min<std::size_t>(end, first + shownOfMore);
+		}
+		const auto text = [&](const std::vector<Both>& all) {
+			QStringList names;
+			if (first)
+				names.append(QStringLiteral("..."));
+			for (auto i = first; i != end; ++i)
+				names.append(name(all[i].was));
+			if (end != all.size())
+				names.append(QStringLiteral("..."));
+			const auto joined = names.join(QLatin1String(", "));
+			return all.size() > shownItems
+			           ? joined +
+			                 QStringLiteral(" (%1 %2)").arg(all.size()).arg(QLatin1String(things))
+			           : joined;
+		};
+		row(What::Order, path, text(both), text(now));
+	}
+
 private:
 	// How the members of two structs go together, found once for each pair of types.
 	struct Pairing {
-		struct Both {
-			std::uint32_t was, is;
-		};
-
 		std::vector<Both> both;
 		std::vector<std::uint32_t> gone, added;
 		std::vector<Limits> wasLimits, isLimits;
@@ -591,7 +626,9 @@ private:
 		for (const auto added : pairing.added)
 			row(What::Added, at(isMembers[added]), {}, is_.typeText(isMembers[added].typeId));
 		if (pairing.moved)
-			row(What::Order, path);
+			order(path, pairing.both, "members", [&](std::uint32_t at) {
+				return utf8(wasMembers[at].name);
+			});
 		const auto& x = was_.type(a);
 		const auto& y = is_.type(b);
 		if (!sameBytes(was_.other(x.attributeOffset, x.attributeBytes),
@@ -814,8 +851,9 @@ QString DescriptionChange::text() const
 		case What::Default:
 			return changed(" has the default ", "default");
 		case What::Order:
-			return path.isEmpty() ? QStringLiteral("the same things stand in another order")
-			                      : of + QStringLiteral(" has its members in another order");
+			return changed(path.isEmpty() ? "the same things stand in the order "
+			                              : " has its members in the order ",
+			               "order");
 		case What::Other:
 			break;
 	}
@@ -845,9 +883,11 @@ DescriptionChanges descriptionChanges(const QByteArray& before, const QByteArray
 	Comparison comparison{was, is, changes.rows};
 	std::vector<bool> taken(is.endpoints().size());
 	std::vector<const Side::Named*> gone;
+	std::vector<Comparison::Both> both;
 	std::uint32_t last = 0;
 	bool moved = false;
-	for (const auto& named : was.endpoints()) {
+	for (std::uint32_t i = 0; i < was.endpoints().size(); ++i) {
+		const auto& named = was.endpoints()[i];
 		std::uint32_t at = 0;
 		const auto* found = is.find(named.path, named.endpoint->category, &at);
 		if (!found || taken[at]) {
@@ -860,6 +900,7 @@ DescriptionChanges descriptionChanges(const QByteArray& before, const QByteArray
 		if (found->endpoint->category == named.endpoint->category) {
 			moved = moved || at < last;
 			last = std::max(last, at);
+			both.push_back({i, at});
 		}
 		comparison.endpoint(named, *found);
 	}
@@ -871,7 +912,9 @@ DescriptionChanges descriptionChanges(const QByteArray& before, const QByteArray
 			++elsewhere[ownName(is, named)];
 		}
 	if (moved)
-		comparison.row(What::Order, {});
+		comparison.order({}, both, "things", [&](std::uint32_t at) {
+			return utf8(was.endpoints()[at].path);
+		});
 	if (changes.rows.isEmpty())
 		comparison.row(What::Other, {});
 

@@ -42,7 +42,9 @@ struct DescriptionChange {
 		Step,
 		Default,
 		// The same things one after another in another order: of the device
-		// when path is empty, of a struct's members otherwise.
+		// when path is empty, of a struct's members otherwise. was and is are
+		// their names, "Kp, Ki, Kd" and "Ki, Kp, Kd", without what is gone or
+		// new; of many those that differ first: "..., Ki, Kp, ... (12 members)".
 		Order,
 		// Something with no words here, as an application's own attribute.
 		Other
