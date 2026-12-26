@@ -22,7 +22,7 @@ Two integration boundary checks complement the application operations:
   append past the 128-byte capacity are rejected without changing the payload.
 
 The runner requires the pinned COBS Git revision
-`2e0abf260848fcb74e4a57b37532188047759643` and records actual source/image hashes.
+`da93b2fc21c9bf098e3784c15c39df84f882ee67` and records actual source/image hashes.
 The external checkout is read-only; it is not a telemetry-core dependency.
 
 ```sh

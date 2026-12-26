@@ -1,10 +1,10 @@
 # Installed SDK packages
 
-The SDK version is `1.3.0`, and its API is frozen since `1.0.0` (see [Release notes](ReleaseNotes.md#100-the-api-frozen)). C++ modules, the private ESM package and
+The SDK version is `1.4.0`, and its API is frozen since `1.0.0` (see [Release notes](ReleaseNotes.md#100-the-api-frozen)). C++ modules, the private ESM package and
 the offline Python generator can be installed independently. These are local
 package workflows; no npm/PyPI release or repository rename is implied.
 
-SDK `1.3.0`, structural metadata format `1`, Descriptor wire `3.1` and Encoded
+SDK `1.4.0`, structural metadata format `1`, Descriptor wire `3.1` and Encoded
 wire `1` are separate version domains. Changing package metadata does not change
 the wire protocol. The metadata's `descriptorWireVersion` is `[3, 1]`, the one minor
 the decoders read; `tests/sdk_packages` holds it equal to them.
@@ -44,7 +44,7 @@ Include paths, `Telemetry::` targets and C++ namespaces retain their existing
 names. Package selection (`SameMajorVersion`) accepts an installed package of the same
 major version that is not older than the requested one. For example, an installed
 `1.1.7` accepts a request for `1.0.0` and for `1.1.0`, but refuses `1.1.8`, `1.2.0`,
-`2.0.0` and `0.9.0`. Use `find_package(Telemetry 1.3.0 EXACT CONFIG REQUIRED ...)` when
+`2.0.0` and `0.9.0`. Use `find_package(Telemetry 1.4.0 EXACT CONFIG REQUIRED ...)` when
 the application requires that exact package version. A major version is the only
 one that may remove or change what the API lists (see the policy below). The prefix can be relocated.
 An installation containing only interface/header modules is architecture
@@ -106,6 +106,10 @@ python3 -m venv /external/codegen-env
 On Windows, use the environment's `Scripts/python.exe` and
 `Scripts/telemetry-codegen.exe`. `python -m tools.telemetry_codegen` remains a
 compatible module invocation, including from the installed environment.
+
+A C++ installation with `qt_connection` has the generator too, with the client's files and pyserial, under
+`share/telemetry/tools`: `python <prefix>/share/telemetry/tools/telemetry_codegen generate ...`. It needs no environment of its
+own. [`telemetry_device_types()`](user/DeviceTypes.md) runs that one.
 
 The headless distribution is `telemetry-codegen-core`. It owns the sole
 `telemetry-codegen` command and `tools.telemetry_codegen` modules. The generator

@@ -9,9 +9,51 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
 The API is frozen, but for what is so new that nobody has worked with it. Its comment says "May
 still change.", and [`api/unfrozen.txt`](../api/unfrozen.txt) names it. You may use it like the rest.
-A later version of the same major number, `1.4.0` for one, may rename it, change it or take it away;
+A later version of the same major number, `1.5.0` for one, may rename it, change it or take it away;
 this file then says what to write instead. Everything else keeps its promise. Once the comment no
 longer says so, the thing is frozen like the rest and stays so.
+
+## 1.4.0: the types of a device in a Qt program
+
+Compatible: an application changes nothing. No wire format, no fingerprint and nothing on the device's side changes,
+and code generated without the new option is what it was, byte for byte.
+
+**A Qt program with the types of its device** ([page](user/DeviceTypes.md), [example](../examples/device_types/README.md)).
+Put the device's description into the project as `device/descriptor.bin`, one line into `CMakeLists.txt`, and build:
+
+```cmake
+telemetry_device_types(thermostat)
+```
+
+```cpp
+thermostat::Device device{session};
+device.room.Limit.read(this, [this](const auto& now) {
+    if (!now)
+        return say(now.problem());
+    device.room.Limit.write(this, now.value() + 0.5F, [this](const auto& answer) {
+        say(answer ? "done" : answer.problem());
+    });
+});
+```
+
+- **Another firmware is refused as a whole**, at every connection, before anything is read, written, called or subscribed
+  to. `lastError()` says which device it is, or that it is another product; `refusedDevice()` has its description. There is
+  nothing to switch on for that, and nothing to switch it off. A program without types compares nothing.
+- **What is otherwise in it is said**: `descriptionChanges()` gives rows and lines such as "room/Limit is in K now, was in °C"
+  or "room/Settings has its members in the order Ki, Kp, Kd now, was Kp, Ki, Kd".
+- **A mistake does not compile**: a misspelt name, a write to a value the device only lets be read, a fraction into a whole
+  number, a `double` into a `float`.
+- **The build makes the types** when the description changes, with Python 3.10 and without the device. Then it names, with file
+  and line, the places in QML and C++ that use a value whose unit, range, type or access is another now, or a struct whose
+  members stand in another order, are gone or new, and every name the device lacks. Two devices have a folder each.
+- An installed SDK has the code generator with it when it has `qt_connection`: `share/telemetry/tools`. So it can also read a
+  device's description, over TCP or a serial port.
+
+The checks and `FlashMyDevice` take COBS at its commit `da93b2f` now. Its sources are those of `2e0abf2`, byte for byte.
+
+New: `ConnectionSession::setTypes()`, `types()`, `RefusedDevice`, `refusedDevice()`; `qt/DeviceTypes.hpp`,
+`qt/DescriptionChanges.hpp`; `telemetry_device_types()`; `generate --qt-session`.
+[They may still change](#what-may-still-change).
 
 ## 1.3.0: a Qt program by names
 

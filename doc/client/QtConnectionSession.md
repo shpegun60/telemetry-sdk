@@ -106,6 +106,33 @@ does not read it. The map is never a condition of the connection.
 - `modbus.bin` is a protocol file: a WRITE or SAVE to it is refused with
   `ReadOnly`.
 
+### Held to the types of its device
+
+A program that was built with the types of its device ([the page](../user/DeviceTypes.md)) has the description they were made
+from, and every connection of every session begins with the device's description held against it. Nothing is called for that.
+These names are new in 1.4.0 and [may still change](../ReleaseNotes.md#what-may-still-change).
+
+- `deviceTypes()` ([qt/DeviceTypes.hpp](../../lib/integration/qt/DeviceTypes.hpp)) lists the program's sets, by name, each with its
+  description and, in a Debug build, the project's file it came from. Without a set nothing is compared.
+- `setTypes(name)` says which set the connections from now on are held to; `types()` is that name. A program with one set need not
+  call it. With two or more, connecting is refused until it is said. `""` is none, on purpose. A name that is not there refuses too.
+- The comparison comes with the description, before the session is admitted. Until then the device was asked for its list of files,
+  its description and its capability files, and was given the session's number (`session.bin`).
+- **Another description:** the device's identity is read, through the session itself, so that the refusal can name it. Meanwhile
+  `connecting()` stays true, `ready()` and `filesOnly()` stay false, and every request is refused with `NotAdmitted`. Then the
+  connection ends with one `stateChanged()`: `lastError()` has the words, `refusedDevice()` the device's name, model, firmware
+  and whole description, and `otherDevice` when it is another product. A device that does not answer for its identity, or goes away, is
+  refused all the same, without a name.
+- **No description that can be read,** where a program without types would be connected files only: refused as well, with an empty
+  description.
+- `refusedDevice()` is empty again once the next connection is asked for. The session never connects again by itself; a program that does
+  so after an error leaves it be while `refusedDevice()` has a value.
+- A session that was lost with a write on its way is over once the refused device has gone through its opening, so another device can be
+  connected next.
+
+`descriptionChanges(was, is)` ([qt/DescriptionChanges.hpp](../../lib/integration/qt/DescriptionChanges.hpp)) says what is otherwise in a
+description, for any two of them.
+
 ### Endpoints by path: `endpoint()`
 
 A program that wants values and words, not codes, begins with

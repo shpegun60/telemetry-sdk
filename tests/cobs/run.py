@@ -17,7 +17,7 @@ import subprocess
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
-COBS_REVISION = "2e0abf260848fcb74e4a57b37532188047759643"
+COBS_REVISION = "da93b2fc21c9bf098e3784c15c39df84f882ee67"
 # Keep this independent of executable output: removing a scenario must fail CI.
 EXPECTED_CHECKS = 368
 

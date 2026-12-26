@@ -14,7 +14,7 @@ Two optional CMake components keep their dependencies explicit:
 Both are excluded from the default SDK build. The portable modules never search
 for Qt, SerialPort or COBS. Source builds of the serial component require the
 existing external COBS checkout, qualified at revision
-`2e0abf260848fcb74e4a57b37532188047759643`:
+`da93b2fc21c9bf098e3784c15c39df84f882ee67`:
 
 ```sh
 cmake -S /path/to/telemetry-sdk -B /tmp/sdk-qt -G Ninja \
@@ -30,7 +30,7 @@ COBS types or source paths. No second framing engine or COBS package is added.
 An installed consumer needs only the prefix and a matching Qt installation:
 
 ```cmake
-find_package(Telemetry 1.3.0 EXACT CONFIG REQUIRED COMPONENTS qt_serial_transport)
+find_package(Telemetry 1.4.0 EXACT CONFIG REQUIRED COMPONENTS qt_serial_transport)
 target_link_libraries(application PRIVATE Telemetry::qt_serial_transport)
 ```
 

@@ -118,7 +118,7 @@ There is no text console mixed into the protocol stream.
 
 Dependencies remain external and retain their [original licenses](LICENSES.md):
 
-- a COBS checkout at `2e0abf260848fcb74e4a57b37532188047759643`, with its
+- a COBS checkout at `da93b2fc21c9bf098e3784c15c39df84f882ee67`, with its
   `libs/spsc` submodule initialized;
 - STM32CubeH7RS, qualified here with `STM32Cube_FW_H7RS_V1.3.0`;
 - STM32CubeIDE's ARM GNU compiler; CMake and Ninja.
@@ -127,7 +127,7 @@ Prepare the external COBS dependency once; only its SPSC submodule is needed:
 
 ```powershell
 git clone https://github.com/shpegun60/cobs C:\path\to\COBS
-git -C C:\path\to\COBS checkout 2e0abf260848fcb74e4a57b37532188047759643
+git -C C:\path\to\COBS checkout da93b2fc21c9bf098e3784c15c39df84f882ee67
 git -C C:\path\to\COBS submodule update --init libs/spsc
 ```
 

@@ -199,6 +199,8 @@ header telemetry-qt_tcp_transport/integration/qt/TcpTransport.hpp
 header telemetry-qt_connection/integration/qt/Answer.hpp
 header telemetry-qt_connection/integration/qt/ConnectionSession.hpp
 header telemetry-qt_connection/integration/qt/ConnectionStorage.hpp
+header telemetry-qt_connection/integration/qt/DescriptionChanges.hpp
+header telemetry-qt_connection/integration/qt/DeviceTypes.hpp
 header telemetry-qt_connection/integration/qt/Values.hpp
 header telemetry-qt_device_server/integration/qt/DeviceListener.hpp
 header telemetry-device/telemetry/Device.hpp

@@ -11,3 +11,9 @@
 # In ConnectionSession.hpp, which has no line for what stands in it: Endpoint::read<T>(asker, ...),
 # write(asker, ...) and call<T>(asker, ...).
 header telemetry-qt_connection/integration/qt/Answer.hpp
+
+# The types of the device in such a program, for the same reason. In ConnectionSession.hpp: setTypes(),
+# types(), RefusedDevice and refusedDevice(). Without a line in the listing: the CMake command
+# telemetry_device_types(), the generator's --qt-session, and the class it makes, <name>::Device.
+header telemetry-qt_connection/integration/qt/DescriptionChanges.hpp
+header telemetry-qt_connection/integration/qt/DeviceTypes.hpp

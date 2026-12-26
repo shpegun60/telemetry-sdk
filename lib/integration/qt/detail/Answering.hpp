@@ -145,6 +145,24 @@ template<class V>
 [[nodiscard]] QString whyNot(const client::ResultView& result);
 // The same for a request that was not sent and whose refusal has no words yet.
 [[nodiscard]] QString whyNotSent(client::Status status);
+[[nodiscard]] QString unreadable();
+
+// How a value asked for by name becomes a T: through the shapes of toVariant(). Otherwise why not.
+struct TakenByName {
+	template<class T>
+	[[nodiscard]] static bool take(const dynamic::DynamicResult& result, T& to, QString& why)
+	{
+		const auto got = result.hasValue() ? toVariant(result.value) : QVariant{};
+		if (got.isValid() && detail::take(got, to))
+			return true;
+		why =
+		    got.isValid()
+		        ? QStringLiteral("%1 does not fit the type it was asked for in").arg(got.toString())
+		        : unreadable();
+		return false;
+	}
+};
+
 // A line in Qt's log, naming the path.
 void warn(const QString& path, const QString& why);
 
@@ -163,7 +181,7 @@ struct Answering {
 		return answer;
 	}
 
-	template<class T>
+	template<class T, class Taken = TakenByName>
 	[[nodiscard]] static Answer<T> of(const dynamic::DynamicResult& result)
 	{
 		Answer<T> answer;
@@ -180,16 +198,12 @@ struct Answering {
 		answer.ending_ = Ending::Done;
 		if constexpr (!std::is_void_v<T>) {
 			T value{};
-			const auto got = result.hasValue() ? toVariant(result.value) : QVariant{};
+			QString why;
 			const bool read = operation.operation == client::Operation::FieldRead;
-			if (got.isValid() && take(got, value))
+			if (Taken::take(result, value, why))
 				answer.value_.emplace(std::move(value));
 			else
-				answer.problem_ =
-				    (read ? QString{} : QStringLiteral("it was done, but ")) +
-				    (got.isValid() ? QStringLiteral("%1 does not fit the type it was asked for in")
-				                         .arg(got.toString())
-				                   : QStringLiteral("the answer could not be read"));
+				answer.problem_ = (read ? QString{} : QStringLiteral("it was done, but ")) + why;
 		}
 		return answer;
 	}
@@ -224,7 +238,7 @@ protected:
 // runs, once; the asker is told on a turn of the event loop of its own, never
 // from inside the session's work, so that it may ask for the next thing at
 // once - and not at all when it is gone by then.
-template<class T, class F>
+template<class T, class F, class Taken = TakenByName>
 class Asked final : public Request {
 public:
 	template<class G>
@@ -234,7 +248,7 @@ public:
 
 	void complete(const dynamic::DynamicResult& result) override
 	{
-		tell(Answering::of<T>(result), false);
+		tell(Answering::of<T, Taken>(result), false);
 	}
 
 	void refuse(client::Status status, const QString& why, bool logged) override

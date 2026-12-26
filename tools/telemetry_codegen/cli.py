@@ -110,11 +110,13 @@ def attribute_listing(schema):
     return rows
 
 
-def render(schema, targets, client_runtime=False, structural_metadata=False, wire_editing=False):
+def render(schema, targets, client_runtime=False, structural_metadata=False, wire_editing=False, qt_session=False):
     """Import selected emitters lazily; no transport or compiler is required."""
     targets = _targets(targets)
     if client_runtime and not set(targets) & {"js", "ts"}:
         raise ValueError("--client-runtime requires a js or ts target")
+    if qt_session and "cpp" not in targets:
+        raise ValueError("--qt-session requires the cpp target")
     files, seen = {}, set()
 
     def append(result):
@@ -139,6 +141,9 @@ def render(schema, targets, client_runtime=False, structural_metadata=False, wir
             options['wire_editing'] = True
         result = generate(schema, **options)
         append(result)
+    if qt_session:
+        from .generators.session import generate as typed_device
+        append(typed_device(schema))
     if structural_metadata:
         from .generators.metadata import generate
         append(generate(schema, targets))
@@ -154,6 +159,8 @@ def render(schema, targets, client_runtime=False, structural_metadata=False, wir
         manifest["options"]["structural_metadata"] = True
     if wire_editing:
         manifest['options']['wire_editing'] = True
+    if qt_session:
+        manifest["options"]["qt_session"] = True
     files[MANIFEST] = _json(manifest).encode("utf-8")
     return files
 
@@ -395,6 +402,9 @@ def _arguments(argv):
                                "ranges are constants of the SDK without it")
     generate.add_argument('--wire-editing', action='store_true',
                           help='include optional C++/JS/TS codecs preserving original NaN wire bits')
+    generate.add_argument("--qt-session", action="store_true",
+                          help="C++ for a Qt program: <namespace>::Device, the device with its types over a "
+                               "qt::ConnectionSession, and the description every connection is compared with")
     generate.add_argument("--namespace", help="device_api by default, with --plan the folder's or the device's name")
     generate.add_argument("--output", required=True)
     generate.add_argument("--check", action="store_true", help="compare without modifying any files")
@@ -422,6 +432,9 @@ def _arguments(argv):
                        help="keep identity.bin beside the descriptor, so that the code is named after the device")
     fetch.add_argument("--json", action="store_true",
                        help="answer to a program, a line for each step and one for the end")
+    names = subcommands.add_parser("names", help="for telemetry_device_types() in CMake: a program's files held "
+                                                 "against the description of its device")
+    names.add_argument("list", help="what the build wrote for this")
     ports = subcommands.add_parser("ports", help="list this computer's serial ports without opening one")
     ports.add_argument("--json", action="store_true", help="answer to a program")
     args = parser.parse_args(argv)
@@ -521,7 +534,8 @@ def _plan(args):
     targets = args.targets if args.targets is None else _targets(args.targets) if args.targets else ()
     answer = make_plan(args.descriptor, args.output, inside=args.inside, targets=targets, namespace=args.namespace,
                        device_name=args.device_name, client_runtime=args.client_runtime,
-                       structural_metadata=args.structural_metadata, wire_editing=args.wire_editing)
+                       structural_metadata=args.structural_metadata, wire_editing=args.wire_editing,
+                       qt_session=args.qt_session)
     if args.json:
         print_answer(answer)
     else:
@@ -529,9 +543,17 @@ def _plan(args):
 
 
 def _generate(args):
-    schema = load_schema(_read_descriptor(args.descriptor), args.namespace)
+    data = _read_descriptor(args.descriptor)
+    try:
+        schema = load_schema(data, args.namespace)
+    except InvalidDescriptor as error:
+        if not args.qt_session or args.json:
+            raise
+        # Read in the output of a build, by somebody who put the file there.
+        raise ValueError(f"{args.descriptor}: {description_problem(data, error, True).words()}") from error
     files = render(schema, _targets(args.targets), client_runtime=args.client_runtime,
-                   structural_metadata=args.structural_metadata, wire_editing=args.wire_editing)
+                   structural_metadata=args.structural_metadata, wire_editing=args.wire_editing,
+                   qt_session=args.qt_session)
     updated = (Path(args.output) / MANIFEST).exists()
     try:
         publish(files, args.output, args.check, **({"keep_changed": True} if args.keep_changed else {}))
@@ -559,9 +581,14 @@ def _inspect_file(args):
         print(text, end="")
 
 
+def _names(args):
+    from .names_in_code import main as told
+    told(args.list)
+
+
 def main(argv=None):
     args = _arguments(sys.argv[1:] if argv is None else argv)
-    work = {"inspect": _inspect_file, "fetch": _fetch, "ports": _ports,
+    work = {"inspect": _inspect_file, "fetch": _fetch, "ports": _ports, "names": _names,
             "generate": _plan if getattr(args, "plan", False) else _generate}[args.command]
     as_answer = getattr(args, "json", False)
     try:

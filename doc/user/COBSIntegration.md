@@ -116,7 +116,7 @@ const bool bound = link.bind(
 `bind()` rejects an incomplete pair; check its result. The driver or transport
 outlives the last TX borrow, and rebinding is not allowed during an active
 transfer. The STM32 UART glue has its own
-[COBS integration guide](https://github.com/shpegun60/cobs/blob/2e0abf260848fcb74e4a57b37532188047759643/doc/INTEGRATION.md).
+[COBS integration guide](https://github.com/shpegun60/cobs/blob/da93b2fc21c9bf098e3784c15c39df84f882ee67/doc/INTEGRATION.md).
 The telemetry library includes no HAL or UART driver.
 
 ## 3. Build an application packet

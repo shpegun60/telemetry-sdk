@@ -54,7 +54,8 @@ private:
 ```
 <!-- heating:end -->
 
-The whole program is [examples/qt_by_name](../../examples/qt_by_name/README.md).
+The whole program is [examples/qt_by_name](../../examples/qt_by_name/README.md). For a program that is made for one firmware of one
+device there are [types](DeviceTypes.md): a misspelt name does not compile, and another firmware is refused.
 
 ## The three calls
 
