@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: MIT
  *
  * tools/telemetry_codegen/changes.py says the same rows when a program is
- * built; tests/device_files holds the two to each other.
+ * built; tests/device_types holds the two to each other.
  */
 #include <integration/qt/DescriptionChanges.hpp>
 #include <telemetry/runtime/OwnedSchema.hpp>

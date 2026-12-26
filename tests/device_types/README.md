@@ -18,17 +18,22 @@ python tests/device_types/run.py --build-dir <fresh-external-directory> --qt-pre
     it was told; a write whose answer was lost before that, after which another device can be connected;
   - a device that does not give its name, or goes away while it is asked for it; the user who gives up meanwhile;
   - a device without a description: its files are read by a program without types, and it is refused by one with them;
-  - no set, one, two and not said, two of one name, a name that is not there, and "" for none.
+  - no set, one, two and not said, two of one name, a name that is not there, and "" for none; a program that was built with
+    types and has none.
 - **Changes** (`Changes.cpp`). Every kind of change with its line in English; another product told from another firmware, and
   from a renamed group; 20,000 values that all changed and an array of 16,000 numbers in one description; what is no
   description. `run.py` then holds the lines to those the build says ([changes.py](../../tools/telemetry_codegen/changes.py)),
-  for each two of nine descriptions, both ways.
+  for each two of ten descriptions, both ways.
 - **Typed** (`typed/`). Programs made by `telemetry_device_types()`:
   - `Typed.cpp`: one value read three ways, every shape of a value written and read, a Command and a Service, read-change-write
     from inside the answer, one change at a time whoever makes it, -5 for a `u32`, a lost answer, an asker that is gone, a
     connection of another device, a session that is gone;
   - `Words.cpp`: Qt's `signals`, `slots` and `emit` as they are, and a group called `signals`;
-  - `Kit.cpp`: the types in a static library, whose description the linker would leave out;
+  - `Kit.cpp`, `Through.cpp`: the types in a library, whose description a linker would leave out. Static, linked directly,
+    `PRIVATE`, `PUBLIC`, `INTERFACE`, through a chain of three, through an object library, several ways at once and without
+    keywords; an object library, linked and as sources; a shared one; by its file alone, where typed code takes the description
+    along and a program that works by name is told at its first connection. No way ends in a connection compared with nothing;
+  - `Awkward.cpp`: groups and values with the names of what the generated class is made of, and a group in a group of the same name;
   - `errors/`: each file has to fail, with its reason, at the line that ends with `// here`.
 - **Project** (`project/`). A program as it lives, in a folder with a space: by name without Python; the description put in;
   nothing changed and nothing built; another unit, whose places are named until a build succeeds; a renamed value in typed

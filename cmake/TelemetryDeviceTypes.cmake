@@ -125,8 +125,15 @@ function(_telemetry_device_types_set target name descriptor)
     file(GENERATE OUTPUT "${_out}.$<CONFIG>/ProjectFile.hpp"
         CONTENT "$<$<CONFIG:Debug>:#define TELEMETRY_TYPES_SOURCE \"${_path}\">\n")
 
-    # Nothing in the program calls the description, so of a static library the linker would leave
-    # it out, and with it the comparison: its object goes to whoever links that library.
+    # The description as a part of the program. Of a library with types this is not a matter of course:
+    # the linker takes out of it what is called, and nothing calls the description of a program that
+    # works by name. Without it a connection would be compared with nothing, so:
+    # - whoever links the library gets the object itself. It is a thing to link, not a source: CMake
+    #   hands that on through every link, a PRIVATE one as well;
+    # - it is in the library too, and Device.hpp calls it. Typed code that is linked in another way
+    #   takes it along, or does not link;
+    # - the code of the library knows that it was built with types (TELEMETRY_DEVICE_TYPES). If they are
+    #   in no program all the same, the first connection is refused and says why.
     set(_description "${target}_${name}_types")
     add_library(${_description} OBJECT ${_made})
     set_target_properties(${_description} PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
@@ -135,10 +142,23 @@ function(_telemetry_device_types_set target name descriptor)
     target_include_directories(${_description} PRIVATE "${_out}.$<CONFIG>")
     add_dependencies(${target} ${_description})
     get_target_property(_kind ${target} TYPE)
-    if(_kind STREQUAL "STATIC_LIBRARY")
-        target_sources(${target} INTERFACE "$<BUILD_INTERFACE:$<TARGET_OBJECTS:${_description}>>")
+    if(_kind STREQUAL "OBJECT_LIBRARY")
+        # Its objects are those it compiles itself.
+        target_sources(${target} PRIVATE "${_cpp}/Description.cpp")
+        set_source_files_properties("${_cpp}/Description.cpp" PROPERTIES SKIP_AUTOGEN ON
+            SKIP_UNITY_BUILD_INCLUSION ON SKIP_PRECOMPILE_HEADERS ON INCLUDE_DIRECTORIES "${_out}.$<CONFIG>")
     else()
         target_sources(${target} PRIVATE "$<TARGET_OBJECTS:${_description}>")
+    endif()
+    if(_kind STREQUAL "STATIC_LIBRARY")
+        # As a property: target_link_libraries() would ask the project for the keywords as well.
+        set_property(TARGET ${target} APPEND PROPERTY
+            INTERFACE_LINK_LIBRARIES "$<BUILD_INTERFACE:$<TARGET_OBJECTS:${_description}>>")
+    endif()
+    if(_kind STREQUAL "EXECUTABLE")
+        target_compile_definitions(${target} PRIVATE TELEMETRY_DEVICE_TYPES)
+    else()
+        target_compile_definitions(${target} PUBLIC TELEMETRY_DEVICE_TYPES)
     endif()
     # As a system folder: a warning in what nobody can edit is of no use.
     if(_kind STREQUAL "EXECUTABLE")

@@ -126,7 +126,7 @@ def main():
             out / 'consumer-build' / ('changes' + suffix), a, b]), need)
 
         typed = consumer / 'typed'
-        for place, name in (('two/thermostat', 'right'), ('two/pump', 'pump'), ('one', 'right')):
+        for place, name in (('two/thermostat', 'right'), ('two/pump', 'pump'), ('one', 'right'), ('awkward', 'awkward')):
             (typed / place).mkdir(parents=True)
             shutil.copy2(descriptions / (name + '.bin'), typed / place / 'descriptor.bin')
         run('typed-configure', [cmake, '-S', typed, '-B', out / 'typed-build', *common,
@@ -135,9 +135,8 @@ def main():
         execute('typed-build', 'typed', r'Typed: (\d+) checks, 0 failures', 90)
         said = run('words-execute', [out / 'typed-build' / ('words' + suffix)], 60)
         need(said.split('\n')[:2] == ['not connected to a device'] * 2, "a group called signals", said)
-        said = run('kit-execute', [out / 'typed-build' / ('kit_program' + suffix)], 60)
-        need(said.split() == ['one', str((descriptions / 'right.bin').stat().st_size)],
-             'the description of a static library is a part of the program', said)
+        run('awkward-execute', [out / 'typed-build' / ('awkward' + suffix)], 60)
+        libraries_with_types(out, (descriptions / 'right.bin').stat().st_size, cmake, run, need, suffix)
         written = {path.stem for path in (HERE / 'typed/errors').glob('*.cpp')}
         need(written == set(ERRORS), 'errors/ and this list differ')
         for name, words in ERRORS.items():
@@ -156,6 +155,26 @@ def main():
         raise
     finally:
         (out / 'summary.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+
+
+def libraries_with_types(out, size, cmake, run, need, suffix):
+    """A library brings its types into the program that links it, in whatever way; where it cannot, the
+    first connection says so. Each line is a part of a program, its sets and how a connection begins."""
+    has, lacks = f'one {size} | begins', re.compile(r'\| This program was built with the types of its device, and they did not')
+    ways = ('directly', 'private', 'public', 'interface', 'chain', 'several_ways', 'plain', 'objects', 'objects_between',
+            'objects_as_sources', 'typed_by_file')
+    for way in ways:
+        said = run('kit-' + way, [out / 'typed-build' / f'kit_{way}{suffix}'], 60)
+        need(said.splitlines() == ['program | ' + has, 'kit | ' + has], f'the types of a library, {way}', said)
+    said = run('kit-by-file', [out / 'typed-build' / ('kit_by_file' + suffix)], 60)
+    need(len(lacks.findall(said)) == 2 == len(said.splitlines()), 'types that are left out are told of', said)
+    # Whether a shared library and its program see one list of sets is the platform's; a connection is held or refused.
+    said = run('kit-shared', [out / 'typed-build' / ('kit_shared' + suffix)], 60)
+    rows = said.splitlines()
+    need(len(rows) == 2 and rows[1] == 'kit | ' + has and (rows[0] == 'program | ' + has or lacks.search(rows[0])),
+         'the types of a shared library', said)
+    said = run('kit-left-out', [cmake, '--build', out / 'typed-build', '--target', 'left_out'], fails=True)
+    need('isAPartOfThisProgram' in said, 'typed code does not link without the description', said)
 
 
 def same_words(descriptions, lines, need):

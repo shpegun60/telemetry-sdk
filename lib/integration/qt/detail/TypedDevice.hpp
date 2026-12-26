@@ -24,6 +24,7 @@
 #pragma once
 
 #include <integration/qt/ConnectionSession.hpp>
+#include <integration/qt/DeviceTypes.hpp>
 
 #include <concepts>
 #include <cstddef>

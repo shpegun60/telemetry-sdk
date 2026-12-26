@@ -1,11 +1,12 @@
-// The program of that library: its connections are held to the library's types. MIT.
-#include <integration/qt/DeviceTypes.hpp>
-#include <cstdio>
-int kit();
+// The program of such a library; START is what it calls. MIT.
+#include "Says.hpp"
+#include <QtCore/QCoreApplication>
+void START();
 
-int main()
+int main(int argc, char** argv)
 {
-	for (const auto& set : telemetry::integration::qt::deviceTypes())
-		std::printf("%s %d\n", qUtf8Printable(set.name), int(set.descriptor.size()));
-	return kit();
+	QCoreApplication app(argc, argv);
+	say("program");
+	START();
+	return 0;
 }

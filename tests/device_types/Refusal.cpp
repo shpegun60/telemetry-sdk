@@ -509,6 +509,38 @@ void several()
 	CHECK(qt::deviceTypes().size() == 2);
 	shown = nullptr;
 }
+
+// Code that was built with types is in a program that has none: the linker left the
+// description out. No connection begins until somebody says that this is meant.
+void leftOut()
+{
+	House<house::right> house;
+	Session session;
+	shown = &session;
+	CHECK(session.connectTcpReference(u"127.0.0.1"_s, house.listener.port()));
+	session.disconnect();
+	settle();
+	const auto before = house.connections;
+	CHECK(qt::detail::expectDeviceTypes() && qt::detail::deviceTypesExpected());
+	CHECK(
+	    !session.connectTcpReference(u"127.0.0.1"_s, house.listener.port()) &&
+	    session.lastError().startsWith(
+	        u"This program was built with the types of its device, and they did not come into it"_s) &&
+	    !session.refusedDevice());
+	settle();
+	CHECK(house.connections == before);
+	session.setTypes(u""_s);
+	CHECK(session.connectTcpReference(u"127.0.0.1"_s, house.listener.port()) && await([&] {
+		      return session.ready();
+	      }));
+	session.disconnect();
+	const Types types{"thermostat", describe<house::right>()};
+	session.setTypes(u"thermostat"_s);
+	CHECK(session.connectTcpReference(u"127.0.0.1"_s, house.listener.port()) && await([&] {
+		      return session.ready();
+	      }));
+	shown = nullptr;
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -521,7 +553,8 @@ int main(int argc, char** argv)
 	withoutAName();
 	withoutADescription();
 	several();
-	CHECK(qt::deviceTypes().isEmpty());
+	CHECK(qt::deviceTypes().isEmpty() && !qt::detail::deviceTypesExpected());
+	leftOut(); // the last one: it is true of a program from then on
 	std::printf("Refusal: %u checks, 0 failures\n", checks);
 	return 0;
 }

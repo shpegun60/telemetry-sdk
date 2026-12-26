@@ -1207,6 +1207,12 @@ struct ConnectionSession::Impl {
 	QString required(QByteArray& descriptor) const
 	{
 		const auto sets = deviceTypes();
+		if (!types.said && sets.isEmpty() && detail::deviceTypesExpected())
+			return QStringLiteral(
+			    "This program was built with the types of its device, and they did not come into "
+			    "it, so the device cannot be compared with them. Link the library that has them "
+			    "by its CMake target, or call telemetry_device_types() for the program itself; "
+			    "types \"\" is for a device used by its names");
 		if (types.said ? types.name.isEmpty() : sets.isEmpty())
 			return {};
 		QStringList names;

@@ -54,6 +54,18 @@ public:
 private:
 	const DeviceTypes types_;
 };
+
+// Called by every generated device and defined by its Description.cpp alone, so
+// that typed code is not linked without the description.
+template<class Types>
+struct DescriptionOf {
+	static void isAPartOfThisProgram() noexcept;
+};
+
+// Whether code of this program was built with types, although it calls none of
+// them (ConnectionSession.hpp). expectDeviceTypes() says so, and is true.
+bool expectDeviceTypes() noexcept;
+[[nodiscard]] bool deviceTypesExpected() noexcept;
 } // namespace detail
 } // namespace telemetry::integration::qt
 #endif

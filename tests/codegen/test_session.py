@@ -94,6 +94,11 @@ class DeviceTests(unittest.TestCase):
         self.assertIn(" Device;\n", header)
         self.assertIn(" read_2;\n", header)
         self.assertIn("struct In_room_2 {", header)
+        # A group in a group of the same name, and a value called as the struct it is in.
+        nested = load_schema(limits.tree([], [("room", 0, [(10, "In_room", 1, {})], [], []), ("room", 1, [(10, "x", 1, {})], [], []),
+                                              ("room", 2, [(10, "y", 1, {})], [], [])], True))
+        header = cli.render(nested, "cpp", qt_session=True)["cpp/device_api/Device.hpp"].decode()
+        self.assertEqual(re.findall(r"struct (\w+) \{\n +explicit", header), ["In_room_2", "In_room_3", "In_room"])
 
     def test_a_flat_descriptor(self):
         """Reset is a Field and a Command: each has its member, neither the path."""
@@ -130,6 +135,17 @@ class ChangeTests(unittest.TestCase):
         self.assertEqual(self.lines(room(limit("K")), room()), ["room/Limit has no unit now, was in K"])
         self.assertEqual(self.lines(room(), room((6, "Limit", 1, {}))),
                          ["room/Limit is only read now, was read and written", "room/Limit is u32 now, was f32"])
+
+    def test_bytes_tell_and_not_values(self):
+        """Not a number is not another one for being unequal to itself, and -0 is not 0."""
+        def place(low, unit):
+            nan = limits.pack(10, float("nan"))
+            return limits.tree([limits.struct_type(12, 12, [
+                (10, "unset", {limits.DEFAULT: nan}), (10, "depth", limits.declared(10, (low, 1))),
+                (10, "x", limits.declared(10, unit=unit))], "Place", True)], [("room", 0, [(12, "Place", 1, {})], [], [])], True)
+        self.assertEqual(self.lines(place(0.0, "m"), place(0.0, "mm")), ["room/Place.x is in mm now, was in m"])
+        self.assertEqual(self.lines(place(-0.0, "m"), place(0.0, "m")),
+                         ["room/Place.depth has the range 0 to 1 now, was -0 to 1"])
 
     def test_every_fixture_against_every_other(self):
         """No two descriptions are told as the same, and none ends in an exception."""

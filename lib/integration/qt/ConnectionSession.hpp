@@ -27,7 +27,15 @@
 namespace telemetry::integration::qt {
 namespace detail {
 struct TypedCalls;
-}
+
+#ifdef TELEMETRY_DEVICE_TYPES
+// telemetry_device_types() says it to the code of its target. The types are the
+// linker's to bring in, and nothing in a program that works by name calls them;
+// should they be left out, no connection begins without a word (DeviceTypes.hpp).
+bool expectDeviceTypes() noexcept;
+[[maybe_unused]] static const bool builtWithTypes = expectDeviceTypes();
+#endif
+} // namespace detail
 
 // Host-only convenience owner. TCP here means the documented, exclusive
 // Resource bootstrap + Encoded stream reference profile, not an arbitrary TCP
@@ -230,7 +238,9 @@ public:
 	// need not say it: every connection takes that one. With two or more
 	// connecting is refused until it is said. "" is none, on purpose: a device
 	// used by its names beside one with types. A connection keeps what was said
-	// when it began. A program without types compares nothing. May still change.
+	// when it began. A program without types compares nothing; one that was built
+	// with them and has none, since its linker left them out, is refused until "" is
+	// said. May still change.
 	void setTypes(const QString& name);
 	// The set's name: the one said, or the program's only one; empty otherwise.
 	// May still change.

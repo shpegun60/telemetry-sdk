@@ -37,6 +37,21 @@ QList<DeviceTypes> deviceTypes()
 }
 
 namespace detail {
+namespace {
+// Set while the program starts, before anything can connect.
+constinit bool expected = false;
+} // namespace
+
+bool expectDeviceTypes() noexcept
+{
+	return expected = true;
+}
+
+bool deviceTypesExpected() noexcept
+{
+	return expected;
+}
+
 DeviceTypesEntry::DeviceTypesEntry(const char* name, std::span<const unsigned char> descriptor,
                                    const char* source)
     : types_{QString::fromUtf8(name),

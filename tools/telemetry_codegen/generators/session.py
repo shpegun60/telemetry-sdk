@@ -47,11 +47,20 @@ def _kind(endpoint):
     return "Command" if endpoint.category == 2 else "Service"
 
 
+def _structures(members, outer):
+    """The names of the structs of the groups among these members. outer is the class they stand in.
+
+    A struct has neither the name of that class, nor of a member beside it, nor of one inside it.
+    """
+    groups = [(symbol, child) for symbol, child in members if not isinstance(child, Leaf)]
+    taken = {outer, *(symbol for symbol, _ in members), *(symbol for _, child in groups for symbol, _ in child.members)}
+    return iter(allocate(["In_" + symbol for symbol, _ in groups], taken))
+
+
 def _group(symbol, name, node, places, pad):
     """A group: a struct of its values and of the groups in it, and the member that holds it."""
     rows, starts = [], []
-    structures = iter(allocate(["In_" + inner for inner, child in node.members if not isinstance(child, Leaf)],
-                               [inner for inner, _ in node.members]))
+    structures = _structures(node.members, name)
     for inner, child in node.members:
         if isinstance(child, Leaf):
             rows.append(f"{pad}    device_::At<{places[id(child)]}>::Type {member(inner)};\n")
@@ -100,22 +109,22 @@ METHODS = r"""
     // The same by the path a panel shows, which the compiler looks up:
     //   device.read<"room/Limit">(this, done);
     template<qt_::detail::TypedPath P, class F> requires(device_::CanBeRead<P>)
-    void read(const QObject* asker, F&& done, std::uint32_t timeoutMs = 30000) const {
+    void read(const ::QObject* asker, F&& done, std::uint32_t timeoutMs = 30000) const {
         device_::At<device_::place<P>>::of(*this).read(asker, std::forward<F>(done), timeoutMs);
     }
     template<qt_::detail::TypedPath P, class F = qt_::detail::Unheard> requires(device_::CanBeWritten<P>)
-    void write(const QObject* asker, qt_::detail::GivenFor<typename device_::Member<P>::Value> value,
+    void write(const ::QObject* asker, qt_::detail::GivenFor<typename device_::Member<P>::Value> value,
                F&& done = {}, std::uint32_t timeoutMs = 30000) const {
         device_::At<device_::place<P>>::of(*this).write(asker, value, std::forward<F>(done), timeoutMs);
     }
     template<qt_::detail::TypedPath P, class F = qt_::detail::Unheard>
         requires(device_::CanBeCalled<P> && std::is_void_v<typename device_::Member<P>::Request>)
-    void call(const QObject* asker, F&& done = {}, std::uint32_t timeoutMs = 30000) const {
+    void call(const ::QObject* asker, F&& done = {}, std::uint32_t timeoutMs = 30000) const {
         device_::At<device_::place<P>>::of(*this).call(asker, std::forward<F>(done), timeoutMs);
     }
     template<qt_::detail::TypedPath P, class F = qt_::detail::Unheard>
         requires(device_::CanBeCalled<P> && !std::is_void_v<typename device_::Member<P>::Request>)
-    void call(const QObject* asker, const typename device_::Member<P>::Request& request, F&& done = {},
+    void call(const ::QObject* asker, const typename device_::Member<P>::Request& request, F&& done = {},
               std::uint32_t timeoutMs = 30000) const {
         device_::At<device_::place<P>>::of(*this).call(asker, request, std::forward<F>(done), timeoutMs);
     }
@@ -141,6 +150,15 @@ constexpr unsigned char description[] = {
 @BYTES@};
 const ::telemetry::integration::qt::detail::DeviceTypesEntry entry{"@NS@", description, TELEMETRY_TYPES_SOURCE};
 } // namespace
+
+// Device.hpp calls this: with it typed code brings the object above along.
+namespace @NS@::device_ {
+struct Types;
+}
+namespace telemetry::integration::qt::detail {
+template<class Types> void DescriptionOf<Types>::isAPartOfThisProgram() noexcept {}
+template struct DescriptionOf<::@NS@::device_::Types>;
+} // namespace telemetry::integration::qt::detail
 """
 
 
@@ -164,11 +182,12 @@ def _device(schema):
         for index, (leaf, chain) in enumerate(zip(leaves, chains)))
     symbols = [symbol for symbol, _ in roots]
     name = allocate(["Device"], symbols)[0]
-    structures = allocate(["In_" + symbol for symbol in symbols], [*symbols, name])
+    structures = _structures(roots, name)
     groups = "".join(_group(symbol, structure, node, places, "    ")
                      for (symbol, node), structure in zip(roots, structures))
     starts = ",\n          ".join(f"{member(symbol)}{{session}}" for symbol in symbols)
     # An array has at least one element; one that is not known is at no path.
+    begin = " { qt_::detail::DescriptionOf<device_::Types>::isAPartOfThisProgram(); (void)session; }\n"
     support = SUPPORT.replace("@PLACES@", rows or '    {"", 0, Kind::OnlyRead, false},\n').replace("@MEMBERS@", members)
     guard = "".join(f'#pragma push_macro("{word}")\n#undef {word}\n' for word in QT_WORDS)
     return (
@@ -189,7 +208,7 @@ def _device(schema):
         f"namespace {schema.namespace} {{" + support +
         f"class {name} {{\npublic:\n"
         f"    explicit {name}(qt_::ConnectionSession& session)" +
-        (f"\n        : {starts} {{}}\n" if starts else " { (void)session; }\n") + "\n" + groups + METHODS +
+        (f"\n        : {starts}" if starts else "") + begin + "\n" + groups + METHODS +
         f"}};\n}} // namespace {schema.namespace}\n\n" +
         "".join(f'#pragma pop_macro("{word}")\n' for word in QT_WORDS))
 

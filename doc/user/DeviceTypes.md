@@ -213,6 +213,8 @@ the types anew, and then tells you what to look at:
   ```
 
   These are repeated at every build until one succeeds. After that the new description is the one the next is compared with.
+  What is compared is the last program built in the same build folder: in a new one, after `git clone` for example, only the names the
+  description lacks are told. So take a new description, build where you built before, and look at the places, before you commit it.
 
 They are warnings, and the build goes on. The build does not find a name that is put together while the program runs
 (`"room/" + name`), nor what your code does with a value it has read.
@@ -245,6 +247,7 @@ Forget it, and connecting is refused with both names. `NAME` calls one set other
 | `device/descriptor.bin` | values are used by name; only C++ that includes a `Device.hpp` does not build |
 | Python 3.10 | CMake stops, names the file that needs it, and says where to get it or how to go on by name |
 | the project's folder on another computer | nothing: the types are in the program |
+| the types in the program: they are in a library, and it was linked by its file, or is a shared one | typed C++ does not link, or every connection is refused and says why. Link the library by its CMake target, or write the line for the program too |
 | a description in the device | it is refused too: there is nothing to compare |
 
 The path of the project's `descriptor.bin` is in a Debug build of the program, as `DeviceTypes::source`, so that the program can put a
