@@ -10,24 +10,23 @@
 
 namespace telemetry::integration::qt {
 namespace {
-// Made by the first entry, whichever file's comes first, and gone after the last.
-QList<const DeviceTypes*>& entries()
-{
-	static QList<const DeviceTypes*> all;
-	return all;
-}
+// The entries, each with the next one, so that the list is there before the first
+// of them and after the last: of a program with shared libraries nothing says whose
+// objects go first.
+constinit detail::DeviceTypesEntry* first = nullptr;
 } // namespace
 
 QList<DeviceTypes> deviceTypes()
 {
 	QList<DeviceTypes> sets;
-	for (const auto* entry : std::as_const(entries())) {
+	for (const auto* entry = first; entry; entry = entry->next_) {
+		const auto& types = entry->types_;
 		// One description linked twice, into a program and into a library of it, is one set.
-		const bool known = std::any_of(sets.cbegin(), sets.cend(), [entry](const auto& set) {
-			return set.name == entry->name && set.descriptor == entry->descriptor;
+		const bool known = std::any_of(sets.cbegin(), sets.cend(), [&types](const auto& set) {
+			return set.name == types.name && set.descriptor == types.descriptor;
 		});
 		if (!known)
-			sets.append(*entry);
+			sets.append(types);
 	}
 	// Files are initialized in no order of their own.
 	std::sort(sets.begin(), sets.end(), [](const auto& a, const auto& b) {
@@ -57,14 +56,19 @@ DeviceTypesEntry::DeviceTypesEntry(const char* name, std::span<const unsigned ch
     : types_{QString::fromUtf8(name),
              QByteArray(reinterpret_cast<const char*>(descriptor.data()),
                         static_cast<qsizetype>(descriptor.size())),
-             QString::fromUtf8(source)}
+             QString::fromUtf8(source)},
+      next_(first)
 {
-	entries().append(&types_);
+	first = this;
 }
 
 DeviceTypesEntry::~DeviceTypesEntry()
 {
-	entries().removeOne(&types_);
+	auto** at = &first;
+	while (*at && *at != this)
+		at = &(*at)->next_;
+	if (*at)
+		*at = next_;
 }
 } // namespace detail
 } // namespace telemetry::integration::qt

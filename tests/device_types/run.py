@@ -71,9 +71,9 @@ def main():
     report = dict(passed=False, hardware=False, sockets='ephemeral localhost only', commands=[], executions={},
                   tools={p.name: digest(p) for p in (compiler, cmake, ninja)})
 
-    def run(name, command, timeout=900, fails=False, cwd=out):
+    def run(name, command, timeout=900, fails=False, cwd=out, more=None):
         started = time.monotonic()
-        result = subprocess.run(list(map(str, command)), env=env, cwd=cwd, encoding='utf-8', errors='replace',
+        result = subprocess.run(list(map(str, command)), env=env | (more or {}), cwd=cwd, encoding='utf-8', errors='replace',
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
         log = out / (name + '.log')
         log.write_text(result.stdout, encoding='utf-8')
@@ -169,7 +169,9 @@ def libraries_with_types(out, size, cmake, run, need, suffix):
     said = run('kit-by-file', [out / 'typed-build' / ('kit_by_file' + suffix)], 60)
     need(len(lacks.findall(said)) == 2 == len(said.splitlines()), 'types that are left out are told of', said)
     # Whether a shared library and its program see one list of sets is the platform's; a connection is held or refused.
-    said = run('kit-shared', [out / 'typed-build' / ('kit_shared' + suffix)], 60)
+    # Both have a copy of the SDK, which is the point of the case and what the sanitizer would end it for.
+    said = run('kit-shared', [out / 'typed-build' / ('kit_shared' + suffix)], 60, more=dict(
+        ASAN_OPTIONS='detect_leaks=1:halt_on_error=1:detect_odr_violation=0'))
     rows = said.splitlines()
     need(len(rows) == 2 and rows[1] == 'kit | ' + has and (rows[0] == 'program | ' + has or lacks.search(rows[0])),
          'the types of a shared library', said)

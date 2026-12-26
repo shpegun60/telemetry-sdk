@@ -52,7 +52,10 @@ public:
 	DeviceTypesEntry& operator=(const DeviceTypesEntry&) = delete;
 
 private:
+	friend QList<DeviceTypes> qt::deviceTypes();
+
 	const DeviceTypes types_;
+	DeviceTypesEntry* next_;
 };
 
 // Called by every generated device and defined by its Description.cpp alone, so
