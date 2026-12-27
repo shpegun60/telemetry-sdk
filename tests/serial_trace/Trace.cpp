@@ -244,11 +244,10 @@ std::unique_ptr<Responder> responder(Profile profile)
 // whether it is an Encoded one.
 enum class Act {
 	Reply,
-	Drop,           // no answer
-	Garbage,        // a valid frame whose body is neither Resource nor Encoded
-	BadFrame,       // the real reply with one byte changed on the wire
-	Close,          // close the line instead of answering
-	CloseAfterReply // answer, then close the line
+	Drop,     // no answer
+	Garbage,  // a valid frame whose body is neither Resource nor Encoded
+	BadFrame, // the real reply with one byte changed on the wire
+	Close     // close the line instead of answering
 };
 using Decide = std::function<Act(unsigned number, bool encoded)>;
 
@@ -260,7 +259,7 @@ class Peer {
 	Decide decide_;
 	QByteArray tx_, segment_;
 	qsizetype offset_ = 0;
-	bool corrupt_ = false, closeWhenSent_ = false;
+	bool corrupt_ = false;
 	QElapsedTimer elapsed_;
 	QTimer timer_;
 	std::array<std::byte, 2048> reply_{};
@@ -365,8 +364,6 @@ private:
 			if (offset_ == tx_.size()) {
 				tx_.clear();
 				offset_ = 0;
-				if (closeWhenSent_)
-					closeLine();
 			}
 			return;
 		}
@@ -397,7 +394,6 @@ private:
 		    !message.append_bytes({reinterpret_cast<const std::uint8_t*>(reply_.data()), size}))
 			std::exit(2);
 		corrupt_ = act == Act::BadFrame;
-		closeWhenSent_ = act == Act::CloseAfterReply;
 		if (link_.send(message) != wire::SendResult::Sent)
 			std::exit(2);
 	}
@@ -898,15 +894,20 @@ void closesInsteadOfAnswering()
 	run.line("end");
 }
 
+// Closed by the device with nothing on its way. That the reply is in before is
+// waited for: a reply and a hangup some microseconds apart race each other to a
+// port that is read on a thread of its own.
 void closesAfterReply()
 {
-	Run run("closes-after-reply", Profile::Full, [](unsigned, bool encoded) {
-		return encoded ? Act::CloseAfterReply : Act::Reply;
-	});
+	Run run("closes-after-reply", Profile::Full);
 	run.transport.setTimeout(3000);
 	run.connect(5);
 	run.exchange(5, 1);
-	settle(500);
+	run.peer().closeLine();
+	await([&] {
+		return run.errors != 0;
+	});
+	settle(50);
 	run.flush();
 	run.state("settled");
 	run.line("end");

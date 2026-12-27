@@ -391,9 +391,10 @@ closes-after-reply canStage=1
 closes-after-reply stage=1 canStage=0
 closes-after-reply sendStaged=1
 closes-after-reply event packetAccepted session=5 id=1
-closes-after-reply event transportError "Serial driver reported a transport error"
+closes-after-reply event packetReceived session=5 id=1 arrival=set bytes=54455131010104000500000001000000000000000400000004000000000000002a000000
 closes-after-reply wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
-closes-after-reply state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+closes-after-reply state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
+closes-after-reply event transportError "Serial driver reported a transport error"
 closes-after-reply state settled ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 closes-after-reply end
 short-write-in-discovery connect session=5 baud=115200
