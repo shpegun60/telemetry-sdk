@@ -36,3 +36,15 @@ serial_bench::Served measuringDevice()
 		        ++counter;
 	        }};
 }
+
+serial_bench::Served filesOnlyDevice()
+{
+	static constexpr auto damaged = [] {
+		auto bytes = packed;
+		bytes[0] = std::byte{0x7f};
+		return bytes;
+	}();
+	auto served = measuringDevice();
+	served.descriptor = damaged;
+	return served;
+}

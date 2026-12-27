@@ -395,6 +395,30 @@ void checkLink(Tally& check)
 	              .arg(session.lastError()));
 	session.disconnect();
 
+	// A device whose description cannot be read is used for its files alone, and
+	// falls silent in the same words.
+	bench.unplug(name);
+	bench.plug(board, {.peer = {.device = &filesOnlyDevice}});
+	(void)attempt(name);
+	(void)await(
+	    [&] {
+		    return session.filesOnly() && !session.deviceName().isEmpty() && !session.busy();
+	    },
+	    5000);
+	bench.setReplyAfter(name, 60000);
+	const auto filesAlone = session.filesOnly();
+	const auto nothing = ask(1000);
+	check(filesAlone && nothing.status == telemetry::client::Status::Timeout && await([&] {
+		      return !session.filesOnly();
+	      }) &&
+	      session.lastError() ==
+	          QStringLiteral("The device on %1 stopped answering. Connect again when it runs.")
+	              .arg(name))
+	    .says(QStringLiteral("one with files alone falls silent (%1): \"%2\"")
+	              .arg(int(nothing.status))
+	              .arg(session.lastError()));
+	session.disconnect();
+
 	// A request that the program gives up ends the connection too, but there the
 	// device has not stopped answering.
 	bench.unplug(name);

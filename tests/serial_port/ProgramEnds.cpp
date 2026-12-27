@@ -3,9 +3,13 @@
 #include "Checks.hpp"
 #include <QtCore/QCoreApplication>
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QEvent>
+#include <QtCore/QLibrary>
 #include <QtCore/QProcess>
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <utility>
 
 namespace {
 struct Ending {
@@ -22,6 +26,8 @@ struct Ending {
 	bool leaves = false;
 	// How often it is tried: what two threads do in the same moment is chance.
 	int times = 1;
+	// It ends by std::exit(), which leaves the application object alone.
+	bool exits = false;
 };
 
 const Ending endings[]{
@@ -75,6 +81,19 @@ const Ending endings[]{
      0,
      true},
     {"ends", "the port's thread ends just then", {.talks = true, .endsThreadAfterMs = 50}, 50, 0},
+    {.name = "exits",
+     .what = "the driver is stuck, by std::exit()",
+     .driver = {.stuck = true, .talks = true},
+     .runMs = 20,
+     .stayMs = 0,
+     .exits = true},
+    {.name = "exits-kept",
+     .what = "the same, and nobody closes the port",
+     .driver = {.stuck = true, .talks = true},
+     .runMs = 20,
+     .stayMs = 0,
+     .kept = true,
+     .exits = true},
 };
 // A driver that opens a port is not waited for; one that closes it is, half a
 // second at most. The rest is for a computer under load.
@@ -94,6 +113,10 @@ int endingProgram(int& argc, char** argv)
 	bool over = false;
 	int late = 0;
 	QElapsedTimer clock;
+	if (ending->exits)
+		postsNothingAtExit([] {
+			fake::Ports::all().letGo();
+		});
 	{
 		QCoreApplication app(argc, argv);
 		auto transport = std::make_unique<qt::SerialTransport>();
@@ -117,6 +140,9 @@ int endingProgram(int& argc, char** argv)
 		over = true;
 		if (ending->kept)
 			kept = std::move(transport);
+		transport.reset();
+		if (ending->exits)
+			std::exit(0);
 		clock.start();
 	}
 	const auto took = clock.elapsed();
@@ -166,5 +192,75 @@ void programsThatEnd(const QString& self)
 		        .arg(ending.times == 1
 		                 ? QString()
 		                 : QStringLiteral(", %1 of %2 times badly").arg(badly).arg(ending.times)));
+	}
+}
+
+namespace {
+std::function<void()> comesBack;
+
+// Whether anything was posted to this thread.
+class Posted final : public QObject {
+public:
+	bool any = false;
+
+private:
+	bool eventFilter(QObject*, QEvent*) override
+	{
+		return any = true;
+	}
+};
+} // namespace
+
+void postsNothingAtExit(std::function<void()> driverComesBack)
+{
+	comesBack = std::move(driverComesBack);
+	// The first of these routines to be known is the last to run.
+	std::atexit([] {
+		QCoreApplication::sendPostedEvents();
+		QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+		comesBack();
+		QThread::msleep(200);
+		Posted posted;
+		QCoreApplication::instance()->installEventFilter(&posted);
+		QCoreApplication::sendPostedEvents();
+		QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+		if (posted.any)
+			std::_Exit(5);
+	});
+}
+
+int unloadingProgram(int& argc, char** argv)
+{
+	QCoreApplication app(argc, argv);
+	QLibrary library(QCoreApplication::applicationDirPath() +
+	                 QStringLiteral("/serial_port_library"));
+	const auto use = reinterpret_cast<bool (*)(const char*)>(library.resolve("useSerial"));
+	if (!use || !use(argv[2]) || !library.unload()) {
+		std::printf("%s\n", qPrintable(library.errorString()));
+		return 2;
+	}
+	return 0;
+}
+
+void programsThatUnload(const QString& self)
+{
+	for (const auto* what : {"port", "list"}) {
+		QProcess program;
+		auto environment = QProcessEnvironment::systemEnvironment();
+		// What a library keeps to its end is a leak to the sanitizer once it is gone.
+		environment.insert(QStringLiteral("ASAN_OPTIONS"), QStringLiteral("detect_leaks=0"));
+		program.setProcessEnvironment(environment);
+		program.setProcessChannelMode(QProcess::MergedChannels);
+		program.start(self, {QStringLiteral("--unload"), QString::fromLatin1(what)});
+		const bool over = program.waitForFinished(20000);
+		check(
+		    over && program.exitStatus() == QProcess::NormalExit && program.exitCode() == 0,
+		    QStringLiteral("a program ends that has unloaded a library which had used a serial %1 "
+		                   "(exit %2) %3")
+		        .arg(QString::fromLatin1(what))
+		        .arg(program.exitCode())
+		        .arg(QString::fromUtf8(program.readAll()).left(300)));
+		if (!over)
+			program.kill();
 	}
 }

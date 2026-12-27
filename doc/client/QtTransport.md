@@ -92,7 +92,7 @@ sentence for a person.
 
 - **After `close()` the port is free**, and so it is after the transport's end and after
   `ConnectionSession::disconnect()`: the next statement may open it itself, for a boot
-  loader say. `close()` waits for the driver to let it go, 0.1 s at most. One that takes
+  loader say. `close()` waits for the driver to let it go, 0.1 s at most each time. One that takes
   longer keeps the port until it is through: another opener is refused until then and tries
   again, while the next `open()` of a `SerialTransport` in this program waits for it by
   itself. A port that is closed while it is still opening is not waited for.
@@ -100,6 +100,9 @@ sentence for a person.
   transport too, and the program ends. The port it holds stays taken until it lets go.
 - **The end of the application** closes every open port and gives their drivers half a
   second at most for it. A transport that is still there afterwards has no port any more.
+- **A library of yours with the SDK in it**, a plugin, may be unloaded once its transports and
+  lists of ports are gone and the event loop has turned since, so that their threads have
+  ended. Not while a driver still holds one: its thread would come back to code that is gone.
 - **How long an answer may take** follows the baud rate: the time its bytes need, and five
   seconds for the device. `setTimeout()` replaces it for exchanges that carry no request;
   it does not bound the opening of the port.

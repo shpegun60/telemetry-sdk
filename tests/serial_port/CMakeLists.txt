@@ -5,6 +5,8 @@ find_package(Qt6 6.12 REQUIRED COMPONENTS Core SerialPort)
 qt_standard_project_setup(REQUIRES 6.12)
 get_filename_component(TELEMETRY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 set(BUILD_TESTING OFF CACHE BOOL "Only the serial port" FORCE)
+# The SDK goes into a library, too.
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(TELEMETRY_COMPONENTS "qt_serial_transport;qt_connection;device_server;encoded_server;encoded_backend;core;resource_adapter;resource_protocol")
 # A false alarm of GCC 15 in ConnectionSession.cpp, as in tests/device_files.
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
@@ -21,6 +23,13 @@ if(LINUX)
     target_sources(serial_port PRIVATE PseudoTerminalCheck.cpp)
     target_link_libraries(serial_port PRIVATE util)
 endif()
+# Loaded and unloaded by a program that ends then.
+add_library(serial_port_library MODULE Library.cpp FakePort.hpp)
+set_target_properties(serial_port_library PROPERTIES PREFIX "")
+target_compile_definitions(serial_port_library PRIVATE QT_NO_KEYWORDS)
+target_link_libraries(serial_port_library PRIVATE Telemetry::qt_serial_transport Qt6::SerialPort)
+target_include_directories(serial_port_library PRIVATE "${COBS_ROOT}/src" "${TELEMETRY_ROOT}/lib" "${TELEMETRY_ROOT}/lib/delegate")
+add_dependencies(serial_port serial_port_library)
 target_compile_definitions(serial_port PRIVATE QT_NO_KEYWORDS)
 target_link_libraries(serial_port PRIVATE Telemetry::qt_serial_transport Telemetry::qt_connection
     Telemetry::device_server Telemetry::encoded_server Telemetry::encoded_backend Telemetry::core

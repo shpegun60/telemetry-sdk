@@ -45,11 +45,14 @@ needs none), nothing is told after the transport's end, and the words say what i
   and of a port that talks.
 - **Lists of the files** (`LineFramer`), asked for twice, of 1 to 200 files: the device
   hears one from the start, each file comes once, and no page is longer than a frame.
-- **Programs that end** (`ProgramEnds.cpp`), thirteen, each a process of its own: while
+- **Programs that end** (`ProgramEnds.cpp`), fifteen, each a process of its own: while
   the port opens, talks, closes, hangs, hangs and then comes back, or has lost its
   thread; with the transport destroyed before the application, or never. A driver that
   comes back in the very moment the program goes is tried 60 times: on Windows one program
-  in twenty never ended, before its thread left the application's alone.
+  in twenty never ended, before its thread left the application's alone. That cause is
+  looked at in two that end by `std::exit()`: nothing may be posted to the main thread then.
+- **A program that unloads a library** with the SDK in it, which had used a port or the list,
+  and ends: nothing of the library may be left with Qt (`Library.cpp`).
 
 ## The others
 

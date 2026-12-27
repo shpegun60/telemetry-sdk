@@ -14,6 +14,7 @@
 #include <QtCore/QThread>
 #include <QtCore/QWaitCondition>
 #include <algorithm>
+#include <cstdlib>
 #include <utility>
 #include <vector>
 
@@ -118,6 +119,9 @@ private:
 	// How long the application's end waits for the ports.
 	static constexpr int endMs = 500;
 	static void atApplicationEnd();
+	// However the program ends: no port is used any more, and no thread posts
+	// anything to another.
+	void leaveAll();
 	// Whether a port is being let go; with a driver still opening one, too, or not.
 	bool anyClosing(bool opening) const;
 	bool waitFor(QDeadlineTimer limit, bool opening);
@@ -125,7 +129,7 @@ private:
 	QMutex mutex_;
 	QWaitCondition freed_;
 	std::vector<SerialThread*> threads_;
-	bool endKnown_ = false;
+	bool endKnown_ = false, exitKnown_ = false;
 };
 } // namespace
 
@@ -239,12 +243,20 @@ void SerialThreads::add(SerialThread* thread)
 	// Qt forgets such a routine once it has run: another application needs it again.
 	if (!std::exchange(endKnown_, true))
 		qAddPostRoutine(&SerialThreads::atApplicationEnd);
+	// std::exit() leaves the application object alone.
+	if (!std::exchange(exitKnown_, true))
+		(void)std::atexit([] {
+			all().leaveAll();
+		});
 }
 
 void SerialThreads::remove(SerialThread* thread)
 {
 	const QMutexLocker locker(&mutex_);
 	std::erase(threads_, thread);
+	// This code may be in a library that is unloaded next: Qt keeps nothing of it.
+	if (threads_.empty() && std::exchange(endKnown_, false))
+		qRemovePostRoutine(&SerialThreads::atApplicationEnd);
 }
 
 bool SerialThreads::take(SerialThread* thread)
@@ -312,12 +324,24 @@ bool SerialThreads::waitUntilClosed(int milliseconds)
 	return waitFor(QDeadlineTimer(milliseconds), true);
 }
 
+// A driver that comes back while the program goes must find its thread with nothing
+// to post to another: Windows ends the other threads of a process that goes wherever
+// they are, and Qt then waits for ever for a lock that one of them held.
+void SerialThreads::leaveAll()
+{
+	const QMutexLocker locker(&mutex_);
+	for (auto* thread : threads_) {
+		thread->line->leave();
+		thread->left = true;
+		thread->quit();
+	}
+	freed_.wakeAll();
+}
+
 // While the application object goes: no port is used after it, whoever still has
 // its transport, and a thread that has ended would find no loop to delete it. A
 // driver that is still opening a port is not waited for: there is nothing to
-// close yet, and it may never come back. When it does, its thread must not post
-// anything to this one: Windows ends the other threads of a process that goes
-// wherever they are, and Qt then waits for ever for a lock that one of them held.
+// close yet, and it may never come back.
 void SerialThreads::atApplicationEnd()
 {
 	auto& self = all();
@@ -325,13 +349,8 @@ void SerialThreads::atApplicationEnd()
 	{
 		const QMutexLocker locker(&self.mutex_);
 		self.endKnown_ = false;
-		for (auto* thread : self.threads_) {
-			thread->line->leave();
-			thread->left = true;
-			thread->quit();
-		}
-		self.freed_.wakeAll();
 	}
+	self.leaveAll();
 	(void)self.waitFor(limit, false);
 	std::vector<SerialThread*> ended;
 	{

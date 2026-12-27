@@ -1610,8 +1610,11 @@ struct ConnectionSession::Impl {
 			if (closeRequested || !owner) {
 				retire();
 			} else if (lost) {
-				fail(QStringLiteral(
-				    "A request to the device was lost on the connection; connect again"));
+				const auto why = transport->unanswered();
+				fail(why.isEmpty()
+				         ? QStringLiteral(
+				               "A request to the device was lost on the connection; connect again")
+				         : why);
 			} else {
 				advanceIdentity();
 				if (types.refusing && identityState != ConnectionSession::IdentityState::Reading) {

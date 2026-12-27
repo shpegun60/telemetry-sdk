@@ -10,6 +10,7 @@
 #include <QtCore/QProcess>
 #include <QtCore/QThread>
 #include <algorithm>
+#include <cstdlib>
 #include <memory>
 #include <string_view>
 #include <utility>
@@ -117,9 +118,10 @@ void checkLooking(Tally& check)
 
 	// The same for the whole program, the driver answering just after its end,
 	// and never. One that answers as drivers do is waited for. And one that answers
-	// while the program goes, many times: what two threads do then is chance.
+	// while the program goes, many times: what two threads do then is chance. The last
+	// is stuck when std::exit() ends the program.
 	for (const auto& [driver, times] :
-	     {std::pair("answered", 1), {"silent", 1}, {"quick", 1}, {"then", 60}}) {
+	     {std::pair("answered", 1), {"silent", 1}, {"quick", 1}, {"then", 60}, {"exit", 1}}) {
 		bool right = true;
 		qint64 took = 0;
 		QProcess program;
@@ -153,6 +155,10 @@ int endWhileLooking(int& argc, char** argv, std::string_view driver)
 		bench.setListMs(30);
 	else
 		bench.holdLooks(1);
+	if (driver == "exit")
+		postsNothingAtExit([&bench] {
+			bench.letLooksGo();
+		});
 	bool looks = false;
 	{
 		QCoreApplication application(argc, argv);
@@ -163,6 +169,8 @@ int endWhileLooking(int& argc, char** argv, std::string_view driver)
 			                     return bench.listCount() == 1;
 		                     },
 		                     3000);
+		if (looks && driver == "exit")
+			std::exit(0);
 	}
 	if (quick)
 		return bench.listCount() == 1 ? 0 : 1;

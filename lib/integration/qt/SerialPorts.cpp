@@ -11,6 +11,7 @@
 #include <QtCore/QMutex>
 #include <QtCore/QThread>
 #include <algorithm>
+#include <cstdlib>
 #include <functional>
 #include <tuple>
 #include <utility>
@@ -61,12 +62,19 @@ public:
 		// Qt forgets such a routine once it has run: another application needs it again.
 		if (!std::exchange(looks.endKnown, true))
 			qAddPostRoutine(&LookThread::atApplicationEnd);
+		// std::exit() leaves the application object alone.
+		if (!std::exchange(looks.exitKnown, true))
+			(void)std::atexit(&LookThread::leaveAll);
 	}
 
 	~LookThread() override
 	{
-		const QMutexLocker locker(&all().mutex);
-		std::erase(all().threads, this);
+		auto& looks = all();
+		const QMutexLocker locker(&looks.mutex);
+		std::erase(looks.threads, this);
+		// This code may be in a library that is unloaded next: Qt keeps nothing of it.
+		if (looks.threads.empty() && std::exchange(looks.endKnown, false))
+			qRemovePostRoutine(&LookThread::atApplicationEnd);
 	}
 
 private:
@@ -75,7 +83,7 @@ private:
 	struct Looks {
 		QMutex mutex;
 		std::vector<LookThread*> threads;
-		bool endKnown = false;
+		bool endKnown = false, exitKnown = false;
 	};
 
 	// Never destroyed: a look that a driver holds outlives everything else.
@@ -99,9 +107,16 @@ private:
 			    Qt::QueuedConnection);
 	}
 
-	// One that is not through by the end must not post anything to this thread any
-	// more: Windows ends the other threads of a process that goes wherever they are,
-	// and Qt then waits for ever for a lock that one of them held.
+	// One that is not through when the program goes must not post anything to another
+	// thread any more: Windows ends the other threads of a process that goes wherever
+	// they are, and Qt then waits for ever for a lock that one of them held.
+	static void leaveAll()
+	{
+		const QMutexLocker locker(&all().mutex);
+		for (auto* thread : all().threads)
+			thread->left_ = true;
+	}
+
 	static void atApplicationEnd()
 	{
 		const QDeadlineTimer limit(endMs);
@@ -116,15 +131,13 @@ private:
 		for (auto* thread : mine)
 			if (thread->wait(limit))
 				delete thread;
-		const QMutexLocker locker(&all().mutex);
-		for (auto* thread : all().threads)
-			thread->left_ = true;
+		leaveAll();
 	}
 
 	const std::shared_ptr<Asker> asker_;
 	const quint64 number_;
 	const std::function<Ports()> list_;
-	bool left_ = false; // under the lock of all(): the application ended before it
+	bool left_ = false; // under the lock of all(): the program goes before it
 };
 } // namespace
 

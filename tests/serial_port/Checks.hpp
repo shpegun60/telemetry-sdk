@@ -55,12 +55,19 @@ inline void use(qt::SerialTransport& transport, const fake::Driver& driver,
 // Programs that end while their port is in use, each a process of its own.
 void programsThatEnd(const QString& self);
 int endingProgram(int& argc, char** argv);
+// One that has the SDK in a library, and unloads that before it ends.
+void programsThatUnload(const QString& self);
+int unloadingProgram(int& argc, char** argv);
+// Before anything else in a program that std::exit() ends while a driver is stuck:
+// when the program goes, the driver comes back, and then no thread may post
+// anything to this one. The process ends with 5 if one does.
+void postsNothingAtExit(std::function<void()> driverComesBack);
 
 void checkNames(Tally& check);
 void checkLooking(Tally& check);
 // The program that ends while it looks for the ports. The driver answers "quick",
 // or "answered" just after the end, or never, "silent", or "then", while the
-// program goes. Started by checkLooking() as a process of its own.
+// program goes; with "exit" std::exit() ends it. Started by checkLooking() as a process of its own.
 int endWhileLooking(int& argc, char** argv, std::string_view driver);
 void checkFramer(Tally& check);
 void checkLink(Tally& check);

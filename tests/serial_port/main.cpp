@@ -449,6 +449,8 @@ int main(int argc, char** argv)
 	// Before there is an application: these processes are about the end of one.
 	if (argc == 3 && std::string_view(argv[1]) == "--ends")
 		return endingProgram(argc, argv);
+	if (argc == 3 && std::string_view(argv[1]) == "--unload")
+		return unloadingProgram(argc, argv);
 	if (argc == 3 && std::string_view(argv[1]) == "--end-while-looking")
 		return endWhileLooking(argc, argv, argv[2]);
 	QCoreApplication app(argc, argv);
@@ -469,6 +471,7 @@ int main(int argc, char** argv)
 		for (const int files : {1, 2, 60, 77, 78, 79, 200})
 			listsAgain(files);
 		programsThatEnd(QCoreApplication::applicationFilePath());
+		programsThatUnload(QCoreApplication::applicationFilePath());
 		hungDriver();
 	});
 	part("names", [] {
