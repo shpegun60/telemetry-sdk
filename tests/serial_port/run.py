@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""The serial transport's thread over ports of the check's own: slow, hung and ending drivers. MIT.
+"""The serial port and the list of the ports over a bench of ports of the check's own. MIT.
 
-No port of the computer is opened, so it runs on any system. A part of it are programs that end
-while their port is in use, each a process of its own.
+No port of the computer is opened, so it runs on any system; on Linux the computer's own port is
+opened over a pseudo-terminal too. Some of it are programs that end while their port or their list
+is in use, each a process of its own. What depends on the moment, the part "threads", may be run
+several times; the rest takes a minute and is run once.
 """
 import argparse
 import json
@@ -26,7 +28,7 @@ def main():
     parser.add_argument('--cmake', default='cmake')
     parser.add_argument('--ninja', default='ninja')
     parser.add_argument('--sanitize', action='store_true')
-    parser.add_argument('--runs', type=int, default=1)
+    parser.add_argument('--runs', type=int, default=1, help='of the part "threads"; the others run once')
     args = parser.parse_args()
     out, cobs = args.build_dir.resolve(), args.cobs_root.resolve()
     for source in (ROOT, cobs):
@@ -65,12 +67,13 @@ def main():
         run('build', [args.cmake, '--build', out / 'build', '-j', '2'])
         program = out / 'build' / ('serial_port.exe' if os.name == 'nt' else 'serial_port')
         for index in range(args.runs):
-            output = run('serial-port-%d' % (index + 1), [program], 300)
+            # The first run is the whole of it.
+            output = run('serial-port-%d' % (index + 1), [program] + (['threads'] if index else []), 600)
             found = re.findall(r'Serial port: (\d+) checks, 0 failures', output)
-            if len(found) != 1 or int(found[0]) < 60:
+            if len(found) != 1 or int(found[0]) < (60 if index else 150):
                 raise RuntimeError('Missing maintained nonzero check count: serial-port')
             report['checks'].append(int(found[0]))
-        print('Serial port: %d checks' % report['checks'][-1], flush=True)
+        print('Serial port: %d checks' % report['checks'][0], flush=True)
         report['passed'] = True
     except BaseException as error:
         report['error'] = str(error)

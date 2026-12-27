@@ -2,7 +2,9 @@
 // one whose thread ends too early, inside a program that goes on, and inside one
 // that ends meanwhile. What is asked each time: nobody waits, nothing is told
 // after the transport's end, and the words say what is so. Then the lists of files
-// that must not start a new connection. No port of the computer is opened. MIT.
+// that must not start a new connection. That is the part "threads"; the others are
+// in files of their own. Without an argument every part runs. No port of the
+// computer is opened. MIT.
 #include "Checks.hpp"
 #include <integration/serial/LineFramer.hpp>
 #include <resource/protocol/Packets.hpp>
@@ -13,12 +15,10 @@
 #include <memory>
 #include <vector>
 
-namespace qt = telemetry::integration::qt;
 namespace rc = resource::protocol::client;
 namespace serial = telemetry::integration::serial;
 
 namespace {
-unsigned checks = 0, failures = 0;
 // No driver may hold the caller for longer; an idle computer needs a millisecond.
 constexpr qint64 atOnceMs = 250;
 
@@ -402,12 +402,19 @@ void listsAgain(int files)
 }
 } // namespace
 
+Tally tally;
+
+bool Tally::Outcome::says(const QString& what) const
+{
+	++(right_ ? tally_.passed : tally_.failed);
+	std::printf("%s %s\n", right_ ? "ok  " : "FAIL", what.toUtf8().constData());
+	std::fflush(stdout);
+	return right_;
+}
+
 void check(bool right, const QString& what)
 {
-	++checks;
-	failures += !right;
-	std::printf("%s %s\n", right ? "ok  " : "FAIL", qPrintable(what));
-	std::fflush(stdout);
+	(void)tally(right).says(what);
 }
 
 bool await(const std::function<bool()>& done, int milliseconds)
@@ -419,21 +426,62 @@ bool await(const std::function<bool()>& done, int milliseconds)
 	return done();
 }
 
+void settle(int milliseconds)
+{
+	(void)await(
+	    [] {
+		    return false;
+	    },
+	    milliseconds);
+}
+
+QString ownNamed(const char* onWindows, const char* elsewhere)
+{
+	return QString::fromLatin1(qt::onWindows ? onWindows : elsewhere);
+}
+
 int main(int argc, char** argv)
 {
+	// Before there is an application: these processes are about the end of one.
 	if (argc == 3 && std::string_view(argv[1]) == "--ends")
 		return endingProgram(argc, argv);
+	if (argc == 3 && std::string_view(argv[1]) == "--end-while-looking")
+		return endWhileLooking(argc, argv, argv[2]);
 	QCoreApplication app(argc, argv);
-	slowDriver();
-	endedThread();
-	lostPort();
-	onePortTwice();
-	oneTurn();
-	goneAtAnyMoment();
-	for (const int files : {1, 2, 60, 77, 78, 79, 200})
-		listsAgain(files);
-	programsThatEnd(QCoreApplication::applicationFilePath());
-	hungDriver();
-	std::printf("Serial port: %u checks, %u failures\n", checks, failures);
-	return failures == 0 ? 0 : 1;
+	const auto part = [&](const char* name, const std::function<void()>& run) {
+		const auto wanted = app.arguments().mid(1);
+		if (!wanted.isEmpty() && !wanted.contains(QString::fromLatin1(name)))
+			return;
+		std::printf("--- %s\n", name);
+		run();
+	};
+	part("threads", [] {
+		slowDriver();
+		endedThread();
+		lostPort();
+		onePortTwice();
+		oneTurn();
+		goneAtAnyMoment();
+		for (const int files : {1, 2, 60, 77, 78, 79, 200})
+			listsAgain(files);
+		programsThatEnd(QCoreApplication::applicationFilePath());
+		hungDriver();
+	});
+	part("names", [] {
+		checkNames(tally);
+	});
+	part("looking", [] {
+		checkLooking(tally);
+	});
+	part("link", [] {
+		checkFramer(tally);
+		checkLink(tally);
+	});
+#ifdef Q_OS_LINUX
+	part("pty", [] {
+		checkPseudoTerminal(tally);
+	});
+#endif
+	std::printf("Serial port: %u checks, %u failures\n", tally.passed + tally.failed, tally.failed);
+	return tally.failed == 0 && tally.passed > 1 ? 0 : 1;
 }

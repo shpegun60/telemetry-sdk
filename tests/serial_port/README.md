@@ -1,9 +1,9 @@
-# A serial port's thread
+# A serial port, its thread, and the list of the ports
 
-`SerialTransport` opens, reads and writes its port on a thread of its own, since a
-driver may take seconds or never come back. This suite is about that thread, inside a
-program that goes on and inside one that ends meanwhile. Its ports are its own
-(`FakePort.hpp`), so no port of the computer is opened and it runs on every system:
+`SerialTransport` opens, reads and writes its port on a thread of its own, and
+`SerialPorts` looks for the ports on another, since a driver may take seconds or never
+come back. The ports here are the suite's own, so none of the computer is opened and it
+runs on every system:
 
 ```sh
 python3 -B tests/serial_port/run.py --build-dir /external/serial-port \
@@ -11,7 +11,23 @@ python3 -B tests/serial_port/run.py --build-dir /external/serial-port \
   --cxx clang++-18 --sanitize
 ```
 
-What it asks each time: nobody waits (250 ms is the most, where an idle computer
+Each part is an argument of the program; without one all run. `--runs` repeats
+`threads`, whose outcome depends on the moment.
+
+## The bench
+
+[`bench/`](bench) is a computer whose serial ports are inside the process: plugged in
+and pulled out, taken, forbidden or slow to open, with a device, a silent one or a
+talking one at the far end, and every byte on its way for as long as the baud rate says.
+While a `SerialBench` exists its ports are those of the computer, for every transport and
+every list of the program (`SerialComputer` in `lib/integration/qt/SerialPort.hpp`).
+telemetry-qt-client builds these files into its own checks and puts its emulated device
+behind them, so a change here is one there.
+
+## `threads`: a driver that is slow, stuck, or gone with its thread
+
+Its ports are simpler ones (`FakePort.hpp`), each with a driver of its own. What it asks
+each time: nobody waits (250 ms is the most, where an idle computer
 needs none), nothing is told after the transport's end, and the words say what is so.
 
 - **A slow driver**: 1.5 s to open. `open()` returns at once, the event loop turns
@@ -32,6 +48,21 @@ needs none), nothing is told after the transport's end, and the words say what i
 - **Programs that end** (`ProgramEnds.cpp`), thirteen, each a process of its own: while
   the port opens, talks, closes, hangs, hangs and then comes back, or has lost its
   thread; with the transport destroyed before the application, or never.
+
+## The others
+
+- `names`: one spelling of a port by the rules of Windows and of the others, each
+  sentence of a failure with its port near the start, and the order of the list.
+- `looking`: a driver that does not answer while the ports are listed. The next look is
+  let in after 5 s and finds them, a late answer does not replace a newer one, and
+  neither the list's end nor the program's waits - the last in processes of their own.
+- `link`: the framer's two rules (frames of an earlier connection, a list asked for
+  again), then the transport under a real session: absent, taken, forbidden, silent,
+  talking something else, another baud rate, two seconds to open, a driver that does not
+  answer, the cable, a device that still pushes and one that falls silent. The owner's
+  thread must not stand still for 500 ms in any of it.
+- `pty` (Linux): the computer's own port, over a pseudo-terminal: absent, not permitted,
+  taken, a rate that is not a usual one, the cable.
 
 It does not establish what a real driver does. What the computer's own port makes of a
 driver's errors is in [serial_trace](../serial_trace/README.md), over PTYs, and the

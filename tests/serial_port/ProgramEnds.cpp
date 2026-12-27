@@ -6,8 +6,6 @@
 #include <QtCore/QProcess>
 #include <cstdio>
 
-namespace qt = telemetry::integration::qt;
-
 namespace {
 struct Ending {
 	const char* name;

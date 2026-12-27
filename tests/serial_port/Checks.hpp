@@ -1,4 +1,4 @@
-// What both halves of the serial port's check share. MIT.
+// What the parts of the serial port's check share: counting and waiting. MIT.
 #ifndef TELEMETRY_TESTS_SERIAL_PORT_CHECKS_HPP
 #define TELEMETRY_TESTS_SERIAL_PORT_CHECKS_HPP
 #pragma once
@@ -7,14 +7,45 @@
 #include <integration/qt/SerialLink.hpp>
 #include <integration/qt/SerialTransport.hpp>
 #include <functional>
+#include <string_view>
 
+namespace qt = telemetry::integration::qt;
+
+class Tally {
+public:
+	class Outcome {
+	public:
+		Outcome(Tally& tally, bool right) : tally_(tally), right_(right)
+		{}
+
+		// What was checked, printed at once; true when right. Written after the
+		// condition, it is read after it: the words may tell what came of it.
+		bool says(const QString& what) const;
+
+	private:
+		Tally& tally_;
+		const bool right_;
+	};
+
+	[[nodiscard]] Outcome operator()(bool right)
+	{
+		return {*this, right};
+	}
+
+	unsigned passed = 0, failed = 0;
+};
+
+extern Tally tally;
 void check(bool right, const QString& what);
-bool await(const std::function<bool()>& done, int milliseconds = 5000);
+bool await(const std::function<bool()>& done, int milliseconds = 10000);
+void settle(int milliseconds);
+// The one for this system: a port as Windows names it, or as the others do.
+QString ownNamed(const char* onWindows, const char* elsewhere);
 
-inline void use(telemetry::integration::qt::SerialTransport& transport, const fake::Driver& driver,
-                int openLimit = telemetry::integration::qt::SerialLink::openLimitMs)
+inline void use(qt::SerialTransport& transport, const fake::Driver& driver,
+                int openLimit = qt::SerialLink::openLimitMs)
 {
-	telemetry::integration::qt::SerialSeam::link(transport).setPorts(
+	qt::SerialSeam::link(transport).setPorts(
 	    [driver] {
 		    return std::make_unique<fake::Port>(driver);
 	    },
@@ -24,4 +55,16 @@ inline void use(telemetry::integration::qt::SerialTransport& transport, const fa
 // Programs that end while their port is in use, each a process of its own.
 void programsThatEnd(const QString& self);
 int endingProgram(int& argc, char** argv);
+
+void checkNames(Tally& check);
+void checkLooking(Tally& check);
+// The program that ends while it looks for the ports. The driver answers "quick",
+// or "answered" just after the end, or never, "silent". Started by checkLooking()
+// as a process of its own.
+int endWhileLooking(int& argc, char** argv, std::string_view driver);
+void checkFramer(Tally& check);
+void checkLink(Tally& check);
+#ifdef Q_OS_LINUX
+void checkPseudoTerminal(Tally& check);
+#endif
 #endif
