@@ -54,7 +54,7 @@ Scenarios:
 | `silent-mid-discovery` | the peer stops answering after two requests |
 | `silent-exchange`, `silent-exchange-9600`, `explicit-timeout` | an exchange that times out: the airtime deadline at two line rates, and `setTimeout()` |
 | `malformed-discovery`, `malformed-encoded`, `damaged-frame` | a valid frame that is not a reply; a reply damaged on the wire (dropped by the link, so the deadline ends it) |
-| `closes-mid-discovery`, `closes-instead-of-answering`, `closes-after-reply` | the peer closes the line |
+| `closes-mid-discovery`, `closes-instead-of-answering`, `closes-after-reply` | the peer closes the line; the last when the reply is in, with nothing asked for |
 | `short-write-in-discovery`, `short-write-in-exchange` | `setWriteChunkBytes()` makes the port accept less than a frame |
 | `close-while-awaiting`, `reconnect-while-open` | a generation change: nothing from the old connection arrives |
 
@@ -79,8 +79,9 @@ Scenarios:
 - It runs against PTYs, not the NUCLEO board: a real UART's timing and its
   driver's error texts are checked on hardware, not here. The error texts that
   come from Qt (`Cannot open serial port: ...`) are Qt 6.12's on Linux.
-- `closes-after-reply` records that the reply is lost to the line error on this
-  kernel; if a platform delivers it first, that scenario will differ.
+- What becomes of a reply whose line is closed some microseconds behind it: the
+  kernel may take it back before the port has read it. Whatever came first is
+  told first ([link_transport](../link_transport/README.md) holds that for TCP).
 
 ## One host after another
 
@@ -89,7 +90,10 @@ pushes fill most of the line, so a port nearly always opens in the middle of one
 It counts checks and prints every one that fails:
 
 - the files listed again twenty times with the pushes running: one connection from
-  first to last, the session's request ids going on;
+  first to last, the session's request ids going on; and the same on a device of SDK
+  1.0, which takes a list from the start for the next host;
+- the computer's port told by its driver that something failed: a device that is gone
+  is said once, whichever of three errors the driver has for it;
 - a host that leaves without a word, half the time with a read unanswered, and the
   next one with a session of its own: it opens, reads, subscribes and gets no push
   of the host before - twelve times, and twelve more on a device that starts over
@@ -98,6 +102,15 @@ It counts checks and prints every one that fails:
   the old pushes come back after their quiet second.
 
 ## Where the golden comes from
+
+On 27 December 2026 the port got a thread of its own and words for a person. Which
+lines were to differ was written into the golden by hand before the port was changed:
+the texts of 18 `transportError` events. The trace gave these and no other, five times
+over. One scenario was changed before that and gave the same on the port as it was:
+`closes-after-reply` closed the line right behind its last byte, and which of them a
+thread hears of first is chance (3 of 240 runs under load); it waits for the reply now.
+
+Before that:
 
 `trace.golden` was first recorded with `--record` on SDK main `242e79a`, whose
 `SerialTransport` was the 514-line implementation with its own timers, staging

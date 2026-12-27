@@ -1481,6 +1481,11 @@ jobs:
           python3 -B tests/serial_trace/run.py --build-dir "$RUNNER_TEMP/serial-trace" \
             --cobs-root "$GITHUB_WORKSPACE/build/dependencies/cobs" --qt-prefix "$QT_ROOT_DIR" \
             --cxx clang++-18 --sanitize --cmake cmake --ninja ninja
+      - name: Sanitized thread of a serial port under drivers that hang and programs that end
+        run: |
+          python3 -B tests/serial_port/run.py --build-dir "$RUNNER_TEMP/serial-port" \
+            --cobs-root "$GITHUB_WORKSPACE/build/dependencies/cobs" --qt-prefix "$QT_ROOT_DIR" \
+            --cxx clang++-18 --sanitize --cmake cmake --ninja ninja --runs 3
       - name: Retain source, tool, build and runtime evidence
         if: always()
         uses: actions/upload-artifact@v4

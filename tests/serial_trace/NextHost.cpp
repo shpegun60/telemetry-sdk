@@ -4,6 +4,7 @@
 // sending to the host before is still on it when the next one opens the port;
 // that must not break its opening. And a host that lists the files again keeps
 // its session. Every failure is printed. Linux only. MIT.
+#include <integration/qt/SerialPort.hpp>
 #include <integration/qt/SerialTransport.hpp>
 #include <integration/serial/Profile.hpp>
 #include <integration/tcp/DeviceServer.hpp>
@@ -17,6 +18,7 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QThread>
 #include <QtCore/QTimer>
+#include <QtSerialPort/QSerialPort>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -385,10 +387,11 @@ void descriptorOnly()
 	}
 }
 
-void refresh()
+// old: a device of SDK 1.0, which takes a list from the start for the next host.
+void refresh(bool old)
 {
-	scene = "the files listed again";
-	Device device;
+	scene = old ? "the files listed again on a device of 1.0" : "the files listed again";
+	Device device(old);
 	Host host;
 	check(host.open(device, qt::Opening::encoded(7)), "a host opens");
 	check(host.read(1) && host.watch(), "it reads and subscribes");
@@ -405,12 +408,37 @@ void refresh()
 	}
 	check(host.errors.empty() && host.foreign == 0, "one connection from first to last");
 }
+
+// The computer's own port, and what its driver says when the device is pulled out.
+// Some drivers on Windows call that an access refused.
+void pulledOut()
+{
+	for (const auto error : {QSerialPort::ResourceError, QSerialPort::PermissionError,
+	                         QSerialPort::DeviceNotFoundError, QSerialPort::TimeoutError}) {
+		scene = "a driver's error " + std::to_string(int(error));
+		Device device;
+		const auto port = qt::computerSerialPort();
+		std::vector<qt::SerialFault> told;
+		QObject::connect(port.get(), &qt::SerialPort::failed, port.get(),
+		                 [&](const qt::SerialProblem& problem) {
+			                 told.push_back(problem.fault);
+		                 });
+		check(port->open(device.port(), 115200).fault == qt::SerialFault::None, "the port opens");
+		for (int time = 0; time < 2; ++time)
+			Q_EMIT static_cast<QSerialPort&>(port->device()).errorOccurred(error);
+		const std::vector<qt::SerialFault> gone{qt::SerialFault::Gone};
+		check(told == (error == QSerialPort::TimeoutError ? std::vector<qt::SerialFault>{} : gone),
+		      "a device that is gone is said, once, and nothing else is");
+	}
+}
 } // namespace
 
 int main(int argc, char** argv)
 {
 	QCoreApplication app(argc, argv);
-	refresh();
+	refresh(false);
+	refresh(true);
+	pulledOut();
 	encoded(false);
 	encoded(true);
 	descriptorOnly();

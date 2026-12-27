@@ -1,0 +1,13 @@
+# The serial transport over ports of the check's own: slow, hung and ending drivers. MIT.
+cmake_minimum_required(VERSION 3.25)
+project(TelemetrySerialPort LANGUAGES CXX)
+find_package(Qt6 6.12 REQUIRED COMPONENTS Core SerialPort)
+qt_standard_project_setup(REQUIRES 6.12)
+get_filename_component(TELEMETRY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+set(BUILD_TESTING OFF CACHE BOOL "Only the serial port" FORCE)
+set(TELEMETRY_COMPONENTS "qt_serial_transport;resource_protocol")
+add_subdirectory("${TELEMETRY_ROOT}" telemetry)
+qt_add_executable(serial_port main.cpp ProgramEnds.cpp FakePort.hpp Checks.hpp)
+target_compile_definitions(serial_port PRIVATE QT_NO_KEYWORDS)
+target_link_libraries(serial_port PRIVATE Telemetry::qt_serial_transport Telemetry::resource_protocol)
+target_include_directories(serial_port PRIVATE "${COBS_ROOT}/src" "${TELEMETRY_ROOT}/lib" "${TELEMETRY_ROOT}/lib/delegate")
