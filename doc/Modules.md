@@ -68,7 +68,7 @@ They do not own a request FIFO; asynchronous JS/TS operations use `lib/client/we
 | Optional combined TCP capabilities | `integration/tcp/EncodedProfile.hpp` | `telemetry::integration::tcp` |
 | Descriptor discovery, no Qt or heap | `integration/files/Discovery.hpp` | `telemetry::integration::files` |
 | Optional Qt transport/bootstrap | `integration/qt/DeviceTransport.hpp`, `DescriptorBootstrap.hpp` | `telemetry::integration::qt` |
-| Optional Qt UART transport | `integration/qt/SerialTransport.hpp` | `telemetry::integration::qt` |
+| Optional Qt UART transport, the list of the serial ports | `integration/qt/SerialTransport.hpp`, `SerialPorts.hpp` | `telemetry::integration::qt` |
 
 The Resource provider namespace denotes an extension implemented by Integration;
 generic Resource contains no Telemetry headers or providers. The descriptor
@@ -152,7 +152,7 @@ starts with `qt_`.
 | `link`, `tcp_link` | `integration/link/Framer.hpp`, `integration/tcp/ProfileFramer.hpp` | `resource`; `link`, `tcp_wire` | The Qt-free framer contract and the TCP profile's framer |
 | `qt_transport` | `integration/qt/DeviceTransport.hpp`, `DescriptorBootstrap.hpp`, `Link.hpp`, `LinkTransport.hpp`, `SessionTransport.hpp` | `client`, `resource`, `wire`, `link`, `files_client`, Qt Core | The host transport boundary, over any link and framer |
 | `qt_tcp_transport` | `integration/qt/TcpTransport.hpp`, `TcpLink.hpp` | `qt_transport`, `tcp_link`, Qt Network | The Qt TCP carrier |
-| `qt_serial_transport` | `integration/qt/SerialTransport.hpp` | `qt_transport`, Qt SerialPort | The UART adapter, COBS built privately |
+| `qt_serial_transport` | `integration/qt/SerialTransport.hpp`, `SerialPorts.hpp` | `qt_transport`, Qt SerialPort | The UART adapter, COBS built privately; the serial ports of the computer |
 | `qt_connection` | `integration/qt/ConnectionStorage.hpp`, `ConnectionSession.hpp`, `Values.hpp`, `Answer.hpp`, `DeviceTypes.hpp`, `DescriptionChanges.hpp` | `qt_tcp_transport`, `workbench`, `files_workbench`, `encoded_backend`, `values_reader`, Qt | One owned host session ([ConnectionSession](client/QtConnectionSession.md)); [`telemetry_device_types()`](user/DeviceTypes.md) for CMake, with the code generator and pyserial under `share/telemetry/tools` |
 | `qt_device_server` | `integration/qt/DeviceListener.hpp` | `device_server`, Qt Network | A TCP port for a `DeviceServer` on a computer |
 | `device`, `host` | `telemetry/Device.hpp`, `telemetry/Host.hpp` | see below | The two sets |

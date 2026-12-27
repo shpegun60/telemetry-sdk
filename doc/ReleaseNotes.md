@@ -37,8 +37,12 @@ texts has to compare the new ones.
 - The files may be listed again on a firmware built with an SDK before 1.1.0. That ended the connection to it.
 - `setTimeout()` does not bound the opening of the port.
 
-New, for a medium of your own whose words depend on where it connects: the protected `LinkTransport::setOptions()`.
-[It may still change](#what-may-still-change).
+**The list of the serial ports, without a pause**: `SerialPorts` looks for them on a thread of its own and says what each
+one is ([how](client/QtTransport.md#which-serial-ports-there-are-serialports)). `QSerialPortInfo` asks every driver while the
+program waits.
+
+New: `qt/SerialPorts.hpp`; and for a medium of your own whose words depend on where it connects, the protected
+`LinkTransport::setOptions()`. [They may still change](#what-may-still-change).
 
 ## 1.4.0: the types of a device in a Qt program
 

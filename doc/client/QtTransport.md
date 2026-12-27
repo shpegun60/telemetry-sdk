@@ -99,6 +99,30 @@ it: `open()` and `close()` return at once, and what came of it arrives as
   it does not bound the opening of the port.
 - **The signals come from the event loop**, never from inside `open()`.
 
+### Which serial ports there are: `SerialPorts`
+
+```cpp
+#include <integration/qt/SerialPorts.hpp>
+
+telemetry::integration::qt::SerialPorts ports;
+connect(&ports, &SerialPorts::changed, this, [&] {
+    for (const auto& port : ports.ports())
+        add(port.name, port.description, port.usb); // "COM6", "STMicroelectronics STLink ...", true
+});
+ports.look(); // when the list is shown, and every two seconds, say, while it is
+```
+
+- `look()` returns at once: the list is made on a thread of its own, and a driver that does
+  not answer holds that thread and nothing else. The next look is let in after 5 seconds then.
+- `changed()` comes after the first look in any case, with no port too, and later only when
+  the list is another. Ports on USB, as a device usually is, are first.
+- `portName()` turns what a person typed into the one spelling of a port: "com6" into COM6,
+  and into `/dev/ttyACM0` a "ttyACM0" elsewhere.
+- On one computer with Windows 11 and one port, a look took 13 to 18 ms the first time in a
+  program and 9 to 17 ms after that (27 December 2026); a driver that hangs has no such limit.
+
+It [may still change](../ReleaseNotes.md#what-may-still-change).
+
 `SerialTransport::maxBodyBytes()`, `minBaudRate()`, `maxBaudRate()` and
 `exchangeTimeoutMs()` expose the existing bounded profile without exposing COBS.
 The canonical Qt-free profile is
