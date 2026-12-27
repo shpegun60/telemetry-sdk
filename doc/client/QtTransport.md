@@ -70,6 +70,35 @@ copy.
 a remote RPC mailbox has closed. Application recovery must still meet the
 client/backend's remote closure contract.
 
+### A serial port that is slow, taken or gone
+
+A driver may take seconds to open a port - a Bluetooth one whose device is off - or
+never come back. So the port has a thread of its own, and the program does nothing for
+it: `open()` and `close()` return at once, and what came of it arrives as
+`transportError()`, in a sentence for a person.
+
+| What happened | What it says |
+| --- | --- |
+| No such port | There is no port COM6 now. Is the device plugged in? |
+| Another program has it, or this one | COM6 is in use by another program. Close it there, then connect again. |
+| No right to it (Linux) | You may not open /dev/ttyACM0. Add yourself to the dialout group (sudo usermod -aG dialout $USER), then log out and in again. |
+| Its driver does not take the baud rate | COM6 does not work at 250,000 baud. Choose another baud rate. |
+| It did not open in 8 s | COM6 is not opening: its driver does not answer. Unplug the device and plug it in again; a Bluetooth one must be on and near. |
+| Open, and nothing came back | No answer on COM6. Is the device running, and at 115,200 baud? |
+| Something else came back | Not a Telemetry device on COM6: something answers, but not in the Telemetry protocol. Check the port and the baud rate (115,200). |
+| Connected, then no answer | The device on COM6 stopped answering. Connect again when it runs. |
+| Connected, then an answer nobody asked for | The device on COM6 gave an answer that cannot be read. Connect again; if it stays so, restart the device. |
+| The cable came out | COM6 is gone. Was the cable pulled out, or the device switched off? |
+
+- **A driver that hangs holds nobody.** Another port opens meanwhile, on the same
+  transport too, and the program ends. The port it holds stays taken until it lets go.
+- **The end of the application** closes every open port and gives their drivers half a
+  second at most for it. A transport that is still there afterwards has no port any more.
+- **How long an answer may take** follows the baud rate: the time its bytes need, and five
+  seconds for the device. `setTimeout()` replaces it for exchanges that carry no request;
+  it does not bound the opening of the port.
+- **The signals come from the event loop**, never from inside `open()`.
+
 `SerialTransport::maxBodyBytes()`, `minBaudRate()`, `maxBaudRate()` and
 `exchangeTimeoutMs()` expose the existing bounded profile without exposing COBS.
 The canonical Qt-free profile is

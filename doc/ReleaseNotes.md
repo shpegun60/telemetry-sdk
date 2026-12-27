@@ -13,6 +13,33 @@ A later version of the same major number, `1.5.0` for one, may rename it, change
 this file then says what to write instead. Everything else keeps its promise. Once the comment no
 longer says so, the thing is frozen like the rest and stays so.
 
+## Since 1.4.0, not released yet: a serial port that holds nobody up
+
+Compatible: no call, no header and no wire format changes. A Qt program with a serial port changes nothing and has
+this after its next build.
+
+**A program no longer stands still while a serial port opens.** The port of `SerialTransport` has a thread of its own:
+`open()` returns at once, a driver that does not come back is given up after 8 seconds, and it holds neither another port
+nor the end of the program ([how](client/QtTransport.md#a-serial-port-that-is-slow-taken-or-gone)).
+
+**What did not work is said to a person**: "COM6 is in use by another program. Close it there, then connect again." where
+"Cannot open serial port: Access is denied" or "Serial Descriptor discovery timed out" stood. A program that compares these
+texts has to compare the new ones.
+
+- A device pulled out is said at once, also where its driver on Windows reports an access refused. That was heard of only
+  when a request had waited in vain.
+- How long finding out what the device is may take follows the baud rate; it was three minutes at any. A device that stops
+  answering is given up by the time of one request, as before.
+- A request on whose line not one byte came ends the connection 150 ms before its own limit, with those words, and not at
+  the limit with "Session is no longer current". A read ends as `Cancelled` then and not as `Timeout`; a write is
+  `OutcomeUnknown` in both cases.
+- `transportError()` for a port that does not open comes when the port has said so, some milliseconds after `open()`.
+- The files may be listed again on a firmware built with an SDK before 1.1.0. That ended the connection to it.
+- `setTimeout()` does not bound the opening of the port.
+
+New, for a medium of your own whose words depend on where it connects: the protected `LinkTransport::setOptions()`.
+[It may still change](#what-may-still-change).
+
 ## 1.4.0: the types of a device in a Qt program
 
 Compatible: an application changes nothing. No wire format, no fingerprint and nothing on the device's side changes,

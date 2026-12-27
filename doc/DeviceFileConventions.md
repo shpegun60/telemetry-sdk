@@ -103,8 +103,12 @@ device. A device without `read-many.bin` connects: ReadMany is a capability like
 Batch, and a caller that requires it checks `readManyCapability()` after `ready`
 and closes with its own words. The line may still carry what the device was
 sending to the host before - its pushes, a last reply; such frames are dropped
-until the connection has its session. A late reply to a file request of that host
-has nothing to tell it by: it fails this opening, and the next one succeeds. A
+until the connection has its session, and so is all that comes before its first
+request. A late reply to a file request of that host that comes after it has nothing
+to tell it by: it fails this opening, and the next one succeeds. A list of the files
+asked for again goes to the device from the second file on, and the first, known from
+the connection's own list, is put back: a firmware with an SDK before 1.1.0 takes a
+list from the start for the next host. A
 serial link never looks for `identity.bin`. A
 descriptor that is missing, unreadable or rejected leaves the files open
 (`filesOnly()`, `filesOnlyReached()`); a capability file that is malformed or does
