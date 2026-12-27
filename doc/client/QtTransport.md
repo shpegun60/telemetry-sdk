@@ -74,8 +74,8 @@ client/backend's remote closure contract.
 
 A driver may take seconds to open a port - a Bluetooth one whose device is off - or
 never come back. So the port has a thread of its own, and the program does nothing for
-it: `open()` and `close()` return at once, and what came of it arrives as
-`transportError()`, in a sentence for a person.
+it: `open()` returns at once, and what came of it arrives as `transportError()`, in a
+sentence for a person.
 
 | What happened | What it says |
 | --- | --- |
@@ -90,6 +90,12 @@ it: `open()` and `close()` return at once, and what came of it arrives as
 | Connected, then an answer nobody asked for | The device on COM6 gave an answer that cannot be read. Connect again; if it stays so, restart the device. |
 | The cable came out | COM6 is gone. Was the cable pulled out, or the device switched off? |
 
+- **After `close()` the port is free**, and so it is after the transport's end and after
+  `ConnectionSession::disconnect()`: the next statement may open it itself, for a boot
+  loader say. `close()` waits for the driver to let it go, 0.1 s at most. One that takes
+  longer keeps the port until it is through: another opener is refused until then and tries
+  again, while the next `open()` of a `SerialTransport` in this program waits for it by
+  itself. A port that is closed while it is still opening is not waited for.
 - **A driver that hangs holds nobody.** Another port opens meanwhile, on the same
   transport too, and the program ends. The port it holds stays taken until it lets go.
 - **The end of the application** closes every open port and gives their drivers half a
@@ -97,7 +103,8 @@ it: `open()` and `close()` return at once, and what came of it arrives as
 - **How long an answer may take** follows the baud rate: the time its bytes need, and five
   seconds for the device. `setTimeout()` replaces it for exchanges that carry no request;
   it does not bound the opening of the port.
-- **The signals come from the event loop**, never from inside `open()`.
+- **The signals come from the event loop**, never from inside `open()`. Until the port has
+  opened `peerAddress()` is empty and `locallyQuiescent()` is false.
 
 ### Which serial ports there are: `SerialPorts`
 

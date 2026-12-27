@@ -485,9 +485,9 @@ How long a request waits is its own `timeoutMs` (30 000 ms unless given): the
 exchange that carries it waits for the reply that long, so a Service or a SAVE
 step that takes 20 s is not cut at the transport's exchange timeout. The request
 ends `Timeout` at its limit; the transport then gives the exchange up 250 ms
-later, if it has not already ended. Over serial a line on which not one byte came is
-given up 150 ms before that limit: the connection ends either way, and so `lastError()`
-says which port fell silent; the request ends as with any lost connection. `setExchangeTimeout(ms)` bounds only the
+later, if it has not already ended. The connection ends with a request that was not
+answered; over serial `lastError()` then says that the device on this port stopped
+answering. `setExchangeTimeout(ms)` bounds only the
 exchanges that carry no request (the discovery's); zero, the default, leaves it
 to the transport - 10 s over TCP, and over serial the airtime of the frame at
 the line's baud rate. A packet the medium can never carry - over serial, a body

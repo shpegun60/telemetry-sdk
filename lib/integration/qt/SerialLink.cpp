@@ -107,6 +107,9 @@ public:
 	bool take(SerialThread* thread);
 	void opened(SerialThread* thread);
 	void done(SerialThread* thread);
+	// Waits until this thread's port is let go, if it is open. One that its driver
+	// is still opening is not waited for: that may take for ever.
+	void waitUntilLetGo(const SerialThread* thread, QDeadlineTimer limit);
 	bool waitUntilClosed(int milliseconds);
 
 private:
@@ -263,6 +266,14 @@ void SerialThreads::done(SerialThread* thread)
 	thread->holds = thread->opening = false;
 	thread->done = true;
 	freed_.wakeAll();
+}
+
+void SerialThreads::waitUntilLetGo(const SerialThread* thread, QDeadlineTimer limit)
+{
+	const QMutexLocker locker(&mutex_);
+	while (thread->holds && !thread->opening)
+		if (!freed_.wait(&mutex_, limit))
+			return;
 }
 
 bool SerialThreads::anyClosing(bool opening) const
@@ -470,8 +481,10 @@ void SerialLink::close()
 	// Its queued news know the line they are of, and it is not this link's any more.
 	if (const auto line = std::exchange(line_, {}))
 		line->leave();
-	if (thread_)
-		thread_->quit();
+	if (auto* thread = static_cast<SerialThread*>(thread_.data())) {
+		thread->quit();
+		SerialThreads::all().waitUntilLetGo(thread, QDeadlineTimer(closeLimitMs));
+	}
 	thread_.clear();
 }
 

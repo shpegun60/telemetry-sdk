@@ -6,6 +6,10 @@ qt_standard_project_setup(REQUIRES 6.12)
 get_filename_component(TELEMETRY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 set(BUILD_TESTING OFF CACHE BOOL "Only the serial port" FORCE)
 set(TELEMETRY_COMPONENTS "qt_serial_transport;qt_connection;device_server;encoded_server;encoded_backend;core;resource_adapter;resource_protocol")
+# A false alarm of GCC 15 in ConnectionSession.cpp, as in tests/device_files.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    add_compile_options(-Wno-error=maybe-uninitialized)
+endif()
 add_subdirectory("${TELEMETRY_ROOT}" telemetry)
 qt_add_executable(serial_port
     main.cpp ProgramEnds.cpp FakePort.hpp Checks.hpp

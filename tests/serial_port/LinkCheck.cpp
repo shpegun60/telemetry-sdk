@@ -6,6 +6,7 @@
 #include "bench/SerialBench.hpp"
 #include <integration/qt/ConnectionSession.hpp>
 #include <integration/qt/SerialLink.hpp>
+#include <integration/qt/SerialWords.hpp>
 #include <resource/protocol/Packets.hpp>
 #include <telemetry/type/WireTypes.hpp>
 #include <QtCore/QCoreApplication>
@@ -48,30 +49,6 @@ private:
 	QTimer timer_;
 	QElapsedTimer since_;
 	qint64 longest_ = 0;
-};
-
-// The timers of one interval that went off, by their type.
-class Alarms final : public QObject {
-public:
-	explicit Alarms(int milliseconds) : interval_(milliseconds)
-	{
-		QCoreApplication::instance()->installEventFilter(this);
-	}
-
-	int precise = 0, coarse = 0;
-
-protected:
-	bool eventFilter(QObject* watched, QEvent* event) override
-	{
-		if (event->type() == QEvent::Timer)
-			if (const auto* timer = qobject_cast<QTimer*>(watched);
-			    timer && timer->interval() == interval_)
-				++(timer->timerType() == Qt::PreciseTimer ? precise : coarse);
-		return false;
-	}
-
-private:
-	const int interval_;
 };
 
 struct Reply {
@@ -346,40 +323,160 @@ void checkLink(Tally& check)
 	check(attempt(name).ended && session.ready())
 	    .says(QStringLiteral("connects before the device falls silent"));
 
-	// A device that falls silent, as one stopped in a debugger does: the
-	// request that meets it ends the connection, and says of which port.
+	// An answer shortly before its request's limit is one: nothing is given up early.
 	(void)await(
 	    [&] {
 		    return session.pushSupported() && !session.busy();
 	    },
 	    5000);
+	for (const auto& [limitMs, afterMs] : {std::pair(400, 270), std::pair(1000, 870)}) {
+		bench.setReplyAfter(name, afterMs);
+		const auto late = ask(limitMs);
+		check(late.status == telemetry::client::Status::Ok && session.ready())
+		    .says(QStringLiteral("an answer after %1 ms of %2 is taken (%3) %4")
+		              .arg(afterMs)
+		              .arg(limitMs)
+		              .arg(int(late.status))
+		              .arg(session.lastError()));
+		if (session.ready())
+			continue;
+		bench.setReplyAfter(name, 0);
+		(void)attempt(name);
+	}
+	// A device that falls silent, as one stopped in a debugger does: the request
+	// that meets it ends at its limit, the connection with it, and the reason says
+	// of which port.
 	bench.setReplyAfter(name, 60000);
-	// It has to come 150 ms before the request's own limit, up to a minute away: a
-	// coarse timer may be 5 % off, more than that from 3 s on.
-	Alarms alarms(1000 - 150);
+	QElapsedTimer silence;
+	silence.start();
 	const auto silent = ask(1000);
-	check(silent.sent && silent.came && silent.status != telemetry::client::Status::Ok &&
+	check(silent.sent && silent.came && silent.status == telemetry::client::Status::Timeout &&
+	      silence.elapsed() >= 990 &&
 	      await(
 	          [&] {
 		          return !session.ready();
 	          },
 	          3000) &&
-	      session.lastError().startsWith(
-	          QStringLiteral("The device on %1 stopped answering").arg(name)))
-	    .says(QStringLiteral("a device that falls silent is said (%1): \"%2\"")
+	      session.lastError() ==
+	          QStringLiteral("The device on %1 stopped answering. Connect again when it runs.")
+	              .arg(name))
+	    .says(QStringLiteral("a device that falls silent is said, the read timed out (%1): \"%2\"")
 	              .arg(int(silent.status))
 	              .arg(session.lastError()));
-	check(alarms.precise == 1 && alarms.coarse == 0)
-	    .says(
-	        QStringLiteral(
-	            "a precise timer gave it up, 150 ms before the request's limit (precise %1, coarse %2)")
-	            .arg(alarms.precise)
-	            .arg(alarms.coarse));
 	check(session.recoveryRequired())
 	    .says(QStringLiteral("the request that was not answered waits to be settled"));
 	bench.unplug(name);
 	bench.plug(board, {.peer = {.pushes = true}});
 	check(attempt(name).ended && session.ready() && ask(5000).files.size() == 11)
 	    .says(QStringLiteral("connects again when the device runs"));
+	// It still pushes and answers nothing: it runs, so it is not said to have stopped.
+	unsigned still = 0;
+	(void)await(
+	    [&] {
+		    return session.pushSupported() && !session.busy();
+	    },
+	    5000);
+	bench.setReplyAfter(name, 0);
+	(void)session.watch({QStringLiteral("measure/Voltage")}, Session::WatchOptions::every(20),
+	                    [&](const auto&, qint64) {
+		                    ++still;
+	                    });
+	(void)await([&] {
+		return still >= 3;
+	});
+	bench.setReplyAfter(name, 60000);
+	const auto before = still;
+	check(ask(1000).status == telemetry::client::Status::Timeout && still > before && await([&] {
+		      return !session.ready();
+	      }) &&
+	      session.lastError() ==
+	          QStringLiteral("The device on %1 stopped answering: exchange timed out").arg(name))
+	    .says(QStringLiteral("one that pushes and does not answer is said: \"%1\"")
+	              .arg(session.lastError()));
 	session.disconnect();
+
+	// A request that the program gives up ends the connection too, but there the
+	// device has not stopped answering.
+	bench.unplug(name);
+	bench.plug(board, {.peer = {.pushes = true}});
+	(void)attempt(name);
+	(void)await(
+	    [&] {
+		    return session.pushSupported() && !session.busy();
+	    },
+	    5000);
+	bench.setReplyAfter(name, 60000);
+	const auto given = session.submitResource(
+	    list, 2048,
+	    [](const telemetry::client::ResultView&) noexcept {
+	    },
+	    5000);
+	settle(200);
+	check(session.workbench() && session.workbench()->cancel(given.handle) &&
+	      await(
+	          [&] {
+		          return !session.ready();
+	          },
+	          3000) &&
+	      session.lastError() ==
+	          QStringLiteral("Session is no longer current; reconnect explicitly"))
+	    .says(QStringLiteral("a request given up is not put down to the device: \"%1\"")
+	              .arg(session.lastError()));
+	session.disconnect();
+
+	// Whoever opens the port next, in the statement after, has it: a program of its
+	// own on it, a boot loader. The driver is not at work any more.
+	bench.unplug(name);
+	bench.plug(board);
+	std::array<int, 3> held{};
+	for (int again = 0; again < 10; ++again) {
+		(void)open(name);
+		(void)await([&] {
+			return !session.connecting();
+		});
+		session.disconnect();
+		held[0] += bench.openCount();
+		(void)qt::SerialLink::waitUntilClosed(1000);
+		for (const bool closed : {true, false}) {
+			auto alone = std::make_unique<qt::SerialTransport>();
+			alone->setTarget(name, 115200);
+			alone->open(qt::Opening::encoded(9));
+			(void)await([&] {
+				return alone->ready();
+			});
+			if (closed)
+				alone->close();
+			else
+				alone.reset();
+			held[closed ? 1 : 2] += bench.openCount();
+			(void)qt::SerialLink::waitUntilClosed(1000);
+		}
+	}
+	check(held == std::array{0, 0, 0})
+	    .says(QStringLiteral("the port is free after disconnect(), close() and the transport's end "
+	                         "(still held %1, %2, %3 times of 10)")
+	              .arg(held[0])
+	              .arg(held[1])
+	              .arg(held[2]));
+
+	// Used for its files alone, and then it sends something that nobody asked for.
+	qt::SerialTransport filesOnly;
+	QStringList said;
+	QObject::connect(&filesOnly, &qt::SerialTransport::transportError, &filesOnly,
+	                 [&](const QString& text) {
+		                 said += text;
+	                 });
+	filesOnly.setTarget(name, 115200);
+	filesOnly.open(qt::Opening::encoded(9));
+	const bool alone = await([&] {
+		                   return filesOnly.ready();
+	                   }) &&
+	                   filesOnly.restrictToFiles();
+	bench.sendStray(name);
+	(void)await([&] {
+		return !said.isEmpty();
+	});
+	check(alone && said == QStringList{qt::SerialWords::wrongAnswer(name)})
+	    .says(QStringLiteral("files alone, and a stray frame: \"%1\"")
+	              .arg(said.join(QLatin1Char('|'))));
 }

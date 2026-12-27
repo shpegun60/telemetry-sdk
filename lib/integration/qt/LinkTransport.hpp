@@ -47,6 +47,11 @@ public:
 		QString resourceWriteRefused =
 		    QStringLiteral("Resource transmission refused or incomplete");
 		QString frameWriteRefused = QStringLiteral("Frame transmission refused or incomplete");
+		// A whole frame from a device that is used for its files alone, which nobody
+		// asked for; and bytes that are no frame, empty for "Malformed or oversized TCP
+		// frame" with the medium's name. May still change.
+		QString unsolicitedFrame = QStringLiteral("Unsolicited bytes from a files-only device");
+		QString malformedFrame{};
 	};
 
 	struct Options {
@@ -107,7 +112,10 @@ public:
 protected:
 	Link& link() noexcept;
 	// Says anew what the constructor was given, for a medium whose words and times
-	// depend on where it connects; call it before discover(). May still change.
+	// depend on where it connects. The texts and the medium's name count from then on
+	// and may change at any time, as what a failure means may depend on what the
+	// device has said; the rest, how the medium is opened and read, is said before
+	// discover(). May still change.
 	void setOptions(Options options);
 	// Close whatever is open, open the link and discover what opening asks for:
 	// the Descriptor alone, or also the Encoded profile under its session.

@@ -30,10 +30,13 @@ texts has to compare the new ones.
   when a request had waited in vain.
 - How long finding out what the device is may take follows the baud rate; it was three minutes at any. A device that stops
   answering is given up by the time of one request, as before.
-- A request on whose line not one byte came ends the connection 150 ms before its own limit, with those words, and not at
-  the limit with "Session is no longer current". A read ends as `Cancelled` then and not as `Timeout`; a write is
-  `OutcomeUnknown` in both cases.
-- `transportError()` for a port that does not open comes when the port has said so, some milliseconds after `open()`.
+- When a request was not answered in its time, `lastError()` says "The device on COM6 stopped answering. Connect again when
+  it runs." and no longer "Session is no longer current; reconnect explicitly". The request ends as it did, a read with
+  `Timeout`.
+- `open()` comes back before the port is open: `transportError()` for one that does not open follows some milliseconds later,
+  and until then `peerAddress()` is empty and `locallyQuiescent()` false.
+- After `close()` the port is free for another opener as before, unless its driver takes longer than 0.1 s to let it go
+  ([what then](client/QtTransport.md#a-serial-port-that-is-slow-taken-or-gone)).
 - The files may be listed again on a firmware built with an SDK before 1.1.0. That ended the connection to it.
 - `setTimeout()` does not bound the opening of the port.
 
@@ -41,8 +44,9 @@ texts has to compare the new ones.
 one is ([how](client/QtTransport.md#which-serial-ports-there-are-serialports)). `QSerialPortInfo` asks every driver while the
 program waits.
 
-New: `qt/SerialPorts.hpp`; and for a medium of your own whose words depend on where it connects, the protected
-`LinkTransport::setOptions()`. [They may still change](#what-may-still-change).
+New: `qt/SerialPorts.hpp`; and for a medium of your own that says its failures in its own words, the protected
+`LinkTransport::setOptions()`, `Texts::unsolicitedFrame` and `malformedFrame`, and `SessionTransport::unanswered()`.
+[They may still change](#what-may-still-change).
 
 ## 1.4.0: the types of a device in a Qt program
 

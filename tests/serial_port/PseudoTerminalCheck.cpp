@@ -13,6 +13,7 @@
 #include <pty.h>
 #include <termios.h>
 #include <unistd.h>
+#include <array>
 
 namespace {
 using namespace serial_bench;
@@ -170,6 +171,45 @@ void checkPseudoTerminal(Tally& check)
 	    .says(QStringLiteral("the device's name"));
 	check(attempt(path, 250000) == QStringLiteral("connected"))
 	    .says(QStringLiteral("connects at a rate that is not a usual one"));
+	// The next statement opens the port itself, as a program with a boot loader does.
+	std::array<int, 3> refused{};
+	const auto foreign = [&](int& count) {
+		QSerialPort another(path);
+		count += !another.open(QIODevice::ReadWrite);
+	};
+	for (int again = 0; again < 15; ++again) {
+		(void)session.connectTransport([&] {
+			auto transport = std::make_unique<qt::SerialTransport>();
+			transport->setTarget(path);
+			return transport;
+		}());
+		(void)await([&] {
+			return !session.connecting();
+		});
+		session.disconnect();
+		foreign(refused[0]);
+		for (const bool closed : {true, false}) {
+			auto alone = std::make_unique<qt::SerialTransport>();
+			alone->setTarget(path);
+			alone->open(qt::Opening::encoded(9));
+			(void)await([&] {
+				return alone->ready();
+			});
+			if (closed)
+				alone->close();
+			else
+				alone.reset();
+			foreign(refused[closed ? 1 : 2]);
+		}
+	}
+	check(refused == std::array{0, 0, 0})
+	    .says(QStringLiteral("another opens it right after disconnect(), close() and the "
+	                         "transport's end (refused %1, %2, %3 times of 15)")
+	              .arg(refused[0])
+	              .arg(refused[1])
+	              .arg(refused[2]));
+	check(attempt(path) == QStringLiteral("connected"))
+	    .says(QStringLiteral("and it connects again"));
 	// The device goes with the cable.
 	peer.reset();
 	line->pull();

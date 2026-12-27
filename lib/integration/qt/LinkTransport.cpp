@@ -361,8 +361,10 @@ struct LinkTransport::Impl {
 			if (fed.status == Status::NeedMore)
 				continue;
 			if (fed.status != Status::Ready) {
-				fail(QStringLiteral("Malformed or oversized ") + options.medium +
-				     QStringLiteral(" frame"));
+				fail(options.texts.malformedFrame.isEmpty()
+				         ? QStringLiteral("Malformed or oversized ") + options.medium +
+				               QStringLiteral(" frame")
+				         : options.texts.malformedFrame);
 				return;
 			}
 			if (options.sharedLine && phase != Phase::Encoded && encodedFrame(framer->frame())) {
@@ -409,7 +411,7 @@ struct LinkTransport::Impl {
 				continue;
 			}
 			if (phase == Phase::FilesOnly) {
-				fail(QStringLiteral("Unsolicited bytes from a files-only device"));
+				fail(options.texts.unsolicitedFrame);
 				return;
 			}
 			if (phase == Phase::Encoded) {

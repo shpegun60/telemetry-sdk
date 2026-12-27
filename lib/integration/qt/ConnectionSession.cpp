@@ -1644,7 +1644,10 @@ struct ConnectionSession::Impl {
 		if (closeRequested || !owner) {
 			retire();
 		} else if (lost) {
-			fail(QStringLiteral("Session is no longer current; reconnect explicitly"));
+			const auto why = transport->unanswered();
+			fail(why.isEmpty()
+			         ? QStringLiteral("Session is no longer current; reconnect explicitly")
+			         : why);
 		} else {
 			advanceIdentity();
 			advancePush();

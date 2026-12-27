@@ -26,8 +26,6 @@ namespace encoded = telemetry::protocol::encoded;
 
 // A device's own time to answer, beside the time its bytes take.
 constexpr std::uint32_t answerMs = 5000;
-// How long before a request's own limit a silent line is given up.
-constexpr std::uint32_t earlierMs = 150;
 // The transport's deadline behind the answer's, for the case that timer is late.
 constexpr int backstopMs = 1000;
 
@@ -51,6 +49,8 @@ LinkTransport::Options options(const QString& port, qint32 baud, bool listed)
 	texts.resourceNotAtBoundary = wrong;
 	texts.invalidDiscoveryReply = wrong;
 	texts.invalidEncodedReply = SerialWords::wrongAnswer(port);
+	texts.unsolicitedFrame = SerialWords::wrongAnswer(port);
+	texts.malformedFrame = wrong;
 	// A program's mistakes, no person's.
 	texts.cannotBuildResource = QStringLiteral("Cannot build serial Resource request");
 	texts.zeroSession = QStringLiteral("Encoded serial discovery requires a nonzero session");
@@ -90,10 +90,10 @@ SerialTransport::SerialTransport(QObject* parent)
       serial_(static_cast<SerialLink&>(link()))
 {
 	answer_.setSingleShot(true);
-	// A coarse timer may be 5 % late: 1.5 s at 30 s, past the request's limit.
+	// A coarse timer may be 5 % late: 2 s at 1200 baud, past the transport's deadline.
 	answer_.setTimerType(Qt::PreciseTimer);
 	QObject::connect(&answer_, &QTimer::timeout, this, [this] {
-		fellSilent();
+		noReply();
 	});
 	auto& device = link().device();
 	QObject::connect(&device, &QIODevice::readyRead, this, [this] {
@@ -114,7 +114,9 @@ SerialTransport::SerialTransport(QObject* parent)
 	QObject::connect(this, &LinkTransport::descriptorReceived, &answer_, &QTimer::stop);
 	QObject::connect(this, &LinkTransport::filesOnlyReached, &answer_, &QTimer::stop);
 	QObject::connect(this, &LinkTransport::transportError, &answer_, &QTimer::stop);
-	QObject::connect(this, &LinkTransport::packetReceived, &answer_, &QTimer::stop);
+	QObject::connect(this, &LinkTransport::packetReceived, this, [this] {
+		asked_.invalidate();
+	});
 }
 
 SerialTransport::~SerialTransport() = default;
@@ -156,6 +158,7 @@ void SerialTransport::open(Opening opening)
 {
 	port_ = targetPort_;
 	baud_ = targetBaud_;
+	asked_.invalidate();
 	heard_ = listed_ = false;
 	setOptions(options(port_, baud_, false));
 	serial_.setTarget(port_, baud_);
@@ -165,6 +168,7 @@ void SerialTransport::open(Opening opening)
 void SerialTransport::close()
 {
 	answer_.stop();
+	asked_.invalidate();
 	LinkTransport::close();
 }
 
@@ -182,27 +186,32 @@ bool SerialTransport::sendStaged()
 	if (!LinkTransport::sendStaged())
 		return false;
 	heard_ = false;
-	if (limitMs_ > 2 * earlierMs)
-		answer_.start(static_cast<int>(
-		    std::min(limitMs_, std::uint32_t(std::numeric_limits<int>::max())) - earlierMs));
+	asked_.start();
 	return true;
 }
 
-// Nothing came in the time that an answer takes: what it means depends on what
-// the device has said before.
-void SerialTransport::fellSilent()
+QString SerialTransport::unanswered() const
 {
-	if (ready() || filesOnly()) {
-		// An answer longer than its request's time is coming in: the request's own
-		// limit ends it.
-		if (!heard_)
-			reportLater(SerialWords::fellSilent(port_));
-	} else if (listed_) {
+	// A request may end before its time, given up by the program: then the device is
+	// not to blame. The session's clock began a moment before this one.
+	const auto early = std::min(limitMs_ / 10, 100U);
+	if (limitMs_ == 0 || !asked_.isValid() || !asked_.hasExpired(limitMs_ - early))
+		return {};
+	return heard_ ? SerialWords::stoppedAnswering(port_) + QStringLiteral(" exchange timed out")
+	              : SerialWords::fellSilent(port_);
+}
+
+// Nothing came in the time that a reply of the discovery takes: what it means
+// depends on what the device has said before.
+void SerialTransport::noReply()
+{
+	if (ready() || filesOnly())
+		return;
+	if (listed_)
 		reportLater(SerialWords::fellSilent(port_));
-	} else {
+	else
 		reportLater(heard_ ? SerialWords::notTelemetry(port_, baud_)
 		                   : SerialWords::noAnswer(port_, baud_));
-	}
 }
 
 bool SerialTransport::epochSession() const noexcept

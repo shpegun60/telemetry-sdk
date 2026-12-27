@@ -218,8 +218,12 @@ void onePortTwice()
 	const auto took = clock.elapsed();
 	check(refused && took < 2000,
 	      QStringLiteral("a port in use is refused at once (%1 ms)").arg(took));
-	first.transport->close();
 	clock.restart();
+	first.transport->close();
+	const auto closed = clock.restart();
+	check(closed < atOnceMs && closed < 300,
+	      QStringLiteral("a driver that takes 0.3 s to close is not waited for so long (%1 ms)")
+	          .arg(closed));
 	second.open(name);
 	check(clock.elapsed() < atOnceMs,
 	      QStringLiteral("the port asked for while it closes: nobody waits"));

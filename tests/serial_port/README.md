@@ -59,10 +59,14 @@ needs none), nothing is told after the transport's end, and the words say what i
 - `link`: the framer's two rules (frames of an earlier connection, a list asked for
   again), then the transport under a real session: absent, taken, forbidden, silent,
   talking something else, another baud rate, two seconds to open, a driver that does not
-  answer, the cable, a device that still pushes and one that falls silent. The owner's
-  thread must not stand still for 500 ms in any of it.
+  answer, the cable, a device that still pushes and one that falls silent. An answer
+  0.13 s before its request's limit is taken, a read that gets none ends as `Timeout`, and
+  the reason names the port. The owner's thread must not stand still for 500 ms in any of
+  it. The port is free in the statement after `close()`, `disconnect()` and the transport's
+  end.
 - `pty` (Linux): the computer's own port, over a pseudo-terminal: absent, not permitted,
-  taken, a rate that is not a usual one, the cable.
+  taken, a rate that is not a usual one, opened by another right after `close()`, the
+  cable.
 
 It does not establish what a real driver does. What the computer's own port makes of a
 driver's errors is in [serial_trace](../serial_trace/README.md), over PTYs, and the

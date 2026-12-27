@@ -77,6 +77,14 @@ public:
 	[[nodiscard]] virtual QByteArray readManyCapability() const = 0;
 	[[nodiscard]] virtual QByteArray batchCapability() const = 0;
 
+	// Asked by the session when a request has ended without an answer in its time,
+	// and the connection has to end with it: what to say of that, as the medium
+	// knows it. Empty leaves it to the session. May still change.
+	[[nodiscard]] virtual QString unanswered() const
+	{
+		return {};
+	}
+
 	// The device's files without its values (Resource replies): only a
 	// transport that frames them can come to this.
 	[[nodiscard]] virtual bool filesOnly() const noexcept

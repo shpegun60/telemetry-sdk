@@ -151,8 +151,11 @@ struct SerialPeer::Impl {
 			return;
 		constexpr std::array nonsense{std::byte{0xde}, std::byte{0xad}, std::byte{0xbe}};
 		if (const auto reply = server->reply(); !reply.empty()) {
-			if (clock.elapsed() < replyAtMs)
+			if (clock.elapsed() < replyAtMs) {
+				// A device that is long about its answer still pushes.
+				pushDue(now);
 				return;
+			}
 			const bool lost = wentWrong() && options.fault == Fault::Missing;
 			if (lost ||
 			    send(wentWrong() && options.fault == Fault::Wrong ? Input(nonsense) : reply)) {
@@ -176,11 +179,16 @@ struct SerialPeer::Impl {
 			replyAtMs = clock.elapsed() + replyAfterMs;
 			return step();
 		}
-		if (push) {
-			push->bind(server->session());
-			if (const auto due = push->pump(now, true); !due.empty() && send(due))
-				++pushed;
-		}
+		pushDue(now);
+	}
+
+	void pushDue(std::uint32_t now)
+	{
+		if (!push)
+			return;
+		push->bind(server->session());
+		if (const auto due = push->pump(now, true); !due.empty() && send(due))
+			++pushed;
 	}
 };
 

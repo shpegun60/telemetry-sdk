@@ -173,6 +173,13 @@ public:
 		                 });
 	}
 
+	void say(Texts texts)
+	{
+		Options options{60000, QStringLiteral("MEMORY")};
+		options.texts = std::move(texts);
+		setOptions(std::move(options));
+	}
+
 	// Where a session would connect it: the memory link, discovered under its ID.
 	QString target() const override
 	{
@@ -321,6 +328,55 @@ void brokenFrame()
 	}));
 	CHECK(transport.errors == QStringList{QStringLiteral("Malformed or oversized MEMORY frame")});
 	CHECK(!transport.ready() && transport.locallyQuiescent());
+}
+
+// A medium says its failures in words of its own, which may change while it is
+// connected: what it calls them can depend on what the device has said.
+void ownWords()
+{
+	const auto fails = [](const auto& prepare, const QByteArray& bytes) {
+		FakeTransport transport;
+		Peer peer;
+		transport.open(qt::Opening::descriptorOnly());
+		CHECK(discovered(transport, peer) && transport.ready());
+		prepare(transport);
+		transport.fake->memory.push(bytes);
+		CHECK(await([&] {
+			return !transport.errors.isEmpty();
+		}));
+		return transport.errors.value(0);
+	};
+	const auto broken = fails(
+	    [](FakeTransport& transport) {
+		    FakeTransport::Texts texts;
+		    texts.malformedFrame = QStringLiteral("cannot be read");
+		    transport.say(texts);
+	    },
+	    QByteArray(48, '\x5a'));
+	CHECK(broken == QStringLiteral("cannot be read"));
+	// A whole frame for a device that is used for its files alone.
+	std::array<std::byte, telemetry::protocol::encoded::headerBytes> reply{};
+	telemetry::protocol::encoded::Header header;
+	header.reply = true;
+	header.session = 1;
+	header.requestId = 1;
+	CHECK(telemetry::protocol::encoded::writeHeader(reply, header) ==
+	      telemetry::protocol::encoded::Status::Ok);
+	const QByteArray frame(reinterpret_cast<const char*>(reply.data()), qsizetype(reply.size()));
+	const auto filesOnly = [&](const QString& said) {
+		return fails(
+		    [&](FakeTransport& transport) {
+			    CHECK(transport.restrictToFiles());
+			    if (said.isEmpty())
+				    return;
+			    FakeTransport::Texts texts;
+			    texts.unsolicitedFrame = said;
+			    transport.say(texts);
+		    },
+		    frame);
+	};
+	CHECK(filesOnly({}) == QStringLiteral("Unsolicited bytes from a files-only device"));
+	CHECK(filesOnly(QStringLiteral("nobody asked")) == QStringLiteral("nobody asked"));
 }
 
 void deadline()
@@ -541,6 +597,7 @@ int main(int argc, char** argv)
 	discovery();
 	loss();
 	brokenFrame();
+	ownWords();
 	deadline();
 	requestDeadline();
 	readerWakeUp();

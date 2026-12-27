@@ -5,13 +5,16 @@
  *
  * Private to qt_serial_transport. A driver may take seconds to open a port (a
  * Bluetooth one whose device is off) or never come back. So the owner's thread
- * only asks: open() and close() return at once, what the port does comes back as
- * an event, and an open that takes longer than openLimitMs is given up by the
- * clock.
+ * only asks: open() returns at once, what the port does comes back as an event,
+ * and an open that takes longer than openLimitMs is given up by the clock.
  *
- * Every open() has a thread of its own, which nobody waits for: a port that hangs
- * holds neither the next one nor the link's end. It ends by itself when its
- * driver lets it, and finds nobody to tell then. Opened again, a port waits on
+ * close() comes back with an open port let go, so whoever opens it in the next
+ * statement has it: a driver needs a moment for that. It waits closeLimitMs at
+ * most, and not at all for a port that is still opening.
+ *
+ * Every open() has a thread of its own: a port that hangs holds neither the next
+ * one nor the link's end. It ends by itself when its driver lets it, and finds
+ * nobody to tell then. Opened again, a port waits on
  * its new thread until the one before has let it go. At the end of the
  * application every open port is closed, for which a driver has half a second at
  * most; one that is still opening a port is left to itself.
@@ -82,6 +85,8 @@ public:
 	using Make = std::function<std::unique_ptr<SerialPort>()>;
 	// Less than the transport's own 10 s, so the reason is this one's.
 	static constexpr int openLimitMs = 8000;
+	// How long close() waits for the driver to let an open port go.
+	static constexpr int closeLimitMs = 100;
 
 	explicit SerialLink(QObject* parent = nullptr);
 	~SerialLink() override;
@@ -95,8 +100,8 @@ public:
 	QIODevice& device() noexcept override;
 	void open() override;
 	void close() override;
-	// True as soon as it is closed here: the port's thread lets the port go by
-	// itself, and nothing it still reports is taken.
+	// True as soon as it is closed here. A driver may be longer about letting the
+	// port go; nothing the port still reports is taken.
 	bool quiescent() const noexcept override;
 	// The port as it was found when last opened (location, serial number,
 	// vendor and product), a compact JSON object; kept after close().

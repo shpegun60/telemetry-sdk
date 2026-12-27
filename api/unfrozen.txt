@@ -15,8 +15,9 @@ header telemetry-qt_connection/integration/qt/Answer.hpp
 # The list of the serial ports: until a program of its own and telemetry-ux both show it.
 header telemetry-qt_serial_transport/integration/qt/SerialPorts.hpp
 
-# In LinkTransport.hpp, which has no line for what stands in it: the protected setOptions(). Only
-# SerialTransport uses it so far; a second medium has to show that it is the right shape.
+# In LinkTransport.hpp and SessionTransport.hpp, which have no line for what stands in them: the
+# protected setOptions(), Texts::unsolicitedFrame and malformedFrame; unanswered(). Only
+# SerialTransport uses them so far; a second medium has to show that they are the right shape.
 
 # The types of the device in such a program, for the same reason. In ConnectionSession.hpp: setTypes(),
 # types(), RefusedDevice and refusedDevice(). Without a line in the listing: the CMake command
