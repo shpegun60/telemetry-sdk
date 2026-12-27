@@ -106,6 +106,9 @@ public:
 
 protected:
 	Link& link() noexcept;
+	// Says anew what the constructor was given, for a medium whose words and times
+	// depend on where it connects; call it before discover(). May still change.
+	void setOptions(Options options);
 	// Close whatever is open, open the link and discover what opening asks for:
 	// the Descriptor alone, or also the Encoded profile under its session.
 	// Encoded under session zero is refused with transportError().

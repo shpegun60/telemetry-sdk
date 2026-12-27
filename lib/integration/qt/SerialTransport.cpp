@@ -4,43 +4,59 @@
  * @author Ruslan Kovtun (shpegun60), codexAi
  * SPDX-License-Identifier: MIT
  *
- * This is SerialTransport's former implementation with its timers, staging and
- * bootstrap loop gone: the port is a SerialLink and the frames a CobsFramer
- * under LinkTransport. tests/serial_trace holds the trace that proves the
- * serial behaviour is unchanged.
+ * The port is a SerialLink and the frames a LineFramer under LinkTransport.
+ * Here is what is the line's own: the time an exchange takes at its rate, and
+ * which words fit what came of it. tests/serial_trace holds the trace that
+ * proves the serial behaviour is unchanged.
  */
 #include <integration/qt/SerialTransport.hpp>
 #include "SerialLink.hpp"
-#include "../serial/CobsFramer.hpp"
+#include "SerialWords.hpp"
+#include "../serial/LineFramer.hpp"
 #include "../serial/Profile.hpp"
+#include <telemetry/type/WireTypes.hpp>
 #include <wire/EncodedWire.hpp>
 #include <algorithm>
+#include <limits>
 
 namespace telemetry::integration::qt {
 namespace {
 namespace profile = telemetry::integration::serial;
 namespace encoded = telemetry::protocol::encoded;
 
-// The serial wording of the failures LinkTransport words for TCP.
-LinkTransport::Options options()
+// A device's own time to answer, beside the time its bytes take.
+constexpr std::uint32_t answerMs = 5000;
+// How long before a request's own limit a silent line is given up.
+constexpr std::uint32_t earlierMs = 150;
+// The transport's deadline behind the answer's, for the case that timer is late.
+constexpr int backstopMs = 1000;
+
+// The serial wording of the failures LinkTransport words for TCP. What cannot be
+// understood is a stranger's, until the device has listed its files: then the
+// port and the baud rate are right, whatever comes.
+LinkTransport::Options options(const QString& port, qint32 baud, bool listed)
 {
 	LinkTransport::Options options;
-	options.discoveryTimeoutMs = 180000;
-	options.medium = QStringLiteral("Serial");
+	options.discoveryTimeoutMs = SerialSeam::discoveryMs(baud);
+	// The transport's text for a lost exchange is this and " exchange timed out".
+	options.medium = SerialWords::stoppedAnswering(port);
 	options.deviceListsProfiles = true;
 	options.sharedLine = true;
 	auto& texts = options.texts;
-	texts.discoveryTimeout = QStringLiteral("Serial Descriptor discovery timed out");
-	texts.unsolicitedResource = QStringLiteral("Unsolicited serial Resource reply");
-	// COBS frames need no boundary: a request may go while a push arrives.
-	texts.resourceNotAtBoundary = QStringLiteral("Unsolicited serial Resource reply");
+	const auto wrong =
+	    listed ? SerialWords::wrongAnswer(port) : SerialWords::notTelemetry(port, baud);
+	texts.discoveryTimeout =
+	    listed ? SerialWords::fellSilent(port) : SerialWords::noAnswer(port, baud);
+	texts.unsolicitedResource = wrong;
+	texts.resourceNotAtBoundary = wrong;
+	texts.invalidDiscoveryReply = wrong;
+	texts.invalidEncodedReply = SerialWords::wrongAnswer(port);
+	// A program's mistakes, no person's.
 	texts.cannotBuildResource = QStringLiteral("Cannot build serial Resource request");
-	texts.invalidDiscoveryReply = QStringLiteral("Invalid serial Descriptor discovery reply");
-	texts.invalidEncodedReply = QStringLiteral("Invalid serial Encoded reply");
 	texts.zeroSession = QStringLiteral("Encoded serial discovery requires a nonzero session");
-	texts.resourceWriteRefused =
-	    QStringLiteral("Serial Resource transmission refused or incomplete");
-	texts.frameWriteRefused = QStringLiteral("Serial frame transmission refused or incomplete");
+	const auto unsent = SerialWords::notSent(port);
+	texts.resourceWriteRefused = unsent;
+	texts.frameWriteRefused = unsent;
 	return options;
 }
 
@@ -48,16 +64,58 @@ LinkTransport::Options options()
 // rate the profile accepts never gives the formula zero.
 int airtimeMs(std::size_t requestBytes, std::size_t responseBytes, qint32 baud) noexcept
 {
-	return std::max(1, static_cast<int>(profile::exchangeTimeoutMs(
-	                       requestBytes, responseBytes, static_cast<std::uint32_t>(baud), 5000)));
+	return std::max(1,
+	                static_cast<int>(profile::exchangeTimeoutMs(
+	                    requestBytes, responseBytes, static_cast<std::uint32_t>(baud), answerMs)));
 }
 } // namespace
 
+SerialLink& SerialSeam::link(SerialTransport& transport) noexcept
+{
+	return transport.serial_;
+}
+
+// As long as its requests may take, for the largest descriptor there can be. A
+// device that stops answering is found by the time of the one request.
+int SerialSeam::discoveryMs(qint32 baud) noexcept
+{
+	constexpr qint64 replies = telemetry::Limits::maxDescriptorBytes / profile::maxBodyBytes + 1;
+	const qint64 each = airtimeMs(profile::maxBodyBytes, profile::maxBodyBytes, baud);
+	return static_cast<int>(std::min<qint64>(replies * each, std::numeric_limits<int>::max()));
+}
+
 SerialTransport::SerialTransport(QObject* parent)
-    : LinkTransport(std::make_unique<SerialLink>(), std::make_unique<profile::CobsFramer>(),
-                    options(), parent),
+    : LinkTransport(std::make_unique<SerialLink>(), std::make_unique<profile::LineFramer>(),
+                    options({}, 115200, false), parent),
       serial_(static_cast<SerialLink&>(link()))
-{}
+{
+	answer_.setSingleShot(true);
+	// A coarse timer may be 5 % late: 1.5 s at 30 s, past the request's limit.
+	answer_.setTimerType(Qt::PreciseTimer);
+	QObject::connect(&answer_, &QTimer::timeout, this, [this] {
+		fellSilent();
+	});
+	auto& device = link().device();
+	QObject::connect(&device, &QIODevice::readyRead, this, [this] {
+		heard_ = true;
+		// The transport has read this before us, one reply of the discovery at most.
+		if (listed_ || discoveredPaths().isEmpty())
+			return;
+		listed_ = true;
+		setOptions(options(port_, baud_, true));
+	});
+	// A request of the discovery went out: its answer is due.
+	QObject::connect(&device, &QIODevice::bytesWritten, this, [this, &device] {
+		if (device.bytesToWrite() == 0 && !ready() && !filesOnly())
+			answer_.start(timeoutMs_ != 0 ? timeoutMs_
+			                              : airtimeMs(1, profile::maxBodyBytes, baud_));
+	});
+	// The descriptor is in, or there is none to have: the discovery is over.
+	QObject::connect(this, &LinkTransport::descriptorReceived, &answer_, &QTimer::stop);
+	QObject::connect(this, &LinkTransport::filesOnlyReached, &answer_, &QTimer::stop);
+	QObject::connect(this, &LinkTransport::transportError, &answer_, &QTimer::stop);
+	QObject::connect(this, &LinkTransport::packetReceived, &answer_, &QTimer::stop);
+}
 
 SerialTransport::~SerialTransport() = default;
 
@@ -96,9 +154,55 @@ QString SerialTransport::target() const
 
 void SerialTransport::open(Opening opening)
 {
+	port_ = targetPort_;
 	baud_ = targetBaud_;
-	serial_.setTarget(targetPort_, targetBaud_);
+	heard_ = listed_ = false;
+	setOptions(options(port_, baud_, false));
+	serial_.setTarget(port_, baud_);
 	discover(opening);
+}
+
+void SerialTransport::close()
+{
+	answer_.stop();
+	LinkTransport::close();
+}
+
+bool SerialTransport::stage(telemetry::client::Packet packet)
+{
+	const auto limit = packet.timeoutMs;
+	if (!LinkTransport::stage(std::move(packet)))
+		return false;
+	limitMs_ = limit;
+	return true;
+}
+
+bool SerialTransport::sendStaged()
+{
+	if (!LinkTransport::sendStaged())
+		return false;
+	heard_ = false;
+	if (limitMs_ > 2 * earlierMs)
+		answer_.start(static_cast<int>(
+		    std::min(limitMs_, std::uint32_t(std::numeric_limits<int>::max())) - earlierMs));
+	return true;
+}
+
+// Nothing came in the time that an answer takes: what it means depends on what
+// the device has said before.
+void SerialTransport::fellSilent()
+{
+	if (ready() || filesOnly()) {
+		// An answer longer than its request's time is coming in: the request's own
+		// limit ends it.
+		if (!heard_)
+			reportLater(SerialWords::fellSilent(port_));
+	} else if (listed_) {
+		reportLater(SerialWords::fellSilent(port_));
+	} else {
+		reportLater(heard_ ? SerialWords::notTelemetry(port_, baud_)
+		                   : SerialWords::noAnswer(port_, baud_));
+	}
 }
 
 bool SerialTransport::epochSession() const noexcept
@@ -113,31 +217,29 @@ void SerialTransport::setWriteChunkBytes(int bytes) noexcept
 
 void SerialTransport::setTimeout(int milliseconds) noexcept
 {
+	// Not LinkTransport's: that would bound the opening of the port, too, and
+	// every exchange here has its time from this class.
 	timeoutMs_ = std::clamp(milliseconds, 0, 60000);
-	LinkTransport::setTimeout(milliseconds);
 }
 
 QString SerialTransport::refusal(const telemetry::client::Packet& packet) const
 {
-	return packetTimeoutMs(packet) == 0
-	           ? QStringLiteral("The request or its reply is too large for the serial link (at "
-	                            "most %1 bytes a frame)")
-	                 .arg(profile::maxBodyBytes)
-	           : QString{};
+	return packetTimeoutMs(packet) == 0 ? SerialWords::tooLarge(profile::maxBodyBytes) : QString{};
 }
 
 int SerialTransport::discoveryExchangeTimeoutMs(std::size_t requestBytes) const noexcept
 {
-	return timeoutMs_ != 0 ? timeoutMs_ : airtimeMs(requestBytes, profile::maxBodyBytes, baud_);
+	return (timeoutMs_ != 0 ? timeoutMs_ : airtimeMs(requestBytes, profile::maxBodyBytes, baud_)) +
+	       backstopMs;
 }
 
 int SerialTransport::packetTimeoutMs(const telemetry::client::Packet& packet) const noexcept
 {
+	if (packet.bytes.size() > profile::maxBodyBytes)
+		return 0;
 	std::size_t responseBytes = profile::maxBodyBytes;
 	// An Encoded request says how large its reply is; a Resource one may fill the frame.
 	if (packet.reply == telemetry::client::ReplyFrame::Encoded) {
-		if (packet.bytes.size() > profile::maxBodyBytes)
-			return 0;
 		const auto parsed = encoded::parse(packet.bytes);
 		if (!parsed || parsed.header.reply ||
 		    parsed.header.expectedResponseBytes > profile::maxBodyBytes - encoded::headerBytes)

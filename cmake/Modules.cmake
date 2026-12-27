@@ -356,8 +356,12 @@ foreach(_module IN LISTS _telemetry_modules)
         target_link_libraries(${_target} PUBLIC Qt6::Core)
     elseif(_module STREQUAL "qt_serial_transport")
         add_library(${_target} STATIC lib/integration/qt/SerialTransport.cpp lib/integration/qt/SerialLink.cpp
-            lib/integration/qt/SerialLink.hpp lib/integration/serial/CobsFramer.hpp
+            lib/integration/qt/SerialLink.hpp lib/integration/qt/SerialPort.cpp lib/integration/qt/SerialPort.hpp
+            lib/integration/qt/SerialWords.cpp lib/integration/qt/SerialWords.hpp
+            lib/integration/serial/LineFramer.cpp lib/integration/serial/LineFramer.hpp
+            lib/integration/serial/CobsFramer.hpp
             "${COBS_ROOT}/src/cobs/Encoder.cpp" "${COBS_ROOT}/src/cobs/Decoder.cpp")
+        set_target_properties(${_target} PROPERTIES AUTOMOC ON)
         target_include_directories(${_target} PRIVATE "${COBS_ROOT}/src" "${PROJECT_SOURCE_DIR}/lib/delegate")
         target_link_libraries(${_target} PUBLIC Qt6::SerialPort)
     elseif(_module STREQUAL "qt_tcp_transport")

@@ -73,7 +73,7 @@ struct LinkTransport::Impl {
 	std::unique_ptr<Link> link;
 	std::unique_ptr<telemetry::integration::link::Framer> framer;
 	QIODevice& device;
-	const Options options;
+	Options options;
 	QTimer timeout, discoveryTimeout;
 	QByteArray incoming, tx;
 	// When the bytes in incoming arrived: the link's stamp for a link that reads
@@ -507,6 +507,11 @@ LinkTransport::~LinkTransport()
 Link& LinkTransport::link() noexcept
 {
 	return *impl_->link;
+}
+
+void LinkTransport::setOptions(Options options)
+{
+	impl_->options = std::move(options);
 }
 
 void LinkTransport::discover(Opening opening)
