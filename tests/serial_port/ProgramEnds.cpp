@@ -264,3 +264,55 @@ void programsThatUnload(const QString& self)
 			program.kill();
 	}
 }
+
+int programWithLibrary(int& argc, char** argv)
+{
+	void (*letGo)() = nullptr;
+	{
+		QCoreApplication app(argc, argv);
+		QLibrary library(QCoreApplication::applicationDirPath() +
+		                 QStringLiteral("/serial_port_library"));
+		// Left to it Qt would unload the library at the very end, under its threads.
+		library.setLoadHints(QLibrary::PreventUnloadHint);
+		const auto hold = reinterpret_cast<bool (*)(const char*)>(library.resolve("holdSerial"));
+		letGo = reinterpret_cast<void (*)()>(library.resolve("letSerialGo"));
+		if (!hold || !letGo || !hold(argv[2])) {
+			std::printf("%s\n", qPrintable(library.errorString()));
+			return 2;
+		}
+	}
+	letGo();
+	return 0;
+}
+
+void programsWithLibrary(const QString& self)
+{
+	constexpr int times = 60;
+	for (const auto* what : {"port", "list"}) {
+		int through = 0;
+		QString said;
+		for (bool right = true; right && through < times; through += right) {
+			QProcess program;
+			auto environment = QProcessEnvironment::systemEnvironment();
+			// The drivers' threads are still there when the program ends, and what they have.
+			environment.insert(QStringLiteral("ASAN_OPTIONS"), QStringLiteral("detect_leaks=0"));
+			program.setProcessEnvironment(environment);
+			program.setProcessChannelMode(QProcess::MergedChannels);
+			program.start(self, {QStringLiteral("--with-library"), QString::fromLatin1(what)});
+			const bool over = program.waitForFinished(8000);
+			right = over && program.exitStatus() == QProcess::NormalExit && program.exitCode() == 0;
+			if (!over) {
+				program.kill();
+				(void)program.waitForFinished(5000);
+			}
+			said = QString::fromUtf8(program.readAll()).left(300);
+		}
+		check(through == times,
+		      QStringLiteral("a program ends that has a library with a serial %1 in it, as its "
+		                     "drivers come back (%2 of %3) %4")
+		          .arg(QString::fromLatin1(what))
+		          .arg(through)
+		          .arg(times)
+		          .arg(said));
+	}
+}

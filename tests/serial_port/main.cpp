@@ -451,6 +451,8 @@ int main(int argc, char** argv)
 		return endingProgram(argc, argv);
 	if (argc == 3 && std::string_view(argv[1]) == "--unload")
 		return unloadingProgram(argc, argv);
+	if (argc == 3 && std::string_view(argv[1]) == "--with-library")
+		return programWithLibrary(argc, argv);
 	if (argc == 3 && std::string_view(argv[1]) == "--end-while-looking")
 		return endWhileLooking(argc, argv, argv[2]);
 	QCoreApplication app(argc, argv);
@@ -472,6 +474,7 @@ int main(int argc, char** argv)
 			listsAgain(files);
 		programsThatEnd(QCoreApplication::applicationFilePath());
 		programsThatUnload(QCoreApplication::applicationFilePath());
+		programsWithLibrary(QCoreApplication::applicationFilePath());
 		hungDriver();
 	});
 	part("names", [] {

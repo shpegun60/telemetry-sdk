@@ -132,6 +132,24 @@ void checkLooking(Tally& check)
 	bench.letLooksGo();
 	settle(100);
 
+	// Whoever is told by such a call of the look before it may delete the list: then the
+	// call is over, and looks for nothing in it.
+	{
+		auto* gone = new qt::SerialPorts;
+		QObject::connect(gone, &qt::SerialPorts::changed, gone, [gone] {
+			delete gone;
+		});
+		bench.setListMs(30);
+		const auto before = bench.listCount();
+		gone->look();
+		gone->look(1000);
+		settle(200);
+		check(bench.listCount() == before + 1)
+		    .says(
+		        QStringLiteral("a list that is deleted when it tells of its ports looks no more"));
+		bench.setListMs(0);
+	}
+
 	// The list goes while the driver holds a look; its answer finds nobody.
 	bench.holdLooks(1);
 	const auto looks = bench.listCount();

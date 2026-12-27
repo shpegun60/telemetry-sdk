@@ -9,9 +9,11 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QMutex>
+#include <QtCore/QPointer>
 #include <QtCore/QThread>
 #include <QtCore/QWaitCondition>
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
 #include <functional>
 #include <tuple>
@@ -65,11 +67,11 @@ public:
 		const QMutexLocker locker(&looks.mutex);
 		looks.threads.push_back(this);
 		// Qt forgets such a routine once it has run: another application needs it again.
-		if (!std::exchange(looks.endKnown, true))
+		if (!looks.endKnown.exchange(true))
 			qAddPostRoutine(&LookThread::atApplicationEnd);
 		// std::exit() leaves the application object alone.
 		if (!std::exchange(looks.exitKnown, true))
-			(void)std::atexit(&LookThread::leaveAll);
+			(void)std::atexit(&LookThread::atExit);
 	}
 
 	~LookThread() override
@@ -78,7 +80,7 @@ public:
 		const QMutexLocker locker(&looks.mutex);
 		std::erase(looks.threads, this);
 		// This code may be in a library that is unloaded next: Qt keeps nothing of it.
-		if (looks.threads.empty() && std::exchange(looks.endKnown, false))
+		if (looks.threads.empty() && looks.endKnown.exchange(false))
 			qRemovePostRoutine(&LookThread::atApplicationEnd);
 	}
 
@@ -88,7 +90,8 @@ private:
 	struct Looks {
 		QMutex mutex;
 		std::vector<LookThread*> threads;
-		bool endKnown = false, exitKnown = false;
+		std::atomic<bool> endKnown = false; // to Qt, while there is a thread
+		bool exitKnown = false;
 	};
 
 	// Never destroyed: a look that a driver holds outlives everything else.
@@ -125,6 +128,14 @@ private:
 		const QMutexLocker locker(&all().mutex);
 		for (auto* thread : all().threads)
 			thread->left_ = true;
+	}
+
+	// After the application's end there is nothing left to do. In a DLL there must not
+	// be: Windows has ended the threads by then, one of them maybe with the lock.
+	static void atExit()
+	{
+		if (all().endKnown)
+			leaveAll();
 	}
 
 	static void atApplicationEnd()
@@ -176,8 +187,13 @@ struct SerialPorts::Impl {
 	{
 		const QDeadlineTimer limit(waitMs);
 		// One on its way began before this call: it may not know what is there now.
-		if (waitMs > 0 && asked != answered)
+		if (waitMs > 0 && asked != answered) {
+			// Whoever is told of its answer may delete the list.
+			const QPointer<SerialPorts> list(&owner);
 			hear(limit);
+			if (!list)
+				return;
+		}
 		begin();
 		if (waitMs > 0)
 			hear(limit);

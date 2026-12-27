@@ -58,6 +58,9 @@ int endingProgram(int& argc, char** argv);
 // One that has the SDK in a library, and unloads that before it ends.
 void programsThatUnload(const QString& self);
 int unloadingProgram(int& argc, char** argv);
+// Programs that end with such a library in them while its drivers come back.
+void programsWithLibrary(const QString& self);
+int programWithLibrary(int& argc, char** argv);
 // Before anything else in a program that std::exit() ends while a driver is stuck:
 // when the program goes, the driver comes back, and then no thread may post
 // anything to this one. The process ends with 5 if one does.

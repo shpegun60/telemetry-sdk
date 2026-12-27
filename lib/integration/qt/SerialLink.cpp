@@ -14,6 +14,7 @@
 #include <QtCore/QThread>
 #include <QtCore/QWaitCondition>
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
 #include <utility>
 #include <vector>
@@ -129,7 +130,8 @@ private:
 	QMutex mutex_;
 	QWaitCondition freed_;
 	std::vector<SerialThread*> threads_;
-	bool endKnown_ = false, exitKnown_ = false;
+	std::atomic<bool> endKnown_ = false; // to Qt, while there is a thread
+	bool exitKnown_ = false;
 };
 } // namespace
 
@@ -241,12 +243,15 @@ void SerialThreads::add(SerialThread* thread)
 	const QMutexLocker locker(&mutex_);
 	threads_.push_back(thread);
 	// Qt forgets such a routine once it has run: another application needs it again.
-	if (!std::exchange(endKnown_, true))
+	if (!endKnown_.exchange(true))
 		qAddPostRoutine(&SerialThreads::atApplicationEnd);
-	// std::exit() leaves the application object alone.
+	// std::exit() leaves the application object alone. After the application's end there
+	// is nothing left to do. In a DLL there must not be: Windows has ended the threads by
+	// then, one of them maybe with the lock.
 	if (!std::exchange(exitKnown_, true))
 		(void)std::atexit([] {
-			all().leaveAll();
+			if (all().endKnown_)
+				all().leaveAll();
 		});
 }
 
@@ -255,7 +260,7 @@ void SerialThreads::remove(SerialThread* thread)
 	const QMutexLocker locker(&mutex_);
 	std::erase(threads_, thread);
 	// This code may be in a library that is unloaded next: Qt keeps nothing of it.
-	if (threads_.empty() && std::exchange(endKnown_, false))
+	if (threads_.empty() && endKnown_.exchange(false))
 		qRemovePostRoutine(&SerialThreads::atApplicationEnd);
 }
 

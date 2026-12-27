@@ -53,6 +53,10 @@ needs none), nothing is told after the transport's end, and the words say what i
   looked at in two that end by `std::exit()`: nothing may be posted to the main thread then.
 - **A program that unloads a library** with the SDK in it, which had used a port or the list,
   and ends: nothing of the library may be left with Qt (`Library.cpp`).
+- **A program with such a library still in it**, whose drivers come back as it ends, 60 times
+  for 64 ports and for 64 looks: on Windows the library is left when the other threads have been
+  ended wherever they were, so it may wait for nothing they had. With the lock of the ports in
+  use without a break three of four stayed for ever before; of the looks some in a hundred.
 
 ## The others
 

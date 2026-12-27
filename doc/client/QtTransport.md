@@ -103,6 +103,8 @@ sentence for a person.
 - **A library of yours with the SDK in it**, a plugin, may be unloaded once its transports and
   lists of ports are gone and the event loop has turned since, so that their threads have
   ended. Not while a driver still holds one: its thread would come back to code that is gone.
+  And on Windows a program that ends by `std::exit()`, while a driver holds a port or a look of
+  such a library, may stay for ever: let the application object go first.
 - **How long an answer may take** follows the baud rate: the time its bytes need, and five
   seconds for the device. `setTimeout()` replaces it for exchanges that carry no request;
   it does not bound the opening of the port.
