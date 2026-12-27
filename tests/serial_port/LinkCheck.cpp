@@ -448,6 +448,49 @@ void checkLink(Tally& check)
 	              .arg(session.lastError()));
 	session.disconnect();
 
+	// The cable comes off with a request on its way, and then another board is on the same
+	// port. Tried again by itself the connection waits for the first one; a person who
+	// connects goes on with the second.
+	session.giveUpRecovery(); // the request given up above
+	for (const bool person : {false, true}) {
+		bench.unplug(name);
+		bench.plug(board, {.board = QStringLiteral("USB 1")});
+		(void)attempt(name);
+		(void)await(
+		    [&] {
+			    return session.ready() && !session.deviceName().isEmpty() && !session.busy();
+		    },
+		    5000);
+		bench.setReplyAfter(name, 60000);
+		int ended = 0;
+		const auto asked = session.submitResource(
+		    list, 2048,
+		    [&ended](const telemetry::client::ResultView&) noexcept {
+			    ++ended;
+		    },
+		    5000);
+		settle(50);
+		bench.unplug(name);
+		(void)await([&] {
+			return !session.ready();
+		});
+		const bool owes =
+		    asked.status == telemetry::client::Status::Ok && session.recoveryRequired();
+		bench.plug(board, {.board = QStringLiteral("USB 2")});
+		if (person)
+			session.giveUpRecovery();
+		(void)attempt(name);
+		check(owes && ended == 1 && session.ready() == person &&
+		      session.recoveryRequired() != person &&
+		      (person || session.lastError().contains(QStringLiteral("giveUpRecovery()"))))
+		    .says(QStringLiteral("another board on the same port %1: \"%2\"")
+		              .arg(person ? QStringLiteral("once the first is given up")
+		                          : QStringLiteral("while the first is waited for"),
+		                   session.lastError()));
+		session.disconnect();
+		session.giveUpRecovery();
+	}
+
 	// Whoever opens the port next, in the statement after, has it: a program of its
 	// own on it, a boot loader. The driver is not at work any more.
 	bench.unplug(name);

@@ -44,7 +44,12 @@ texts has to compare the new ones.
 one is ([how](client/QtTransport.md#which-serial-ports-there-are-serialports)). `QSerialPortInfo` asks every driver while the
 program waits.
 
-New: `qt/SerialPorts.hpp`; and for a medium of your own that says its failures in its own words, the protected
+**Another device after a pulled cable.** A connection mostly ends with a request on its way, and after that `ConnectionSession` took only the same
+target again, until the program was started anew. `giveUpRecovery()` lets the next connection be to any device: call it where a person connects
+([more](client/QtConnectionSession.md)). `lastError()` names it where it said "Reconnect the previous peer to finish session recovery". Code that tries
+again by itself does not call it and looks for the device that went.
+
+New: `ConnectionSession::giveUpRecovery()` and `target()`; `qt/SerialPorts.hpp`; and for a medium of your own that says its failures in its own words, the protected
 `LinkTransport::setOptions()`, `Texts::unsolicitedFrame` and `malformedFrame`, and `SessionTransport::unanswered()`.
 [They may still change](#what-may-still-change).
 

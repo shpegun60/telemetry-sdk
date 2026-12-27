@@ -269,7 +269,20 @@ public:
 	Q_INVOKABLE void close();
 	bool ready() const;
 	bool connecting() const;
+	// The last connection ended with a request on its way. The next one is with the same
+	// target then, whose opening shows that the request is over there.
 	bool recoveryRequired() const;
+	// Any device may be connected next: call it when a person connects, whatever to, and not
+	// from code that tries again by itself, which looks for the device that went. Every
+	// outcome was told as that connection ended, once, and no session has the number of
+	// another, so nothing of the first device reaches the next. What a write, a Command or a
+	// Service without an answer did on the first one stays not known, and is never sent
+	// again. Nothing where nothing is owed. May still change.
+	Q_INVOKABLE void giveUpRecovery();
+	// Where the last connection was asked for, as its transport says it (SessionTransport::target()):
+	// "tcp:10.0.0.5:5577", "serial:COM6"; empty before the first. An address, and not which
+	// device is there: that is deviceId(). May still change.
+	Q_INVOKABLE QString target() const;
 	QString lastError() const;
 	bool busy() const noexcept;
 	bool readManySupported() const noexcept;

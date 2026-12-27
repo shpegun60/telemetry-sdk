@@ -153,7 +153,9 @@ public:
 
 	QString identity() const override
 	{
-		return plugged_ ? plugged_->entry.name : QString();
+		return !plugged_                        ? QString()
+		       : plugged_->port.board.isEmpty() ? plugged_->entry.name
+		                                        : plugged_->port.board;
 	}
 
 private:

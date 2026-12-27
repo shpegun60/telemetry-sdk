@@ -26,6 +26,8 @@ struct BenchPort {
 	bool taken = false, forbidden = false;
 	int openMs = 0; // how long the driver takes to open it
 	PeerOptions peer = {};
+	// Which board it is, by its USB number; the port's name where nothing is said.
+	QString board = {};
 };
 
 class SerialBench {

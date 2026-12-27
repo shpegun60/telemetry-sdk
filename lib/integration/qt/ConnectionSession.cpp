@@ -1424,12 +1424,19 @@ struct ConnectionSession::Impl {
 	// old native work before allowing the next full Resource transcript; TCP
 	// closure alone never supplies this remote supersession proof. Says why
 	// that cannot be taken as shown.
+	static QString anotherPeer()
+	{
+		return QStringLiteral(
+		    "The last connection ended with a request on its way, and this is another "
+		    "device: connect to that one again, or call giveUpRecovery() first");
+	}
+
 	QString supersedeRetired()
 	{
 		if (!retired)
 			return {};
 		if (target != retiredTarget || transport->peerAddress() != retiredAddress)
-			return QStringLiteral("Reconnect the previous peer to finish session recovery");
+			return anotherPeer();
 		if (!retired->inspector.confirmQuiescence({retired->inspector.session(), true, true, true}))
 			return QStringLiteral("Previous session recovery could not be confirmed");
 		retired.reset();
@@ -1761,7 +1768,7 @@ bool ConnectionSession::connectTransport(std::unique_ptr<SessionTransport> given
 	}
 	if (state->retired && target != state->retiredTarget) {
 		state->working = false;
-		state->error = QStringLiteral("Reconnect the previous peer to finish session recovery");
+		state->error = Impl::anotherPeer();
 		state->notify();
 		return false;
 	}
@@ -1924,6 +1931,26 @@ std::optional<ConnectionSession::RefusedDevice> ConnectionSession::refusedDevice
 bool ConnectionSession::recoveryRequired() const
 {
 	return bool(d->retired) || (d->current && d->current->inspector.recoveryRequired());
+}
+
+void ConnectionSession::giveUpRecovery()
+{
+	Q_ASSERT(thread() == QThread::currentThread());
+	const auto state = d;
+	if (!state->retired)
+		return;
+	// It was closed and drained as its connection ended.
+	state->retired.reset();
+	state->retiredTarget.clear();
+	state->retiredAddress.clear();
+	if (state->error == Impl::anotherPeer())
+		state->error.clear();
+	state->notify();
+}
+
+QString ConnectionSession::target() const
+{
+	return d->target;
 }
 
 QString ConnectionSession::lastError() const
@@ -2207,7 +2234,7 @@ QString sessionWords(client::Status status)
 			return QStringLiteral("the session is closed");
 		case client::Status::RecoveryRequired:
 			return QStringLiteral(
-			    "the connection needs recovery: connect to the same device again");
+			    "the last connection ended with a request on its way: connect again first");
 		default:
 			return QStringLiteral("not connected to a device");
 	}

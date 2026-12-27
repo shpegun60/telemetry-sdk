@@ -13,6 +13,7 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <functional>
 #include <memory>
 namespace qt = telemetry::integration::qt;
@@ -628,6 +629,106 @@ void droppedRead()
 	connection.close();
 }
 
+// A person goes on with another device while a write to the first one was never answered:
+// what became of it was told once, as its connection ended, and nothing of it reaches the
+// second one. The first one, back later, is a device like any other.
+void givenUp()
+{
+	device = {};
+	Peer first, second;
+	qt::ConnectionSession connection;
+	unsigned changes = 0;
+	QObject::connect(&connection, &qt::ConnectionSession::stateChanged, &connection, [&] {
+		++changes;
+	});
+	const auto connects = [&](const Peer& peer) {
+		return connection.connectTcpReference(QStringLiteral("127.0.0.1"), peer.port()) &&
+		       await([&] {
+			       return connection.ready() || !connection.connecting();
+		       }) &&
+		       connection.ready();
+	};
+	connection.giveUpRecovery();
+	CHECK(changes == 0 && connection.target().isEmpty()); // Nothing to give up.
+	CHECK(connects(first));
+	const auto at = [](const Peer& peer) {
+		return QStringLiteral("tcp:127.0.0.1:%1").arg(peer.port());
+	};
+	CHECK(connection.target() == at(first));
+	first.dropBatch = true;
+	const auto payload = scalar(77);
+	const std::array<qt::ConnectionSession::BatchRequest, 1> write{
+	    {{cl::Operation::FieldWrite, 0, payload}}};
+	const std::array<qt::ConnectionSession::BatchRequest, 1> read{
+	    {{cl::Operation::FieldRead, 0, {}}}};
+	unsigned callbacks = 0;
+	cl::Status outcome = cl::Status::Ok;
+	CHECK(connection.batch(write, [&](const bt::BatchResult& result) noexcept {
+		++callbacks;
+		outcome = result.operation.status;
+		connection.giveUpRecovery(); // Too early: the connection has not ended yet.
+	}));
+	CHECK(await([&] {
+		return device.writes == 1;
+	}));
+	connection.disconnect();
+	CHECK(callbacks == 1 && outcome == cl::Status::OutcomeUnknown && connection.recoveryRequired());
+	// Not by itself: whoever tries again without a person looks for the first one.
+	CHECK(!connection.connectTcpReference(QStringLiteral("127.0.0.1"), second.port()));
+	CHECK(connection.lastError().contains(QStringLiteral("giveUpRecovery()")) &&
+	      second.connections == 0 && connection.recoveryRequired());
+	changes = 0;
+	connection.giveUpRecovery();
+	CHECK(changes == 1 && !connection.recoveryRequired() && connection.lastError().isEmpty());
+	connection.giveUpRecovery();
+	CHECK(changes == 1);
+	const auto value = [&] {
+		unsigned answers = 0;
+		std::uint32_t held = 0;
+		CHECK(connection.batch(read, [&](const bt::BatchResult& result) noexcept {
+			++answers;
+			if (result.operation.succeeded() && result.count == 1 && result.items[0].hasValue())
+				std::memcpy(&held, result.items[0].operation.payload.data(), sizeof held);
+		}));
+		CHECK(await([&] {
+			      return answers != 0;
+		      }) &&
+		      answers == 1);
+		return held;
+	};
+	CHECK(connection.target() == at(first)); // Still where the last one was.
+	CHECK(connects(second) && connection.target() == at(second));
+	device.value = 5;
+	CHECK(value() == 5 && device.writes == 1 && callbacks == 1 && first.connections == 1);
+	connection.disconnect();
+	CHECK(!connection.recoveryRequired());
+	first.dropBatch = false;
+	CHECK(connects(first));
+	CHECK(value() == 5 && device.writes == 1 && callbacks == 1 &&
+	      outcome == cl::Status::OutcomeUnknown);
+	// Given up while the next connection is being made: that one goes on.
+	first.dropBatch = true;
+	CHECK(connection.batch(write, [&](const bt::BatchResult&) noexcept {
+		++callbacks;
+	}));
+	CHECK(await([&] {
+		return device.writes == 2;
+	}));
+	connection.disconnect();
+	first.dropBatch = false;
+	CHECK(await([&] {
+		      return !first.socket;
+	      }) &&
+	      connection.connectTcpReference(QStringLiteral("127.0.0.1"), first.port()) &&
+	      connection.connecting());
+	connection.giveUpRecovery();
+	CHECK(await([&] {
+		      return connection.ready();
+	      }) &&
+	      !connection.recoveryRequired() && callbacks == 2 && device.writes == 2);
+	connection.close();
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -640,6 +741,7 @@ int main(int argc, char** argv)
 	readManyOnly();
 	droppedMutation();
 	droppedRead();
+	givenUp();
 	retirementDuringPublication();
 	callbackMoveDisconnect();
 	std::printf("Qt Batch session: %u checks, 0 failures\n", checks);

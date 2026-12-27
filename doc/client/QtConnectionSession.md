@@ -344,6 +344,12 @@ The session reads the descriptor, admits the device and works the same over it.
 Only TCP reaches a device whose descriptor it cannot use, for its files alone. A
 session that must be recovered after a lost connection is recovered only with the
 same target: `target()` names it, `"tcp:10.0.0.5:5577"`, `"serial:COM6"`.
+`giveUpRecovery()` lets the next one be to any device: call it when a person connects, whatever to, and
+not from code that tries again by itself, which should look for the device that went. A pulled cable
+mostly takes a request along, so without it the window waits for the first device until the program is started
+again. Nothing is lost by it that was not lost before: every outcome was told as the connection ended, a write
+without an answer as `OutcomeUnknown`; nothing of the first device reaches the next, and nothing is sent again. What the
+write did, only reading that device tells. [May still change](../ReleaseNotes.md#what-may-still-change).
 
 For ready-made views, install Telemetry UX's `qt_connection` component, create
 `telemetry::ux::QtConnectionBinding{&device}` and call `createProvider()` for each
