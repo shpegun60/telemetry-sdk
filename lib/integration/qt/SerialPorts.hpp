@@ -39,7 +39,12 @@ public:
 	// Looks for the ports on a thread of its own. While a driver holds one look,
 	// the next is let in after 5 seconds, then 10, 20 and so on; until then this
 	// does nothing. An answer that comes late counts unless a later look has one.
-	void look();
+	//
+	// waitMs: how long the caller waits for the answer, at most; then ports() has
+	// what is there now and changed() has come, if there was reason to. Not at all by
+	// itself. For a caller that needs the list in its next line; a look takes some
+	// 10 ms where no driver is slow.
+	void look(int waitMs = 0);
 	// The ports found last: those on USB first, then by name, COM9 before COM10.
 	// None before the first changed().
 	QList<Port> ports() const;

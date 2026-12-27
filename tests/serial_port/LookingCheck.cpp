@@ -99,6 +99,39 @@ void checkLooking(Tally& check)
 	    .says(QStringLiteral("and the ports are looked for as before: %1")
 	              .arg(names(*list).join(QStringLiteral(", "))));
 
+	// For a caller that needs the list in its next line. The loop does not turn here.
+	auto& ports = list->ports;
+	bench.setListMs(30);
+	bench.plug({first, QStringLiteral("Communications Port"), false});
+	const auto told = list->heard;
+	clock.restart();
+	ports.look(1000);
+	auto took = clock.elapsed();
+	check(names(*list) == QStringList{second, first} && list->heard == told + 1 && took >= 25 &&
+	      took < 500)
+	    .says(QStringLiteral("look(1000) comes back with the ports that are there now (%1 ms)")
+	              .arg(took));
+	// One is on its way already, and does not know of the port plugged in since.
+	ports.look();
+	QThread::msleep(10);
+	bench.setListMs(0);
+	bench.unplug(first);
+	ports.look(1000);
+	check(names(*list) == QStringList{second} && list->heard == told + 2)
+	    .says(QStringLiteral("also with a look on its way, by a second one"));
+	settle(100);
+	check(list->heard == told + 2).says(QStringLiteral("and the loop tells nothing again"));
+	bench.holdLooks(1);
+	clock.restart();
+	ports.look(100);
+	took = clock.elapsed();
+	check(names(*list) == QStringList{second} && took >= 95 && took < 400)
+	    .says(QStringLiteral(
+	              "a driver that does not answer is waited for as long as was said (%1 ms)")
+	              .arg(took));
+	bench.letLooksGo();
+	settle(100);
+
 	// The list goes while the driver holds a look; its answer finds nobody.
 	bench.holdLooks(1);
 	const auto looks = bench.listCount();

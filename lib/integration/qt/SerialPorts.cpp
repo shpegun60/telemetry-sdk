@@ -10,6 +10,7 @@
 #include <QtCore/QDeadlineTimer>
 #include <QtCore/QMutex>
 #include <QtCore/QThread>
+#include <QtCore/QWaitCondition>
 #include <algorithm>
 #include <cstdlib>
 #include <functional>
@@ -37,6 +38,10 @@ struct Asker {
 	QMutex mutex;
 	QObject* who;
 	std::function<void(quint64, Ports)> take;
+	// The newest answer, for a caller that waits for it.
+	QWaitCondition came;
+	quint64 newest = 0;
+	Ports found;
 };
 
 // One look. Nobody waits for it but the application's end, and that no longer
@@ -98,6 +103,11 @@ private:
 		auto found = list_();
 		const QMutexLocker ending(&all().mutex);
 		const QMutexLocker locker(&asker_->mutex);
+		if (number_ > asker_->newest) {
+			asker_->newest = number_;
+			asker_->found = found;
+			asker_->came.wakeAll();
+		}
 		if (asker_->who && !left_)
 			QMetaObject::invokeMethod(
 			    asker_->who,
@@ -162,7 +172,33 @@ struct SerialPorts::Impl {
 		};
 	}
 
-	void look()
+	void look(int waitMs)
+	{
+		const QDeadlineTimer limit(waitMs);
+		// One on its way began before this call: it may not know what is there now.
+		if (waitMs > 0 && asked != answered)
+			hear(limit);
+		begin();
+		if (waitMs > 0)
+			hear(limit);
+	}
+
+	// Takes the answer of the last look here and now, when it comes in time. That it
+	// is told of by the loop as well changes nothing then.
+	void hear(QDeadlineTimer limit)
+	{
+		Ports found;
+		{
+			const QMutexLocker locker(&asker->mutex);
+			while (asker->newest < asked)
+				if (!asker->came.wait(&asker->mutex, limit))
+					return;
+			found = asker->found;
+		}
+		take(asked, std::move(found));
+	}
+
+	void begin()
 	{
 		const bool waiting = asked != answered;
 		if (waiting && !patience.hasExpired())
@@ -194,9 +230,9 @@ SerialPorts::~SerialPorts()
 	d->asker->who = nullptr;
 }
 
-void SerialPorts::look()
+void SerialPorts::look(int waitMs)
 {
-	d->look();
+	d->look(waitMs);
 }
 
 QList<SerialPorts::Port> SerialPorts::ports() const

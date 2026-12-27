@@ -124,6 +124,7 @@ ports.look(); // when the list is shown, and every two seconds, say, while it is
 
 - `look()` returns at once: the list is made on a thread of its own, and a driver that does
   not answer holds that thread and nothing else. The next look is let in after 5 seconds then.
+  `look(100)` waits for the answer, 0.1 s at most, for code that needs the list in its next line.
 - `changed()` comes after the first look in any case, with no port too, and later only when
   the list is another. Ports on USB, as a device usually is, are first.
 - `portName()` turns what a person typed into the one spelling of a port: "com6" into COM6,
