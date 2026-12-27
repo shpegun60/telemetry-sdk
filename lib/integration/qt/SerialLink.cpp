@@ -396,7 +396,7 @@ void SerialDevice::clear()
 	asked_ = false;
 }
 
-SerialLink::SerialLink(QObject* parent) : Link(parent), make_(&computerSerialPort)
+SerialLink::SerialLink(QObject* parent) : Link(parent)
 {
 	openLimit_.setSingleShot(true);
 	openLimit_.setInterval(openLimitMs);
@@ -452,7 +452,8 @@ void SerialLink::open()
 	opening_ = true;
 	openLimit_.start();
 	line_ = std::make_shared<SerialLine>(this);
-	auto* thread = new SerialThread(line_, make_, name_, baud_);
+	auto* thread =
+	    new SerialThread(line_, make_ ? make_ : SerialComputer::current().make, name_, baud_);
 	thread_ = thread;
 	thread->start();
 	if (!thread->isRunning() && !thread->isFinished()) {

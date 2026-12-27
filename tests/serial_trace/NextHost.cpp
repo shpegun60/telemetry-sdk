@@ -417,7 +417,7 @@ void pulledOut()
 	                         QSerialPort::DeviceNotFoundError, QSerialPort::TimeoutError}) {
 		scene = "a driver's error " + std::to_string(int(error));
 		Device device;
-		const auto port = qt::computerSerialPort();
+		const auto port = qt::SerialComputer::own().make();
 		std::vector<qt::SerialFault> told;
 		QObject::connect(port.get(), &qt::SerialPort::failed, port.get(),
 		                 [&](const qt::SerialProblem& problem) {

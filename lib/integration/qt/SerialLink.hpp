@@ -86,7 +86,8 @@ public:
 	explicit SerialLink(QObject* parent = nullptr);
 	~SerialLink() override;
 	void setTarget(const QString& port, qint32 baud);
-	// Ports that are not the computer's, for a check. make runs on the port's thread.
+	// Ports that are not the computer's, for this link alone and for a check. make runs
+	// on the port's thread.
 	void setPorts(Make make, int openLimit = openLimitMs);
 	// A port that accepts fewer bytes than offered, for a check; zero or less
 	// takes whatever is offered.
@@ -114,7 +115,7 @@ private:
 
 	SerialDevice device_;
 	QTimer openLimit_;
-	Make make_;
+	Make make_; // empty: the ports of the computer
 	// What the link and the thread of the present port share; none when closed.
 	std::shared_ptr<SerialLine> line_;
 	// The thread deletes itself when it has ended.

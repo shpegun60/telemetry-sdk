@@ -1,6 +1,6 @@
 /*
  * @file SerialPort.cpp
- * @brief The computer's serial port, over Qt SerialPort.
+ * @brief The computer's serial ports, over Qt SerialPort.
  * @author Ruslan Kovtun (shpegun60), codexAi
  * SPDX-License-Identifier: MIT
  */
@@ -8,8 +8,11 @@
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtCore/QMutex>
+#include <QtCore/QStringList>
 #include <QtSerialPort/QSerialPort>
 #include <QtSerialPort/QSerialPortInfo>
+#include <utility>
 
 namespace telemetry::integration::qt {
 namespace {
@@ -136,6 +139,36 @@ private:
 	QString identity_;
 	bool open_ = false;
 };
+
+QList<SerialPorts::Port> portsOfThisComputer()
+{
+	QList<SerialPorts::Port> ports;
+	for (const auto infos = QSerialPortInfo::availablePorts(); const auto& info : infos) {
+		// The driver's description is often enough ("STMicroelectronics STLink Virtual
+		// COM Port"); the maker is added when it is not in it.
+		QStringList words;
+		if (const auto maker = info.manufacturer().trimmed();
+		    !maker.isEmpty() && !info.description().contains(maker, Qt::CaseInsensitive))
+			words += maker;
+		if (const auto description = info.description().trimmed(); !description.isEmpty())
+			words += description;
+		ports.append({onWindows ? serialPortName(info.portName()) : info.systemLocation(),
+		              words.join(QLatin1Char(' ')), info.hasVendorIdentifier()});
+	}
+	return ports;
+}
+
+struct Replaced {
+	QMutex mutex;
+	SerialComputer other;
+};
+
+// Never destroyed: a thread that a driver holds may outlive everything else.
+Replaced& replaced()
+{
+	static auto& one = *new Replaced;
+	return one;
+}
 } // namespace
 
 SerialPort::~SerialPort() = default;
@@ -143,23 +176,47 @@ SerialPort::~SerialPort() = default;
 void SerialPort::flush()
 {}
 
-std::unique_ptr<SerialPort> computerSerialPort()
+SerialComputer SerialComputer::own()
 {
-	return std::make_unique<ComputerPort>();
+	return {&portsOfThisComputer, []() -> std::unique_ptr<SerialPort> {
+		        return std::make_unique<ComputerPort>();
+	        }};
+}
+
+SerialComputer SerialComputer::current()
+{
+	auto computer = own();
+	const QMutexLocker locker(&replaced().mutex);
+	if (const auto& other = replaced().other; other.list)
+		computer.list = other.list;
+	if (const auto& other = replaced().other; other.make)
+		computer.make = other.make;
+	return computer;
+}
+
+void SerialComputer::replace(SerialComputer other)
+{
+	const QMutexLocker locker(&replaced().mutex);
+	replaced().other = std::move(other);
+}
+
+QString serialPortName(const QString& typed, bool windows)
+{
+	auto name = typed.trimmed();
+	if (windows) {
+		if (name.startsWith(QLatin1StringView("\\\\.\\")))
+			name.remove(0, 4);
+		return name.toUpper();
+	}
+	if (!name.isEmpty() && !name.contains(QLatin1Char('/')))
+		name.prepend(QLatin1StringView("/dev/"));
+	return name;
 }
 
 QString serialPortPath(const QString& typed)
 {
-	auto name = typed.trimmed();
-#ifdef Q_OS_WIN
-	if (name.startsWith(QLatin1StringView("\\\\.\\")))
-		name.remove(0, 4);
-	return name.toUpper();
-#else
-	if (!name.isEmpty() && !name.contains(QLatin1Char('/')))
-		name.prepend(QLatin1StringView("/dev/"));
-	const auto real = QFileInfo(name).canonicalFilePath();
+	const auto name = serialPortName(typed);
+	const auto real = onWindows ? QString{} : QFileInfo(name).canonicalFilePath();
 	return real.isEmpty() ? name : real;
-#endif
 }
 } // namespace telemetry::integration::qt

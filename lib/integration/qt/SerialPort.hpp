@@ -4,17 +4,19 @@
  * @author Ruslan Kovtun (shpegun60). SPDX-License-Identifier: MIT.
  *
  * Private to qt_serial_transport. A port is made, opened, used and destroyed on
- * the thread that SerialLink gives it, where a driver may take seconds.
- * computerSerialPort() is the computer's, over Qt SerialPort; a check gives the
- * link ports of its own (SerialSeam in SerialLink.hpp).
+ * the thread that SerialLink gives it, where a driver may take seconds. The
+ * ports of the computer are a SerialComputer: this one's over Qt SerialPort, or
+ * those that a check puts in their place.
  */
 #ifndef TELEMETRY_INTEGRATION_QT_SERIAL_PORT_HPP
 #define TELEMETRY_INTEGRATION_QT_SERIAL_PORT_HPP
 #pragma once
 
+#include <integration/qt/SerialPorts.hpp>
 #include <QtCore/QIODevice>
 #include <QtCore/QObject>
 #include <QtCore/QString>
+#include <functional>
 #include <memory>
 
 namespace telemetry::integration::qt {
@@ -55,9 +57,31 @@ Q_SIGNALS:
 	void failed(telemetry::integration::qt::SerialProblem problem);
 };
 
-std::unique_ptr<SerialPort> computerSerialPort();
-// The one spelling of a port on this system, whatever was typed: "com6" and
-// "\\.\COM6" are COM6 on Windows, "ttyACM0" is /dev/ttyACM0 elsewhere.
+// The serial ports of a computer.
+struct SerialComputer {
+	// Those present, in any order. Called on a thread of its own, more than one at a
+	// time when a driver holds the first.
+	std::function<QList<SerialPorts::Port>()> list;
+	// A closed port. Called on the thread that it is for.
+	std::function<std::unique_ptr<SerialPort>()> make;
+
+	// This computer.
+	static SerialComputer own();
+	// The one in use: this computer, unless a check has put another in its place.
+	static SerialComputer current();
+	// From here on, for every transport and every list of the program. What it
+	// leaves empty is this computer's, so {} puts this computer back.
+	static void replace(SerialComputer other);
+};
+
+// SerialPorts::portName(), by the rule of this system or of the other kind.
+#ifdef Q_OS_WIN
+inline constexpr bool onWindows = true;
+#else
+inline constexpr bool onWindows = false;
+#endif
+QString serialPortName(const QString& typed, bool windows = onWindows);
+// What tells one port from another: its name, and behind a link the device itself.
 QString serialPortPath(const QString& typed);
 } // namespace telemetry::integration::qt
 #endif

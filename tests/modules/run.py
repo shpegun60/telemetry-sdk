@@ -83,6 +83,7 @@ for _module in MODULES:
                             'integration/qt/TcpLink.hpp',
                             'integration/qt/DescriptorBootstrap.hpp',
                             'integration/qt/SerialTransport.hpp',
+                            'integration/qt/SerialPorts.hpp',
                             'integration/qt/SessionTransport.hpp',
                             'integration/qt/DeviceListener.hpp',
                             'integration/serial/Profile.hpp')

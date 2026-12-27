@@ -357,6 +357,7 @@ foreach(_module IN LISTS _telemetry_modules)
     elseif(_module STREQUAL "qt_serial_transport")
         add_library(${_target} STATIC lib/integration/qt/SerialTransport.cpp lib/integration/qt/SerialLink.cpp
             lib/integration/qt/SerialLink.hpp lib/integration/qt/SerialPort.cpp lib/integration/qt/SerialPort.hpp
+            lib/integration/qt/SerialPorts.cpp lib/integration/qt/SerialPorts.hpp
             lib/integration/qt/SerialWords.cpp lib/integration/qt/SerialWords.hpp
             lib/integration/serial/LineFramer.cpp lib/integration/serial/LineFramer.hpp
             lib/integration/serial/CobsFramer.hpp
@@ -479,6 +480,7 @@ foreach(_module IN LISTS _telemetry_modules)
         telemetry_header(${_target} ${_module} lib/telemetry/type/WireTypes.hpp telemetry/type/WireTypes.hpp)
     elseif(_module STREQUAL "qt_serial_transport")
         telemetry_header(${_target} ${_module} lib/integration/qt/SerialTransport.hpp integration/qt/SerialTransport.hpp)
+        telemetry_header(${_target} ${_module} lib/integration/qt/SerialPorts.hpp integration/qt/SerialPorts.hpp)
     elseif(_module STREQUAL "qt_tcp_transport")
         foreach(_header TcpTransport.hpp TcpLink.hpp)
             telemetry_header(${_target} ${_module} lib/integration/qt/${_header} integration/qt/${_header})

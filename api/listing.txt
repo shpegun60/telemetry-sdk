@@ -193,6 +193,7 @@ header telemetry-qt_transport/integration/qt/Link.hpp
 header telemetry-qt_transport/integration/qt/LinkTransport.hpp
 header telemetry-qt_transport/integration/qt/SessionTransport.hpp
 header telemetry-qt_transport/telemetry/type/WireTypes.hpp
+header telemetry-qt_serial_transport/integration/qt/SerialPorts.hpp
 header telemetry-qt_serial_transport/integration/qt/SerialTransport.hpp
 header telemetry-qt_tcp_transport/integration/qt/TcpLink.hpp
 header telemetry-qt_tcp_transport/integration/qt/TcpTransport.hpp
