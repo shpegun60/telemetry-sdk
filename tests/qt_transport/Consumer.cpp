@@ -7,6 +7,7 @@
 #include <integration/qt/DescriptorBootstrap.hpp>
 #include <integration/qt/DeviceTransport.hpp>
 #ifdef TEST_SERIAL
+#include <integration/qt/SerialPorts.hpp>
 #include <integration/qt/SerialTransport.hpp>
 #endif
 #ifdef TEST_CONNECTION
@@ -139,6 +140,11 @@ int main(int argc, char** argv)
 	serial.close();
 	serial.close();
 	CHECK(!serial.ready() && !serial.canStage() && serial.locallyQuiescent());
+	// Nothing is looked for until it is asked for.
+	const qt::SerialPorts ports;
+	CHECK(ports.ports().isEmpty());
+	const auto port = qt::SerialPorts::portName(QStringLiteral(" ttyACM0 "));
+	CHECK(port == QStringLiteral("TTYACM0") || port == QStringLiteral("/dev/ttyACM0"));
 #endif
 #ifdef TEST_CONNECTION
 	qt::ConnectionSession connection;
