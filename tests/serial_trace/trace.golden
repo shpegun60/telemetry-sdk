@@ -18,22 +18,22 @@ statics state target set ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch
 statics state target blank ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer=
 statics end
 open-failures absent port
-open-failures event transportError "Cannot open serial port: No such file or directory"
+open-failures event transportError "There is no port /dev/telemetry-trace-absent now. Is the device plugged in?"
 open-failures state after ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:/dev/telemetry-trace-absent" peer=
 open-failures blank port
-open-failures event transportError "Cannot open serial port: Device is not open"
+open-failures event transportError "No serial port is named."
 open-failures state after ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer=
 open-failures baud below the minimum
-open-failures event transportError "Cannot open serial port: Device is not open"
+open-failures event transportError "<pty> does not work at 1,199 baud. Choose another baud rate."
 open-failures state after ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer=
 open-failures baud above the maximum
-open-failures event transportError "Cannot open serial port: Device is not open"
+open-failures event transportError "<pty> does not work at 4,000,001 baud. Choose another baud rate."
 open-failures state after ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer=
 open-failures zero session
 open-failures event transportError "Encoded serial discovery requires a nonzero session"
 open-failures state after ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer=
 open-failures open without a target
-open-failures event transportError "Cannot open serial port: Device is not open"
+open-failures event transportError "No serial port is named."
 open-failures state after ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer=
 open-failures end
 healthy state fresh ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="" peer=
@@ -198,7 +198,7 @@ broken-profile wire 020b02010101010101010103076000
 broken-profile state after connect ready=0 canStage=1 quiescent=0 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 broken-profile end
 silent-mid-discovery connect session=5 baud=115200
-silent-mid-discovery event transportError "Serial exchange timed out"
+silent-mid-discovery event transportError "The device on <pty> stopped answering. Connect again when it runs."
 silent-mid-discovery wire (delimiter)
 silent-mid-discovery wire 020b02010101010101010103076000
 silent-mid-discovery wire 02070202010101035dc000
@@ -223,7 +223,7 @@ silent-exchange canStage=1
 silent-exchange stage=1 canStage=0
 silent-exchange sendStaged=1
 silent-exchange event packetAccepted session=5 id=1
-silent-exchange event transportError "Serial exchange timed out"
+silent-exchange event transportError "The device on <pty> stopped answering: exchange timed out"
 silent-exchange wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
 silent-exchange state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 silent-exchange deadline budget=5007ms firedInsideWindow=1
@@ -246,7 +246,7 @@ silent-exchange-9600 canStage=1
 silent-exchange-9600 stage=1 canStage=0
 silent-exchange-9600 sendStaged=1
 silent-exchange-9600 event packetAccepted session=5 id=1
-silent-exchange-9600 event transportError "Serial exchange timed out"
+silent-exchange-9600 event transportError "The device on <pty> stopped answering: exchange timed out"
 silent-exchange-9600 wire 022206544551310102040205010102010101010101010101010103d007010101010103dd8500
 silent-exchange-9600 state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 silent-exchange-9600 deadline budget=7171ms firedInsideWindow=1
@@ -268,7 +268,7 @@ explicit-timeout canStage=1
 explicit-timeout stage=1 canStage=0
 explicit-timeout sendStaged=1
 explicit-timeout event packetAccepted session=5 id=1
-explicit-timeout event transportError "Serial exchange timed out"
+explicit-timeout event transportError "The device on <pty> stopped answering: exchange timed out"
 explicit-timeout wire 022206544551310102040205010102010101010101010101010103d007010101010103dd8500
 explicit-timeout state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 explicit-timeout deadline budget=300ms firedInsideWindow=1
@@ -290,13 +290,13 @@ automatic-restored canStage=1
 automatic-restored stage=1 canStage=0
 automatic-restored sendStaged=1
 automatic-restored event packetAccepted session=5 id=1
-automatic-restored event transportError "Serial exchange timed out"
+automatic-restored event transportError "The device on <pty> stopped answering: exchange timed out"
 automatic-restored wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
 automatic-restored state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 automatic-restored deadline budget=5007ms firedInsideWindow=1
 automatic-restored end
 malformed-discovery connect session=5 baud=115200
-malformed-discovery event transportError "Invalid serial Descriptor discovery reply"
+malformed-discovery event transportError "The device on <pty> gave an answer that cannot be read. Connect again; if it stays so, restart the device."
 malformed-discovery wire (delimiter)
 malformed-discovery wire 020b02010101010101010103076000
 malformed-discovery wire 02070202010101035dc000
@@ -319,7 +319,7 @@ malformed-encoded canStage=1
 malformed-encoded stage=1 canStage=0
 malformed-encoded sendStaged=1
 malformed-encoded event packetAccepted session=5 id=1
-malformed-encoded event transportError "Invalid serial Encoded reply"
+malformed-encoded event transportError "The device on <pty> gave an answer that cannot be read. Connect again; if it stays so, restart the device."
 malformed-encoded wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
 malformed-encoded state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 malformed-encoded end
@@ -340,12 +340,12 @@ damaged-frame canStage=1
 damaged-frame stage=1 canStage=0
 damaged-frame sendStaged=1
 damaged-frame event packetAccepted session=5 id=1
-damaged-frame event transportError "Serial exchange timed out"
+damaged-frame event transportError "The device on <pty> stopped answering: exchange timed out"
 damaged-frame wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
 damaged-frame state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 damaged-frame end
 closes-mid-discovery connect session=5 baud=115200
-closes-mid-discovery event transportError "Serial driver reported a transport error"
+closes-mid-discovery event transportError "<pty> is gone. Was the cable pulled out, or the device switched off?"
 closes-mid-discovery wire (delimiter)
 closes-mid-discovery wire 020b02010101010101010103076000
 closes-mid-discovery wire 02070202010101035dc000
@@ -369,7 +369,7 @@ closes-instead-of-answering canStage=1
 closes-instead-of-answering stage=1 canStage=0
 closes-instead-of-answering sendStaged=1
 closes-instead-of-answering event packetAccepted session=5 id=1
-closes-instead-of-answering event transportError "Serial driver reported a transport error"
+closes-instead-of-answering event transportError "<pty> is gone. Was the cable pulled out, or the device switched off?"
 closes-instead-of-answering wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
 closes-instead-of-answering state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 closes-instead-of-answering state settled ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
@@ -394,11 +394,11 @@ closes-after-reply event packetAccepted session=5 id=1
 closes-after-reply event packetReceived session=5 id=1 arrival=set bytes=54455131010104000500000001000000000000000400000004000000000000002a000000
 closes-after-reply wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
 closes-after-reply state after exchange ready=1 canStage=1 quiescent=0 epoch=0 readMany=54524d310120010182000202050000000623377743efb9b4 batch=54424d3101200101e007e007050000000623377743efb9b4 target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
-closes-after-reply event transportError "Serial driver reported a transport error"
+closes-after-reply event transportError "<pty> is gone. Was the cable pulled out, or the device switched off?"
 closes-after-reply state settled ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 closes-after-reply end
 short-write-in-discovery connect session=5 baud=115200
-short-write-in-discovery event transportError "Serial Resource transmission refused or incomplete"
+short-write-in-discovery event transportError "<pty> stopped working: it did not take a whole request"
 short-write-in-discovery wire (delimiter)
 short-write-in-discovery state after connect ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 short-write-in-discovery end
@@ -418,7 +418,7 @@ short-write-in-exchange state after connect ready=1 canStage=1 quiescent=0 epoch
 short-write-in-exchange canStage=1
 short-write-in-exchange stage=1 canStage=0
 short-write-in-exchange sendStaged=0
-short-write-in-exchange event transportError "Serial frame transmission refused or incomplete"
+short-write-in-exchange event transportError "<pty> stopped working: it did not take a whole request"
 short-write-in-exchange state settled ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 short-write-in-exchange end
 close-while-awaiting connect session=5 baud=115200
