@@ -107,6 +107,8 @@ public:
 	bool take(SerialThread* thread);
 	void opened(SerialThread* thread);
 	void done(SerialThread* thread);
+	// The thread is at its very end: its owner's loop is asked to delete it.
+	void over(SerialThread* thread);
 	// Waits until this thread's port is let go, if it is open. One that its driver
 	// is still opening is not waited for: that may take for ever.
 	void waitUntilLetGo(const SerialThread* thread, QDeadlineTimer limit);
@@ -136,7 +138,12 @@ public:
 	      baud_(baud)
 	{
 		setObjectName(QStringLiteral("Serial port"));
-		QObject::connect(this, &QThread::finished, this, &QObject::deleteLater);
+		QObject::connect(
+		    this, &QThread::finished, this,
+		    [this] {
+			    SerialThreads::all().over(this);
+		    },
+		    Qt::DirectConnection);
 		SerialThreads::all().add(this);
 	}
 
@@ -148,8 +155,9 @@ public:
 	const std::shared_ptr<SerialLine> line;
 	const QString path;
 	// The registry's, under its lock: the port is this thread's, its driver is
-	// opening it, and the thread has no more to do.
-	bool holds = false, opening = false, done = false;
+	// opening it, the thread has no more to do, and the application has ended
+	// before it.
+	bool holds = false, opening = false, done = false, left = false;
 
 private:
 	void run() override
@@ -268,6 +276,13 @@ void SerialThreads::done(SerialThread* thread)
 	freed_.wakeAll();
 }
 
+void SerialThreads::over(SerialThread* thread)
+{
+	const QMutexLocker locker(&mutex_);
+	if (!thread->left)
+		thread->deleteLater();
+}
+
 void SerialThreads::waitUntilLetGo(const SerialThread* thread, QDeadlineTimer limit)
 {
 	const QMutexLocker locker(&mutex_);
@@ -300,7 +315,9 @@ bool SerialThreads::waitUntilClosed(int milliseconds)
 // While the application object goes: no port is used after it, whoever still has
 // its transport, and a thread that has ended would find no loop to delete it. A
 // driver that is still opening a port is not waited for: there is nothing to
-// close yet, and it may never come back.
+// close yet, and it may never come back. When it does, its thread must not post
+// anything to this one: Windows ends the other threads of a process that goes
+// wherever they are, and Qt then waits for ever for a lock that one of them held.
 void SerialThreads::atApplicationEnd()
 {
 	auto& self = all();
@@ -310,6 +327,7 @@ void SerialThreads::atApplicationEnd()
 		self.endKnown_ = false;
 		for (auto* thread : self.threads_) {
 			thread->line->leave();
+			thread->left = true;
 			thread->quit();
 		}
 		self.freed_.wakeAll();

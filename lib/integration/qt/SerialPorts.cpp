@@ -47,7 +47,14 @@ public:
 	    : asker_(std::move(asker)), number_(number), list_(std::move(list))
 	{
 		setObjectName(QStringLiteral("Serial port list"));
-		QObject::connect(this, &QThread::finished, this, &QObject::deleteLater);
+		QObject::connect(
+		    this, &QThread::finished, this,
+		    [this] {
+			    const QMutexLocker locker(&all().mutex);
+			    if (!left_)
+				    deleteLater();
+		    },
+		    Qt::DirectConnection);
 		auto& looks = all();
 		const QMutexLocker locker(&looks.mutex);
 		looks.threads.push_back(this);
@@ -81,8 +88,9 @@ private:
 	void run() override
 	{
 		auto found = list_();
+		const QMutexLocker ending(&all().mutex);
 		const QMutexLocker locker(&asker_->mutex);
-		if (asker_->who)
+		if (asker_->who && !left_)
 			QMetaObject::invokeMethod(
 			    asker_->who,
 			    [take = asker_->take, number = number_, found = std::move(found)] {
@@ -91,6 +99,9 @@ private:
 			    Qt::QueuedConnection);
 	}
 
+	// One that is not through by the end must not post anything to this thread any
+	// more: Windows ends the other threads of a process that goes wherever they are,
+	// and Qt then waits for ever for a lock that one of them held.
 	static void atApplicationEnd()
 	{
 		const QDeadlineTimer limit(endMs);
@@ -105,11 +116,15 @@ private:
 		for (auto* thread : mine)
 			if (thread->wait(limit))
 				delete thread;
+		const QMutexLocker locker(&all().mutex);
+		for (auto* thread : all().threads)
+			thread->left_ = true;
 	}
 
 	const std::shared_ptr<Asker> asker_;
 	const quint64 number_;
 	const std::function<Ports()> list_;
+	bool left_ = false; // under the lock of all(): the application ended before it
 };
 } // namespace
 

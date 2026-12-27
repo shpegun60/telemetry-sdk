@@ -9,8 +9,10 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QProcess>
 #include <QtCore/QThread>
+#include <algorithm>
 #include <memory>
 #include <string_view>
+#include <utility>
 
 namespace {
 using namespace serial_bench;
@@ -114,25 +116,32 @@ void checkLooking(Tally& check)
 	settle(300);
 
 	// The same for the whole program, the driver answering just after its end,
-	// and never. One that answers as drivers do is waited for.
-	for (const auto* driver : {"answered", "silent", "quick"}) {
+	// and never. One that answers as drivers do is waited for. And one that answers
+	// while the program goes, many times: what two threads do then is chance.
+	for (const auto& [driver, times] :
+	     {std::pair("answered", 1), {"silent", 1}, {"quick", 1}, {"then", 60}}) {
+		bool right = true;
+		qint64 took = 0;
 		QProcess program;
-		clock.restart();
-		program.start(QCoreApplication::applicationFilePath(),
-		              {QStringLiteral("--end-while-looking"), QString::fromLatin1(driver)});
-		const bool ended = program.waitForFinished(8000);
-		const auto took = clock.elapsed();
-		if (!ended) {
-			program.kill();
-			(void)program.waitForFinished(5000);
+		for (int time = 0; time < times && right; ++time) {
+			clock.restart();
+			program.start(QCoreApplication::applicationFilePath(),
+			              {QStringLiteral("--end-while-looking"), QString::fromLatin1(driver)});
+			const bool ended = program.waitForFinished(8000);
+			took = std::max(took, clock.elapsed());
+			if (!ended) {
+				program.kill();
+				(void)program.waitForFinished(5000);
+			}
+			right =
+			    ended && program.exitStatus() == QProcess::NormalExit && program.exitCode() == 0;
 		}
-		check(ended && program.exitStatus() == QProcess::NormalExit && program.exitCode() == 0)
-		    .says(
-		        QStringLiteral(
-		            "the program ends while it looks for the ports, the driver %1 (%2 ms, exit %3)")
-		            .arg(QString::fromLatin1(driver))
-		            .arg(took)
-		            .arg(program.exitCode()));
+		check(right).says(
+		    QStringLiteral(
+		        "the program ends while it looks for the ports, the driver %1 (%2 ms, exit %3)")
+		        .arg(QString::fromLatin1(driver))
+		        .arg(took)
+		        .arg(program.exitCode()));
 	}
 }
 
@@ -157,6 +166,8 @@ int endWhileLooking(int& argc, char** argv, std::string_view driver)
 	}
 	if (quick)
 		return bench.listCount() == 1 ? 0 : 1;
+	if (driver == "then")
+		bench.letLooksGo();
 	if (driver == "answered") {
 		bench.letLooksGo();
 		QThread::msleep(300);

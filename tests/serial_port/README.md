@@ -47,7 +47,9 @@ needs none), nothing is told after the transport's end, and the words say what i
   hears one from the start, each file comes once, and no page is longer than a frame.
 - **Programs that end** (`ProgramEnds.cpp`), thirteen, each a process of its own: while
   the port opens, talks, closes, hangs, hangs and then comes back, or has lost its
-  thread; with the transport destroyed before the application, or never.
+  thread; with the transport destroyed before the application, or never. A driver that
+  comes back in the very moment the program goes is tried 60 times: on Windows one program
+  in twenty never ended, before its thread left the application's alone.
 
 ## The others
 
@@ -55,7 +57,8 @@ needs none), nothing is told after the transport's end, and the words say what i
   sentence of a failure with its port near the start, and the order of the list.
 - `looking`: a driver that does not answer while the ports are listed. The next look is
   let in after 5 s and finds them, a late answer does not replace a newer one, and
-  neither the list's end nor the program's waits - the last in processes of their own.
+  neither the list's end nor the program's waits - the last in processes of their own,
+  60 of them for an answer that comes while the program goes.
 - `link`: the framer's two rules (frames of an earlier connection, a list asked for
   again), then the transport under a real session: absent, taken, forbidden, silent,
   talking something else, another baud rate, two seconds to open, a driver that does not

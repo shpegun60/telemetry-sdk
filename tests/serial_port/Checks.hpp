@@ -59,8 +59,8 @@ int endingProgram(int& argc, char** argv);
 void checkNames(Tally& check);
 void checkLooking(Tally& check);
 // The program that ends while it looks for the ports. The driver answers "quick",
-// or "answered" just after the end, or never, "silent". Started by checkLooking()
-// as a process of its own.
+// or "answered" just after the end, or never, "silent", or "then", while the
+// program goes. Started by checkLooking() as a process of its own.
 int endWhileLooking(int& argc, char** argv, std::string_view driver);
 void checkFramer(Tally& check);
 void checkLink(Tally& check);
