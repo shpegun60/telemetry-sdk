@@ -5,6 +5,16 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 [Documentation](README.md) · [Migration guide](StructuredTelemetryV3MigrationGuide.md) ·
 [API Map](user/APIOverview.md)
 
+## Since 1.4.0, not released yet: every board is a device of its own
+
+Compatible: no call, no header and no wire format changes.
+
+**A device made from an example says which one it is.** The [server loop](../examples/device_server_loop/README.md), the
+[device integration](../examples/device_integration/README.md) and the [NUCLEO](../examples/nucleo_h7s3l8/my_device/README.md)
+examples serve `/telemetry/identity.bin` with the chip's own number as the ID; they served none. Look into the firmware you
+made from one: without an ID a program does not know your board again, and with one ID in every board it takes them all for one
+device ([what to write](user/GettingStarted.md#step-11-say-which-device-it-is)).
+
 ## What may still change
 
 The API is frozen, but for what is so new that nobody has worked with it. Its comment says "May

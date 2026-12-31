@@ -69,6 +69,12 @@ README's `loop:begin` / `loop:end` block with the marked region of `Loop.cpp`
 and fails on any difference, so a snippet that stops compiling stops the check;
 its checks report as `Device server loop guide: N checks passed`.
 
+The examples a firmware begins with serve `/telemetry/identity.bin` with the chip's own number
+as the ID. `Loop.cpp` and `device_integration` read it back for two numbers and expect two IDs, and
+so do the [NUCLEO example's checks](../../examples/nucleo_h7s3l8/README.md#host-contract-checks). The
+runner fails when one of them takes another ID than `hexId()` of that number, or serves none, and when
+an example it does not know serves one. Only `device_types`, which runs on a computer, has a constant.
+
 ## Documentation UX validation, 2026-10-11
 
 The four commands above passed on the documentation working tree based on
