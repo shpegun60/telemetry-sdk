@@ -102,13 +102,19 @@ same device.
 
 ## What could still be saved
 
-Tried on prototypes, not built in:
+All four were tried on prototypes and none is built in.
 
-- **Room for the written options alone.** A Field's type would have to say which it has. `.unit("V")` on a `float` would take 54
-  bytes and not 86, `.range(0, 10)` 29, the bench device 2,184 less. But then Fields with other options are of other types: a
-  function that returns one or the other, or an array of both, compiles today and would not. For the default of an
-  array alone that takes 1,568 off the bench device, and only arrays with and without a default could not stand
-  together.
+**Only with a break of what compiles.** The two larger ones make a Field's type say which options it has. Then Fields with
+other options are of other types: a function that returns one or the other, or an array of both, compiles today and would
+not. The bytes on the wire stay as they are. Whether that is worth a break is a question for the protocol review (PR-1).
+
+- **Room for the written options alone:** `.unit("V")` on a `float` would take 54 bytes and not 86, `.range(0, 10)` 29 and
+  not 89, the bench device 2,184 less. The price: no two Fields with different options stand together.
+- **Room for an array's default only where one is written**, which is a part of the first: the bench device 1,568 less. The
+  price: only Fields on arrays, one with a default and one without, no longer stand together.
+
+**Without one,** as far as the prototypes show:
+
 - **The bounds of a `setting()` as numbers** beside the variable and not in its type: one check would serve every range.
   Settings with ranges of their own, 97 bytes each and not 135, on a `float[64]` 349 and not 582; settings that share a range
   8 more.
