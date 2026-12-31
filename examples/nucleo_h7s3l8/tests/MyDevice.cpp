@@ -37,12 +37,13 @@ void filesAndLimits(Client& client)
 	{
 		const auto packet = h.reply();
 		const auto reply = rc::parseList(input(packet));
-		CHECK(reply && reply.response.paths.size() == 5 && reply.response.eof);
+		CHECK(reply && reply.response.paths.size() == 6 && reply.response.eof);
 		auto path = reply.response.paths.begin();
 		CHECK(*path++ == "/telemetry/descriptor.bin");
 		CHECK(*path++ == "/telemetry/session.bin");
 		CHECK(*path++ == "/telemetry/read-many.bin");
 		CHECK(*path++ == "/telemetry/batch.bin");
+		CHECK(*path++ == "/telemetry/identity.bin");
 		CHECK(*path == "/device/version.bin");
 	}
 	client.connect(5);

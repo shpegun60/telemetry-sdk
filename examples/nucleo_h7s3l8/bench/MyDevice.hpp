@@ -474,8 +474,9 @@ inline void begin() noexcept
 	lamps.Pin = GPIO_PIN_10 | GPIO_PIN_13; // LD1 green, LD2 yellow
 	lamps.Mode = GPIO_MODE_OUTPUT_PP;
 	HAL_GPIO_Init(GPIOD, &lamps);
+	// A sine a quarter of a turn on: std::cos() would take 400 bytes of flash more.
 	for (int i = 0; i < frameSamples; ++i)
-		cosine[i] = std::cos(2 * pi * static_cast<float>(i) / frameSamples);
+		cosine[i] = std::sin(2 * pi * static_cast<float>(i + frameSamples / 4) / frameSamples);
 }
 
 // Runs again and again; one piece of work each time.

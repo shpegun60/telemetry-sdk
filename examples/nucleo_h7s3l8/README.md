@@ -68,9 +68,15 @@ parsing/dispatch; interrupt callbacks only drive the existing UART state machine
 ## Descriptor and demonstration fields
 
 LIST discovers `/telemetry/descriptor.bin`, `session.bin`, `read-many.bin` and
-`batch.bin` - the profile's files, in that order - then the demo's own
-`/device/version.bin`. Clients discover each index and read full sizes using
-STAT and cursor READ. TEQ1 bytes are unchanged.
+`batch.bin` - the profile's files, in that order - then `identity.bin` and the
+demo's own `/device/version.bin`. Clients discover each index and read full sizes
+using STAT and cursor READ. TEQ1 bytes are unchanged.
+
+`identity.bin` says which board this is. `main.cpp` reads the chip's own number,
+`HAL_GetUIDw0()` to `w2()`, and [Protocol.hpp](Protocol.hpp) makes the ID of it, so
+two boards with this firmware are two devices to a client
+([why it matters](../../doc/user/GettingStarted.md#step-11-say-which-device-it-is)).
+It is read before `board_init()` switches the caches on, as ST's HAL asks.
 
 The model is a group tree, `Model{measure, device}`, of two Fields-only groups;
 [Protocol.hpp](Protocol.hpp) checks each ID against its path
@@ -105,7 +111,8 @@ it had before (22984 to 23660 bytes, CubeIDE GCC 14.3, offline); its packed
 descriptor keeps its size. Serving the whole profile through `DeviceServer`
 (ReadMany and Batch always, session.bin) takes the default image from 23660 to
 33948 bytes of text and the `-ReadMany` image from 30368 to 37824, of the 64 KiB
-internal Flash (CubeIDE GCC 14.3, offline, 9 December 2026).
+internal Flash (CubeIDE GCC 14.3, offline, 9 December 2026). `identity.bin` adds
+about 1.2 KB of flash and 0.6 KB of RAM to every image (the same, 31 December 2026).
 
 The enum declares Idle=-7 and Active=12; -2 must display as an unknown signed code.
 Status is captured by the single owner at dispatch. Its counter values include
@@ -208,16 +215,16 @@ budget. DMA and endpoint leases remain owned through physical UART release.
 `Build.ps1 -MyDevice` (or CMake `-DNUCLEO_MY_DEVICE=ON`) serves
 [my_device/MyDevice.hpp](my_device/MyDevice.hpp) instead of the demonstration Model: a temperature
 read through ADC1, a lamp's blink period with a range the device enforces, and a Command. The main
-loop, the UART and the whole [Protocol.hpp](Protocol.hpp) are the ones described here; `main.cpp`
-calls two empty functions more, and the default and `-ReadMany` images stay byte for byte what they
-were. `-SlowSetterMs 1000` makes the setter of `BlinkPeriod` wait, to break the link during a write.
+loop, the UART and the whole [Protocol.hpp](Protocol.hpp) are the ones described here; in the default
+and `-ReadMany` images the two functions that `main.cpp` calls for it are empty.
+`-SlowSetterMs 1000` makes the setter of `BlinkPeriod` wait, to break the link during a write.
 `-MyDeviceDirectory ...\bench` (or CMake `-DNUCLEO_MY_DEVICE_DIRECTORY=...`) takes the `MyDevice.hpp` of
 another directory.
 [Helpers.hpp](my_device/Helpers.hpp) holds the ADC driver.
 
 The announced limits are those of the profile: 2016 bytes each way for a Batch, 130 and 514 for a
-ReadMany. The image takes 38,016 bytes of the 64 KiB flash and 28,908 bytes of AXI SRAM (CubeIDE GCC
-14.3, offline, 24 December 2026). ADC1 runs on the 24 MHz crystal, so nothing of the clock tree changes.
+ReadMany. The image takes 39,196 bytes of the 64 KiB flash and 29,516 bytes of AXI SRAM (CubeIDE GCC
+14.3, offline, 31 December 2026). ADC1 runs on the 24 MHz crystal, so nothing of the clock tree changes.
 
 ## Host contract checks
 
@@ -236,7 +243,8 @@ allocation traps reject hidden C++ heap use. They hold UART busy, then separatel
 hold the COBS lease, proving a queued LIST cannot bypass either. An old read is
 completed before fresh LIST. Other cases verify Descriptor discovery/bytes,
 refusal of every mutation operation, corrupt CRC, truncated-frame gap recovery,
-new sessions and no automatic retry after TX-start refusal.
+new sessions, no automatic retry after TX-start refusal, and an ID that follows
+the chip's number.
 
 The same runner also builds and executes the opt-in profile. Its maintained
 checks cover 8/12/16/32 cross-catalog batches, exact scalar bytes against owned
