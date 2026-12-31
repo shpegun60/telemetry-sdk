@@ -76,7 +76,8 @@ using STAT and cursor READ. TEQ1 bytes are unchanged.
 `HAL_GetUIDw0()` to `w2()`, and [Protocol.hpp](Protocol.hpp) makes the ID of it, so
 two boards with this firmware are two devices to a client
 ([why it matters](../../doc/user/GettingStarted.md#step-11-say-which-device-it-is)).
-It is read before `board_init()` switches the caches on, as ST's HAL asks.
+It is read before `board_init()` switches the caches on, as ST's HAL asks, and so is the
+calibration of the chip's thermometer, which `my_device` and `bench` show.
 
 The model is a group tree, `Model{measure, device}`, of two Fields-only groups;
 [Protocol.hpp](Protocol.hpp) checks each ID against its path
@@ -216,14 +217,14 @@ budget. DMA and endpoint leases remain owned through physical UART release.
 [my_device/MyDevice.hpp](my_device/MyDevice.hpp) instead of the demonstration Model: a temperature
 read through ADC1, a lamp's blink period with a range the device enforces, and a Command. The main
 loop, the UART and the whole [Protocol.hpp](Protocol.hpp) are the ones described here; in the default
-and `-ReadMany` images the two functions that `main.cpp` calls for it are empty.
+and `-ReadMany` images the three functions that `main.cpp` calls for it are empty.
 `-SlowSetterMs 1000` makes the setter of `BlinkPeriod` wait, to break the link during a write.
 `-MyDeviceDirectory ...\bench` (or CMake `-DNUCLEO_MY_DEVICE_DIRECTORY=...`) takes the `MyDevice.hpp` of
 another directory.
 [Helpers.hpp](my_device/Helpers.hpp) holds the ADC driver.
 
 The announced limits are those of the profile: 2016 bytes each way for a Batch, 130 and 514 for a
-ReadMany. The image takes 39,196 bytes of the 64 KiB flash and 29,516 bytes of AXI SRAM (CubeIDE GCC
+ReadMany. The image takes 39,256 bytes of the 64 KiB flash and 29,524 bytes of AXI SRAM (CubeIDE GCC
 14.3, offline, 31 December 2026). ADC1 runs on the 24 MHz crystal, so nothing of the clock tree changes.
 
 ## Host contract checks

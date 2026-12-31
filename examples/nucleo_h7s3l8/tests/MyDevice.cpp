@@ -213,6 +213,9 @@ Client client; // no heap, and too large for a small stack
 
 int main()
 {
+	nucleo_demo::readCalibration();
+	// The board switches its caches on here. Whoever reads the chip's own area after that fails.
+	fakeCalibration[0] = fakeCalibration[1] = 0;
 	nucleo_demo::begin();
 	CHECK((GPIOD->outputs & (GPIO_PIN_10 | GPIO_PIN_13)) == (GPIO_PIN_10 | GPIO_PIN_13));
 	filesAndLimits(client);

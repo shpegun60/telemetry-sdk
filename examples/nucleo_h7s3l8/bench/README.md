@@ -56,7 +56,7 @@ a script for example: the device refuses it and keeps what it had.
 
 ## Good to know
 
-- **Room.** 62,706 of the 65,536 bytes of flash, so 2,830 are left (STM32CubeIDE's GCC 14.3). It is nearly full: add
+- **Room.** 62,354 of the 65,536 bytes of flash, so 3,182 are left (STM32CubeIDE's GCC 14.3). It is nearly full: add
   a thing of your own to [my_device](../my_device/README.md), or take something out here first. The check of the
   images fails once less than 1 KB is left.
 - **Nothing is kept.** After a reset every setting is back at its first value.

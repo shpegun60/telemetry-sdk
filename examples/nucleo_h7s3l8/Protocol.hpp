@@ -86,6 +86,11 @@ namespace nucleo_demo {
 #if TELEMETRY_NUCLEO_MY_DEVICE
 inline constexpr const auto& model = my_device::model;
 
+inline void readCalibration() noexcept
+{
+	my_device::AdcInput::readCalibration();
+}
+
 inline void begin() noexcept
 {
 	my_device::begin();
@@ -99,6 +104,9 @@ inline void poll(std::uint32_t now) noexcept
 	my_device::poll(now);
 }
 #else
+inline void readCalibration() noexcept
+{}
+
 inline void begin() noexcept
 {}
 

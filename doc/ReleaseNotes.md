@@ -15,6 +15,9 @@ examples serve `/telemetry/identity.bin` with the chip's own number as the ID; t
 made from one: without an ID a program does not know your board again, and with one ID in every board it takes them all for one
 device ([what to write](user/GettingStarted.md#step-11-say-which-device-it-is)).
 
+The NUCLEO example reads the calibration of the chip's thermometer there too, once and before the caches are switched on, as ST's
+HAL asks of that area. It read it at every read of the temperature.
+
 ## What may still change
 
 The API is frozen, but for what is so new that nobody has worked with it. Its comment says "May

@@ -28,12 +28,14 @@ volatile bool txFailed = false;
 
 int main()
 {
-	// Which board this is: the chip's own number, 96 bits, another one in every
-	// chip. This is the one place to change for another chip. ST's HAL wants it
-	// read uncached, so it comes before board_init(), which switches the caches on.
+	// The only place that reads the chip's own area. ST's HAL wants that area read
+	// uncached, so this comes before board_init(), which switches the caches on.
+	// First which board this is: the chip's number, 96 bits, another one in every
+	// chip. For another chip change this line.
 	const std::array<std::uint32_t, 3> chipNumber{HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2()};
 	if (!nucleo_demo::identify(std::as_bytes(std::span(chipNumber))))
 		Error_Handler();
+	nucleo_demo::readCalibration(); // of the chip's thermometer, for my_device
 	board_init();
 	serial.setTxHandler([](bool ok) noexcept {
 		if (!ok)
