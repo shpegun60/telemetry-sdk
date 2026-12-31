@@ -24,7 +24,10 @@ FLAGS = ['-std=c++20', '-DNDEBUG', '-fno-exceptions', '-fno-rtti', '-fno-threads
 MANY = 20
 
 ARRAY = 'std::array<float, 64>'
-TYPES = {'float': 'float', 'float[64]': ARRAY, 'struct': 'Settings'}
+TYPES = {'float': 'float', 'float[64]': ARRAY, 'struct': 'Settings', 'float[64] in a struct': 'Samples',
+         'bool': 'bool', 'enum': 'Mode', 'u8': 'std::uint8_t', 'i16': 'std::int16_t', 'u32': 'std::uint32_t',
+         'u64': 'std::uint64_t', 'double': 'double', 'float[4]': 'std::array<float, 4>',
+         'float[16]': 'std::array<float, 16>'}
 # An option as it is written after field("Name", variable); {n} is the Field's number.
 OPTIONS = {
     'float': {
@@ -39,6 +42,9 @@ OPTIONS = {
         'setting': ('setting<0, 10>', ''), 'setting, ranges differ': ('setting<0, 10 + {n}>', '')},
     # A struct's limits belong to its type: every Field of the type has them.
     'struct': {'check': '.check(&check)', 'onWrite': '.onWrite(&applied)'},
+    # Of the other types one option is enough: what the Model keeps is the same with each.
+    'float[64] in a struct': {'check': '.check(&check)'},
+    'bool': {'default': '.defaultValue(true)'}, 'enum': {'default': '.defaultValue(Mode::On)'},
 }
 MEMBERS = ('gain', 'offset', 'limit', 'period')
 LIMITS = {
@@ -47,6 +53,9 @@ LIMITS = {
     'default': 'telemetry::defaults()',
     'step': ', '.join('telemetry::step("%s", 1)' % name for name in MEMBERS)}
 LIMITS['all four'] = ', '.join(LIMITS[name] for name in ('unit', 'range', 'default', 'step'))
+LIMITS = {'struct': LIMITS, 'float[64] in a struct': {
+    'unit': 'telemetry::unit("values", "V")',
+    'range, unit, step': 'telemetry::range("values", 0, 10), telemetry::unit("values", "V"), telemetry::step("values", 0.5)'}}
 
 
 # How the device serves its description: packed by the DeviceServer, or made piece by piece as it is read.
@@ -79,18 +88,22 @@ int main()
 """}
 
 
+def options_of(kind):
+    return OPTIONS.get(kind, {'step': '.step(1)'})
+
+
 def source(kind, count, option=None, limits=None, served='packed'):
     """The program: a u32 and one plain Field of this kind, then count more with the option."""
     value = TYPES[kind]
     form, after = 'field', ''
     if option is not None:
-        written = OPTIONS[kind][option]
+        written = options_of(kind)[option]
         form, after = written if isinstance(written, tuple) else ('field', written)
     fields = ['ts::field("Beat", beat)', 'ts::field("Plain", plain)']
     fields += ['ts::%s("F%02d", v[%d])%s' % (form.replace('{n}', str(n)), n, n, after) for n in range(count)]
     reflection = '' if limits is None else (
-        'template<> struct telemetry::reflection::TypeReflection<Settings> {\n'
-        '\tstatic constexpr auto limits = telemetry::memberLimits(' + LIMITS[limits] + ');\n};\n')
+        'template<> struct telemetry::reflection::TypeReflection<' + value + '> {\n'
+        '\tstatic constexpr auto limits = telemetry::memberLimits(' + LIMITS[kind][limits] + ');\n};\n')
     return '''#include <integration/telemetry/v3/DescriptorFile.hpp>
 #include <resource/Resource.hpp>
 #include <resource/protocol/Protocol.hpp>
@@ -98,6 +111,8 @@ def source(kind, count, option=None, limits=None, served='packed'):
 #include <array>
 #include <cstdint>
 struct Settings { float gain = 1; float offset = 1; float limit = 1; std::uint32_t period = 1; };
+struct Samples { std::array<float, 64> values; };
+enum class Mode : std::uint8_t { Off, On };
 ''' + reflection + '''namespace ts = telemetry;
 using Value = ''' + value + ''';
 std::uint32_t beat;
@@ -172,13 +187,12 @@ def main():
     for kind in args.types:
         for count in (0, 1, MANY):
             wanted['%s, plain, %d' % (kind, count)] = source(kind, count, served=args.served)
-        for option in OPTIONS[kind]:
+        for option in options_of(kind):
             for count in (1, MANY):
                 wanted['%s, %s, %d' % (kind, option, count)] = source(kind, count, option, served=args.served)
-        if kind == 'struct':
-            for limits in LIMITS:
-                for count in (1, MANY):
-                    wanted['%s, %s, %d' % (kind, limits, count)] = source(kind, count, limits=limits, served=args.served)
+        for limits in LIMITS.get(kind, ()):
+            for count in (1, MANY):
+                wanted['%s, %s, %d' % (kind, limits, count)] = source(kind, count, limits=limits, served=args.served)
     with ThreadPoolExecutor(args.jobs) as pool:
         images = dict(pool.map(lambda item: image(*item), wanted.items()))
 
@@ -202,7 +216,9 @@ def main():
     for kind in args.types:
         print('\n' + kind)
         row('a plain Field', *(more('%s, plain, %d' % (kind, count), '%s, plain, 0' % kind) for count in (1, MANY)))
-        for option in [*OPTIONS[kind], *(LIMITS if kind == 'struct' else ())]:
+        if kind == 'float[64] in a struct' and 'float[64]' in args.types:
+            print('the struct itself, once: %d' % (images[kind + ', plain, 0']['flash'] - images['float[64], plain, 0']['flash']))
+        for option in [*options_of(kind), *LIMITS.get(kind, ())]:
             row(option, *(more('%s, %s, %d' % (kind, option, count), '%s, plain, %d' % (kind, count)) for count in (1, MANY)))
     (out / 'summary.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
 

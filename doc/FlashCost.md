@@ -54,7 +54,7 @@ An option leaves bytes in two places:
 | `bool`, an enum of a byte, `std::uint8_t` | 108 |
 | 16 bits | 112 |
 | 32 bits, `float` | 116 |
-| 64 bits, `double` | 144 |
+| 64 bits, `double` | 148 |
 | `std::array<float, 4>` | 140 |
 | `std::array<float, 16>` | 236 |
 | `std::array<float, 64>` | 620 |
@@ -66,8 +66,12 @@ What is made anew as code: reading and writing a value, for each type; a check o
 
 1. **Put an array with limits into a struct.** `struct Samples { std::array<float, 64> values; };` with
    `telemetry::unit("values", "V")` in its `TypeReflection` takes 12 bytes once, where `.unit("V")` on the array takes 630 for
-   each Field. The value's path is `Samples.values` then, which is a change for a client. The same goes for a row of
+   each Field. The struct itself takes about 110 bytes, once too. A client finds the values under the Field's name and the
+   member's, `Spectrum.values` for `ts::field("Spectrum", samples)`: a change for it. The same goes for a row of
    numbers with the same limits: one struct says them once.
+
+   **A range there is only shown.** An array that was a `setting()` needs a `.check()` of its own on the struct's Field, or the
+   device stores 50 and NaN and answers `Applied`. With it a Field takes 4 bytes, and the code of the check is there once.
 2. **Say everything of a Field that has one option.** The second to the fourth cost only what the description says.
 3. **Give settings the same range where it does not matter.** `setting<0, 100>` ten times shares its check; ten ranges are
    ten checks.
@@ -75,7 +79,8 @@ What is made anew as code: reading and writing a value, for each type; a check o
    change of the Model. `setting()` still refuses what is outside its range. It is another description for a client.
 
 Of a whole device: the [bench device](../examples/nucleo_h7s3l8/bench/README.md) of the NUCLEO example takes 62,338 bytes. With the
-switch at 0 it takes 6,456 less: 697 of the description and 5,732 of the Model.
+switch at 0 it takes 6,456 less: 697 of the description and 5,732 of the Model. These figures are of its own build, as its page
+says, once as it is and once with the switch in its `telemetry_config.hpp`; the tables above are what `cost.py` prints.
 
 ## How sure the figures are
 
