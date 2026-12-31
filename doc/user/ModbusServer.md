@@ -131,7 +131,8 @@ modbus.setIdentity(identity);   // the IdentityFile behind /telemetry/identity.b
 
 The master then reads the vendor, the model as the product code, the firmware
 as the revision, the user's name for the unit, and the unit's id (a private
-object, 0x80). Without an identity the texts are empty.
+object, 0x80). Without an identity the texts are empty. How a device gets one:
+[Which device it is](GettingStarted.md#step-11-say-which-device-it-is).
 
 **At run time:** `serve(false)` stops every reply and empties `modbus.bin`.
 `setUnit(id)` changes the unit id and `setTcpPort(port)` the port the file
@@ -194,8 +195,9 @@ A `DeviceServer` built with `.modbus = true` takes the Modbus server first and
 lists `/telemetry/modbus.bin` after the telemetry's files:
 
 ```cpp
-tcp::DeviceServer<model, {.files = 1, .modbus = true}> server{
-    modbus, resource::file("/logs/events.csv", eventLog)};
+tcp::DeviceServer<model, {.files = 2, .modbus = true}> server{
+    modbus, resource::file(telemetry::protocol::identity::path, identity),
+    resource::file("/logs/events.csv", eventLog)};
 ```
 
 Without a `DeviceServer`, put `modbus.file()` in the application's own file

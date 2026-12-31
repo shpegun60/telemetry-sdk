@@ -44,6 +44,12 @@ TREE_HEADERS = [TREE / name for name in ("Telemetry.hpp", "adc/Adc.hpp", "adc/Ad
 # The device server's owner loop: the tcp README's block is the example's marked region.
 LOOP = ROOT / "examples/device_server_loop"
 LOOP_README = ROOT / "lib/integration/tcp/README.md"
+# The examples that begin a firmware, and where each takes its chip's number. What runs on a
+# computer alone may have a constant ID; its page says that a board must not.
+CHIP_IDS = {"device_integration/Api.cpp": "device_integration/README.md",
+            "device_server_loop/Loop.cpp": "device_server_loop/Loop.cpp",
+            "nucleo_h7s3l8/Protocol.hpp": "nucleo_h7s3l8/main.cpp"}
+CONSTANT_IDS = {"device_types/device.cpp": "device_types/README.md"}
 
 
 def sha256(path):
@@ -98,6 +104,27 @@ def check_loop_parity():
     if not block or not code or block[1] + "\n" != code[1]:
         raise RuntimeError("The tcp README's loop differs from examples/device_server_loop/Loop.cpp")
     return hashlib.sha256(code[1].encode("utf-8")).hexdigest()
+
+
+def check_identities():
+    """No example goes back to one ID in every board, or to none."""
+    examples = ROOT / "examples"
+    text = {path.relative_to(examples).as_posix(): path.read_text(encoding="utf-8")
+            for path in examples.rglob("*") if path.suffix in (".cpp", ".hpp", ".md")}
+    serving = {name for name, source in text.items()
+               if re.search(r"resource::file\(\s*(?:[\w:]*identity|id)::path", source)}
+    if serving != CHIP_IDS.keys() | CONSTANT_IDS.keys():
+        raise RuntimeError("Examples that serve identity.bin changed: " +
+                           ", ".join(sorted(serving ^ (CHIP_IDS.keys() | CONSTANT_IDS.keys()))))
+    for name, number in CHIP_IDS.items():
+        sets = re.findall(r"\bidentity\.set\(\s*(?:\w+::)*(\w+)?", text[name])
+        if sets != ["hexId"]:
+            raise RuntimeError(name + ": the ID is not made from the chip's number with hexId()")
+        if not re.search(r"\{HAL_GetUIDw0\(\), HAL_GetUIDw1\(\), HAL_GetUIDw2\(\)\}", text[number]):
+            raise RuntimeError(number + " does not read the chip's number")
+    for name, page in CONSTANT_IDS.items():
+        if "never a constant" not in " ".join(text[page].split()):
+            raise RuntimeError(page + " does not say that a board's ID is never a constant")
 
 
 def main():
@@ -161,6 +188,7 @@ def main():
         if {path.stem for path in EXAMPLES.glob("*.cpp")} != set(SUPPORT):
             raise RuntimeError("User-guide example coverage changed")
         check_first_program()
+        check_identities()
         report["readme_ordinary_class_lf_sha256"] = check_front_page_parity("OrdinaryClass")
         report["readme_quickstart_lf_sha256"] = check_front_page_parity("QuickStart")
         report["tcp_readme_loop_sha256"] = check_loop_parity()

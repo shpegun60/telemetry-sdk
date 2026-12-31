@@ -46,7 +46,9 @@ Things to know about some of these files:
   A host writes `session.bin` before it reads `read-many.bin` and `batch.bin`:
   until then they may still name the session of the host before.
 - **Identity file.** An `IdentityFile` that was never `set()` serves an empty
-  file. A host reads it to its end and takes no bytes as no identity.
+  file. A host reads it to its end and takes no bytes as no identity. The ID in it
+  is the chip's own number, or one given at production, and never the same in every
+  board ([why, and how](user/GettingStarted.md#step-11-say-which-device-it-is)).
 - **Mailbox path.** Several RPC sessions may each serve `/telemetry/rpc.bin` at
   index 0 of their own file view ([RpcSessionsV1.md](RpcSessionsV1.md)).
 
@@ -108,8 +110,9 @@ request. A late reply to a file request of that host that comes after it has not
 to tell it by: it fails this opening, and the next one succeeds. A list of the files
 asked for again goes to the device from the second file on, and the first, known from
 the connection's own list, is put back: a firmware with an SDK before 1.1.0 takes a
-list from the start for the next host. A
-serial link never looks for `identity.bin`. A
+list from the start for the next host. The
+transport itself does not look for `identity.bin`; a `ConnectionSession` over it reads
+the identity once it is connected, as over TCP. A
 descriptor that is missing, unreadable or rejected leaves the files open
 (`filesOnly()`, `filesOnlyReached()`); a capability file that is malformed or does
 not match the Descriptor is a `Refusal::Capability`.

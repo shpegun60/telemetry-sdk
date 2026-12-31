@@ -12,7 +12,7 @@ complete requests from UART or TCP. The program runs on the host: instead of a d
 | [Device.hpp](Device.hpp), [Device.cpp](Device.cpp) | Two configuration blocks, value validation, the state change, call counters |
 | [Api.hpp](Api.hpp) | The application's runtime API: native calls, IDs, byte spans, the stream receiver |
 | [Api.cpp](Api.cpp) | The single owner, the `device` group in `Model{...}`, handles, the Workspace, the resource providers and routing |
-| [main.cpp](main.cpp) | A host client and the checks of the native/encoded/resource/stream paths |
+| [main.cpp](main.cpp) | A host client and the checks of the native/encoded/resource/stream paths; in firmware, your start-up code and tasks |
 | [CMakeLists.txt](CMakeLists.txt) | A separate executable of the example with the library's compiled sources it needs |
 
 The model is one group `device` of the group tree: Fields, Commands and Services together.
@@ -162,8 +162,8 @@ for example, a too small WRITE reply does not call the provider.
 
 ## The resource provider and file paths
 
-`resource::filesystem()` has two flat labels: `/device/version.bin` and
-`/device/note.bin`. The slashes are part of the label; there is no tree, directory traversal or runtime
+`resource::filesystem()` has three flat labels: `/device/version.bin`,
+`/device/note.bin` and `/telemetry/identity.bin`. The slashes are part of the label; there is no tree, directory traversal or runtime
 search by path here. LIST gives the paths in the order of the file indices. STAT reports the
 size and the read/write flags. READ/WRITE address by index and cursor.
 
@@ -178,6 +178,20 @@ input has been consumed. This is a teaching RAM policy, without a flash commit o
 `resource::protocol::process()`. The format of the inner LIST/STAT/READ/WRITE
 is kept unchanged. Both routes use one application receiver,
 but a resource packet contains no direct ID or direct operation header.
+
+## Which device it is
+
+`/telemetry/identity.bin` says which board this is. `main.cpp` runs on a computer and
+makes a number up; your firmware passes its chip's own, once, before the first request:
+
+```cpp
+// An STM32's number, another one in every chip: the one place to change for another chip.
+const std::array<std::uint32_t, 3> chip{HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2()};
+app::api::identify(std::as_bytes(std::span(chip)));
+```
+
+What a client does with it, why it is never a constant, and what to do on a chip without
+a number: [Which device it is](../../doc/user/GettingStarted.md#step-11-say-which-device-it-is).
 
 <a id="замінити-host-feeder-на-uarttcp-callback"></a>
 
@@ -209,7 +223,8 @@ synchronization in the business class before the encoded return.
 `main.cpp` checks all four forms of a Field in a shared table, native and
 encoded access, canonical bytes, validation before/after the callback, applying
 two configs with one Command, zero/one aggregate argument in Commands/Services,
-repeating commands, LIST/STAT/READ/WRITE with partial consumption and a capacity refusal.
+repeating commands, LIST/STAT/READ/WRITE with partial consumption and a capacity refusal,
+and that the device's ID is the number it was given.
 The stream checks feed a split prefix, a split payload, two complete frames in one
 chunk, a frame one byte at a time, invalid lengths, a reset after incomplete input and
 verify the exact reply bytes and counters. The host result confirms these paths;

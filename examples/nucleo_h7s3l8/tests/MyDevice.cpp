@@ -37,12 +37,13 @@ void filesAndLimits(Client& client)
 	{
 		const auto packet = h.reply();
 		const auto reply = rc::parseList(input(packet));
-		CHECK(reply && reply.response.paths.size() == 5 && reply.response.eof);
+		CHECK(reply && reply.response.paths.size() == 6 && reply.response.eof);
 		auto path = reply.response.paths.begin();
 		CHECK(*path++ == "/telemetry/descriptor.bin");
 		CHECK(*path++ == "/telemetry/session.bin");
 		CHECK(*path++ == "/telemetry/read-many.bin");
 		CHECK(*path++ == "/telemetry/batch.bin");
+		CHECK(*path++ == "/telemetry/identity.bin");
 		CHECK(*path == "/device/version.bin");
 	}
 	client.connect(5);
@@ -212,6 +213,9 @@ Client client; // no heap, and too large for a small stack
 
 int main()
 {
+	nucleo_demo::readCalibration();
+	// The board switches its caches on here. Whoever reads the chip's own area after that fails.
+	fakeCalibration[0] = fakeCalibration[1] = 0;
 	nucleo_demo::begin();
 	CHECK((GPIOD->outputs & (GPIO_PIN_10 | GPIO_PIN_13)) == (GPIO_PIN_10 | GPIO_PIN_13));
 	filesAndLimits(client);

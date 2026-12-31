@@ -107,6 +107,7 @@ The [user guide](user/README.md) compares these routes on one diagram.
 | The canonical codec, Workspace/Lease, scratch and overlap | [Codec and Workspace](user/CodecAndWorkspace.md) |
 | All callback/binding forms, exact/As access, enums, iteration and slots | [Native API](user/NativeApi.md) |
 | Custom files, providers and cursors | [Resource files](user/Resources.md) |
+| To give each board an ID of its own | [Which device it is](user/GettingStarted.md#step-11-say-which-device-it-is) |
 | The Model descriptor, Values, fingerprint and whole-token READ | [Descriptor and Values](user/DescriptorAndValues.md) |
 | LIST/STAT/READ/WRITE/SAVE, framing and transport integration | [Transport and resources](user/TransportAndResources.md) |
 | Typed remote calls, retry and caller-owned result decode | [RpcClient v1](RpcClientV1.md) |

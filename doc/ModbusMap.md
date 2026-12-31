@@ -193,6 +193,8 @@ tcp::DeviceServer<model, {.files = 1, .modbus = true}> server{modbus, resource::
 const auto reply = modbus.serveTcp(request, replyBuffer); // the bytes to send back; empty for none
 ```
 
+A device also serves its identity: [Which device it is](user/GettingStarted.md#step-11-say-which-device-it-is).
+
 **Pins, a scope, a scale.** Each option is optional:
 
 ```cpp

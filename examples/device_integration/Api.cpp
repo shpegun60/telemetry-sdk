@@ -9,6 +9,7 @@
  */
 
 #include "Api.hpp"
+#include <integration/telemetry/v3/IdentityFile.hpp>
 #include <telemetry/Telemetry.hpp>
 #include <resource/Resource.hpp>
 #include <resource/protocol/Protocol.hpp>
@@ -123,8 +124,11 @@ private:
 constexpr std::array versionBytes{std::byte{1}, std::byte{0}, std::byte{0}, std::byte{0}};
 constexpr resource::BytesFile versionFile{versionBytes};
 constinit NoteFile noteFile;
+constinit resource::telemetry::v3::IdentityFile identity;
+// At the end, so that the files before it keep their positions.
 constexpr auto files = resource::filesystem(resource::file("/device/version.bin", versionFile),
-                                            resource::file("/device/note.bin", noteFile));
+                                            resource::file("/device/note.bin", noteFile),
+                                            resource::file(ts::protocol::identity::path, identity));
 
 std::uint32_t get32(Input bytes, std::size_t offset) noexcept
 {
@@ -198,6 +202,13 @@ WriteStatus writeDisplay(const DisplayConfig& value) noexcept
 Diagnostics diagnostics() noexcept
 {
 	return {device.counters(), noteFile.reads, noteFile.writes};
+}
+
+bool identify(Input chipNumber) noexcept
+{
+	std::array<char, ts::protocol::identity::maxText> text{};
+	return identity.set(ts::protocol::identity::hexId(chipNumber, text), "Sampler", "SAMPLER-1",
+	                    "1.0");
 }
 
 PacketReply onCompletePacket(Input body, Output response) noexcept

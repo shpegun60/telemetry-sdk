@@ -39,3 +39,6 @@ cmake --build build/device-types
 ```
 
 The compiler stops at `device_.room.Temperature`, and the build names the two places that use the limit.
+
+This thermostat is a program on a computer, so its ID, `TH-0042`, is a constant. A real device takes its chip's own number and
+never a constant: [which device it is](../../doc/user/GettingStarted.md#step-11-say-which-device-it-is).

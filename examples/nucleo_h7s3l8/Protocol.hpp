@@ -9,12 +9,14 @@
 #define TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_PROTOCOL_HPP
 #pragma once
 #include <integration/tcp/DeviceServer.hpp>
+#include <integration/telemetry/v3/IdentityFile.hpp>
 #include <resource/BytesFile.hpp>
 #include <telemetry/Telemetry.hpp>
 #include <telemetry/descriptor/Descriptor.hpp>
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <span>
 
 #ifndef TELEMETRY_NUCLEO_READ_MANY
 #define TELEMETRY_NUCLEO_READ_MANY 0
@@ -84,6 +86,11 @@ namespace nucleo_demo {
 #if TELEMETRY_NUCLEO_MY_DEVICE
 inline constexpr const auto& model = my_device::model;
 
+inline void readCalibration() noexcept
+{
+	my_device::AdcInput::readCalibration();
+}
+
 inline void begin() noexcept
 {
 	my_device::begin();
@@ -97,6 +104,9 @@ inline void poll(std::uint32_t now) noexcept
 	my_device::poll(now);
 }
 #else
+inline void readCalibration() noexcept
+{}
+
 inline void begin() noexcept
 {}
 
@@ -199,16 +209,27 @@ inline constexpr std::array<std::byte, 4> versionBytes{std::byte{1}, std::byte{0
                                                        std::byte{0}};
 inline constexpr resource::BytesFile versionFile{versionBytes};
 
+// Which board this is, served as /telemetry/identity.bin. main.cpp gives it the
+// chip's own number; until then the file is empty and the board has no ID.
+inline resource::telemetry::v3::IdentityFile identity;
+
+inline bool identify(std::span<const std::byte> chipNumber) noexcept
+{
+	std::array<char, telemetry::protocol::identity::maxText> text{};
+	return identity.set(telemetry::protocol::identity::hexId(chipNumber, text), "NUCLEO-H7S3L8",
+	                    "STM32H7S3L8");
+}
+
 // The largest frame body of the serial profile (integration/serial/Profile.hpp):
 // every request and reply fits one.
 inline constexpr std::size_t frameBodyBytes = 2048;
 
 // The SDK's DeviceServer fed whole frames: the profile every SDK host opens -
-// /telemetry/descriptor.bin, session.bin, read-many.bin, batch.bin - then the
-// demo's /device/version.bin. A host writes its session to session.bin; the
-// next host's write starts a new connection.
+// /telemetry/descriptor.bin, session.bin, read-many.bin, batch.bin - then
+// identity.bin and the demo's /device/version.bin. A host writes its session to
+// session.bin; the next host's write starts a new connection.
 using Server = telemetry::integration::tcp::DeviceServer<
-    model, {.rxBytes = frameBodyBytes, .txBytes = frameBodyBytes, .files = 1}>;
+    model, {.rxBytes = frameBodyBytes, .txBytes = frameBodyBytes, .files = 2}>;
 
 // One frame in, its reply (or none) out, counting what the demo publishes in
 // device/Status. The server lives at a stable address for the whole run.
@@ -254,7 +275,8 @@ private:
 		return 0;
 	}
 
-	Server server_{resource::file("/device/version.bin", versionFile)};
+	Server server_{resource::file(telemetry::protocol::identity::path, identity),
+	               resource::file("/device/version.bin", versionFile)};
 };
 } // namespace nucleo_demo
 #endif // TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_PROTOCOL_HPP

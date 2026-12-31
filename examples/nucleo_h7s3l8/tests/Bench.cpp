@@ -268,6 +268,7 @@ Client client; // no heap, and too large for a small stack
 
 int main()
 {
+	nucleo_demo::readCalibration();
 	nucleo_demo::begin();
 	CHECK((ts::call<device, "motor/SpeedWindow">(WindowRequest{1})).status() ==
 	      ServiceStatus::Busy);

@@ -215,7 +215,7 @@ inline std::uint32_t HAL_ADC_GetValue(const ADC_HandleTypeDef* adc) noexcept
 }
 
 // The two readings ST leaves in every chip, at 30 and 130 degrees Celsius.
-inline constexpr std::uint16_t fakeCalibration[2]{940, 1240};
+inline std::uint16_t fakeCalibration[2]{940, 1240};
 #define TEMPSENSOR_CAL1_ADDR (&fakeCalibration[0])
 #define TEMPSENSOR_CAL2_ADDR (&fakeCalibration[1])
 #define TEMPSENSOR_CAL1_TEMP 30L

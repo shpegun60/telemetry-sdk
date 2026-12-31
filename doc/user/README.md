@@ -95,6 +95,7 @@ project sources are in the [examples](../../examples/user_guide/README.md).
 | Local and global IDs, iteration and indexes (the internal engine) | [Tables and catalogs](../TablesAndCatalogs.md) | [Native.cpp](../../examples/user_guide/Native.cpp) |
 | Model, TypeRegistry, runtime view and encoded buffers | [Model](Model.md), [Codec and Workspace](CodecAndWorkspace.md) | [Encoded.cpp](../../examples/user_guide/Encoded.cpp) |
 | Declare an array of files and your own provider, choose paths | [Resource files](Resources.md) | [Resources.cpp](../../examples/user_guide/Resources.cpp) |
+| Give each board an ID of its own | [Which device it is](GettingStarted.md#step-11-say-which-device-it-is) | [Loop.cpp](../../examples/device_server_loop/Loop.cpp) |
 | LIST, STAT, READ, WRITE, SAVE, partial transfer and the cursor | [Resource files](Resources.md), [protocol](../../lib/resource/protocol/README.md) | [Resources.cpp](../../examples/user_guide/Resources.cpp) |
 | Take a UART or TCP frame and reach the Model without files | [Transport and resources](TransportAndResources.md) | [Encoded.cpp](../../examples/user_guide/Encoded.cpp) |
 | Descriptor and Values, decoding in a browser | [Descriptor and Values](DescriptorAndValues.md) | [Clients](https://github.com/shpegun60/telemetry-ux/blob/a336b8c2984d5adf235b0791b545a37d3da3cc8b/examples/structured_client/README.md) |

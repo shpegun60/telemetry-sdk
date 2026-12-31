@@ -64,6 +64,8 @@ int main(int argc, char** argv)
 		           : 1;
 	}
 
+	// This one is a program on a computer. A board takes its chip's own number and never a
+	// constant: doc/user/GettingStarted.md, step 11.
 	resource::telemetry::v3::IdentityFile identity;
 	(void)identity.set("TH-0042", "Thermostat, kitchen", "TH1", FIRMWARE == 1 ? "1.0" : "2.0");
 	Server server{resource::file(telemetry::protocol::identity::path, identity)};

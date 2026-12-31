@@ -41,6 +41,7 @@ inline void slowSetter() noexcept
 // - AdcInput(port, pin, channel): A pin and the ADC1 channel it leads to.
 // - volts(): The voltage at the input.
 // - celsius(): The chip's temperature; only for ADC_CHANNEL_TEMPSENSOR.
+// - readCalibration(): Called by main.cpp, once and before the caches are on.
 // - beginAll()/pollAll(): Called by the example's own loop.
 class AdcInput {
 public:
@@ -63,12 +64,17 @@ public:
 
 	[[nodiscard]] float celsius() const noexcept
 	{
-		// ST measured this very chip at two temperatures and left both readings in it.
 		constexpr float lowTemperature = TEMPSENSOR_CAL1_TEMP;
 		constexpr float highTemperature = TEMPSENSOR_CAL2_TEMP;
-		const float low = *TEMPSENSOR_CAL1_ADDR;
-		const float high = *TEMPSENSOR_CAL2_ADDR;
-		return lowTemperature + (counts_ - low) * (highTemperature - lowTemperature) / (high - low);
+		return lowTemperature + (counts_ - lowCounts_) * (highTemperature - lowTemperature) /
+		                            (highCounts_ - lowCounts_);
+	}
+
+	// ST measured this very chip at two temperatures and left both readings in it.
+	static void readCalibration() noexcept
+	{
+		lowCounts_ = *TEMPSENSOR_CAL1_ADDR;
+		highCounts_ = *TEMPSENSOR_CAL2_ADDR;
 	}
 
 	static void beginAll() noexcept
@@ -147,6 +153,8 @@ private:
 		HAL_GPIO_Init(port_, &gpio);
 	}
 
+	inline static float lowCounts_ = notRead;
+	inline static float highCounts_ = notRead;
 	inline static AdcInput* first_ = nullptr;
 	inline static AdcInput* current_ = nullptr;
 	inline static ADC_HandleTypeDef adc_{};

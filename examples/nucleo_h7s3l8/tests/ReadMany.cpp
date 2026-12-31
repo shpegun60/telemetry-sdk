@@ -187,12 +187,13 @@ void discover(demo::Protocol& protocol, std::uint32_t session)
 	std::array<std::byte, 256> response{};
 	const auto written = protocol.dispatch(list(), response, 0);
 	const auto parsed = rc::parseList(Input{response}.first(written));
-	CHECK(parsed && parsed.response.eof && parsed.response.paths.size() == 5);
+	CHECK(parsed && parsed.response.eof && parsed.response.paths.size() == 6);
 	auto path = parsed.response.paths.begin();
 	CHECK(*path++ == "/telemetry/descriptor.bin");
 	CHECK(*path++ == "/telemetry/session.bin");
 	CHECK(*path++ == "/telemetry/read-many.bin");
 	CHECK(*path++ == "/telemetry/batch.bin");
+	CHECK(*path++ == "/telemetry/identity.bin");
 	CHECK(*path == "/device/version.bin");
 	CHECK(writeSession(protocol, session) == resource::Status::Ok);
 	CHECK(capability(protocol).session == session);

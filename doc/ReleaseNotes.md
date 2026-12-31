@@ -13,9 +13,9 @@ A later version of the same major number, `1.6.0` for one, may rename it, change
 this file then says what to write instead. Everything else keeps its promise. Once the comment no
 longer says so, the thing is frozen like the rest and stays so.
 
-## 1.5.0: a serial port that holds nobody up
+## 1.5.0: a serial port that holds nobody up, and a board that says which one it is
 
-Compatible: no call, no header and no wire format changes. A Qt program with a serial port changes nothing and has
+Compatible: no call, no header and no wire format is taken away or changed. A Qt program with a serial port changes nothing and has
 this after its next build.
 
 **A program no longer stands still while a serial port opens.** The port of `SerialTransport` has a thread of its own:
@@ -48,6 +48,15 @@ program waits.
 target again, until the program was started anew. `giveUpRecovery()` lets the next connection be to any device: call it where a person connects
 ([more](client/QtConnectionSession.md)). `lastError()` names it where it said "Reconnect the previous peer to finish session recovery". Code that tries
 again by itself does not call it and looks for the device that went.
+
+**A device made from an example says which one it is.** The [server loop](../examples/device_server_loop/README.md), the
+[device integration](../examples/device_integration/README.md) and the [NUCLEO](../examples/nucleo_h7s3l8/my_device/README.md)
+examples serve `/telemetry/identity.bin` with the chip's own number as the ID; they served none. Look into the firmware you
+made from one: without an ID a program does not know your board again, and with one ID in every board it takes them all for one
+device ([what to write](user/GettingStarted.md#step-11-say-which-device-it-is)).
+
+The NUCLEO example reads the calibration of the chip's thermometer there too, once and before the caches are switched on, as ST's
+HAL asks of that area. It read it at every read of the temperature.
 
 New: `ConnectionSession::giveUpRecovery()` and `target()`; `qt/SerialPorts.hpp`; and for a medium of your own that says its failures in its own words, the protected
 `LinkTransport::setOptions()`, `Texts::unsolicitedFrame` and `malformedFrame`, and `SessionTransport::unanswered()`.

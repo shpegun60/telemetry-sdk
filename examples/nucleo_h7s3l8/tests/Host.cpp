@@ -1,5 +1,6 @@
 /* Actual board DeviceServer/ServerLoop and real COBS fixed pools, no HAL. MIT. */
 #include "Harness.hpp"
+#include <string_view>
 
 namespace {
 std::array<std::byte, 32> readRequest(std::uint32_t session, std::uint32_t id)
@@ -133,12 +134,13 @@ void descriptorAndProfile()
 	{
 		const auto packet = h.reply();
 		const auto reply = rc::parseList(input(packet));
-		CHECK(reply && reply.response.paths.size() == 5 && reply.response.eof);
+		CHECK(reply && reply.response.paths.size() == 6 && reply.response.eof);
 		auto i = reply.response.paths.begin();
 		CHECK(*i++ == "/telemetry/descriptor.bin");
 		CHECK(*i++ == "/telemetry/session.bin");
 		CHECK(*i++ == "/telemetry/read-many.bin");
 		CHECK(*i++ == "/telemetry/batch.bin");
+		CHECK(*i++ == "/telemetry/identity.bin");
 		CHECK(*i == "/device/version.bin");
 	}
 	const auto stat = rc::makeStat(request, 0);
@@ -211,6 +213,34 @@ void descriptorAndProfile()
 	CHECK(nucleo_demo::counter() == UINT64_MAX && nucleo_demo::status.demonstration);
 }
 
+// The ID the board serves is the number main.cpp read from its chip: another
+// chip, another ID. Before main.cpp gave it one the board has none.
+void whichBoard()
+{
+	Harness h;
+	const auto served = [&h](std::string_view id) {
+		std::array<std::byte, 32> request{};
+		const auto read = rc::makeRead(request, 4, 0);
+		h.request(Input{request}.first(read.written));
+		const auto packet = h.reply();
+		const auto reply = rc::parseRead(input(packet));
+		CHECK(reply && reply.response.status == resource::Status::Ok && reply.response.eof);
+		if (id.empty())
+			return reply.response.data.empty();
+		telemetry::protocol::identity::Identity found;
+		return telemetry::protocol::identity::parse(reply.response.data, found) ==
+		           telemetry::protocol::identity::Problem::None &&
+		       found.id == id && found.name == "NUCLEO-H7S3L8" && found.model == "STM32H7S3L8";
+	};
+	CHECK(served(""));
+	std::array<std::uint32_t, 3> chip{0x00340021, 0x32335104, 0x36393538};
+	CHECK(nucleo_demo::identify(std::as_bytes(std::span(chip))));
+	CHECK(served("210034000451333238353936"));
+	chip[0] = 0x00340022;
+	CHECK(nucleo_demo::identify(std::as_bytes(std::span(chip))));
+	CHECK(served("220034000451333238353936"));
+}
+
 void damagedFramesAndSendFailure()
 {
 	Harness h;
@@ -240,6 +270,7 @@ int main()
 {
 	orderedBarrier();
 	descriptorAndProfile();
+	whichBoard();
 	damagedFramesAndSendFailure();
 	std::printf("NUCLEO H7S host checks=%u passed, fixed pools, hardware=0\n", checks);
 }

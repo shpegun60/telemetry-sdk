@@ -96,6 +96,11 @@ Diagnostics diagnostics() noexcept;
 // The response is encoded into caller-owned storage before returning.
 PacketReply onCompletePacket(Input body, Output response) noexcept;
 
+// Which device this is: /telemetry/identity.bin. Call it once, at the start, with the
+// chip's own number, another one in every chip (README.md, "Which device it is").
+// Until then the file is empty and the device has no ID.
+bool identify(Input chipNumber) noexcept;
+
 inline constexpr std::size_t MaxBodyBytes = 128;
 // Sink must consume/copy the complete framed reply synchronously. It must not
 // retain this borrowed span or recursively call feed() on the same receiver.
