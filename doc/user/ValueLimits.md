@@ -14,6 +14,8 @@ refuses a value only where its own code does - a setter, or `.check()` on a
 Field bound to a variable. A Field bound to a variable with a `range()` and
 no `.check()` stores a value outside the range and answers `Applied`.
 
+They cost flash, on an array more than one expects: [what a Field's options cost](../FlashCost.md).
+
 Nothing is invented. A limit exists only where it is written; with
 `TELEMETRY_VALUE_LIMITS` set to 0 in the project's `telemetry_config.hpp`
 none reaches the image, and the descriptor is that of the same model

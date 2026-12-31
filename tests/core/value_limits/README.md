@@ -46,6 +46,21 @@ what the producer writes and what the three decoders read. No board is used.
   without them. The group-tree suite holds the path indices that overflow
   `std::size_t` (host and ARM).
 
+## What the options cost
+
+[`cost.py`](cost.py) measures what [FlashCost](../../../doc/FlashCost.md) says: it links a `DeviceServer` for a Cortex-M7 with a plain
+Field, with one and with twenty more, plain and with each option, and tells from the images' symbols what each Field takes and
+what is paid once. It checks nothing and is not part of CI.
+
+```sh
+python3 tests/core/value_limits/cost.py --cxx arm-none-eabi-g++ --build-dir /tmp/option-cost
+```
+
+`--lto`, `--optimization=-O2`, `--served streamed` (a `Descriptor` read piece by piece) and
+`--define TELEMETRY_VALUE_LIMITS=0` measure other builds; `summary.json` has every image.
+
+## The check
+
 ```sh
 python3 tests/core/value_limits/run.py --cxx g++ --build-dir /tmp/value-limits
 python3 tests/core/value_limits/run.py --cxx clang++-18 --sanitize --build-dir /tmp/value-limits-san

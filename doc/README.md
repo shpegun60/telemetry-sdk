@@ -99,6 +99,7 @@ The [user guide](user/README.md) compares these routes on one diagram.
 | A Field directly on a variable, without a getter and setter | [Fields bound to variables](user/FieldsBoundToVariables.md) |
 | Only the parts of the SDK you need beside your own code and transport | [Using only what you need](user/UsingOnlyWhatYouNeed.md) |
 | Range, unit and default value in the descriptor | [Value limits](user/ValueLimits.md) |
+| What a Field and its options cost in flash | [Flash cost](FlashCost.md) |
 | The Request and the result of an application action | [Commands](user/Commands.md) |
 | Request/Response, Service statuses and the reply payload | [Services](user/Services.md) |
 | Local tables, packed IDs and the internal catalog engine under the tree | [Tables and catalogs](TablesAndCatalogs.md) |

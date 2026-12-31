@@ -20,6 +20,9 @@ Compatible: no call, no header and no wire format changes.
 - `SerialTransport::open()` called again while the device was still being found out: the time of the first request went on and
   could end the new opening, a slow port's above all, with "No answer on COM7". Each opening has its own time now. A
   `ConnectionSession` was not affected: it takes a new transport for each connection.
+- A Field with a unit, a range, a default or a step has the code of a Field without, where each kind had its own: 40 bytes of
+  flash less for a `float` and 194 for a `float[64]`, once for each group that has both.
+- [What a Field and its options cost in flash](FlashCost.md), measured, and what to do where flash is short.
 
 ## 1.5.0: a serial port that holds nobody up, and a board that says which one it is
 
