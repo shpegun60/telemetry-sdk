@@ -469,11 +469,20 @@ private:
 		}
 	}
 
+	// What a row calls is made from the binding alone: a Field with a unit or a
+	// range has the code of one without.
+	template<class Definition>
+	static consteval FieldEntry::Read reader() noexcept
+	{
+		return &readOne<FieldDefinition<typename Definition::GetterBinding>>;
+	}
+
 	template<class Definition>
 	static consteval FieldEntry::Write writer() noexcept
 	{
 		if constexpr (Definition::writable)
-			return &writeOne<Definition>;
+			return &writeOne<FieldDefinition<typename Definition::GetterBinding,
+			                                 typename Definition::SetterBinding>>;
 		else
 			return nullptr;
 	}
@@ -494,7 +503,7 @@ private:
 		return std::array<FieldEntry, staticSize>{{FieldEntry{
 		    detail::ErasedBinding<typename Definitions::GetterBinding>::context(
 		        std::get<I>(definitions_).getter_),
-		    &readOne<Definitions>, writeContext(std::get<I>(definitions_)), writer<Definitions>(),
+		    reader<Definitions>(), writeContext(std::get<I>(definitions_)), writer<Definitions>(),
 		    std::get<I>(definitions_).name(), wireSize<typename Definitions::Value>,
 		    requiredReadScratch<Definitions>, requiredWriteScratch<Definitions>}...}};
 	}
