@@ -150,7 +150,7 @@ another way (jumper for the 5 V source, ST's manual UM3276) and pull the cable.
   the client, `NUCLEO-H7S3L8`, stands in [Protocol.hpp](../Protocol.hpp).
 - **Room.** Of 65,536 bytes of flash the build takes 39,196 and leaves 26,340; of
   466,944 bytes of RAM it takes 29,516. The
-  four lines of this page cost 1,332 bytes of flash together.
+  four lines of this page cost 1,076 bytes of flash together.
 - **Taken pins.** PD8 and PD9 are the serial port, PD10 and PD13 the two lamps, PB7 the red one.
   Lamps and the button (PC13, low while pressed) are named in ST's `Drivers/BSP/STM32H7RSxx_Nucleo`.
 - **Nothing is kept.** A setting is back at its first value after a reset.
