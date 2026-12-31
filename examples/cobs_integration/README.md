@@ -14,7 +14,7 @@ COBS encoder, decoder, CRC, storage or the telemetry codec.
 | --- | --- |
 | [main.cpp](main.cpp) | Two endpoints, sender/busy callbacks, RX in pieces, Direct and Resource requests, ownership checks |
 | [CMakeLists.txt](CMakeLists.txt) | A build with an explicitly given COBS checkout; the dependency is not added to the telemetry core |
-| [Api.cpp](../device_integration/Api.cpp) | The Device, the Model, the files and the handler of one complete application body |
+| [Api.cpp](../device_integration/Api.cpp) | The Device, the Model, the files and the handler of one complete application body; firmware gives it the [chip's number](../device_integration/README.md#which-device-it-is) at the start |
 | [Device.cpp](../device_integration/Device.cpp) | The application rules and the state change |
 | [Transport guide](../../doc/user/COBSIntegration.md) | Step-by-step connection to your own program and UART |
 

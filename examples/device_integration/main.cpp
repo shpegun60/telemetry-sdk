@@ -9,10 +9,12 @@
  */
 
 #include "Api.hpp"
+#include <wire/IdentityWire.hpp>
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace {
@@ -131,6 +133,18 @@ Bytes invoke(api::Input body)
 	return Bytes(output.begin(), output.begin() + reply.written);
 }
 
+// The ID a client reads from identity.bin, file index 2; empty without one.
+std::string servedId()
+{
+	namespace id = telemetry::protocol::identity;
+	const auto reply = invoke(resourceRead(2));
+	check(reply.size() >= 13 && reply[1] == std::byte{0} && reply[10] == std::byte{1});
+	id::Identity found;
+	const auto problem = id::parse(api::Input{reply}.subspan(13), found);
+	check(problem == id::Problem::None || problem == id::Problem::Empty);
+	return std::string(found.id);
+}
+
 void directStatus(api::Input reply, api::Dispatch dispatch, std::uint8_t endpoint = 0)
 {
 	check(reply.size() >= 3 && reply[0] == static_cast<std::byte>(api::Route::Direct));
@@ -166,6 +180,16 @@ int main()
 	using api::CommandId;
 	using api::ServiceId;
 	using api::Dispatch;
+
+	// Which device it is. This computer has no chip's number, so two are made up here.
+	// Firmware passes the number of its chip: README.md, "Which device it is".
+	std::array chip{std::byte{0x21}, std::byte{0x00}, std::byte{0x34}, std::byte{0x00},
+	                std::byte{0x04}, std::byte{0x51}, std::byte{0x33}, std::byte{0x32},
+	                std::byte{0x38}, std::byte{0x35}, std::byte{0x39}, std::byte{0x36}};
+	check(servedId().empty());
+	check(api::identify(chip) && servedId() == "210034000451333238353936");
+	chip[0] = std::byte{0x22}; // Another chip, another device.
+	check(api::identify(chip) && servedId() == "220034000451333238353936");
 
 	// Native application calls cross readAs/writeAs inside Api.cpp.
 	std::uint32_t period = 0;
@@ -274,16 +298,16 @@ int main()
 	check(api::diagnostics().device.commands == before.device.commands + 2);
 	check(api::readPeriod(period) && period == 10);
 
-	// LIST discovers the two flat labels and their positional file indices.
+	// LIST discovers the three flat labels and their positional file indices.
 	Bytes list(10);
 	list[0] = static_cast<std::byte>(api::Route::Resource);
 	list[1] = std::byte{1}; // LIST, cursor zero
 	before = api::diagnostics();
 	reply = invoke(list);
 	check(reply[0] == std::byte{2} && reply[1] == std::byte{0});
-	check(get<std::uint64_t>(reply, 2) == 2 && reply[10] == std::byte{1});
+	check(get<std::uint64_t>(reply, 2) == 3 && reply[10] == std::byte{1});
 	check(get<std::uint16_t>(reply, 11) == reply.size() - 13);
-	const std::array paths{"/device/version.bin", "/device/note.bin"};
+	const std::array paths{"/device/version.bin", "/device/note.bin", "/telemetry/identity.bin"};
 	std::size_t offset = 13;
 	for (const char* path : paths) {
 		const auto size = get<std::uint16_t>(reply, offset);
