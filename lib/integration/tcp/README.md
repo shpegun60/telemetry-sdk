@@ -26,11 +26,22 @@ below kept for you. No socket, task or heap; size everything at compile time.
 <!-- loop:begin -->
 ```cpp
 #include <integration/tcp/DeviceServer.hpp>
+#include <integration/telemetry/v3/IdentityFile.hpp>
 namespace tcp = telemetry::integration::tcp;
+namespace id = telemetry::protocol::identity;
+
+resource::telemetry::v3::IdentityFile identity;   // which device this is
 
 // Made once, for the device's whole run.
-tcp::DeviceServer<model, {.files = 1, .pushFields = 32}> server{
-    resource::file("/logs/events.csv", eventLog)};
+tcp::DeviceServer<model, {.files = 2, .pushFields = 32}> server{
+    resource::file(id::path, identity), resource::file("/logs/events.csv", eventLog)};
+
+bool begin() {                                    // once, before the first connection
+    // The chip's own number, another one in every STM32: the one place to change for another chip.
+    const std::array<std::uint32_t, 3> chip{HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2()};
+    std::array<char, id::maxText> text{};
+    return identity.set(id::hexId(std::as_bytes(std::span(chip)), text), "Lamp", "LAMP-1", "1.0");
+}
 
 std::array<std::span<const std::byte>, 4> queue;  // chunks received and not yet taken, oldest first
 std::size_t queued = 0;                           // each chunk's storage stays valid until taken
@@ -80,11 +91,17 @@ bool received(std::span<const std::byte> chunk) { // false: full, offer it again
 
 `nowMs()`, `socketWritable()` and `socketSend()` are the application's: the
 clock, "the socket can take bytes" and the copy into the transport.
+`HAL_GetUIDw0()` to `w2()` are in ST's HAL.
 [Loop.cpp](../../../examples/device_server_loop/Loop.cpp) holds this block
 byte for byte beside fake ones, and `tests/docs/run.py` compiles it, runs it
 (two requests in one chunk and a third in the next, the socket not writable:
-all three are answered once it is) and fails when the README and the file differ.
+all three are answered once it is; another chip's number is another ID) and
+fails when the README and the file differ.
 
+- `begin()` gives the device its ID.
+  [Which device it is](../../../doc/user/GettingStarted.md#step-11-say-which-device-it-is)
+  says what a host does with it, why it is never a constant, and what to do on
+  another chip.
 - `outgoing()` gives the reply to the last request first, else a push that is
   due, else nothing; the same bytes come back until `sent()`. With
   `writable` false nothing is lost: a reply waits, a push falling due is
@@ -334,8 +351,10 @@ telemetry::integration::tcp::Server server(model.view(), workspace, profile, tab
 every unit of one firmware, so a client cannot tell two boards apart by it, nor
 keep each one's files apart. A device that serves an identity file can be:
 - **id:** unique to the unit and never changing - the MCU's unique ID
-  (`identity::hexId` formats it) or a serial number from production; letters,
-  digits, `.`, `_` and `-`, at most 64 bytes.
+  (`identity::hexId` formats it) or a serial number from production, never the
+  same in every board
+  ([why, and how to get one](../../../doc/user/GettingStarted.md#step-11-say-which-device-it-is));
+  letters, digits, `.`, `_` and `-`, at most 64 bytes.
 - **name:** what its user calls it; may be empty or change.
 - **model, firmware:** optional.
 
