@@ -1409,10 +1409,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Bound host package downloads
         uses: ./.github/actions/setup-apt
-      - name: Install the host compiler and build tools
+      - name: Host compiler and build tools, fetched only if the runner lacks one
         run: |
-          sudo apt-get update
-          sudo apt-get install -y clang-18 cmake ninja-build
+          if ! type -P clang++-18 cmake ninja; then
+            sudo apt-get update
+            sudo apt-get install -y clang-18 cmake ninja-build
+          fi
       - name: Install the project's Qt with SerialPort
         uses: ./.github/actions/setup-qt
         with:
@@ -1456,6 +1458,41 @@ jobs:
         run: |
           python3 -B tests/telemetry_cli/run.py --build-dir "$RUNNER_TEMP/telemetry-cli" \
             --qt-prefix "$QT_ROOT_DIR" --cxx /usr/bin/clang++-18 --sanitize --cmake cmake --ninja ninja
+      - name: Retain source, tool, build and runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qt-transports-read-paths
+          path: |
+            ${{ runner.temp }}/qt-transport-packages/
+            ${{ runner.temp }}/qt-read-many/
+            ${{ runner.temp }}/qt-batch/
+          if-no-files-found: error
+
+  serial-transports:
+    name: Serial transports and NUCLEO device code
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bound host package downloads
+        uses: ./.github/actions/setup-apt
+      - name: Host compiler and build tools, fetched only if the runner lacks one
+        run: |
+          if ! type -P clang++-18 cmake ninja; then
+            sudo apt-get update
+            sudo apt-get install -y clang-18 cmake ninja-build
+          fi
+      - name: Install the project's Qt with SerialPort
+        uses: ./.github/actions/setup-qt
+        with:
+          modules: qtserialport
+      - name: Check out the qualified COBS transport
+        uses: actions/checkout@v4
+        with:
+          repository: shpegun60/cobs
+          ref: da93b2fc21c9bf098e3784c15c39df84f882ee67
+          path: build/dependencies/cobs
       - name: Install the current SDK with every Qt component, sanitized
         run: |
           cmake -S . -B "$RUNNER_TEMP/ux-sdk-build" -G Ninja \
@@ -1470,7 +1507,7 @@ jobs:
         run: |
           python3 -B examples/nucleo_h7s3l8/tests/run.py --build-dir "$RUNNER_TEMP/nucleo-host" \
             --cobs-root "$GITHUB_WORKSPACE/build/dependencies/cobs" --cxx /usr/bin/clang++-18 \
-            --sanitize --cmake /usr/bin/cmake --ninja /usr/bin/ninja
+            --sanitize --cmake cmake --ninja ninja
       - name: Sanitized ReadMany UART discovery and real CLI through PTYs
         run: |
           python3 -B tests/read_many_serial/run.py --build-dir "$RUNNER_TEMP/read-many-serial" \
@@ -1485,12 +1522,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: qt-transports-read-paths
+          name: serial-transports
           path: |
             ${{ runner.temp }}/ux-sdk-prefix/share/telemetry/SDKMetadata.json
-            ${{ runner.temp }}/qt-transport-packages/
-            ${{ runner.temp }}/qt-read-many/
-            ${{ runner.temp }}/qt-batch/
             ${{ runner.temp }}/nucleo-host/
             ${{ runner.temp }}/read-many-serial/
           if-no-files-found: error
