@@ -14,7 +14,9 @@
  * the same, so a host opens it the same way. Such a link has no accept():
  * a host's write of session.bin begins its connection.
  *
- *   tcp::DeviceServer<model, {.files = 1, .pushFields = 32}> server{
+ *   resource::telemetry::v3::IdentityFile identity;     // doc/user/GettingStarted.md, step 11
+ *   tcp::DeviceServer<model, {.files = 2, .pushFields = 32}> server{
+ *       resource::file(telemetry::protocol::identity::path, identity),
  *       resource::file("/logs/events.csv", eventLog)};
  *   server.accept();                                    // a connection was accepted
  *   const auto fed = server.receive(chunk);             // fed.consumed bytes taken
