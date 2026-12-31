@@ -9,11 +9,11 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
 The API is frozen, but for what is so new that nobody has worked with it. Its comment says "May
 still change.", and [`api/unfrozen.txt`](../api/unfrozen.txt) names it. You may use it like the rest.
-A later version of the same major number, `1.5.0` for one, may rename it, change it or take it away;
+A later version of the same major number, `1.6.0` for one, may rename it, change it or take it away;
 this file then says what to write instead. Everything else keeps its promise. Once the comment no
 longer says so, the thing is frozen like the rest and stays so.
 
-## Since 1.4.0, not released yet: a serial port that holds nobody up
+## 1.5.0: a serial port that holds nobody up
 
 Compatible: no call, no header and no wire format changes. A Qt program with a serial port changes nothing and has
 this after its next build.
