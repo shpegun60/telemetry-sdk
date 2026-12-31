@@ -107,6 +107,44 @@ void slowDriver()
 	check(host.transport->locallyQuiescent(), QStringLiteral("a connection given up is closed"));
 }
 
+// Opened again while a request of the first opening waits for its answer. The next port
+// takes longer to open than that answer had, and is judged by itself alone.
+void openedAgain()
+{
+	auto& written = fake::Ports::all().written;
+	for (const bool talks : {false, true}) {
+		Host host({.talks = talks});
+		host.transport->setTimeout(300);
+		const auto before = written.load();
+		host.open(QStringLiteral("FIRST"));
+		// The link's own delimiter, then the request; its answer is waited for from the
+		// moment this thread hears that it went.
+		(void)await([&] {
+			return written > before + 1;
+		});
+		settle(50);
+		use(*host.transport, {.openMs = 900});
+		const auto next = QStringLiteral("LATER");
+		QElapsedTimer clock;
+		clock.start();
+		host.open(next);
+		const bool right = host.says(silent.arg(next));
+		const auto took = clock.elapsed();
+		check(right && took >= 900,
+		      QStringLiteral("opened again after a %1 one, a slow port has its own time (%2 ms)")
+		          .arg(talks ? QStringLiteral("talking") : QStringLiteral("silent"))
+		          .arg(took));
+	}
+	// The first has failed, and says so with the next turn of the loop: too late.
+	Host host({});
+	host.transport->setTimeout(200);
+	host.open(QString());
+	const auto next = QStringLiteral("NAMED");
+	host.open(next);
+	check(host.says(silent.arg(next)),
+	      QStringLiteral("a failure not said yet is not said of the next opening"));
+}
+
 void hungDriver()
 {
 	auto& ports = fake::Ports::all();
@@ -465,6 +503,7 @@ int main(int argc, char** argv)
 	};
 	part("threads", [] {
 		slowDriver();
+		openedAgain();
 		endedThread();
 		lostPort();
 		onePortTwice();

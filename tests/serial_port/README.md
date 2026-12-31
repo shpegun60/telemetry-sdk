@@ -38,6 +38,8 @@ needs none), nothing is told after the transport's end, and the words say what i
   said once, and the port opens again.
 - **A device that is gone**, said three times by its driver and once by the transport;
   and news that come when the next port is opening already.
+- **Opened again** while a request of the first opening waits for its answer: the next port
+  has its own time, however slowly it opens, and a failure not said yet is not said of it.
 - **One port twice**: refused at once while it is in use, waited for while it closes.
 - **A request closed in the turn that sent it** never leaves, as before the port had a
   thread.
@@ -72,7 +74,8 @@ needs none), nothing is told after the transport's end, and the words say what i
   answer, the cable, a device that still pushes and one that falls silent. An answer
   0.13 s before its request's limit is taken, a read that gets none ends as `Timeout`, and
   the reason names the port. The owner's thread must not stand still for 500 ms in any of
-  it. The port is free in the statement after `close()`, `disconnect()` and the transport's
+  it. Opened again on another port, a transport keeps nothing of the device before. The port
+  is free in the statement after `close()`, `disconnect()` and the transport's
   end.
 - `pty` (Linux): the computer's own port, over a pseudo-terminal: absent, not permitted,
   taken, a rate that is not a usual one, opened by another right after `close()`, the

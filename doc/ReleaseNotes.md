@@ -13,6 +13,14 @@ A later version of the same major number, `1.6.0` for one, may rename it, change
 this file then says what to write instead. Everything else keeps its promise. Once the comment no
 longer says so, the thing is frozen like the rest and stays so.
 
+## Since 1.5.0, not released yet
+
+Compatible: no call, no header and no wire format changes.
+
+- `SerialTransport::open()` called again while the device was still being found out: the time of the first request went on and
+  could end the new opening, a slow port's above all, with "No answer on COM7". Each opening has its own time now. A
+  `ConnectionSession` was not affected: it takes a new transport for each connection.
+
 ## 1.5.0: a serial port that holds nobody up, and a board that says which one it is
 
 Compatible: no call, no header and no wire format is taken away or changed. A Qt program with a serial port changes nothing and has

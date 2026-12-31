@@ -158,6 +158,8 @@ void SerialTransport::open(Opening opening)
 {
 	port_ = targetPort_;
 	baud_ = targetBaud_;
+	// Of the opening before, whose request may still wait for its answer.
+	answer_.stop();
 	asked_.invalidate();
 	heard_ = listed_ = false;
 	setOptions(options(port_, baud_, false));

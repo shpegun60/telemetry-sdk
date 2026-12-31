@@ -526,6 +526,44 @@ void checkLink(Tally& check)
 	              .arg(held[1])
 	              .arg(held[2]));
 
+	// Opened again on another port while a device that has listed its files owes an
+	// answer: neither that answer's time nor what is known of the device goes along.
+	{
+		bench.unplug(name);
+		bench.unplug(other);
+		bench.plug(board, {.peer = {.goodReplies = 3, .fault = Fault::Missing}});
+		bench.plug({other, QStringLiteral("Second board"), true},
+		           {.farEnd = FarEnd::Silent, .openMs = 900});
+		qt::SerialTransport again;
+		QStringList errors;
+		QObject::connect(&again, &qt::SerialTransport::transportError, &again,
+		                 [&](const QString& text) {
+			                 errors += text;
+		                 });
+		again.setTimeout(400);
+		again.setTarget(name, 115200);
+		again.open(qt::Opening::encoded(9));
+		const bool waits = await([&] {
+			return bench.requests(name) == 4;
+		});
+		settle(50);
+		again.setTarget(other, 115200);
+		QElapsedTimer clock;
+		clock.start();
+		again.open(qt::Opening::encoded(9));
+		(void)await([&] {
+			return !errors.isEmpty();
+		});
+		const auto took = clock.elapsed();
+		check(waits && errors == QStringList{qt::SerialWords::noAnswer(other, 115200)} &&
+		      took >= 900)
+		    .says(QStringLiteral("opened again on another port after %1 ms: \"%2\"")
+		              .arg(took)
+		              .arg(errors.join(QLatin1Char('|'))));
+	}
+	bench.unplug(name);
+	bench.plug(board);
+
 	// Used for its files alone, and then it sends something that nobody asked for.
 	qt::SerialTransport filesOnly;
 	QStringList said;
