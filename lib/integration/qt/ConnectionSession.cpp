@@ -1419,24 +1419,25 @@ struct ConnectionSession::Impl {
 			                            : std::move(detail));
 	}
 
+	// Of the address: which device is there nobody has looked.
+	static QString elsewhere()
+	{
+		return QStringLiteral(
+		    "The last connection ended with a request on its way, and this is not where it "
+		    "was: connect there again, or call giveUpRecovery() first");
+	}
+
 	// The session to recover is over once its peer has gone through a new
 	// opening. This named server profile serializes each client and completes
 	// old native work before allowing the next full Resource transcript; TCP
 	// closure alone never supplies this remote supersession proof. Says why
 	// that cannot be taken as shown.
-	static QString anotherPeer()
-	{
-		return QStringLiteral(
-		    "The last connection ended with a request on its way, and this is another "
-		    "device: connect to that one again, or call giveUpRecovery() first");
-	}
-
 	QString supersedeRetired()
 	{
 		if (!retired)
 			return {};
 		if (target != retiredTarget || transport->peerAddress() != retiredAddress)
-			return anotherPeer();
+			return elsewhere();
 		if (!retired->inspector.confirmQuiescence({retired->inspector.session(), true, true, true}))
 			return QStringLiteral("Previous session recovery could not be confirmed");
 		retired.reset();
@@ -1768,7 +1769,7 @@ bool ConnectionSession::connectTransport(std::unique_ptr<SessionTransport> given
 	}
 	if (state->retired && target != state->retiredTarget) {
 		state->working = false;
-		state->error = Impl::anotherPeer();
+		state->error = Impl::elsewhere();
 		state->notify();
 		return false;
 	}
@@ -1943,7 +1944,7 @@ void ConnectionSession::giveUpRecovery()
 	state->retired.reset();
 	state->retiredTarget.clear();
 	state->retiredAddress.clear();
-	if (state->error == Impl::anotherPeer())
+	if (state->error == Impl::elsewhere())
 		state->error.clear();
 	state->notify();
 }

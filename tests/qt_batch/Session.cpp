@@ -676,6 +676,8 @@ void givenUp()
 	// Not by itself: whoever tries again without a person looks for the first one.
 	CHECK(!connection.connectTcpReference(QStringLiteral("127.0.0.1"), second.port()));
 	CHECK(connection.lastError().contains(QStringLiteral("giveUpRecovery()")) &&
+	      // An address was looked at, and no device.
+	      !connection.lastError().contains(QStringLiteral("another device")) &&
 	      second.connections == 0 && connection.recoveryRequired());
 	changes = 0;
 	connection.giveUpRecovery();
