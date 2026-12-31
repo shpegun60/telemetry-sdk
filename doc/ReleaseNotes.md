@@ -22,6 +22,9 @@ Compatible: no call, no header and no wire format changes.
   `ConnectionSession` was not affected: it takes a new transport for each connection.
 - A Field with a unit, a range, a default or a step has the code of a Field without, where each kind had its own: 40 bytes of
   flash less for a `float` and 194 for a `float[64]`, once for each group that has both.
+- **Units, ranges, defaults and steps take less flash.** Build the firmware again and each number that has one is 40 bytes smaller
+  or more, an array 36 and once its own size, a `bool` or an enum with a default 100. The NUCLEO's bench device takes 59,802 bytes where
+  it took 62,354. Nothing else changes: not the code, not the RAM, not what a client reads.
 - [What a Field and its options cost in flash](FlashCost.md), measured, and what to do where flash is short.
 
 ## 1.5.0: a serial port that holds nobody up, and a board that says which one it is

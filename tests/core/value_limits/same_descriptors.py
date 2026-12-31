@@ -22,9 +22,11 @@ import random_models
 ROOT = random_models.ROOT
 MODEL = re.compile(r'^(?:static |inline |constexpr )*constexpr (?:\w+::)*(?:Model|CatalogModel) (\w+)\{', re.M)
 OPTION = re.compile(r'\)\s*\.(?:unit|range|defaultValue|step)\(|setting<')
+LIBRARY = ('telemetry/', 'integration/', 'resource/', 'wire/', 'client/', 'common/')
 # Sources that are nothing without a macro, or several programs in one.
 DEFINES = {
     'examples/device_types/device.cpp': ['FIRMWARE=1', 'FIRMWARE=2'],
+    'tests/core/value_limits/Producer.cpp': ['', 'TELEMETRY_VALUE_LIMITS=0'],
     'tests/device_server_buffers/Buffers.cpp': ['BUFFERS_CASE=%d BUFFERS_RX=2048 BUFFERS_TX=2048' % n for n in range(1, 8)],
     'tests/core/group_tree/DispatchSize.cpp': ['GROUP_TREE=1 DESCRIPTOR_SECTION=1', 'GROUP_TREE=0'],
     'tests/core/ids_and_slots/DescriptorSizeProbe.cpp': ['MODEL=0 FORM=0', 'MODEL=1 FORM=0'],
@@ -82,7 +84,8 @@ def reaching(folder):
     names = {path.name for path, source in text.items() if 'MARK_MODEL(' in source}
     while True:
         more = {path.name for path, source in text.items()
-                if any(Path(name).name in names for name in re.findall(r'^\s*#include ["<]([^">]+)[">]', source, re.M))}
+                if any(Path(name).name in names and not name.startswith(LIBRARY)
+                       for name in re.findall(r'^\s*#include ["<]([^">]+)[">]', source, re.M))}
         if more <= names:
             return sorted(path for path in text if path.suffix == '.cpp' and path.name in names)
         names |= more
