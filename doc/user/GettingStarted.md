@@ -38,6 +38,7 @@ Complete programs to copy:
 - [Step 8. Choose the access by what the code knows](#step-8-choose-the-access-by-what-the-code-knows)
 - [Step 9. Put the application and the metadata in their own files](#step-9-put-the-application-and-the-metadata-in-their-own-files)
 - [Step 10. Connect a transport or files](#step-10-connect-a-transport-or-files)
+- [Step 11. Say which device it is](#step-11-say-which-device-it-is)
 - [First integration checklist](#first-integration-checklist)
 - [Runtime ID and local tables](#runtime-id-and-local-tables)
 
@@ -406,6 +407,58 @@ the application's validation and which calls may run in an interrupt. The
 library creates no task or mutex for you and does not make reading many
 different getters atomic.
 
+## Step 11. Say which device it is
+
+A program that connects keeps things that belong to one device: copies of its
+files, recordings, a value a person typed and has not sent yet. Three things say
+something of a device, and none of them stands for another:
+
+| | It says |
+| --- | --- |
+| The descriptor's fingerprint | Whether the data and the firmware fit. Every board with this firmware has the same one |
+| The ID, in the file `/telemetry/identity.bin` | Which board it is |
+| The port or the address | Where it is connected. Another board may stand there tomorrow |
+
+After a break, what was typed comes back only to the device with the same ID. A
+device without an ID gets it offered, and a person puts it back or not. **One ID
+in every board is worse than none:** to the program they are all one device, and
+what was typed for one stands in the next. So the ID is never a constant in the
+firmware; it is the chip's own number:
+
+```cpp
+#include <integration/telemetry/v3/IdentityFile.hpp>
+namespace tcp = telemetry::integration::tcp;
+namespace id = telemetry::protocol::identity;
+
+resource::telemetry::v3::IdentityFile identity;
+tcp::DeviceServer<model, {.files = 1}> server{resource::file(id::path, identity)};
+
+// Once, at the start. An STM32's number: 96 bits, another one in every chip.
+const std::array<std::uint32_t, 3> chip{HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2()};
+std::array<char, id::maxText> text{};
+identity.set(id::hexId(std::as_bytes(std::span(chip)), text), "Lamp", "LAMP-1", "1.0");
+```
+
+- **Another chip:** only the line with `chip` changes. `hexId()` takes any bytes,
+  32 at most.
+- **A chip without a number of its own** gets one at production: a serial number
+  written into flash that a firmware update leaves alone, another one in every
+  board. It is the ID as it stands, `identity.set(serial, ...)`: letters, digits,
+  `.`, `_` and `-`, 64 at most, the first a letter or a digit. For a board whose
+  place is still erased `set()` returns false and the board has no ID, which is
+  better than one it shares.
+- **The caches:** ST's HAL for the STM32H7RS asks that this number is not read
+  through the data cache. Read it before the caches are switched on, as the
+  [NUCLEO example](../../examples/nucleo_h7s3l8/main.cpp) does.
+- **The other three texts** are the name, the model and the firmware version, for
+  people. They may be the same in many boards, and the name may
+  [change](../../lib/integration/telemetry/v3/IdentityFile.hpp).
+
+On a Cortex-M7 this takes about 1.2 KB of flash and 0.6 KB of RAM. The
+[server loop](../../examples/device_server_loop/README.md), the
+[device integration](../../examples/device_integration/README.md) and the
+[NUCLEO](../../examples/nucleo_h7s3l8/my_device/README.md) examples do it.
+
 ## First integration checklist
 
 1. The ready QuickStart builds with your compiler and runs without an error.
@@ -418,7 +471,8 @@ different getters atomic.
    transport layer is added.
 6. The transport hands over a whole packet, has bounded buffers and does not
    take one TCP or UART chunk for a whole packet.
-7. After running on your MCU, your firmware's application callbacks, tasks,
+7. A device that serves files has an ID of its own, and two boards show two.
+8. After running on your MCU, your firmware's application callbacks, tasks,
    stack and transport have been checked. The host examples do not run a HAL.
 
 Answers to common errors: [questions and diagnostics](Troubleshooting.md).

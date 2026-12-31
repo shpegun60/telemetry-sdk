@@ -89,6 +89,9 @@ JSON): take the SDK sources and the list from the same revision, and install aga
    (`-O0`) one, plus the frames of your own getters and the interrupts' exception frames; the
    [table, the margin and what was not measured](../lib/integration/tcp/README.md#the-stack-of-the-task-that-owns-the-server)
    are with the server. A stack of 1-2 KB, common for a small FreeRTOS task, is too small.
+9. **Which board it is.** Give the device an ID from the chip's own number, `HAL_GetUIDw0()` to
+   `w2()`, and never a constant: with one ID in every board they are one device to the program that
+   connects ([how](user/GettingStarted.md#step-11-say-which-device-it-is)).
 
 ## 3. What the list guarantees
 
