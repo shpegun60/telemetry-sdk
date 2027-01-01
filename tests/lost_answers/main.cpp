@@ -51,17 +51,23 @@ int main(int argc, char** argv)
 		const auto port = asked.value(at + 1);
 		const auto baud = value("--baud", QStringLiteral("115200")).toInt();
 		const auto minutes = value("--minutes", QStringLiteral("60")).toDouble();
-		const auto result = endure(
-		    [&] {
-			    auto made = std::make_unique<telemetry::integration::qt::SerialTransport>();
-			    made->setTarget(port, baud);
-			    return made;
-		    },
-		    minutes * 60, true);
-		std::printf("%s\n", result.good() ? "Good: no connection ended, and the device's own count "
-		                                    "agrees"
-		                                  : "NOT as it should be");
-		return result.good() ? 0 : 1;
+		if (baud <= 0) {
+			std::fprintf(stderr, "--baud: a number above 0\n");
+			return 2;
+		}
+		const auto wrong =
+		    endure(
+		        [&] {
+			        auto made = std::make_unique<telemetry::integration::qt::SerialTransport>();
+			        made->setTarget(port, baud);
+			        return made;
+		        },
+		        baud, minutes * 60, true)
+		        .wrong();
+		std::printf("%s\n", wrong.empty()
+		                        ? "Good: no connection ended, and the device's own count agrees"
+		                        : ("NOT as it should be: " + wrong).c_str());
+		return wrong.empty() ? 0 : 1;
 	}
 	for (const auto& [name, part] : parts) {
 		if (!asked.isEmpty() && !asked.contains(QLatin1String(name)))

@@ -19,7 +19,7 @@ python tests/lost_answers/run.py --build-dir <empty folder> --cobs-root <cobs> -
 | `slow` | a getter of two seconds, a hundred times: no reading runs twice |
 | `changes` | a write, a Command, a Service, a Batch with a write in it, a piece written to a file, SAVE, each with its answer lost, its request lost, and both: sent once, done once or never, no probe, the outcome unknown |
 | `lease` | the write that begins a subscription and the one that renews it, each lost one way and the other: the pushes go on |
-| `enduring` | the program for the board, below, for twelve seconds over a line in memory that loses one frame in some fifteen |
+| `enduring` | the program for the board, below: twelve seconds over a line in memory that loses one frame in some fifteen, and four on a good one. Then three faults that it has to find: answers asked for again of which the line lost none, a value under its neighbour's name, a byte of a file |
 
 Each of these was seen to fail with its repair taken away.
 
@@ -29,13 +29,23 @@ The first answer was the same to the byte each time, and the probes were answere
 
 ## On a board
 
-By hand, never in CI. [The bench image on a bad line](../../examples/nucleo_h7s3l8/bench/README.md#a-bad-line) damages its
-own bytes and counts how often one of its values was read. The same program reads it for an hour:
+By hand, never in CI. [A device of its own](board/MyDevice.hpp) for a NUCLEO-H7S3L8 stands behind
+[a line that damages its bytes](../../examples/nucleo_h7s3l8/BadLine.hpp), and this program reads it for an hour. In PowerShell:
 
-```
+```powershell
+examples\nucleo_h7s3l8\Build.ps1 -CobsRoot <cobs> -OutputDirectory <new folder> `
+  -MyDevice -MyDeviceDirectory tests\lost_answers\board -DamageOneIn 100000
+# Write <new folder>\build\telemetry-nucleo-h7s3.bin to 0x08000000 with STM32CubeProgrammer, then
 lost_answers --port COM3 --baud 115200 --minutes 60
 ```
 
-It reads that count without a pause, and beside it rounds of values, the description as a file, and three values pushed
-where the device pushes. Each minute it says how it goes, and at the end whether no connection ended, no number of the
-count came twice, every file was the same, and no more numbers were left out than the session says it lost.
+`-Baud 9600` and `--baud 9600` for a slow line. What came is held against the device's own word, not against the session's:
+
+| What the device says | What has to be true |
+| --- | --- |
+| `line/DamagedBytes`, both ways, since it started | no more answers were asked for again than bytes were damaged: each loss has one at least. A program that repeats without need is over it soon, for `line/TimesRead` takes longer than the doubt at each fiftieth reading, and two seconds at each five hundredth |
+| `line/TimesRead`, how often it was itself read | no number comes twice, and no more are left out than answers were lost |
+| `places/P01` to `P32`: each value is the number of its Field and how often that was read | no value stands under another name, and none is older than the one before. They are read with ReadMany, a Batch and one by one, in another order each time, and twelve of them are pushed where the loop of the example has pushes |
+| the description | each time byte for byte the one that the connection began with |
+
+And no connection ends. Each minute it says how it goes, at the end "Good", or what is not as it should be.

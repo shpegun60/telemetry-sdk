@@ -1,5 +1,6 @@
 // What the device of these checks does. MIT.
 #include "Device.hpp"
+#include "board/Places.hpp"
 
 #include <algorithm>
 
@@ -53,17 +54,36 @@ Answer ask(const Question& question) noexcept
 	return {question.Number + 1};
 }
 
-// As on the board's image of a bad line: how often this was read, this time included.
-std::uint32_t timesRead() noexcept
-{
-	return ++counts().times;
-}
+// As on the board: board/MyDevice.hpp.
+struct BadLineDevice {
+	static std::uint32_t timesRead() noexcept
+	{
+		static std::uint32_t times = 0;
+		// Not slept here: this is the port's thread, which has to say meanwhile that the
+		// request has left.
+		counts().takesMs = takesMs(++times, 115200);
+		return said(0, times);
+	}
+
+	static std::uint32_t damagedBytes() noexcept
+	{
+		return counts().damaged;
+	}
+
+	template<unsigned N>
+	static std::uint32_t place() noexcept
+	{
+		static std::uint32_t count = 0;
+		++count;
+		return said(counts().mixesUp && count % 10 == 0 ? N % places + 1 : N, count);
+	}
+};
 
 constexpr ts::Model model{
     ts::group("bench", ts::field<&reading>("Reading"), ts::field<&another<1>>("Second"),
               ts::field<&another<2>>("Third"), ts::field<&another<3>, &write>("Level"),
               ts::command<&start>("Start"), ts::service<&ask>("Ask")),
-    ts::group("line", ts::field<&timesRead>("TimesRead"))};
+    lineGroup<BadLineDevice>(), placesGroup<BadLineDevice>()};
 
 struct Log {
 	resource::FileSize size() const noexcept

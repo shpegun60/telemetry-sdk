@@ -19,7 +19,12 @@ using Input = std::span<const std::byte>;
 struct Done {
 	std::atomic<unsigned> reads{0}, writes{0}, commands{0}, services{0}, pieces{0}, saves{0};
 	std::atomic<unsigned> fileReads{0};
-	std::atomic<std::uint32_t> times{0};
+	// What the line did to its bytes, as line/DamagedBytes tells it.
+	std::atomic<std::uint32_t> damaged{0};
+	// How long the last getter would have taken; the line is as late with the answer.
+	std::atomic<std::uint32_t> takesMs{0};
+	// Script::mixesUp.
+	std::atomic<bool> mixesUp{false};
 };
 
 // One frame on the line.
@@ -52,6 +57,10 @@ struct Script {
 	// damages the same bytes of the same traffic.
 	double damage = 0;
 	std::uint64_t seed = 0;
+	// Three faults for the hour's program to find. Losses of which the device knows nothing,
+	// as if a program asked again without need; one reading of a place in ten that is
+	// its neighbour's; a byte of a file that is another one before the frame is made.
+	bool untold = false, mixesUp = false, forges = false;
 };
 
 // What went over the line since the connection was open.

@@ -10,9 +10,6 @@
 #define TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_BENCH_DEVICE_HPP
 #pragma once
 #include "Helpers.hpp"
-#if TELEMETRY_NUCLEO_DAMAGE_ONE_IN
-#include "BadLine.hpp"
-#endif
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -504,18 +501,6 @@ inline void poll(std::uint32_t now) noexcept
 	}
 }
 
-#if TELEMETRY_NUCLEO_DAMAGE_ONE_IN
-// ---- A line that damages its bytes: Build.ps1 -DamageOneIn ----
-
-// How often this was read, this time included. A client that asks a lost reading again
-// sees a number left out, and one that reads twice without need would, too.
-inline std::uint32_t timesRead() noexcept
-{
-	static std::uint32_t times = 0;
-	return ++times;
-}
-#endif
-
 // ---- The list the client shows ----
 
 // clang-format off
@@ -527,11 +512,6 @@ inline constexpr ts::Model model{
 		ts::field("BlinkPeriodWrites", std::cref(blinkPeriodWrites)),
 		ts::field("ToggleLampRuns", std::cref(toggleLampRuns)),
 		ts::field<&seconds>("Uptime").unit("s")),
-#if TELEMETRY_NUCLEO_DAMAGE_ONE_IN
-	ts::group("line",
-		ts::field<&timesRead>("TimesRead"),
-		ts::field("DamagedBytes", std::cref(nucleo_demo::damagedBytes))),
-#endif
 	ts::group("waves",
 		ts::field<&wave<Shape::Sine>>("Sine").unit("V"),
 		ts::field<&wave<Shape::Triangle>>("Triangle").unit("V"),

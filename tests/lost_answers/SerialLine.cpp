@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cstring>
 #include <random>
+#include <vector>
 
 namespace lost_answers {
 namespace {
@@ -64,6 +65,8 @@ public:
 		script_ = std::move(script);
 		random_.seed(script_.seed);
 		seen_ = {};
+		server_->done.mixesUp = script_.mixesUp;
+		opened_ = false;
 		plays_ = true;
 	}
 
@@ -193,6 +196,7 @@ private:
 			frame.operation = unsigned(parsed.header.operation);
 			frame.number = parsed.header.requestId;
 			frame.probe = parsed.header.endpoint == noField;
+			opened_ = plays_;
 		}
 		auto& count = toDevice ? (frame.probe ? seen_.probes : seen_.requests)
 		                       : (frame.probe ? seen_.probeAnswers : seen_.answers);
@@ -212,7 +216,10 @@ private:
 				if (double(random_() >> 11) * 0x1p-53 < script_.damage) {
 					byte = char(byte ^ (1 + random_() % 255));
 					++seen_.damagedBytes;
+					++server_->done.damaged;
 				}
+		if ((fate == Fate::Lost || fate == Fate::EndDamaged) && !script_.untold)
+			++server_->done.damaged;
 		if (fate == Fate::Lost)
 			return {};
 		if (fate == Fate::EndDamaged)
@@ -245,9 +252,11 @@ private:
 			if (const auto next = server_->outgoing(std::uint32_t(now), true); !next.empty()) {
 				leaving_ = next;
 				auto message = device_.make_message(next.size());
-				if (!message ||
-				    !message.append_bytes(
-				        {reinterpret_cast<const std::uint8_t*>(next.data()), next.size()}) ||
+				std::vector<std::uint8_t> bytes(next.size());
+				std::memcpy(bytes.data(), next.data(), next.size());
+				if (opened_ && script_.forges && !ew::parse(next) && bytes.size() > 500)
+					bytes[400] ^= 1;
+				if (!message || !message.append_bytes(bytes) ||
 				    device_.send(message) != ::wire::SendResult::Sent)
 					qFatal("The device could not send a frame");
 				server_->sent();
@@ -259,6 +268,7 @@ private:
 			const auto body = bodyOf(packet);
 			if (server_->receiveFrame(body).status != tcp::Status::Ready)
 				continue;
+			busyUntil_ = now + server_->done.takesMs.exchange(0);
 			if (plays_ && script_.worksMs) {
 				Frame frame{true, false, 0, 0, 0, body};
 				if (const auto parsed = ew::parse(body)) {
@@ -303,6 +313,8 @@ private:
 	Script script_;
 	std::mt19937_64 random_;
 	bool plays_ = false;
+	// Since a value was asked for, and not only the files by which the device is found out.
+	bool opened_ = false;
 	Seen seen_;
 	QElapsedTimer clock_;
 	qint64 busyUntil_ = 0;

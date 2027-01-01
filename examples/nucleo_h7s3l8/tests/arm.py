@@ -118,8 +118,9 @@ def main():
                                      directory('readme', readme_lines.readme_lines())],
                 'bench': ['NUCLEO_MY_DEVICE=ON',
                           'NUCLEO_MY_DEVICE_DIRECTORY=' + (EXAMPLE / 'bench').as_posix()],
-                'bench-bad-line': ['NUCLEO_MY_DEVICE=ON', 'NUCLEO_BAUD=9600', 'NUCLEO_DAMAGE_ONE_IN=100000',
-                                   'NUCLEO_MY_DEVICE_DIRECTORY=' + (EXAMPLE / 'bench').as_posix()]}.items():
+                # The device of an hour on a bad line.
+                'bad-line': ['NUCLEO_MY_DEVICE=ON', 'NUCLEO_BAUD=9600', 'NUCLEO_DAMAGE_ONE_IN=100000',
+                             'NUCLEO_MY_DEVICE_DIRECTORY=' + (ROOT / 'tests/lost_answers/board').as_posix()]}.items():
             build = configure(name, options)
             run([args.cmake, '--build', build, '-j', args.jobs])
             symbols = run([binaries / 'arm-none-eabi-nm', '-C', build / IMAGE]).stdout
