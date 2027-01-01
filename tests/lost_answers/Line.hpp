@@ -47,11 +47,16 @@ struct Script {
 	std::function<Fate(const Frame&)> fate = {};
 	// How long the device works on this request before it answers.
 	std::function<int(const Frame&)> worksMs = {};
+	// Each byte, either way, becomes another one with this likelihood; the same seed
+	// damages the same bytes of the same traffic.
+	double damage = 0;
+	std::uint64_t seed = 0;
 };
 
 // What went over the line since the connection was open.
 struct Seen {
 	unsigned requests = 0, answers = 0, probes = 0, probeAnswers = 0, pushes = 0;
+	unsigned damagedBytes = 0;
 };
 
 class Line {

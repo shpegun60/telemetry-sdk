@@ -2,6 +2,7 @@
 #include "Bench.hpp"
 #include "Device.hpp"
 
+#include <resource/protocol/Packets.hpp>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QThread>
 #include <QtCore/QVariantMap>
@@ -11,6 +12,7 @@
 
 namespace lost_answers {
 namespace {
+namespace rc = resource::protocol::client;
 unsigned counted = 0, failed = 0;
 constexpr std::array<std::byte, 4> one{std::byte{0}, std::byte{0}, std::byte{0x80},
                                        std::byte{0x3f}};
@@ -33,19 +35,24 @@ unsigned allReads(const Done& done)
 }
 
 // A request for a file as its bytes, for the session has no name for a piece of one.
-template<std::size_t N, class Build>
+template<class Build, class Right>
 cl::Submission fileRequest(qt::ConnectionSession& session, std::uint32_t limitMs, Over over,
-                           Build&& build)
+                           Build&& build, Right right)
 {
-	std::array<std::byte, N> packet{};
+	std::array<std::byte, 64> packet{};
 	const auto built = build(resource::Output(packet));
 	return session.submitResource(
 	    cl::Input(packet).first(built.written), 2048,
-	    [over = std::move(over)](const cl::ResultView& result) noexcept {
-		    over(result && !result.payload.empty() && result.payload[0] == std::byte{0},
-		         result.status);
+	    [over = std::move(over), right](const cl::ResultView& result) noexcept {
+		    over(result && right(result.payload), result.status);
 	    },
 	    limitMs);
+}
+
+// A piece written, or a step of saving: what its answer says first.
+bool accepted(cl::Input answer) noexcept
+{
+	return !answer.empty() && answer[0] == std::byte{0};
 }
 } // namespace
 
@@ -68,7 +75,7 @@ unsigned failures() noexcept
 	return failed;
 }
 
-bool await(const std::function<bool()>& done, int milliseconds)
+bool await(const std::function<bool()>& done, int milliseconds, Loop loop)
 {
 	QElapsedTimer since;
 	since.start();
@@ -76,7 +83,10 @@ bool await(const std::function<bool()>& done, int milliseconds)
 		if (since.elapsed() >= milliseconds)
 			return false;
 		QCoreApplication::processEvents();
-		QThread::msleep(1);
+		if (loop == Loop::Sleeps)
+			QThread::msleep(1);
+		else
+			QThread::yieldCurrentThread();
 	}
 	return true;
 }
@@ -124,6 +134,61 @@ std::vector<Kind> readings()
 	         allReads, 2}};
 }
 
+std::vector<Kind> fileReadings()
+{
+	const auto pieces = [](const Done& done) {
+		return done.fileReads.load();
+	};
+	constexpr resource::Cursor from = 3000;
+	return {{"the list of the files",
+	         [](auto& session, std::uint32_t limitMs, Over over) {
+		         return fileRequest(
+		             session, limitMs, std::move(over),
+		             [](resource::Output out) {
+			             return rc::makeList(out, 0);
+		             },
+		             [](cl::Input answer) noexcept {
+			             const auto page = rc::parseList(answer);
+			             if (!page || page.response.paths.size() != settingsFile + 1)
+				             return false;
+			             // The transport asks from the second on, and puts the first back.
+			             return *page.response.paths.begin() == "/telemetry/descriptor.bin";
+		             });
+	         },
+	         pieces, 0, false},
+	        {"the size of a file",
+	         [](auto& session, std::uint32_t limitMs, Over over) {
+		         return fileRequest(
+		             session, limitMs, std::move(over),
+		             [](resource::Output out) {
+			             return rc::makeStat(out, logFile);
+		             },
+		             [](cl::Input answer) noexcept {
+			             const auto stat = rc::parseStat(answer);
+			             return stat && stat.response.size == logBytes;
+		             });
+	         },
+	         pieces, 0, false},
+	        {"a piece of a file",
+	         [](auto& session, std::uint32_t limitMs, Over over) {
+		         return fileRequest(
+		             session, limitMs, std::move(over),
+		             [](resource::Output out) {
+			             return rc::makeRead(out, logFile, from);
+		             },
+		             [](cl::Input answer) noexcept {
+			             const auto piece = rc::parseRead(answer);
+			             if (!piece || piece.response.data.size() < 1000)
+				             return false;
+			             for (std::size_t i = 0; i < piece.response.data.size(); ++i)
+				             if (piece.response.data[i] != logByte(from + i))
+					             return false;
+			             return true;
+		             });
+	         },
+	         pieces, 1, false}};
+}
+
 std::vector<Kind> changes()
 {
 	const auto operation = [](Over over) {
@@ -131,60 +196,65 @@ std::vector<Kind> changes()
 			over(bool(result.operation), result.operation.status);
 		};
 	};
-	return {
-	    {"a write",
-	     [operation](auto& session, std::uint32_t limitMs, Over over) {
-		     return session.endpoint(QStringLiteral("bench/Level"))
-		         .write(QVariant(1.0f), operation(std::move(over)), limitMs);
-	     },
-	     [](const Done& done) {
-		     return done.writes.load();
-	     }},
-	    {"a Command",
-	     [operation](auto& session, std::uint32_t limitMs, Over over) {
-		     return session.endpoint(QStringLiteral("bench/Start"))
-		         .call(operation(std::move(over)), limitMs);
-	     },
-	     [](const Done& done) {
-		     return done.commands.load();
-	     }},
-	    {"a Service",
-	     [operation](auto& session, std::uint32_t limitMs, Over over) {
-		     return session.endpoint(QStringLiteral("bench/Ask"))
-		         .call(QVariantMap{{QStringLiteral("Number"), 1}}, operation(std::move(over)),
-		               limitMs);
-	     },
-	     [](const Done& done) {
-		     return done.services.load();
-	     }},
-	    {"a Batch with a write in it",
-	     [operation](auto& session, std::uint32_t limitMs, Over over) {
-		     const std::array<qt::ConnectionSession::BatchRequest, 2> steps{
-		         {{cl::Operation::FieldRead, idOf(session, "bench/Reading"), {}},
-		          {cl::Operation::FieldWrite, idOf(session, "bench/Level"), one}}};
-		     return session.batch(steps, operation(std::move(over)), limitMs);
-	     },
-	     [](const Done& done) {
-		     return done.writes.load();
-	     }},
-	    {"a piece of a file",
-	     [](auto& session, std::uint32_t limitMs, Over over) {
-		     return fileRequest<64>(session, limitMs, std::move(over), [](resource::Output out) {
-			     return resource::protocol::client::makeWrite(out, settingsFile, 0, one, false);
-		     });
-	     },
-	     [](const Done& done) {
-		     return done.pieces.load();
-	     }},
-	    {"the saving of a file",
-	     [](auto& session, std::uint32_t limitMs, Over over) {
-		     return fileRequest<32>(session, limitMs, std::move(over), [](resource::Output out) {
-			     return resource::protocol::client::makeSave(out, settingsFile, 0);
-		     });
-	     },
-	     [](const Done& done) {
-		     return done.saves.load();
-	     }}};
+	return {{"a write",
+	         [operation](auto& session, std::uint32_t limitMs, Over over) {
+		         return session.endpoint(QStringLiteral("bench/Level"))
+		             .write(QVariant(1.0f), operation(std::move(over)), limitMs);
+	         },
+	         [](const Done& done) {
+		         return done.writes.load();
+	         }},
+	        {"a Command",
+	         [operation](auto& session, std::uint32_t limitMs, Over over) {
+		         return session.endpoint(QStringLiteral("bench/Start"))
+		             .call(operation(std::move(over)), limitMs);
+	         },
+	         [](const Done& done) {
+		         return done.commands.load();
+	         }},
+	        {"a Service",
+	         [operation](auto& session, std::uint32_t limitMs, Over over) {
+		         return session.endpoint(QStringLiteral("bench/Ask"))
+		             .call(QVariantMap{{QStringLiteral("Number"), 1}}, operation(std::move(over)),
+		                   limitMs);
+	         },
+	         [](const Done& done) {
+		         return done.services.load();
+	         }},
+	        {"a Batch with a write in it",
+	         [operation](auto& session, std::uint32_t limitMs, Over over) {
+		         const std::array<qt::ConnectionSession::BatchRequest, 2> steps{
+		             {{cl::Operation::FieldRead, idOf(session, "bench/Reading"), {}},
+		              {cl::Operation::FieldWrite, idOf(session, "bench/Level"), one}}};
+		         return session.batch(steps, operation(std::move(over)), limitMs);
+	         },
+	         [](const Done& done) {
+		         return done.writes.load();
+	         }},
+	        {"a piece of a file",
+	         [](auto& session, std::uint32_t limitMs, Over over) {
+		         return fileRequest(
+		             session, limitMs, std::move(over),
+		             [](resource::Output out) {
+			             return rc::makeWrite(out, settingsFile, 0, one, false);
+		             },
+		             accepted);
+	         },
+	         [](const Done& done) {
+		         return done.pieces.load();
+	         }},
+	        {"the saving of a file",
+	         [](auto& session, std::uint32_t limitMs, Over over) {
+		         return fileRequest(
+		             session, limitMs, std::move(over),
+		             [](resource::Output out) {
+			             return rc::makeSave(out, settingsFile, 0);
+		             },
+		             accepted);
+	         },
+	         [](const Done& done) {
+		         return done.saves.load();
+	         }}};
 }
 
 Bench::Bench(std::unique_ptr<Line> over) : line(std::move(over))

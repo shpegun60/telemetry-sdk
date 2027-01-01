@@ -17,6 +17,10 @@ struct Fault {
 	std::function<Fate(const Frame&)> fate;
 	unsigned requests, probes, runs;
 	qint64 atLeastMs, atMostMs;
+	// Of a request that has a number. A file's answer is known by its place alone, and a
+	// second copy of it is no answer to anything, as it always was: nothing on a line
+	// makes one.
+	bool numbered = false;
 };
 
 bool first(const Frame& frame, bool toDevice, bool probe, unsigned nth = 0)
@@ -79,145 +83,148 @@ const Fault faults[]{
      [](const Frame& f) {
 	     return first(f, false, false) ? Fate::Twice : Fate::Passes;
      },
-     1, 0, 1, 0, 200},
+     1, 0, 1, 0, 200, true},
 };
 } // namespace
 
-void checkReadings()
+void checkReading(const Kind& kind)
 {
-	for (const auto& kind : readings()) {
-		// A good line: nothing is asked after.
-		{
-			Bench bench;
-			for (int i = 0; i < 100; ++i)
-				CHECK(bench.asked(kind).good, "a reading on a good line");
-			const auto seen = bench.line->seen();
-			CHECK(seen.requests == 100 && seen.probes == 0 &&
-			          bench.line->done().reads == 100 * kind.eachTime,
-			      told("a good line", kind, seen, bench.line->done().reads));
-		}
-
-		// Each fault on a line of its own, all at once: most of it is waiting.
-		struct Running {
-			const Fault* fault;
-			std::unique_ptr<Bench> bench;
-			std::shared_ptr<Ended> ended;
-		};
-
-		std::vector<Running> running;
-		for (const auto& fault : faults) {
-			auto bench = std::make_unique<Bench>();
-			bench->play({fault.fate, {}});
-			auto ended = bench->ask(kind);
-			running.push_back({&fault, std::move(bench), std::move(ended)});
-		}
-		for (auto& [fault, bench, ended] : running) {
-			CHECK(await([&, e = ended] {
-				      return e->over;
-			      }),
-			      "a reading came to no end");
-			const auto seen = bench->line->seen();
-			const auto done = bench->line->done().reads.load();
-			CHECK(ended->good && seen.requests == fault->requests && seen.probes == fault->probes &&
-			          done == fault->runs * kind.eachTime,
-			      told(fault->name, kind, seen, done));
-			CHECK(ended->tookMs >= fault->atLeastMs && ended->tookMs <= fault->atMostMs,
-			      std::string(fault->name) + " took " + std::to_string(ended->tookMs) + " ms");
-			// The connection is the same, and as good as before.
-			CHECK(bench->session.ready() && bench->asked(kind).good &&
-			          bench->line->done().reads == (fault->runs + 1) * kind.eachTime,
-			      std::string("the reading after: ") + fault->name);
-		}
-		// Late and not lost: the getter ran once, and its value is taken.
-		{
-			Bench bench;
-			bench.play({{}, [n = 0](const Frame& f) mutable {
-				            return !f.probe && n++ == 0 ? 1000 : 0;
-			            }});
-			const auto late = bench.asked(kind);
-			auto seen = bench.line->seen();
-			CHECK(late.good && late.tookMs >= 950 && seen.requests == 1 && seen.probes == 1 &&
-			          bench.line->done().reads == kind.eachTime,
-			      told("1 s late", kind, seen, bench.line->done().reads));
-			// The probe's answer comes behind it, while the next one is on its way.
-			CHECK(bench.asked(kind).good && bench.line->done().reads == 2 * kind.eachTime,
-			      "the reading after a late one");
-		}
-		// The same, and the answer of the next one is lost: the probe of the one before
-		// proves nothing for it.
-		{
-			Bench bench;
-			bench.play({[](const Frame& f) {
-				            return first(f, false, false, 1) ? Fate::Lost : Fate::Passes;
-			            },
-			            [n = 0](const Frame& f) mutable {
-				            return !f.probe && n++ == 0 ? 1000 : 0;
-			            }});
-			CHECK(bench.asked(kind).good, "a late reading");
-			const auto second = bench.asked(kind);
-			const auto seen = bench.line->seen();
-			CHECK(second.good && second.tookMs >= 250 && seen.requests == 3 && seen.probes == 2,
-			      told("lost behind a late one", kind, seen, bench.line->done().reads));
-		}
-		// The device is long about that probe too, so that its answer comes when the next
-		// reading is already doubted: it was sent before it, and proves nothing either.
-		{
-			Bench bench;
-			bench.play({{}, [n = 0, probes = 0](const Frame& f) mutable {
-				            return f.probe ? (probes++ == 0 ? 600 : 0) : n++ == 0 ? 1000 : 0;
-			            }});
-			CHECK(bench.asked(kind).good && bench.asked(kind).good, "two late readings");
-			const auto seen = bench.line->seen();
-			CHECK(seen.requests == 2 && seen.probes == 2 &&
-			          bench.line->done().reads == 2 * kind.eachTime,
-			      told("a probe of the one before", kind, seen, bench.line->done().reads));
-		}
-		// Lost each time it is asked: three times, and then the connection ends.
-		{
-			Bench bench;
-			bench.play({[](const Frame& f) {
-				            return !f.toDevice && !f.probe ? Fate::Lost : Fate::Passes;
-			            },
-			            {}});
-			const auto lost = bench.asked(kind);
-			const auto seen = bench.line->seen();
-			CHECK(!lost.good && lost.status == cl::Status::Timeout && seen.requests == 3 &&
-			          seen.probes == 3 && bench.line->done().reads == 3 * kind.eachTime &&
-			          lost.tookMs < 2500,
-			      told("lost three times", kind, seen, bench.line->done().reads));
-			CHECK(await([&] {
-				      return !bench.session.ready();
-			      }) &&
-			          !bench.session.lastError().isEmpty(),
-			      "the connection after an answer was lost three times");
-		}
-		// A program whose own limit is over before the first doubt: as it was.
-		{
-			Bench bench;
-			bench.play({[](const Frame& f) {
-				            return first(f, false, false) ? Fate::Lost : Fate::Passes;
-			            },
-			            {}});
-			const auto lost = bench.asked(kind, 100);
-			CHECK(!lost.good && lost.status == cl::Status::Timeout &&
-			          bench.line->seen().probes == 0,
-			      told("a limit of 100 ms", kind, bench.line->seen(), bench.line->done().reads));
-			CHECK(await([&] {
-				      return !bench.session.ready();
-			      }),
-			      "the connection after a limit of 100 ms");
-		}
-		// Over TCP nothing is lost, and nothing is asked after.
-		{
-			Bench bench(makeTcpLine());
-			bench.play({{}, [](const Frame&) {
-				            return 1500;
-			            }});
-			const auto late = bench.asked(kind);
-			CHECK(late.good && bench.line->seen().requests == 1 && bench.line->seen().probes == 0,
-			      told("1.5 s late over TCP", kind, bench.line->seen(), bench.line->done().reads));
-		}
+	const auto runs = [&kind](const Bench& bench) {
+		return kind.done(bench.line->done());
+	};
+	// A good line: nothing is asked after.
+	{
+		Bench bench;
+		for (int i = 0; i < 100; ++i)
+			CHECK(bench.asked(kind).good, "a reading on a good line");
+		const auto seen = bench.line->seen();
+		CHECK(seen.requests == 100 && seen.probes == 0 && runs(bench) == 100 * kind.eachTime,
+		      told("a good line", kind, seen, runs(bench)));
 	}
+
+	// Each fault on a line of its own, all at once: most of it is waiting.
+	struct Running {
+		const Fault* fault;
+		std::unique_ptr<Bench> bench;
+		std::shared_ptr<Ended> ended;
+	};
+
+	std::vector<Running> running;
+	for (const auto& fault : faults) {
+		if (fault.numbered && !kind.numbered)
+			continue;
+		auto bench = std::make_unique<Bench>();
+		bench->play({fault.fate, {}});
+		auto ended = bench->ask(kind);
+		running.push_back({&fault, std::move(bench), std::move(ended)});
+	}
+	for (auto& [fault, bench, ended] : running) {
+		CHECK(await([&, e = ended] {
+			      return e->over;
+		      }),
+		      "a reading came to no end");
+		const auto seen = bench->line->seen();
+		const auto done = runs(*bench);
+		CHECK(ended->good && seen.requests == fault->requests && seen.probes == fault->probes &&
+		          done == fault->runs * kind.eachTime,
+		      told(fault->name, kind, seen, done));
+		CHECK(ended->tookMs >= fault->atLeastMs && ended->tookMs <= fault->atMostMs,
+		      std::string(fault->name) + " took " + std::to_string(ended->tookMs) + " ms");
+		// The connection is the same, and as good as before.
+		CHECK(bench->session.ready() && bench->asked(kind).good &&
+		          runs(*bench) == (fault->runs + 1) * kind.eachTime,
+		      std::string("the reading after: ") + fault->name);
+	}
+	// Late and not lost: the getter ran once, and its value is taken.
+	{
+		Bench bench;
+		bench.play({{}, [n = 0](const Frame& f) mutable {
+			            return !f.probe && n++ == 0 ? 1000 : 0;
+		            }});
+		const auto late = bench.asked(kind);
+		auto seen = bench.line->seen();
+		CHECK(late.good && late.tookMs >= 950 && seen.requests == 1 && seen.probes == 1 &&
+		          runs(bench) == kind.eachTime,
+		      told("1 s late", kind, seen, runs(bench)));
+		// The probe's answer comes behind it, while the next one is on its way.
+		CHECK(bench.asked(kind).good && runs(bench) == 2 * kind.eachTime,
+		      "the reading after a late one");
+	}
+	// The same, and the answer of the next one is lost: the probe of the one before
+	// proves nothing for it.
+	{
+		Bench bench;
+		bench.play({[](const Frame& f) {
+			            return first(f, false, false, 1) ? Fate::Lost : Fate::Passes;
+		            },
+		            [n = 0](const Frame& f) mutable {
+			            return !f.probe && n++ == 0 ? 1000 : 0;
+		            }});
+		CHECK(bench.asked(kind).good, "a late reading");
+		const auto second = bench.asked(kind);
+		const auto seen = bench.line->seen();
+		CHECK(second.good && second.tookMs >= 250 && seen.requests == 3 && seen.probes == 2,
+		      told("lost behind a late one", kind, seen, runs(bench)));
+	}
+	// The device is long about that probe too, so that its answer comes when the next
+	// reading is already doubted: it was sent before it, and proves nothing either.
+	{
+		Bench bench;
+		bench.play({{}, [n = 0, probes = 0](const Frame& f) mutable {
+			            return f.probe ? (probes++ == 0 ? 600 : 0) : n++ == 0 ? 1000 : 0;
+		            }});
+		CHECK(bench.asked(kind).good && bench.asked(kind).good, "two late readings");
+		const auto seen = bench.line->seen();
+		CHECK(seen.requests == 2 && seen.probes == 2 && runs(bench) == 2 * kind.eachTime,
+		      told("a probe of the one before", kind, seen, runs(bench)));
+	}
+	// Lost each time it is asked: three times, and then the connection ends.
+	{
+		Bench bench;
+		bench.play({[](const Frame& f) {
+			            return !f.toDevice && !f.probe ? Fate::Lost : Fate::Passes;
+		            },
+		            {}});
+		const auto lost = bench.asked(kind);
+		const auto seen = bench.line->seen();
+		CHECK(!lost.good && lost.status == cl::Status::Timeout && seen.requests == 3 &&
+		          seen.probes == 3 && runs(bench) == 3 * kind.eachTime && lost.tookMs < 2500,
+		      told("lost three times", kind, seen, runs(bench)));
+		CHECK(await([&] {
+			      return !bench.session.ready();
+		      }) &&
+		          !bench.session.lastError().isEmpty(),
+		      "the connection after an answer was lost three times");
+	}
+	// A program whose own limit is over before the first doubt: as it was.
+	{
+		Bench bench;
+		bench.play({[](const Frame& f) {
+			            return first(f, false, false) ? Fate::Lost : Fate::Passes;
+		            },
+		            {}});
+		const auto lost = bench.asked(kind, 100);
+		CHECK(!lost.good && lost.status == cl::Status::Timeout && bench.line->seen().probes == 0,
+		      told("a limit of 100 ms", kind, bench.line->seen(), runs(bench)));
+		CHECK(await([&] {
+			      return !bench.session.ready();
+		      }),
+		      "the connection after a limit of 100 ms");
+	}
+	// Over TCP nothing is lost, and nothing is asked after.
+	{
+		Bench bench(makeTcpLine());
+		bench.play({{}, [](const Frame&) {
+			            return 1500;
+		            }});
+		const auto late = bench.asked(kind);
+		CHECK(late.good && bench.line->seen().requests == 1 && bench.line->seen().probes == 0,
+		      told("1.5 s late over TCP", kind, bench.line->seen(), runs(bench)));
+	}
+}
+
+void checkRates()
+{
 	// The doubt begins later on a slower line: 0.9 s for a Field at 1,200 baud.
 	for (const auto& [baud, probes] : {std::pair{1200, 0u}, std::pair{115200, 1u}}) {
 		Bench bench(makeSerialLine(baud));

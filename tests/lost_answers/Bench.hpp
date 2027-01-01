@@ -21,7 +21,13 @@ void check(bool ok, const char* file, int line, const std::string& what);
 unsigned checks() noexcept;
 unsigned failures() noexcept;
 
-bool await(const std::function<bool()>& done, int milliseconds = 20000);
+// Sleeps between two turns, for most of what is waited for here takes its time; where
+// one answer follows another it does not, or each would lie until it wakes.
+enum class Loop {
+	Sleeps,
+	Runs
+};
+bool await(const std::function<bool()>& done, int milliseconds = 20000, Loop loop = Loop::Sleeps);
 
 // How a request ended.
 struct Ended {
@@ -39,9 +45,14 @@ struct Kind {
 	    send;
 	std::function<unsigned(const Done&)> done;
 	unsigned eachTime = 1;
+	// Whether its answer has a number.
+	bool numbered = true;
 };
 
+// Of the Encoded protocol: a Field, ReadMany, a Batch.
 std::vector<Kind> readings();
+// Of files: their list, a size, a piece.
+std::vector<Kind> fileReadings();
 std::vector<Kind> changes();
 
 class Bench {
@@ -58,7 +69,9 @@ public:
 };
 
 // The checks, each with the lines they need.
-void checkReadings();
+void checkReading(const Kind& kind);
+void checkRates();
+void checkFiles();
 void checkSilence();
 void checkSlowGetters();
 void checkChanges();

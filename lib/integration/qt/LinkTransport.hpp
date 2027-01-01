@@ -15,9 +15,12 @@
  * First with a probe, a reading of a Field that no device has: a device answers one
  * request at a time and in order, so a probe's answer behind a request proves that the
  * request's own is lost, and until then it may still come. Then the request is sent
- * again under a new number, twice at most. Only what changes nothing when it is done
- * twice is asked after: a Field, ReadMany, a Batch that only reads, and the write of a
- * subscription, which renews it. Everything else is sent once.
+ * again, twice at most; a request of the Encoded protocol under a new number. Only what
+ * changes nothing when it is done twice is asked after: a Field, ReadMany, a Batch that
+ * only reads, the list, the size and the pieces of files, and the write of a
+ * subscription, which renews it. Everything else is sent once. A file's answer has no
+ * number: it is known by its place, and no second request without one goes out before
+ * the first is proved lost.
  */
 #ifndef TELEMETRY_INTEGRATION_QT_LINK_TRANSPORT_HPP
 #define TELEMETRY_INTEGRATION_QT_LINK_TRANSPORT_HPP

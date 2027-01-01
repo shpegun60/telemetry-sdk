@@ -8,7 +8,32 @@ int main(int argc, char** argv)
 {
 	QCoreApplication app(argc, argv);
 	using namespace lost_answers;
-	const std::pair<const char*, void (*)()> parts[]{{"readings", checkReadings},
+	const std::pair<const char*, void (*)()> parts[]{{"field",
+	                                                  [] {
+		                                                  checkReading(readings()[0]);
+	                                                  }},
+	                                                 {"many",
+	                                                  [] {
+		                                                  checkReading(readings()[1]);
+	                                                  }},
+	                                                 {"batch",
+	                                                  [] {
+		                                                  checkReading(readings()[2]);
+	                                                  }},
+	                                                 {"list",
+	                                                  [] {
+		                                                  checkReading(fileReadings()[0]);
+	                                                  }},
+	                                                 {"size",
+	                                                  [] {
+		                                                  checkReading(fileReadings()[1]);
+	                                                  }},
+	                                                 {"piece",
+	                                                  [] {
+		                                                  checkReading(fileReadings()[2]);
+	                                                  }},
+	                                                 {"files", checkFiles},
+	                                                 {"rates", checkRates},
 	                                                 {"silence", checkSilence},
 	                                                 {"slow", checkSlowGetters},
 	                                                 {"changes", checkChanges},

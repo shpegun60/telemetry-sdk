@@ -72,6 +72,14 @@ bool onlyReads(Input packet)
 	                   ew::batch::onlyReads(parsed.payload)));
 }
 
+// A list of the files, a file's size, or a piece of it.
+bool readsFiles(Input packet)
+{
+	return !packet.empty() &&
+	       (packet[0] == std::byte(Op::List) || packet[0] == std::byte(Op::Stat) ||
+	        packet[0] == std::byte(Op::Read));
+}
+
 // The link is dereferenced while the transport is built; a missing one is a
 // programming error, reported before anything is connected.
 telemetry::integration::qt::Link&
@@ -379,7 +387,7 @@ struct LinkTransport::Impl {
 		if (phase != Phase::Encoded || discovery.epochSession())
 			return 0;
 		std::size_t reply = framer->maxFrameBytes();
-		if (resource ? !subscribes(packet) : !onlyReads(packet))
+		if (resource ? !readsFiles(packet) && !subscribes(packet) : !onlyReads(packet))
 			return 0;
 		if (!resource)
 			reply = ew::headerBytes + ew::parse(packet).header.expectedResponseBytes;

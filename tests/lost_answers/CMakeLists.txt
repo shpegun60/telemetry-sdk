@@ -12,7 +12,7 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 endif()
 add_subdirectory("${TELEMETRY_ROOT}" telemetry)
 qt_add_executable(lost_answers
-    main.cpp Bench.cpp Bench.hpp Readings.cpp Changes.cpp
+    main.cpp Bench.cpp Bench.hpp Readings.cpp Files.cpp Changes.cpp
     Line.hpp SerialLine.cpp TcpLine.cpp Device.cpp Device.hpp)
 target_compile_definitions(lost_answers PRIVATE QT_NO_KEYWORDS)
 target_link_libraries(lost_answers PRIVATE Telemetry::qt_serial_transport Telemetry::qt_connection

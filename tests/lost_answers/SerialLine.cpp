@@ -14,7 +14,7 @@
 #include <QtCore/QTimer>
 #include <algorithm>
 #include <cstring>
-#include <deque>
+#include <random>
 
 namespace lost_answers {
 namespace {
@@ -62,6 +62,7 @@ public:
 	{
 		const QMutexLocker locker(&mutex_);
 		script_ = std::move(script);
+		random_.seed(script_.seed);
 		seen_ = {};
 		plays_ = true;
 	}
@@ -192,8 +193,14 @@ private:
 		return plays_ && script_.fate ? script_.fate(frame) : Fate::Passes;
 	}
 
-	static QByteArray changed(QByteArray bytes, Fate fate)
+	QByteArray changed(QByteArray bytes, Fate fate)
 	{
+		if (plays_ && script_.damage > 0)
+			for (auto& byte : bytes)
+				if (double(random_() >> 11) * 0x1p-53 < script_.damage) {
+					byte = char(byte ^ (1 + random_() % 255));
+					++seen_.damagedBytes;
+				}
 		if (fate == Fate::Lost)
 			return {};
 		if (fate == Fate::EndDamaged)
@@ -282,6 +289,7 @@ private:
 	QByteArray toComputer_;
 	Input leaving_;
 	Script script_;
+	std::mt19937_64 random_;
 	bool plays_ = false;
 	Seen seen_;
 	QElapsedTimer clock_;
