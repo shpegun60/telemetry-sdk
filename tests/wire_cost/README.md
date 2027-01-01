@@ -99,8 +99,14 @@ what the board's meters say of taking a request, answering, pushing and sending.
   it, at a period at which both keep pace.
 - **A push's age**: the board's clock stands in each push. How old one is cannot be known, for the two clocks have no common
   beginning, but how much its age differs can: between the youngest and what 95 of 100 stay under.
-- **Modbus RTU** is asked by a master of this suite's own ([Rtu.hpp](Rtu.hpp)), 62 values a request where they lie in a row and one where
-  they do not, with the standard's silence of 1,750 µs between two frames.
+- **Modbus RTU** is asked by a master of this suite's own ([Rtu.hpp](Rtu.hpp)), with the standard's silence of 1,750 µs between two
+  frames. *In a row* are the registers of a block. *Here and there* is every second value of an array: a good master reads the gaps
+  along, as long as they cost less time than another request, and that is the row to hold beside ours. *One request a value* is
+  for who reads them one by one, and for values more than 125 registers apart.
+- **The two do not go the same way through the computer.** That master reads and writes the port itself, in the program's own loop.
+  Telemetry goes through the `ConnectionSession` and the thread of the port, as in any program. What is left of an exchange after the line,
+  the silences and the board's own time was 0.2 to 0.35 ms for Modbus and 0.4 to 0.9 for telemetry at 115,200 baud, and 0.3 to 0.5 against
+  0.8 to 2.7 at 921,600. So the comparison is not too kind to ours.
 - A round or a request that is lost is counted, and the run goes on. Only a reading lost beside pushes ends the program; what was
   measured until then is printed.
 

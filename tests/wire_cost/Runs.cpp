@@ -434,60 +434,74 @@ private:
 		}
 	}
 
-	// Of the image `blocks`, over Modbus RTU: in a row as a block is, and each by itself as values
-	// that lie here and there are. The board speaks it for the time of one run.
+	// Of the image `blocks`, over Modbus RTU, each way for the time of one run: values in a row, as a
+	// block has them; every second value of an array, asked for as a good master does, with the gaps
+	// read along; and the same values one by one.
 	void modbus(int baud)
 	{
-		// arrays/Wave, of which every second value is asked.
-		constexpr std::uint16_t scattered = 608;
-		for (const bool row : {true, false})
-			for (const std::size_t values : {10, 50, 300}) {
-				// A request for each takes some 10 ms: no run for less than one round.
-				if (!row && double(values) * 0.01 > options_.seconds)
-					continue;
-				auto run =
-				    begin(values, row ? "in a row of registers" : "here and there", "Modbus RTU");
-				run.baud = baud;
-				const int seconds = int(std::ceil(options_.seconds)) + 2;
-				talk(1, baud, seconds);
-				QElapsedTimer all, one;
-				all.start();
-				RtuMaster master;
-				WIRE_CHECK(await(
-				               [&] {
-					               return master.open(options_.port, baud);
-				               },
-				               2000),
-				           master.problem().toStdString());
-				unsigned lost = 0;
-				const auto until = all.elapsed() + qint64(options_.seconds * 1000);
-				while (all.elapsed() < until) {
-					one.start();
-					bool whole = true;
-					for (std::size_t at = 0; at < values && whole;) {
-						const auto count = std::uint16_t(
-						    row ? std::min<std::size_t>(RtuMaster::mostValues, values - at) : 1);
-						const auto first = std::uint16_t(row ? at * 2 : scattered + at * 4);
-						whole = master.read(first, count, [&](std::uint16_t i, std::uint32_t raw) {
-							run.falseValues += !right(row ? at + i : at * 2, raw);
-						});
-						at += count;
-					}
-					if (whole)
-						run.apart.add(double(one.nsecsElapsed()) / 1e6);
-					else
-						WIRE_CHECK(++lost < 20, "Modbus RTU at " + std::to_string(baud) +
-						                            " baud: " + master.problem().toStdString());
-				}
-				if (lost != 0)
-					run.note = "requests without a right answer: " + std::to_string(lost) +
-					           ", the last " + master.problem().toStdString();
-				master = {};
-				rest(seconds * 1000LL + 300 - all.elapsed());
-				connect(ownBaud);
-				readMeters(run);
-				end(run);
+		const auto row = [](std::size_t place) {
+			return std::uint16_t(2 * place); // blocks
+		};
+		const auto apart = [](std::size_t place) {
+			return std::uint16_t(608 + 4 * place); // arrays/Wave
+		};
+		for (const std::size_t values : {10, 50, 300})
+			modbus(baud, values, "in a row of registers", row, 1, false);
+		for (const std::size_t values : {10, 50, 300})
+			modbus(baud, values, "here and there, the gaps read along", apart, 2, false);
+		for (const std::size_t values : {10, 50, 300})
+			// A request for each takes some 10 ms: no run for less than one round.
+			if (double(values) * 0.01 <= options_.seconds)
+				modbus(baud, values, "here and there, one request a value", apart, 2, true);
+	}
+
+	// every: the value at a place is that of this many places further on in the device's own order.
+	void modbus(int baud, std::size_t values, const std::string& each,
+	            std::uint16_t (*registerOf)(std::size_t), std::size_t every, bool singly)
+	{
+		auto run = begin(values, each, "Modbus RTU");
+		run.baud = baud;
+		std::vector<std::uint16_t> registers;
+		for (std::size_t place = 0; place < values; ++place)
+			registers.push_back(registerOf(place));
+		const auto requests = singly ? rtuSingles(registers) : rtuRequests(registers, baud);
+		const int seconds = int(std::ceil(options_.seconds)) + 2;
+		talk(1, baud, seconds);
+		QElapsedTimer all, one;
+		all.start();
+		RtuMaster master;
+		WIRE_CHECK(await(
+		               [&] {
+			               return master.open(options_.port, baud);
+		               },
+		               2000),
+		           master.problem().toStdString());
+		unsigned lost = 0;
+		const auto until = all.elapsed() + qint64(options_.seconds * 1000);
+		while (all.elapsed() < until) {
+			one.start();
+			bool whole = true;
+			for (const auto& request : requests) {
+				whole = master.read(request);
+				if (!whole)
+					break;
+				for (const auto place : request.places)
+					run.falseValues += !right(place * every, master.value(registers[place]));
 			}
+			if (whole)
+				run.apart.add(double(one.nsecsElapsed()) / 1e6);
+			else
+				WIRE_CHECK(++lost < 20, "Modbus RTU at " + std::to_string(baud) +
+				                            " baud: " + master.problem().toStdString());
+		}
+		if (lost != 0)
+			run.note = "requests without a right answer: " + std::to_string(lost) + ", the last " +
+			           master.problem().toStdString();
+		master = {};
+		rest(seconds * 1000LL + 300 - all.elapsed());
+		connect(ownBaud);
+		readMeters(run);
+		end(run);
 	}
 
 	// ---- What is printed ----

@@ -3,7 +3,7 @@
 #include "Program.hpp"
 
 #include <integration/modbus/Server.hpp>
-#include <array>
+#include <algorithm>
 
 namespace wire_cost {
 namespace {
@@ -38,10 +38,9 @@ bool RtuMaster::open(const QString& port, int baud)
 	return true;
 }
 
-bool RtuMaster::read(std::uint16_t firstRegister, std::uint16_t values,
-                     const std::function<void(std::uint16_t, std::uint32_t)>& each)
+bool RtuMaster::read(const RtuRequest& wanted)
 {
-	const int from = firstRegister, registers = values * 2;
+	const int from = wanted.first, registers = wanted.registers;
 	QByteArray request;
 	for (const int byte : {1, 4, from >> 8, from & 0xff, registers >> 8, registers & 0xff})
 		request += char(byte);
@@ -58,30 +57,65 @@ bool RtuMaster::read(std::uint16_t firstRegister, std::uint16_t values,
 		return false;
 	}
 	port_->flush();
-	const qsizetype wanted = 3 + 4 * qsizetype(values) + 2;
-	QByteArray answer;
+	const qsizetype size = 3 + 2 * qsizetype(registers) + 2;
+	answer_.clear();
+	first_ = wanted.first;
 	const bool whole = await(
 	    [&] {
-		    answer += line.readAll();
-		    return answer.size() >= wanted;
+		    answer_ += line.readAll();
+		    return answer_.size() >= size;
 	    },
 	    1000);
 	silent_.start();
-	if (!whole || answer.size() != wanted || answer[0] != 1 || answer[1] != 4 ||
-	    std::uint8_t(answer[2]) != 4 * values || checkSum(answer, wanted) != 0) {
+	if (!whole || answer_.size() != size || answer_[0] != 1 || answer_[1] != 4 ||
+	    std::uint8_t(answer_[2]) != 2 * registers || checkSum(answer_, size) != 0) {
+		const auto beginning = answer_.first(std::min<qsizetype>(answer_.size(), 8));
 		problem_ = QStringLiteral("an answer of %1 bytes where %2 are right, beginning %3")
-		               .arg(answer.size())
-		               .arg(wanted)
-		               .arg(QString::fromLatin1(
-		                   answer.first(std::min<qsizetype>(answer.size(), 8)).toHex(' ')));
+		               .arg(answer_.size())
+		               .arg(size)
+		               .arg(QString::fromLatin1(beginning.toHex(' ')));
 		return false;
 	}
-	for (std::uint16_t at = 0; at < values; ++at) {
-		std::uint32_t raw = 0;
-		for (int byte = 0; byte < 4; ++byte)
-			raw = raw << 8 | std::uint8_t(answer[3 + 4 * at + byte]);
-		each(at, raw);
-	}
 	return true;
+}
+
+std::uint32_t RtuMaster::value(std::uint16_t at) const noexcept
+{
+	std::uint32_t raw = 0;
+	for (int byte = 0; byte < 4; ++byte)
+		raw = raw << 8 | std::uint8_t(answer_[3 + 2 * (at - first_) + byte]);
+	return raw;
+}
+
+std::vector<RtuRequest> rtuRequests(const std::vector<std::uint16_t>& registers, int baud)
+{
+	// A request has 8 bytes and an answer 5 beside its registers, and a silence is behind each.
+	const double byteUs = 1e7 / baud;
+	const double anotherUs =
+	    13 * byteUs + 2.0 * telemetry::modbus::rtuFrameSilenceMicroseconds(std::uint32_t(baud));
+	std::vector<RtuRequest> requests;
+	for (std::size_t place = 0; place < registers.size(); ++place) {
+		const auto at = registers[place];
+		if (!requests.empty()) {
+			auto& last = requests.back();
+			const int gap = at - (last.first + last.registers);
+			const int length = at + 2 - last.first;
+			if (gap >= 0 && length <= RtuMaster::mostRegisters && 2 * gap * byteUs < anotherUs) {
+				last.registers = std::uint16_t(length);
+				last.places.push_back(place);
+				continue;
+			}
+		}
+		requests.push_back({at, 2, {place}});
+	}
+	return requests;
+}
+
+std::vector<RtuRequest> rtuSingles(const std::vector<std::uint16_t>& registers)
+{
+	std::vector<RtuRequest> requests;
+	for (std::size_t place = 0; place < registers.size(); ++place)
+		requests.push_back({registers[place], 2, {place}});
+	return requests;
 }
 } // namespace wire_cost

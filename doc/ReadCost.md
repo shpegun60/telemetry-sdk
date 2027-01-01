@@ -59,13 +59,17 @@ are reckoned anew; the bytes and the exchanges stand as they were.
   were 34/96, 50/143, 66/190 and 130/384 bytes (request/reply). Single
   observations, not averages or bounds
   ([evidence](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/read-many-uart-2026-12-12/README.md)).
-- **Who owns it: the USB serial bridge and the computer.** From the last byte in
+- **Who owns it: the computer and the USB serial bridge.** From the last byte in
   to the first byte out the board takes 0.13 to 0.19 ms for a ReadMany, 0.09 of it
   the silence in which its UART notices the end; taking, answering and sending 10
   values are 42 µs of a processor of 600 MHz. Measured by the board itself on 1 January 2027
   ([measure](../examples/nucleo_h7s3l8/measure/README.md#what-it-was)). An exchange
-  took 0.7 to 1.7 ms beyond its airtime there, in runs of half a minute, so the
-  1.5 ms of the model stand.
+  took 0.7 to 1.4 ms beyond its airtime there for some hundred bytes, in runs of
+  half a minute, and up to 3 ms for a frame of 2,000 bytes at 921 600 baud: for
+  those the 1.5 ms of the model are too little. A Modbus master that used the port
+  directly was left with 0.2 to 0.35 ms at 115 200 baud beside the line, the silences
+  and the board. If the bridge costs both the same, it has no more than that, and
+  the rest is the client's own way: the session and the port's thread.
 - **TCP is not measured.** "Bytes on TCP" are TEQ1 bytes only: the SDK's TCP
   framing adds none, but every exchange also costs TCP/IP headers and
   acknowledgements, and its turnaround on the demo device is unknown.

@@ -4,12 +4,14 @@ What the [images of this folder](README.md) gave on a NUCLEO-H7S3L8 through its 
 
 | | |
 | --- | --- |
-| The firmware | SDK 1.6.0 with #173 and #174, `-Os` with LTO, STM32CubeIDE's GCC 14.3.1; 600 MHz, instruction and data cache on |
+| The firmware | the sources of commit `35ac435` but for what it changed in `Loop::speak()` ([#176](https://github.com/shpegun60/telemetry-sdk/pull/176)): SDK 1.6.0 and what was on its way to the next. `-Os` with LTO, STM32CubeIDE's GCC 14.3.1; 600 MHz, instruction and data cache on |
+| The images | SHA-256 `a12a39f7d7ec272a...` (`scalars`), `5a47d8dad687e6b7...` (`blocks`) |
 | The computer | Windows 11, the SDK's client of the same state in a program that never sleeps, Qt 6.12.0, MinGW 15.1; `wire_cost --port` with `--runs 30` |
 | When | 1 January 2027, 23:27 to 23:50, 30 s for each run |
 
 36 runs, no value under another's name, no lost answer. How to read the columns is on the pages of [the meters](README.md#the-meters) and of
-[the program](../../../tests/wire_cost/README.md#a-board-that-says-what-it-cost-it).
+[the program](../../../tests/wire_cost/README.md#a-board-that-says-what-it-cost-it). *Here and there* was asked for with one request a value, the worst
+way; a run with the gaps read along is still to come.
 
 ## Times
 
@@ -36,9 +38,9 @@ What the [images of this folder](README.md) gave on a NUCLEO-H7S3L8 through its 
 | 115200 | 10 | in a row of registers | Modbus RTU | 3578 | 8.37 | 8.57 | 8.94 | 119.5 |  | 0 |  |
 | 115200 | 50 | in a row of registers | Modbus RTU | 1346 | 22.27 | 22.49 | 22.76 | 44.9 |  | 0 |  |
 | 115200 | 300 | in a row of registers | Modbus RTU | 233 | 129.20 | 129.87 | 130.27 | 7.7 |  | 0 |  |
-| 115200 | 10 | here and there | Modbus RTU | 572 | 52.49 | 53.43 | 54.23 | 19.0 |  | 0 |  |
-| 115200 | 50 | here and there | Modbus RTU | 112 | 267.77 | 280.49 | 284.83 | 3.7 |  | 0 |  |
-| 115200 | 300 | here and there | Modbus RTU | 19 | 1596.50 | 1659.85 | 1659.85 | 0.6 |  | 0 |  |
+| 115200 | 10 | here and there, one request a value | Modbus RTU | 572 | 52.49 | 53.43 | 54.23 | 19.0 |  | 0 |  |
+| 115200 | 50 | here and there, one request a value | Modbus RTU | 112 | 267.77 | 280.49 | 284.83 | 3.7 |  | 0 |  |
+| 115200 | 300 | here and there, one request a value | Modbus RTU | 19 | 1596.50 | 1659.85 | 1659.85 | 0.6 |  | 0 |  |
 | 921600 | 10 | a member of a struct of 16 | read | 7716 | 3.22 | 8.39 | 11.16 | 310.4 |  | 0 |  |
 | 921600 | 50 | a member of a struct of 16 | read | 4650 | 6.28 | 7.73 | 8.22 | 159.4 |  | 0 |  |
 | 921600 | 300 | a member of a struct of 16 | read | 1502 | 19.86 | 20.85 | 21.70 | 50.4 |  | 0 |  |
@@ -48,9 +50,9 @@ What the [images of this folder](README.md) gave on a NUCLEO-H7S3L8 through its 
 | 921600 | 10 | in a row of registers | Modbus RTU | 6495 | 4.57 | 5.12 | 5.44 | 218.8 |  | 0 |  |
 | 921600 | 50 | in a row of registers | Modbus RTU | 4648 | 6.22 | 7.47 | 8.03 | 160.7 |  | 0 |  |
 | 921600 | 300 | in a row of registers | Modbus RTU | 890 | 33.89 | 34.83 | 35.43 | 29.5 |  | 0 |  |
-| 921600 | 10 | here and there | Modbus RTU | 721 | 41.51 | 42.61 | 43.56 | 24.1 |  | 0 |  |
-| 921600 | 50 | here and there | Modbus RTU | 143 | 208.67 | 219.29 | 230.82 | 4.8 |  | 0 |  |
-| 921600 | 300 | here and there | Modbus RTU | 25 | 1242.64 | 1301.48 | 1302.46 | 0.8 |  | 0 |  |
+| 921600 | 10 | here and there, one request a value | Modbus RTU | 721 | 41.51 | 42.61 | 43.56 | 24.1 |  | 0 |  |
+| 921600 | 50 | here and there, one request a value | Modbus RTU | 143 | 208.67 | 219.29 | 230.82 | 4.8 |  | 0 |  |
+| 921600 | 300 | here and there, one request a value | Modbus RTU | 25 | 1242.64 | 1301.48 | 1302.46 | 0.8 |  | 0 |  |
 
 ## The processor
 
@@ -79,9 +81,9 @@ Microseconds, the mean and the most of each; 600 cycles are one.
 | 115200 | 10 | in a row of registers | Modbus RTU | 0.17 / 0.2 | 19.91 / 23.8 |  | 0.68 / 0.8 | 0.15 / 25.1 | 1770.87 / 1775.0 |
 | 115200 | 50 | in a row of registers | Modbus RTU | 0.17 / 0.2 | 99.90 / 100.4 |  | 0.80 / 0.8 | 0.14 / 101.6 | 1850.98 / 1851.5 |
 | 115200 | 300 | in a row of registers | Modbus RTU | 0.17 / 0.2 | 120.11 / 124.9 |  | 0.81 / 0.9 | 0.14 / 126.2 | 1871.20 / 1876.0 |
-| 115200 | 10 | here and there | Modbus RTU | 0.17 / 0.2 | 32.70 / 34.3 |  | 0.66 / 0.7 | 0.16 / 36.0 | 1783.64 / 1785.3 |
-| 115200 | 50 | here and there | Modbus RTU | 0.17 / 0.2 | 32.71 / 33.3 |  | 0.66 / 0.7 | 0.16 / 34.7 | 1783.65 / 1784.2 |
-| 115200 | 300 | here and there | Modbus RTU | 0.17 / 0.2 | 32.71 / 33.1 |  | 0.66 / 0.7 | 0.16 / 34.7 | 1783.65 / 1784.1 |
+| 115200 | 10 | here and there, one request a value | Modbus RTU | 0.17 / 0.2 | 32.70 / 34.3 |  | 0.66 / 0.7 | 0.16 / 36.0 | 1783.64 / 1785.3 |
+| 115200 | 50 | here and there, one request a value | Modbus RTU | 0.17 / 0.2 | 32.71 / 33.3 |  | 0.66 / 0.7 | 0.16 / 34.7 | 1783.65 / 1784.2 |
+| 115200 | 300 | here and there, one request a value | Modbus RTU | 0.17 / 0.2 | 32.71 / 33.1 |  | 0.66 / 0.7 | 0.16 / 34.7 | 1783.65 / 1784.1 |
 | 921600 | 10 | a member of a struct of 16 | read | 4.47 / 4.6 | 8.51 / 9.0 |  | 11.86 / 12.0 | 0.31 / 12.6 | 38.39 / 39.1 |
 | 921600 | 50 | a member of a struct of 16 | read | 8.11 / 8.2 | 47.83 / 48.4 |  | 38.85 / 39.0 | 0.31 / 48.6 | 108.32 / 109.1 |
 | 921600 | 300 | a member of a struct of 16 | read | 20.85 / 20.9 | 173.05 / 173.9 |  | 165.06 / 165.3 | 0.31 / 174.1 | 372.53 / 373.7 |
@@ -91,9 +93,9 @@ Microseconds, the mean and the most of each; 600 cycles are one.
 | 921600 | 10 | in a row of registers | Modbus RTU | 0.17 / 0.2 | 19.91 / 20.5 |  | 0.68 / 0.7 | 0.17 / 21.7 | 1770.85 / 1771.4 |
 | 921600 | 50 | in a row of registers | Modbus RTU | 0.17 / 0.2 | 99.90 / 100.2 |  | 0.80 / 0.8 | 0.16 / 101.5 | 1850.96 / 1851.3 |
 | 921600 | 300 | in a row of registers | Modbus RTU | 0.17 / 0.2 | 120.11 / 124.9 |  | 0.81 / 0.9 | 0.15 / 126.2 | 1871.19 / 1876.0 |
-| 921600 | 10 | here and there | Modbus RTU | 0.17 / 0.2 | 32.70 / 33.5 |  | 0.66 / 0.7 | 0.17 / 34.7 | 1783.63 / 1784.6 |
-| 921600 | 50 | here and there | Modbus RTU | 0.17 / 0.2 | 32.71 / 33.2 |  | 0.66 / 0.7 | 0.17 / 34.4 | 1783.63 / 1784.2 |
-| 921600 | 300 | here and there | Modbus RTU | 0.17 / 0.2 | 32.71 / 33.1 |  | 0.66 / 0.7 | 0.17 / 34.7 | 1783.64 / 1784.1 |
+| 921600 | 10 | here and there, one request a value | Modbus RTU | 0.17 / 0.2 | 32.70 / 33.5 |  | 0.66 / 0.7 | 0.17 / 34.7 | 1783.63 / 1784.6 |
+| 921600 | 50 | here and there, one request a value | Modbus RTU | 0.17 / 0.2 | 32.71 / 33.2 |  | 0.66 / 0.7 | 0.17 / 34.4 | 1783.63 / 1784.2 |
+| 921600 | 300 | here and there, one request a value | Modbus RTU | 0.17 / 0.2 | 32.71 / 33.1 |  | 0.66 / 0.7 | 0.17 / 34.7 | 1783.64 / 1784.1 |
 
 ## One by one
 

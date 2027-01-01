@@ -37,8 +37,9 @@ What is in them that one would not think:
   which the UART takes 87 µs, or 11 at 921,600 baud, to notice that no byte follows.
 - **`Turnaround` of Modbus RTU is a silence of 1.75 ms**, the standard's own rule: 3.5 characters up to 19,200 baud, and above
   that always 1,750 µs. So it is the same at 115,200 and at 921,600 baud, and no slowness of the server, which answers in 20 to 120 µs.
+  An exchange has it twice, for the master waits as well: 17.5 of the 34 ms that 300 values in a row take at 921,600 baud.
 - **The most of `Answer` beside pushes is the subscription**, written at the beginning and to renew its lease: 1.9 ms for 167 values, while an
-  ordinary answer takes 0.03. Each of its IDs is compared with all before it.
+  ordinary answer takes 0.03. In that SDK each of its IDs was compared with all before it.
 
 Interrupts that come meanwhile are in all of them. The SDK's Modbus server reckons its check sums by itself, so there both are in
 `Answer`: compare `Take`, `Answer` and `Send` together. `meter/Milliseconds` is the board's clock, to be pushed among the values: how
@@ -62,12 +63,17 @@ On 1 January 2027, with SDK 1.6.0 and what was on its way to the next: [the whol
 | Members of structs of 16, read | 76 | 27 | 6.8 | 50 |
 | Elements of a `float[500]`, read | 5.5 | 5.5 | 5.5 | 40 |
 | Modbus RTU, in a row of registers | 120 | 45 | 7.7 | 29.5 |
-| Modbus RTU, here and there | 19 | 3.7 | 0.6 | 0.8 |
+| Modbus RTU, here and there, the gaps read along: *reckoned* | 87 | 23 | 3.9 | 15 |
+| Modbus RTU, here and there, one request a value | 19 | 3.7 | 0.6 | 0.8 |
 
 - **The line is nearly all of the time.** An answer costs the processor 42 µs for 10 values (taken, answered and sent) and 360 for 300 in
   structs, a push of 50 values 106 and of 167 some 340. 240 bytes are 20,800 µs of a line of 115,200 baud.
-- Beyond its bytes an exchange takes 0.7 to 1.7 ms. Of a reading of Fields the board has 0.06 to 0.19 of it, the USB bridge and the computer
-  the rest.
+- **Here and there** is every second value of an array. A good master reads the gaps along, 31 such values in a request, and that is the row
+  to hold beside the Fields, which may lie anywhere. One request a value is the worst way to ask, and the only one for values more
+  than 125 registers apart.
+- **Beyond its bytes** an exchange takes 0.7 to 1.4 ms for Fields, and up to 3 for a full frame of 2,000 bytes at 921,600 baud. Of a reading
+  of Fields the board has 0.06 to 0.19 of it, the USB bridge and the computer the rest. Modbus goes a shorter way through the
+  computer than telemetry: [what that may be worth](../../../tests/wire_cost/README.md#a-board-that-says-what-it-cost-it).
 - 921,600 baud go over this ST-LINK without a fault.
 
 ## Build
