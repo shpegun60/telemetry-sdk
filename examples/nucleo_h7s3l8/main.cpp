@@ -5,6 +5,9 @@
 #include "cobs/Cobs.h"
 #include "../../lib/integration/serial/Profile.hpp"
 #include "ServerLoop.hpp"
+#if TELEMETRY_NUCLEO_DAMAGE_ONE_IN
+#include "BadLine.hpp"
+#endif
 
 struct Diagnostics {
 	std::uint32_t magic, version, loops, rxPackets, replies, refused;
@@ -21,7 +24,12 @@ using Link = cobs::Endpoint<wire::Pool<4, 1>, telemetry::integration::serial::Fr
    here: they contain the DMA buffers and must never be moved to DTCM. */
 Uart<256, 8> serial;
 Link link;
+#if TELEMETRY_NUCLEO_DAMAGE_ONE_IN
+nucleo_demo::DamagingAdapter<Uart<256, 8>, Link, TELEMETRY_NUCLEO_DAMAGE_ONE_IN> adapter{serial,
+                                                                                         link};
+#else
 cobs::UartAdapter adapter{serial, link};
+#endif
 nucleo_demo::ServerLoop server{serial, link};
 volatile bool txFailed = false;
 } // namespace

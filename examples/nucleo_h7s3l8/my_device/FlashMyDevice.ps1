@@ -9,6 +9,9 @@ param(
     [ValidateSet('my_device', 'bench')][string]$Device = 'my_device',
     [switch]$BuildOnly,
     [ValidateRange(0,60000)][int]$SlowSetterMs = 0,
+    [ValidateRange(1200,4000000)][int]$Baud = 115200,
+    # A bad line, for a client to be tried on: one byte in so many is damaged. 0: none.
+    [ValidateRange(0,100000000)][int]$DamageOneIn = 0,
     [string]$WorkDirectory = (Join-Path $env:LOCALAPPDATA 'telemetry-nucleo'),
     # Found by themselves; name one only when it is not.
     [string]$Programmer,
@@ -81,7 +84,7 @@ function Build-Image {
     $output = Join-Path $WorkDirectory 'build'
     if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output -Recurse -Force }
     $options = @{ OutputDirectory = $output; CobsRoot = $CobsRoot; Stm32CubeRoot = $Stm32CubeRoot
-        MyDevice = $true; SlowSetterMs = $SlowSetterMs }
+        MyDevice = $true; SlowSetterMs = $SlowSetterMs; Baud = $Baud; DamageOneIn = $DamageOneIn }
     if ($Device -ne 'my_device') { $options.MyDeviceDirectory = Join-Path $PSScriptRoot "..\$Device" }
     if ($ArmGccBin) { $options.ArmGccBin = $ArmGccBin }
     # STM32CubeIDE brings its own CMake and Ninja; Build.ps1 looks elsewhere without them.
@@ -215,7 +218,7 @@ try {
     if (-not $SavedFlash) {
         $port = Find-SerialPort $serial
         $port = if ($port) { $port } else { 'the port named STLink Virtual COM Port' }
-        Write-Host "In the client: Serial, $port, 115200."
+        Write-Host "In the client: Serial, $port, $Baud."
     }
     exit 0
 } catch {

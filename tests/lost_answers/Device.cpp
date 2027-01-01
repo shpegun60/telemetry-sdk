@@ -53,10 +53,17 @@ Answer ask(const Question& question) noexcept
 	return {question.Number + 1};
 }
 
+// As on the board's image of a bad line: how often this was read, this time included.
+std::uint32_t timesRead() noexcept
+{
+	return ++counts().times;
+}
+
 constexpr ts::Model model{
     ts::group("bench", ts::field<&reading>("Reading"), ts::field<&another<1>>("Second"),
               ts::field<&another<2>>("Third"), ts::field<&another<3>, &write>("Level"),
-              ts::command<&start>("Start"), ts::service<&ask>("Ask"))};
+              ts::command<&start>("Start"), ts::service<&ask>("Ask")),
+    ts::group("line", ts::field<&timesRead>("TimesRead"))};
 
 struct Log {
 	resource::FileSize size() const noexcept

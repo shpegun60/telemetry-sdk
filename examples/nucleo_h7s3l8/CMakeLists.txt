@@ -4,6 +4,8 @@ project(TelemetryNucleoH7S3 LANGUAGES C CXX ASM)
 option(NUCLEO_ENABLE_READ_MANY "Serve the larger scalar fixture Model for ReadMany and Batch checks" OFF)
 option(NUCLEO_MY_DEVICE "Serve the Fields, settings and Commands of my_device/MyDevice.hpp" OFF)
 set(NUCLEO_SLOW_SETTER_MS 0 CACHE STRING "With NUCLEO_MY_DEVICE: how long a setter that calls slowSetter() waits")
+set(NUCLEO_BAUD 115200 CACHE STRING "The baud rate of USART3")
+set(NUCLEO_DAMAGE_ONE_IN 0 CACHE STRING "One byte in so many is damaged, each way; 0 damages none")
 set(NUCLEO_MY_DEVICE_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/my_device" CACHE PATH "Where MyDevice.hpp is")
 if(NUCLEO_MY_DEVICE AND NUCLEO_ENABLE_READ_MANY)
   message(FATAL_ERROR "Choose NUCLEO_MY_DEVICE or NUCLEO_ENABLE_READ_MANY, not both")
@@ -52,7 +54,8 @@ if(NUCLEO_MY_DEVICE)
 endif()
 set_target_properties(telemetry-nucleo-h7s3 PROPERTIES SUFFIX ".elf" C_STANDARD 11 CXX_STANDARD 20)
 target_compile_definitions(telemetry-nucleo-h7s3 PRIVATE USE_HAL_DRIVER STM32H7S3xx
-  TINY_DELEGATE_ENABLE_HEAP_FALLBACK=0 UART_ENGINE_MAX_INSTANCES=1)
+  TINY_DELEGATE_ENABLE_HEAP_FALLBACK=0 UART_ENGINE_MAX_INSTANCES=1
+  TELEMETRY_NUCLEO_BAUD=${NUCLEO_BAUD} TELEMETRY_NUCLEO_DAMAGE_ONE_IN=${NUCLEO_DAMAGE_ONE_IN})
 target_include_directories(telemetry-nucleo-h7s3 PRIVATE "${CMAKE_CURRENT_LIST_DIR}"
   "${TELEMETRY_ROOT}/lib" "${TELEMETRY_ROOT}/lib/boost_pfr/include"
   "${TELEMETRY_ROOT}/lib/magic_enum" "${COBS_ROOT}/src"

@@ -27,6 +27,8 @@ takes another time is a serial device that does not answer.
   change.
 - **A serial device that answers nothing is given up after 10 s**, where it took the 30 s of a request. A getter that takes longer than
   10 s ends the connection now, where it ended well before.
+- The NUCLEO example builds its image for another rate, `-Baud 9600`, and for a line that damages its bytes, `-DamageOneIn 100000`
+  ([a bad line](../examples/nucleo_h7s3l8/bench/README.md#a-bad-line)).
 - `DescriptionChange` in C++ that names only some of its members, `{.what = ..., .path = ...}`, compiles with `-Wextra -Werror`.
 - A device's push that falls due while its transmitter is busy waits until it is free and goes out then, with the values of
   that moment. Until now it was skipped at once, when the loop asked `outgoing(now, writable)` all the time as

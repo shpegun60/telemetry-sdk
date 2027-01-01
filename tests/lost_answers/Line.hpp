@@ -19,6 +19,7 @@ using Input = std::span<const std::byte>;
 struct Done {
 	std::atomic<unsigned> reads{0}, writes{0}, commands{0}, services{0}, pieces{0}, saves{0};
 	std::atomic<unsigned> fileReads{0};
+	std::atomic<std::uint32_t> times{0};
 };
 
 // One frame on the line.

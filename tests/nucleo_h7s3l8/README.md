@@ -69,7 +69,7 @@ powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass `
   -ExternalOutput "$env:RUNNER_TEMP\flash-my-device-controls"
 ```
 
-The 24 controls: save then write, the same by `FlashBench.bat` with its own device, write only, the right
+The 25 controls: save then write, the same by `FlashBench.bat` with its own device, a bad line, write only, the right
 board beside another one, a saved flash put back by either, ST's package beside its own zip, a build alone;
 and with the flash left as it was every other answer than S or W, another board, no board, two boards,
 another chip, another board when asked again, a flash that cannot be read or is read short, code that does

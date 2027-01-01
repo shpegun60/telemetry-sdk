@@ -108,7 +108,7 @@ void board_init(void)
 	HAL_Init();
 	clock_init();
 	huart3.Instance = USART3;
-	huart3.Init.BaudRate = 115200;
+	huart3.Init.BaudRate = TELEMETRY_NUCLEO_BAUD;
 	huart3.Init.WordLength = UART_WORDLENGTH_8B;
 	huart3.Init.StopBits = UART_STOPBITS_1;
 	huart3.Init.Parity = UART_PARITY_NONE;

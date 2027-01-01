@@ -117,7 +117,9 @@ def main():
                 'my-device-readme': ['NUCLEO_MY_DEVICE=ON',
                                      directory('readme', readme_lines.readme_lines())],
                 'bench': ['NUCLEO_MY_DEVICE=ON',
-                          'NUCLEO_MY_DEVICE_DIRECTORY=' + (EXAMPLE / 'bench').as_posix()]}.items():
+                          'NUCLEO_MY_DEVICE_DIRECTORY=' + (EXAMPLE / 'bench').as_posix()],
+                'bench-bad-line': ['NUCLEO_MY_DEVICE=ON', 'NUCLEO_BAUD=9600', 'NUCLEO_DAMAGE_ONE_IN=100000',
+                                   'NUCLEO_MY_DEVICE_DIRECTORY=' + (EXAMPLE / 'bench').as_posix()]}.items():
             build = configure(name, options)
             run([args.cmake, '--build', build, '-j', args.jobs])
             symbols = run([binaries / 'arm-none-eabi-nm', '-C', build / IMAGE]).stdout

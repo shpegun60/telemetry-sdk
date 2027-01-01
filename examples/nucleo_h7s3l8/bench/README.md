@@ -54,6 +54,17 @@ within the 3 seconds changes nothing; after them the motor is `Stopped` and star
 a unit and a default for its members. Write 3001 or a frequency of 5 in a way that passes the client's own check, from
 a script for example: the device refuses it and keeps what it had.
 
+## A bad line
+
+`FlashBench.bat -DamageOneIn 100000` builds the same device on a line that damages one byte in 100,000, each way, as a
+cable beside a drive does: what it sends is changed before the UART has it, and what it gets before the COBS endpoint does.
+`-Baud 9600` takes another rate. The device then has a group `line`: `DamagedBytes` counts them, and `TimesRead` how often it
+was itself read, so a client that reads something twice without need is found out. It takes 600 bytes of flash more.
+
+With an SDK since 1.7.0 nothing is to be seen of it: the values come, some of them a third of a second late, and
+`ConnectionSession::lostAnswers()` counts. `lost_answers --port COM6 --minutes 60`
+([the program](../../../tests/lost_answers/README.md#on-a-board)) reads for an hour and holds the two counts together.
+
 ## Good to know
 
 - **Room.** 59,802 of the 65,536 bytes of flash, so 5,734 are left (STM32CubeIDE's GCC 14.3). It is nearly full: add

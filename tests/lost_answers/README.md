@@ -19,9 +19,23 @@ python tests/lost_answers/run.py --build-dir <empty folder> --cobs-root <cobs> -
 | `slow` | a getter of two seconds, a hundred times: no reading runs twice |
 | `changes` | a write, a Command, a Service, a Batch with a write in it, a piece written to a file, SAVE, each with its answer lost, its request lost, and both: sent once, done once or never, no probe, the outcome unknown |
 | `lease` | the write that begins a subscription and the one that renews it, each lost one way and the other: the pushes go on |
+| `enduring` | the program for the board, below, for twelve seconds over a line in memory that loses one frame in some fifteen |
 
 Each of these was seen to fail with its repair taken away.
 
 What a device does with a probe while it works on a request was tried apart, on 1 January 2027: `DeviceServer` of 1.6.0 and
 of 1.0.0 over COBS and TCP, the NUCLEO's loop on its real UART driver, the loops of the examples, buffers down to 32 bytes.
 The first answer was the same to the byte each time, and the probes were answered behind it or dropped.
+
+## On a board
+
+By hand, never in CI. [The bench image on a bad line](../../examples/nucleo_h7s3l8/bench/README.md#a-bad-line) damages its
+own bytes and counts how often one of its values was read. The same program reads it for an hour:
+
+```
+lost_answers --port COM3 --baud 115200 --minutes 60
+```
+
+It reads that count without a pause, and beside it rounds of values, the description as a file, and three values pushed
+where the device pushes. Each minute it says how it goes, and at the end whether no connection ended, no number of the
+count came twice, every file was the same, and no more numbers were left out than the session says it lost.

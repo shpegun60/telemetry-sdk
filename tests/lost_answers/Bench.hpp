@@ -78,5 +78,6 @@ void checkSilence();
 void checkSlowGetters();
 void checkChanges();
 void checkLease();
+void checkEnduring();
 } // namespace lost_answers
 #endif
