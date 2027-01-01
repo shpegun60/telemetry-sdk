@@ -105,9 +105,14 @@ sentence for a person.
   ended. Not while a driver still holds one: its thread would come back to code that is gone.
   And on Windows a program that ends by `std::exit()`, while a driver holds a port or a look of
   such a library, may stay for ever: let the application object go first.
-- **How long an answer may take** follows the baud rate: the time its bytes need, and five
-  seconds for the device. `setTimeout()` replaces it for exchanges that carry no request;
-  it does not bound the opening of the port.
+- **How long an answer may take** while the device is found out follows the baud rate: the
+  time its bytes need, and five seconds for the device. `setTimeout()` replaces it for
+  exchanges that carry no request; it does not bound the opening of the port. Afterwards
+  a request has its own limit.
+- **An answer that the line lost is asked for again** once the device has a session
+  ([what is, and what never](QtConnectionSession.md#an-answer-that-the-serial-line-lost)).
+  A device that answers nothing at all is given up after ten seconds. A medium of your own
+  on `LinkTransport` does the same once it says, in `doubtMs()`, how long its bytes take.
 - **The signals come from the event loop**, never from inside `open()`. Until the port has
   opened `peerAddress()` is empty and `locallyQuiescent()` is false.
 

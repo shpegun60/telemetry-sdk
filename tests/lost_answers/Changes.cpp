@@ -51,6 +51,7 @@ void checkChanges()
 		      }),
 		      what + ": the connection");
 		const auto seen = bench->line->seen();
+		CHECK(bench->session.lostAnswers() == 0, what + ": counted as asked again");
 		CHECK(seen.requests == 1 && seen.probes == 0 &&
 		          kind.done(bench->line->done()) == (loss->request ? 0u : 1u),
 		      what + ": sent " + std::to_string(seen.requests) + " times, " +

@@ -130,6 +130,12 @@ void checkReading(const Kind& kind)
 		      told(fault->name, kind, seen, done));
 		CHECK(ended->tookMs >= fault->atLeastMs && ended->tookMs <= fault->atMostMs,
 		      std::string(fault->name) + " took " + std::to_string(ended->tookMs) + " ms");
+		// The session says how many, and when the last was.
+		const auto lost = bench->session.lostAnswers();
+		CHECK(lost == fault->requests - 1 &&
+		          bench->session.lastLostAnswer().isValid() == (lost != 0) && bench->told == lost,
+		      std::string(fault->name) + ": " + std::to_string(lost) + " lost answers, told " +
+		          std::to_string(bench->told) + " times");
 		// The connection is the same, and as good as before.
 		CHECK(bench->session.ready() && bench->asked(kind).good &&
 		          runs(*bench) == (fault->runs + 1) * kind.eachTime,
@@ -146,6 +152,7 @@ void checkReading(const Kind& kind)
 		CHECK(late.good && late.tookMs >= 950 && seen.requests == 1 && seen.probes == 1 &&
 		          runs(bench) == kind.eachTime,
 		      told("1 s late", kind, seen, runs(bench)));
+		CHECK(bench.session.lostAnswers() == 0, "a late answer is not a lost one");
 		// The probe's answer comes behind it, while the next one is on its way.
 		CHECK(bench.asked(kind).good && runs(bench) == 2 * kind.eachTime,
 		      "the reading after a late one");
@@ -195,6 +202,14 @@ void checkReading(const Kind& kind)
 		      }) &&
 		          !bench.session.lastError().isEmpty(),
 		      "the connection after an answer was lost three times");
+		// The count stays to be read, and begins anew with the next connection.
+		CHECK(bench.session.lostAnswers() == 3, "three lost answers and an end");
+		bench.play({});
+		CHECK(bench.session.connectTransport(bench.line->transport()) && await([&] {
+			      return bench.session.ready();
+		      }) &&
+		          bench.session.lostAnswers() == 0 && !bench.session.lastLostAnswer().isValid(),
+		      "the next connection begins at nought");
 	}
 	// A program whose own limit is over before the first doubt: as it was.
 	{

@@ -15,8 +15,18 @@ longer says so, the thing is frozen like the rest and stays so.
 
 ## Since 1.6.0, not released yet
 
-Compatible: no call, no header and no wire format changes.
+Compatible: no call, no header and no wire format is taken away or changed. What is new is `ConnectionSession::lostAnswers()`; what
+takes another time is a serial device that does not answer.
 
+- **A reading whose answer a serial line lost is asked for again**, where it stood still for 30 s and then ended the connection. An
+  answer that is late is asked after first, with a small request that every device answers in its turn, so a slow device is never
+  read twice. A Field, ReadMany, a Batch that only reads, files and the lease of a subscription are asked again, twice at most; a
+  write, a Command, a Service, a piece of a file and a new name are sent once, as ever. Firmware of any version since 1.0.0 is
+  served so, and stays as it is. [What exactly](client/QtConnectionSession.md#an-answer-that-the-serial-line-lost).
+- `ConnectionSession::lostAnswers()`, `lastLostAnswer()` and `answerLost()` say how many the line lost on this connection. May still
+  change.
+- **A serial device that answers nothing is given up after 10 s**, where it took the 30 s of a request. A getter that takes longer than
+  10 s ends the connection now, where it ended well before.
 - `DescriptionChange` in C++ that names only some of its members, `{.what = ..., .path = ...}`, compiles with `-Wextra -Werror`.
 - A device's push that falls due while its transmitter is busy waits until it is free and goes out then, with the values of
   that moment. Until now it was skipped at once, when the loop asked `outgoing(now, writable)` all the time as

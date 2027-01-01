@@ -66,6 +66,8 @@ public:
 
 	std::unique_ptr<Line> line;
 	qt::ConnectionSession session;
+	// How often answerLost() was heard.
+	quint64 told = 0;
 };
 
 // The checks, each with the lines they need.

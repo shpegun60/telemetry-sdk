@@ -481,6 +481,9 @@ struct LinkTransport::Impl {
 	void lostForCertain()
 	{
 		doubt.timer.stop();
+		later(0, [target = &owner] {
+			Q_EMIT target->answerLost();
+		});
 		if (doubt.repeats == maxRepeats || doubt.last == std::numeric_limits<quint32>::max()) {
 			doubt.gaveUp = doubt.lost = true;
 			return;

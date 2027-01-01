@@ -83,6 +83,9 @@ Q_SIGNALS:
 	// reaches the request client; the owner hands it to its Subscriber.
 	void pushReceived(QByteArray bytes, qint64 arrivalNs);
 	void transportError(QString message);
+	// The medium lost an answer, or the request for it, which the transport found out and
+	// asked for again. Once for each. May still change.
+	void answerLost();
 };
 } // namespace telemetry::integration::qt
 #endif

@@ -209,6 +209,9 @@ struct ConnectionSession::Impl {
 	// this connection.
 	ConnectionSession::UnsolicitedPushCallback unsolicited;
 	quint64 unsolicitedCount = 0;
+	// Answers that the line lost on this connection, and when the last was noticed.
+	quint64 lostAnswers = 0;
+	QDateTime lastLostAnswer;
 
 	QElapsedTimer clock = [] {
 		QElapsedTimer started;
@@ -1781,6 +1784,8 @@ bool ConnectionSession::connectTransport(std::unique_ptr<SessionTransport> given
 	state->mistakes.clear();
 	state->refusedDescriptorSize = 0;
 	state->descriptorReceived = state->descriptorTotal = 0;
+	state->lostAnswers = 0;
+	state->lastLostAnswer = {};
 	state->opening = true;
 	state->transport = std::move(given);
 	state->transport->setWriteChunkBytes(state->writeChunk);
@@ -1818,6 +1823,16 @@ bool ConnectionSession::connectTransport(std::unique_ptr<SessionTransport> given
 				    (void)value->filesOnly->receivePacket(bytes, session, id, arrivalNs);
 			    // Settle it, and send what waits behind it, without a tick's wait.
 			    pumpSoon();
+		    }
+	    },
+	    Qt::QueuedConnection);
+	QObject::connect(
+	    state->transport.get(), &DeviceTransport::answerLost, this,
+	    [this, weak, epoch] {
+		    if (const auto value = weak.lock(); value && value->generation == epoch) {
+			    ++value->lostAnswers;
+			    value->lastLostAnswer = QDateTime::currentDateTime();
+			    Q_EMIT answerLost();
 		    }
 	    },
 	    Qt::QueuedConnection);
@@ -2520,6 +2535,16 @@ void ConnectionSession::setUnsolicitedPushCallback(UnsolicitedPushCallback callb
 quint64 ConnectionSession::unsolicitedPushes() const noexcept
 {
 	return d->unsolicitedCount;
+}
+
+quint64 ConnectionSession::lostAnswers() const noexcept
+{
+	return d->lostAnswers;
+}
+
+QDateTime ConnectionSession::lastLostAnswer() const
+{
+	return d->lastLostAnswer;
 }
 
 QString ConnectionSession::watchProblem() const

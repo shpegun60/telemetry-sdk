@@ -45,6 +45,8 @@ void checkFiles()
 		asked += seen.requests;
 		proved += seen.probeAnswers;
 	}
+	CHECK(bench.session.lostAnswers() >= proved / 2 && bench.session.lostAnswers() <= proved,
+	      "the session counted " + std::to_string(bench.session.lostAnswers()));
 	// 67 KB each: about two in three meet a damaged byte.
 	CHECK(damaged > 30 && proved > 20, "a line that damaged " + std::to_string(damaged) +
 	                                       " bytes and lost " + std::to_string(proved) +

@@ -285,6 +285,49 @@ session.setUnsolicitedPushCallback([](const ConnectionSession::UnsolicitedPush& 
 - `subscribe.bin` is one of the protocol's files: `submitResource` refuses a
   host's own WRITE to it.
 
+### An answer that the serial line lost
+
+A cable of some metres beside a drive loses a byte now and then, and with it a whole
+frame. The session finds that out and asks again by itself; a program sees a value that
+came some hundred milliseconds late, and nothing else.
+
+- **When an answer is late it is asked after first.** The time for that follows from the
+  bytes and the baud rate: 0.3 s for a ReadMany of 32 values at 115,200 baud, 0.9 at
+  9,600. Then a probe goes out, a reading of a Field that no device has, 76 bytes both
+  ways. A device answers one request at a time and in order. So when the awaited answer
+  comes first it was only late, and it is taken; when the probe's comes first the awaited
+  one is lost for certain, and only then it is asked for again. A getter that takes two
+  seconds runs once.
+- **Asked again, twice at most:** a Field, ReadMany, a Batch that only reads, the list,
+  the sizes and the pieces of files - so the identity and the Modbus map too - and the
+  write of a subscription, which the same write only renews.
+- **Sent once, whatever happens:** a write, a Command, a Service, a Batch with one of
+  them in it, a piece written to a file, SAVE, a new name. When its answer is lost the
+  outcome is not known and the connection ends, as ever.
+- **A device that answers nothing** is given up 10 s after the first doubt, pushes or
+  none. A getter that takes longer than that ends the connection, too.
+- A program's own limit is the limit of the whole, probes and repeats in it. One that is
+  over before the first doubt is as it was: the reading ends with `Timeout` and the
+  connection with it.
+- While the device is still being found out, and on a connection for files only, nothing
+  is asked again. Over TCP nothing is either: it repeats by itself what it lost.
+
+What is repaired is hidden, so it is counted:
+
+```cpp
+connect(&device, &ConnectionSession::answerLost, this, [&] {
+    say(tr("%1 answers lost on the line, the last at %2")
+            .arg(device.lostAnswers()).arg(device.lastLostAnswer().toString("hh:mm")));
+});
+```
+
+One in an hour is nothing. Several in a minute are a cable that is too long or not
+shielded, or a baud rate too high for it. The count is of this connection, and stays to be
+read until the next one begins. It [may still change](../ReleaseNotes.md#what-may-still-change).
+
+What it comes to, one byte in 100,000 damaged: no connection ends where one in nine
+seconds did ([the table](../../tests/wire_cost/table.md)).
+
 ### Files only
 
 A device whose file list is read correctly but which offers no usable descriptor

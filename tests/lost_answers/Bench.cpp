@@ -265,6 +265,9 @@ Bench::Bench(std::unique_ptr<Line> over) : line(std::move(over))
 		std::fprintf(stderr, "No connection: %s\n", qUtf8Printable(session.lastError()));
 		std::exit(1);
 	}
+	QObject::connect(&session, &qt::ConnectionSession::answerLost, &session, [this] {
+		++told;
+	});
 	// What the session reads by itself is in once nothing more is asked.
 	(void)await(
 	    [] {
