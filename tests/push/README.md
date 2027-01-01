@@ -35,7 +35,12 @@ with `parsePush` and `parseItems`:
   capability of 39 refuses 40, limits above the endpoint's capacity make no
   capability, and a push buffer too small for 40 refuses them.
 
-The program must report exactly its 49 checks with no failure.
+Apart from these it holds the check that no id stands twice: what was refused is refused - a double at the front,
+in the middle, at the end, every list of five ids against a look at all pairs - and the comparisons are counted. 300
+ids that grow take one each, and one that comes too late is looked for among those before it. The worst stays every pair: ids
+that fall, or the highest of them at the front.
+
+The program must report exactly its 58 checks with no failure.
 
 [`Stream.cpp`](Stream.cpp) puts the pushes beside replies on one connection:
 the device is the TCP `Server` with `subscribe.bin` in its file table and the

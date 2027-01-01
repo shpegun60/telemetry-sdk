@@ -11,7 +11,8 @@
  * subscription held); Every and Changed with their periods and the heartbeat;
  * the lease running out and a renewal keeping it; a busy transmitter
  * keeping a push until it is free, the sequence showing a whole period missed; the session's
- * end; and today's encoded::parse() still refusing a push.
+ * end; and today's encoded::parse() still refusing a push. And what it takes to
+ * see that no id stands twice in a subscription: comparisons, counted.
  * It prints "Push: N checks, 0 failures".
  */
 
@@ -245,8 +246,91 @@ static void wideSubscription()
 	      "a push buffer too small for 40 refuses them and takes 16");
 }
 
+// An id that counts how often it is compared: a time would say another thing on every computer.
+struct CountedId {
+	std::uint32_t value;
+	static inline std::size_t compared = 0;
+
+	friend bool operator==(const CountedId& one, const CountedId& other) noexcept
+	{
+		++compared;
+		return one.value == other.value;
+	}
+
+	friend bool operator>(const CountedId& one, const CountedId& other) noexcept
+	{
+		++compared;
+		return one.value > other.value;
+	}
+};
+
+static void distinctIds()
+{
+	constexpr sw::Subscription every{sw::Mode::Every, 100, 0, 2000};
+	std::size_t compared = 0;
+	const auto taken = [&](const std::vector<std::uint32_t>& ids) {
+		CountedId::compared = 0;
+		const bool counted = sw::detail::wellFormed(every, ids.size(), [&](std::size_t i) noexcept {
+			return CountedId{ids[i]};
+		});
+		compared = CountedId::compared;
+		return counted == sw::wellFormed(every, ids) && counted;
+	};
+	constexpr std::size_t many = 300;
+	std::vector<std::uint32_t> growing(many);
+	for (std::size_t i = 0; i < many; ++i)
+		growing[i] = static_cast<std::uint32_t>(i / 50 << 16 | i % 50);
+
+	check(taken(growing) && compared < many, "ids that grow are compared once each");
+	// One that comes too late is looked for among those before it, and no other is.
+	auto one = growing;
+	one.erase(one.begin());
+	one.push_back(growing.front());
+	check(taken(one) && compared < 2 * many, "one that is too late");
+	// The worst stays what it was, every pair: the highest first, or ids that fall.
+	constexpr std::size_t pairs = many * (many - 1) / 2;
+	one = growing;
+	one.insert(one.begin(), one.back());
+	one.pop_back();
+	check(taken(one) && compared >= pairs && compared < pairs + many, "the highest at the front");
+	const std::vector<std::uint32_t> falling(growing.rbegin(), growing.rend());
+	check(taken(falling) && compared >= pairs && compared < pairs + many, "ids that fall");
+
+	// A double is refused wherever it stands, and whichever of the two comes first.
+	const auto doubled = [&](std::size_t at, std::size_t of) {
+		auto ids = growing;
+		ids[at] = ids[of];
+		return !taken(ids);
+	};
+	check(doubled(0, 1) && doubled(1, 0), "a double at the front");
+	check(doubled(many / 2, many / 2 - 1) && doubled(many / 2, 0) && doubled(many / 2, many - 1),
+	      "a double in the middle");
+	check(doubled(many - 1, many - 2) && doubled(many - 1, 0) && doubled(0, many - 1),
+	      "a double at the end");
+	one = falling;
+	one.back() = one.front();
+	check(!taken(one), "a double among ids that fall");
+
+	// Every list of five out of five ids is taken or refused as a look at all pairs says.
+	bool same = true;
+	unsigned distinct = 0;
+	for (unsigned all = 0; all < 5 * 5 * 5 * 5 * 5; ++all) {
+		std::vector<std::uint32_t> ids;
+		for (unsigned rest = all, i = 0; i < 5; ++i, rest /= 5)
+			ids.push_back(rest % 5);
+		bool apart = true;
+		for (std::size_t i = 0; i < ids.size(); ++i)
+			for (std::size_t j = 0; j < i; ++j)
+				apart = apart && ids[i] != ids[j];
+		same = same && taken(ids) == apart;
+		distinct += apart;
+	}
+	check(same && distinct == 120, "every list of five");
+}
+
 int main()
 {
+	distinctIds();
 	constexpr auto voltage = ts::idOf<bench::model, "bench/Voltage">();
 	constexpr auto count = ts::idOf<bench::model, "bench/Count">();
 	constexpr auto mode = ts::idOf<bench::model, "bench/Mode">();
