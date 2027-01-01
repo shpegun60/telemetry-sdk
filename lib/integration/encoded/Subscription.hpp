@@ -8,10 +8,12 @@
  * capability on read, the host's subscription on write - and makes push
  * frames in a buffer of its own when the application calls pump(). The
  * application owns the loop, the clock and the transmitter: pump(now, free)
- * returns the frame to send, or nothing; a push due while the transmitter is
- * busy is skipped, never queued, and the next one carries newer values (the
- * sequence shows the gap). A subscription belongs to the bound session and
- * ends with it, or when its lease runs out. No allocation, no thread.
+ * returns the frame to send, or nothing. A push that falls due while the
+ * transmitter is busy waits until it is free and is made then, of the values as
+ * they are at that moment; nothing is queued. Busy for a whole period more, it
+ * gives its place to the next one, and the sequence shows the gap. A
+ * subscription belongs to the bound session and ends with it, or when its lease
+ * runs out. No allocation, no thread.
  *
  * How many Fields one subscription names is the endpoint's own:
  * BasicSubscriptionEndpoint<N> holds N (14 bytes each), SubscriptionEndpoint
@@ -163,7 +165,7 @@ public:
 		return {ids_.data(), count_};
 	}
 
-	// The last push's sequence; a push skipped for a busy transmitter counts.
+	// The last push's sequence; one whose whole period the transmitter was busy counts.
 	[[nodiscard]] std::uint32_t sequence() const noexcept
 	{
 		return sequence_;
@@ -171,9 +173,10 @@ public:
 
 	// The push to send now, or nothing. Call it as often as the application
 	// likes with one u32 millisecond clock, from the owner loop and never from
-	// an interrupt (it runs the getters); transmitterFree false skips a push
-	// that is due (the sequence still moves on). The frame lives in the push
-	// buffer until the next call.
+	// an interrupt (it runs the getters); transmitterFree false keeps a push
+	// that is due for the next call, so it does not matter whether a loop asks
+	// all the time or only when it can send. The frame lives in the push buffer
+	// until the next call.
 	[[nodiscard]] std::span<const std::byte> pump(std::uint32_t now, bool transmitterFree) noexcept
 	{
 		TELEMETRY_ASSERT_OWNER();
@@ -195,6 +198,10 @@ public:
 		}
 		if (static_cast<std::int32_t>(now - nextDue_) < 0)
 			return {};
+		if (!transmitterFree) {
+			missPeriods(now);
+			return {};
+		}
 		nextDue_ = now + subscription_.periodMs;
 		const auto body = buffer_.subspan(headerBytes);
 		const auto written = readAll(body);
@@ -202,16 +209,12 @@ public:
 			return {};
 		std::uint32_t bytes = written;
 		if (subscription_.mode == Mode::Changed) {
-			bytes = changedOnly(body.first(written), !transmitterFree);
+			bytes = changedOnly(body.first(written));
 			const bool heartbeat = now - lastSent_ >= subscription_.heartbeatMs;
 			if (bytes == 2 && !heartbeat)
 				return {};
 		}
-		++sequence_;
-		if (sequence_ == 0)
-			sequence_ = 1;
-		if (!transmitterFree)
-			return {};
+		count(1);
 		const auto header =
 		    protocol::encoded::subscribe::writePushHeader(buffer_, session_, sequence_, bytes);
 		if (!header)
@@ -221,6 +224,25 @@ public:
 	}
 
 private:
+	void count(std::uint32_t pushes) noexcept
+	{
+		sequence_ += pushes;
+		if (sequence_ == 0)
+			sequence_ = 1;
+	}
+
+	// The transmitter is busy and a push due. Each whole period that goes by so makes
+	// the next one due in its place; of Every one push was missed then, of Changed
+	// nothing, for what changed is news until it went out.
+	void missPeriods(std::uint32_t now) noexcept
+	{
+		const auto periods =
+		    subscription_.periodMs != 0 ? (now - nextDue_) / subscription_.periodMs : 0;
+		nextDue_ += periods * subscription_.periodMs;
+		if (periods != 0 && subscription_.mode == Mode::Every)
+			count(periods);
+	}
+
 	// A written subscription, held to the capability and the Model: every id
 	// a Field ReadMany admits (a scalar or an enum of 1, 2, 4 or 8 bytes).
 	bool accept(resource::Input bytes) noexcept
@@ -298,9 +320,9 @@ private:
 		return static_cast<std::uint32_t>(cursor);
 	}
 
-	// Keep only the records whose status or bytes changed since the last push
-	// that went out; a skipped push keeps them news. Returns the body's size.
-	std::uint32_t changedOnly(std::span<std::byte> body, bool skipped) noexcept
+	// Keep only the records whose status or bytes changed since the last push.
+	// Returns the body's size.
+	std::uint32_t changedOnly(std::span<std::byte> body) noexcept
 	{
 		std::size_t read = 2, write = 2;
 		std::uint16_t kept = 0;
@@ -315,12 +337,10 @@ private:
 			for (std::size_t b = 0; !changed && b < length; ++b)
 				changed = last_[i][b] != body[read + 8 + b];
 			if (changed) {
-				if (!skipped) {
-					lastStatus_[i] = status;
-					lastLength_[i] = static_cast<std::uint8_t>(length);
-					for (std::size_t b = 0; b < length && b < 8; ++b)
-						last_[i][b] = body[read + 8 + b];
-				}
+				lastStatus_[i] = status;
+				lastLength_[i] = static_cast<std::uint8_t>(length);
+				for (std::size_t b = 0; b < length && b < 8; ++b)
+					last_[i][b] = body[read + 8 + b];
 				for (std::size_t b = 0; b < record; ++b)
 					body[write + b] = body[read + b];
 				write += record;

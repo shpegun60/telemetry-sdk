@@ -359,6 +359,11 @@ void newAndGone()
 	      changes.rows[4].standsBefore == u"limit"_s && changes.rows[8].standsBefore.isEmpty());
 	const qt::DescriptionChange strange{What::Added, u"g/Set.x"_s, {}, {}, false, u"a\nb"_s};
 	CHECK(strange.text() == u"g/Set.x is new and stands before a\\u000ab"_s);
+	// C++ may name what it gives and leave out the rest, with every warning an error.
+	const qt::DescriptionChange named{.what = What::Gone, .standsBefore = u"b"_s};
+	const qt::DescriptionChange whole{.what = What::Added, .path = u"g/Set.x"_s};
+	CHECK(named.path.isEmpty() && named.was.isEmpty() && named.is.isEmpty() && !named.answer &&
+	      whole.text() == u"g/Set.x is new"_s);
 }
 
 void anotherProduct()

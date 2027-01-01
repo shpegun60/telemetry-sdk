@@ -32,7 +32,7 @@ sockets:
   Encoded and a Resource reply, joined after a Resource reply, three in one
   write, and half of one when the renewal is sent. Each reaches
   `pushReceived()` stamped with its arrival and none reaches the backend, every
-  request completes with its own reply, a skipped push shows as missed, and the
+  request completes with its own reply, a push missed on the device shows, and the
   stop ends the device's subscription.
 - **Trace** (`Trace.cpp`): a `ConnectionSession` over TCP against a peer that
   answers, closes right after answering, answers with bytes that are not a

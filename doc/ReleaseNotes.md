@@ -23,6 +23,12 @@ Compatible: no call, no header and no wire format changes.
   itself, and `/cfg/settings.csv` holds ten of its settings, taken whole with the last piece or not at all. A frame of the scope and its
   spectrum are one value each now, so `scope/Samples` is `scope/Frame.Samples`.
 - A `MyDevice.hpp` of your own on that board may say `pushFields` and `files` too. One that does not is built as before.
+- `DescriptionChange` in C++ that names only some of its members, `{.what = ..., .path = ...}`, compiles with `-Wextra -Werror`.
+- A device's push that falls due while its transmitter is busy waits until it is free and goes out then, with the values of
+  that moment. Until now it was skipped at once, when the loop asked `outgoing(now, writable)` all the time as
+  [the page of the server](../lib/integration/tcp/README.md) shows it: beside a file of 64 KiB from the device 4 pushes came
+  where a loop that asked only when it could send had 32. Now it is the same for both. Busy for a whole period, a push is
+  still missed, and the host sees it in the sequence. The firmware is built anew for it; nothing of its own changes.
 
 ## 1.6.0: less flash for units and ranges, and a large device that builds faster
 

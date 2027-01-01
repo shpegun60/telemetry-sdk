@@ -52,10 +52,10 @@ struct DescriptionChange {
 	What what = What::Other;
 	// "room/Limit", a member "room/Settings.target", a member of the structs an
 	// array holds "adc/Channels[].gain".
-	QString path;
+	QString path = {};
 	// Both in words: "°C" and "K", "5 to 30" and "278 to 303". Empty where the
 	// device says nothing: a unit it did not have, or has no more.
-	QString was, is;
+	QString was = {}, is = {};
 	// A member of what a Service answers, not of what it is called with.
 	bool answer = false;
 	// Of a member of a struct that is new or gone: the first member after it that

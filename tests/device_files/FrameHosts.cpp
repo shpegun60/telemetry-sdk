@@ -220,7 +220,8 @@ void refresh()
 	CHECK("the pushes come back", pushes.count != 0 && pushes.session == 7);
 	CHECK("after about a second without a file request",
 	      pushes.firstAt - quietFrom >= 1000 && pushes.firstAt - quietFrom < 1000 + 2 * period);
-	CHECK("and count the ones they left out", pushes.first == before + 1000 / period + 1);
+	// The last of those twenty waited, and is the one that comes.
+	CHECK("and count the ones they left out", pushes.first == before + 1000 / period);
 	CHECK("the session reads on", answers(device, 7, 2));
 
 	// A request of the session says the host is the same: no waiting.

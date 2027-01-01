@@ -100,9 +100,12 @@ and its capability says so:
   writes one push frame into its own buffer of `pushBytes` - a second buffer,
   never the reply's, so a push cannot overwrite a reply in flight - and hands
   it to the transmitter;
-- a push that cannot go out (the transmitter still busy with the last push, a
-  TCP peer that stopped reading) is not queued: the next one carries the newer
-  values (coalescing), and the sequence number shows the gap;
+- a push that cannot go out yet (the transmitter still busy with a reply or the
+  last push) waits until it can, and is made then, of the values as they are; it
+  is not queued. When a whole period passes so (a TCP peer that stopped reading),
+  the next one takes its place, and of Every the sequence number shows the gap.
+  Up to SDK 1.6.0 a push that fell due while the transmitter was busy was
+  skipped at once;
 - the Fields are read in ReadMany's batches of 32 into one push;
 - Changed keeps the last pushed bytes of each item (8 bytes, its length and
   its status) to compare with.

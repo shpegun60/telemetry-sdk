@@ -17,13 +17,14 @@ with `parsePush` and `parseItems`:
   shorter than the period - none of which starts a subscription;
 - Every: the first push at once, then one a period with every Field in
   subscription order and the sequence 1, 2, ...; nothing between periods;
-- a busy transmitter: the push skipped, not queued, the next one carrying
-  the newest value and the sequence showing the gap;
+- a busy transmitter: the push kept until it is free and made then, with the
+  newest value and no gap; busy for whole periods, one missed for each, which
+  the sequence shows, and none queued;
 - the lease: a renewal keeps the schedule and the sequence, and without one
   the subscription ends when the lease runs out;
 - Changed: everything first, then only what changed, an empty push when
-  nothing did for a heartbeat's time, a change skipped by a busy transmitter
-  still news on the next push, and a host refusing an item it did not
+  nothing did for a heartbeat's time, a change that met a busy transmitter
+  still news once it can go out, and a host refusing an item it did not
   subscribe;
 - mode Off, and another session, end the subscription;
 - today's `encoded::parse()` still refusing a push frame;
@@ -34,7 +35,7 @@ with `parsePush` and `parseItems`:
   capability of 39 refuses 40, limits above the endpoint's capacity make no
   capability, and a push buffer too small for 40 refuses them.
 
-The program must report exactly its 47 checks with no failure.
+The program must report exactly its 49 checks with no failure.
 
 [`Stream.cpp`](Stream.cpp) puts the pushes beside replies on one connection:
 the device is the TCP `Server` with `subscribe.bin` in its file table and the
@@ -43,15 +44,17 @@ is a request side and a [Subscriber](../../lib/integration/encoded/Subscriber.hp
 The first request binds the session; the subscription goes through the
 Server's Resource path; FieldRead replies and pushes interleave and every
 reply still matches its request while every push goes to the Subscriber;
-`due()`'s renewals keep the lease; a push held back while a reply waits is
-skipped and counted as missed; another session's push, a replayed one and a
+`due()`'s renewals keep the lease; a push held back while a reply waits goes
+out behind it; while a file keeps the transmitter busy most of the time and the
+loop asks every millisecond, a push goes out between each two pieces; another
+session's push, a replayed one and a
 cut frame are refused; `stop()` and the connection's end end the pushes.
 `submitDue()` then hands the writes to a client's own queue - one that runs
 them through the device's Resource path, as `DeviceClient::submitResource`
 presents it: the first write taken, nothing due before half the lease, a
 queue that refuses leaving the renewal due, and a write the device refuses
 ending the subscription on the host. The project's `TELEMETRY_ASSERT_OWNER()` hook is defined to count, and
-`receive()` and `pump()` must run it. It must report exactly its 22 checks
+`receive()` and `pump()` must run it. It must report exactly its 23 checks
 with no failure.
 
 [`Watch.cpp`](Watch.cpp) is a watch by paths
