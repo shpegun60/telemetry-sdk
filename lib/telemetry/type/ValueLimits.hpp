@@ -753,11 +753,11 @@ private:
 		const auto old = at < encoded.size && tagAt(at) == tag ? itemBytes(at) : 0;
 		const auto size = encoded.size - old + attributeHeaderBytes + valueBytes;
 		encoded.move(at + old, at + attributeHeaderBytes + valueBytes);
-		encoded.size = at;
+		encoded.size = static_cast<decltype(encoded.size)>(at);
 		encoded.byte(tag);
 		encoded.integer(valueBytes, 4);
 		write(encoded);
-		encoded.size = size;
+		encoded.size = static_cast<decltype(encoded.size)>(size);
 	}
 };
 

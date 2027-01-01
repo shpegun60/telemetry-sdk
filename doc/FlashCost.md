@@ -95,8 +95,10 @@ Up to 1.5.0 a Field kept its options twice, as numbers and as the prepared bytes
 | the NUCLEO's [my_device](../examples/nucleo_h7s3l8/my_device/README.md) | 39,256 | 39,168 |
 | the NUCLEO's [bench device](../examples/nucleo_h7s3l8/bench/README.md) | 62,354 | 59,802 |
 
-Keeping them once changes no instruction of an image and none of its RAM, compared image by image, so a request takes the time
-it took. The description is the same to the byte: a client sees the same device.
+For a `constexpr` Model keeping them once changes no instruction of an image and none of its RAM, compared image by image, so a
+request takes the time it took. One that the device builds at its start, because a bound or a text comes from a function,
+takes a few hundred bytes more code for that, and less stack. The description is the same to the byte: a client sees the
+same device.
 
 ## What could still be saved
 

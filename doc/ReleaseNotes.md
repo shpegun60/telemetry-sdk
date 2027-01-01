@@ -24,7 +24,8 @@ Compatible: no call, no header and no wire format changes.
   flash less for a `float` and 194 for a `float[64]`, once for each group that has both.
 - **Units, ranges, defaults and steps take less flash.** Build the firmware again and each number that has one is 40 bytes smaller
   or more, an array 36 and once its own size, a `bool` or an enum with a default 100. The NUCLEO's bench device takes 59,802 bytes where
-  it took 62,354. Nothing else changes: not the code, not the RAM, not what a client reads.
+  it took 62,354. For a `constexpr` Model nothing else changes: not the code, not the RAM. What a client reads is the same for
+  every Model.
 - [What a Field and its options cost in flash](FlashCost.md), measured, and what to do where flash is short.
 
 ## 1.5.0: a serial port that holds nobody up, and a board that says which one it is

@@ -63,6 +63,7 @@ inline std::uint64_t ubig = 0;
 inline float gain = 1.0f;
 inline bool flag = false;
 inline std::int16_t trim = 0;
+inline std::array<float, 3> gains{};
 } // namespace negative
 
 #if CASE == 0
@@ -210,6 +211,14 @@ inline constexpr auto refused = ts::field("UBig", negative::ubig).range(0, 1.844
 #elif CASE == 25
 // A step of 2^63 on an int64 is not a value either.
 inline constexpr auto refused = ts::field("Big", negative::big).step(9.223372036854775808e18);
+#elif CASE == 26
+// A range written after a default that is outside it.
+inline constexpr auto refused = ts::field("Gain", negative::gain).defaultValue(11).range(0, 10);
+#elif CASE == 27
+// The same where only the last element of an array is outside.
+inline constexpr auto refused = ts::field("Gains", negative::gains)
+                                    .defaultValue(std::array<float, 3>{1.0f, 2.0f, 11.0f})
+                                    .range(0, 10);
 #else
 #error "Unknown CASE"
 #endif

@@ -42,7 +42,7 @@ REFUSALS = {
     15: 'unitNotValid', 16: 'rangeLowAboveHigh', 17: 'stepNotPositive', 18: 'step\\(\\) takes a Field of a number',
     19: 'enumDefaultNotInDictionary', 20: 'enumDefaultNotInDictionary', 21: 'enumDefaultNotInDictionary',
     22: 'enumDefaultNotInDictionary', 23: 'boundDoesNotFitType', 24: 'boundDoesNotFitType',
-    25: 'boundDoesNotFitType',
+    25: 'boundDoesNotFitType', 26: 'defaultOutsideRange', 27: 'defaultOutsideRange',
 }
 
 
@@ -291,7 +291,9 @@ def main():
             raise RuntimeError(f'Only {areas} attribute areas of {models} random models were compared')
         print(f'random: {models} models, {areas} attribute areas', flush=True)
         run([compiler, *common, '-fsyntax-only', HERE / 'Kept.cpp'], 'kept')
-        run([compiler, *common, '-DCASE=0', '-fsyntax-only', HERE / 'Negative.cpp'], 'accepted')
+        # A firmware may build with -Wconversion, and no other check does. Clang's has the signs in it, GCC's has not.
+        run([compiler, *common, '-Wconversion', '-Wno-sign-conversion', '-DCASE=0', '-fsyntax-only',
+             HERE / 'Negative.cpp'], 'accepted')
         for case, message in REFUSALS.items():
             text = run([compiler, *common, f'-DCASE={case}', '-fsyntax-only', HERE / 'Negative.cpp'],
                        f'refused-{case}', expect_failure=True)
