@@ -9,7 +9,7 @@ param(
     [ValidateSet('my_device', 'bench')][string]$Device = 'my_device',
     [switch]$BuildOnly,
     [ValidateRange(0,60000)][int]$SlowSetterMs = 0,
-    [ValidateRange(1200,4000000)][int]$Baud = 115200,
+    [ValidateRange(2400,4000000)][int]$Baud = 115200, # below it the UART has no divider
     # A bad line, for a client to be tried on: one byte in so many is damaged. 0: none.
     [ValidateRange(0,100000000)][int]$DamageOneIn = 0,
     [string]$WorkDirectory = (Join-Path $env:LOCALAPPDATA 'telemetry-nucleo'),

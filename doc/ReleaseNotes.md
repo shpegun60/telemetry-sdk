@@ -22,11 +22,20 @@ takes another time is a serial device that does not answer.
   answer that is late is asked after first, with a small request that every device answers in its turn, so a slow device is never
   read twice. A Field, ReadMany, a Batch that only reads, files and the lease of a subscription are asked again, twice at most; a
   write, a Command, a Service, a piece of a file and a new name are sent once, as ever. Firmware of any version since 1.0.0 is
-  served so, and stays as it is. [What exactly](client/QtConnectionSession.md#an-answer-that-the-serial-line-lost).
+  served so, and stays as it is. [What exactly](client/QtConnectionSession.md#an-answer-that-the-serial-line-lost). Two things to know:
+  a getter that takes something away as it is read, the next event of a queue say, runs again when its answer was lost; and
+  a server of your own has to [answer in order](DeviceFileConventions.md#one-request-at-a-time-and-the-answers-in-order), also
+  across its files.
 - `ConnectionSession::lostAnswers()`, `lastLostAnswer()` and `answerLost()` say how many the line lost on this connection. May still
   change.
-- **A serial device that answers nothing is given up after 10 s**, where it took the 30 s of a request. A getter that takes longer than
-  10 s ends the connection now, where it ended well before.
+- **A serial device that answers nothing to a reading is given up after 10 s**, where it took the 30 s of a request. A getter that
+  takes longer than 10 s ends the connection now, where it was waited for up to 30 s. **A limit that you give yourself is
+  waited for as before:** `read(..., 20000)` for a getter of 15 s, and `maxTimeoutMs` as well, with which a device that is off is
+  noticed after 30 s, as ever. A write, a Command, a Service and a piece of a file wait their whole limit.
+- **When the line loses the same answer three times, the person is told so**: "The line on COM6 loses answers: a value was asked for
+  three times and did not arrive. A shorter or a shielded cable helps, or a lower baud rate."
+- For a transport or a loop of your own: `client::Packet::limitMs`, `client::defaultTimeoutMs` and `DeviceTransport::gaveUp()`
+  ([how](client/QtTransport.md)). May still change.
 - The NUCLEO example builds its image for another rate, `-Baud 9600`, and for a line that damages its bytes, `-DamageOneIn 100000`
   ([a bad line](../examples/nucleo_h7s3l8/bench/README.md#a-bad-line)).
 - `DescriptionChange` in C++ that names only some of its members, `{.what = ..., .path = ...}`, compiles with `-Wextra -Werror`.

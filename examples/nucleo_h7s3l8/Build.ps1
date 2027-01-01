@@ -12,7 +12,7 @@ param(
     # With -MyDevice: the folder whose MyDevice.hpp is served; my_device by default.
     [string]$MyDeviceDirectory,
     [ValidateRange(0,60000)][int]$SlowSetterMs = 0,
-    [ValidateRange(1200,4000000)][int]$Baud = 115200,
+    [ValidateRange(2400,4000000)][int]$Baud = 115200, # below it the UART has no divider
     # One byte in so many is damaged, each way: a bad line, for a client to be tried on. 0: none.
     [ValidateRange(0,100000000)][int]$DamageOneIn = 0,
     [ValidateRange(1,32)][int]$Jobs = 4

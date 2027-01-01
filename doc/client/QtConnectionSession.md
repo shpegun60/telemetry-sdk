@@ -304,11 +304,20 @@ came some hundred milliseconds late, and nothing else.
 - **Sent once, whatever happens:** a write, a Command, a Service, a Batch with one of
   them in it, a piece written to a file, SAVE, a new name. When its answer is lost the
   outcome is not known and the connection ends, as ever.
+- **Reading may take something away.** A getter that hands out the next event of a queue, or
+  clears a counter as it is read, runs again when its answer was lost, and the first event
+  is gone; only `lostAnswers()` tells. Give what must not get lost a number of its own, or
+  a Command that confirms it.
 - **A device that answers nothing** is given up 10 s after the first doubt, pushes or
-  none. A getter that takes longer than that ends the connection, too.
-- A program's own limit is the limit of the whole, probes and repeats in it. One that is
-  over before the first doubt is as it was: the reading ends with `Timeout` and the
-  connection with it.
+  none, and a getter that takes longer than that ends the connection, too.
+- **A limit of your own is waited for:** give a reading whose getter takes 15 s a limit of
+  20 s, and it ends well. Any limit but the 30 s that stand there when you name none is
+  your own, `maxTimeoutMs` as well; one exchange takes 30 s at the most, as ever. It is the
+  limit of the whole, probes and repeats in it. One that is over before the first doubt is
+  as it was: the reading ends with `Timeout` and the connection with it.
+- **Lost three times,** the connection ends, and `lastError()` says that the line is to
+  blame and not the device: "The line on COM6 loses answers: a value was asked for three times
+  and did not arrive. A shorter or a shielded cable helps, or a lower baud rate."
 - While the device is still being found out, and on a connection for files only, nothing
   is asked again. Over TCP nothing is either: it repeats by itself what it lost.
 
