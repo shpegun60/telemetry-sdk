@@ -7,8 +7,8 @@
  * A device Model with a SubscriptionEndpoint writes, into the folder given:
  * its subscribe.bin capability; the Resource WRITE packets of an Every and a
  * Changed subscription and of the stop, as SubscribeWire and the Resource
- * client make them; and the pushes of both subscriptions - a push skipped
- * for a busy transmitter included - with expect.txt naming each push's
+ * client make them; and the pushes of both subscriptions - one missed
+ * behind a busy transmitter included - with expect.txt naming each push's
  * session, sequence and items (id and value bytes in hex). Two DeviceServers
  * of more Fields than their receive buffers take in one subscription, 512 and
  * 128 bytes, write what their subscribe.bin says.
@@ -164,7 +164,8 @@ int main(int argc, char** argv)
 	push("every-1.bin", endpoint.pump(1000, true), everyIds, sw::Mode::Every);
 	bench::count = 8;
 	push("every-2.bin", endpoint.pump(1100, true), everyIds, sw::Mode::Every);
-	(void)endpoint.pump(1200, false); // skipped: the transmitter is busy
+	(void)endpoint.pump(1200, false); // the transmitter is busy for the whole period
+	(void)endpoint.pump(1300, false);
 	bench::voltage = 231.25f;
 	push("every-4.bin", endpoint.pump(1300, true), everyIds, sw::Mode::Every);
 
