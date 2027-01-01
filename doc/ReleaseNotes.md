@@ -39,6 +39,10 @@ Compatible: no call, no header and no wire format changes.
   before Kd", in `descriptionChanges()` and in the warnings of the build. C++ that writes such a struct in braces may still compile, and
   its numbers from there on go into other members; not when a member only has another name, which is told as gone and as new in one
   place. `DescriptionChange::standsBefore` has the name of the member after it. May still change.
+- **A large device with a getter for each Field builds faster.** One `unit()` or `range()` anywhere in it made the compiler spell the
+  whole Model for each Field: 1,000 Fields took 131 s of GCC and take 20 now.
+  [What a large device costs the compiler](Scalability.md#what-a-large-device-costs-the-compiler) has the figures and what to do
+  when it stops at its own limit.
 
 ## 1.5.0: a serial port that holds nobody up, and a board that says which one it is
 

@@ -191,6 +191,20 @@ struct Writable<ts::detail::EmptyEndpointCatalog> {
 	}
 };
 
+// Keeps the attribute area of every Field it visits. Not a lambda of the Descriptor: a lambda has
+// the type around it in its name, here the whole Model, and a visitor has a function for each
+// type of Field. With a getter for each Field those are as many names as Fields, each as long as
+// the device, and a large one took the compiler minutes.
+struct FieldAreaWriter {
+	std::span<const std::byte>* next;
+
+	template<class Definition>
+	constexpr void operator()(std::string_view, const Definition& definition) noexcept
+	{
+		*next++ = definition.limitArea();
+	}
+};
+
 [[noreturn]] inline void invalidDescriptorName() noexcept
 {
 	std::abort();
@@ -566,10 +580,7 @@ public:
 	{
 		if constexpr (fieldLimits) {
 			// Field order is catalog order, the order the Field records take.
-			std::size_t ordinal = 0;
-			model.fields().forEach([&](std::string_view, const auto& definition) constexpr {
-				fieldAreas_.areas[ordinal++] = definition.limitArea();
-			});
+			model.fields().forEach(detail::FieldAreaWriter{fieldAreas_.areas.data()});
 			header_.fieldAreas = fieldAreas_.areas;
 		}
 		build();

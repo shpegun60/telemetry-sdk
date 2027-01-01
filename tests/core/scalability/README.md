@@ -19,6 +19,7 @@ are not compiler or device memory budgets.
 | [runtime.py](runtime.py), [Resources.cpp](Resources.cpp) | Actual typed Model; runtime/constexpr/packed descriptor; full/chunked byte equality; Values tokens/getter counts; cursor refusal; executable hashes | Device throughput, arbitrary large Model acceptance |
 | [runtime.py](runtime.py), [Layout.cpp](Layout.cpp) | ARM ABI sizes, disassembly, sections and individual `.su` frames at O2/Os/Og | Execution or full call-chain stack on a board |
 | [visitors.py](visitors.py) | External copy of the retained qualification Scale fixture; 0/1/2/4/8 visitor types; named reuse; host execution and ARM objects | Linked firmware size, hardware cycles or a new historical receipt |
+| [symbol_names.py](symbol_names.py) | The names in the object of a device with a getter for each Field, 24 and 48 of them: as many have the whole Model in both | How long a build takes |
 | [modular.py](modular.py) | Independent module `.cpp` files, one registry, typed-header vs runtime consumers; dependency fan-out; bounded peers; no allocations in checked operations | Automatic merging of fully erased private schemas or an OS transport |
 
 Generated sources, logs, objects and executables stay in an explicitly supplied

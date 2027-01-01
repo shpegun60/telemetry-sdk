@@ -23,6 +23,7 @@ compiler or fit into the Flash of any STM32.
 - [One large table and several catalogs](#one-large-table-and-several-catalogs)
 - [Repeated roots and unique types](#repeated-roots-and-unique-types)
 - [Reducing the registry roots](#reducing-the-registry-roots)
+- [What a large device costs the compiler](#what-a-large-device-costs-the-compiler)
 - [Host ELF sections](#host-elf-sections)
 - [Limits of the library contract and of the compiler](#limits-of-the-library-contract-and-of-the-compiler)
 - [How to organize a large application](#how-to-organize-a-large-application)
@@ -328,6 +329,35 @@ So the earlier approximate estimate `FieldEntry ≈ 28 B` is not valid for the c
 layout. An array of 1000 ARM `FieldEntry` takes 32,000 B for the rows alone, not the whole Flash.
 This also does not mean `alignas(32)`: the size of a row and its alignment are different facts.
 These ABI/layout quantities are not by themselves a new hardware throughput measurement.
+
+## What a large device costs the compiler
+
+Measured on 1 January 2027, after 1.5.0: a Model, its `constexpr Descriptor` and the packed bytes in one file, twenty Fields in
+a group, GCC 13.3 at `-Os`. Seconds of the processor, the least of several runs on a computer that did other work too, so
+take them for a scale; including the SDK's headers alone is 0.5 s and 160 MB of each.
+
+| Fields | 50 | 200 | 1,000 | memory at 1,000 |
+| --- | ---: | ---: | ---: | ---: |
+| variables: `ts::field("Gain", gain)` | 0.9 | 0.9 | 2.8 | 450 MB |
+| the same with `range()`, `unit()`, `defaultValue()` and `step()` | 0.9 | 1.6 | 3.4 | 490 MB |
+| arrays of 16 numbers with a unit | 0.7 | 0.9 | 2.9 | 500 MB |
+| structs, each type used by ten Fields | 1.0 | 2.2 | 11 | 1,340 MB |
+| a getter for each: `ts::field<&gain>("Gain")` | 1.0 | 2.3 | 17 | 1,380 MB |
+| a getter for each, and a unit | 0.9 | 2.3 | 20 | 1,540 MB |
+
+- **Variables grow straight:** 3 ms and 0.3 MB for each. Fields of one type share what the compiler makes of them.
+- **Each struct type takes about 0.1 s and 9 MB**, here of four members with limits; more Fields of it take next to nothing.
+- **A getter for each Field makes a type of each Field:** about 9 ms and 1.2 MB at first. From 500 on it grows faster than straight,
+  since names in the compiler hold the type of the whole Model. Up to 1.5.0 one unit anywhere gave each Field such a name,
+  and the last row took 131 s; [symbol_names.py](../tests/core/scalability/symbol_names.py) holds that it does not.
+- **Groups of 20 to 60** are best: with 250 Fields in a group a Model of 1,000 took four times as long as with 20.
+- **The compiler's own limit comes first.** Clang stops a `constexpr Descriptor` at about 300 to 400 Fields, GCC at about 1,200 to 1,700, a
+  few hundred fewer in large groups, with "constexpr variable must be initialized by a constant expression" or "operation count
+  exceeds limit". Nothing is wrong with the device then: give that one file `-fconstexpr-steps=100000000` (Clang) or
+  `-fconstexpr-ops-limit=1000000000` (GCC).
+
+Every file that includes the Model pays for its part of this. Make the Descriptor in one `.cpp`, and give a file that names no path
+of the device a `ModelView`.
 
 <a id="межі-library-contract-і-компілятора"></a>
 

@@ -510,6 +510,12 @@ jobs:
             --build-dir "$RUNNER_TEMP/scalability/visitors"
           python3 tests/core/scalability/modular.py --cxx g++ \
             --build-dir "$RUNNER_TEMP/scalability/modular"
+      - name: The whole Model in no name that is made for each Field
+        run: |
+          for compiler in g++ clang++-18; do
+            python3 tests/core/scalability/symbol_names.py --cxx "$compiler" \
+              --build-dir "$RUNNER_TEMP/scalability/symbol-names-$compiler"
+          done
       - name: Retain profiles and measurements
         if: always()
         uses: actions/upload-artifact@v4
