@@ -286,13 +286,6 @@ double gapMs()
 	return passed;
 }
 
-std::string seconds(double milliseconds)
-{
-	char text[32];
-	std::snprintf(text, sizeof text, "%.1f", milliseconds / 1000);
-	return text;
-}
-
 // How long until a byte is damaged, when so many go over the line in this time.
 double betweenMs(const Badness& bad, double bytes, double milliseconds)
 {
@@ -318,6 +311,11 @@ void addDamage(Table& table)
 		}
 	}
 	table.heading("50 values on a line that damages bytes");
+	table.words(
+	    "An order of size and no more: any change of the traffic moves every damage after "
+	    "it. Ten seeds, this one among them, run by hand on 1 January 2027, ended 22 to 38 connections at "
+	    "one byte in 100 000 and 6 to 19 at one in 1 000 000. A false value would be one "
+	    "that came and is not what the device holds.");
 	table.columns({"One byte in", "Values", "Bytes on the line", "Bytes damaged",
 	               "Times the values came", "Times they did not", "Connections ended",
 	               "False values"},
@@ -347,41 +345,50 @@ void addDamage(Table& table)
 	table.row({"a push, 10 a second", "0", seconds(gapMs()), "stays"});
 	table.heading("What a connection that ends costs, 50 values read");
 	table.words(
-	    "Reckoned for 115 200 baud, one round of the values after the other. The first row waits "
-	    "for the reply as it was measured above. The second is a program that gives each reading "
-	    "what the transport gives every exchange of the opening: 5 s beside the time of its "
-	    "bytes. What the program waits before it connects again comes on top.");
-	table.columns({"One byte in", "Waits for a reply, ms", "Connections tried",
-	               "Exchanges to open it again", "Bytes", "Without values, ms",
-	               "Connections last, s", "Share of the time without values"},
-	              1);
+	    "Reckoned for 115 200 baud from the likelihood and the bytes of a round, not from the seed "
+	    "above. *Waits* is how long the program waits for the reply: as it was measured above, and "
+	    "what the transport gives every exchange of the opening, 5 s beside the time of its bytes. "
+	    "What the program waits before it connects again comes on top.");
+	table.columns({"One byte in", "Rounds of the values", "Waits, ms", "Exchanges to open it again",
+	               "Bytes", "Without values, ms", "Connections last, s",
+	               "Share of the time without values"},
+	              2);
 	for (const auto& [bad, seen] : reads) {
 		if (seen.breaks == 0)
 			continue;
 		const double opened = lineMs(seen.opening) / seen.breaks + lineMs(round);
-		const double good = betweenMs(bad, double(round.bytes()), lineMs(round));
 		const double own = qt::SerialTransport::exchangeTimeoutMs(
 		    std::size_t(portion.toDevice) - 6, std::size_t(portion.fromDevice) - 6,
 		    std::uint32_t(tableBaud), 5000);
-		for (const double waits : {std::round(reading.milliseconds() / 1000) * 1000, own})
-			table.row(
-			    {bad.oneIn, milliseconds(waits), number(seen.tries) + " for " + number(seen.breaks),
-			     number(std::uint64_t(std::llround(double(seen.opening.exchanges) / seen.breaks))),
-			     number(std::uint64_t(std::llround(double(seen.opening.bytes()) / seen.breaks))),
-			     milliseconds(waits + opened), seconds(good),
-			     percent(waits + opened, good + waits + opened)});
+		for (const bool eachSecond : {false, true}) {
+			const double every = eachSecond ? 1000 : lineMs(round);
+			const double good = betweenMs(bad, double(round.bytes()), every);
+			for (const double waits : {std::round(reading.milliseconds() / 1000) * 1000, own})
+				table.row({bad.oneIn, eachSecond ? "one a second" : "one after the other",
+				           milliseconds(waits),
+				           number(std::uint64_t(
+				               std::llround(double(seen.opening.exchanges) / seen.breaks))),
+				           number(std::uint64_t(
+				               std::llround(double(seen.opening.bytes()) / seen.breaks))),
+				           milliseconds(waits + opened), seconds(good),
+				           percent(waits + opened, good + waits + opened)});
+		}
 	}
 	table.heading("The same for 50 values pushed, 10 times a second");
 	table.words(
-	    "Reckoned. The connection ends with a damaged renewal of the lease, one exchange every "
-	    "5 s. The device pushes on while the session waits for its reply, for 5 s when the request "
-	    "was lost and as long as the lease renewed when the reply was.");
-	table.columns({"One byte in", "A push is lost every, s", "Connections last, s"}, 1);
+	    "Reckoned from a push and a renewal as they were counted. The connection ends with a "
+	    "damaged renewal of the lease. The device pushes on while the session waits for its reply: "
+	    "until the lease is over when the request was lost, and as long as the lease renewed when "
+	    "the reply was.");
+	table.columns({"One byte in", "Bytes of a push", "Bytes of a renewal", "Renewed every, s",
+	               "A push is lost every, s", "Connections last, s"},
+	              1);
 	for (const auto& bad : badnesses) {
-		constexpr double push = 32 + 2 + 12.0 * watchedValues + 6;
-		constexpr double renewal = (16 + 24 + 4.0 * watchedValues + 6) + (14 + 6);
-		table.row({bad.oneIn, seconds(betweenMs(bad, push, 100)),
-		           seconds(betweenMs(bad, renewal, 5000))});
+		const auto& counted = lease();
+		table.row({bad.oneIn, number(counted.push.bytes()), number(counted.renewal.bytes()),
+		           seconds(counted.everyMs()),
+		           seconds(betweenMs(bad, double(counted.push.bytes()), 100)),
+		           seconds(betweenMs(bad, double(counted.renewal.bytes()), counted.everyMs()))});
 	}
 }
 } // namespace wire_cost

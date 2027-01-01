@@ -45,6 +45,8 @@ struct Exchange {
 	Kind kind = Kind::Values;
 	std::uint32_t file = 0; // by its place in the device's list
 	std::uint64_t toDevice = 0, fromDevice = 0;
+	// By the clock of a line that takes its time: when the reply was there.
+	double answeredMs = 0;
 };
 
 // Bytes on a bad line: each is replaced by another one with this likelihood. The
@@ -69,9 +71,12 @@ public:
 	virtual std::unique_ptr<telemetry::integration::qt::SessionTransport> transport() = 0;
 	// The device's clock goes on, and what falls due is pushed.
 	virtual void pass(std::uint32_t milliseconds) = 0;
-	// From here on the clock goes on by itself, as it would while these bytes are on
-	// a line of this rate, with this long beside them for each exchange.
+	// From here on the clock goes on by itself, as it would with these bytes on a UART
+	// of this rate: each way by itself, for it sends and receives at once, and this
+	// long for each exchange before the device has the request.
 	virtual void passWithTheLine(double baud, double exchangeMs) = 0;
+	// By that clock: when the computer had the last reply.
+	virtual double lineMs() const = 0;
 	virtual Count count() const = 0;
 	// Since the last time this was asked.
 	virtual std::vector<Exchange> exchanges() = 0;

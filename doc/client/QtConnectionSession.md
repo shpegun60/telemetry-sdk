@@ -327,6 +327,13 @@ and asked again on a later turn. A completion callback may also run a nested
 event loop, delete the session or call `disconnect()`; a connection that fails
 meanwhile ends when the callback returns, with its error in `lastError()`.
 
+**A loop of your own must not sleep.** `app.exec()` wakes up for every answer. A program
+that turns the loop itself, `processEvents()` and then `msleep(1)`, lets each answer lie
+until it wakes, up to 15 ms on Windows, and pays for it with every exchange: 22 values
+over 115,200 baud took 39 ms with a loop that never slept and 63 with one that did
+([the measurement](../ReadCost.md#what-the-load-run-said-about-the-10-ms)). Use `exec()`,
+a `QEventLoop`, or the signals.
+
 ### Another medium: `connectTransport()`
 
 `connectTcpReference()` makes a `TcpTransport` and gives it to `connectTransport()`,
