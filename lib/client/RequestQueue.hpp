@@ -54,7 +54,7 @@ public:
 	struct Record {
 		State state = State::Free;
 		std::size_t offset = 0, bytes = 0;
-		std::uint32_t generation = 0, deadline = 0;
+		std::uint32_t generation = 0, deadline = 0, limit = 0;
 		std::uint64_t sequence = 0;
 		Operation operation = Operation::FieldRead;
 		std::uint32_t endpoint = 0, responseBytes = 0;

@@ -122,7 +122,21 @@ public:
 	bool gaveUp() const noexcept override;
 
 protected:
+	// What an exchange that was given up was for, when the device answers and the line lost the
+	// answer each time. May still change.
+	enum class Lost {
+		Nothing,
+		Value,
+		Values,
+		File,
+		Pushes
+	};
+
 	Link& link() noexcept;
+	Lost lost() const noexcept;
+	// Whether the device has answered nothing since the first doubt, as long as it takes to be
+	// given up, whatever the caller's own limit says. May still change.
+	bool silent() const noexcept;
 	// Says anew what the constructor was given, for a medium whose words and times
 	// depend on where it connects. The texts and the medium's name count from then on
 	// and may change at any time, as what a failure means may depend on what the

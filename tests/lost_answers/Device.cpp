@@ -28,9 +28,10 @@ float another() noexcept
 	return 7.25f;
 }
 
-ts::WriteResult write(float) noexcept
+ts::WriteResult write(float value) noexcept
 {
 	++counts().writes;
+	counts().writtenAgain += counts().level.exchange(value) == value;
 	return ts::WriteResult::Applied;
 }
 

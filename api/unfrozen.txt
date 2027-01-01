@@ -22,7 +22,8 @@ header telemetry-qt_serial_transport/integration/qt/SerialPorts.hpp
 # Answers that a serial line lost, without a line in the listing: in ConnectionSession.hpp lostAnswers(),
 # lastLostAnswer() and answerLost(); in DeviceTransport.hpp gaveUp() and answerLost(); in LinkTransport.hpp
 # and SerialTransport.hpp the protected doubtMs() and frameBreak(). Until telemetry-ux shows the count, and
-# a second medium that loses frames has to say when it doubts.
+# a second medium that loses frames has to say when it doubts. In LinkTransport.hpp also the protected lost() and
+# silent(); in client/Backend.hpp Packet::limitMs, and in client/ClientResult.hpp defaultTimeoutMs, which go with them.
 
 # In ConnectionSession.hpp, without a line of its own: giveUpRecovery() and target(). Until a program of its own and
 # telemetry-ux both go on to another device with it.

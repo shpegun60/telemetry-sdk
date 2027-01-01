@@ -79,6 +79,13 @@ QString SerialWords::fellSilent(const QString& port)
 	    .arg(port);
 }
 
+QString SerialWords::losesAnswers(const QString& port, const QString& what)
+{
+	return QStringLiteral("The line on %1 loses answers: %2 was asked for three times and did not "
+	                      "arrive. A shorter or a shielded cable helps, or a lower baud rate.")
+	    .arg(port, what);
+}
+
 QString SerialWords::wrongAnswer(const QString& port)
 {
 	return QStringLiteral("The device on %1 gave an answer that cannot be read. Connect again; if "

@@ -209,11 +209,14 @@ void checkReading(const Kind& kind)
 		          seen.probes == (third ? 4 : 3) && runs(bench) == 3 * kind.eachTime &&
 		          lost.tookMs < 2500 + third,
 		      told("lost three times", kind, seen, runs(bench)));
-		CHECK(await([&] {
-			      return !bench.session.ready();
-		      }) &&
-		          !bench.session.lastError().isEmpty(),
-		      "the connection after an answer was lost three times");
+		CHECK(
+		    await([&] {
+			    return !bench.session.ready();
+		    }) &&
+		        bench.session.lastError().contains(
+		            QStringLiteral("loses answers: %1 was asked").arg(QLatin1String(kind.inWords))),
+		    "what is said of an answer that was lost three times: " +
+		        bench.session.lastError().toStdString());
 		// The last one is counted too, whenever the session looks; the count stays to be
 		// read, and begins anew with the next connection.
 		CHECK(bench.session.lostAnswers() == 3,
@@ -265,18 +268,39 @@ void checkRates()
 	}
 }
 
-// A device that is off in the middle is given up after ten seconds, pushes or none.
+// A device that is off in the middle is given up after ten seconds, pushes or none, and one
+// whose getter takes longer as well. A limit of the program's own is waited for.
 void checkSilence()
 {
+	struct Case {
+		const char* name;
+		bool pushes, silent;
+		std::uint32_t limitMs;
+		bool good;
+		int atLeastMs, atMostMs;
+		unsigned probes;
+	};
+
+	constexpr Case cases[]{
+	    {"a silent device", false, true, 30000, false, 10200, 11500, 4},
+	    {"a silent device that pushes", true, true, 30000, false, 10200, 11500, 4},
+	    {"a getter of 15 s", false, false, 30000, false, 10200, 11500, 4},
+	    {"a getter of 15 s with a limit of 60 s", false, false, 60000, true, 14900, 16500, 4},
+	    {"a getter of 15 s with a limit of 20 s", false, false, 20000, true, 14900, 16500, 4},
+	    // The session's own longest.
+	    {"a silent device with a limit of 60 s", false, true, 60000, false, 29500, 31500, 6},
+	    {"a silent device with the longest limit", false, true, cl::maxTimeoutMs, false, 29500,
+	     31500, 6}};
+
 	struct Running {
 		std::unique_ptr<Bench> bench;
 		std::shared_ptr<Ended> ended;
 	};
 
 	std::vector<Running> running;
-	for (const bool pushes : {false, true}) {
+	for (const auto& each : cases) {
 		auto bench = std::make_unique<Bench>();
-		if (pushes) {
+		if (each.pushes) {
 			const auto id = bench->session.endpoint(QStringLiteral("bench/Second")).id();
 			CHECK(bench->session.watch({&id, 1}, {.periodMs = 100, .leaseMs = 60000},
 			                           [](const auto&, qint64) {
@@ -287,28 +311,42 @@ void checkSilence()
 			      }),
 			      "the first pushes");
 		}
-		bench->play({[](const Frame&) {
-			             return Fate::Lost;
+		bench->play({[silent = each.silent](const Frame&) {
+			             return silent ? Fate::Lost : Fate::Passes;
 		             },
-		             {}});
-		auto ended = bench->ask(readings().front());
+		             [silent = each.silent](const Frame& f) {
+			             return silent || f.probe ? 0 : 15000;
+		             }});
+		auto ended = bench->ask(readings().front(), each.limitMs);
 		running.push_back({std::move(bench), std::move(ended)});
 	}
-	for (auto& [bench, ended] : running) {
-		(void)await([e = ended] {
-			return e->over;
-		});
-		CHECK(ended->over && !ended->good && ended->status == cl::Status::Timeout &&
-		          ended->tookMs >= 10200 && ended->tookMs < 11500,
-		      "a silent device after " + std::to_string(ended->tookMs) + " ms");
-		CHECK(bench->line->seen().probes == 4 && bench->line->seen().requests == 1,
-		      "a silent device was probed " + std::to_string(bench->line->seen().probes) +
-		          " times");
+	for (std::size_t i = 0; i < running.size(); ++i) {
+		const auto& each = cases[i];
+		auto& [bench, ended] = running[i];
+		(void)await(
+		    [e = ended] {
+			    return e->over;
+		    },
+		    40000);
+		const auto seen = bench->line->seen();
+		CHECK(ended->over && ended->good == each.good && ended->tookMs >= each.atLeastMs &&
+		          ended->tookMs <= each.atMostMs &&
+		          (each.good || ended->status == cl::Status::Timeout),
+		      std::string(each.name) + " after " + std::to_string(ended->tookMs) + " ms");
+		CHECK(seen.probes == each.probes && seen.requests == 1,
+		      std::string(each.name) + " was probed " + std::to_string(seen.probes) + " times");
+		if (each.good) {
+			CHECK(bench->session.ready() && bench->session.lostAnswers() == 0 &&
+			          bench->line->done().reads == 1,
+			      std::string("the connection after ") + each.name);
+			continue;
+		}
 		CHECK(await([b = bench.get()] {
 			      return !b->session.ready();
 		      }) &&
-		          bench->session.lastError().contains(QStringLiteral("stopped answering")),
-		      "what is said of a silent device: " + bench->session.lastError().toStdString());
+		          bench->session.lastError().contains(QStringLiteral("stopped answering. Connect")),
+		      std::string("what is said of ") + each.name + ": " +
+		          bench->session.lastError().toStdString());
 	}
 }
 

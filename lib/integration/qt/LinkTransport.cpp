@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <array>
 #include <limits>
+#include <optional>
 
 namespace telemetry::integration::qt {
 namespace {
@@ -142,6 +143,10 @@ struct LinkTransport::Impl {
 		// some between: a device refuses one that is not above the last.
 		quint32 last = 0, awaited = 0;
 		bool renumbered = false;
+		// The highest number that the session gave, and what it went out under.
+		quint32 given = 0, givenAs = 0;
+		// The caller's own limit is waited for, however silent the device is.
+		bool patient = false;
 		// The longest push there may be, while a subscription runs.
 		std::size_t pushBytes = 0;
 	} doubt;
@@ -249,7 +254,7 @@ struct LinkTransport::Impl {
 		else
 			discovery.resetOptionalEncoded(opening.session());
 		doubt.gaveUp = doubt.lost = doubt.breakFrame = doubt.renumbered = false;
-		doubt.last = doubt.awaited = 0;
+		doubt.last = doubt.awaited = doubt.given = doubt.givenAs = 0;
 		doubt.pushBytes = 0;
 		phase = Phase::Connecting;
 		timeout.start(timeoutMs);
@@ -380,6 +385,22 @@ struct LinkTransport::Impl {
 		}
 	}
 
+	// The number under which a packet goes out; nothing when none is left. It is the
+	// session's own until a probe took one that is not below it. A packet that was given
+	// before keeps what it had: the device refuses a number that is not above the last, and
+	// that alone keeps a write that a program gives twice from being done twice. So an older
+	// one goes out as it is, for it was under this number or a higher one.
+	std::optional<quint32> numberFor(quint32 given) const
+	{
+		if (!doubt.renumbered || given < doubt.given)
+			return given;
+		if (given == doubt.given)
+			return doubt.givenAs;
+		if (doubt.last == std::numeric_limits<quint32>::max())
+			return {};
+		return std::max(given, doubt.last + 1);
+	}
+
 	// Whether this request may be sent again once its answer is lost, and when it is
 	// doubted. Everything that changes something on the device is sent once.
 	int doubtAfterMs(Input packet, bool resource)
@@ -444,7 +465,8 @@ struct LinkTransport::Impl {
 		if (doubt.probes == 0)
 			doubt.since.start();
 		const auto silent = doubt.since.elapsed();
-		if (silent >= silentMs || doubt.last == std::numeric_limits<quint32>::max()) {
+		if ((silent >= silentMs && !doubt.patient) ||
+		    doubt.last == std::numeric_limits<quint32>::max()) {
 			doubt.gaveUp = true;
 			return;
 		}
@@ -460,7 +482,7 @@ struct LinkTransport::Impl {
 		const auto wait =
 		    doubt.probes < probeAfterMs.size() ? probeAfterMs[doubt.probes] : silentMs;
 		++doubt.probes;
-		doubt.timer.start(std::min(wait, silentMs - int(silent)));
+		doubt.timer.start(doubt.patient ? wait : std::min(wait, silentMs - int(silent)));
 		sendBehind(encode(probe));
 	}
 
@@ -499,7 +521,7 @@ struct LinkTransport::Impl {
 		++doubt.repeats;
 		doubt.probes = 0;
 		if (!resourceExchange) {
-			doubt.awaited = ++doubt.last;
+			doubt.awaited = doubt.givenAs = ++doubt.last;
 			setNumber(doubt.request, doubt.awaited);
 		} else {
 			doubt.awaited = doubt.last;
@@ -797,6 +819,24 @@ bool LinkTransport::gaveUp() const noexcept
 	return impl_->doubt.gaveUp;
 }
 
+bool LinkTransport::silent() const noexcept
+{
+	const auto& doubt = impl_->doubt;
+	return !doubt.lost && impl_->awaiting && doubt.probes != 0 && doubt.since.isValid() &&
+	       doubt.since.elapsed() >= silentMs - requestGraceMs;
+}
+
+LinkTransport::Lost LinkTransport::lost() const noexcept
+{
+	if (!impl_->doubt.lost)
+		return Lost::Nothing;
+	if (!impl_->resourceExchange)
+		return ew::parse(input(impl_->doubt.request)).header.operation == ew::Operation::FieldRead
+		           ? Lost::Value
+		           : Lost::Values;
+	return impl_->resourceOperation == std::uint8_t(Op::Write) ? Lost::Pushes : Lost::File;
+}
+
 QByteArray LinkTransport::readManyCapability() const
 {
 	return ready() ? impl_->discovery.capability() : QByteArray{};
@@ -875,20 +915,26 @@ bool LinkTransport::stage(telemetry::client::Packet packet)
 	if (deadline == 0)
 		return false;
 	auto& doubt = impl_->doubt;
-	// The session's own number, as long as no probe took one that is not below it.
-	const auto number = resource ? 0
-	                    : doubt.last == std::numeric_limits<quint32>::max()
-	                        ? 0
-	                        : std::max(packet.requestId, doubt.last + 1);
-	const bool renumber = !resource && number != packet.requestId;
-	if (!resource && number == 0)
+	// Bytes that do not carry this number go out as they are, whoever made them so.
+	const auto parsed = ew::parse(packet.bytes);
+	const bool numbered = !resource && parsed && parsed.header.requestId == packet.requestId;
+	const auto number = resource   ? std::optional<quint32>(doubt.last)
+	                    : numbered ? impl_->numberFor(packet.requestId)
+	                               : std::optional<quint32>(packet.requestId);
+	if (!number)
 		return false; // four thousand million requests on one connection
-	doubt.afterMs = impl_->doubtAfterMs(packet.bytes, resource);
+	const bool renumber = !resource && *number != packet.requestId;
+	// One that was given before is not asked again by the transport: it would need a number of
+	// its own for it, and the device would do it once more.
+	const bool again = numbered && packet.requestId <= doubt.given;
+	doubt.afterMs =
+	    again || (!resource && !numbered) ? 0 : impl_->doubtAfterMs(packet.bytes, resource);
+	doubt.patient = packet.limitMs != 0 && packet.limitMs != telemetry::client::defaultTimeoutMs;
 	QByteArray request;
 	if (renumber || doubt.afterMs > 0)
 		request = copy(packet.bytes);
 	if (renumber)
-		setNumber(request, number);
+		setNumber(request, *number);
 	auto bytes = impl_->encode(renumber ? input(request) : packet.bytes);
 	if (bytes.isEmpty())
 		return false;
@@ -897,7 +943,7 @@ bool LinkTransport::stage(telemetry::client::Packet packet)
 	if (resource && impl_->subscribes(packet.bytes))
 		impl_->noteSubscription(packet.bytes);
 	doubt.request = doubt.afterMs > 0 ? std::move(request) : QByteArray{};
-	doubt.awaited = resource ? doubt.last : number;
+	doubt.awaited = *number;
 	doubt.probes = doubt.repeats = 0;
 	// The framer is switched only once the packet is really sent: a staged
 	// packet may still be discarded, and then nothing about the stream changed.
@@ -938,7 +984,12 @@ bool LinkTransport::sendStaged()
 	}
 	impl_->staged = false;
 	impl_->awaiting = true;
-	impl_->doubt.last = impl_->doubt.awaited;
+	auto& doubt = impl_->doubt;
+	doubt.last = std::max(doubt.last, doubt.awaited);
+	if (!impl_->resourceStaged && impl_->requestId > doubt.given) {
+		doubt.given = impl_->requestId;
+		doubt.givenAs = doubt.awaited;
+	}
 	impl_->doubt.breakFrame = false;
 	impl_->doubt.due = impl_->doubt.afterMs > 0;
 	impl_->resourceExchange = impl_->resourceStaged;

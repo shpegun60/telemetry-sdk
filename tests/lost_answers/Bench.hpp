@@ -47,6 +47,8 @@ struct Kind {
 	unsigned eachTime = 1;
 	// Whether its answer has a number.
 	bool numbered = true;
+	// What a person reads when it is lost for good.
+	const char* inWords = "a value";
 };
 
 // Of the Encoded protocol: a Field, ReadMany, a Batch.
@@ -79,5 +81,6 @@ void checkSlowGetters();
 void checkChanges();
 void checkLease();
 void checkEnduring();
+void checkRetries();
 } // namespace lost_answers
 #endif

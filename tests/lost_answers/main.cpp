@@ -40,7 +40,8 @@ int main(int argc, char** argv)
 	                                                 {"slow", checkSlowGetters},
 	                                                 {"changes", checkChanges},
 	                                                 {"lease", checkLease},
-	                                                 {"enduring", checkEnduring}};
+	                                                 {"enduring", checkEnduring},
+	                                                 {"retries", checkRetries}};
 	const auto asked = app.arguments().mid(1);
 	// A board, by hand: README.md.
 	if (const auto at = asked.indexOf(QStringLiteral("--port")); at >= 0) {

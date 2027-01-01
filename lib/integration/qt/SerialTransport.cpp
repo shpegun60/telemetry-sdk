@@ -198,7 +198,19 @@ bool SerialTransport::sendStaged()
 
 QString SerialTransport::unanswered() const
 {
-	if (gaveUp())
+	switch (lost()) {
+		case Lost::Nothing:
+			break;
+		case Lost::Value:
+			return SerialWords::losesAnswers(port_, QStringLiteral("a value"));
+		case Lost::Values:
+			return SerialWords::losesAnswers(port_, QStringLiteral("a set of values"));
+		case Lost::File:
+			return SerialWords::losesAnswers(port_, QStringLiteral("a file"));
+		case Lost::Pushes:
+			return SerialWords::losesAnswers(port_, QStringLiteral("a subscription"));
+	}
+	if (gaveUp() || silent())
 		return SerialWords::fellSilent(port_);
 	// A request may end before its time, given up by the program: then the device is
 	// not to blame. The session's clock began a moment before this one.

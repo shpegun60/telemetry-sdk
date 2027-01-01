@@ -19,6 +19,9 @@ using Input = std::span<const std::byte>;
 struct Done {
 	std::atomic<unsigned> reads{0}, writes{0}, commands{0}, services{0}, pieces{0}, saves{0};
 	std::atomic<unsigned> fileReads{0};
+	// Writes of the value that stood there already.
+	std::atomic<unsigned> writtenAgain{0};
+	std::atomic<float> level{0};
 	// What the line did to its bytes, as line/DamagedBytes tells it.
 	std::atomic<std::uint32_t> damaged{0};
 	// How long the last getter would have taken; the line is as late with the answer.

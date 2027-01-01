@@ -116,7 +116,7 @@ std::vector<Kind> readings()
 		             },
 		             limitMs);
 	         },
-	         allReads, 3},
+	         allReads, 3, true, "a set of values"},
 	        {"a Batch of readings",
 	         [](auto& session, std::uint32_t limitMs, Over over) {
 		         const std::array<qt::ConnectionSession::BatchRequest, 2> steps{
@@ -131,7 +131,7 @@ std::vector<Kind> readings()
 		             },
 		             limitMs);
 	         },
-	         allReads, 2}};
+	         allReads, 2, true, "a set of values"}};
 }
 
 std::vector<Kind> fileReadings()
@@ -155,7 +155,7 @@ std::vector<Kind> fileReadings()
 			             return *page.response.paths.begin() == "/telemetry/descriptor.bin";
 		             });
 	         },
-	         pieces, 0, false},
+	         pieces, 0, false, "a file"},
 	        {"the size of a file",
 	         [](auto& session, std::uint32_t limitMs, Over over) {
 		         return fileRequest(
@@ -168,7 +168,7 @@ std::vector<Kind> fileReadings()
 			             return stat && stat.response.size == logBytes;
 		             });
 	         },
-	         pieces, 0, false},
+	         pieces, 0, false, "a file"},
 	        {"a piece of a file",
 	         [](auto& session, std::uint32_t limitMs, Over over) {
 		         return fileRequest(
@@ -186,7 +186,7 @@ std::vector<Kind> fileReadings()
 			             return true;
 		             });
 	         },
-	         pieces, 1, false}};
+	         pieces, 1, false, "a file"}};
 }
 
 std::vector<Kind> changes()
