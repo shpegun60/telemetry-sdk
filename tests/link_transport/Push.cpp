@@ -410,8 +410,8 @@ void stream()
 	}));
 	CHECK(owner.lastValue == 44 && owner.lastSequence == 8 && owner.missed == 0);
 
-	// A push the device skipped shows as missed on the next one.
-	(void)peer.endpoint.pump(peer.clock += 100, false);
+	// One whose whole period of 10 ms the device's transmitter was busy shows as missed.
+	(void)peer.endpoint.pump(peer.clock += 20, false);
 	peer.sendPush();
 	CHECK(await([&] {
 		return owner.taken == 9;
