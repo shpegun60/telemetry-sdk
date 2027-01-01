@@ -13,6 +13,12 @@ A later version of the same major number, `1.7.0` for one, may rename it, change
 this file then says what to write instead. Everything else keeps its promise. Once the comment no
 longer says so, the thing is frozen like the rest and stays so.
 
+## Since 1.6.0, not released yet
+
+Compatible: no call, no header and no wire format changes.
+
+- `DescriptionChange` in C++ that names only some of its members, `{.what = ..., .path = ...}`, compiles with `-Wextra -Werror`.
+
 ## 1.6.0: less flash for units and ranges, and a large device that builds faster
 
 Compatible: no call, no header and no wire format changes.
