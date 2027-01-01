@@ -221,6 +221,14 @@ inline Rate ask() noexcept
 	return {};
 }
 
+} // namespace places
+
+LAYOUTS_NAME(places::before::Set, "Set")
+LAYOUTS_NAME(places::after::Set, "Set")
+LAYOUTS_NAME(places::before::Rate, "Rate")
+LAYOUTS_NAME(places::after::Rate, "Rate")
+
+namespace places {
 inline before::Set setBefore{};
 inline after::Set setAfter{};
 inline float fresh = 0;
@@ -232,9 +240,4 @@ inline constexpr telemetry::Model is{
                      telemetry::command<&apply<after::Rate>>("Apply"),
                      telemetry::service<&ask<after::Rate>>("Ask"))};
 } // namespace places
-
-LAYOUTS_NAME(places::before::Set, "Set")
-LAYOUTS_NAME(places::after::Set, "Set")
-LAYOUTS_NAME(places::before::Rate, "Rate")
-LAYOUTS_NAME(places::after::Rate, "Rate")
 #endif
