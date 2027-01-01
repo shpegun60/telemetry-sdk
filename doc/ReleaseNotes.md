@@ -30,7 +30,7 @@ Compatible: no call, no header and no wire format changes.
 - The code generator's `inspect` with its JSON sent to a file or another program, `generate --plan` and `ports` ended with an error
   on Windows when a name had a letter outside the code page. What they print is UTF-8 there now, as the table was.
 - A struct or an enum called `arguments`, `eval`, `extends`, `finally` or `typeof` gave generated TypeScript that did not compile.
-  The type is `types.finally_2` there now. Its name in C++ stays, and so does the one in JavaScript, beside the new one.
+  The type is `types.finally_2` there now. Its name in C++ stays, and so does the one in `device.js`, beside the new one.
 - The generated `TelemetryBindings.hpp` and `RpcBindings.hpp` were refused for every device that declares a unit, a range, a step or
   a default. They work with it now, and a struct has the limits of its members there.
 - `TypeReflection<T>::initial` gives the defaults of a struct that has no initialisers and cannot be given any

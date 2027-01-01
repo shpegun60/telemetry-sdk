@@ -62,7 +62,7 @@ class Endpoint:
 class TypeSymbol:
     """Public symbol of one named type: `scope` is "" for a name without a scope.
 
-    The web spelling is another one only for a name of WEB_TYPE_RESERVED.
+    The web spelling is another one only for a symbol of WEB_TYPE_RESERVED.
     """
     name: str
     scope: str
@@ -175,25 +175,26 @@ class Schema:
                            self.fingerprint, len(self.types), *counts, *self.raw["offsets"])
 
 
+def _web_spelling(symbol, scope):
+    """A word of WEB_TYPE_RESERVED with the first number that no C++ symbol of its scope has; any other as it is.
+
+    JavaScript has the C++ symbols too, so a number of one of those would name two types.
+    """
+    number = 2
+    while f"{symbol}_{number}" in scope:
+        number += 1
+    return f"{symbol}_{number}" if symbol in WEB_TYPE_RESERVED else symbol
+
+
 def _type_symbols(raw):
-    """The symbols of every named type, in C++ and on the web."""
+    """Allocate `types::scope::Name` symbols: scopes and unscoped names share one scope.
+
+    Support names are not protected here (a struct called Status stays Status);
+    keywords, macros, `Type_N` and TYPE_SCOPE_RESERVED are.
+    """
     named = [(item["id"], item["name"]) for item in raw["types"] if item.get("name")]
     if not named:
         return ()
-    native = _scoped_symbols(named, TYPE_SCOPE_RESERVED)
-    web = _scoped_symbols(named, TYPE_SCOPE_RESERVED + WEB_TYPE_RESERVED)
-    result = [None] * len(raw["types"])
-    for type_id, name in named:
-        result[type_id] = TypeSymbol(name, *native[type_id], *web[type_id])
-    return tuple(result)
-
-
-def _scoped_symbols(named, reserved):
-    """Allocate `types::scope::Name`, as (scope, symbol) by type ID: scopes and unscoped names share one scope.
-
-    Support names are not protected here (a struct called Status stays Status);
-    keywords, macros, `Type_N` and the reserved names are.
-    """
     top, inner = [], {}
     for type_id, name in named:
         scope, _, own = name.rpartition("::")
@@ -202,17 +203,22 @@ def _scoped_symbols(named, reserved):
             top.append(key)
         if scope:
             inner.setdefault(scope, []).append((type_id, own))
-    top_symbols = dict(zip(top, allocate((wire for _, wire in top), reserved, protect_support=False)))
-    result = {}
+    top_symbols = dict(zip(top, allocate((wire for _, wire in top), TYPE_SCOPE_RESERVED,
+                                         protect_support=False)))
+    beside = set(top_symbols.values())
+    result = [None] * len(raw["types"])
     for type_id, name in named:
         scope, _, own = name.rpartition("::")
         if not scope:
-            result[type_id] = "", top_symbols[("type", own)]
+            symbol = top_symbols[("type", own)]
+            result[type_id] = TypeSymbol(name, "", symbol, "", _web_spelling(symbol, beside))
     for scope, rows in inner.items():
-        symbols = allocate((own for _, own in rows), reserved, protect_support=False)
+        symbols = allocate((own for _, own in rows), TYPE_SCOPE_RESERVED, protect_support=False)
+        above = top_symbols[("scope", scope)]
         for (type_id, _), symbol in zip(rows, symbols):
-            result[type_id] = top_symbols[("scope", scope)], symbol
-    return result
+            result[type_id] = TypeSymbol(raw["types"][type_id]["name"], above, symbol,
+                                         _web_spelling(above, beside), _web_spelling(symbol, set(symbols)))
+    return tuple(result)
 
 
 def _group_tree(raw):

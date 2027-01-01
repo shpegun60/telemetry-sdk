@@ -379,17 +379,29 @@ def _named_types_declarations(schema) -> list[str]:
     scopes = _named_scopes(schema)
     if not scopes:
         return []
+
+    def both(pairs, pad):
+        # device.js has a name that only TypeScript refuses, and a declaration may say so like this alone.
+        return [f"{pad}export {{{web} as {own}}};" for web, own in pairs if web != own]
+
     lines = ["export declare namespace types {"]
+    top = ([(scope, rows[0][0].scope) for scope, rows in scopes.items()] +
+           [(symbol.web_symbol, symbol.symbol) for symbol, _ in scopes.get("", ())])
+    # One `export` in a declared namespace hides what has none; without any, all of it is seen.
+    above = "export " if both(top, "") else ""
     for scope, rows in scopes.items():
         pad = "    " if scope else "  "
+        own = both([(symbol.web_symbol, symbol.symbol) for symbol, _ in rows], pad) if scope else []
+        seen = ("export " if own else "") if scope else above
         if scope:
-            lines.append(f"  namespace {scope} {{")
+            lines.append(f"  {above}namespace {scope} {{")
         for symbol, type_id in rows:
-            lines += [f"{pad}type {symbol.web_symbol} = {_type_name(type_id)};",
-                      f"{pad}const {symbol.web_symbol}: typeof {_type_source(schema, type_id)};"]
+            lines += [f"{pad}{seen}type {symbol.web_symbol} = {_type_name(type_id)};",
+                      f"{pad}{seen}const {symbol.web_symbol}: typeof {_type_source(schema, type_id)};"]
+        lines += own
         if scope:
             lines.append("  }")
-    return lines + ["}"]
+    return lines + both(top, "  ") + ["}"]
 
 
 def _field_comment(schema, group, endpoint, symbol, pad) -> list[str]:

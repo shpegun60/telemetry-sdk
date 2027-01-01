@@ -127,7 +127,7 @@ class SymbolTests(unittest.TestCase):
         self.assertIn("using Type_14 = Type_3_value;", types)
 
     def test_words_only_typescript_refuses(self):
-        """A type of such a name has another one there. C++ keeps its own, and JavaScript has both."""
+        """A type of such a name has another one there. C++ keeps its own, and JavaScript has both, as it declares."""
         schema = load_schema(names.fixture("words"))
         self.assertEqual([schema.type_symbols[i].cpp for i in (12, 14, 15)],
                          ["types::finally", "types::extends::typeof", "types::extends::eval"])
@@ -139,11 +139,34 @@ class SymbolTests(unittest.TestCase):
             self.assertRegex(files[name], r"type finally_2 = Type_12;\n")
             self.assertRegex(files[name], r"namespace extends_2 \{\n.*type typeof_2 = Type_14;\n")
             self.assertNotRegex(files[name], r"(?:type|const|namespace) (?:finally|extends|typeof|eval)\b")
+        # Only in JavaScript's declarations, and only where there is such a name does the rest say `export`.
+        self.assertEqual(re.findall(r"export \{(\w+ as \w+)\};", files["js/device.d.ts"]),
+                         ["typeof_2 as typeof", "eval_2 as eval", "extends_2 as extends", "finally_2 as finally"])
+        self.assertNotIn("export {", files["ts/device.ts"])
+        self.assertIn("  namespace adc {\n    type Config = Type_12;\n",
+                      render(load_schema(names.fixture("tree")), ("js",))["js/device.d.ts"].decode())
         named = re.search(r"export const types = Object\.freeze\(\{\n(?:  .*\n)*\}\);", files["js/device.js"])[0]
         self.assertEqual(re.findall(r'\["(\w+)"\]: (?:codecs|enums)\.(Type_\d+)', named),
                          [("finally_2", "Type_12"), ("finally", "Type_12")] +
                          [("typeof_2", "Type_14"), ("typeof", "Type_14"), ("eval_2", "Type_15"), ("eval", "Type_15")] * 2)
         self.assertEqual(re.findall(r'\["(\w+)"\]: Object', named), ["extends_2", "extends"])
+
+    def test_the_number_of_such_a_word_is_no_other_types_name(self):
+        """JavaScript has the C++ symbols beside it: finally_2 is the type finally_ there."""
+        def spelled(*type_names):
+            return {symbol.name: (symbol.cpp, symbol.js) for symbol in
+                    filter(None, load_schema(names.word_device(type_names)[0]).type_symbols)}
+        self.assertEqual(spelled("finally", "finally_"), {"finally": ("types::finally", "types.finally_3"),
+                                                          "finally_": ("types::finally_2", "types.finally_2")})
+        self.assertEqual(spelled("finally", "finally::Config"),
+                         {"finally": ("types::finally", "types.finally_3"),
+                          "finally::Config": ("types::finally_2::Config", "types.finally_2.Config")})
+        for words in names.WORD_SETS:
+            symbols = spelled(*(word.replace("*", "") for word in words)).values()
+            native, web = {cpp[7:].replace("::", ".") for cpp, _ in symbols}, {js[6:] for _, js in symbols}
+            self.assertEqual(len(web), len(words), words)
+            for cpp, js in symbols:
+                self.assertTrue(js[6:] == cpp[7:].replace("::", ".") or js[6:] not in native, (words, js))
 
     def test_tree_sibling_symbols(self):
         """Subgroups and endpoints of one group share a scope; support names are protected."""

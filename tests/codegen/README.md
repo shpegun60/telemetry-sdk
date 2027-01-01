@@ -82,6 +82,9 @@ attributed fixtures through every web check; a native Model rebuilt from the gen
 DTOs re-emits the named, tree, unnamed-tree, flat unnamed and native descriptors and three
 with limits byte for byte; RuntimeSchema against
 generated metadata and `typeName<T>()` for every name and path; code written for a
-flat model compiles against the same model in the group form (C++ and TS); every
+flat model compiles against the same model in the group form (C++ and TS); fifteen sets of
+type names that TypeScript refuses or that come close to those, where the compiler is asked
+what the declaration means by a name and the module has to have that name and to write that
+type's bytes ([TypeNames.mjs](TypeNames.mjs)); every
 path form of the generated device is its nested handle; `TelemetryBindings.hpp` is
 refused for a descriptor with attributes beside the limits, naming the tags.

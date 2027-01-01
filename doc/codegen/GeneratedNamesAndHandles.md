@@ -46,7 +46,8 @@ Symbols come from the generator's allocator in a dedicated scope: a struct calle
 `Status` stays `Status` there; keywords, macros, `Type_N`, `std`, `codecs`, `enums`
 and the JS object hazards (`then`, `toJSON`, `prototype`) get a suffix. A type called
 `arguments`, `eval`, `extends`, `finally` or `typeof` keeps its name in C++ and has a
-suffix in TypeScript, which takes none of them: `types.finally_2`. JavaScript has both.
+number in `device.ts`, where TypeScript takes none of them: `types.finally_2`, or the next
+number that no other type has. `device.js` and its declarations have both names.
 Structural metadata (`--structural-metadata`) gains `name`, `cppName` and `jsName` on
 named types and a `path` on every endpoint.
 

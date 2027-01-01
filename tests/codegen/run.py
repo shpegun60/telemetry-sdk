@@ -174,6 +174,8 @@ def main():
             floor = 8  # A small model: the form of the descriptor is what it is there for.
         elif name.startswith(("limits-wire-", "limits-web-")):
             floor = 40  # One per declared constant, at least.
+        elif name.startswith("type-names-"):
+            floor = 7  # Three programs, and each name declared and there.
         elif name.startswith("limits-bindings-"):
             floor = 1  # One per struct; the flat device has one.
         elif name.startswith("names-parity-"):
@@ -518,6 +520,22 @@ def main():
                     if args.browser_python:
                         counted([args.browser_python, HERE / "Browser.py", "--module", module,
                                  "--fixtures", native], "browser-" + kind)
+
+        # The names of types that TypeScript refuses, beside names that come close to them: a name
+        # means the same type in the declaration and in the module, and both have the same names.
+        typescript = next(path for parent in [Path(shutil.which(args.tsc) or args.tsc).resolve().parent.parent]
+                          for path in (parent / "lib/typescript.js", parent / "typescript/lib/typescript.js")
+                          if path.is_file())
+        for number, words in enumerate(names.WORD_SETS):
+            data, wire = names.word_device(words)
+            target = build / "type-names" / str(number)
+            publish(render(load_schema(data), ("js", "ts")), target)
+            (target / "wire.json").write_text(json.dumps(wire))
+            run([*tsc, "--strict", "--target", "ES2022", "--module", "ES2022", "--moduleResolution", "node",
+                 "--declaration", "--outDir", target / "compiled", target / "ts/device.ts"], f"compile-type-names-{number}")
+            for kind in ("js", "compiled"):
+                counted([args.node, HERE / "TypeNames.mjs", typescript, target / kind / "device.js", target / "wire.json"],
+                        f"type-names-{kind}-{number}")
 
         # Descriptor v3.1 names and group tree (tests/codegen/names.py): a native Model
         # rebuilt from the generated DTOs re-emits its input byte for byte, named and

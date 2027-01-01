@@ -32,6 +32,38 @@ def fixture(name):
     return bytes.fromhex((FIXTURES / (name + ".hex")).read_text())
 
 
+# Sets of type names in which the words TypeScript refuses meet each other, the numbers the
+# generator gives, names that read the same once an underscore is taken off, and scopes. An enum
+# is written with a *.
+WORD_SETS = (
+    ("finally", "finally_"), ("finally_", "finally"), ("finally", "finally_2"), ("finally", "finally_", "finally_2"),
+    ("finally_3", "finally", "finally-", "finally_2"), ("adc::typeof", "adc::typeof_"), ("adc::typeof_", "adc::typeof", "typeof"),
+    ("extends::A", "extends_::A"), ("finally", "finally::Config"), ("finally::Config", "finally", "finally_2::Config"),
+    ("eval", "eval_", "arguments", "arguments_"), ("x::arguments", "x::eval", "x::Ordinary", "Ordinary", "y::Ordinary"),
+    ("extends::typeof", "extends::eval", "extends_::typeof", "extends::typeof_"), ("*eval", "*eval_", "x::*typeof", "x::Plain"),
+    ("Ordinary", "adc::Ordinary"))
+
+
+def word_device(type_names):
+    """(descriptor, what each type writes): a struct a name, each with the members a, b and c in another order.
+
+    For TypeScript they are one type, so a name that means one of them in the declaration and another in the
+    module is seen only in the bytes of {a: 1, b: 2, c: 3}. An enum has one entry of its own.
+    """
+    import itertools
+    import limits  # builds on this module
+    types, wire = [], {}
+    for number, (name, order) in enumerate(zip(type_names, itertools.permutations(range(3))), 12):
+        if "*" in name:
+            types.append(golden.enum_type(number, 2, 1, [(number, f"off{number}")], name=name.replace("*", "")))
+            wire[number] = {f"off{number}": number}
+        else:
+            types.append(limits.struct_type(number, 12, [(10, "abc"[at], {}) for at in order], name, False))
+            wire[number] = struct.pack("<3f", *(at + 1 for at in order)).hex()
+    fields = [(12 + at, f"Field{at}", 3, {}) for at in range(len(type_names))]
+    return limits.tree(types, [("g", 0, fields, [], [])], False), wire
+
+
 # The depth-0 part of the tree fixture: a device that moves from flat catalogs
 # to the group form without moving anything (plan section 15.5).
 ROOT_GROUPS = [golden.TREE_GROUPS[0], golden.TREE_GROUPS[3]]
