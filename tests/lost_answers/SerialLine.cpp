@@ -92,11 +92,13 @@ private:
 					line_.turn();
 					something = !line_.toComputer_.isEmpty();
 				}
+				sleep();
 				if (something)
 					Q_EMIT readyRead();
 			});
 			turn_.setTimerType(Qt::PreciseTimer);
-			turn_.start(1);
+			turn_.setSingleShot(true);
+			sleep();
 		}
 
 		bool isSequential() const override
@@ -127,6 +129,7 @@ private:
 				line_.arrived(QByteArray(data, size));
 				line_.turn();
 			}
+			sleep();
 			QMetaObject::invokeMethod(
 			    this,
 			    [this, size] {
@@ -136,6 +139,15 @@ private:
 			    },
 			    Qt::QueuedConnection);
 			return size;
+		}
+
+		// Until an answer is due, and at most until the next push may be. Twenty lines that
+		// turned at each millisecond starved Windows' timers, and with them each other.
+		void sleep()
+		{
+			const QMutexLocker locker(&line_.mutex_);
+			const auto due = line_.busyUntil_ - line_.clock_.elapsed();
+			turn_.start(due > 0 ? int(due) : 10);
 		}
 
 		SerialLine& line_;

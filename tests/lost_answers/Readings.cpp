@@ -185,25 +185,39 @@ void checkReading(const Kind& kind)
 		CHECK(seen.requests == 2 && seen.probes == 2 && runs(bench) == 2 * kind.eachTime,
 		      told("a probe of the one before", kind, seen, runs(bench)));
 	}
-	// Lost each time it is asked: three times, and then the connection ends.
-	{
+	// Lost each time it is asked: three times, and then the connection ends. Once with a
+	// device that is long about the third, and answers two probes in one go: one is lost.
+	for (const int third : {0, 1500}) {
 		Bench bench;
 		bench.play({[](const Frame& f) {
 			            return !f.toDevice && !f.probe ? Fate::Lost : Fate::Passes;
 		            },
-		            {}});
-		const auto lost = bench.asked(kind);
+		            [third, n = 0](const Frame& f) mutable {
+			            return !f.probe && ++n == 3 ? third : 0;
+		            }});
+		const auto ended = bench.ask(kind);
+		// A session looks after itself at every turn that it is given, and so here at
+		// each, right behind what came.
+		(void)await([&] {
+			QMetaObject::invokeMethod(&bench.session, &qt::ConnectionSession::process,
+			                          Qt::QueuedConnection);
+			return !bench.session.ready();
+		});
+		const auto lost = *ended;
 		const auto seen = bench.line->seen();
 		CHECK(!lost.good && lost.status == cl::Status::Timeout && seen.requests == 3 &&
-		          seen.probes == 3 && runs(bench) == 3 * kind.eachTime && lost.tookMs < 2500,
+		          seen.probes == (third ? 4 : 3) && runs(bench) == 3 * kind.eachTime &&
+		          lost.tookMs < 2500 + third,
 		      told("lost three times", kind, seen, runs(bench)));
 		CHECK(await([&] {
 			      return !bench.session.ready();
 		      }) &&
 		          !bench.session.lastError().isEmpty(),
 		      "the connection after an answer was lost three times");
-		// The count stays to be read, and begins anew with the next connection.
-		CHECK(bench.session.lostAnswers() == 3, "three lost answers and an end");
+		// The last one is counted too, whenever the session looks; the count stays to be
+		// read, and begins anew with the next connection.
+		CHECK(bench.session.lostAnswers() == 3,
+		      "three lost answers and an end: " + std::to_string(bench.session.lostAnswers()));
 		bench.play({});
 		CHECK(bench.session.connectTransport(bench.line->transport()) && await([&] {
 			      return bench.session.ready();
@@ -310,6 +324,7 @@ void checkSlowGetters()
 			                      return f.probe ? 0 : 2000;
 		                      }});
 	}
+	std::vector<std::string> times(lines);
 	for (unsigned round = 0; round < rounds; ++round) {
 		std::vector<std::shared_ptr<Ended>> all;
 		for (auto& bench : benches)
@@ -320,12 +335,15 @@ void checkSlowGetters()
 			      }) &&
 			          ended->good,
 			      "a reading of two seconds");
+		for (unsigned i = 0; i < lines; ++i)
+			times[i] += " " + std::to_string(all[i]->tookMs);
 	}
-	for (auto& bench : benches) {
+	for (unsigned i = 0; i < lines; ++i) {
+		const auto& bench = benches[i];
 		const auto seen = bench->line->seen();
 		CHECK(bench->line->done().reads == rounds * kind.eachTime && seen.requests == rounds &&
 		          seen.probes <= 2 * rounds && bench->session.ready(),
-		      told("a getter of 2 s", kind, seen, bench->line->done().reads));
+		      told("a getter of 2 s", kind, seen, bench->line->done().reads) + ", ms:" + times[i]);
 	}
 }
 } // namespace lost_answers

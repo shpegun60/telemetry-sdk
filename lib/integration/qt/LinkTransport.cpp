@@ -427,7 +427,7 @@ struct LinkTransport::Impl {
 		awaiting = resourceExchange = false;
 		timeout.stop();
 		doubt.timer.stop();
-		doubt.due = doubt.gaveUp = false;
+		doubt.due = doubt.gaveUp = doubt.lost = false;
 		doubt.request.clear();
 	}
 
@@ -481,13 +481,21 @@ struct LinkTransport::Impl {
 	void lostForCertain()
 	{
 		doubt.timer.stop();
-		later(0, [target = &owner] {
+		doubt.lost =
+		    doubt.repeats == maxRepeats || doubt.last == std::numeric_limits<quint32>::max();
+		later(0, [this, target = &owner] {
+			// Given up once the session has heard of this one too: it takes the signal in
+			// a turn of its own, and ends the connection as soon as it sees gaveUp().
+			if (doubt.lost)
+				later(0, [this] {
+					later(0, [this] {
+						doubt.gaveUp = doubt.lost;
+					});
+				});
 			Q_EMIT target->answerLost();
 		});
-		if (doubt.repeats == maxRepeats || doubt.last == std::numeric_limits<quint32>::max()) {
-			doubt.gaveUp = doubt.lost = true;
+		if (doubt.lost)
 			return;
-		}
 		++doubt.repeats;
 		doubt.probes = 0;
 		if (!resourceExchange) {
@@ -511,7 +519,7 @@ struct LinkTransport::Impl {
 		const bool ours = awaiting && header.session == session;
 		if (ours && doubt.probes != 0 && header.requestId > doubt.awaited &&
 		    header.requestId <= doubt.last) {
-			if (!doubt.gaveUp)
+			if (!doubt.gaveUp && !doubt.lost)
 				lostForCertain();
 			return;
 		}
