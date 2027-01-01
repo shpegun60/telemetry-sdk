@@ -58,11 +58,16 @@ private:
 	void connect()
 	{
 		// While the device is found out nothing is asked again, so a bad line may need more
-		// than one try for it.
+		// than one try for it, and a slow one its time.
 		const auto opened = [this] {
-			return session_.connectTransport(way_()) && await([this] {
-				       return session_.ready() && !session_.busy();
-			       });
+			return session_.connectTransport(way_()) &&
+			       await(
+			           [this] {
+				           return (session_.ready() && !session_.busy()) ||
+				                  !session_.lastError().isEmpty();
+			           },
+			           180000) &&
+			       session_.ready();
 		};
 		if (!opened() && !opened() && !opened()) {
 			std::fprintf(stderr, "No connection: %s\n", qUtf8Printable(session_.lastError()));
@@ -207,11 +212,14 @@ Endured endure(const std::function<std::unique_ptr<qt::SessionTransport>()>& way
 void checkEnduring()
 {
 	const auto line = makeSerialLine();
-	// From the first reading of a value on: while the device is found out, by its files,
-	// nothing is asked again.
-	line->play({[open = false, left = 10u, random = std::minstd_rand{7}](const Frame& f) mutable {
+	// One frame as the device is found out, by its files, which costs that try; then from
+	// the first reading of a value on.
+	line->play({[open = false, found = 0, left = 10u,
+	             random = std::minstd_rand{7}](const Frame& f) mutable {
 		            open = open || f.operation != 0;
-		            if (!open || --left != 0)
+		            if (!open)
+			            return ++found == 5 ? Fate::Lost : Fate::Passes;
+		            if (--left != 0)
 			            return Fate::Passes;
 		            left = 10 + unsigned(random() % 11);
 		            return Fate::Lost;
