@@ -336,7 +336,7 @@ def _named_scopes(schema):
     for row in _reachable_types(schema):
         symbol = schema.type_symbol(row["id"])
         if symbol:
-            scopes.setdefault(symbol.scope, []).append((symbol, row["id"]))
+            scopes.setdefault(symbol.web_scope, []).append((symbol, row["id"]))
     return scopes
 
 
@@ -353,8 +353,8 @@ def _named_types_runtime(schema, typed: bool) -> list[str]:
             if scope:
                 lines.append(f"  export namespace {scope} {{")
             for symbol, type_id in rows:
-                lines += [f"{pad}export type {symbol.symbol} = {_type_name(type_id)};",
-                          f"{pad}export const {symbol.symbol} = {_type_source(schema, type_id)};"]
+                lines += [f"{pad}export type {symbol.web_symbol} = {_type_name(type_id)};",
+                          f"{pad}export const {symbol.web_symbol} = {_type_source(schema, type_id)};"]
             if scope:
                 lines.append("  }")
         lines.append("}")
@@ -363,12 +363,15 @@ def _named_types_runtime(schema, typed: bool) -> list[str]:
     lines.append("export const types = Object.freeze({")
     for scope, rows in scopes.items():
         pad = "    " if scope else "  "
-        if scope:
-            lines.append(f"  [{_quote(scope)}]: Object.freeze({{")
-        for symbol, type_id in rows:
-            lines.append(f"{pad}[{_quote(symbol.symbol)}]: {_type_source(schema, type_id)},")
-        if scope:
-            lines.append("  }),")
+        # A name that only TypeScript refuses has always worked in JavaScript, so it stays there beside the new one.
+        for spelling in dict.fromkeys((scope, rows[0][0].scope)):
+            if scope:
+                lines.append(f"  [{_quote(spelling)}]: Object.freeze({{")
+            for symbol, type_id in rows:
+                lines += [f"{pad}[{_quote(name)}]: {_type_source(schema, type_id)},"
+                          for name in dict.fromkeys((symbol.web_symbol, symbol.symbol))]
+            if scope:
+                lines.append("  }),")
     return lines + ["});"]
 
 
@@ -382,8 +385,8 @@ def _named_types_declarations(schema) -> list[str]:
         if scope:
             lines.append(f"  namespace {scope} {{")
         for symbol, type_id in rows:
-            lines += [f"{pad}type {symbol.symbol} = {_type_name(type_id)};",
-                      f"{pad}const {symbol.symbol}: typeof {_type_source(schema, type_id)};"]
+            lines += [f"{pad}type {symbol.web_symbol} = {_type_name(type_id)};",
+                      f"{pad}const {symbol.web_symbol}: typeof {_type_source(schema, type_id)};"]
         if scope:
             lines.append("  }")
     return lines + ["}"]

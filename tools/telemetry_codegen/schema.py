@@ -27,6 +27,9 @@ from .parser import Limits, parse
 # `std` would shadow the standard library inside `detail`, `codecs`/`enums`
 # are read inside the TS `types` namespaces, and the rest are JS object hazards.
 TYPE_SCOPE_RESERVED = ("std", "codecs", "enums", "then", "toJSON", "prototype")
+# Names a type may have in C++ and not in TypeScript. naming.KEYWORDS does not
+# have them: there they would rename C++ types and Fields that programs use.
+WEB_TYPE_RESERVED = ("arguments", "eval", "extends", "finally", "typeof")
 
 
 def _freeze(value):
@@ -57,10 +60,15 @@ class Endpoint:
 
 @dataclass(frozen=True)
 class TypeSymbol:
-    """Public symbol of one named type: `scope` is "" for a name without a scope."""
+    """Public symbol of one named type: `scope` is "" for a name without a scope.
+
+    The web spelling is another one only for a name of WEB_TYPE_RESERVED.
+    """
     name: str
     scope: str
     symbol: str
+    web_scope: str
+    web_symbol: str
 
     @property
     def detail(self):
@@ -75,7 +83,7 @@ class TypeSymbol:
     @property
     def js(self):
         """JS/TS spelling relative to the generated module."""
-        return "types." + (f"{self.scope}.{self.symbol}" if self.scope else self.symbol)
+        return "types." + (f"{self.web_scope}.{self.web_symbol}" if self.web_scope else self.web_symbol)
 
 
 @dataclass(frozen=True)
@@ -168,14 +176,24 @@ class Schema:
 
 
 def _type_symbols(raw):
-    """Allocate `types::scope::Name` symbols: scopes and unscoped names share one scope.
-
-    Support names are not protected here (a struct called Status stays Status);
-    keywords, macros, `Type_N` and TYPE_SCOPE_RESERVED are.
-    """
+    """The symbols of every named type, in C++ and on the web."""
     named = [(item["id"], item["name"]) for item in raw["types"] if item.get("name")]
     if not named:
         return ()
+    native = _scoped_symbols(named, TYPE_SCOPE_RESERVED)
+    web = _scoped_symbols(named, TYPE_SCOPE_RESERVED + WEB_TYPE_RESERVED)
+    result = [None] * len(raw["types"])
+    for type_id, name in named:
+        result[type_id] = TypeSymbol(name, *native[type_id], *web[type_id])
+    return tuple(result)
+
+
+def _scoped_symbols(named, reserved):
+    """Allocate `types::scope::Name`, as (scope, symbol) by type ID: scopes and unscoped names share one scope.
+
+    Support names are not protected here (a struct called Status stays Status);
+    keywords, macros, `Type_N` and the reserved names are.
+    """
     top, inner = [], {}
     for type_id, name in named:
         scope, _, own = name.rpartition("::")
@@ -184,18 +202,17 @@ def _type_symbols(raw):
             top.append(key)
         if scope:
             inner.setdefault(scope, []).append((type_id, own))
-    top_symbols = dict(zip(top, allocate((wire for _, wire in top), TYPE_SCOPE_RESERVED,
-                                         protect_support=False)))
-    result = [None] * len(raw["types"])
+    top_symbols = dict(zip(top, allocate((wire for _, wire in top), reserved, protect_support=False)))
+    result = {}
     for type_id, name in named:
         scope, _, own = name.rpartition("::")
         if not scope:
-            result[type_id] = TypeSymbol(name, "", top_symbols[("type", own)])
+            result[type_id] = "", top_symbols[("type", own)]
     for scope, rows in inner.items():
-        symbols = allocate((own for _, own in rows), TYPE_SCOPE_RESERVED, protect_support=False)
+        symbols = allocate((own for _, own in rows), reserved, protect_support=False)
         for (type_id, _), symbol in zip(rows, symbols):
-            result[type_id] = TypeSymbol(raw["types"][type_id]["name"], top_symbols[("scope", scope)], symbol)
-    return tuple(result)
+            result[type_id] = top_symbols[("scope", scope)], symbol
+    return result
 
 
 def _group_tree(raw):

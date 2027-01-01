@@ -126,6 +126,25 @@ class SymbolTests(unittest.TestCase):
         self.assertIn("struct Type_3_value {", types)
         self.assertIn("using Type_14 = Type_3_value;", types)
 
+    def test_words_only_typescript_refuses(self):
+        """A type of such a name has another one there. C++ keeps its own, and JavaScript has both."""
+        schema = load_schema(names.fixture("words"))
+        self.assertEqual([schema.type_symbols[i].cpp for i in (12, 14, 15)],
+                         ["types::finally", "types::extends::typeof", "types::extends::eval"])
+        self.assertEqual([schema.type_symbols[i].js for i in (12, 14, 15)],
+                         ["types.finally_2", "types.extends_2.typeof_2", "types.extends_2.eval_2"])
+        files = {name: data.decode() for name, data in render(schema, ("cpp", "js", "ts")).items()}
+        self.assertIn("using finally = ::device_api::detail::finally;", files["cpp/device_api/Types.hpp"])
+        for name in ("ts/device.ts", "js/device.d.ts"):
+            self.assertRegex(files[name], r"type finally_2 = Type_12;\n")
+            self.assertRegex(files[name], r"namespace extends_2 \{\n.*type typeof_2 = Type_14;\n")
+            self.assertNotRegex(files[name], r"(?:type|const|namespace) (?:finally|extends|typeof|eval)\b")
+        named = re.search(r"export const types = Object\.freeze\(\{\n(?:  .*\n)*\}\);", files["js/device.js"])[0]
+        self.assertEqual(re.findall(r'\["(\w+)"\]: (?:codecs|enums)\.(Type_\d+)', named),
+                         [("finally_2", "Type_12"), ("finally", "Type_12")] +
+                         [("typeof_2", "Type_14"), ("typeof", "Type_14"), ("eval_2", "Type_15"), ("eval", "Type_15")] * 2)
+        self.assertEqual(re.findall(r'\["(\w+)"\]: Object', named), ["extends_2", "extends"])
+
     def test_tree_sibling_symbols(self):
         """Subgroups and endpoints of one group share a scope; support names are protected."""
         groups = [("types", 0, [(10, "fields", 3), (10, "a b", 1)], [(0, "Status")], []),

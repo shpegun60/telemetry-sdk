@@ -25,6 +25,8 @@ def fixture(name):
     """The committed producer goldens, plus derived v3.1 shapes built by golden.py."""
     if name == "tree_unnamed":
         return golden.tree_fixture(names={})
+    if name == "words":  # names of types that C++ allows and TypeScript does not
+        return golden.fixture("mixed", names={12: "finally", 14: "extends::typeof", 15: "extends::eval"})
     if name in ("tree_flat_roots", "flat_roots"):
         return root_twins()[name == "tree_flat_roots"]
     return bytes.fromhex((FIXTURES / (name + ".hex")).read_text())

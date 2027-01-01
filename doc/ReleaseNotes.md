@@ -29,6 +29,8 @@ Compatible: no call, no header and no wire format changes.
 - [What a Field and its options cost in flash](FlashCost.md), measured, and what to do where flash is short.
 - The code generator's `inspect` with its JSON sent to a file or another program, `generate --plan` and `ports` ended with an error
   on Windows when a name had a letter outside the code page. What they print is UTF-8 there now, as the table was.
+- A struct or an enum called `arguments`, `eval`, `extends`, `finally` or `typeof` gave generated TypeScript that did not compile.
+  The type is `types.finally_2` there now. Its name in C++ stays, and so does the one in JavaScript, beside the new one.
 
 ## 1.5.0: a serial port that holds nobody up, and a board that says which one it is
 

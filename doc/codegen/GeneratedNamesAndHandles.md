@@ -44,9 +44,11 @@ const bytes = types.adc.Config.encode(config);     // the codec of the named typ
 
 Symbols come from the generator's allocator in a dedicated scope: a struct called
 `Status` stays `Status` there; keywords, macros, `Type_N`, `std`, `codecs`, `enums`
-and the JS object hazards (`then`, `toJSON`, `prototype`) get a suffix. Structural
-metadata (`--structural-metadata`) gains `name`, `cppName` and `jsName` on named
-types and a `path` on every endpoint.
+and the JS object hazards (`then`, `toJSON`, `prototype`) get a suffix. A type called
+`arguments`, `eval`, `extends`, `finally` or `typeof` keeps its name in C++ and has a
+suffix in TypeScript, which takes none of them: `types.finally_2`. JavaScript has both.
+Structural metadata (`--structural-metadata`) gains `name`, `cppName` and `jsName` on
+named types and a `path` on every endpoint.
 
 `TelemetryBindings.hpp` gives every enum and struct its exact wire name, or
 `noTypeName()`, so a native Model built from the generated DTOs re-emits the input

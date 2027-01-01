@@ -261,15 +261,22 @@ for (const type of model.types.filter(t => t.kind === 2 && codec(t.id))) {
 }
 
 // v3.1 type names: types.scope.Name is the codec (enum dictionary) of the type
-// the JS decoder names scope::Name; no named type is missing or extra.
-let namedCount = 0;
+// the JS decoder names scope::Name; no named type is missing or extra. A name that
+// TypeScript refuses has a suffix, and JavaScript may have it without one as well.
+const refusedName = /^(arguments|eval|extends|finally|typeof)$/;
+let namedCount = 0, twice = false;
 for (const type of model.types.filter(type => type.name !== undefined && codec(type.id))) {
 	++namedCount;
 	const parts = type.name.split('::');
-	const holder = parts.length === 2 ? generated.types?.[parts[0]] : generated.types;
+	const spelled = parts.map(part => refusedName.test(part) ? part + '_2' : part);
+	const holder = parts.length === 2 ? generated.types?.[spelled[0]] : generated.types;
 	const source = type.kind === 2 ? generated.enums : generated.codecs;
 	check(holder !== undefined && Object.isFrozen(holder) &&
-	      holder[parts[parts.length - 1]] === source['Type_' + type.id]);
+	      holder[spelled[spelled.length - 1]] === source['Type_' + type.id]);
+	const plain = parts.reduce((found, part) => found?.[part], generated.types);
+	check(plain === source['Type_' + type.id] ||
+	      (plain === undefined && '' + spelled !== '' + parts));
+	twice ||= '' + spelled !== '' + parts;
 }
 // A codec or an enum dictionary is one type; any other object is a scope of them.
 const isTypeLeaf = value =>
@@ -277,11 +284,11 @@ const isTypeLeaf = value =>
     Object.values(value).every(x => typeof x === 'number' || typeof x === 'bigint');
 if (namedCount === 0)
 	check(generated.types === undefined);
-else
-	equal(Object.values(generated.types)
-	          .reduce((total, child) => total + (isTypeLeaf(child) ? 1 : Object.keys(child).length),
-	                  0),
-	      namedCount);
+else {
+	const leaves = Object.values(generated.types)
+	                   .flatMap(child => isTypeLeaf(child) ? [ child ] : Object.values(child));
+	equal(twice ? new Set(leaves).size : leaves.length, namedCount);
+}
 
 // Group objects hold their subgroups and endpoints side by side, with no family
 // objects. Each endpoint carries its path, which the JS decoder resolves.

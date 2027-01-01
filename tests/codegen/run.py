@@ -460,7 +460,7 @@ def main():
             fixtures[name] = bytes.fromhex((ROOT / "tests/core/descriptor" / (name + ".hex")).read_text())
         # Descriptor v3.1: type names (flat), the group tree with and without names,
         # and attributes, which host outputs never read.
-        for name in ("named", "tree", "tree_unnamed", "attrs"):
+        for name in ("named", "tree", "tree_unnamed", "attrs", "words"):
             fixtures[name] = names.fixture(name)
 
         # Compile the actual injected-transport example, then execute it in each
