@@ -453,15 +453,15 @@ void settings(Client& client)
 	const auto words = [&] {
 		return std::string_view{text, file.size()};
 	};
-	CHECK(words().starts_with("setting,value\nwaves/Period,0010.0\n") && words().ends_with('\n'));
-	CHECK(words().find("\nscope/Signal.Amplitude,0325.0\n") != std::string_view::npos);
-	CHECK(words().find("\nmotor/Setpoint,1500.0\n") != std::string_view::npos);
+	CHECK(words().starts_with("setting,value\nwaves/Period,0010.00\n") && words().ends_with('\n'));
+	CHECK(words().find("\nscope/Signal.Amplitude,0325.00\n") != std::string_view::npos);
+	CHECK(words().find("\nmotor/Setpoint,1500.00\n") != std::string_view::npos);
 	// The same length with any values, for a write cannot change it.
 	CHECK(settingsFile.size() == file.size());
 
 	const auto put = [&](std::string_view name, std::string_view value) {
 		const auto at = words().find(name);
-		CHECK(at != std::string_view::npos && value.size() == 6);
+		CHECK(at != std::string_view::npos && value.size() == 7);
 		std::memcpy(text + at + name.size() + 1, value.data(), value.size());
 	};
 	const auto send = [&](std::size_t upTo) {
@@ -485,16 +485,35 @@ void settings(Client& client)
 	CHECK(client.readFile(index, bytes).size() == file.size());
 
 	// Cut in the middle: nothing of it counts, and the next reading says what is so.
-	put("motor/Setpoint", "0900.0");
-	put("scope/Signal.Amplitude", "0100.5");
+	const auto untouched = bytes;
+	put("motor/Setpoint", "0900.00");
+	put("scope/Signal.Amplitude", "0100.50");
 	CHECK(send(200) == resource::Status::Ok && unchanged());
+	// A piece counts only where the one before it ended. Of two writings nothing is put together: not
+	// the last piece alone after one that was cut, nor one that leaves out its middle.
+	const auto piece = [&](const std::array<std::byte, 512>& of, std::size_t at) {
+		const auto size = std::min<std::size_t>(100, file.size() - at);
+		return writePiece(client, index, at, Input{of}.subspan(at, size), at + size == file.size());
+	};
+	constexpr auto refused = resource::Status::InvalidCursor;
+	CHECK(send(200) == resource::Status::Ok && piece(untouched, 100) == refused);
+	CHECK(piece(bytes, 200) == resource::Status::Ok);
+	CHECK(motor.setpoint == 900 && scope.Amplitude == 100.5f);
+	CHECK(piece(bytes, 200) == refused); // it was the last one
+	CHECK(piece(untouched, 0) == resource::Status::Ok && piece(untouched, 200) == refused);
+	CHECK(motor.setpoint == 900 && scope.Amplitude == 100.5f);
+	// One that was left is forgotten with the first piece of another.
+	CHECK(piece(bytes, 0) == resource::Status::Ok && piece(bytes, 100) == resource::Status::Ok);
+	CHECK(piece(untouched, 0) == resource::Status::Ok && piece(untouched, 200) == refused);
+	CHECK(piece(untouched, 100) == resource::Status::Ok &&
+	      piece(untouched, 200) == resource::Status::Ok && unchanged());
 	// One number outside its range, one that is none, another name: none of it is taken.
 	for (const auto& [name, value] :
-	     {std::pair{"motor/Setpoint", "3000.1"}, std::pair{"motor/Ramp", "0009.9"},
-	      std::pair{"waves/Period", "0061.0"}, std::pair{"scope/Harmonics.Third", "0050.1"},
-	      std::pair{"scope/Signal.Frequency", "0009.0"}, std::pair{"motor/Setpoint", " 900.0"},
-	      std::pair{"motor/Setpoint", "0900,0"}, std::pair{"motor/Setpoint", "09x0.0"}}) {
-		std::array<char, 6> was{};
+	     {std::pair{"motor/Setpoint", "3000.01"}, std::pair{"motor/Ramp", "0009.99"},
+	      std::pair{"waves/Period", "0060.01"}, std::pair{"scope/Harmonics.Third", "0050.01"},
+	      std::pair{"scope/Signal.Frequency", "0009.99"}, std::pair{"motor/Setpoint", " 900.00"},
+	      std::pair{"motor/Setpoint", "0900,00"}, std::pair{"motor/Setpoint", "09x0.00"}}) {
+		std::array<char, 7> was{};
 		const auto at = words().find(name) + std::string_view(name).size() + 1;
 		std::memcpy(was.data(), text + at, was.size());
 		put(name, value);
@@ -510,6 +529,28 @@ void settings(Client& client)
 	CHECK(scope.Form == Shape::Triangle && scope.Noise == 2);
 	std::array<std::byte, 512> again{};
 	CHECK(std::ranges::equal(client.readFile(index, again), file));
+	// Written back as it was read it changes nothing, also where a value has more digits than it
+	// says; and beside one that is changed the others stay to the last bit.
+	CHECK((ts::write<device, "waves/Period">(2.2504f)) == WriteResult::Applied);
+	CHECK((ts::write<device, "scope/Signal">(Signal{325.123f, 50, 0.004f, Shape::Triangle})) ==
+	      WriteResult::Applied);
+	CHECK(client.readFile(index, bytes).size() == file.size() &&
+	      send(file.size()) == resource::Status::Ok);
+	CHECK(wavePeriod == 2.2504f && scope.Amplitude == 325.123f && scope.Noise == 0.004f);
+	put("motor/Ramp", "0123.45");
+	CHECK(send(file.size()) == resource::Status::Ok && motor.ramp == 123.45f);
+	CHECK(wavePeriod == 2.2504f && scope.Amplitude == 325.123f && scope.Noise == 0.004f);
+	put("waves/Period", "0002.26");
+	CHECK(send(file.size()) == resource::Status::Ok && wavePeriod == 2.26f);
+	// Every hundredth from one end to the other comes back as it went.
+	for (std::uint32_t hundredths = 1000; hundredths <= 500'000; hundredths += 101) {
+		motor.ramp = static_cast<float>(hundredths) / 100;
+		std::array<std::byte, 512> said{};
+		CHECK(settingsFile.read(0, said).written == file.size());
+		motor.ramp = 10;
+		CHECK(settingsFile.write(0, Input{said}.first(file.size()), true).complete);
+		CHECK(motor.ramp == static_cast<float>(hundredths) / 100);
+	}
 	// Shorter or longer than the file is.
 	CHECK(writePiece(client, index, 0, Input{file}.first(20), true) ==
 	      resource::Status::InvalidData);
@@ -520,7 +561,7 @@ void settings(Client& client)
 	CHECK((ts::write<device, "motor/Ramp">(5000.0f)) == WriteResult::Applied);
 	CHECK((ts::write<device, "scope/Harmonics">(Harmonics{50, 0, 0, 0})) == WriteResult::Applied);
 	CHECK(client.readFile(index, bytes).size() == file.size());
-	CHECK(words().find("motor/Ramp,5000.0\n") != std::string_view::npos);
+	CHECK(words().find("motor/Ramp,5000.00\n") != std::string_view::npos);
 	CHECK(send(file.size()) == resource::Status::Ok && motor.ramp == 5000 && harmonics.Third == 50);
 }
 
@@ -538,6 +579,7 @@ int main()
 	values(client);
 	settings(client);
 	CHECK((ts::write<device, "scope/Harmonics">(Harmonics{})) == WriteResult::Applied);
+	CHECK((ts::write<device, "waves/Period">(10.0f)) == WriteResult::Applied);
 	spectra();
 	waves();
 	motorStates();

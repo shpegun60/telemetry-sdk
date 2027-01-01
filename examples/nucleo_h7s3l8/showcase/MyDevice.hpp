@@ -188,7 +188,7 @@ inline float noise() noexcept
 	return static_cast<float>(static_cast<std::int32_t>(state)) * (1.0f / 2147483648.0f);
 }
 
-// One turn of a sine in 256 steps, made once by begin(): std::sin() would bring 1.6 KB of code.
+// One turn of a sine in 256 steps, made once by begin(): std::sin() would bring 1.7 KB of code.
 inline constexpr int turnSteps = 256;
 inline std::array<float, turnSteps> sineSteps{};
 
@@ -466,7 +466,9 @@ public:
 	float ramp = 500;
 
 private:
-	std::array<float, 600> history_{};
+	// Beside the motor and not in it: an object that begins with anything but zeros is kept in
+	// flash as a whole, and these 2,400 bytes would be there as zeros.
+	inline static std::array<float, 600> history_{};
 	std::size_t next_ = 0;
 	int kept_ = 0;
 	float speed_ = 0, load_ = 0, temperature_ = 25, held_ = 0;

@@ -120,7 +120,7 @@ The enum declares Idle=-7 and Active=12; -2 must display as an unknown signed co
 Status is captured by the single owner at dispatch. Its counter values include
 that Status request and are diagnostics, not metrology quality information.
 The exported volatile `telemetry_h7s_diagnostics` symbol gives SWD-readable magic,
-loop/packet/reply/refusal counts, TX failures and UART overrun/error/restart counts.
+loop/packet/reply/push/refusal counts, TX failures and UART overrun/error/restart counts.
 There is no text console mixed into the protocol stream.
 
 ## Offline build
@@ -231,8 +231,8 @@ same gate and the same buffer, and only when no request waits; one that falls du
 free ([device-pushed values](../../doc/DevicePushedValues.md)).
 
 The announced limits are those of the profile: 2016 bytes each way for a Batch, 130 and 514 for a
-ReadMany. The image takes 39,168 bytes of the 64 KiB flash and 29,524 bytes of AXI SRAM (CubeIDE GCC
-14.3, offline, 31 December 2026). ADC1 runs on the 24 MHz crystal, so nothing of the clock tree changes.
+ReadMany. The image takes 39,172 bytes of the 64 KiB flash and 29,528 bytes of AXI SRAM (CubeIDE GCC
+14.3, offline, 1 January 2027). ADC1 runs on the 24 MHz crystal, so nothing of the clock tree changes.
 
 ## Host contract checks
 

@@ -5,7 +5,10 @@
  *
  * What comes is collected in a buffer of its own, and counts once the last piece of it is
  * there and all of it makes sense. So a write that is cut in the middle, or has one wrong
- * number, leaves every setting as it was. MyDevice.hpp includes it after its settings.
+ * number, leaves every setting as it was. The first piece begins anew, and every other has
+ * to begin where the one before it ended: nothing is put together of two writings. Only two
+ * programs that write at the same moment, in turns and in pieces of one size, cannot be told
+ * apart, for a piece does not say whose it is. MyDevice.hpp includes it after its settings.
  */
 #ifndef TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_SHOWCASE_SETTINGS_FILE_HPP
 #define TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_SHOWCASE_SETTINGS_FILE_HPP
@@ -31,17 +34,16 @@ public:
 	resource::ReadResult read(resource::Cursor at, resource::Output into) const noexcept
 	{
 		if (at == 0)
-			said_ = text({wavePeriod, signal.Amplitude, signal.Frequency, signal.Noise,
-			              harmonics.Third, harmonics.Fifth, harmonics.Seventh, harmonics.Eleventh,
-			              motor.setpoint, motor.ramp});
+			said_ = text(held());
 		return resource::BytesFile(std::as_bytes(std::span(said_))).read(at, into);
 	}
 
 	resource::WriteResult write(resource::Cursor at, resource::Input piece, bool last) noexcept
 	{
-		if (at > coming_.size() || piece.size() > coming_.size() - at)
+		if ((at != 0 && at != next_) || piece.size() > coming_.size() - at)
 			return {resource::Status::InvalidCursor, at};
 		std::memcpy(coming_.data() + at, piece.data(), piece.size());
+		next_ = last ? 0 : at + piece.size();
 		if (last && (at + piece.size() != coming_.size() || !take()))
 			return {resource::Status::InvalidData, at};
 		return {resource::Status::Ok, at + piece.size(), static_cast<std::uint32_t>(piece.size()),
@@ -49,23 +51,31 @@ public:
 	}
 
 private:
-	// Each number in the same six places, so that the text is always as long.
+	// Each number in the same seven places, so that the text is always as long.
 	static constexpr std::string_view form = "setting,value\n"
-	                                         "waves/Period,0000.0\n"
-	                                         "scope/Signal.Amplitude,0000.0\n"
-	                                         "scope/Signal.Frequency,0000.0\n"
-	                                         "scope/Signal.Noise,0000.0\n"
-	                                         "scope/Harmonics.Third,0000.0\n"
-	                                         "scope/Harmonics.Fifth,0000.0\n"
-	                                         "scope/Harmonics.Seventh,0000.0\n"
-	                                         "scope/Harmonics.Eleventh,0000.0\n"
-	                                         "motor/Setpoint,0000.0\n"
-	                                         "motor/Ramp,0000.0\n";
-	static constexpr std::size_t digits = 6;
+	                                         "waves/Period,0000.00\n"
+	                                         "scope/Signal.Amplitude,0000.00\n"
+	                                         "scope/Signal.Frequency,0000.00\n"
+	                                         "scope/Signal.Noise,0000.00\n"
+	                                         "scope/Harmonics.Third,0000.00\n"
+	                                         "scope/Harmonics.Fifth,0000.00\n"
+	                                         "scope/Harmonics.Seventh,0000.00\n"
+	                                         "scope/Harmonics.Eleventh,0000.00\n"
+	                                         "motor/Setpoint,0000.00\n"
+	                                         "motor/Ramp,0000.00\n";
+	static constexpr std::size_t digits = 7;
 	using Text = std::array<char, form.size()>;
 	using Numbers = std::array<float, 10>;
 
-	// Calls each(number, its place) for the last six characters of every line after the first.
+	// What the device holds now, in the order of the lines.
+	static Numbers held() noexcept
+	{
+		return {wavePeriod,      signal.Amplitude, signal.Frequency,  signal.Noise,
+		        harmonics.Third, harmonics.Fifth,  harmonics.Seventh, harmonics.Eleventh,
+		        motor.setpoint,  motor.ramp};
+	}
+
+	// Calls each(number, its place) for the last seven characters of every line after the first.
 	template<class Each>
 	static void everyNumber(Each each) noexcept
 	{
@@ -81,27 +91,31 @@ private:
 		Text out;
 		std::memcpy(out.data(), form.data(), out.size());
 		everyNumber([&](std::size_t number, std::size_t at) {
-			auto tenths = static_cast<std::uint32_t>(numbers[number] * 10 + 0.5f);
+			auto hundredths = static_cast<std::uint32_t>(numbers[number] * 100 + 0.5f);
 			for (std::size_t place = digits; place-- != 0;)
-				if (place != digits - 2) { // the point
-					out[at + place] = static_cast<char>('0' + tenths % 10);
-					tenths /= 10;
+				if (place != digits - 3) { // the point
+					out[at + place] = static_cast<char>('0' + hundredths % 10);
+					hundredths /= 10;
 				}
 		});
 		return out;
 	}
 
-	// All of them in the very words in which the device says them, each where it may be.
+	// All of them in the very words in which the device says them, each where it may be. A
+	// number that comes as it would be read now stays what it is, to its last digit.
 	[[nodiscard]] bool take() noexcept
 	{
-		Numbers numbers{};
+		Numbers numbers = held();
+		const Text now = text(numbers);
 		everyNumber([&](std::size_t number, std::size_t at) {
-			std::uint32_t tenths = 0;
+			if (std::memcmp(coming_.data() + at, now.data() + at, digits) == 0)
+				return;
+			std::uint32_t hundredths = 0;
 			for (std::size_t place = 0; place < digits; ++place)
-				if (place != digits - 2)
-					tenths =
-					    tenths * 10 + static_cast<std::uint8_t>(coming_[at + place] - '0') % 10;
-			numbers[number] = static_cast<float>(tenths) / 10;
+				if (place != digits - 3)
+					hundredths =
+					    hundredths * 10 + static_cast<std::uint8_t>(coming_[at + place] - '0') % 10;
+			numbers[number] = static_cast<float>(hundredths) / 100;
 		});
 		const auto [period, amplitude, frequency, noise, third, fifth, seventh, eleventh, setpoint,
 		            ramp] = numbers;
@@ -121,6 +135,7 @@ private:
 
 	mutable Text said_{};
 	Text coming_{};
+	resource::Cursor next_ = 0; // where the next piece has to begin
 };
 } // namespace my_device
 #endif // TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_SHOWCASE_SETTINGS_FILE_HPP

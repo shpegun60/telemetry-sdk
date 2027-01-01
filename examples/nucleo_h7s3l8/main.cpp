@@ -9,10 +9,11 @@
 struct Diagnostics {
 	std::uint32_t magic, version, loops, rxPackets, replies, refused;
 	std::uint32_t txFailures, uartRxOverrun, uartRxErrors, uartTxErrors, uartRestarts;
+	std::uint32_t pushes; // since version 2
 };
 
 extern "C" {
-volatile Diagnostics telemetry_h7s_diagnostics{0x54484e37, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+volatile Diagnostics telemetry_h7s_diagnostics{0x54484e37, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 }
 
 namespace {
@@ -44,6 +45,7 @@ int main()
 	if (!serial.init(&huart3) || !adapter.bind())
 		Error_Handler();
 	nucleo_demo::begin();
+	bool pushing = false; // what is sent next is a push and no reply
 	for (;;) {
 		const auto now = HAL_GetTick();
 		adapter.proceed(now); // RX handlers run here; CRC/COBS never runs in ISR.
@@ -60,8 +62,16 @@ int main()
 			Error_Handler();
 		if (action == nucleo_demo::Action::Dispatched || action == nucleo_demo::Action::Refused)
 			telemetry_h7s_diagnostics.rxPackets = telemetry_h7s_diagnostics.rxPackets + 1;
-		if (action == nucleo_demo::Action::Sent)
+		if (action == nucleo_demo::Action::Sent && !pushing)
 			telemetry_h7s_diagnostics.replies = telemetry_h7s_diagnostics.replies + 1;
+		if constexpr (nucleo_demo::pushFields != 0) {
+			if (action == nucleo_demo::Action::Sent && pushing)
+				telemetry_h7s_diagnostics.pushes = telemetry_h7s_diagnostics.pushes + 1;
+			if (action == nucleo_demo::Action::Pushed)
+				pushing = true;
+			else if (action != nucleo_demo::Action::Busy)
+				pushing = false;
+		}
 		if (action == nucleo_demo::Action::Refused)
 			telemetry_h7s_diagnostics.refused = telemetry_h7s_diagnostics.refused + 1;
 		if (action == nucleo_demo::Action::TxFailed)

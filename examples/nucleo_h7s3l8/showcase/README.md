@@ -53,10 +53,11 @@ A square of 325 V has a first line of 325 × 4 / π, and its third is a third of
 the lines stay where they are, and `Lines.Spacing` becomes 25 Hz. The harmonics as they start are 8, 5, 3 and 1 % of
 the 3rd, 5th, 7th and 11th.
 
-**The settings as a file.** Open `/cfg/settings.csv`: ten settings as a table. Type `0900.0` over the `1500.0` of `motor/Setpoint`, save,
-and write the file to the device: `motor/Setpoint` is 900 at once. Type `4000.0` there and write again: the board refuses the
-file, and every setting stays as it was, those that were right too. A number keeps its six places, for a write cannot change how long
-a file is. After a reset everything is back at its first value; your copy brings all ten back in one go.
+**The settings as a file.** Open `/cfg/settings.csv`: ten settings as a table. Type `0900.00` over the `1500.00` of `motor/Setpoint`, save,
+and write the file to the device: `motor/Setpoint` is 900 at once. Type `4000.00` there and write again: the board refuses the
+file, and every setting stays as it was, those that were right too. A number keeps its seven places, for a write cannot change how long
+a file is. It says hundredths; where a setting has more digits than that, it keeps them for as long as you leave its line alone. After a
+reset everything is back at its first value, and your copy brings all ten back in one go.
 
 **A trip.** Call `Trip` with `Overload` and 3 seconds. `Start` is refused now, as busy. `Reset` within the 3 seconds changes
 nothing; after them the motor is `Stopped` and starts again. `SpeedWindow` with 10 seconds answers with the lowest, the
@@ -73,17 +74,18 @@ measured there or here, with STM32CubeIDE's GCC 14.3:
 
 | What | Where to look | Flash |
 | --- | --- | ---: |
-| Values that the board sends by itself | the one line `pushFields = 64`: how many at the most. All the rest is in the loop already | 2,880 |
-| A file that may be written | [SettingsFile.hpp](SettingsFile.hpp) and the line `files`. What comes is collected, and counts once its last piece is there and all of it makes sense | 1,492 |
+| Values that the board sends by itself | the one line `pushFields = 64`: how many at the most. All the rest is in the loop already | 2,944 |
+| A file that may be written | [SettingsFile.hpp](SettingsFile.hpp) and the line `files`. What comes is collected piece after piece, and counts once its last one is there and all of it makes sense | 1,496 |
 | Numbers that belong together | `struct Frame`: who reads it gets a rate that belongs to these samples. The unit of `Samples` is said in the struct and takes 12 bytes, on an array of its own 1,100 | |
 | A Command that takes values and may refuse, a Service that answers | `Motor::trip()`, `Motor::window()` | |
 | Work in steps | `poll()`: a frame in one pass and its spectrum in the next, so that the port is served in between | |
+| A large array beside the object it belongs to, and not in it | `Motor::history_`, `inline static`. The motor begins with a setpoint of 1500, so all of it is kept in flash, and 600 zeros were, too | 2,400 less |
 | A sine without the library's | `sine()`: 256 steps and straight lines between them; `std::sin()` would bring 1.7 KB | |
 
 ## Good to know
 
-- **Room.** 60,848 of the 65,536 bytes of flash, so 4,688 are left (STM32CubeIDE's GCC 14.3), and 38,476 of 466,944 bytes of RAM. It
-  is nearly full: add a thing of your own to [my_device](../my_device/README.md), or take something out here first. The check
+- **Room.** 58,704 of the 65,536 bytes of flash, so 6,832 are left (STM32CubeIDE's GCC 14.3), and 38,516 of 466,944 bytes of RAM. For
+  more than a few things of your own there is [my_device](../my_device/README.md), or take something out here first. The check
   of the images fails once less than 2 KB is left.
 - **Up to SDK 1.6.0** this device was called `bench` and had no pushes and no file; `scope/Samples` is `scope/Frame.Samples` now,
   and `scope/spectrum/Lines` a struct.
