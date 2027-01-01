@@ -1013,11 +1013,27 @@ jobs:
           sudo apt-get install -y --no-install-recommends "${packages[@]}"
       - name: Install the project's Qt
         uses: ./.github/actions/setup-qt
+      # 111 MB, which took a slow package mirror 8 of this job's 20 minutes once.
+      - name: Version of the ARM packages
+        if: matrix.mode == 'release'
+        id: arm
+        run: |
+          version=$(apt-cache show --no-all-versions gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi \
+            libstdc++-arm-none-eabi-dev | sed -n 's/^Version: //p' | paste -sd_)
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+      - name: ARM packages of that version, kept from an earlier run
+        if: matrix.mode == 'release'
+        uses: actions/cache@v4
+        with:
+          path: ~/arm-packages/*.deb
+          key: arm-packages-${{ steps.arm.outputs.version }}
       - name: Install offline ARM and browser tools
         if: matrix.mode == 'release'
         run: |
-          # Linked codec roots explicitly use -nostdlib, -lgcc, -lc and -lnosys.
-          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-dev
+          # Linked codec roots explicitly use -nostdlib, -lgcc, -lc and -lnosys. apt fetches what is not in the folder.
+          mkdir -p ~/arm-packages/partial
+          sudo apt-get install -y --no-install-recommends -o Dir::Cache::archives="$HOME/arm-packages" \
+            gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-dev
           python3 -m venv "$RUNNER_TEMP/codegen-browser"
           "$RUNNER_TEMP/codegen-browser/bin/pip" install playwright==1.63.0
           "$RUNNER_TEMP/codegen-browser/bin/python" -m playwright install --with-deps chromium
