@@ -38,6 +38,7 @@
 #include "../Config.hpp"
 #include "../reflection/TypeName.hpp"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cstddef>
@@ -303,7 +304,9 @@ constexpr bool unitValid(std::string_view text) noexcept
 template<std::size_t N>
 struct Bytes {
 	std::array<std::byte, N> data{};
-	std::size_t size = 0;
+	std::conditional_t<(N <= 0xff), std::uint8_t,
+	                   std::conditional_t<(N <= 0xffff), std::uint16_t, std::uint32_t>>
+	    size = 0;
 
 	constexpr void byte(std::uint8_t value) noexcept
 	{
@@ -322,6 +325,25 @@ struct Bytes {
 		for (const char c : value)
 			byte(static_cast<std::uint8_t>(static_cast<unsigned char>(c)));
 	}
+
+	// Moves what stands from one place on to another.
+	constexpr void move(std::size_t from, std::size_t to) noexcept
+	{
+		const auto begin = data.begin(), end = begin + size;
+		if (from < to)
+			std::copy_backward(begin + from, end, end + (to - from));
+		else if (to < from)
+			std::fill(std::copy(begin + from, end, begin + to), end, std::byte{});
+	}
+
+	[[nodiscard]] constexpr std::uint64_t integerAt(std::size_t at,
+	                                                std::size_t width) const noexcept
+	{
+		std::uint64_t value = 0;
+		for (std::size_t i = 0; i < width; ++i)
+			value |= std::to_integer<std::uint64_t>(data[at + i]) << (8 * i);
+		return value;
+	}
 };
 
 template<class S>
@@ -337,6 +359,18 @@ constexpr std::uint64_t scalarBits(S value) noexcept
 		return static_cast<std::uint64_t>(static_cast<std::underlying_type_t<S>>(value));
 	else
 		return static_cast<std::uint64_t>(value);
+}
+
+// The number whose scalarBits() these are.
+template<class S>
+constexpr S scalarOf(std::uint64_t bits) noexcept
+{
+	if constexpr (std::is_same_v<S, float>)
+		return std::bit_cast<float>(static_cast<std::uint32_t>(bits));
+	else if constexpr (std::is_same_v<S, double>)
+		return std::bit_cast<double>(bits);
+	else
+		return static_cast<S>(bits);
 }
 
 template<class T, class Sink>
@@ -622,68 +656,108 @@ structDefaultIsTypes() noexcept // a struct Field's defaults are its type's: Typ
 }
 
 // The limits of one Field, written as options: field(...).range(0, 10)
-// .unit("V").defaultValue(1.5f).step(0.5f). Holds the attribute area of the Field's
-// endpoint record (no bitmap: each value is the item), re-made after every
-// option so the definition can be copied into a Model as it is.
+// .unit("V").defaultValue(1.5f).step(0.5f). It is the attribute area of the Field's
+// endpoint record (no bitmap: each value is the item) and nothing beside it, since a
+// Model keeps it in flash: what one option is checked against is read from the
+// bytes of the others. There is room for every option, whichever are written: the
+// type of a Field does not say which it has, so Fields with other options can
+// stand in one array or be returned from one function.
 template<class Value>
 struct FieldLimits {
 	using ElementType = typename Element<Value>::type;
 	static constexpr bool numbers = limitable<Value>;
-	static constexpr std::size_t bound = 4 * attributeHeaderBytes + 3 * sizeof(std::uint64_t) + 4 +
-	                                     maxUnitBytes + std::size_t{wireSize<Value>};
+	static constexpr std::size_t bound =
+	    attributeHeaderBytes + std::size_t{wireSize<Value>} + // the default
+	    (numbers ? 3 * (attributeHeaderBytes + sizeof(ElementType)) + 4 + maxUnitBytes : 0);
 
-	bool hasRange = false;
-	bool hasUnit = false;
-	bool hasDefault = false;
-	bool hasStep = false;
-	ElementType low{};
-	ElementType high{};
-	ElementType stepValue{};
-	std::string_view unitText{};
-	Value defaultValue{};
 	Bytes<bound> encoded{};
 
-	constexpr void encode() noexcept
+	constexpr void range(ElementType low, ElementType high) noexcept
 	{
-		if constexpr (numbers) {
-			if (hasRange)
-				requireRangeOrder(low, high);
-			if (hasRange && hasDefault)
-				requireInside(defaultValue, low, high);
-			if (hasStep)
-				requirePositive(stepValue);
-		}
-		encoded = {};
-		if constexpr (numbers) {
-			if (hasRange) {
-				encoded.byte(rangeTag);
-				encoded.integer(2 * sizeof(ElementType), 4);
-				encoded.integer(scalarBits(low), sizeof(ElementType));
-				encoded.integer(scalarBits(high), sizeof(ElementType));
-			}
-			if (hasUnit) {
-				encoded.byte(unitTag);
-				encoded.integer(4 + unitText.size(), 4);
-				encoded.text(unitText);
-			}
-		}
-		if (hasDefault) {
-			encoded.byte(defaultTag);
-			encoded.integer(wireSize<Value>, 4);
-			encodeValue(defaultValue, encoded);
-		}
-		if constexpr (numbers) {
-			if (hasStep) {
-				encoded.byte(stepTag);
-				encoded.integer(sizeof(ElementType), 4);
-				encoded.integer(scalarBits(stepValue), sizeof(ElementType));
-			}
-		}
+		requireRangeOrder(low, high);
+		if (const auto value = find(defaultTag); value != absent)
+			for (std::size_t i = 0; i < Element<Value>::count; ++i)
+				requireInside(numberAt(value + i * sizeof(ElementType)), low, high);
+		put(rangeTag, 2 * sizeof(ElementType), [&](auto& sink) {
+			sink.integer(scalarBits(low), sizeof(ElementType));
+			sink.integer(scalarBits(high), sizeof(ElementType));
+		});
+	}
+
+	constexpr void unit(std::string_view text) noexcept
+	{
+		put(unitTag, 4 + text.size(), [&](auto& sink) {
+			sink.text(text);
+		});
+	}
+
+	constexpr void defaultValue(const Value& value) noexcept
+	{
+		if constexpr (numbers)
+			if (const auto range = find(rangeTag); range != absent)
+				requireInside(value, numberAt(range), numberAt(range + sizeof(ElementType)));
+		put(defaultTag, wireSize<Value>, [&](auto& sink) {
+			encodeValue(value, sink);
+		});
+	}
+
+	constexpr void step(ElementType value) noexcept
+	{
+		requirePositive(value);
+		put(stepTag, sizeof(ElementType), [&](auto& sink) {
+			sink.integer(scalarBits(value), sizeof(ElementType));
+		});
 	}
 
 	[[nodiscard]] constexpr std::span<const std::byte> area() const noexcept
 	{
 		return {encoded.data.data(), encoded.size};
+	}
+
+private:
+	static constexpr std::size_t absent = ~std::size_t{0};
+
+	[[nodiscard]] constexpr std::uint8_t tagAt(std::size_t at) const noexcept
+	{
+		return std::to_integer<std::uint8_t>(encoded.data[at]);
+	}
+
+	[[nodiscard]] constexpr std::size_t itemBytes(std::size_t at) const noexcept
+	{
+		return attributeHeaderBytes + static_cast<std::size_t>(encoded.integerAt(at + 1, 4));
+	}
+
+	// Where an item's value begins, or absent.
+	[[nodiscard]] constexpr std::size_t find(std::uint8_t tag) const noexcept
+	{
+		for (std::size_t at = 0; at < encoded.size; at += itemBytes(at))
+			if (tagAt(at) == tag)
+				return at + attributeHeaderBytes;
+		return absent;
+	}
+
+	[[nodiscard]] constexpr ElementType numberAt(std::size_t at) const noexcept
+	{
+		return scalarOf<ElementType>(encoded.integerAt(at, sizeof(ElementType)));
+	}
+
+	// The items stand in the order of their tags, and one written again takes the place
+	// of the one before. What stands behind is moved, not made anew: a default may be
+	// large, and compilers count the steps they take.
+	template<class Write>
+	constexpr void put(std::uint8_t tag, std::size_t valueBytes, const Write& write) noexcept
+	{
+		std::size_t at = 0;
+		while (at < encoded.size && tagAt(at) < tag)
+			at += itemBytes(at);
+		const auto old = at < encoded.size && tagAt(at) == tag ? itemBytes(at) : 0;
+		const auto size = encoded.size - old + attributeHeaderBytes + valueBytes;
+		encoded.move(at + old, at + attributeHeaderBytes + valueBytes);
+		encoded.size = static_cast<decltype(encoded.size)>(at);
+		encoded.byte(tag);
+		encoded.integer(valueBytes, 4);
+		write(encoded);
+		encoded.size = static_cast<decltype(encoded.size)>(size);
 	}
 };
 

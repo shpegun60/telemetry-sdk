@@ -8,7 +8,9 @@ bytes it writes damaged descriptors (each area replaced, the record, the
 header and the fingerprint made consistent again, so a refusal is the
 limits' own) that C++, JS and Python must all refuse, and variants with
 other advisory and application tags that all must accept. Negative.cpp
-must fail to build for each refused CASE with its own message.
+must fail to build for each refused CASE with its own message. Sixty random
+models say what an encoder in Python says of them (random_models.py), and
+Kept.cpp holds what a Field keeps of its options.
 No board is used. Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 """
 import argparse
@@ -27,7 +29,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 from telemetry_codegen import parser  # noqa: E402
+import random_models  # noqa: E402
 
+RANDOM_MODELS = 60
 SOURCES = ['lib/telemetry/model/Adapter.cpp', 'lib/telemetry/abi/StructuredAbi.cpp']
 PRODUCER_CHECKS = {'on': 32, 'off': 13}
 REFUSALS = {
@@ -38,7 +42,7 @@ REFUSALS = {
     15: 'unitNotValid', 16: 'rangeLowAboveHigh', 17: 'stepNotPositive', 18: 'step\\(\\) takes a Field of a number',
     19: 'enumDefaultNotInDictionary', 20: 'enumDefaultNotInDictionary', 21: 'enumDefaultNotInDictionary',
     22: 'enumDefaultNotInDictionary', 23: 'boundDoesNotFitType', 24: 'boundDoesNotFitType',
-    25: 'boundDoesNotFitType',
+    25: 'boundDoesNotFitType', 26: 'defaultOutsideRange', 27: 'defaultOutsideRange',
 }
 
 
@@ -282,13 +286,21 @@ def main():
                     for name in ('limits.txt', 'reply.txt'))
         if not web or int(web[1]) != lines + 7 + len(written) or python != lines + len(written):
             raise RuntimeError('A decoder checked fewer paths or cases than written')
-        run([compiler, *common, '-DCASE=0', '-fsyntax-only', HERE / 'Negative.cpp'], 'accepted')
+        models, areas = random_models.check(compiler, common, out / 'random', RANDOM_MODELS, env=environment)
+        if models != RANDOM_MODELS or areas < 10 * models:
+            raise RuntimeError(f'Only {areas} attribute areas of {models} random models were compared')
+        print(f'random: {models} models, {areas} attribute areas', flush=True)
+        run([compiler, *common, '-fsyntax-only', HERE / 'Kept.cpp'], 'kept')
+        # A firmware may build with -Wconversion, and no other check does. Clang's has the signs in it, GCC's has not.
+        run([compiler, *common, '-Wconversion', '-Wno-sign-conversion', '-DCASE=0', '-fsyntax-only',
+             HERE / 'Negative.cpp'], 'accepted')
         for case, message in REFUSALS.items():
             text = run([compiler, *common, f'-DCASE={case}', '-fsyntax-only', HERE / 'Negative.cpp'],
                        f'refused-{case}', expect_failure=True)
             if not re.search(message, text):
                 raise RuntimeError(f'CASE {case} was refused without {message!r}:\n{text[-4000:]}')
-        report.update(paths=lines, cases=len(written), web=int(web[1]), python=python, refusals=len(REFUSALS))
+        report.update(paths=lines, cases=len(written), web=int(web[1]), python=python, refusals=len(REFUSALS),
+                      randomModels=models, randomAreas=areas)
         report['completed'] = True
     except Exception as error:
         report['error'] = str(error)

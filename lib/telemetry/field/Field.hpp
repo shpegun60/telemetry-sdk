@@ -274,10 +274,8 @@ public:
 		    "limits than the device keeps: write the range once, setting<low, high>()");
 		auto limits = startLimits();
 		using Element = typename limits_detail::Element<Value>::type;
-		limits.low = limits_detail::convert<Element>(limits_detail::Bound{low});
-		limits.high = limits_detail::convert<Element>(limits_detail::Bound{high});
-		limits.hasRange = true;
-		limits.encode();
+		limits.range(limits_detail::convert<Element>(limits_detail::Bound{low}),
+		             limits_detail::convert<Element>(limits_detail::Bound{high}));
 		return withLimits(limits);
 	}
 
@@ -354,9 +352,7 @@ public:
 		              "step() takes a Field of a number or an array of numbers");
 		auto limits = startLimits();
 		using Element = typename limits_detail::Element<Value>::type;
-		limits.stepValue = limits_detail::convert<Element>(limits_detail::Bound{value});
-		limits.hasStep = true;
-		limits.encode();
+		limits.step(limits_detail::convert<Element>(limits_detail::Bound{value}));
 		return withLimits(limits);
 	}
 
@@ -369,9 +365,7 @@ public:
 		if (!limits_detail::unitValid(text))
 			limits_detail::unitNotValid();
 		auto limits = startLimits();
-		limits.unitText = text;
-		limits.hasUnit = true;
-		limits.encode();
+		limits.unit(text);
 		return withLimits(limits);
 	}
 
@@ -387,15 +381,13 @@ public:
 		auto limits = startLimits();
 		if constexpr (limits_detail::number<Value> && std::is_arithmetic_v<Given> &&
 		              !std::is_same_v<Given, bool>) {
-			limits.defaultValue = limits_detail::convert<Value>(limits_detail::Bound{value});
+			limits.defaultValue(limits_detail::convert<Value>(limits_detail::Bound{value}));
 		} else {
 			static_assert(
 			    std::is_same_v<Given, Value>,
 			    "defaultValue() takes the Field's own type, or a number for a number Field");
-			limits.defaultValue = value;
+			limits.defaultValue(value);
 		}
-		limits.hasDefault = true;
-		limits.encode();
 		return withLimits(limits);
 	}
 
