@@ -19,10 +19,12 @@
  * defaults("a", "b") only the members named. For a struct without initialisers
  * that cannot be given any, as one of generated code, the values stand beside
  * the limits: static constexpr T initial{...}; defaults() reads that instead of
- * T{}. (initial may still change.) Member names are checked against the
- * struct's own; a bound must fit the member's type exactly; a default outside
- * its range, a range on a bool or an enum, and a unit longer than 32 bytes are
- * build errors. A Field of a number type takes the same as options:
+ * T{}. It reads no other: what a struct has for a member that is a struct stands
+ * in its own initial, whatever that member's type gives. (initial may still
+ * change.) Member names are checked against the struct's own; a bound must fit
+ * the member's type exactly; a default outside its range, a range on a bool or
+ * an enum, and a unit longer than 32 bytes are build errors. A Field of a number
+ * type takes the same as options:
  * field(...).range(low, high).unit("V").defaultValue(1.5f).step(0.5f).
  * step(member, value) and .step(value) give the increment a client's editor
  * moves a number by (VL-2): positive, exactly a value of the type; advisory,

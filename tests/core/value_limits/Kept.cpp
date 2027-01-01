@@ -72,7 +72,8 @@ static_assert(alike(whole, ts::field("Speed", speed)
 } // namespace one_type
 
 // A struct that has no initialisers says its defaults beside its limits, and the
-// description is that of one that has them.
+// description is that of one that has them. Of a struct in a struct the outer one
+// says them: what the inner one's type has is not read for it.
 namespace bare {
 struct Inner {
 	std::int16_t low, high;
@@ -89,6 +90,18 @@ struct Initialised {
 	std::array<Inner, 2> bounds{{{-1, 1}, {-2, 2}}};
 	bool on = true;
 };
+
+struct Level {
+	std::uint8_t level;
+};
+
+struct Silent {
+	Level inner;
+};
+
+struct Saying {
+	Level inner;
+};
 } // namespace bare
 
 template<>
@@ -104,6 +117,26 @@ struct telemetry::reflection::TypeReflection<bare::Initialised> {
 	    telemetry::memberLimits(telemetry::range("gain", 0, 10), telemetry::defaults());
 };
 
+template<>
+struct telemetry::reflection::TypeReflection<bare::Level> {
+	static constexpr bare::Level initial{7};
+	static constexpr auto limits = telemetry::memberLimits(telemetry::defaults());
+};
+
+template<>
+struct telemetry::reflection::TypeReflection<bare::Silent> {
+	static constexpr auto limits = telemetry::memberLimits(telemetry::defaults());
+};
+
+template<>
+struct telemetry::reflection::TypeReflection<bare::Saying> {
+	static constexpr bare::Saying initial{{9}};
+	static constexpr auto limits = telemetry::memberLimits(telemetry::defaults());
+};
+
+static_assert(ts::limits_detail::StructAttributes<bare::Level>::bytes.back() == std::byte{7});
+static_assert(ts::limits_detail::StructAttributes<bare::Silent>::bytes.back() == std::byte{0});
+static_assert(ts::limits_detail::StructAttributes<bare::Saying>::bytes.back() == std::byte{9});
 static_assert(ts::limits_detail::StructAttributes<bare::Bare>::bytes.size() ==
               5 + 1 + 8 + 5 + 1 + 13);
 static_assert(ts::limits_detail::StructAttributes<bare::Bare>::bytes ==

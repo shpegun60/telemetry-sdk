@@ -76,7 +76,10 @@ struct telemetry::reflection::TypeReflection<adc::Config> {
 - `initial`, beside `limits` and not inside it - for a struct that has no initialisers and
   cannot be given any, such as one of a vendor's header or of generated code:
   `static constexpr adc::Config initial{1000, adc::Mode::Run};`. `defaults()` then reads
-  that instead of `T{}`. It [may still change](../ReleaseNotes.md#what-may-still-change).
+  that instead of `T{}`. Each such struct that says `defaults()` needs its own: the values of
+  a member that is one too come from the outer struct's `initial`, and are zeros without it,
+  whatever the inner one's `initial` says. It
+  [may still change](../ReleaseNotes.md#what-may-still-change).
 
 Member names are checked against the struct's own: a misspelt name, a range
 on a `bool` or an enum, a limit written twice, all fail the build with the
