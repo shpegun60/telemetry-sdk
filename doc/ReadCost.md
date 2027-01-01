@@ -7,6 +7,14 @@ reworked (PV-2 in the Client roadmap). It compares the three read paths that
 exist today - FieldRead, ReadMany and a Batch of FieldReads - for the Watchlist
 and for a snapshot of the tree, then weighs what a protocol change could add.
 
+**Counted since 1 January 2027.** [tests/wire_cost](../tests/wire_cost/README.md) runs
+the Qt client against a device server and counts every byte between them:
+[its table](../tests/wire_cost/table.md) has 10, 50 and 300 values read and pushed,
+single requests, files, the opening of a device and a line that damages bytes. CI
+holds the formulas of this page to that count, and they agreed from the first run to
+the byte. What had to be put right here is marked with that date: it was not the
+formulas but what was said of the devices.
+
 ## How the numbers were obtained
 
 - **Bytes are computed from the wire formats.** The message bodies are those
@@ -59,11 +67,17 @@ the exchange count is nearly all of it.
 | FieldRead | 32 | 32 + value | 1, any type |
 | ReadMany | 34 + 4 an item | 34 + (8 + value) an item | up to 32 scalars or enums |
 | Batch of FieldReads | 34 + 8 an item | 34 + (12 + value) an item | up to 32, any type, within the byte budgets |
+| A push | none | 34 + (8 + value) an item | scalars or enums, as many as one frame of the device takes |
 
 An item costs 64 bytes plus its value and a whole exchange as a FieldRead, 12
 bytes plus its value in ReadMany, and 20 bytes plus its value in a Batch. A
 1-byte bool still carries the 12; 8-byte values make 1024 of them need 2.0 s
 of airtime instead of 1.6 s.
+
+A connection has one subscription, and a subscription is one push: over a serial
+line, whose frames hold 2048 bytes, that is 167 values of 4 bytes at the most.
+300 watched values are 167 pushed and 133 read, 447 ms a round and not the 320 ms
+that pushing them all, in two pushes, would take (1 January 2027).
 
 ## The Watchlist: N scalars of 4 bytes
 
@@ -109,8 +123,9 @@ the structs grow, so their share shrinks; the exchanges saved do not. A Field
 whose value is over 2016 bytes cannot be read over the serial link at all, by
 any path.
 
-Note that the serial rows for a Batch describe no device yet: the NUCLEO
-firmware advertises no Batch. The demo device does, over TCP.
+The serial rows for a Batch described no device when this was written. Every
+`DeviceServer` serves one now, the NUCLEO's among them, in frames of 2048 bytes
+(1 January 2027).
 
 ## A snapshot of the Device tree
 
@@ -139,7 +154,9 @@ unknown) one Batch of everything would win.
    ReadMany beats a Batch by 8 bytes an item and FieldRead by an exchange an
    item. Nothing to change.
 2. **The Watchlist's structs should go in one Batch where the device has
-   Batch.** Today each struct is its own FieldRead; one Batch saves an
+   Batch.** Done since: the Client's Watchlist reads them so, and the NUCLEO
+   serves a Batch (1 January 2027). As it was found: each struct is its own
+   FieldRead; one Batch saves an
    exchange per struct after the first - 10 ms each on the measured serial
    link. Where the device has no Batch (the NUCLEO), FieldRead stays. The
    Watchlist cannot do it yet: its source has no Batch entry, a struct read is
@@ -176,6 +193,20 @@ struct the application publishes at design time. An Aggregate remains the
 way to get values taken at one instant; no path here gives that - one Batch
 only narrows the gap between its items to one dispatch.
 
+## One damaged byte
+
+Counted and measured on 1 January 2027 by the same suite. A frame with a damaged
+byte is dropped. When it was a push, one push is missing and the next one comes.
+When it was a request or its reply, the client waits for as long as the request may
+take, 30 s for a reading unless the program gives it less, and then the connection
+ends: a reading is not asked again. Opening it once more takes some 13 exchanges and
+4.8 KB on a device of 100 Fields.
+
+With one byte in 100 000 damaged, 50 values read one round after the other come for
+11 s and stand still for 31, again and again; with one in 1 000 000, for 108 s and
+31. The same values pushed 10 times a second lose one push in 16 s, or in 156. The
+parts of the table say what of this is counted and what is reckoned.
+
 ## What the load run already says about the 10 ms
 
 The 30-minute ReadMany run on the NUCLEO
@@ -207,9 +238,9 @@ value, which lowers the slope slightly.
 
 ## ReadMany of any type, worked out
 
-The table of options above first judged this from a device with Batch. On
-the NUCLEO, which has none, every struct is a FieldRead of its own, so the
-same model gives (serial at 115 200 baud, 10 ms a turnaround):
+The table of options below first judged this from a device with Batch. On
+the NUCLEO, which had none in November 2026, every struct was a FieldRead of its
+own, so the same model gives (serial at 115 200 baud, 10 ms a turnaround):
 
 | What is read | Today | One Batch | One ReadMany of any type |
 | --- | ---: | ---: | ---: |
@@ -238,7 +269,7 @@ is recommended before the turnaround is measured on hardware and on TCP.
 
 | Option | What it saves | What it costs |
 | --- | --- | --- |
-| **Device-pushed values** (a subscription), or only the values **changed since** the last | Every request and the wait between exchanges, not the latency. Largest on TCP and on slow devices. On a 115 200-baud link 1024 changing values pushed still need about 1.2 s, so only "changed since" fits 1 s, and only while most of them hold still; "Stale" must then follow a device heartbeat, not the last change. | The biggest change. A second transmit buffer on the device (about 2 KiB on the NUCLEO, whose one buffer replies now wait on); a lease the host renews, since a serial link gives no sign that the host has gone; coalescing or dropping when a TCP peer stops reading; the subscription's life with the session. |
+| **Device-pushed values** (a subscription), or only the values **changed since** the last | Every request and the wait between exchanges, not the latency. Largest on TCP and on slow devices. Built since ([DevicePushedValues.md](DevicePushedValues.md)). On a 115 200-baud link 1024 changing values pushed would still need about 1.1 s, in seven pushes where a connection has one, so only "changed since" fits 1 s, and only while most of them hold still; "Stale" must then follow a device heartbeat, not the last change. | The biggest change. A second transmit buffer on the device (about 2 KiB on the NUCLEO, whose one buffer replies now wait on); a lease the host renews, since a serial link gives no sign that the host has gone; coalescing or dropping when a TCP peer stops reading; the subscription's life with the session. |
 | **A compact ReadMany reply** (status and value; the client already knows the IDs, order and widths) | 7 of 12 bytes an item: 1024 4-byte values from 1.6 s to 1.0 s of airtime at 115 200 baud. | A new reply form behind a capability; the reply no longer echoes IDs for the client to check. |
 | **More items a request** (32 to 64) | Half the exchanges: 1024 values save about 0.16 s of turnarounds at 115 200 baud, and about 7 % of airtime. | A wire change: the limit of 32 is fixed at compile time and today's clients refuse more. The NUCLEO's 2048-byte buffers hold 64 items, not 128; the real cost is stack, since the per-call arrays grow with the limit. |
 | **A member or slice read** (offset and length inside a Field) | Bytes when a few values of a large Field are watched: three 4-byte members of a 4 KiB struct take about 128 bytes instead of 4160, and can be read over a serial link that cannot carry the whole Field. | A new operation. The device still produces the whole value (getters return it whole), so it needs scratch for it or a walk by offset: wire bytes are saved, not processor time. |
