@@ -132,8 +132,7 @@ struct DeviceListener::Impl {
 	}
 
 	// A frame not written in a whole interval is one the client does not keep
-	// up with: the server is told, and skips a push falling due. Not sooner: a
-	// push that merely met a reply on its way would be skipped for nothing.
+	// up with: the server is told, and counts the pushes whose time passes.
 	void tick()
 	{
 		if (socket && !pumping && socket->bytesToWrite() != 0 && std::exchange(late, true)) {

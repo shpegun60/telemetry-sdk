@@ -36,15 +36,19 @@ Batch, pushed as far as one subscription goes and the rest read.
   wait beside its bytes.
 - **Share that is values**: 4 bytes for each `f32` of all the bytes. The rest is numbers, lengths
   and headers.
-- **Reckoned ms**: not measured. Ten bits a byte at 115 200 baud and 10 ms for each exchange. For
-  another rate take the bytes and the exchanges and do the same sum; 10 ms were measured at
-  115 200 through the NUCLEO's ST-LINK and nowhere else.
-- **Beside 300 values**: from the press to the last answer, everything on the line, at the worst
-  moment: a push, or the request of a portion, has just gone.
-- **A file beside pushes**: the device pushes between two pieces of the file, one push at a time, so
-  fewer come than were asked for.
+- **Reckoned ms**: not measured. Ten bits a byte at 115 200 baud and 1.5 ms for each exchange,
+  which a NUCLEO-H7S3L8 took through its ST-LINK with SDK 1.6.0 and a program that never sleeps
+  ([ReadCost](../../doc/ReadCost.md)). For another rate take the bytes and the exchanges and do the
+  same sum. That holds while requests and replies take turns. Where pushes go beside them the time
+  is that of a line in [Tap.hpp](Tap.hpp) that carries each way by itself, as a UART does.
+- **How long a person waits**: from the press to the last answer at a hundred moments that chance
+  chose. A press waits for the portion that is on its way, and behind a push that has just begun.
+- **A file beside pushes**: from the device the two share one way, and a push goes out between two
+  pieces; to the device they have a way each, and nearly all pushes come.
 - **Damaged bytes**: each byte is replaced by another with the likelihood given, from a seed that
-  stays the same. The waits in this part are shortened; the seconds a program really waits are
+  stays the same. What is counted there is an order of size: ten seeds, the table's among them, ended
+  22 to 38 connections where it says 27, and 6 to 19 where it says 7. Any change of the traffic moves
+  every damage after it. What is reckoned below it comes from the likelihood and not from the seed. The waits in this part are shortened; the seconds a program really waits are
   measured apart, by the clock, and stand under "What stands still after one damaged reply". A
   client that asks a reading again shows there: the wait gets short and the connection stays.
 

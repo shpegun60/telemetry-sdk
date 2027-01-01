@@ -87,6 +87,12 @@ public:
 		tap_.passWithTheLine(baud, exchangeMs);
 	}
 
+	double lineMs() const override
+	{
+		const QMutexLocker locker(&mutex_);
+		return tap_.lineMs();
+	}
+
 	Count count() const override
 	{
 		const QMutexLocker locker(&mutex_);
@@ -230,6 +236,12 @@ private:
 	// Under the mutex, as all below.
 	void take(QByteArray bytes)
 	{
+		// While a request is on its way the device pushes what falls due.
+		const auto arrival = tap_.arrivalMs(std::size_t(bytes.size()));
+		while (tap_.clockMs() < arrival) {
+			tap_.pass(std::min(1.0, arrival - tap_.clockMs()));
+			turn();
+		}
 		tap_.arrived(std::size_t(bytes.size()));
 		if (toDevice_)
 			damagedTo_ += toDevice_->apply(writable(bytes));
@@ -238,11 +250,13 @@ private:
 		turn();
 	}
 
+	// As lib/integration/tcp/README.md shows the loop: it asks all the time, and says
+	// whether the transmitter is free.
 	void turn()
 	{
 		for (;;) {
 			endpoint_.poll(tap_.now());
-			if (const auto next = tap_.device().outgoing(tap_.now(), true); !next.empty()) {
+			if (const auto next = tap_.device().outgoing(tap_.now(), tap_.free()); !next.empty()) {
 				auto message = endpoint_.make_message(next.size());
 				if (!message ||
 				    !message.append_bytes(
@@ -250,6 +264,10 @@ private:
 				    endpoint_.send(message) != ::wire::SendResult::Sent)
 					qFatal("The board could not send a frame of %zu bytes", next.size());
 				tap_.device().sent();
+				continue;
+			}
+			if (tap_.answering()) { // behind a push that is still going out
+				tap_.pass(1);
 				continue;
 			}
 			if (!endpoint_.has_packet())

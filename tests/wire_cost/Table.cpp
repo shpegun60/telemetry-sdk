@@ -66,6 +66,13 @@ double lineMs(const Count& count) noexcept
 	return double(count.bytes()) * 10000 / tableBaud + exchangeMs * count.exchanges;
 }
 
+std::string seconds(double milliseconds)
+{
+	char text[32];
+	std::snprintf(text, sizeof text, "%.1f", milliseconds / 1000);
+	return text;
+}
+
 std::string milliseconds(double value)
 {
 	return number(std::uint64_t(std::llround(value)));

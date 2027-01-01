@@ -24,8 +24,9 @@ int countAll(const QString& into)
 	    "Counted between the SDK's own Qt client and its own device server, every byte each "
 	    "way with the framing of the line, without what TCP/IP or USB add. Only columns "
 	    "named *reckoned*, and the parts that say so, are not counted: 10 bits a byte at "
-	    "115 200 baud and 10 ms beside them for each exchange, as measured for "
-	    "[ReadCost](../../doc/ReadCost.md).");
+	    "115 200 baud, each way by itself, and 1.5 ms beside them for each exchange. That was "
+	    "measured on a NUCLEO-H7S3L8 through its ST-LINK with SDK 1.6.0, 1 January 2027 "
+	    "([ReadCost](../../doc/ReadCost.md)).");
 	addWatching(table, Line::Serial);
 	addWatching(table, Line::Tcp);
 	addRequests(table);

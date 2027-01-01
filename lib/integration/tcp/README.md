@@ -104,8 +104,10 @@ fails when the README and the file differ.
   another chip.
 - `outgoing()` gives the reply to the last request first, else a push that is
   due, else nothing; the same bytes come back until `sent()`. With
-  `writable` false nothing is lost: a reply waits, a push falling due is
-  skipped and the host counts it missed.
+  `writable` false nothing is lost: a reply waits, and so does a push falling
+  due, which carries the values of the moment it goes out. Only when a whole
+  period passes so does the host count one missed. So a loop may ask all the
+  time, as the one above, or only when the transmitter is free.
 - `receive()` takes one request at a time. While a reply waits it takes no
   bytes (`Blocked`); keep the rest and feed it after `sent()` - the loop above
   keeps it in `queue` and `pump()` offers it again, from the main loop, once
@@ -156,7 +158,8 @@ fails when the README and the file differ.
   list and keep its session. But the next host lists before it writes, so a
   Resource LIST from cursor 0 quiets the pushes of the session: they go on with
   the next request of that session, or about a second after the last file
-  request, and those left out count in the sequence as skipped. A host that only
+  request, and those whose period passed meanwhile count in the sequence as
+  missed. A host that only
   reads files and never writes `session.bin` ends no session: when the host before
   it left without a word, its pushes come back until their lease ends, and
   `SerialTransport` drops them. Up to SDK 1.0.2 the list itself started over.
@@ -183,7 +186,7 @@ if (!listener.listen(5577))                      // this computer only; port 0 t
   touched; the next client after it starts over with `accept()`.
 - The reply goes before a push, and the socket gets a frame only when it has
   written the last one whole. A client that reads slowly costs one frame of
-  memory: its pushes are skipped and its requests wait in the network.
+  memory: it misses pushes, and its requests wait in the network.
 - Bytes that are no request end the connection; `clientDisconnected()` says why
   in words. A connection ended while a request runs ends right after it.
 - It serves any object with `accept()`, `receive()`, `outgoing()`, `sent()`,

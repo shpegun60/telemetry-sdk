@@ -32,11 +32,24 @@ private:
 // 12 345: as doc/ReadCost.md writes them.
 std::string number(std::uint64_t value);
 std::string percent(double part, double whole);
-// What this takes on a line of 115,200 baud, in milliseconds: ten bits for every byte
-// and the 10 ms that doc/ReadCost.md measured beside them for each exchange.
+// What requests and their replies take in turn on a line of 115,200 baud, in
+// milliseconds: ten bits for every byte, and beside them for each exchange what was
+// measured on a board (doc/ReadCost.md).
 double lineMs(const Count& count) noexcept;
 std::string milliseconds(double value);
-inline constexpr double tableBaud = 115200, exchangeMs = 10;
+inline constexpr double tableBaud = 115200, exchangeMs = 1.5;
+
+// A subscription to 50 values on the serial line, counted once: one push, the write
+// that renews it, and after which share of its lease that came, by this computer's clock.
+struct Lease {
+	Count push, renewal;
+	double share = 0;
+	// Between two renewals, with the lease a program has that asks for none.
+	double everyMs() const noexcept;
+};
+
+const Lease& lease();
+std::string seconds(double milliseconds);
 
 // Each adds its part to the table.
 void addWatching(Table& table, Line line);

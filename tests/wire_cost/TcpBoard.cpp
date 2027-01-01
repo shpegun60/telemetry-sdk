@@ -85,9 +85,13 @@ public:
 		listener_.poll();
 	}
 
-	void passWithTheLine(double baud, double exchangeMs) override
+	// TCP has no rate of its own to reckon with.
+	void passWithTheLine(double, double) override
+	{}
+
+	double lineMs() const override
 	{
-		tap_.passWithTheLine(baud, exchangeMs);
+		return 0;
 	}
 
 	Count count() const override

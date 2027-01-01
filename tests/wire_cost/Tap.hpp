@@ -6,6 +6,7 @@
 
 #include "Board.hpp"
 #include <resource/protocol/Wire.hpp>
+#include <algorithm>
 
 namespace wire_cost {
 class Tap {
@@ -37,6 +38,33 @@ public:
 	{
 		byteMs_ = baud > 0 ? 10000.0 / baud : 0;
 		exchangeMs_ = exchangeMs;
+		toDeviceFreeMs_ = fromDeviceFreeMs_ = computerMs_ = clockMs_;
+	}
+
+	// When the device has these bytes, which the computer sends once it has the last
+	// reply. Without a line that takes its time: now.
+	double arrivalMs(std::size_t bytes) noexcept
+	{
+		if (byteMs_ > 0)
+			toDeviceFreeMs_ =
+			    std::max(computerMs_ + exchangeMs_, toDeviceFreeMs_) + double(bytes) * byteMs_;
+		return byteMs_ > 0 ? toDeviceFreeMs_ : clockMs_;
+	}
+
+	// Whether the device's transmitter has sent what it was given.
+	bool free() const noexcept
+	{
+		return clockMs_ >= fromDeviceFreeMs_;
+	}
+
+	double clockMs() const noexcept
+	{
+		return clockMs_;
+	}
+
+	double lineMs() const noexcept
+	{
+		return computerMs_;
 	}
 
 	// Bytes that left the computer, whole frames or not.
@@ -44,7 +72,6 @@ public:
 	{
 		count_.toDevice += bytes;
 		unasked_ += bytes;
-		pass(double(bytes) * byteMs_);
 	}
 
 	// A whole request that the device took.
@@ -52,19 +79,21 @@ public:
 	{
 		++count_.exchanges;
 		answering_ = true;
-		exchanges_.push_back({kindOf(request), fileOf(request), std::exchange(unasked_, 0), 0});
-		pass(exchangeMs_);
+		exchanges_.push_back({kindOf(request), fileOf(request), std::exchange(unasked_, 0), 0, 0});
 	}
 
 	// A frame the device sent: the reply that is waited for, or a push.
 	void sent(std::size_t bytes) noexcept
 	{
 		count_.fromDevice += bytes;
-		pass(double(bytes) * byteMs_);
-		if (!std::exchange(answering_, false))
+		fromDeviceFreeMs_ = std::max(clockMs_, fromDeviceFreeMs_) + double(bytes) * byteMs_;
+		if (!std::exchange(answering_, false)) {
 			++count_.pushes;
-		else
-			exchanges_.back().fromDevice = bytes;
+			return;
+		}
+		computerMs_ = fromDeviceFreeMs_;
+		exchanges_.back().fromDevice = bytes;
+		exchanges_.back().answeredMs = computerMs_;
 	}
 
 	bool answering() const noexcept
@@ -116,6 +145,8 @@ private:
 	std::unique_ptr<Device> device_;
 	// Not zero: nothing was ever sent at the beginning of time.
 	double clockMs_ = 1000, byteMs_ = 0, exchangeMs_ = 0;
+	// Until when each way of the line is taken, and when the computer had the last reply.
+	double toDeviceFreeMs_ = 0, fromDeviceFreeMs_ = 0, computerMs_ = 0;
 	Count count_;
 	std::vector<Exchange> exchanges_;
 	std::uint64_t unasked_ = 0;
