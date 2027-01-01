@@ -46,11 +46,11 @@ Batch, pushed as far as one subscription goes and the rest read.
 - **A file beside pushes**: from the device the two share one way, and a push goes out between two
   pieces; to the device they have a way each, and nearly all pushes come.
 - **Damaged bytes**: each byte is replaced by another with the likelihood given, from a seed that
-  stays the same. What is counted there is an order of size: ten seeds, the table's among them, ended
-  22 to 38 connections where it says 27, and 6 to 19 where it says 7. Any change of the traffic moves
-  every damage after it. What is reckoned below it comes from the likelihood and not from the seed. The waits in this part are shortened; the seconds a program really waits are
-  measured apart, by the clock, and stand under "What stands still after one damaged reply". A
-  client that asks a reading again shows there: the wait gets short and the connection stays.
+  stays the same. What is counted there is an order of size: any change of the traffic moves every
+  damage after it. What is reckoned below it comes from the likelihood and not from the seed.
+- **What stands still after one damaged reply** is measured by the clock. It says "under 1" and
+  "stays" since the client asks a lost reading again; before that it said 30 s and "ends".
+  [tests/lost_answers](../lost_answers/README.md) holds how it asks.
 
 ## How to renew it
 

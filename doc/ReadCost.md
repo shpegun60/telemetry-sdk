@@ -214,18 +214,20 @@ only narrows the gap between its items to one dispatch.
 
 ## One damaged byte
 
-Counted and measured on 1 January 2027 by the same suite. A frame with a damaged
-byte is dropped. When it was a push, one push is missing and the next one comes.
-When it was a request or its reply, the client waits for as long as the request may
-take, 30 s for a reading unless the program gives it less, and then the connection
-ends: a reading is not asked again. Opening it once more takes some 13 exchanges and
-4.8 KB on a device of 100 Fields.
+Counted by the same suite. A frame with a damaged byte is dropped. When it was a push,
+one push is missing and the next one comes. When it was a reading or its reply, the
+client doubts after the time of its bytes and 250 ms, makes sure with a small request
+that nothing will come any more, and asks again
+([how](client/QtConnectionSession.md#an-answer-that-the-serial-line-lost)).
 
-With one byte in 100 000 damaged, 50 values read one round after the other come for
-9 s and stand still for 31, again and again; with one in 1 000 000, for 90 s and
-31. Read once a second they come for 105 s and for 17 minutes. Pushed 10 times a
-second they lose one push in 16 s, or in 156. The
-parts of the table say what of this is counted and what is reckoned.
+With one byte in 100 000 damaged, 50 values read one round after the other are late by
+0.36 s once in 9 s, which is 4 % of the time; read once a second, once in 105 s. An
+answer lost three times in a row ends the connection: once in five million. Pushed 10
+times a second the values miss one push in 16 s.
+
+Up to SDK 1.6.0 a reading was not asked again. The client waited for as long as the
+request might take, 30 s unless the program gave it less, and then the connection
+ended: 77 % of the time without values, and 23 % with one round a second.
 
 ## What the load run said about the 10 ms
 
