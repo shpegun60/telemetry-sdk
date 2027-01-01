@@ -10,6 +10,14 @@
  * a Framer (its frame boundaries); a subclass adds how its link is addressed
  * and calls one of the discover functions to connect. For a ConnectionSession
  * it also says target() and open() of SessionTransport.
+ *
+ * On a medium that loses frames (doubtMs()) an answer that is late is asked after.
+ * First with a probe, a reading of a Field that no device has: a device answers one
+ * request at a time and in order, so a probe's answer behind a request proves that the
+ * request's own is lost, and until then it may still come. Then the request is sent
+ * again under a new number, twice at most. Only what changes nothing when it is done
+ * twice is asked after: a Field, ReadMany, a Batch that only reads, and the write of a
+ * subscription, which renews it. Everything else is sent once.
  */
 #ifndef TELEMETRY_INTEGRATION_QT_LINK_TRANSPORT_HPP
 #define TELEMETRY_INTEGRATION_QT_LINK_TRANSPORT_HPP
@@ -108,6 +116,7 @@ public:
 	quint64 refusedDescriptorSize() const noexcept override;
 	// Every LinkTransport frames Resource replies through its framer.
 	bool supportsResourceReplies() const noexcept override;
+	bool gaveUp() const noexcept override;
 
 protected:
 	Link& link() noexcept;
@@ -131,6 +140,16 @@ protected:
 	// it and stage() returns false.
 	virtual int discoveryExchangeTimeoutMs(std::size_t requestBytes) const noexcept;
 	virtual int packetTimeoutMs(const telemetry::client::Packet& packet) const noexcept;
+	// After how long without its answer a request is doubted, on a medium that loses
+	// frames: how long this request and the longest answer to it are on the line, a push
+	// of pushBytes that may be there first, and some time for the program. Too short a
+	// time costs a probe and nothing else. Zero, the default, never doubts: a medium
+	// that repeats what it lost by itself. May still change.
+	virtual int doubtMs(std::size_t requestBytes, std::size_t replyBytes,
+	                    std::size_t pushBytes) const noexcept;
+	// Goes before whatever is sent once a request was doubted: it ends a frame whose end
+	// the line has damaged, which would take the next one with it. May still change.
+	virtual QByteArray frameBreak() const;
 
 private:
 	struct Impl;

@@ -59,6 +59,14 @@ public:
 		return {};
 	}
 
+	// The exchange on its way will not be answered: the device is silent, or the line lost
+	// the answer each time it was asked for. The session ends the request with Timeout
+	// then, and not only at its own limit. May still change.
+	[[nodiscard]] virtual bool gaveUp() const noexcept
+	{
+		return false;
+	}
+
 	// Whether packets marked ReplyFrame::Resource can be sent after discovery,
 	// for the device's files. A transport that cannot frame them refuses them.
 	virtual bool supportsResourceReplies() const noexcept

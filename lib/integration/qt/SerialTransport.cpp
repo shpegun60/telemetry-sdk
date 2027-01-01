@@ -28,6 +28,10 @@ namespace encoded = telemetry::protocol::encoded;
 constexpr std::uint32_t answerMs = 5000;
 // The transport's deadline behind the answer's, for the case that timer is late.
 constexpr int backstopMs = 1000;
+// Beside the time of its bytes, before an answer is doubted and a probe sent: what the
+// port's driver and this program take. Nobody has to know how slow a device is, for a
+// probe too many costs 76 bytes.
+constexpr std::uint32_t doubtMarginMs = 250;
 
 // The serial wording of the failures LinkTransport words for TCP. What cannot be
 // understood is a stranger's, until the device has listed its files: then the
@@ -194,6 +198,8 @@ bool SerialTransport::sendStaged()
 
 QString SerialTransport::unanswered() const
 {
+	if (gaveUp())
+		return SerialWords::fellSilent(port_);
 	// A request may end before its time, given up by the program: then the device is
 	// not to blame. The session's clock began a moment before this one.
 	const auto early = std::min(limitMs_ / 10, 100U);
@@ -242,6 +248,20 @@ int SerialTransport::discoveryExchangeTimeoutMs(std::size_t requestBytes) const 
 {
 	return (timeoutMs_ != 0 ? timeoutMs_ : airtimeMs(requestBytes, profile::maxBodyBytes, baud_)) +
 	       backstopMs;
+}
+
+int SerialTransport::doubtMs(std::size_t requestBytes, std::size_t replyBytes,
+                             std::size_t pushBytes) const noexcept
+{
+	const auto baud = static_cast<std::uint32_t>(baud_);
+	const auto exchange = profile::exchangeTimeoutMs(requestBytes, replyBytes, baud, doubtMarginMs);
+	const auto push = pushBytes == 0 ? 0 : profile::exchangeTimeoutMs(pushBytes, 0, baud, 0);
+	return static_cast<int>(exchange == 0 ? 0 : exchange + push);
+}
+
+QByteArray SerialTransport::frameBreak() const
+{
+	return QByteArray(1, '\0');
 }
 
 int SerialTransport::packetTimeoutMs(const telemetry::client::Packet& packet) const noexcept

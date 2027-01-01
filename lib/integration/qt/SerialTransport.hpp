@@ -65,6 +65,11 @@ public:
 protected:
 	int discoveryExchangeTimeoutMs(std::size_t requestBytes) const noexcept override;
 	int packetTimeoutMs(const telemetry::client::Packet& packet) const noexcept override;
+	// The time of the bytes at the line's rate, and 250 ms. May still change.
+	int doubtMs(std::size_t requestBytes, std::size_t replyBytes,
+	            std::size_t pushBytes) const noexcept override;
+	// A delimiter. May still change.
+	QByteArray frameBreak() const override;
 
 private:
 	friend struct SerialSeam; // the ports of a check
