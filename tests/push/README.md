@@ -37,8 +37,8 @@ with `parsePush` and `parseItems`:
 
 Apart from these it holds the check that no id stands twice: what was refused is refused - a double at the front,
 in the middle, at the end, every list of five ids against a look at all pairs - and the comparisons are counted. 300
-ids that grow take one each, and one that comes too late is looked for among those before it. The worst stays every pair: ids
-that fall, or the highest of them at the front.
+ids that grow take one each, and one that comes too late is looked for among those before it. In any other order it is soon nearly
+every pair, as it was: all of them where the ids fall, or the highest stands at the front.
 
 The program must report exactly its 58 checks with no failure.
 

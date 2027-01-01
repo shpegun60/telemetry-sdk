@@ -323,8 +323,9 @@ template<class Id>
 	                                     : subscription.heartbeatMs < subscription.periodMs)
 		return false;
 	// An id above all before it is another one, so ids that grow, as in the order of the
-	// description, take one comparison each. Any other is looked for among those before it: at
-	// the worst, ids that fall, that is every pair, of a few hundred ids by a device's own limit.
+	// description, take one comparison each. Any other is looked for among those before it: in
+	// any other order that is soon nearly every pair, as it always was, of a few hundred ids by
+	// a device's own limit.
 	auto highest = id(0);
 	for (std::size_t i = 1; i < count; ++i) {
 		const auto next = id(i);
