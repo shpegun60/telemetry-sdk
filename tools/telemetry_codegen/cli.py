@@ -364,8 +364,8 @@ def _inspect(schema, args):
                       symbols=symbol_mapping(schema)))
 
 
-def _print_table(text):
-    """Units hold characters such as a degree sign: a redirected table is UTF-8 on every code page.
+def _print_text(text):
+    """Names and units hold any character: what is redirected is UTF-8 on every code page.
 
     Windows gives a redirected stream the code page's encoding, which has no
     ohm sign, for one. A Windows console takes the text itself on any code
@@ -525,8 +525,7 @@ def _ports(args):
         usb = [port["port"] for port in found if port["usb"]]
         print_answer({"state": "ports", "facts": {}, "ports": found, "suggested": usb[0] if len(usb) == 1 else None})
         return
-    for port in found:
-        print("  ".join(filter(None, (port["port"], port["description"]))))
+    _print_text("".join("  ".join(filter(None, (port["port"], port["description"]))) + "\n" for port in found))
 
 
 def _plan(args):
@@ -539,7 +538,7 @@ def _plan(args):
     if args.json:
         print_answer(answer)
     else:
-        print(plan_text(answer))
+        _print_text(plan_text(answer) + "\n")
 
 
 def _generate(args):
@@ -575,10 +574,8 @@ def _inspect_file(args):
     if args.output:
         _write_descriptor((mark + text).encode("utf-8"), args.output)
         print("Wrote " + str(len((mark + text).encode("utf-8"))) + " bytes")
-    elif args.csv or args.table:
-        _print_table(mark + text)
     else:
-        print(text, end="")
+        _print_text(mark + text)
 
 
 def _names(args):

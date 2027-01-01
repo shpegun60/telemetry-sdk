@@ -27,6 +27,8 @@ Compatible: no call, no header and no wire format changes.
   it took 62,354. For a `constexpr` Model nothing else changes: not the code, not the RAM. What a client reads is the same for
   every Model.
 - [What a Field and its options cost in flash](FlashCost.md), measured, and what to do where flash is short.
+- The code generator's `inspect` with its JSON sent to a file or another program, `generate --plan` and `ports` ended with an error
+  on Windows when a name had a letter outside the code page. What they print is UTF-8 there now, as the table was.
 
 ## 1.5.0: a serial port that holds nobody up, and a board that says which one it is
 

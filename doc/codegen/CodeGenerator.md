@@ -132,10 +132,10 @@ adc/Measure.voltage  f32                             response    V        0 to 3
 - `--csv` writes the same rows as RFC 4180 says, with a byte order mark for Excel
   when it does not go to a console.
 
-Units hold characters such as `°`, `µ` and `Ω`. A redirected table is UTF-8 on every
-code page. The one exception is `>` in Windows PowerShell 5.1, which reads a program's
-output in the console's code page and writes it again as UTF-16: give `--output FILE`
-there. It writes the table, the CSV or the JSON as UTF-8.
+Names and units hold characters such as `°`, `µ` and `Ω`. The JSON, the table and the
+CSV are UTF-8 on every code page when they are redirected. The one exception is `>` in
+Windows PowerShell 5.1, which reads a program's output in the console's code page and
+writes it again as UTF-16: give `--output FILE` there. It writes each of them as UTF-8.
 
 ## Output ownership
 

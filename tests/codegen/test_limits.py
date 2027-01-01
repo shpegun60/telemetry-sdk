@@ -181,9 +181,9 @@ class CommandLineTests(unittest.TestCase):
         self.descriptor.write_bytes(limits.device())
         self.schema = load_schema(limits.device())
 
-    def run_cli(self, *options, encoding="cp1252"):
+    def run_cli(self, *options, encoding="cp1252", command="inspect"):
         env = dict(os.environ, PYTHONIOENCODING=encoding, PYTHONDONTWRITEBYTECODE="1")
-        result = subprocess.run([sys.executable, "-m", "tools.telemetry_codegen", "inspect", str(self.descriptor),
+        result = subprocess.run([sys.executable, "-m", "tools.telemetry_codegen", command, str(self.descriptor),
                                  *options], cwd=ROOT, env=env, capture_output=True, timeout=60)
         self.assertEqual((result.returncode, result.stderr), (0, b""))
         return result.stdout
@@ -195,11 +195,23 @@ class CommandLineTests(unittest.TestCase):
         for unit in UNITS:
             self.assertIn(unit.encode("utf-8"), expected)
 
+    def test_names_outside_the_code_page(self):
+        """A group, a Field, a struct and its member, and a folder, in letters cp1252 and ASCII do not have."""
+        group, field, name, member = "\u0434\u0456\u043c", "\u03a9", "\u0421\u0442\u0430\u043d", "\u043e\u043f\u0456\u0440"
+        self.descriptor.write_bytes(limits.tree([limits.struct_type(12, 4, [(10, member, {})], name, True)],
+                                                [(group, 0, [(12, field, 3, {})], [], [])], True))
+        for encoding in ("cp1252", "cp866", "ascii", "utf-8"):
+            result = json.loads(self.run_cli(encoding=encoding).decode("utf-8"))
+            self.assertEqual(result["endpoints"], [f"{group}/{field} -> Field, 0x00000000, {name}"], encoding)
+            self.assertEqual(result["symbols"]["types"][12]["members"][0]["original_name"], member)
+            plan = self.run_cli("--plan", "--output", str(self.folder / group), encoding=encoding, command="generate")
+            self.assertTrue(plan.decode("utf-8").startswith(f"new: {self.folder / group}\n"), plan[:200])
+
     def test_csv_and_a_file(self):
         expected = b"\xef\xbb\xbf" + table.csv_text(table.rows(self.schema, whole=True)).encode("utf-8")
         self.assertEqual(self.run_cli("--csv"), expected)
         for options, data in ((("--csv",), expected), (("--table",), self.run_cli("--table")),
-                              ((), self.run_cli().replace(b"\r\n", b"\n"))):
+                              ((), self.run_cli())):
             output = self.folder / "inspect.out"
             self.assertRegex(self.run_cli(*options, "--output", str(output)).decode(), r"^Wrote \d+ bytes\s*$")
             self.assertEqual(output.read_bytes(), data, options)
