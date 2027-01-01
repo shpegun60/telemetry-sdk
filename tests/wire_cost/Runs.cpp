@@ -438,8 +438,8 @@ private:
 	// that lie here and there are. The board speaks it for the time of one run.
 	void modbus(int baud)
 	{
-		constexpr std::uint16_t scattered =
-		    608; // arrays/Wave, of which every second value is asked
+		// arrays/Wave, of which every second value is asked.
+		constexpr std::uint16_t scattered = 608;
 		for (const bool row : {true, false})
 			for (const std::size_t values : {10, 50, 300}) {
 				// A request for each takes some 10 ms: no run for less than one round.

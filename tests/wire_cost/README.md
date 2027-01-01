@@ -101,7 +101,8 @@ what the board's meters say of taking a request, answering, pushing and sending.
   beginning, but how much its age differs can: between the youngest and what 95 of 100 stay under.
 - **Modbus RTU** is asked by a master of this suite's own ([Rtu.hpp](Rtu.hpp)), 62 values a request where they lie in a row and one where
   they do not, with the standard's silence of 1,750 µs between two frames.
-- A round or a request that is lost is counted, and the run goes on.
+- A round or a request that is lost is counted, and the run goes on. Only a reading lost beside pushes ends the program; what was
+  measured until then is printed.
 
 What a board gave on 1 January 2027 is kept in [Base.md](../../examples/nucleo_h7s3l8/measure/Base.md), for a change to be held against.
 
