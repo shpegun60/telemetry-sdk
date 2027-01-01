@@ -207,7 +207,7 @@ def random_pairs(file, lines, need):
     pairs.write(file, made)
     told = re.split(r'^# ', lines(file), flags=re.M)[1:]
     need(len(told) == len(made), 'not every pair was compared')
-    several, orders = 0, []
+    several, orders, standing = 0, [], 0
     for number, ((was, now), shown) in enumerate(zip(made, told)):
         problem, *shown = shown.splitlines()
         rows = changes(load_schema(was), load_schema(now))
@@ -218,6 +218,8 @@ def random_pairs(file, lines, need):
         need(not untrue, f'pair {number}: told as changed, and is as it was', '\n'.join(untrue))
         several += len(built)
         orders += [row.was for row in rows if row.what == 'order']
+        standing += sum(bool(row.stands_before) for row in rows)
+    need(standing > 500, 'too few members that stand before another')
     need(several > 4000 and len(orders) > 200 and sum('...' in each for each in orders) > 50, 'too few changes made')
 
 

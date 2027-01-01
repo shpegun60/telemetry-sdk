@@ -23,7 +23,7 @@ python tests/device_types/run.py --build-dir <fresh-external-directory> --qt-pre
 - **Changes** (`Changes.cpp`). Every kind of change with its line in English; another product told from another firmware, and
   from a renamed group; 20,000 values that all changed and an array of 16,000 numbers in one description; what is no
   description. `run.py` then holds the lines to those the build says ([changes.py](../../tools/telemetry_codegen/changes.py)),
-  for each two of twelve descriptions, both ways, and for a thousand pairs made at random ([pairs.py](pairs.py)), whose types,
+  for each two of fourteen descriptions, both ways, and for a thousand pairs made at random ([pairs.py](pairs.py)), whose types,
   sizes, counts, nesting and order changed under names that stayed (`Layouts.hpp` has the plain cases). Nothing is told as
   changed that reads as it did.
 - **Typed** (`typed/`). Programs made by `telemetry_device_types()`:

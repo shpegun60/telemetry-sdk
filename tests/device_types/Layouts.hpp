@@ -1,7 +1,8 @@
 // Two descriptions with the same names whose values are laid out otherwise: lists of
 // names that take another number of bytes, a struct with a member fewer, in arrays
 // and in each other, each with a default. What is said of one must never be cut out
-// of it by the sizes of the other. And structs whose members stand in another order. MIT.
+// of it by the sizes of the other. And structs whose members stand in another order,
+// or are gone or new at the beginning, in the middle and at the end. MIT.
 #ifndef TELEMETRY_TESTS_DEVICE_TYPES_LAYOUTS_HPP
 #define TELEMETRY_TESTS_DEVICE_TYPES_LAYOUTS_HPP
 #pragma once
@@ -186,4 +187,54 @@ inline constexpr telemetry::Model is{
     group<narrow::Speed, narrow::Turn, narrow::Part>(after, narrow::Speed::Fast),
     orders(ordersAfter)};
 } // namespace layouts
+
+namespace places {
+namespace before {
+struct Set {
+	float start, gain, between, limit, end;
+};
+
+struct Rate {
+	float rate;
+};
+} // namespace before
+
+namespace after {
+struct Set {
+	float gain, one, two, limit, last;
+};
+
+struct Rate {
+	float more, rate;
+};
+} // namespace after
+
+template<class Rate>
+inline telemetry::CommandResult apply(const Rate&) noexcept
+{
+	return telemetry::CommandResult::Executed;
+}
+
+template<class Rate>
+inline Rate ask() noexcept
+{
+	return {};
+}
+
+inline before::Set setBefore{};
+inline after::Set setAfter{};
+inline float fresh = 0;
+inline constexpr telemetry::Model was{telemetry::group(
+    "g", telemetry::field("Set", setBefore), telemetry::command<&apply<before::Rate>>("Apply"),
+    telemetry::service<&ask<before::Rate>>("Ask"))};
+inline constexpr telemetry::Model is{
+    telemetry::group("g", telemetry::field("Set", setAfter), telemetry::field("Fresh", fresh),
+                     telemetry::command<&apply<after::Rate>>("Apply"),
+                     telemetry::service<&ask<after::Rate>>("Ask"))};
+} // namespace places
+
+LAYOUTS_NAME(places::before::Set, "Set")
+LAYOUTS_NAME(places::after::Set, "Set")
+LAYOUTS_NAME(places::before::Rate, "Rate")
+LAYOUTS_NAME(places::after::Rate, "Rate")
 #endif

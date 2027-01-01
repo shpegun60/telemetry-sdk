@@ -17,6 +17,7 @@
 #include <bit>
 #include <charconv>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -512,9 +513,10 @@ public:
 			row(What::Other, path);
 	}
 
-	void row(What what, const QString& path, const QString& was = {}, const QString& is = {})
+	void row(What what, const QString& path, const QString& was = {}, const QString& is = {},
+	         const QString& standsBefore = {})
 	{
-		rows_.append({what, path, was, is, answer_});
+		rows_.append({what, path, was, is, answer_, standsBefore});
 	}
 
 	// One thing of both descriptions, by its place in each.
@@ -557,10 +559,16 @@ public:
 	}
 
 private:
+	// A member of only one of two structs, and the first one after it that both have, if any.
+	struct Single {
+		std::uint32_t at;
+		std::optional<std::uint32_t> next;
+	};
+
 	// How the members of two structs go together, found once for each pair of types.
 	struct Pairing {
 		std::vector<Both> both;
-		std::vector<std::uint32_t> gone, added;
+		std::vector<Single> gone, added;
 		std::vector<Limits> wasLimits, isLimits;
 		bool moved = false;
 	};
@@ -621,10 +629,15 @@ private:
 			value(at(wasMembers[both.was]), wasMembers[both.was].typeId,
 			      pairing.wasLimits[both.was], isMembers[both.is].typeId,
 			      pairing.isLimits[both.is]);
-		for (const auto gone : pairing.gone)
-			row(What::Gone, at(wasMembers[gone]), was_.typeText(wasMembers[gone].typeId));
-		for (const auto added : pairing.added)
-			row(What::Added, at(isMembers[added]), {}, is_.typeText(isMembers[added].typeId));
+		const auto next = [](const auto& members, const Single& single) {
+			return single.next ? utf8(members[*single.next].name) : QString{};
+		};
+		for (const auto& gone : pairing.gone)
+			row(What::Gone, at(wasMembers[gone.at]), was_.typeText(wasMembers[gone.at].typeId), {},
+			    next(wasMembers, gone));
+		for (const auto& added : pairing.added)
+			row(What::Added, at(isMembers[added.at]), {}, is_.typeText(isMembers[added.at].typeId),
+			    next(isMembers, added));
 		if (pairing.moved)
 			order(path, pairing.both, "members", [&](std::uint32_t at) {
 				return utf8(wasMembers[at].name);
@@ -765,25 +778,36 @@ private:
 		std::unordered_map<std::string_view, std::uint32_t> now;
 		for (std::uint32_t i = 0; i < y.size(); ++i)
 			now.emplace(y[i].name, i);
-		std::vector<bool> taken(y.size());
+		std::vector<bool> stays(x.size()), taken(y.size());
 		std::uint32_t last = 0;
 		for (std::uint32_t i = 0; i < x.size(); ++i) {
 			const auto at = now.find(x[i].name);
-			if (at == now.end()) {
-				pairing.gone.push_back(i);
+			if (at == now.end())
 				continue;
-			}
 			pairing.moved = pairing.moved || at->second < last;
 			last = std::max(last, at->second);
-			taken[at->second] = true;
+			stays[i] = taken[at->second] = true;
 			pairing.both.push_back({i, at->second});
 		}
-		for (std::uint32_t i = 0; i < y.size(); ++i)
-			if (!taken[i])
-				pairing.added.push_back(i);
+		pairing.gone = singles(stays);
+		pairing.added = singles(taken);
 		pairing.wasLimits = was_.memberLimits(was_.type(a));
 		pairing.isLimits = is_.memberLimits(is_.type(b));
 		return pairing;
+	}
+
+	// Those that are not in both, in their order.
+	static std::vector<Single> singles(const std::vector<bool>& inBoth)
+	{
+		std::vector<Single> found;
+		std::optional<std::uint32_t> next;
+		for (auto i = static_cast<std::uint32_t>(inBoth.size()); i-- > 0;)
+			if (inBoth[i])
+				next = i;
+			else
+				found.push_back({i, next});
+		std::reverse(found.begin(), found.end());
+		return found;
 	}
 
 	static QString kindName(TypeKind kind)
@@ -834,11 +858,14 @@ QString DescriptionChange::text() const
 		                      : QLatin1String(verb) + QLatin1String(in) + now) +
 		       then;
 	};
+	const auto place = [&](const char* stands) {
+		return standsBefore.isEmpty() ? QString{} : QLatin1String(stands) + visible(standsBefore);
+	};
 	switch (what) {
 		case What::Added:
-			return of + QStringLiteral(" is new");
+			return of + QStringLiteral(" is new") + place(" and stands before ");
 		case What::Gone:
-			return of + QStringLiteral(" is gone");
+			return of + QStringLiteral(" is gone") + place(" and stood before ");
 		case What::Type:
 		case What::Access:
 			return changed(" is ", "type");

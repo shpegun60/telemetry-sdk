@@ -179,7 +179,15 @@ class ChangeTests(unittest.TestCase):
             self.assertEqual(self.lines(settings(*many), settings(*change)), [said(now, was)])
         # One that is new or gone has a row of its own, and is in neither list.
         self.assertEqual(self.lines(settings("a", "x", "b", "c"), settings("b", "y", "a", "c")),
-                         ["room/Settings.x is gone", "room/Settings.y is new", said("b, a, c", "a, b, c")])
+                         ["room/Settings.x is gone and stood before b", "room/Settings.y is new and stands before a",
+                          said("b, a, c", "a, b, c")])
+        # Only what both have is moved by it: the first of those is told, and of one at the end nothing.
+        self.assertEqual(self.lines(settings("a", "b"), settings("x", "y", "a", "b", "z")),
+                         ["room/Settings.x is new and stands before a", "room/Settings.y is new and stands before a",
+                          "room/Settings.z is new"])
+        self.assertEqual(self.lines(settings("x", "y", "a", "b", "z"), settings("a", "b")),
+                         ["room/Settings.x is gone and stood before a", "room/Settings.y is gone and stood before a",
+                          "room/Settings.z is gone"])
 
     def test_every_fixture_against_every_other(self):
         """No two descriptions are told as the same, and none ends in an exception."""
@@ -315,9 +323,9 @@ device.pid.Loop.write(this, {1, 2, 3});
                                [("pid", 0, [(12, "Loop", 3, {}), (2, "Speed", 3, {})], [], [])], True)
         files = {"Main.qml": 'Item { path: "pid/Loop" }\nItem { path: "pid/Loop.Ki" }\n',
                  "Code.cpp": "\ndevice.pid.Loop.write(this, {1, 2, 3});\ndevice.pid.Speed.write(this, 4);\n"}
-        for now, words in ((("Ki", "Kd", "Tf"), ["pid/Loop.Kp is gone", "pid/Loop.Tf is new"]),
-                           (("Tf", "Kp", "Ki"), ["pid/Loop.Kd is gone", "pid/Loop.Tf is new"]),
-                           (("Filter", "Kp", "Ki", "Kd"), ["pid/Loop.Filter is new"])):
+        for now, words in ((("Ki", "Kd", "Tf"), ["pid/Loop.Kp is gone and stood before Ki", "pid/Loop.Tf is new"]),
+                           (("Tf", "Kp", "Ki"), ["pid/Loop.Kd is gone", "pid/Loop.Tf is new and stands before Kp"]),
+                           (("Filter", "Kp", "Ki", "Kd"), ["pid/Loop.Filter is new and stands before Kp"])):
             with self.subTest(now=now):
                 self.assertEqual({file: {number: sorted(each) for number, each in lines.items()}
                                   for file, lines in self.said(files, loop(*now), loop("Kp", "Ki", "Kd")).items()},

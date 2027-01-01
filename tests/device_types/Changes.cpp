@@ -261,12 +261,12 @@ void everyKind()
 	      {
 	          u"adc/Channels[].gain is in mV now, was in V"_s,
 	          u"adc/Channels[].gain has the default 1 now, was 0.5"_s,
-	          u"adc/Channels[].offset is gone"_s,
+	          u"adc/Channels[].offset is gone and stood before on"_s,
 	          u"adc/Channels[].filter is new"_s,
 	          u"adc/Channels has its members in the order on, gain now, was gain, on"_s,
 	          u"adc/First.gain is in mV now, was in V"_s,
 	          u"adc/First.gain has the default 1 now, was 0.5"_s,
-	          u"adc/First.offset is gone"_s,
+	          u"adc/First.offset is gone and stood before on"_s,
 	          u"adc/First.filter is new"_s,
 	          u"adc/First has its members in the order on, gain now, was gain, on"_s,
 	          u"adc/Mode is Off (0), Auto (1), Eco (7) now, was Off (0), Auto (1)"_s,
@@ -308,7 +308,7 @@ void otherLayouts()
 	          u"order/Loop has its members in the order ..., Ki, Kp, ... (12 members) now, "
 	          u"was ..., Kp, Ki, ... (12 members)"_s,
 	          u"order/Ring.gone is gone"_s,
-	          u"order/Ring.added is new"_s,
+	          u"order/Ring.added is new and stands before second"_s,
 	          u"order/Ring has its members in the order second, third, fourth, fifth, ... "
 	          u"(9 members) now, was first, second, third, fourth, ... (9 members)"_s,
 	          u"order/Tail has its members in the order ..., ninth, eighth (9 members) now, "
@@ -328,7 +328,7 @@ void otherLayouts()
 	          u"order/Gains has its members in the order Kp, Ki, Kd now, was Ki, Kp, Kd"_s,
 	          u"order/Loop has its members in the order ..., Kp, Ki, ... (12 members) now, "
 	          u"was ..., Ki, Kp, ... (12 members)"_s,
-	          u"order/Ring.added is gone"_s,
+	          u"order/Ring.added is gone and stood before second"_s,
 	          u"order/Ring.gone is new"_s,
 	          u"order/Ring has its members in the order first, second, third, fourth, ... "
 	          u"(9 members) now, was second, third, fourth, fifth, ... (9 members)"_s,
@@ -337,6 +337,28 @@ void otherLayouts()
 	      });
 	const auto order = compared<layouts::was, layouts::is>().rows[9];
 	CHECK(order.what == What::Order && order.was == u"Kp, Ki, Kd"_s && order.is == u"Ki, Kp, Kd"_s);
+}
+
+// What C++ wrote in braces for the struct before still compiles for the one after: a member that
+// is new or gone says from which one on the numbers go into others.
+void newAndGone()
+{
+	const auto changes = compared<places::was, places::is>();
+	LINES(changes, {
+	                   u"g/Set.start is gone and stood before gain"_s,
+	                   u"g/Set.between is gone and stood before limit"_s,
+	                   u"g/Set.end is gone"_s,
+	                   u"g/Set.one is new and stands before limit"_s,
+	                   u"g/Set.two is new and stands before limit"_s,
+	                   u"g/Set.last is new"_s,
+	                   u"g/Apply.more is new and stands before rate"_s,
+	                   u"g/Ask.more (its answer) is new and stands before rate"_s,
+	                   u"g/Fresh is new"_s,
+	               });
+	CHECK(changes.rows[0].standsBefore == u"gain"_s && changes.rows[2].standsBefore.isEmpty() &&
+	      changes.rows[4].standsBefore == u"limit"_s && changes.rows[8].standsBefore.isEmpty());
+	const qt::DescriptionChange strange{What::Added, u"g/Set.x"_s, {}, {}, false, u"a\nb"_s};
+	CHECK(strange.text() == u"g/Set.x is new and stands before a\\u000ab"_s);
 }
 
 void anotherProduct()
@@ -555,6 +577,8 @@ int main(int argc, char** argv)
 		write<awkward>(arguments[2], "awkward.bin");
 		write<layouts::was>(arguments[2], "layout_was.bin");
 		write<layouts::is>(arguments[2], "layout_is.bin");
+		write<places::was>(arguments[2], "places_was.bin");
+		write<places::is>(arguments[2], "places_is.bin");
 		return 0;
 	}
 	if (arguments.size() == 3 && arguments[1] == u"--pairs"_s) {
@@ -586,6 +610,7 @@ int main(int argc, char** argv)
 	firmwares();
 	everyKind();
 	otherLayouts();
+	newAndGone();
 	anotherProduct();
 	byHand();
 	notDescriptions();

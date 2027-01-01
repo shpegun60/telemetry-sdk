@@ -20,6 +20,7 @@ class Row(NamedTuple):
     was: str = ""
     now: str = ""
     answer: bool = False
+    stands_before: str = ""  # of a member that is new or gone: the first after it that both have
 
 
 def line(row):
@@ -31,7 +32,8 @@ def line(row):
         return (of + (f" has no {thing}" if not now else verb + inside + now)
                 + (f" now, had no {thing}" if not was else " now, was " + inside + was))
     if row.what in ("added", "gone"):
-        return of + (" is new" if row.what == "added" else " is gone")
+        words, stands = (" is new", " and stands before ") if row.what == "added" else (" is gone", " and stood before ")
+        return of + words + (stands + visible(row.stands_before) if row.stands_before else "")
     if row.what in ("type", "access"):
         return changed(" is ", "type")
     if row.what == "unit":
@@ -82,6 +84,17 @@ def _shown(schema, type_id, value):
     return text[:SHOWN_TEXT] + "..." if len(text) > SHOWN_TEXT else text
 
 
+def _singles(members, both):
+    """The members that only one of two structs has, each with the first one after it that both have."""
+    found, after = [], ""
+    for child, name in reversed(members):
+        if name in both:
+            after = name
+        else:
+            found.append((child, name, after))
+    return reversed(found)
+
+
 def _as_it_was(was, now):
     """Two numbers that are written alike, found without writing them: -0 is not 0."""
     return was == now and (was != 0 or str(was) == str(now))
@@ -106,8 +119,8 @@ class _Comparison:
                     for area, ident in zip(self._areas, (was_id, now_id)))
         return was == now
 
-    def row(self, what, path, was="", now=""):
-        self.rows.append(Row(what, path, was, now, self.answer))
+    def row(self, what, path, was="", now="", stands_before=""):
+        self.rows.append(Row(what, path, was, now, self.answer, stands_before))
 
     def order(self, path, both, things):
         """The names of what both have, one after another as they stood and as they stand.
@@ -173,19 +186,19 @@ class _Comparison:
         x, y = self.was.types[a]["members"], self.now.types[b]["members"]
         was_limits, now_limits = self.was.member_limits(a), self.now.member_limits(b)
         places = {name: index for index, (_, name) in enumerate(y)}
-        gone, both, last, moved = [], [], 0, False
+        both, last, moved = [], 0, False
         for index, (child, name) in enumerate(x):
-            at = places.pop(name, None)
+            at = places.get(name)
             if at is None:
-                gone.append((child, name))
                 continue
             moved, last = moved or at < last, max(last, at)
             both.append((at, name))
             self.value(f"{within}.{name}", child, was_limits.get(index, {}), y[at][0], now_limits.get(at, {}))
-        for child, name in gone:
-            self.row("gone", f"{within}.{name}", _type_text(self.was, child))
-        for name, at in places.items():
-            self.row("added", f"{within}.{name}", "", _type_text(self.now, y[at][0]))
+        names = {name for _, name in both}
+        for child, name, after in _singles(x, names):
+            self.row("gone", f"{within}.{name}", _type_text(self.was, child), "", after)
+        for child, name, after in _singles(y, names):
+            self.row("added", f"{within}.{name}", "", _type_text(self.now, child), after)
         if moved:
             self.order(path, both, "members")
         if not self.same_attributes("type", a, b):
