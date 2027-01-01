@@ -10,7 +10,7 @@
  * the capability; admission and its refusals (none of which disturbs the
  * subscription held); Every and Changed with their periods and the heartbeat;
  * the lease running out and a renewal keeping it; a busy transmitter
- * skipping a push - coalescing, the sequence showing the gap; the session's
+ * keeping a push until it is free, the sequence showing a whole period missed; the session's
  * end; and today's encoded::parse() still refusing a push.
  * It prints "Push: N checks, 0 failures".
  */
@@ -323,22 +323,31 @@ int main()
 	check(push && push.push.sequence == 2 && valueOf<std::uint32_t>(nth(items, 1)) == 5,
 	      "the next period's push");
 
-	// A busy transmitter: the push is skipped, not queued; the next one is newer.
+	// A busy transmitter: the push waits for it and is made then, of the newest values.
 	bench::count = 6;
-	check(endpoint.pump(now + 200, false).empty() && endpoint.sequence() == 3,
-	      "a busy transmitter skips the push");
+	check(endpoint.pump(now + 200, false).empty() && endpoint.pump(now + 299, false).empty() &&
+	          endpoint.sequence() == 2,
+	      "a busy transmitter keeps the push");
 	bench::count = 7;
-	frame = endpoint.pump(now + 300, true);
+	frame = endpoint.pump(now + 299, true);
 	push = sw::parsePush(frame);
 	items = sw::parseItems(push.push.body, every, sw::Mode::Every);
-	check(push && push.push.sequence == 4 && valueOf<std::uint32_t>(nth(items, 1)) == 7,
-	      "the next push carries the newest value; the gap in the sequence shows the skip");
+	check(push && push.push.sequence == 3 && valueOf<std::uint32_t>(nth(items, 1)) == 7,
+	      "it goes out as soon as it can, with the newest value and no gap");
+	// Busy for whole periods: one push is missed for each, and none is queued.
+	check(endpoint.pump(now + 400, false).empty() && endpoint.pump(now + 650, false).empty() &&
+	          endpoint.sequence() == 5,
+	      "a push waits for a period and no longer");
+	frame = endpoint.pump(now + 660, true);
+	push = sw::parsePush(frame);
+	check(push && push.push.sequence == 6 && endpoint.pump(now + 661, true).empty(),
+	      "one push after the gap, which the sequence shows");
 
 	// The lease: renewed by writing again, gone when not.
 	check(write(subscription(sw::Mode::Every, 100, 0, 2000, {voltage, count, mode, flag, big})),
 	      "a renewal");
 	frame = endpoint.pump(now + 1900, true);
-	check(!frame.empty() && sw::parsePush(frame).push.sequence == 5,
+	check(!frame.empty() && sw::parsePush(frame).push.sequence == 7,
 	      "the renewal keeps the schedule and the sequence");
 	check(!endpoint.pump(now + 3800, true).empty(), "still within the renewed lease");
 	check(endpoint.pump(now + 3900, true).empty() && !endpoint.active(),
@@ -363,12 +372,14 @@ int main()
 	items = sw::parseItems(sw::parsePush(frame).push.body, watched, sw::Mode::Changed);
 	check(items.heartbeat(), "nothing changed for a heartbeat's time: an empty push");
 	bench::flag = true;
-	check(endpoint.pump(now + 350, false).empty(),
-	      "a change while the transmitter is busy is skipped");
-	frame = endpoint.pump(now + 400, true);
+	const auto sequence = endpoint.sequence();
+	check(endpoint.pump(now + 350, false).empty() && endpoint.pump(now + 500, false).empty(),
+	      "a change while the transmitter is busy waits");
+	frame = endpoint.pump(now + 501, true);
 	items = sw::parseItems(sw::parsePush(frame).push.body, watched, sw::Mode::Changed);
-	check(items && items.count == 1 && nth(items, 0).id == flag,
-	      "the skipped change is still news on the next push");
+	check(items && items.count == 1 && nth(items, 0).id == flag &&
+	          sw::parsePush(frame).push.sequence == sequence + 1,
+	      "the change is still news once it can go out, and nothing was missed");
 	check(!sw::parseItems(sw::parsePush(frame).push.body, std::array<std::uint32_t, 1>{voltage},
 	                      sw::Mode::Changed),
 	      "an item outside the subscription is refused by the host");

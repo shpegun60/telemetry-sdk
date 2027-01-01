@@ -21,8 +21,9 @@
  * A reply goes before a push, and neither is given to the socket while it
  * still has bytes of the last one to write. A client that reads slowly costs
  * one frame of memory: its requests wait in the network, and once a frame is
- * not written in a whole poll interval its pushes are skipped - it sees them
- * missed by their sequence. Bytes that are no request end the connection.
+ * not written in a whole poll interval the server is told: a push that is due
+ * waits, and when its whole period passes so, the client sees it missed by the
+ * sequence. Bytes that are no request end the connection.
  *
  * The server is borrowed and outlives the listener. It need not be a
  * DeviceServer: anything with the same six calls is served (ServesDevice), so

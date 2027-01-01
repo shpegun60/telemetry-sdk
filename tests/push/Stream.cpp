@@ -237,16 +237,32 @@ int main()
 	check(pushes == 10 && missed == 0, "a push every period, none missed");
 	check(device.endpoint.active(), "the renewals from due() kept the lease past its first second");
 
-	// A reply the transport has not taken holds the push back; it is skipped, not queued.
+	// A reply the transport has not taken holds the push back; it goes right after.
 	toDevice.push_back(fieldRead(session, ++requestId, voltage));
 	device.step(1000, toDevice, toHost, false);
 	const int before = pushes;
 	drain(requestId);
 	device.step(1010, toDevice, toHost, true);
-	device.step(1100, toDevice, toHost, true);
 	drain();
-	check(pushes == before + 1 && missed == 1,
-	      "a push held back by a waiting reply is skipped and counted as missed");
+	check(pushes == before + 1 && missed == 0,
+	      "a push held back by a waiting reply goes out behind it, and none is missed");
+
+	// A file going to the host: each piece keeps the transmitter busy for 170 ms of 180,
+	// and the loop asks every millisecond, as lib/integration/tcp/README.md shows it.
+	const int beside = pushes;
+	for (std::uint32_t now = 1200; now < 3000; ++now) {
+		if (now % 300 == 0) {
+			packet = subscriber.due(now);
+			if (!packet.empty()) {
+				toDevice.emplace_back(packet.begin(), packet.end());
+				subscriber.sent(now);
+			}
+		}
+		device.step(now, toDevice, toHost, (now - 1200) % 180 >= 170);
+		drain();
+	}
+	check(pushes - beside >= 9 && pushes - beside <= 11,
+	      "between two pieces of a file one push goes out, however often the loop asks");
 
 	// Frames the Subscriber must not take.
 	std::array<std::byte, sw::defaultPushBytes> foreign{};

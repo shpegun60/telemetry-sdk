@@ -413,8 +413,9 @@ public:
 	// What to send next: the reply to the last request first, else a push that
 	// is due, else nothing. The bytes stay valid and unchanged until sent();
 	// until then the same bytes come back. writable false: the transport takes
-	// nothing now - no reply is lost, and a push falling due is skipped (it
-	// counts in the sequence, so the host sees it missed).
+	// nothing now - no reply is lost, and a push falling due waits for the next
+	// call, where it carries the values of that moment. One that waits a whole
+	// period is missed, and the host sees it in the sequence.
 	[[nodiscard]] Input outgoing(std::uint32_t nowMs, bool writable = true) noexcept
 	{
 		if (!out_.empty())
