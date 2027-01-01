@@ -14,7 +14,7 @@
     "cpp/device_api/Metadata.hpp": "d528ea93ae0d2bd4e2c34216dd5717b8edac22320e655d6389b2e451d9b8576d",
     "cpp/device_api/RpcBindings.hpp": "e88b7bb3c3965ca480f77ee8197e8947b4b726ede174b07badf3296b76fbce24",
     "cpp/device_api/Schema.hpp": "bd87d78ede1dc9243be14c0562b135d9686a28c74fd3f568b550eb291f3455de",
-    "cpp/device_api/TelemetryBindings.hpp": "979fdd06e92d0bd2bedf4a7078a569c3102209b8d31086d91a11500a674961d6",
+    "cpp/device_api/TelemetryBindings.hpp": "33aaaed8b40cc1ca64e5cb4b36b61a645cda80b008a57dc7b4436db29cc7409a",
     "cpp/device_api/Types.hpp": "29747b1c5d67665149a915d0553472303d4d2bac5f7b00e4e326d665a17cbec3",
     "js/device.d.ts": "a94759c975f8804c858fa78670f6bd5431d00b9f007e737d9d4450ded171e216",
     "js/device.js": "40882679c3384999b750a66b2e6b5084dbd3def9624f1de572b6d1b8c821ee18",

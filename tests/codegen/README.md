@@ -48,7 +48,8 @@ Declared units, ranges, steps and defaults ([limits.py](limits.py),
 generator could trip over, a flat one with catalogs instead of a tree, and the descriptor of the real
 [producer](../core/value_limits/README.md). Every C++ constant, encoded, is the bytes the
 descriptor carries; every JS and TS constant is what the SDK's own reader decodes
-([Limits.mjs](Limits.mjs)), and neither has one more. [Limits.cpp](Limits.cpp) and
+([Limits.mjs](Limits.mjs)), and neither has one more. What `TelemetryBindings.hpp` declares for
+each struct is, for a native Model, the same bytes again. [Limits.cpp](Limits.cpp) and
 [LimitsUsage.ts](LimitsUsage.ts) use them as a program would, and what the device does not
 declare must not compile. [LimitsProbe.cpp](LimitsProbe.cpp) builds the same object, byte
 for byte, with and without limits it does not use, on the host and for the Cortex-M7. More
@@ -78,9 +79,9 @@ named flat model and a two-branch tree ([goldens](goldens), refreshed only by
 form and handles (a kind suffix where two families share a name) and no per-family
 symbols; a v3.0 input refused with the one wording of the three decoders; named, tree and
 attributed fixtures through every web check; a native Model rebuilt from the generated
-DTOs re-emits the named, tree, unnamed-tree, flat unnamed and native descriptors byte for
-byte; RuntimeSchema against
+DTOs re-emits the named, tree, unnamed-tree, flat unnamed and native descriptors and three
+with limits byte for byte; RuntimeSchema against
 generated metadata and `typeName<T>()` for every name and path; code written for a
 flat model compiles against the same model in the group form (C++ and TS); every
 path form of the generated device is its nested handle; `TelemetryBindings.hpp` is
-refused for an attributed descriptor, naming the tags.
+refused for a descriptor with attributes beside the limits, naming the tags.

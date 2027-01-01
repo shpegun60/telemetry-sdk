@@ -174,6 +174,8 @@ def main():
             floor = 8  # A small model: the form of the descriptor is what it is there for.
         elif name.startswith(("limits-wire-", "limits-web-")):
             floor = 40  # One per declared constant, at least.
+        elif name.startswith("limits-bindings-"):
+            floor = 1  # One per struct; the flat device has one.
         elif name.startswith("names-parity-"):
             floor = 40  # Every type name and endpoint path of the fixture.
         elif name.startswith(("names-tree-", "names-aliases-", "names-handles-")):
@@ -254,6 +256,11 @@ def main():
             source = work / (name + "-Wire.cpp")
             source.write_text(limits.wire_source(schema), encoding="utf-8")
             counted([compile_program(source, "limits-wire-" + name, (), target)], "limits-wire-" + name)
+            # A native Model of the same types declares for each struct what the descriptor does.
+            source = work / (name + "-Bindings.cpp")
+            source.write_text(limits.bindings_source(schema), encoding="utf-8")
+            counted([compile_program(source, "limits-bindings-" + name, native_sources, target)],
+                    "limits-bindings-" + name)
             # Each JS and TS constant is the value the SDK's own reader decodes.
             run([*tsc, *tsc_flags, "--declaration", "--outDir", target / "compiled", target / "ts/device.limits.ts",
                  target / "ts/device.ts"], "compile-limits-ts-" + name)
@@ -516,12 +523,17 @@ def main():
         # rebuilt from the generated DTOs re-emits its input byte for byte, named and
         # unnamed; Dynamic (RuntimeSchema) and Static (metadata, typeName<T>()) agree
         # on every name and path; flat-era code compiles against the tree's SDK.
+        declared_limits()
+        import limits
         from tools.telemetry_codegen.generators.cpp import _reachable
         names_build = build / "names"
         rebuild_inputs = {name: names.fixture(name) for name in
                           ("named", "tree", "tree_unnamed", "flat_roots", "tree_flat_roots",
                            "mixed", "edge", "empty")}
         rebuild_inputs["native"] = descriptor.read_bytes()
+        # With units, ranges, steps and defaults: of Fields and of members, and a real producer's.
+        rebuild_inputs.update(limits_flat=limits.flat(), limits_members=limits.members(),
+                              limits_producer=(build / "limits/limits.bin").read_bytes())
         for name, data in rebuild_inputs.items():
             schema = load_schema(data)
             target = names_build / name
@@ -535,6 +547,8 @@ def main():
             if emitted.read_bytes() != data:
                 raise RuntimeError("native model rebuilt from generated DTOs changed the descriptor: " + name)
             report["executions"].append(dict(name="names-rebuild-" + name, checks=1))
+            if name.startswith("limits_"):
+                continue  # They are here for their limits; names and paths are the others'.
             # Every descriptor is v3.1; the empty one has no name or path to compare.
             if schema.endpoints:
                 source = names_build / (name + "-Parity.cpp")
@@ -568,7 +582,7 @@ def main():
             run([*tsc, "--strict", "--target", "ES2022", "--module", "ES2022", "--moduleResolution", "node",
                  "--noEmit", names_build / name / "Aliases.ts"], "type-names-aliases-" + name)
             report["executions"].append(dict(name="type-names-aliases-" + name, checks=1))
-        # Attributes: the codecs build; TelemetryBindings.hpp is refused, naming every tag.
+        # Attributes beside the limits: the codecs build; TelemetryBindings.hpp is refused, naming every tag.
         attributed = names_build / "attrs"
         publish(render(load_schema(names.fixture("attrs")), ("cpp",)), attributed)
         for header, expect in (("Codec", True), ("TelemetryBindings", False), ("RpcBindings", False)):
@@ -583,8 +597,6 @@ def main():
                         r"TelemetryBindings\.hpp is refused: the descriptor carries attribute tags 0x3e "
                         r"\(SDK advisory, first on type 13\), 0x3f .*0x40 \(application, first on type 15\)")
 
-        declared_limits()
-        import limits
         first_programs({**{name: fixtures[name] for name in ("native", "hostile", "empty", "mixed", "edge", "tree")},
                         "limits": limits.device(), "limits_hostile": limits.hostile()})
 

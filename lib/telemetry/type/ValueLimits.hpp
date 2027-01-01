@@ -16,10 +16,13 @@
  * range(member, low, high) and unit(member, text) apply to a member that is a
  * number or a std::array of numbers (every element); defaults() takes every
  * member's value in T{} - the initialisers are the defaults - and
- * defaults("a", "b") only the members named. Member names are checked against
- * the struct's own; a bound must fit the member's type exactly; a default
- * outside its range, a range on a bool or an enum, and a unit longer than 32
- * bytes are build errors. A Field of a number type takes the same as options:
+ * defaults("a", "b") only the members named. For a struct without initialisers
+ * that cannot be given any, as one of generated code, the values stand beside
+ * the limits: static constexpr T initial{...}; defaults() reads that instead of
+ * T{}. (initial may still change.) Member names are checked against the
+ * struct's own; a bound must fit the member's type exactly; a default outside
+ * its range, a range on a bool or an enum, and a unit longer than 32 bytes are
+ * build errors. A Field of a number type takes the same as options:
  * field(...).range(low, high).unit("V").defaultValue(1.5f).step(0.5f).
  * step(member, value) and .step(value) give the increment a client's editor
  * moves a number by (VL-2): positive, exactly a value of the type; advisory,
@@ -445,6 +448,16 @@ consteval bool writesLimits() noexcept
 		return requires { reflection::TypeReflection<T>::limits; };
 }
 
+// What defaults() reads: TypeReflection<T>::initial where that is written, else T{}.
+template<class T>
+consteval T initialValue() noexcept
+{
+	if constexpr (requires { reflection::TypeReflection<T>::initial; })
+		return reflection::TypeReflection<T>::initial;
+	else
+		return T{};
+}
+
 template<class T>
 inline constexpr std::size_t memberCountOf = Type<T>::memberCount;
 
@@ -550,7 +563,7 @@ struct MemberItems {
 				found = true;
 		if (!found)
 			return false;
-		constexpr T initialised{};
+		constexpr T initialised = initialValue<T>();
 		const auto& value = reflection::get<I>(initialised);
 		if constexpr (limitable<Member>) {
 			for (const auto& item : written) {

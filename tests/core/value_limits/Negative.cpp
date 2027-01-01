@@ -141,6 +141,28 @@ struct telemetry::reflection::TypeReflection<negative::BadOuter> {
 };
 #endif
 
+#if CASE == 28
+// A default given as `initial`, for a struct without initialisers, outside its range.
+namespace negative {
+struct Bare {
+	std::uint8_t level;
+};
+
+inline Bare bare{};
+} // namespace negative
+
+template<>
+struct telemetry::reflection::TypeReflection<negative::Bare> {
+	static constexpr negative::Bare initial{21};
+	static constexpr auto limits =
+	    telemetry::memberLimits(telemetry::range("level", 0, 20), telemetry::defaults());
+};
+
+inline constexpr ts::Model model{ts::group("negative", ts::field("Bare", negative::bare))};
+inline constexpr ts::descriptor::Descriptor descriptor{model};
+static_assert(descriptor.valid());
+#endif
+
 #if CASE <= 9
 inline constexpr ts::Model model{ts::group(
     "negative", ts::field("Config", negative::config),
@@ -219,6 +241,6 @@ inline constexpr auto refused = ts::field("Gain", negative::gain).defaultValue(1
 inline constexpr auto refused = ts::field("Gains", negative::gains)
                                     .defaultValue(std::array<float, 3>{1.0f, 2.0f, 11.0f})
                                     .range(0, 10);
-#else
+#elif CASE != 28
 #error "Unknown CASE"
 #endif

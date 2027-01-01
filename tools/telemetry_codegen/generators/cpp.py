@@ -4,6 +4,7 @@ The validated schema is used only while generating source. Runtime code has no
 descriptor graph, native offset table, allocation or transport state machine.
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 """
+from ..parser import LIMIT_KEYS, attribute_tag_class
 from .limits import cpp_constants, cpp_includes, cpp_range
 
 SCALARS = {
@@ -496,12 +497,11 @@ template<class Q, class R> [[nodiscard]] auto binding(endpoint::Service<Q, R> en
 ATTRIBUTE_CLASSES = {"advisory": "SDK advisory", "application": "application"}
 
 
-def _bindings_refusal(schema):
-    """The descriptor carries attributes, which a native model cannot re-emit yet."""
+def _bindings_refusal(foreign):
+    """Attributes beside the value limits: a native model has no way to write them."""
     first = {}
-    for attribute in schema.attributes:
+    for attribute in foreign:
         first.setdefault(attribute["tag"], attribute)
-    from ..parser import attribute_tag_class
     tags = ", ".join(
         f"0x{tag:02x} ({ATTRIBUTE_CLASSES[attribute_tag_class(tag)]}, first on {item['record']} "
         + (f"0x{item['id']:08x}" if item["record"] in ("field", "command", "service") else str(item["id"])) + ")"
@@ -515,14 +515,45 @@ def _bindings_refusal(schema):
             f'{tags}, which a native model built from these DTOs cannot re-emit yet"\n')
 
 
+def _member_limits(schema, type_id):
+    """The limits of a struct's members for its TypeReflection, from the constants that stand in the struct."""
+    declared = schema.member_limits(type_id)
+    if not declared:
+        return ""
+    members = [(name, declared.get(index, {})) for index, name in enumerate(schema.member_names[type_id])]
+    items = []
+    for name, limits in members:
+        constant = f"Struct::{name}_::"
+        if "range" in limits:
+            items.append(f'range("{name}", {constant}range.low, {constant}range.high)')
+        if "unit" in limits:
+            items.append(f'unit("{name}", {constant}unit)')
+        if "step" in limits:
+            items.append(f'step("{name}", {constant}step)')
+    with_default = [name for name, limits in members if "default" in limits]
+    rows = [f"    using Struct = ::{schema.namespace}::{_type(type_id)};\n"]
+    if with_default:
+        items.append("defaults(" + ", ".join(f'"{name}"' for name in with_default) + ")")
+        values = ",\n".join(f"        Struct::{name}_::defaultValue" if name in with_default else "        {}"
+                            for name, _ in members)
+        rows.append(f"    static constexpr Struct initial{{\n{values}}};\n")
+    rows.append("    static constexpr auto limits = ::telemetry::memberLimits(\n" +
+                ",\n".join("        ::telemetry::" + item for item in items) + ");\n")
+    return "".join(rows)
+
+
 def _telemetry_bindings(schema, reachable):
-    if schema.attributes:
-        return _bindings_refusal(schema)
-    # Every enum and struct carries its exact wire name, or explicitly none, so a
-    # native model built from these DTOs re-emits the input descriptor.
+    foreign = [attribute for attribute in schema.attributes if attribute["tag"] not in LIMIT_KEYS]
+    if foreign:
+        return _bindings_refusal(foreign)
+    # Every enum and struct carries its exact wire name, or explicitly none, and a struct
+    # the limits of its members, so a native model built from these DTOs re-emits the input
+    # descriptor. The limits of a Field's own value are options of that model.
+    limits = {index: _member_limits(schema, index) for index in reachable if schema.types[index]["kind"] == 3}
     rows = ["// Generated optional Telemetry Codec interoperability. SPDX-License-Identifier: MIT\n",
             "#pragma once\n#include \"Types.hpp\"\n#include <telemetry/reflection/Enum.hpp>\n"
-            "#include <telemetry/reflection/TypeName.hpp>\n\n",
+            "#include <telemetry/reflection/TypeName.hpp>\n" +
+            ("#include <telemetry/type/ValueLimits.hpp>\n" if any(limits.values()) else "") + "\n",
             "// Include before using generated enums with Telemetry Codec.\n",
             "namespace telemetry::reflection {\n"]
     for index in reachable:
@@ -541,7 +572,7 @@ def _telemetry_bindings(schema, reachable):
         if item["kind"] in (2, 3):
             label = f"typeName({_string(item['name'])})" if item.get("name") else "noTypeName()"
             rows.append(f"template<> struct TypeReflection<{name}> {{\n"
-                        f"    static constexpr auto name = {label};\n}};\n")
+                        f"    static constexpr auto name = {label};\n{limits.get(index, '')}}};\n")
     rows.append("} // namespace telemetry::reflection\n")
     return "".join(rows)
 

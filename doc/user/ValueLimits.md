@@ -73,6 +73,10 @@ struct telemetry::reflection::TypeReflection<adc::Config> {
   that is an enumerator, or add the code to the dictionary
   (`telemetry::enumEntries`, or `enumCodes` for a named code outside the
   automatic scan range of -128..127).
+- `initial`, beside `limits` and not inside it - for a struct that has no initialisers and
+  cannot be given any, such as one of a vendor's header or of generated code:
+  `static constexpr adc::Config initial{1000, adc::Mode::Run};`. `defaults()` then reads
+  that instead of `T{}`. It [may still change](../ReleaseNotes.md#what-may-still-change).
 
 Member names are checked against the struct's own: a misspelt name, a range
 on a `bool` or an enum, a limit written twice, all fail the build with the

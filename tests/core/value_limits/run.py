@@ -43,6 +43,7 @@ REFUSALS = {
     19: 'enumDefaultNotInDictionary', 20: 'enumDefaultNotInDictionary', 21: 'enumDefaultNotInDictionary',
     22: 'enumDefaultNotInDictionary', 23: 'boundDoesNotFitType', 24: 'boundDoesNotFitType',
     25: 'boundDoesNotFitType', 26: 'defaultOutsideRange', 27: 'defaultOutsideRange',
+    28: 'defaultOutsideRange',
 }
 
 

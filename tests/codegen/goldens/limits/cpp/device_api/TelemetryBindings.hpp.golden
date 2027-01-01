@@ -1,0 +1,84 @@
+// Generated optional Telemetry Codec interoperability. SPDX-License-Identifier: MIT
+#pragma once
+#include "Types.hpp"
+#include <telemetry/reflection/Enum.hpp>
+#include <telemetry/reflection/TypeName.hpp>
+#include <telemetry/type/ValueLimits.hpp>
+
+// Include before using generated enums with Telemetry Codec.
+namespace telemetry::reflection {
+template<> struct EnumReflection<::device_api::detail::Type_12> {
+    inline static constexpr auto entries = enumEntries(
+        enumEntry(::device_api::detail::Type_12::Idle, "\x49\x64\x6c\x65"),
+        enumEntry(::device_api::detail::Type_12::Run, "\x52\x75\x6e"),
+        enumEntry(::device_api::detail::Type_12::Fault, "\x46\x61\x75\x6c\x74"));
+};
+template<> struct TypeReflection<::device_api::detail::Type_12> {
+    static constexpr auto name = typeName("\x61\x64\x63\x3a\x3a\x4d\x6f\x64\x65");
+};
+template<> struct TypeReflection<::device_api::detail::Type_14> {
+    static constexpr auto name = typeName("\x61\x64\x63\x3a\x3a\x57\x69\x6e\x64\x6f\x77");
+    using Struct = ::device_api::detail::Type_14;
+    static constexpr Struct initial{
+        Struct::size_::defaultValue,
+        {}};
+    static constexpr auto limits = ::telemetry::memberLimits(
+        ::telemetry::range("size", Struct::size_::range.low, Struct::size_::range.high),
+        ::telemetry::unit("size", Struct::size_::unit),
+        ::telemetry::defaults("size"));
+};
+template<> struct TypeReflection<::device_api::detail::Type_15> {
+    static constexpr auto name = typeName("\x61\x64\x63\x3a\x3a\x43\x6f\x6e\x66\x69\x67");
+    using Struct = ::device_api::detail::Type_15;
+    static constexpr Struct initial{
+        Struct::rateHz_::defaultValue,
+        Struct::mode_::defaultValue,
+        Struct::enabled_::defaultValue,
+        Struct::gains_::defaultValue,
+        {},
+        Struct::counter_::defaultValue,
+        Struct::offset_::defaultValue,
+        Struct::window_::defaultValue,
+        {}};
+    static constexpr auto limits = ::telemetry::memberLimits(
+        ::telemetry::range("rateHz", Struct::rateHz_::range.low, Struct::rateHz_::range.high),
+        ::telemetry::unit("rateHz", Struct::rateHz_::unit),
+        ::telemetry::step("rateHz", Struct::rateHz_::step),
+        ::telemetry::range("gains", Struct::gains_::range.low, Struct::gains_::range.high),
+        ::telemetry::unit("gains", Struct::gains_::unit),
+        ::telemetry::step("gains", Struct::gains_::step),
+        ::telemetry::unit("setpoint", Struct::setpoint_::unit),
+        ::telemetry::range("counter", Struct::counter_::range.low, Struct::counter_::range.high),
+        ::telemetry::range("offset", Struct::offset_::range.low, Struct::offset_::range.high),
+        ::telemetry::defaults("rateHz", "mode", "enabled", "gains", "counter", "offset", "window"));
+};
+template<> struct TypeReflection<::device_api::detail::Type_16> {
+    static constexpr auto name = typeName("\x61\x64\x63\x3a\x3a\x54\x72\x69\x6d");
+    using Struct = ::device_api::detail::Type_16;
+    static constexpr auto limits = ::telemetry::memberLimits(
+        ::telemetry::range("value", Struct::value_::range.low, Struct::value_::range.high),
+        ::telemetry::unit("value", Struct::value_::unit));
+};
+template<> struct TypeReflection<::device_api::detail::Type_17> {
+    static constexpr auto name = typeName("\x64\x61\x63\x3a\x3a\x54\x72\x69\x6d");
+    using Struct = ::device_api::detail::Type_17;
+    static constexpr auto limits = ::telemetry::memberLimits(
+        ::telemetry::range("value", Struct::value_::range.low, Struct::value_::range.high),
+        ::telemetry::unit("value", Struct::value_::unit),
+        ::telemetry::step("value", Struct::value_::step));
+};
+template<> struct TypeReflection<::device_api::detail::Type_19> {
+    static constexpr auto name = typeName("\x61\x64\x63\x3a\x3a\x52\x65\x71\x75\x65\x73\x74");
+    using Struct = ::device_api::detail::Type_19;
+    static constexpr auto limits = ::telemetry::memberLimits(
+        ::telemetry::range("delayMs", Struct::delayMs_::range.low, Struct::delayMs_::range.high),
+        ::telemetry::unit("delayMs", Struct::delayMs_::unit));
+};
+template<> struct TypeReflection<::device_api::detail::Type_20> {
+    static constexpr auto name = typeName("\x61\x64\x63\x3a\x3a\x52\x65\x61\x64\x69\x6e\x67");
+    using Struct = ::device_api::detail::Type_20;
+    static constexpr auto limits = ::telemetry::memberLimits(
+        ::telemetry::range("voltage", Struct::voltage_::range.low, Struct::voltage_::range.high),
+        ::telemetry::unit("voltage", Struct::voltage_::unit));
+};
+} // namespace telemetry::reflection

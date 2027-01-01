@@ -1,6 +1,7 @@
 /*
  * @file Kept.cpp
- * @brief What a Field keeps of its options, and that its type does not tell which it has.
+ * @brief What a Field keeps of its options, that its type does not tell which it has, and the
+ *        defaults of a struct without initialisers.
  * @author Ruslan Kovtun (shpegun60), codexAi
  * SPDX-License-Identifier: MIT
  *
@@ -12,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <type_traits>
 
@@ -68,3 +70,41 @@ static_assert(alike(whole, ts::field("Speed", speed)
                                .unit("rpm")
                                .range(-1, 9)));
 } // namespace one_type
+
+// A struct that has no initialisers says its defaults beside its limits, and the
+// description is that of one that has them.
+namespace bare {
+struct Inner {
+	std::int16_t low, high;
+};
+
+struct Bare {
+	float gain;
+	std::array<Inner, 2> bounds;
+	bool on;
+};
+
+struct Initialised {
+	float gain = 2.5f;
+	std::array<Inner, 2> bounds{{{-1, 1}, {-2, 2}}};
+	bool on = true;
+};
+} // namespace bare
+
+template<>
+struct telemetry::reflection::TypeReflection<bare::Bare> {
+	static constexpr bare::Bare initial{2.5f, {{{-1, 1}, {-2, 2}}}, true};
+	static constexpr auto limits =
+	    telemetry::memberLimits(telemetry::range("gain", 0, 10), telemetry::defaults());
+};
+
+template<>
+struct telemetry::reflection::TypeReflection<bare::Initialised> {
+	static constexpr auto limits =
+	    telemetry::memberLimits(telemetry::range("gain", 0, 10), telemetry::defaults());
+};
+
+static_assert(ts::limits_detail::StructAttributes<bare::Bare>::bytes.size() ==
+              5 + 1 + 8 + 5 + 1 + 13);
+static_assert(ts::limits_detail::StructAttributes<bare::Bare>::bytes ==
+              ts::limits_detail::StructAttributes<bare::Initialised>::bytes);

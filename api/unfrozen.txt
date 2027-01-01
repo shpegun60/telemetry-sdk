@@ -22,6 +22,8 @@ header telemetry-qt_serial_transport/integration/qt/SerialPorts.hpp
 # In ConnectionSession.hpp, without a line of its own: giveUpRecovery() and target(). Until a program of its own and
 # telemetry-ux both go on to another device with it.
 
+# In ValueLimits.hpp, without a line of its own: TypeReflection<T>::initial. Only generated code has it so far.
+
 # The types of the device in such a program, for the same reason. In ConnectionSession.hpp: setTypes(),
 # types(), RefusedDevice and refusedDevice(). Without a line in the listing: the CMake command
 # telemetry_device_types(), the generator's --qt-session, and the class it makes, <name>::Device.

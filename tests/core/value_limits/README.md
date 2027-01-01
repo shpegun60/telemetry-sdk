@@ -34,7 +34,7 @@ what the producer writes and what the three decoders read. No board is used.
   variants with a later advisory and an application tag, reading the same
   limits.
 - [`Negative.cpp`](Negative.cpp), compiled: `CASE=0` holds the accepted forms
-  and must build, with `-Wconversion` too, as a firmware may; each of 27 refused
+  and must build, with `-Wconversion` too, as a firmware may; each of 28 refused
   cases must fail with its own message - a
   misspelt member, a range on a `bool`, a unit on an enum, a bound that does
   not fit, low above high, a unit too long or with a control character, a
@@ -51,6 +51,7 @@ what the producer writes and what the three decoders read. No board is used.
 - [`Kept.cpp`](Kept.cpp), compiled: a Field keeps the bytes of its options once, in the size written
   there; whatever options it has it is of one type, so that Fields with other options stand in one array or come
   from one function; and the bytes are the same in whatever order the options are written, or written again.
+  A struct without initialisers that gives its defaults as `initial` has the same bytes as one that has them.
 - [`random_models.py`](random_models.py): sixty random Models, compiled - trees of groups with numbers of every
   width, `bool`, enums, arrays, nested arrays and structs with limits of their members, on variables, read-only
   and as `setting()`, with the options in any order and some written twice. Every attribute area of their

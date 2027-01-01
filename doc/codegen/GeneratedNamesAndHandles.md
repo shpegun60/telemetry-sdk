@@ -51,9 +51,17 @@ Structural metadata (`--structural-metadata`) gains `name`, `cppName` and `jsNam
 named types and a `path` on every endpoint.
 
 `TelemetryBindings.hpp` gives every enum and struct its exact wire name, or
-`noTypeName()`, so a native Model built from the generated DTOs re-emits the input
-descriptor byte for byte, a descriptor without type names included (tested in
-`tests/codegen`).
+`noTypeName()`, and every struct the limits of its members, so a native Model built
+from the generated DTOs re-emits the input descriptor byte for byte, a descriptor
+without type names included (tested in `tests/codegen`). The limits of a Field's own
+value are options of that Model, as in every Model, and the constants beside the
+generated Field have them:
+
+```cpp
+namespace api = device_api;
+ts::field("Gain", gain).range(api::adc::channel1::Gain_::range.low, api::adc::channel1::Gain_::range.high)
+    .unit(api::adc::channel1::Gain_::unit)
+```
 
 ## Group trees
 
@@ -105,8 +113,8 @@ writes them as constants
 [JS/TS](GeneratedTsJsApi.md#units-ranges-steps-and-defaults)). Host outputs read no other
 tag: a descriptor with any other attribute generates the same host code as its stripped
 form apart from the descriptor identity literals.
-`TelemetryBindings.hpp` is refused for it with an `#error` naming every tag, because a
-native Model built from the DTOs cannot re-emit attributes yet; `RpcBindings.hpp`,
+`TelemetryBindings.hpp` is refused for it with an `#error` naming every such tag, because a
+native Model built from the DTOs cannot re-emit it; `RpcBindings.hpp`,
 which includes it, is refused with it.
 
 `inspect` lists every endpoint in the section-15 path grammar, the type names and
