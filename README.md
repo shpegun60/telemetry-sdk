@@ -32,9 +32,9 @@ kept apart from the SDK. For the Universal Inspector, open
 [![Reflection](https://img.shields.io/badge/reflection-Boost.PFR-blueviolet)](doc/Architecture.md)
 [![Boost.PFR](https://img.shields.io/badge/Boost.PFR-1.92.0-orange)](lib/boost_pfr/VERSION.md)
 [![MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.5.0-blue)](doc/ReleaseNotes.md#150-a-serial-port-that-holds-nobody-up-and-a-board-that-says-which-one-it-is)
+[![Version](https://img.shields.io/badge/version-1.6.0-blue)](doc/ReleaseNotes.md#160-less-flash-for-units-and-ranges-and-a-large-device-that-builds-faster)
 
-Version **1.5.0**: the API is frozen since 1.0.0 (source-level compatibility); the list is in [api/](api/README.md), the policy in [ReleaseNotes](doc/ReleaseNotes.md#100-the-api-frozen).
+Version **1.6.0**: the API is frozen since 1.0.0 (source-level compatibility); the list is in [api/](api/README.md), the policy in [ReleaseNotes](doc/ReleaseNotes.md#100-the-api-frozen).
 
 **Native C++20 telemetry for microcontrollers:** bind an ordinary getter,
 setter or class method; the types, the wire codec and the shared registry are

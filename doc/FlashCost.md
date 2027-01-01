@@ -87,7 +87,7 @@ says, once as it is and once with the switch in its `telemetry_config.hpp`; the 
 
 Up to 1.5.0 a Field kept its options twice, as numbers and as the prepared bytes. The same firmware, built again:
 
-| | 1.5.0 | now |
+| | 1.5.0 | 1.6.0 |
 | --- | ---: | ---: |
 | a `float` with one option, each | 126 | 86 |
 | a `float[64]` with one option, each | 630 | 338 |
