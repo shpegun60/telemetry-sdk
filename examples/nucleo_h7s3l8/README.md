@@ -16,8 +16,9 @@ clock is 600 MHz, AXI 300 MHz and APB1 150 MHz, matching the local H7S bench.
 
 **To put your own Fields, settings and Commands on the board, start with
 [my_device](my_device/README.md)**: one file to edit and one file to double-click. It is this
-same firmware with another Model. **[bench](bench/README.md)** is a second such device, for trying a
-client: waves, a spectrum, a motor and a value of every type.
+same firmware with another Model. **[showcase](showcase/README.md)** is the second such device, with something to
+show: waves, a spectrum, a motor and a value of every type, values that the board sends by itself, and its settings
+as a file.
 
 ## Wire profile and ownership
 
@@ -77,7 +78,7 @@ using STAT and cursor READ. TEQ1 bytes are unchanged.
 two boards with this firmware are two devices to a client
 ([why it matters](../../doc/user/GettingStarted.md#step-11-say-which-device-it-is)).
 It is read before `board_init()` switches the caches on, as ST's HAL asks, and so is the
-calibration of the chip's thermometer, which `my_device` and `bench` show.
+calibration of the chip's thermometer, which `my_device` and `showcase` show.
 
 The model is a group tree, `Model{measure, device}`, of two Fields-only groups;
 [Protocol.hpp](Protocol.hpp) checks each ID against its path
@@ -219,9 +220,15 @@ read through ADC1, a lamp's blink period with a range the device enforces, and a
 loop, the UART and the whole [Protocol.hpp](Protocol.hpp) are the ones described here; in the default
 and `-ReadMany` images the three functions that `main.cpp` calls for it are empty.
 `-SlowSetterMs 1000` makes the setter of `BlinkPeriod` wait, to break the link during a write.
-`-MyDeviceDirectory ...\bench` (or CMake `-DNUCLEO_MY_DEVICE_DIRECTORY=...`) takes the `MyDevice.hpp` of
+`-MyDeviceDirectory ...\showcase` (or CMake `-DNUCLEO_MY_DEVICE_DIRECTORY=...`) takes the `MyDevice.hpp` of
 another directory.
 [Helpers.hpp](my_device/Helpers.hpp) holds the ADC driver.
+
+A `MyDevice.hpp` may say two things more, and [the showcase's](showcase/MyDevice.hpp) does: `pushFields`, how many values may
+be sent to a client by themselves, which adds `/telemetry/subscribe.bin` to the files; and `files`, its own, after
+`/device/version.bin`. Without them a device has neither, and nothing of it is in the image. A push goes the way of a reply, through the
+same gate and the same buffer, and only when no request waits; one that falls due while the line is taken goes out when it is
+free ([device-pushed values](../../doc/DevicePushedValues.md)).
 
 The announced limits are those of the profile: 2016 bytes each way for a Batch, 130 and 514 for a
 ReadMany. The image takes 39,168 bytes of the 64 KiB flash and 29,524 bytes of AXI SRAM (CubeIDE GCC
@@ -260,12 +267,13 @@ Three more programs run `MyDevice.hpp` over a stand-in for ST's HAL: as it is, w
 waits a second of a counted clock, and with every line of
 [its page](my_device/README.md#add-a-line) put in at the marks. They look every endpoint up by its
 path, so a line you add breaks nothing. They read, write in and out of the range, run the Command
-once for each request, and repeat a frame. A fourth holds the [bench device](bench/README.md) to its
+once for each request, and repeat a frame. A fourth holds the [showcase](showcase/README.md) to its
 figures: the spectrum of a sine and of a square against theory, the waves, the motor's states, and what
-it refuses.
+it refuses. It takes the values that the board sends by itself, between replies and past a line that is taken, and reads
+and writes the settings file: whole, cut in the middle, and with one wrong number.
 
 [arm.py](tests/arm.py) builds all six images for the processor, refuses an allocator symbol, says how much
-flash each one leaves and fails when that is less than 1 KB, and makes each mistake of [the page's table](my_device/README.md#when-it-does-not-compile) to see that
+flash each one leaves and fails when that is less than 2 KB, and makes each mistake of [the page's table](my_device/README.md#when-it-does-not-compile) to see that
 the compiler says those words:
 
 ```sh

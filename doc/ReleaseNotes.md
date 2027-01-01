@@ -13,6 +13,17 @@ A later version of the same major number, `1.7.0` for one, may rename it, change
 this file then says what to write instead. Everything else keeps its promise. Once the comment no
 longer says so, the thing is frozen like the rest and stays so.
 
+## Since 1.6.0, not released yet
+
+Compatible: no call, no header and no wire format changes.
+
+- **The NUCLEO's second example is for whoever opens it second.** What was `bench` is
+  [`showcase`](../examples/nucleo_h7s3l8/showcase/README.md), started with `FlashShowcase.bat`. Its page begins with the first five
+  minutes: waves on the Plot, a signal beside its spectrum, a motor that speeds up. New in it: the board sends up to 64 values by
+  itself, and `/cfg/settings.csv` holds ten of its settings, taken whole with the last piece or not at all. A frame of the scope and its
+  spectrum are one value each now, so `scope/Samples` is `scope/Frame.Samples`.
+- A `MyDevice.hpp` of your own on that board may say `pushFields` and `files` too. One that does not is built as before.
+
 ## 1.6.0: less flash for units and ranges, and a large device that builds faster
 
 Compatible: no call, no header and no wire format changes.
@@ -169,7 +180,7 @@ connection". Now `lastError()` says "Another program is using this device, it se
 else it may be.
 
 **A board with something to show.** Double-click
-[`FlashBench.bat`](../examples/nucleo_h7s3l8/bench/README.md), and a NUCLEO-H7S3L8 serves waves, a scope with its
+[`FlashBench.bat`](https://github.com/shpegun60/telemetry-sdk/blob/v1.6.0/examples/nucleo_h7s3l8/bench/README.md), and a NUCLEO-H7S3L8 serves waves, a scope with its
 spectrum, a motor that starts, trips and stops, and one value of every type, with nothing connected to it: to try
 a client, or a program of your own, with a device that moves. The page says what to try. The simple example to begin
 your own device from is `my_device`, as before.

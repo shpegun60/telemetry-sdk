@@ -111,6 +111,11 @@ inline void clearCounts() { blinkPeriodWrites = toggleLampRuns = 0; }
 
 A Command may take values and may refuse: [Commands](../../../doc/user/Commands.md).
 
+### More than these
+
+Numbers that belong together, groups, a Service, a file that may be written, and values that the board sends by itself instead
+of being asked for each: the second example, [showcase](../showcase/README.md), has them, and its page says what each takes.
+
 ## When it does not compile
 
 `FlashMyDevice.bat` shows the first errors and writes nothing. Look for these words in them:

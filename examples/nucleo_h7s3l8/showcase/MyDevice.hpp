@@ -1,13 +1,14 @@
 /*
- * MyDevice.hpp - a device to try a client with: waves, a scope frame and its
- * spectrum, a motor that starts and stops, values of every type, settings with
- * units, ranges and defaults, Commands and a Service. Nothing has to be
+ * MyDevice.hpp - the second example: a device with something to show. Waves, a
+ * scope frame and its spectrum, a motor that starts and stops, values of every
+ * type, settings with units, ranges and defaults, Commands and a Service; values
+ * that the board sends by itself, and its settings as a file. Nothing has to be
  * connected to the board: all of it but the thermometer is made here.
- * README.md says what to try. The simple example to begin a device of your own
- * from is ../my_device/MyDevice.hpp.
+ * README.md says what to try, and what to take into a device of your own. The
+ * simple example to begin one from is ../my_device/MyDevice.hpp.
  */
-#ifndef TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_BENCH_DEVICE_HPP
-#define TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_BENCH_DEVICE_HPP
+#ifndef TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_SHOWCASE_DEVICE_HPP
+#define TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_SHOWCASE_DEVICE_HPP
 #pragma once
 #include "Helpers.hpp"
 #include <algorithm>
@@ -50,6 +51,23 @@ struct Harmonics {
 	float Fifth = 5;
 	float Seventh = 3;
 	float Eleventh = 1;
+};
+
+// What is on the scope, as one value: whoever reads it gets a rate that belongs to these
+// samples. And a unit said for the member costs 12 bytes of flash, for an array of its own 1,100.
+inline constexpr int frameSamples = 256;
+inline constexpr int spectrumLines = 128;
+
+struct Frame {
+	std::uint32_t Number;
+	float SampleRate;
+	std::array<float, frameSamples> Samples;
+};
+
+struct Spectrum {
+	std::uint32_t Number; // the frame's that it was made from
+	float Spacing;
+	std::array<float, spectrumLines> Amplitudes;
 };
 
 struct Phase {
@@ -109,6 +127,18 @@ struct telemetry::reflection::TypeReflection<my_device::Harmonics> {
 };
 
 template<>
+struct telemetry::reflection::TypeReflection<my_device::Frame> {
+	static constexpr auto limits = telemetry::memberLimits(telemetry::unit("SampleRate", "Hz"),
+	                                                       telemetry::unit("Samples", "V"));
+};
+
+template<>
+struct telemetry::reflection::TypeReflection<my_device::Spectrum> {
+	static constexpr auto limits = telemetry::memberLimits(telemetry::unit("Spacing", "Hz"),
+	                                                       telemetry::unit("Amplitudes", "V"));
+};
+
+template<>
 struct telemetry::reflection::TypeReflection<my_device::Phase> {
 	static constexpr auto limits = telemetry::memberLimits(
 	    telemetry::unit("Voltage", "V"), telemetry::range("Voltage", 207, 253),
@@ -143,8 +173,6 @@ struct telemetry::reflection::TypeReflection<my_device::WindowReply> {
 };
 
 namespace my_device {
-inline constexpr float pi = 3.14159265358979f;
-
 inline float seconds() noexcept
 {
 	return static_cast<float>(HAL_GetTick()) * 0.001f;
@@ -160,6 +188,33 @@ inline float noise() noexcept
 	return static_cast<float>(static_cast<std::int32_t>(state)) * (1.0f / 2147483648.0f);
 }
 
+// One turn of a sine in 256 steps, made once by begin(): std::sin() would bring 1.6 KB of code.
+inline constexpr int turnSteps = 256;
+inline std::array<float, turnSteps> sineSteps{};
+
+inline void makeSine() noexcept
+{
+	// A point that goes round, each step turned by the same 1/256. In double, which this
+	// processor reckons by itself: after a whole turn it is still right to the last digit of a float.
+	constexpr double cosine = 0.99969881869620425, sine = 0.024541228522912288;
+	double x = 1, y = 0;
+	for (auto& step : sineSteps) {
+		step = static_cast<float>(y);
+		const double next = x * cosine - y * sine;
+		y = y * cosine + x * sine;
+		x = next;
+	}
+}
+
+// After so many turns, straight from step to step: never more than 0.0001 away.
+inline float sine(float turns) noexcept
+{
+	const float at = (turns - std::floor(turns)) * turnSteps;
+	const int step = static_cast<int>(at);
+	const float here = sineSteps[step % turnSteps], next = sineSteps[(step + 1) % turnSteps];
+	return here + (next - here) * (at - static_cast<float>(step));
+}
+
 // One turn of a shape; turn is 0 to 1.
 inline float shape(Shape form, float turn) noexcept
 {
@@ -171,27 +226,18 @@ inline float shape(Shape form, float turn) noexcept
 		case Shape::Sawtooth:
 			return turn < 0.5f ? 2 * turn : 2 * turn - 2;
 		default:
-			return std::sin(2 * pi * turn);
+			return sine(turn);
 	}
 }
 
 // ---- board: as in the simple example ----
 inline AdcInput chip{ADC_CHANNEL_TEMPSENSOR};
 inline std::uint32_t blinkPeriodMs = 500;
-inline std::uint32_t blinkPeriodWrites = 0;
 inline bool yellowLamp = false;
-inline std::uint32_t toggleLampRuns = 0;
-
-inline void blinkPeriodWritten(const std::uint32_t&) noexcept
-{
-	++blinkPeriodWrites;
-	slowSetter();
-}
 
 inline void toggleLamp() noexcept
 {
 	yellowLamp = !yellowLamp;
-	++toggleLampRuns;
 }
 
 // ---- waves: slow ones, for the Plot ----
@@ -216,45 +262,32 @@ inline float noisy() noexcept
 template<int Number>
 inline Phase phase() noexcept
 {
-	const float at = seconds() * 0.1f + Number * 2.1f;
-	return {230 + 6 * std::sin(at) + 0.3f * noise(), 5 + 2 * std::sin(at * 0.7f) + 0.05f * noise(),
-	        Number * -120.0f + 1.5f * std::sin(at * 0.3f)};
+	const float at = seconds() / 60 + Number / 3.0f;
+	return {230 + 6 * sine(at) + 0.3f * noise(), 5 + 2 * sine(at * 0.7f) + 0.05f * noise(),
+	        Number * -120.0f + 1.5f * sine(at * 0.3f)};
 }
 
 inline float gridFrequency() noexcept
 {
-	return 50 + 0.05f * std::sin(seconds() * 0.05f) + 0.003f * noise();
+	return 50 + 0.05f * sine(seconds() / 120) + 0.003f * noise();
 }
 
 inline Power power() noexcept
 {
 	const Phase a = phase<0>(), b = phase<1>(), c = phase<2>();
 	const float apparent = a.Voltage * a.Current + b.Voltage * b.Current + c.Voltage * c.Current;
-	const float factor = 0.9f + 0.05f * std::sin(seconds() * 0.03f);
+	const float factor = 0.9f + 0.05f * sine(seconds() / 200);
 	return {apparent * factor, apparent * std::sqrt(1 - factor * factor), apparent, factor};
 }
 
 // ---- scope and spectrum: four turns of the signal and its lines ----
-inline constexpr int frameSamples = 256;
 inline constexpr int frameTurns = 4;
-inline constexpr int spectrumLines = 128;
 inline Signal signal;
 inline Harmonics harmonics;
-inline std::array<float, frameSamples> samples{};
-inline std::array<float, spectrumLines> spectrum{};
-inline std::array<float, frameSamples> cosine{};
-inline std::uint32_t frames = 0;
+inline Frame frame{};
+inline Spectrum spectrum{};
+static_assert(frameSamples == turnSteps, "A harmonic is read from the sine's own steps");
 inline float distortion = 0;
-
-inline float sampleRate() noexcept
-{
-	return signal.Frequency * frameSamples / frameTurns;
-}
-
-inline float lineSpacing() noexcept
-{
-	return signal.Frequency / frameTurns;
-}
 
 // A struct's declared ranges are only shown; the device refuses here.
 inline ts::WriteResult takenIf(bool fits) noexcept
@@ -281,37 +314,40 @@ inline ts::WriteResult checkHarmonics(const Harmonics& next) noexcept
 // A frame and its spectrum are two passes of the loop, so that the port is served in between.
 inline void makeFrame() noexcept
 {
+	++frame.Number;
+	frame.SampleRate = signal.Frequency * frameSamples / frameTurns;
 	for (int i = 0; i < frameSamples; ++i) {
 		const float turn = static_cast<float>(i * frameTurns % frameSamples) / frameSamples;
 		float value = shape(signal.Form, turn);
 		const auto add = [&](int order, float percent) {
-			value += percent * 0.01f *
-			         cosine[(i * frameTurns * order + 3 * frameSamples / 4) % frameSamples];
+			value += percent * 0.01f * sineSteps[i * frameTurns * order % turnSteps];
 		};
 		add(3, harmonics.Third);
 		add(5, harmonics.Fifth);
 		add(7, harmonics.Seventh);
 		add(11, harmonics.Eleventh);
-		samples[i] = signal.Amplitude * value + signal.Noise * noise();
+		frame.Samples[i] = signal.Amplitude * value + signal.Noise * noise();
 	}
 }
 
 // Amplitudes of the lines, 0 being the mean. A frame holds whole turns, so nothing leaks between lines.
 inline void makeSpectrum() noexcept
 {
+	spectrum.Number = frame.Number;
+	spectrum.Spacing = frame.SampleRate / frameSamples;
+	auto& lines = spectrum.Amplitudes;
 	float others = 0;
 	for (int line = 0; line < spectrumLines; ++line) {
 		float re = 0, im = 0;
 		for (int i = 0; i < frameSamples; ++i) {
-			re += samples[i] * cosine[line * i % frameSamples];
-			im += samples[i] * cosine[(line * i + frameSamples / 4) % frameSamples];
+			re += frame.Samples[i] * sineSteps[(line * i + turnSteps / 4) % turnSteps];
+			im += frame.Samples[i] * sineSteps[line * i % turnSteps];
 		}
-		spectrum[line] = std::sqrt(re * re + im * im) * (line == 0 ? 1.0f : 2.0f) / frameSamples;
+		lines[line] = std::sqrt(re * re + im * im) * (line == 0 ? 1.0f : 2.0f) / frameSamples;
 		if (line > frameTurns && line % frameTurns == 0)
-			others += spectrum[line] * spectrum[line];
+			others += lines[line] * lines[line];
 	}
-	distortion = spectrum[frameTurns] > 0.001f ? 100 * std::sqrt(others) / spectrum[frameTurns] : 0;
-	++frames;
+	distortion = lines[frameTurns] > 0.001f ? 100 * std::sqrt(others) / lines[frameTurns] : 0;
 }
 
 // ---- motor: starts, runs, stops, trips ----
@@ -349,7 +385,7 @@ public:
 
 	[[nodiscard]] std::uint64_t revolutions() const noexcept
 	{
-		return static_cast<std::uint64_t>(revolutions_);
+		return turnParts_ / 60'000;
 	}
 
 	telemetry::CommandResult start() noexcept
@@ -418,7 +454,8 @@ public:
 		// Past 100 % while it speeds up: what a client shows as beyond its range.
 		load_ = speed_ < 1 ? 0 : 35 + 0.01f * speed_ + (change > 0 ? 75.0f : 0.0f) + 2 * noise();
 		temperature_ += (25 + 0.6f * load_ - temperature_) * dt / 20;
-		revolutions_ += speed_ * dt / 60;
+		// In whole numbers: a double, or a float made one of 64 bits, brings 1 KB of code.
+		turnParts_ += static_cast<std::uint32_t>(speed_ * dt * 1000);
 		held_ = std::max(0.0f, held_ - dt);
 		history_[next_] = speed_;
 		next_ = (next_ + 1) % history_.size();
@@ -433,7 +470,7 @@ private:
 	std::size_t next_ = 0;
 	int kept_ = 0;
 	float speed_ = 0, load_ = 0, temperature_ = 25, held_ = 0;
-	double revolutions_ = 0;
+	std::uint64_t turnParts_ = 0; // a sixty-thousandth of a turn
 	MotorState state_ = MotorState::Stopped;
 	TripReason reason_ = TripReason::None;
 };
@@ -459,12 +496,23 @@ inline std::array<Channel, 4> channels() noexcept
 {
 	std::array<Channel, 4> all{};
 	for (int i = 0; i < 4; ++i) {
-		const float value = 10 * std::sin(seconds() * 0.5f + i);
+		const float value = 10 * sine(seconds() / 12 + static_cast<float>(i) / 6);
 		all[i] = {static_cast<std::uint8_t>(i + 1), i != 2, static_cast<std::int16_t>(value * 3276),
 		          value};
 	}
 	return all;
 }
+
+} // namespace my_device
+
+#include "SettingsFile.hpp"
+
+namespace my_device {
+// ---- What goes out beside the list ----
+// So many values may be sent to a client by themselves, as often as it wishes and the line carries.
+inline constexpr std::size_t pushFields = 64;
+inline SettingsFile settingsFile;
+inline constexpr std::array files{resource::file("/cfg/settings.csv", settingsFile)};
 
 // Runs once, at the start.
 inline void begin() noexcept
@@ -474,9 +522,7 @@ inline void begin() noexcept
 	lamps.Pin = GPIO_PIN_10 | GPIO_PIN_13; // LD1 green, LD2 yellow
 	lamps.Mode = GPIO_MODE_OUTPUT_PP;
 	HAL_GPIO_Init(GPIOD, &lamps);
-	// A sine a quarter of a turn on: std::cos() would take 400 bytes of flash more.
-	for (int i = 0; i < frameSamples; ++i)
-		cosine[i] = std::sin(2 * pi * static_cast<float>(i + frameSamples / 4) / frameSamples);
+	makeSine();
 }
 
 // Runs again and again; one piece of work each time.
@@ -507,10 +553,8 @@ inline void poll(std::uint32_t now) noexcept
 inline constexpr ts::Model model{
 	ts::group("board",
 		ts::field<&AdcInput::celsius>("ChipTemperature", chip).unit("°C"),
-		setting<100, 5000>("BlinkPeriod", blinkPeriodMs).unit("ms").defaultValue(500).onWrite(&blinkPeriodWritten),
+		setting<100, 5000>("BlinkPeriod", blinkPeriodMs).unit("ms").defaultValue(500),
 		ts::command<&toggleLamp>("ToggleLamp"),
-		ts::field("BlinkPeriodWrites", std::cref(blinkPeriodWrites)),
-		ts::field("ToggleLampRuns", std::cref(toggleLampRuns)),
 		ts::field<&seconds>("Uptime").unit("s")),
 	ts::group("waves",
 		ts::field<&wave<Shape::Sine>>("Sine").unit("V"),
@@ -527,15 +571,12 @@ inline constexpr ts::Model model{
 		ts::field<&power>("Power"),
 		ts::field<&gridFrequency>("Frequency").unit("Hz").range(49.9f, 50.1f)),
 	ts::group("scope",
-		ts::field("Samples", std::cref(samples)).unit("V"),
-		ts::field<&sampleRate>("SampleRate").unit("Hz"),
+		ts::field("Frame", std::cref(frame)),
 		ts::field("Signal", signal).check(&checkSignal),
 		ts::field("Harmonics", harmonics).check(&checkHarmonics),
 		ts::group("spectrum",
-			ts::field("Lines", std::cref(spectrum)).unit("V"),
-			ts::field<&lineSpacing>("LineSpacing").unit("Hz"),
-			ts::field("Distortion", std::cref(distortion)).unit("%"),
-			ts::field("Frames", std::cref(frames)))),
+			ts::field("Lines", std::cref(spectrum)),
+			ts::field("Distortion", std::cref(distortion)).unit("%"))),
 	ts::group("motor",
 		ts::field<&Motor::state>("State", motor),
 		ts::field<&Motor::running>("Running", motor),
@@ -564,4 +605,4 @@ inline constexpr ts::Model model{
 		ts::field<&notANumber>("NotANumber"))};
 // clang-format on
 } // namespace my_device
-#endif // TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_BENCH_DEVICE_HPP
+#endif // TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_SHOWCASE_DEVICE_HPP
