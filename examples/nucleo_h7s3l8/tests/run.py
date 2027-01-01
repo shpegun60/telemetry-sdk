@@ -113,6 +113,14 @@ def main():
         if not showcase_count or int(showcase_count[1]) < 1000:
             raise RuntimeError('Maintained checks of showcase/MyDevice.hpp did not run')
         report['showcaseChecks'] = int(showcase_count[1])
+        report['measureChecks'] = {}
+        for values, least in (('scalars', 3000), ('blocks', 700)):
+            name = 'nucleo_h7s_measure_' + values + ('.exe' if os.name == 'nt' else '')
+            measure_output = run('measure-' + values + '-runtime', [build / name])
+            measure_count = re.search(r'NUCLEO measure ' + values + r' checks=(\d+) passed', measure_output)
+            if not measure_count or int(measure_count[1]) < least:
+                raise RuntimeError('Maintained checks of measure/ did not run')
+            report['measureChecks'][values] = int(measure_count[1])
         report.update(checks=int(count[1]), binarySha256=digest(binary),
                       readManyChecks=int(many_count[1]), readManyBinarySha256=digest(many),
                       inputHashesAfter=inputs())

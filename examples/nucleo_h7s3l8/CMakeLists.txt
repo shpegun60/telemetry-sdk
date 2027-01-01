@@ -5,6 +5,18 @@ option(NUCLEO_ENABLE_READ_MANY "Serve the larger scalar fixture Model for ReadMa
 option(NUCLEO_MY_DEVICE "Serve the Fields, settings and Commands of my_device/MyDevice.hpp" OFF)
 set(NUCLEO_SLOW_SETTER_MS 0 CACHE STRING "With NUCLEO_MY_DEVICE: how long a setter that calls slowSetter() waits")
 set(NUCLEO_MY_DEVICE_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/my_device" CACHE PATH "Where MyDevice.hpp is")
+set(NUCLEO_MEASURE "" CACHE STRING "Serve measure/MyDevice.hpp with its own loop: scalars, or blocks with Modbus RTU")
+set(MAIN main.cpp)
+if(NUCLEO_MEASURE)
+  if(NOT NUCLEO_MEASURE MATCHES "^(scalars|blocks)$")
+    message(FATAL_ERROR "NUCLEO_MEASURE is scalars or blocks")
+  endif()
+  set(NUCLEO_MY_DEVICE ON)
+  set(NUCLEO_MY_DEVICE_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/measure")
+  set(MAIN measure/main.cpp)
+  # Its main.cpp takes the UART's interrupt first and hands it on.
+  set_source_files_properties(board.c PROPERTIES COMPILE_DEFINITIONS USART3_IRQHandler=boardUsart3Handler)
+endif()
 if(NUCLEO_MY_DEVICE AND NUCLEO_ENABLE_READ_MANY)
   message(FATAL_ERROR "Choose NUCLEO_MY_DEVICE or NUCLEO_ENABLE_READ_MANY, not both")
 endif()
@@ -27,7 +39,7 @@ set(HAL_SOURCES "${HAL}/Src/stm32h7rsxx_hal.c")
 foreach(name IN LISTS HAL_NAMES)
   list(APPEND HAL_SOURCES "${HAL}/Src/stm32h7rsxx_hal_${name}.c")
 endforeach()
-add_executable(telemetry-nucleo-h7s3 main.cpp board.c runtime.cpp ${HAL_SOURCES}
+add_executable(telemetry-nucleo-h7s3 ${MAIN} board.c runtime.cpp ${HAL_SOURCES}
   "${DEVICE}/Source/Templates/system_stm32h7rsxx.c"
   "${DEVICE}/Source/Templates/gcc/startup_stm32h7s3xx.s"
   "${COBS_ROOT}/src/cobs/Decoder.cpp"
@@ -49,6 +61,9 @@ if(NUCLEO_MY_DEVICE)
     TELEMETRY_NUCLEO_SLOW_SETTER_MS=${NUCLEO_SLOW_SETTER_MS})
   target_include_directories(telemetry-nucleo-h7s3 PRIVATE
     "${NUCLEO_MY_DEVICE_DIRECTORY}" "${CMAKE_CURRENT_LIST_DIR}/my_device")
+endif()
+if(NUCLEO_MEASURE STREQUAL "blocks")
+  target_compile_definitions(telemetry-nucleo-h7s3 PRIVATE TELEMETRY_NUCLEO_MEASURE_BLOCKS=1)
 endif()
 set_target_properties(telemetry-nucleo-h7s3 PROPERTIES SUFFIX ".elf" C_STANDARD 11 CXX_STANDARD 20)
 target_compile_definitions(telemetry-nucleo-h7s3 PRIVATE USE_HAL_DRIVER STM32H7S3xx

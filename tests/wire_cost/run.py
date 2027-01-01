@@ -136,6 +136,10 @@ def main():
                         known.splitlines(), counted.splitlines(), 'table.md', 'counted now', lineterm='', n=0)))
         print('Wire cost: %d rows by the formulas of ReadCost, the table %s' %
               (report['formulas'], 'written' if args.record else 'as it stands'), flush=True)
+        # The runs by hand of README.md, against the images of examples/nucleo_h7s3l8/measure in
+        # a thread of the program: every run comes to its end, and no value under another's name.
+        for image, rates in (('scalars', '115200,921600'), ('blocks', '921600')):
+            run('soft-' + image, [out / 'build' / ('soft_' + image + ('.exe' if os.name == 'nt' else '')), '0.2', rates], 300)
         report['passed'] = True
     except BaseException as error:
         report['error'] = str(error)

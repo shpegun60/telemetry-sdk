@@ -44,6 +44,16 @@ target_compile_definitions(nucleo_h7s_showcase PRIVATE TELEMETRY_NUCLEO_MY_DEVIC
   TELEMETRY_REQUIRE_NOEXCEPT=0 TELEMETRY_NUCLEO_SLOW_SETTER_MS=0)
 target_include_directories(nucleo_h7s_showcase PRIVATE "${CMAKE_CURRENT_LIST_DIR}/fake_hal"
   "${CMAKE_CURRENT_LIST_DIR}/../showcase" "${CMAKE_CURRENT_LIST_DIR}/../my_device")
+# measure/, as its two images.
+foreach(values scalars blocks)
+  set(target nucleo_h7s_measure_${values})
+  list(APPEND BOARD_TARGETS ${target})
+  add_executable(${target} Measure.cpp ${BOARD_SOURCES})
+  target_compile_definitions(${target} PRIVATE TELEMETRY_NUCLEO_MY_DEVICE=1 TELEMETRY_REQUIRE_NOEXCEPT=0
+    TELEMETRY_NUCLEO_MEASURE_BLOCKS=$<STREQUAL:${values},blocks>)
+  target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/fake_hal"
+    "${CMAKE_CURRENT_LIST_DIR}/../measure")
+endforeach()
 foreach(target ${BOARD_TARGETS})
   target_compile_features(${target} PRIVATE cxx_std_20)
   target_compile_options(${target} PRIVATE -Wall -Wextra -Werror -pedantic-errors)

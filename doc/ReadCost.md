@@ -59,11 +59,13 @@ are reckoned anew; the bytes and the exchanges stand as they were.
   were 34/96, 50/143, 66/190 and 130/384 bytes (request/reply). Single
   observations, not averages or bounds
   ([evidence](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/read-many-uart-2026-12-12/README.md)).
-- **Who owns the 1.5 ms is not established.** The device's own work is
-  small by the code (an O(1) lookup and one getter call an item; an encoded
-  4 KiB read measured at 37k-68k cycles, while one serial byte lasts about
-  52k); the inference is that the USB serial bridge and the host take most of
-  it. A logic analyser on the UART would settle it (see "Still to measure").
+- **Who owns it: the USB serial bridge and the computer.** From the last byte in
+  to the first byte out the board takes 0.13 to 0.19 ms for a ReadMany, 0.09 of it
+  the silence in which its UART notices the end; taking, answering and sending 10
+  values are 42 µs of a processor of 600 MHz. Measured by the board itself on 1 January 2027
+  ([measure](../examples/nucleo_h7s3l8/measure/README.md#what-it-was)). An exchange
+  took 0.7 to 1.7 ms beyond its airtime there, in runs of half a minute, so the
+  1.5 ms of the model stand.
 - **TCP is not measured.** "Bytes on TCP" are TEQ1 bytes only: the SDK's TCP
   framing adds none, but every exchange also costs TCP/IP headers and
   acknowledgements, and its turnaround on the demo device is unknown.
@@ -310,14 +312,9 @@ is recommended before the turnaround is measured on hardware and on TCP.
 All on test images and the demo device; nothing here touches production
 firmware.
 
-- **Where the 1.5 ms go.** A logic analyser on the NUCLEO's UART pins: the time
-  from a request's final delimiter to the reply's first start bit is the
-  device's own turnaround; the rest is the USB serial bridge and the host.
-  Sweep FieldRead and ReadMany at 1, 8, 16 and 32 items at 115 200 and 921 600
-  baud and fit latency = a + b x bytes for each rate; repeat through a
-  separate USB-UART adapter (its latency timer set - FTDI's default is 16 ms).
-- **The device's processor cost per item** for ReadMany and Batch of scalars,
-  structs and arrays, with the H7S cycle-counter harness on a separate image.
+- **Another bridge.** What the board and its ST-LINK take is measured
+  ([measure](../examples/nucleo_h7s3l8/measure/README.md)); a separate USB-UART
+  adapter is not (its latency timer set - FTDI's default is 16 ms).
 - **TCP.** The demo device's turnaround, and a packet capture around replies
   of about 500, 540 and 1100 bytes for delayed-acknowledgement stalls.
 - **The Client at 1024 Watchlist rows**: processor, frame time, recording rate

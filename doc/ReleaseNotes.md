@@ -23,6 +23,8 @@ Compatible: no call, no header and no wire format changes.
   itself, and `/cfg/settings.csv` holds ten of its settings, taken whole with the last piece or not at all. A frame of the scope and its
   spectrum are one value each now, so `scope/Samples` is `scope/Frame.Samples`.
 - A `MyDevice.hpp` of your own on that board may say `pushFields` and `files` too. One that does not is built as before.
+- For whoever changes the protocol: [`measure`](../examples/nucleo_h7s3l8/measure/README.md), two images for the same board that say what 10, 50
+  and 300 values cost it, read, pushed and by Modbus RTU on the same line, and what they cost it on 1 January 2027.
 - `DescriptionChange` in C++ that names only some of its members, `{.what = ..., .path = ...}`, compiles with `-Wextra -Werror`.
 - A device's push that falls due while its transmitter is busy waits until it is free and goes out then, with the values of
   that moment. Until now it was skipped at once, when the loop asked `outgoing(now, writable)` all the time as

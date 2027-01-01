@@ -36,6 +36,8 @@ namespace unless_said {
 inline constexpr std::size_t pushFields = 0;
 // Files of its own, after the ones that every device has.
 inline constexpr std::array<resource::FileEntry, 0> files{};
+// true: a Field too large for a frame of the line may stand in the list, and nobody reads it there.
+inline constexpr bool partOfModel = false;
 } // namespace unless_said
 
 using namespace unless_said;

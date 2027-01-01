@@ -12,10 +12,13 @@ param(
     # With -MyDevice: the folder whose MyDevice.hpp is served; my_device by default.
     [string]$MyDeviceDirectory,
     [ValidateRange(0,60000)][int]$SlowSetterMs = 0,
+    # One of the two images of measure\, with its own main loop.
+    [ValidateSet('', 'scalars', 'blocks')][string]$Measure = '',
     [ValidateRange(1,32)][int]$Jobs = 4
 )
 $ErrorActionPreference = 'Stop'
 if ($MyDevice -and $ReadMany) { throw 'Choose -MyDevice or -ReadMany, not both.' }
+if ($Measure -and ($MyDevice -or $ReadMany)) { throw '-Measure is an image of its own.' }
 if ($SlowSetterMs -and -not $MyDevice) { throw '-SlowSetterMs needs -MyDevice.' }
 if ($MyDeviceDirectory -and -not $MyDevice) { throw '-MyDeviceDirectory needs -MyDevice.' }
 if (-not $MyDeviceDirectory) { $MyDeviceDirectory = Join-Path $PSScriptRoot 'my_device' }
@@ -71,7 +74,7 @@ foreach ($tool in @($gcc, $gxx, $CMake, $Ninja)) {
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 $receipt = [ordered]@{passed=$false; hardware=$false; flash=$false; readMany=[bool]$ReadMany; myDevice=[bool]$MyDevice;
     myDeviceDirectory=$(if ($MyDevice) { $MyDeviceDirectory });
-    slowSetterMs=$SlowSetterMs; startedUtc=[DateTime]::UtcNow.ToString('o');
+    slowSetterMs=$SlowSetterMs; measure=$Measure; startedUtc=[DateTime]::UtcNow.ToString('o');
     sourceRoot=$repo; cobsRoot=$cobs; stm32CubeRoot=$sdk; toolchain=$gcc; commands=@()}
 $oldPath = $env:PATH
 $env:PATH = "$ArmGccBin;$oldPath"
@@ -123,7 +126,7 @@ try {
         "-DNUCLEO_ENABLE_READ_MANY=$($ReadMany.IsPresent.ToString().ToUpperInvariant())",
         "-DNUCLEO_MY_DEVICE=$($MyDevice.IsPresent.ToString().ToUpperInvariant())",
         "-DNUCLEO_MY_DEVICE_DIRECTORY=$($MyDeviceDirectory.Replace('\', '/'))",
-        "-DNUCLEO_SLOW_SETTER_MS=$SlowSetterMs",
+        "-DNUCLEO_SLOW_SETTER_MS=$SlowSetterMs", "-DNUCLEO_MEASURE=$Measure",
         '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON') | Out-Null
     Run-Logged 'build' $CMake @('--build',$build,'-j',"$Jobs") | Out-Null
     $elf = Join-Path $build 'telemetry-nucleo-h7s3.elf'

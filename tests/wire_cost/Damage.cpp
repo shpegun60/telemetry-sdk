@@ -39,9 +39,9 @@ struct Bench {
 	{
 		// Every value of this device is a zero.
 		auto made =
-		    std::make_unique<Watching>(program, firstIds(program), [](std::size_t) noexcept {
-			    return 0.0f;
-		    });
+		    std::make_unique<Watching>(program, firstIds(program), holds([](std::size_t) noexcept {
+			                               return 0.0f;
+		                               }));
 		made->setLimit(limitMs);
 		return made;
 	}

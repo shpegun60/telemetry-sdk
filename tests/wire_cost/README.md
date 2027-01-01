@@ -83,6 +83,31 @@ from one push to the next as fast as they come. It only reads and subscribes. Mo
 | `--write-file PATH` | writes 64 KiB of `0x55` over this file |
 | `--times N` | another number than 100 of each, and twice that of a write or a Command |
 
+### A board that says what it cost it
+
+With an image of [examples/nucleo_h7s3l8/measure](../../examples/nucleo_h7s3l8/measure/README.md) on a NUCLEO-H7S3L8 the same program runs
+10, 50 and 300 values in every way that the image knows, each for so many seconds and at each rate:
+
+```
+wire_cost --port COM3 --runs 30 --rates 115200,921600
+```
+
+Every value says its own place there, and one that comes under another name is counted as false. It prints two tables: the times, and
+what the board's meters say of taking a request, answering, pushing and sending.
+- **Pushed** is as fast as the line carries it, but never more often than every 10 ms, the least period that a `DeviceServer` offers: 10
+  values at 921,600 baud could come more often. Where not all values have room in one push, the rest is read beside
+  it, at a period at which both keep pace.
+- **A push's age**: the board's clock stands in each push. How old one is cannot be known, for the two clocks have no common
+  beginning, but how much its age differs can: between the youngest and what 95 of 100 stay under.
+- **Modbus RTU** is asked by a master of this suite's own ([Rtu.hpp](Rtu.hpp)), 62 values a request where they lie in a row and one where
+  they do not, with the standard's silence of 1,750 µs between two frames.
+- A round or a request that is lost is counted, and the run goes on.
+
+What a board gave on 1 January 2027 is kept in [Base.md](../../examples/nucleo_h7s3l8/measure/Base.md), for a change to be held against.
+
+[SoftBoard.cpp](SoftBoard.cpp) is the same image in a thread of a program, behind a line that takes its time: `soft_scalars 1` and
+`soft_blocks 1`. `run.py` runs both for a moment. Their meters say nothing of a processor.
+
 Without a device, `wire_cost --serve 5577` is one, on this computer only. Started on Linux, its
 way is made longer with `tc`:
 

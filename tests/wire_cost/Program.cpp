@@ -91,6 +91,13 @@ std::uint32_t Program::idOf(const QString& path) const
 	return endpoint.id();
 }
 
+Right holds(std::function<float(std::size_t)> value)
+{
+	return [value = std::move(value)](std::size_t place, std::uint32_t raw) {
+		return std::bit_cast<float>(raw) == value(place);
+	};
+}
+
 struct Watching::State {
 	enum class By {
 		ReadMany,
@@ -101,19 +108,13 @@ struct Watching::State {
 	struct Portion {
 		By by = By::ReadMany;
 		std::vector<std::uint32_t> ids;
-		std::size_t first = 0; // the place of its first value
+		std::size_t first = 0; // the place of its first value, or of the first whole Field
 		std::size_t values = 0;
-	};
-
-	// A Field of these is read whole.
-	struct Whole {
-		std::uint32_t id = 0;
-		std::size_t values = 0, bytes = 0;
 	};
 
 	std::vector<std::uint32_t> scalars;
 	std::vector<Whole> wholes;
-	std::function<float(std::size_t)> known;
+	Right right;
 	std::vector<Portion> portions;
 	std::size_t next = 0, pushed = 0;
 	bool waiting = false, lost = false;
@@ -126,22 +127,39 @@ struct Watching::State {
 	void take(std::size_t at, cl::Input bytes) noexcept
 	{
 		++values;
-		if (!known)
+		if (!right)
 			return;
 		std::uint32_t raw = 0;
 		for (std::size_t i = 0; i < bytes.size() && i < 4; ++i)
 			raw |= std::to_integer<std::uint32_t>(bytes[i]) << (8 * i);
-		if (bytes.size() != 4 || std::bit_cast<float>(raw) != known(at))
+		if (bytes.size() != 4 || !right(at, raw))
 			++falseValues;
+	}
+
+	// The values of the whole Field at this place of the list.
+	void takeWhole(std::size_t whole, cl::Input bytes) noexcept
+	{
+		std::size_t at = 0;
+		for (std::size_t i = 0; i < whole; ++i)
+			at += wholes[i].values;
+		for (std::size_t i = 0; i < wholes[whole].values; ++i)
+			take(at + i, bytes.size() < 4 * (i + 1) ? cl::Input{} : bytes.subspan(4 * i, 4));
 	}
 };
 
-Watching::Watching(Program& program, std::vector<std::uint32_t> scalars,
-                   std::function<float(std::size_t)> known)
+Watching::Watching(Program& program, std::vector<std::uint32_t> scalars, Right right)
     : program_(program), state_(std::make_shared<State>())
 {
 	state_->scalars = std::move(scalars);
-	state_->known = std::move(known);
+	state_->right = std::move(right);
+	plan();
+}
+
+Watching::Watching(Program& program, std::vector<Whole> wholes, Right right)
+    : program_(program), state_(std::make_shared<State>())
+{
+	state_->wholes = std::move(wholes);
+	state_->right = std::move(right);
 	plan();
 }
 
@@ -154,7 +172,7 @@ Watching::Watching(Program& program, Of of, std::size_t count)
 			    program.idOf(QStringLiteral("Group%1/Value%2")
 			                     .arg(i / watched::groupFields)
 			                     .arg(i % watched::groupFields, 2, 10, QLatin1Char('0'))));
-		state_->known = watched::value;
+		state_->right = holds(watched::value);
 	} else if (of == Of::Members) {
 		for (std::size_t i = 0; i * watched::members < count; ++i)
 			state_->wholes.push_back(
@@ -196,8 +214,9 @@ void Watching::plan()
 		                          count});
 		at += count;
 	}
-	std::size_t room = 0;
+	std::size_t room = 0, place = 0;
 	for (const auto& whole : state.wholes) {
+		const auto first = place++;
 		const auto needs = 12 + whole.bytes;
 		auto* open = state.portions.empty() ? nullptr : &state.portions.back();
 		if (batch && open && needs <= room && open->ids.size() < batch->itemLimit &&
@@ -208,7 +227,7 @@ void Watching::plan()
 			room -= needs;
 			continue;
 		}
-		state.portions.push_back({State::By::FieldRead, {whole.id}, 0, whole.values});
+		state.portions.push_back({State::By::FieldRead, {whole.id}, first, whole.values});
 		room = batch && batch->replyLimit >= 2 + needs ? batch->replyLimit - 2 - needs : 0;
 	}
 }
@@ -269,8 +288,11 @@ bool Watching::submit()
 	} else if (portion.by == State::By::FieldRead) {
 		submitted = program_.session.readFieldValue(
 		    portion.ids.front(),
-		    [state, ended, values = portion.values](const auto& result) noexcept {
-			    state->values += result.hasValue() ? values : 0;
+		    [state, ended, first = portion.first](const auto& result) noexcept {
+			    if (result.hasValue() && !state->wholes.empty())
+				    state->takeWhole(first, result.value.bytes().value);
+			    else if (result.hasValue())
+				    state->take(first, result.value.bytes().value);
 			    ended(result.operation);
 		    },
 		    state->limitMs);
@@ -280,11 +302,10 @@ bool Watching::submit()
 			requests.push_back({cl::Operation::FieldRead, id, {}});
 		submitted = program_.session.batch(
 		    requests,
-		    [state, ended, values = portion.values](const auto& result) noexcept {
-			    bool all = result.count != 0;
+		    [state, ended, first = portion.first](const auto& result) noexcept {
 			    for (std::size_t i = 0; i < result.count; ++i)
-				    all = all && result.items[i].hasValue();
-			    state->values += all ? values : 0;
+				    if (const auto& item = result.items[i]; item.hasValue())
+					    state->takeWhole(first + i, item.value.bytes().value);
 			    ended(result.operation);
 		    },
 		    state->limitMs);
