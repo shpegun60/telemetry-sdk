@@ -350,10 +350,11 @@ take them for a scale; including the SDK's headers alone is 0.5 s and 160 MB of 
 - **A getter for each Field makes a type of each Field:** about 9 ms and 1.2 MB at first. From 500 on it grows faster than straight,
   since names in the compiler hold the type of the whole Model. Up to 1.5.0 one unit anywhere gave each Field such a name,
   and the last row took 131 s; [symbol_names.py](../tests/core/scalability/symbol_names.py) holds that it does not.
-- **Groups of 20 to 60** are best: with 250 Fields in a group a Model of 1,000 took four times as long as with 20.
-- **The compiler's own limit comes first.** Clang stops a `constexpr Descriptor` at about 300 to 400 Fields, GCC at about 1,200 to 1,700, a
-  few hundred fewer in large groups, with "constexpr variable must be initialized by a constant expression" or "operation count
-  exceeds limit". Nothing is wrong with the device then: give that one file `-fconstexpr-steps=100000000` (Clang) or
+- **Groups of 20 to 60** are best: with 250 in a group, 1,000 Fields with a getter and a unit for each took four to seven times as
+  long as with 20, and 4.3 GB of memory where those take 1.5 to 1.8.
+- **The compiler's own limit comes first.** With groups of 20 Clang stops a `constexpr Descriptor` at about 300 to 400 Fields, and already
+  between 200 and 300 with groups of 100; GCC stops at about 1,200 to 1,700, and a few hundred sooner in large groups. They say
+  "constexpr variable must be initialized by a constant expression" or "operation count exceeds limit". Nothing is wrong with the device then: give that one file `-fconstexpr-steps=100000000` (Clang) or
   `-fconstexpr-ops-limit=1000000000` (GCC).
 
 Every file that includes the Model pays for its part of this. Make the Descriptor in one `.cpp`, and give a file that names no path
