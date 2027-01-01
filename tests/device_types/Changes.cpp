@@ -339,8 +339,8 @@ void otherLayouts()
 	CHECK(order.what == What::Order && order.was == u"Kp, Ki, Kd"_s && order.is == u"Ki, Kp, Kd"_s);
 }
 
-// What C++ wrote in braces for the struct before still compiles for the one after: a member that
-// is new or gone says from which one on the numbers go into others.
+// A member that is new or gone says before which one it stands. That one may have moved by it, as gain
+// has, or not, as limit has not: two are new before it, and two are gone.
 void newAndGone()
 {
 	const auto changes = compared<places::was, places::is>();

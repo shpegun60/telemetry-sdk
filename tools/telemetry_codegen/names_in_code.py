@@ -153,7 +153,7 @@ class Set:
         if Path(last).is_file():
             for row in changes(load_schema(Path(last).read_bytes()), self.schema):
                 # The order of the values themselves changes nothing where one is used.
-                # A member gone or new moves those after it: told where typed code has the struct whole,
+                # A member gone or new may move those after it: told where typed code has the struct whole,
                 # which may write it in braces. A name asks for a member by itself.
                 member = row.what in ("added", "gone") and _endpoint_of(row.path) != row.path
                 if (row.what in SAID or member) and row.path:

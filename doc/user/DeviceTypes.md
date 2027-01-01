@@ -216,9 +216,10 @@ the types anew, and then tells you what to look at:
 
   Look at the second kind where you write a struct in braces: `write(this, {2, 0.5F, 0})` still compiles, and gives its numbers to
   other members. So it does when a member of it is gone or new, and typed C++ that has the struct whole is told of that too:
-  "room/Settings.Tf is new and stands before Kd". From `Kd` on the numbers go into other members; one at the end moves none, and
-  no other is named with it. Of a struct with many members only the place is shown where the two orders differ:
-  "..., Ki, Kp, ... (12 members)".
+  "room/Settings.Tf is new and stands before Kd". That is its place. One member more or less there moves `Kd` and all after it, and
+  one at the end, with which no other is named, moves none. Nor does a member that only has another name now: it is told as one that
+  is gone and one that is new, both before `Kd`, and `Kd` is where it was. Of a struct with many members only the place is shown where
+  the two orders differ: "..., Ki, Kp, ... (12 members)".
 
   These are repeated at every build until one succeeds. After that the new description is the one the next is compared with.
   What is compared is the last program built in the same build folder: in a new one, after `git clone` for example, only the names the

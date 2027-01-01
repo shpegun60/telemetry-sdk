@@ -36,8 +36,9 @@ Compatible: no call, no header and no wire format changes.
 - `TypeReflection<T>::initial` gives the defaults of a struct that has no initialisers and cannot be given any
   ([Value limits](user/ValueLimits.md)). May still change.
 - **A new member in the middle of a struct says where it stands**, and so does one that is gone: "room/Settings.Tf is new and stands
-  before Kd", in `descriptionChanges()` and in the warnings of the build. C++ that writes such a struct in braces still compiles, and
-  its numbers from there on go into other members. `DescriptionChange::standsBefore` has the name. May still change.
+  before Kd", in `descriptionChanges()` and in the warnings of the build. C++ that writes such a struct in braces may still compile, and
+  its numbers from there on go into other members; not when a member only has another name, which is told as gone and as new in one
+  place. `DescriptionChange::standsBefore` has the name of the member after it. May still change.
 
 ## 1.5.0: a serial port that holds nobody up, and a board that says which one it is
 

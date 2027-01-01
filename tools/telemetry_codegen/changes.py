@@ -20,7 +20,7 @@ class Row(NamedTuple):
     was: str = ""
     now: str = ""
     answer: bool = False
-    stands_before: str = ""  # of a member that is new or gone: the first after it that both have
+    stands_before: str = ""  # of a member new or gone: the first after it that both have, moved by it or not
 
 
 def line(row):

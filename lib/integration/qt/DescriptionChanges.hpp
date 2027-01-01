@@ -30,7 +30,7 @@ struct DescriptionChange {
 	enum class What : std::uint8_t {
 		// A value, a Command, a Service or a member of a struct that was not
 		// there, or is there no more. One with another name is both: nothing
-		// says that the two are the same. A member may move others: standsBefore.
+		// says that the two are the same. Where a member stands: standsBefore.
 		Added,
 		Gone,
 		// Another type, another list of names, another kind of thing.
@@ -59,9 +59,14 @@ struct DescriptionChange {
 	// A member of what a Service answers, not of what it is called with.
 	bool answer = false;
 	// Of a member of a struct that is new or gone: the first member after it that
-	// both descriptions have, "target". C++ that writes the struct in braces still
-	// compiles, and puts the numbers from there on into other members. Empty when
-	// none stands after it, and for everything else. May still change.
+	// both descriptions have, "target". Empty when none stands after it, and for
+	// everything else. It is a place, and does not say that "target" has moved.
+	// One new member alone moves all from there on, and so does one gone: C++ that
+	// writes the struct in braces may still compile, and its numbers go into other
+	// members. But {a, b, c} that is {a, x, c} now has two rows, "b is gone" and
+	// "x is new", both before c, and c has not moved. A member keeps its place when
+	// as many are new before it as are gone, unless the struct has an Order row too.
+	// May still change.
 	QString standsBefore = {};
 
 	// The change as one short line in English, with no full stop.

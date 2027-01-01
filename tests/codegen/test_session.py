@@ -181,7 +181,10 @@ class ChangeTests(unittest.TestCase):
         self.assertEqual(self.lines(settings("a", "x", "b", "c"), settings("b", "y", "a", "c")),
                          ["room/Settings.x is gone and stood before b", "room/Settings.y is new and stands before a",
                           said("b, a, c", "a, b, c")])
-        # Only what both have is moved by it: the first of those is told, and of one at the end nothing.
+        # A place, and not that the one after it has moved: with another name only, c is where it was.
+        self.assertEqual(self.lines(settings("a", "b", "c"), settings("a", "x", "c")),
+                         ["room/Settings.b is gone and stood before c", "room/Settings.x is new and stands before c"])
+        # The first one that both have is named, and with one at the end none.
         self.assertEqual(self.lines(settings("a", "b"), settings("x", "y", "a", "b", "z")),
                          ["room/Settings.x is new and stands before a", "room/Settings.y is new and stands before a",
                           "room/Settings.z is new"])
