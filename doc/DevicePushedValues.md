@@ -102,7 +102,7 @@ Then:
 - **Every period** each push has all of them. **What changed** has the items whose bytes or state are
   others than in the last push, and nothing goes out when there is none. A heartbeat's time after the last push that had
   all of them all come again, whatever else went on changing. So what was lost with a push stands old for one heartbeat at the
-  most, and `missed` says at once that something was.
+  most, and for one more with each push of all that is lost, too; `missed` says at once that something was.
 - A gap in the sequence tells of pushes that were lost, or for which the line had no time.
 - A list of one item has no bit for it: it is there, or there is no push.
 
@@ -165,7 +165,8 @@ if (protocol::encoded::subscribe::isPush(frame))
                 use(wanted[item.index], item.value.get<float>().value);
 ```
 
-- It writes the list again by itself when the device refuses its lease, and when three pushes in a row do not prove to be of it.
+- It writes the list again by itself when the device refuses its lease, and when three pushes in a row do not prove to be of it
+  or are older than one that it has.
 - Never a second write before the first is answered, and no answer is taken for another's.
 - A device that began anew counts its pushes from 1 again; once it has taken the list its first is believed.
 - A push is routed by its flag and never through the request queue, so it cannot complete, delay or reorder a request.
