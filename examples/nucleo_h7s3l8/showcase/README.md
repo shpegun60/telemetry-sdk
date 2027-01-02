@@ -59,7 +59,8 @@ file, and every setting stays as it was, those that were right too. A number kee
 a file is. It says hundredths; where a setting has more digits than that, it keeps them for as long as you leave its line alone. After a
 reset everything is back at its first value, and your copy brings all ten back in one go.
 
-**A trip.** Call `Trip` with `Overload` and 3 seconds. `Start` is refused now, as busy. `Reset` within the 3 seconds changes
+**A trip.** Call `Trip` with `Overload` and 3 seconds. Its description has a question in it for the window to ask first, "The motor
+stops. It starts again only after a reset."; a client made with SDK 1.6.0 or an older one does not know of it and calls at once. `Start` is refused now, as busy. `Reset` within the 3 seconds changes
 nothing; after them the motor is `Stopped` and starts again. `SpeedWindow` with 10 seconds answers with the lowest, the
 highest and the mean speed.
 
@@ -78,13 +79,15 @@ measured there or here, with STM32CubeIDE's GCC 14.3:
 | A file that may be written | [SettingsFile.hpp](SettingsFile.hpp) and the line `files`. What comes is collected piece after piece, and counts once its last one is there and all of it makes sense | 1,496 |
 | Numbers that belong together | `struct Frame`: who reads it gets a rate that belongs to these samples. The unit of `Samples` is said in the struct and takes 12 bytes, on an array of its own 1,100 | |
 | A Command that takes values and may refuse, a Service that answers | `Motor::trip()`, `Motor::window()` | |
+| A question before a Command that is not meant to slip | `.ask("...")` of `motor/Trip`. [It is no lock](../../../doc/user/Commands.md#ask-before-it-runs): what the board must refuse, its code does | the sentence twice and 7 |
+| How many decimals are shown | `.decimals(1)` of `board/ChipTemperature`, and of `Voltage` in the `Phase` struct | about 10, in a struct about 7 once |
 | Work in steps | `poll()`: a frame in one pass and its spectrum in the next, so that the port is served in between | |
 | A large array beside the object it belongs to, and not in it | `Motor::history_`, `inline static`. The motor begins with a setpoint of 1500, so all of it is kept in flash, and 600 zeros were, too | 2,400 less |
 | A sine without the library's | `sine()`: 256 steps and straight lines between them; `std::sin()` would bring 1.7 KB | |
 
 ## Good to know
 
-- **Room.** 58,704 of the 65,536 bytes of flash, so 6,832 are left (STM32CubeIDE's GCC 14.3), and 38,516 of 466,944 bytes of RAM. For
+- **Room.** 58,840 of the 65,536 bytes of flash, so 6,696 are left (STM32CubeIDE's GCC 14.3), and 38,516 of 466,944 bytes of RAM. For
   more than a few things of your own there is [my_device](../my_device/README.md), or take something out here first. The check
   of the images fails once less than 2 KB is left.
 - **Up to SDK 1.6.0** this device was called `bench` and had no pushes and no file; `scope/Samples` is `scope/Frame.Samples` now,
