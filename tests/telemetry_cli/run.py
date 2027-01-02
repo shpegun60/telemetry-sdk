@@ -160,6 +160,15 @@ def main():
             check(said.strip().endswith(f'{path}: the device reported an error this program does not know (number {number}): '
                                         'it may have been done') and ' not w' not in said and 'was not' not in said,
                   'a number without a name leaves it open: ' + said)
+        # Sent again after that, it is there: said, and no failure; the values after it are written.
+        again = tool('--allow-changes', 'write', 'device/Setpoint=900', 'device/Config.Gain=1.5')
+        check(json.loads(again.stdout) == {'device/Setpoint': 900, 'device/Config.Gain': 1.5} and
+              again.stderr.strip() == 'telemetry-cli: device/Setpoint: the device holds this value already, nothing was sent',
+              'a value the device holds already is not sent: ' + again.stderr)
+        # One that ran and failed there is not one that was not run.
+        for path in ('control/Scale', 'control/Add'):
+            said = tool('--allow-changes', 'call', path, 'low=0', 'high=800', code=1).stderr
+            check(said.strip() == f'telemetry-cli: {path} failed on the device', 'a call that failed on the device: ' + said)
         tool('--allow-changes', 'write', 'device/Setpoint=7', 'device/Config.Gain=1.5')
         # write: a scalar, an enum by name and a member in hex, each read back.
         written = json.loads(tool('--allow-changes', 'write', 'device/Setpoint=42', 'device/Config.Operating=Run',

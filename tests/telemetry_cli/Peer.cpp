@@ -116,12 +116,17 @@ struct Device {
 	{
 		config.Gain = limits.high - limits.low;
 		unknownNumber = config.Gain == 900 ? 13 : 0;
-		return telemetry::CommandResult::Executed;
+		// It has begun, and does not come to its end.
+		return config.Gain == 800 ? telemetry::CommandResult::Failed
+		                          : telemetry::CommandResult::Executed;
 	}
 
 	telemetry::ServiceResult<device::Reply> add(const device::Limits& limits) noexcept
 	{
 		unknownNumber = limits.low + limits.high == 900 ? 14 : 0;
+		if (limits.low + limits.high == 800)
+			return telemetry::ServiceResult<device::Reply>::failure(
+			    telemetry::ServiceStatus::Failed);
 		return telemetry::ServiceResult<device::Reply>::successFrom([&limits]() noexcept {
 			return device::Reply{limits.low + limits.high, 2};
 		});

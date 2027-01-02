@@ -19,7 +19,7 @@ telemetry-cli --tcp 192.168.1.20:5000 --csv watch measure/Voltage --interval 100
 | --- | --- |
 | `list` | Every Field, Command and Service: `path`, `kind`, `type`, and `access` (`rw` or `r`) for a Field or `response` for a Service. |
 | `read PATH...` | Each value as JSON, keyed by its path. `.member` and `[i]` after a Field read part of it. |
-| `write PATH=VALUE...` | Writes each value and reads it back; a member is written through its Field. Needs `--allow-changes`. |
+| `write PATH=VALUE...` | Writes each value and reads it back; a member is written through its Field. A value that the device holds already is not sent: a line on stderr says so, and it is no failure. Needs `--allow-changes`. |
 | `call PATH [NAME=VALUE...]` | Runs a Command (`executed`, or `accepted` when the device took it on without finishing) or calls a Service (its `response`). The request's values are set by name, `limits.high=5` for a member. Needs `--allow-changes`. |
 | `watch PATH...` | Reads the values every `--interval` ms (1000), `--count` times (10; 0 until stopped): one JSON line a turn, `{"time_ms": ..., "values": {...}}`, or with `--csv` a header and a row a turn. |
 
@@ -45,7 +45,7 @@ A failure is one line on stderr, `telemetry-cli: ...`, and an exit code:
 | Code | Meaning |
 | --- | --- |
 | 0 | Done. |
-| 1 | The device or the request refused it: an unknown path, a read-only Field, a value the device does not take, no answer in time. Of a write or a call the line says "was not written" only where that is certain; "it may have been done" means that it is not, so read the device before you send it again. |
+| 1 | The device or the request refused it: an unknown path, a read-only Field, a value the device does not take, no answer in time. Of a write or a call the line says "was not written" only where that is certain; "it may have been done" means that it is not, so read the device before you send it again. A Command or a Service that ran and failed there "failed on the device". |
 | 2 | The command line is wrong, or a write or call lacks `--allow-changes`. |
 | 3 | No connection: the device did not answer, offers its files only, or its descriptor is not available. |
 

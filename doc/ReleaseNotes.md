@@ -45,8 +45,9 @@ Compatible: no call, no header and no wire format changes.
   code. In words: "the device reported an error this program does not know (number 12)", and of a write or a call ": it may have been
   done". The numbers reach you as they came, so a `switch` over a `Status` of a device needs its `default`. The next number that a
   device learns costs no program its connection.
-- **The command line tool** says "was not written" and "was not run" only where that is certain, and otherwise ": it may have been done". Its exit codes
-  are as they were. An `RpcError` in JavaScript has the same words.
+- **The command line tool** says "was not written" and "was not run" only where that is certain, and otherwise ": it may have been done". What ran and
+  failed there "failed on the device". A value that the device holds already is not sent: the tool says so and goes on, with exit code 0, where it was "the
+  request is not valid" and 1; so a write in doubt is settled by writing it again. An `RpcError` in JavaScript has the same words.
 - A rename that the device has no room for, or cannot take or save now, says so. After a number without a name the name is read back before
   "not renamed" is said. A subscription that the device refuses has these words too.
 - A `switch` over `resource::Status` without a `default` does not compile with `-Werror` until it names the two.
