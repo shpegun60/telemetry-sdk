@@ -98,8 +98,8 @@ for (const [name, heartbeat] of [[ 'changed-1.bin', false ], [ 'changed-2.bin', 
 }
 equal(push.decodePushItems(push.decodePush(file('changed-2.bin')).body, changed.ids,
                            push.SubscriptionMode.Changed)
-          .items.map(item => item.id),
-      [ flag ], 'the changed Field alone');
+          .items.map(item => [item.id, item.index]),
+      [ [ flag, 2 ] ], 'the changed Field alone, and its place');
 ++checks;
 assert.throws(() => push.decodePushItems(push.decodePush(file('changed-2.bin')).body, [ voltage ],
                                          push.SubscriptionMode.Changed),
@@ -136,13 +136,6 @@ const wideEvent = wide.onPush(file('wide-1.bin'));
 equal(wideEvent.status, push.PushStatus.Ok, 'the push of 40 is ours');
 equal(wideEvent.items.map(item => ({id : item.id, payload : hex(item.payload)})),
       expect['wide-1.bin'].items, 'all 40 Fields, in order, across the batch of 32');
-
-// A device that offers lists, since SDK 1.8.0, is polled: this module says that it is no
-// capability of its own.
-equal(file('capability-lists.bin').length, 28, 'a device of SDK 1.8.0');
-assert.throws(() => push.decodeSubscribeCapability(file('capability-lists.bin')),
-              /Subscribe capability length/, 'offers lists, which this runtime does not take');
-++checks;
 
 // A device says what one request to it can name, and a subscriber given that
 // refuses more before it is sent.

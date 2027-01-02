@@ -18,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SOURCES = ['lib/telemetry/DeviceSources.cpp']
 FLOOR = 58
+LISTS_FLOOR = 68
 
 
 def main():
@@ -48,6 +49,15 @@ def main():
          '-Ilib/boost_pfr/include', '-Ilib/magic_enum', HERE / 'Golden.cpp', *SOURCES, '-o', program], 'build')
     run([program, out], 'golden')
     text = run([node, HERE / 'Check.mjs', ROOT / 'web' / 'push.js', ROOT / 'web' / 'telemetry.js', out], 'check')
+    lists = out / ('lists' + ('.exe' if os.name == 'nt' else ''))
+    run([compiler, '-std=c++20', '-Wall', '-Wextra', '-Werror', '-pedantic-errors', '-O2', '-Ilib',
+         '-Ilib/boost_pfr/include', '-Ilib/magic_enum', HERE / 'Lists.cpp', *SOURCES, '-o', lists], 'build-lists')
+    run([lists, out], 'lists')
+    text += run([node, HERE / 'Lists.mjs', ROOT / 'web' / 'push.js', ROOT / 'web' / 'telemetry.js', out], 'check-lists')
+    run([lists, out, 'back'], 'lists-back')
+    found = re.findall(r'Lists web: (\d+) checks, 0 failures', text)
+    if len(found) != 1 or int(found[0]) < LISTS_FLOOR:
+        raise SystemExit('push web check of lists failed:\n' + text)
     found = re.findall(r'Push web: (\d+) checks, 0 failures', text)
     if len(found) != 1 or int(found[0]) < FLOOR:
         raise SystemExit('push web check failed:\n' + text)

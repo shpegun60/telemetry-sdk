@@ -698,7 +698,32 @@ export function parseDescriptor(input, overrides = {}) {
         endpoints: endpoints.map(rows => new Map(rows.map(row => [row.id, row]))),
         header: bytes.slice(0, 64)
     });
+    parsedModels.delete(fingerprint);
+    parsedModels.set(fingerprint, model);
+    if (parsedModels.size > 8)
+        parsedModels.delete(parsedModels.keys().next().value);
     return model;
+}
+// The descriptions parsed on this page, each once and the newest last; no more than a few.
+const parsedModels = new Map();
+// A value's width is in the description and not in an id. Who has ids alone finds it here
+// (push.js): by the model given, or by every one that this page has parsed.
+/**
+ * How many bytes the value of each of these Fields has; undefined when no description parsed
+ * here has them all, or two that do say otherwise. May still change.
+ */
+export function fieldBytes(ids, model) {
+    let known;
+    for (const one of model ? [model] : parsedModels.values()) {
+        const fields = schemas.get(one)?.endpoints[0];
+        const bytes = ids.map(id => one.types[fields?.get(id)?.typeId ?? 0].wireBytes);
+        if (bytes.includes(0))
+            continue;
+        if (known && bytes.some((width, i) => width !== known[i]))
+            return undefined;
+        known = bytes;
+    }
+    return known;
 }
 // Type names are unique in a descriptor, so a name is a key. An unnamed type
 // (and every array, scalar and Void) has no name and is never found.

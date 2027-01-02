@@ -10,12 +10,11 @@
  * client make them; and the pushes of both subscriptions - one missed
  * behind a busy transmitter included - with expect.txt naming each push's
  * session, sequence and items (id and value bytes in hex). Two endpoints held to
- * as many Fields as a request of 512 and of 128 bytes names write their capabilities,
- * and so does a DeviceServer, which offers lists: the web runtime polls it.
+ * as many Fields as a request of 512 and of 128 bytes names write their capabilities.
+ * This is the form before SDK 1.8.0; Lists.cpp has the one since.
  */
 
 #include <integration/encoded/Subscription.hpp>
-#include <integration/tcp/DeviceServer.hpp>
 #include <resource/protocol/Packets.hpp>
 #include <telemetry/Telemetry.hpp>
 
@@ -54,9 +53,6 @@ constexpr auto fields(std::index_sequence<I...>)
 
 inline constexpr ts::Model model{fields(std::make_index_sequence<40>{})};
 } // namespace wide
-
-// A device that offers lists.
-inline telemetry::integration::tcp::DeviceServer<wide::model, {.pushFields = 40}> listing;
 
 static std::string folder;
 static FILE* expect = nullptr;
@@ -190,9 +186,6 @@ int main(int argc, char** argv)
 		(void)table.view().read(0, 0, capability);
 		save(most == 118 ? "capability-512.bin" : "capability-128.bin", capability);
 	}
-	std::array<std::byte, 64> lists{};
-	const auto read = listing.files().read(4, 0, lists);
-	save("capability-lists.bin", std::span(lists).first(read.written));
 	std::printf("Push web golden: written\n");
 	return 0;
 }

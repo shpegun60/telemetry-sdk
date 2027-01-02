@@ -1,3 +1,4 @@
+import { type RuntimeSchema } from './telemetry.js';
 export declare const subscribePath: "/telemetry/subscribe.bin";
 export declare const SubscriptionMode: Readonly<{
     readonly Off: 0;
@@ -25,6 +26,12 @@ export interface SubscribeCapability {
     readonly maxLeaseMs: number;
     readonly pushBytes: number;
     readonly modes: number;
+    /** How many lists at once, for a device since SDK 1.8.0; absent for one built before. */
+    readonly lists?: number;
+    /** The longest piece of a list in one write. */
+    readonly pieceBytes?: number;
+    /** The largest Field of which a member or an element may be pushed. */
+    readonly partBytes?: number;
 }
 /** What a host writes: heartbeatMs only for Changed, at least the period. */
 export interface Subscription {
@@ -33,6 +40,37 @@ export interface Subscription {
     readonly heartbeatMs?: number;
     readonly leaseMs: number;
     readonly ids: readonly number[];
+    /**
+     * The description that says how wide these Fields are, which a list has to know; needed only
+     * where a page has parsed two that differ. May still change.
+     */
+    readonly model?: RuntimeSchema;
+}
+/**
+ * One value to watch: some bytes of a Field's value. watchItems() makes them; decode a
+ * payload with decodeValue(model, item.typeId, payload). May still change.
+ */
+export interface WatchItem {
+    readonly id: number;
+    readonly first: number;
+    readonly bytes: number;
+    /** The bytes of the whole Field. */
+    readonly of: number;
+    readonly typeId: number;
+}
+/** The same as Subscription by items, members and elements among them. May still change. */
+export interface ListSubscription extends Omit<Subscription, 'ids' | 'model'> {
+    readonly items: readonly WatchItem[];
+}
+/** A Field as the generator writes it: adc.channel1.Gain. */
+export interface WatchedField {
+    readonly id: number;
+    readonly path: string;
+    readonly valueTypeId: number;
+    readonly read: {
+        readonly responseBytes: number;
+        readonly readManyScalar?: number;
+    };
 }
 export interface PushFrame {
     readonly session: number;
@@ -44,6 +82,8 @@ export interface PushItem {
     readonly id: number;
     readonly status: number;
     readonly payload: Uint8Array;
+    /** Its place among the ids or items of the subscription. May still change. */
+    readonly index: number;
 }
 export interface PushItems {
     readonly items: readonly PushItem[];
@@ -57,7 +97,10 @@ export type PushEvent = {
     readonly sequence: number;
     /** Pushes lost or skipped since the last one taken. */
     readonly missed: number;
+    /** Nothing changed: of a device built before SDK 1.8.0. One since sends all values then. */
     readonly heartbeat: boolean;
+    /** The device's own milliseconds as it read the values, since SDK 1.8.0. */
+    readonly deviceMs?: number;
 };
 export declare function decodeSubscribeCapability(input: PushBytesInput): SubscribeCapability;
 export declare function encodeSubscription(subscription: Subscription): Uint8Array;
@@ -65,7 +108,16 @@ export declare function encodeSubscription(subscription: Subscription): Uint8Arr
 export declare function isPush(input: PushBytesInput): boolean;
 export declare function decodePush(input: PushBytesInput): PushFrame;
 export declare function decodePushItems(input: PushBytesInput, ids: readonly number[], mode: SubscriptionModeValue): PushItems;
-/** The host's half of one subscription; one u32 millisecond clock. */
+/**
+ * The values at these paths, for PushSubscriber.start({items, ...}): "adc/Ua",
+ * "scope/Samples[3]", or Fields of generated code. Throws, naming the path. May still change.
+ */
+export declare function watchItems(model: RuntimeSchema, paths: readonly string[]): readonly WatchItem[];
+export declare function watchItems(fields: readonly WatchedField[]): readonly WatchItem[];
+/**
+ * The host's half of one watch; one u32 millisecond clock. Send what due() gives in its order: a
+ * long list is several writes, one each time it is asked.
+ */
 export declare class PushSubscriber {
     #private;
     start(subscription: Subscription, session: number, fileIndex: number): boolean;
@@ -75,10 +127,18 @@ export declare class PushSubscriber {
      * shorter than its own or a lease outside its bounds.
      */
     start(subscription: Subscription, session: number, fileIndex: number, capability: SubscribeCapability): boolean;
+    /** By items of watchItems(), members and elements too. May still change. */
+    start(subscription: ListSubscription, session: number, fileIndex: number, capability: SubscribeCapability): boolean;
     stop(): void;
+    /**
+     * The device's answer to the last write was not Ok. The lease of a list that it knows no
+     * more: the list is due once again, and the watch goes on.
+     */
     refused(): void;
     get running(): boolean;
     get subscription(): Subscription | null;
+    /** Why start() gave false, in words; '' when it did not. May still change. */
+    get problem(): string;
     /** The subscribe.bin Resource WRITE to send now, or null. */
     due(now: number): Uint8Array | null;
     sent(now: number): void;

@@ -1,0 +1,206 @@
+// push.js on a device that offers lists: the bytes of Lists.cpp, and bytes for it. MIT.
+import assert from 'node:assert/strict';
+import {readFileSync, writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+const load = name => import(pathToFileURL(process.argv[name]).href);
+const push = await load(2), {decodeValue, parseDescriptor} = await load(3);
+const folder = process.argv[4];
+const file = name => new Uint8Array(readFileSync(join(folder, name)));
+const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+const {PushStatus, PushSubscriber, SubscriptionMode, watchItems} = push;
+let checks = 0;
+const equal = (actual, expected, what) => {
+	++checks;
+	assert.deepEqual(actual, expected, what);
+};
+const session = 0x51, index = 4;
+
+const capability = push.decodeSubscribeCapability(file('lists-capability.bin'));
+equal(capability, {
+	maxItems : 40,
+	minPeriodMs : 10,
+	minLeaseMs : 500,
+	maxLeaseMs : 60000,
+	pushBytes : 400,
+	modes : 3,
+	lists : 1,
+	pieceBytes : 112,
+	partBytes : 2048
+},
+      'what the device offers');
+for (const at of [ 0, 4, 5, 20, 22 ]) {
+	const bad = file('lists-capability.bin');
+	bad[at] = bad[at + 1] = at === 5 ? 2 : 0;
+	++checks;
+	assert.throws(() => push.decodeSubscribeCapability(bad), /Subscribe capability/, `byte ${at}`);
+}
+
+// What C++ took of each push.
+const expected = Object.fromEntries(
+    readFileSync(join(folder, 'lists.txt'), 'utf8').trim().split('\n').map(line => {
+	    const [name, sequence, deviceMs, ...items] = line.trim().split(' ');
+	    return [
+		    name, {
+			    sequence : Number(sequence),
+			    deviceMs : Number(deviceMs),
+			    items : items.map(item => {
+				    const [index, status, payload] = item.split(':');
+				    return {index : Number(index), status : Number(status), payload};
+			    })
+		    }
+	    ];
+    }));
+const took = (subscriber, name, missed) => {
+	const event = subscriber.onPush(file(name)), wanted = expected[name];
+	equal([ event.status, event.sequence, event.deviceMs, event.missed, event.heartbeat ],
+	      [ PushStatus.Ok, wanted.sequence, wanted.deviceMs, missed, false ], name);
+	equal(event.items.map(({index, status, payload}) => ({index, status, payload : hex(payload)})),
+	      wanted.items, name + ' items');
+	return event;
+};
+// Everything that is due, held against the files of C++ byte for byte; returned as written.
+const writes = (subscriber, name, count, now) => {
+	const made = [];
+	for (let packet = subscriber.due(now); packet; packet = subscriber.due(now)) {
+		equal(hex(packet), hex(file(`${name}-${made.length}.bin`)), `${name}, write ${made.length}`);
+		made.push(packet);
+		subscriber.sent(now);
+	}
+	equal(made.length, count, `${name} in ${count}`);
+	return made;
+};
+
+// ---- Before the description is parsed nobody knows how wide a Field is ----
+const every = {mode : SubscriptionMode.Every, periodMs : 100, leaseMs : 2000};
+const byIds = new PushSubscriber();
+equal(byIds.start({...every, ids : [ 0, 4 ]}, session, index, capability), false, 'no widths yet');
+equal(/how wide/.test(byIds.problem) && byIds.due(0) === null, true, 'and it says so');
+
+const model = parseDescriptor(file('lists-descriptor.bin'));
+const paths =
+    [ 'm/Speed', 'm/Frame.Volt', 'm/Frame.Raw[3]', 'm/Many[299]', 'm/Mode', 'm/Sensor' ];
+const mixed = watchItems(model, paths);
+const subscriber = new PushSubscriber();
+equal(subscriber.start({...every, items : mixed}, session, index, capability), true,
+      subscriber.problem);
+writes(subscriber, 'mixed', 1, 1000);
+const first = took(subscriber, 'mixed-push-1.bin', 0);
+equal(first.items.map(item => decodeValue(model, mixed[item.index].typeId, item.payload)),
+      [ 1.5, 230.5, 4, 0, 1, 77 ], 'decoded by the items\' types');
+took(subscriber, 'mixed-push-2.bin', 0);
+took(subscriber, 'mixed-push-5.bin', 2);
+equal(subscriber.onPush(file('mixed-push-2.bin')).status, PushStatus.Stale, 'one of before');
+const [lease] = writes(subscriber, 'lease', 1, 2000);
+
+// One byte changed anywhere, and nothing of it is shown; three in a row, and the list goes again.
+const damaged = at => {
+	const frame = file('mixed-push-5.bin');
+	frame[at] ^= 1;
+	return frame;
+};
+const shown = Array.from({length : file('mixed-push-5.bin').length}, (_, at) => {
+	const one = new PushSubscriber();
+	one.start({...every, items : mixed}, session, index, capability);
+	one.sent(0);
+	return one.onPush(damaged(at)).status;
+}).filter(status => status === PushStatus.Ok);
+equal(shown.length, 0, 'a damaged push');
+for (const at of [ 45, 46 ])
+	equal([ subscriber.onPush(damaged(at)).status, subscriber.due(2001) ],
+	      [ PushStatus.Malformed, null ], 'dropped');
+subscriber.onPush(damaged(47));
+equal(hex(subscriber.due(2001)), hex(file('mixed-0.bin')), 'after three the whole list');
+subscriber.sent(2001);
+// The device knows the list no more and refuses its lease: the list again, and the watch goes on.
+subscriber.due(3100);
+subscriber.sent(3100);
+subscriber.refused();
+equal([ subscriber.running, hex(subscriber.due(3100)) ], [ true, hex(file('mixed-0.bin')) ],
+      'a lease refused');
+subscriber.sent(3100);
+subscriber.refused();
+equal([ subscriber.running, subscriber.due(9000) ], [ false, null ], 'a list refused ends it');
+subscriber.start({...every, items : mixed}, session, index, capability);
+subscriber.sent(0);
+subscriber.stop();
+const [stop] = writes(subscriber, 'stop', 1, 1);
+
+// ---- Only what changed, in pieces ----
+const row = watchItems(model, Array.from({length : 40}, (_, i) => `m/Many[${i}]`));
+const changed = {mode : SubscriptionMode.Changed, periodMs : 50, heartbeatMs : 1000, leaseMs : 5000};
+equal(subscriber.start({...changed, items : row}, session, index, capability), true,
+      subscriber.problem);
+const pieces = writes(subscriber, 'row', 5, 3000);
+took(subscriber, 'row-push-1.bin', 0);
+equal(took(subscriber, 'row-push-2.bin', 0).items.map(item => item.index), [ 3, 39 ], 'two of forty');
+equal(took(subscriber, 'row-push-3.bin', 0).items.length, 40, 'a heartbeat has all of them');
+subscriber.sent(3000 + 2500);
+const renewal = subscriber.due(20000);
+
+// ---- The page of before, by ids, unchanged: what comes has ids, statuses and bytes ----
+const [speed, sensor] = [ 'm/Speed', 'm/Sensor' ].map(path => watchItems(model, [ path ])[0].id);
+const before = new PushSubscriber();
+equal(before.start({...every, ids : [ speed, sensor ]}, session, index, capability), true,
+      before.problem);
+equal(hex(before.due(0).subarray(36)), hex(new Uint8Array(new Uint32Array(
+                                           [ speed, 0, 4, sensor, 0, 4 ]).buffer)),
+      'whole Fields, by the widths of the description');
+
+// ---- Refused, in words, and nothing is sent ----
+const refused = (what, subscription, words, offer = capability) => {
+	const one = new PushSubscriber();
+	equal([ one.start(subscription, session, index, offer), one.due(0) ], [ false, null ], what);
+	equal(words.test(one.problem), true, `${what}: ${one.problem}`);
+};
+refused('more than it takes', {...every, items : [...row, ...mixed]}, /does not offer/);
+refused('a short period', {...every, periodMs : 9, items : row}, /does not offer/);
+refused('no heartbeat', {...changed, heartbeatMs : 0, items : row}, /not a watch/);
+refused('a large push', {...every, items : row}, /take a push of 211 bytes/, {...capability, pushBytes : 210});
+refused('a large Field', {...every, items : row}, /up to 1000 bytes/, {...capability, partBytes : 1000});
+const old = push.decodeSubscribeCapability(file('capability.bin'));
+refused('members on a device of before', {...every, items : mixed}, /before SDK 1\.8\.0/, old);
+equal(new PushSubscriber().start({...every, items : watchItems(model, [ 'm/Speed' ])}, session, 0, old),
+      true, 'whole Fields go there');
+const thrown = (items, words) => {
+	++checks;
+	assert.throws(items, words);
+};
+thrown(() => watchItems(model, [ 'm/Speet' ]), /^Error: No endpoint at path "m\/Speet"$/);
+thrown(() => watchItems(model, [ 'm/Many[300]' ]), /^Error: No member at path "m\/Many\[300\]"$/);
+thrown(() => watchItems(model, [ 'm/Frame' ]), /"m\/Frame" is not pushed/);
+thrown(() => watchItems(model, [ 'm/Start' ]), /"m\/Start" is a Command/);
+thrown(() => watchItems(model, [ 'm/Many[1]', 'm/Many[1]' ]), /is in the watch already/);
+// A Field of generated code, whole.
+const generated = {id : speed, path : 'm/Speed', valueTypeId : 10, read : {responseBytes : 4, readManyScalar : 10}};
+equal(watchItems([ generated ]), [ {id : speed, first : 0, bytes : 4, of : 4, typeId : 10} ], 'generated');
+thrown(() => watchItems([ {...generated, read : {responseBytes : 24}} ]), /"m\/Speed" is not pushed/);
+
+// ---- And back: this side's writes, and a push that it makes with a CRC-32 of its own ----
+const crc32 = (crc, bytes) => bytes.reduce((sum, byte) => {
+	sum ^= byte;
+	for (let bit = 0; bit < 8; ++bit)
+		sum = (sum >>> 1) ^ (sum & 1 ? 0xedb88320 : 0);
+	return sum >>> 0;
+}, crc >>> 0);
+const made = new Uint8Array(32 + 9 + 1 + 1 + 6), view = new DataView(made.buffer);
+made.set([ 0x54, 0x45, 0x51, 0x31, 1, 2, 8 ]);
+view.setUint32(8, session, true);
+view.setUint32(12, 9, true);
+view.setUint32(20, made.length - 32, true);
+view.setUint32(36, 123456, true);
+made.set([ 3, 0b100100, 0b0100, 0xcd, 0xab ], 40); // presence and states; places 2 and 5, 5 unavailable
+const list = crc32(crc32(0xffffffff, [ session, 0, 0, 0, 0 ]), file('mixed-0.bin').subarray(36));
+view.setUint32(32, ~crc32(crc32(list, made.subarray(0, 32)), made.subarray(36)) >>> 0, true);
+pieces.forEach((piece, i) => writeFileSync(join(folder, `js-row-${i}.bin`), piece));
+writeFileSync(join(folder, 'js-lease.bin'), renewal);
+writeFileSync(join(folder, 'js-stop.bin'), stop);
+writeFileSync(join(folder, 'js-push.bin'), made);
+equal(lease.length, 28, 'a lease is twelve bytes');
+const reader = new PushSubscriber();
+reader.start({...every, items : mixed}, session, index, capability);
+reader.sent(0);
+equal(reader.onPush(made).items.map(({index, status}) => [index, status]), [ [ 2, 0 ], [ 5, 3 ] ],
+      'push.js takes it, too');
+console.log(`Lists web: ${checks} checks, 0 failures`);
