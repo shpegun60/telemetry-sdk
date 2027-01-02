@@ -237,7 +237,7 @@ def main():
             report["executions"].append(dict(name="arm-large-stack-" + optimization, checks=1))
 
     def declared_limits():
-        """Units, ranges, steps and defaults as constants (tests/codegen/limits.py)."""
+        """Units, ranges, steps, decimals, defaults and questions as constants (tests/codegen/limits.py)."""
         import limits
         from tools.telemetry_codegen.cli import publish, render
         from tools.telemetry_codegen.schema import load_schema
@@ -284,7 +284,7 @@ def main():
         counted([compile_program(HERE / "Limits.cpp", "limits-usage", both, work / "device"),
                  work / "numbers.txt"], "limits-usage")
         for number, pattern in enumerate((r"Uptime_", r"spare_", r"range\W.*Temperature_|Temperature_\W.*range",
-                                          r"unit\W.*Level_|Level_\W.*unit"), 1):
+                                          r"unit\W.*Level_|Level_\W.*unit", r"Reset_"), 1):
             refused([*flags, *both, "-I" + str(work / "device/cpp"), f"-DCODEGEN_UNDECLARED={number}",
                      "-fsyntax-only", HERE / "Limits.cpp"], f"negative-limits-undeclared-{number}",
                     r"error: .*(" + pattern + ")")

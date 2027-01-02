@@ -2,8 +2,8 @@
 """Random models with every option, held to an encoder that is not the library's.
 
 Each model is a tree of groups with Fields of numbers, bools, enums, arrays, nested arrays and structs, on
-variables, read-only or as a setting, with range(), unit(), defaultValue() and step() in any order and some
-written twice; the structs say limits of their members. What the C++ descriptor carries has to be, byte for
+variables, read-only or as a setting, with range(), unit(), defaultValue(), step() and decimals() in any order
+and some written twice; the structs say limits of their members; some groups have a Command or a Service, which ask or do not. What the C++ descriptor carries has to be, byte for
 byte, what this file makes of the same choices. The models are only compiled: marked() puts a packed
 descriptor into the object file behind a mark, and marks() finds it there.
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
@@ -176,7 +176,7 @@ def limits(rng, kind):
 
 def make_struct(rng, name, kinds, out):
     """One struct with its initialisers and, mostly, limits of its members; its attribute area."""
-    members, written, items = [], [], {1: {}, 2: {}, 3: {}, 4: {}}
+    members, written, items = [], [], {1: {}, 2: {}, 3: {}, 4: {}, 6: {}}
     defaults = rng.choice(['none', 'all', 'some'])
     named = []
     for index in range(rng.randint(1, 9)):
@@ -195,6 +195,10 @@ def make_struct(rng, name, kinds, out):
             if rng.random() < 0.4:
                 written.append('telemetry::step("%s", %s)' % (member, write(step)))
                 items[4][index] = kind.number.encode(step)
+            if kind.number.floating and rng.random() < 0.4:
+                shown = rng.randint(0, 9)
+                written.append('telemetry::decimals("%s", %d)' % (member, shown))
+                items[6][index] = bytes([shown])
         value = kind.pick(rng, *bounds)
         members.append((member, kind, value))
         if defaults == 'all' or defaults == 'some' and rng.random() < 0.5:
@@ -244,6 +248,10 @@ def make_field(rng, name, variable, kinds, out):
             options.append(['.step(%s)' % write(value) for value in ([1] if rng.random() < 0.3 else []) + [step]]
                            if not kind.number.floating else ['.step(%s)' % write(step)])
             area[4] = encode(step)
+        if kind.number.floating and rng.random() < 0.4:
+            values = [rng.randint(0, 9) for _ in range(rng.choice([1, 1, 2]))]
+            options.append(['.decimals(%d)' % value for value in values])
+            area[6] = bytes([values[-1]])
     if not isinstance(kind, Struct) and rng.random() < 0.5:
         values = [kind.pick(rng, *bounds) for _ in range(rng.choice([1, 1, 2]))]
         options.append(['.defaultValue(%s)' % kind.write(value) for value in values])
@@ -260,7 +268,7 @@ def make_field(rng, name, variable, kinds, out):
 def make_batch(seed, first, count):
     """A source with count models, and for each what its Fields and its structs have to say."""
     rng = random.Random(seed)
-    out = [MARKED, 'namespace ts = telemetry;\n']
+    out = [MARKED, 'namespace ts = telemetry;\ninline void done() noexcept {}\n']
     for name, code, entries in ENUMS:
         out.append('enum class %s : %s { %s };\n' % (name, dict((c, n) for n, c in INTEGERS)[code], ', '.join(
             '%s = %d' % entry for entry in entries.items())))
@@ -283,6 +291,12 @@ def make_batch(seed, first, count):
                 form, kind, area = make_field(rng, own, 'v%d_%d' % (index, len(fields)), kinds, out)
                 fields.append((path + '/' + own, kind, area))
                 items.append(form)
+            # Each asks or not for itself: a Command that does beside a Service that does not, and the other way.
+            for form, own in (('ts::command<&done>("%s")', 'call'), ('ts::service<&done>("%s")', 'serve')):
+                if rng.random() < 0.4:
+                    text = rng.choice([None, None, '', 'Sure?', 'The pump stops: 0 \u00b0C.', 'x' * 120])
+                    items.append(form % own + ('' if text is None else '.ask("%s")' % text))
+                    fields.append((path + '/' + own, None, () if text is None else ((5, text.encode()),)))
             inner = [group('g%d' % number, path + '/g%d' % number, depth + 1)
                      for number in range(rng.randint(0, 2) if depth < 3 else 0)]
             rows = [*items, *inner]
@@ -308,12 +322,13 @@ def structs_of(kind):
 def compare(data, fields):
     """How many attribute areas a descriptor has as they have to be; anything else is an error."""
     model = parser.parse(data)
-    found = {parser.endpoint_path(model, 0, item): item.get('attributes', ()) for item in model['endpoints'][0]}
+    found = {parser.endpoint_path(model, category, item): item.get('attributes', ())
+             for category in range(3) for item in model['endpoints'][category]}
     wanted = {path: area for path, _, area in fields}
     assert found == wanted, [(path, found.get(path), wanted.get(path)) for path in found.keys() | wanted.keys()
                              if found.get(path) != wanted.get(path)][:3]
     types = {item['name']: item.get('attributes', ()) for item in model['types'] if item['kind'] == 3}
-    structs = {kind.cxx: kind.area for _, field, _ in fields for kind in structs_of(field)}
+    structs = {kind.cxx: kind.area for _, field, _ in fields if field for kind in structs_of(field)}
     assert types == structs, (types, structs)
     return len(wanted) + len(structs)
 

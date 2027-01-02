@@ -38,6 +38,14 @@ header telemetry-resource_adapter/integration/encoded/ListEndpoint.hpp
 
 # In ValueLimits.hpp, without a line of its own: TypeReflection<T>::initial. Only generated code has it so far.
 
+# How many decimals are shown, and what a person is asked before a Command: until telemetry-ux shows the one and asks
+# the other, and a device that is used says them. Without a line of their own: decimals() of a Field and
+# telemetry::decimals() of a member; ask() of a Command and a Service; ValueLimits::decimals, hasDecimals(), AskBefore and
+# askBefore() in RuntimeSchema.hpp; the constants decimals and ask of generated code, and inspect's columns of these names.
+dts ./web/telemetry.d.ts export interface ValueLimits { > readonly decimals?: number;
+dts ./web/telemetry.d.ts export interface AskBefore *
+dts ./web/telemetry.d.ts export interface RuntimeCommand extends EndpointBase { > readonly ask?: AskBefore;
+
 # The types of the device in such a program, for the same reason. In ConnectionSession.hpp: setTypes(),
 # types(), RefusedDevice and refusedDevice(). Without a line in the listing: the CMake command
 # telemetry_device_types(), the generator's --qt-session, and the class it makes, <name>::Device.

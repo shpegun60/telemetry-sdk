@@ -1,5 +1,5 @@
 // Generated from a validated Telemetry Descriptor v3. Do not edit.
-// Descriptor SHA-256: 0e96ccc5e69ac7d0f5da6b83ca2eadbef6a2036182a9a65e4ee2988484781253
+// Descriptor SHA-256: db1088135052f67964081858558f22fd98e08f5e3de939570dbed81eaba8a339
 // SPDX-License-Identifier: MIT
 #pragma once
 
@@ -66,11 +66,13 @@ struct Config {
         static constexpr ::device_api::detail::Range_<Type_10> range{-1.5f, 10.0f};
         static constexpr std::string_view unit{"V/V"};
         static constexpr Type_10 step = 0.5f;
+        static constexpr int decimals = 1;
         static constexpr Type_13 defaultValue{{1.0f, 2.0f, 3.0f}};
     };
     Type_11 setpoint;
     struct setpoint_ {
         static constexpr std::string_view unit{"\302\260C"};
+        static constexpr int decimals = 3;
     };
     Type_8 counter;
     struct counter_ {
@@ -128,6 +130,7 @@ struct Reading {
     struct voltage_ {
         static constexpr ::device_api::detail::Range_<Type_10> range{0.0f, 300.0f};
         static constexpr std::string_view unit{"V"};
+        static constexpr int decimals = 1;
     };
     Type_18 windows;
 };

@@ -4,8 +4,8 @@ The validated schema is used only while generating source. Runtime code has no
 descriptor graph, native offset table, allocation or transport state machine.
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 """
-from ..parser import LIMIT_KEYS, attribute_tag_class
-from .limits import cpp_constants, cpp_includes, cpp_range
+from ..parser import SDK_TAGS, attribute_tag_class
+from .limits import cpp_ask, cpp_constants, cpp_includes, cpp_range
 
 SCALARS = {
     1: "bool", 2: "std::uint8_t", 3: "std::int8_t", 4: "std::uint16_t",
@@ -222,6 +222,9 @@ def _endpoints(schema):
     if any(schema.field_limits(endpoint) for endpoint in schema.endpoints):
         rows.append("// Gain_ is what the device declares for the Field Gain: Gain_::unit. A struct Field has it\n"
                     "// beside the members of its type. Advice: nothing here checks a value against it.\n")
+    if any(schema.ask(endpoint) is not None for endpoint in schema.endpoints):
+        rows.append("// Reset_::ask says that a person is asked before Reset is called, with the device's sentence\n"
+                    "// or an empty one. Your program asks: nothing here does, and the device carries out what comes.\n")
     members = {}
     for endpoint, group, symbol in zip(schema.endpoints, schema.api_group_of, schema.api_symbols):
         members.setdefault(group, []).append((endpoint, symbol))
@@ -230,6 +233,7 @@ def _endpoints(schema):
         for endpoint, symbol in members.get(group.index, ()):
             rows.append(_endpoint_constant(schema, endpoint, symbol))
             rows.append(cpp_constants(schema, endpoint.value_type, schema.field_limits(endpoint), symbol, "detail::"))
+            rows.append(cpp_ask(schema.ask(endpoint), symbol))
         rows.append(f"}} // namespace {group.qualified}\n")
     rows.append(f"}} // namespace {schema.namespace}\n")
     body = "".join(rows)
@@ -498,7 +502,7 @@ ATTRIBUTE_CLASSES = {"advisory": "SDK advisory", "application": "application"}
 
 
 def _bindings_refusal(foreign):
-    """Attributes beside the value limits: a native model has no way to write them."""
+    """Attributes beside the SDK's own: a native model has no way to write them."""
     first = {}
     for attribute in foreign:
         first.setdefault(attribute["tag"], attribute)
@@ -530,6 +534,8 @@ def _member_limits(schema, type_id):
             items.append(f'unit("{name}", {constant}unit)')
         if "step" in limits:
             items.append(f'step("{name}", {constant}step)')
+        if "decimals" in limits:
+            items.append(f'decimals("{name}", {constant}decimals)')
     with_default = [name for name, limits in members if "default" in limits]
     rows = [f"    using Struct = ::{schema.namespace}::{_type(type_id)};\n"]
     if with_default:
@@ -543,12 +549,12 @@ def _member_limits(schema, type_id):
 
 
 def _telemetry_bindings(schema, reachable):
-    foreign = [attribute for attribute in schema.attributes if attribute["tag"] not in LIMIT_KEYS]
+    foreign = [attribute for attribute in schema.attributes if attribute["tag"] not in SDK_TAGS]
     if foreign:
         return _bindings_refusal(foreign)
     # Every enum and struct carries its exact wire name, or explicitly none, and a struct
     # the limits of its members, so a native model built from these DTOs re-emits the input
-    # descriptor. The limits of a Field's own value are options of that model.
+    # descriptor. The limits of a Field's own value, and ask() of a Command, are options of that model.
     limits = {index: _member_limits(schema, index) for index in reachable if schema.types[index]["kind"] == 3}
     rows = ["// Generated optional Telemetry Codec interoperability. SPDX-License-Identifier: MIT\n",
             "#pragma once\n#include \"Types.hpp\"\n#include <telemetry/reflection/Enum.hpp>\n"

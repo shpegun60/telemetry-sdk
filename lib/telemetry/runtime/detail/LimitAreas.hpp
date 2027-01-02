@@ -1,12 +1,12 @@
 /*
  * @file LimitAreas.hpp
- * @brief Validation and lookup of the Range, Unit and Default attributes in a parsed descriptor.
+ * @brief Validation and lookup of the value limits, Decimals and Ask in a parsed descriptor.
  * @author Ruslan Kovtun (shpegun60), codexAi
  * SPDX-License-Identifier: MIT
  *
  * An attribute area is first checked for its shape (SchemaReader::done);
- * these functions then check the three SDK tags against the record that
- * carries them (WireV3 "Value limits") and find one value's items again on
+ * these functions then check the SDK's tags against the record that carries
+ * them (WireV3 "Value limits" and "Ask") and find one value's items again on
  * request. Nothing allocates: the parsed types, members and enum entries and
  * the descriptor bytes are borrowed.
  */
@@ -29,7 +29,17 @@ inline constexpr std::uint8_t rangeTag = 0x01;
 inline constexpr std::uint8_t unitTag = 0x02;
 inline constexpr std::uint8_t defaultTag = 0x03;
 inline constexpr std::uint8_t stepTag = 0x04;
+inline constexpr std::uint8_t askTag = 0x05;
+inline constexpr std::uint8_t decimalsTag = 0x06;
 inline constexpr std::size_t maxUnitBytes = 32;
+inline constexpr std::size_t maxAskBytes = 120;
+inline constexpr unsigned maxDecimals = 9;
+
+// The tags that say something of a value, on a Field's or a struct's record.
+[[nodiscard]] constexpr bool valueTag(std::uint8_t tag) noexcept
+{
+	return (tag >= rangeTag && tag <= stepTag) || tag == decimalsTag;
+}
 
 [[nodiscard]] inline std::uint64_t littleEndian(std::span<const std::byte> bytes) noexcept
 {
@@ -156,21 +166,14 @@ inline constexpr std::size_t maxUnitBytes = 32;
 	}
 }
 
-// A Unit item: u32 length 1..32, UTF-8 without a control character. Returns
-// the item's size, or 0 when it is not one.
-[[nodiscard]] inline std::size_t unitItem(std::span<const std::byte> bytes,
-                                          std::string_view* text = nullptr) noexcept
+// UTF-8 without a control character.
+[[nodiscard]] inline bool plainText(std::string_view data) noexcept
 {
-	if (bytes.size() < 4)
-		return 0;
-	const auto size = littleEndian(bytes.first(4));
-	if (size == 0 || size > maxUnitBytes || size > bytes.size() - 4)
-		return 0;
-	const auto* data = reinterpret_cast<const char*>(bytes.data() + 4);
+	const auto size = data.size();
 	for (std::size_t i = 0; i < size;) {
 		const auto lead = static_cast<unsigned char>(data[i++]);
 		if (lead < 0x20 || lead == 0x7f)
-			return 0;
+			return false;
 		if (lead < 0x80)
 			continue;
 		unsigned more = 0, low = 0x80, high = 0xbf;
@@ -185,23 +188,48 @@ inline constexpr std::size_t maxUnitBytes = 32;
 			low = lead == 0xf0 ? 0x90 : 0x80;
 			high = lead == 0xf4 ? 0x8f : 0xbf;
 		} else {
-			return 0;
+			return false;
 		}
 		if (more > size - i)
-			return 0;
+			return false;
 		for (unsigned k = 0; k < more; ++k) {
 			const auto next = static_cast<unsigned char>(data[i++]);
 			if (next < (k == 0 ? low : 0x80) || next > (k == 0 ? high : 0xbf))
-				return 0;
+				return false;
 		}
 	}
-	if (text)
-		*text = {data, static_cast<std::size_t>(size)};
-	return 4 + static_cast<std::size_t>(size);
+	return true;
 }
 
+[[nodiscard]] inline std::string_view textOf(std::span<const std::byte> bytes) noexcept
+{
+	return {reinterpret_cast<const char*>(bytes.data()), bytes.size()};
+}
+
+// A Unit item: u32 length 1..32, UTF-8 without a control character. Returns
+// the item's size, or 0 when it is not one.
+[[nodiscard]] inline std::size_t unitItem(std::span<const std::byte> bytes,
+                                          std::string_view* text = nullptr) noexcept
+{
+	if (bytes.size() < 4)
+		return 0;
+	const auto size = littleEndian(bytes.first(4));
+	if (size == 0 || size > maxUnitBytes || size > bytes.size() - 4)
+		return 0;
+	const auto unit = textOf(bytes.subspan(4, static_cast<std::size_t>(size)));
+	if (!plainText(unit))
+		return 0;
+	if (text)
+		*text = unit;
+	return 4 + unit.size();
+}
+
+// What itemSize() answers for bytes that are no item. Not 0: the default of a struct
+// without members has no byte, and a range of no byte is none.
+inline constexpr std::size_t noItem = ~std::size_t{0};
+
 // The items a value of one type carries in one tag, read from the front of
-// bytes: their size, or 0 when they do not parse or do not fit the type.
+// bytes: their size, or noItem when they do not parse or do not fit the type.
 [[nodiscard]] inline std::size_t itemSize(const LimitTypes& tables, std::uint8_t tag, TypeId id,
                                           std::span<const std::byte> bytes) noexcept
 {
@@ -209,32 +237,42 @@ inline constexpr std::size_t maxUnitBytes = 32;
 		const auto code = numberCode(tables, id);
 		const auto width = scalarBytes(code);
 		if (code == ScalarCode::Bool || bytes.size() < 2 * width)
-			return 0;
+			return noItem;
 		const auto low = bytes.first(width), high = bytes.subspan(width, width);
 		if (!finiteNumber(code, low) || !finiteNumber(code, high) ||
 		    compareNumbers(code, low, high) > 0)
-			return 0;
+			return noItem;
 		return 2 * width;
 	}
-	if (tag == unitTag)
-		return numberCode(tables, id) == ScalarCode::Bool ? 0 : unitItem(bytes);
+	if (tag == unitTag) {
+		const auto size = numberCode(tables, id) == ScalarCode::Bool ? 0 : unitItem(bytes);
+		return size == 0 ? noItem : size;
+	}
 	if (tag == stepTag) {
 		// One number of the value's type, finite and above zero.
 		const auto code = numberCode(tables, id);
 		const auto width = scalarBytes(code);
 		const std::array<std::byte, 8> zero{};
 		if (code == ScalarCode::Bool || bytes.size() < width)
-			return 0;
+			return noItem;
 		const auto step = bytes.first(width);
 		if (!finiteNumber(code, step) ||
 		    compareNumbers(code, step, std::span{zero}.first(width)) <= 0)
-			return 0;
+			return noItem;
 		return width;
+	}
+	if (tag == decimalsTag) {
+		// One byte, 0 to 9, for a float or a double.
+		const auto code = numberCode(tables, id);
+		return (code == ScalarCode::F32 || code == ScalarCode::F64) && !bytes.empty() &&
+		               std::to_integer<unsigned>(bytes[0]) <= maxDecimals
+		           ? 1
+		           : noItem;
 	}
 	const auto* type = tables.type(id);
 	if (!type || bytes.size() < type->wireBytes ||
 	    !validValue(tables, id, bytes.first(type->wireBytes)))
-		return 0;
+		return noItem;
 	return type->wireBytes;
 }
 
@@ -275,7 +313,28 @@ inline void forEachAttribute(std::span<const std::byte> area, Visit&& visit) noe
 	}
 }
 
-// The four tags of a Field record: each value is one item of the Field's type.
+// Whether an area holds a tag of a value, or Ask: each has records that may not carry it.
+[[nodiscard]] inline bool holdsValueTag(std::span<const std::byte> area) noexcept
+{
+	bool found = false;
+	forEachAttribute(area, [&](const Attribute& attribute) {
+		found = valueTag(attribute.tag);
+		return !found;
+	});
+	return found;
+}
+
+[[nodiscard]] inline bool holdsAsk(std::span<const std::byte> area) noexcept
+{
+	bool found = false;
+	forEachAttribute(area, [&](const Attribute& attribute) {
+		found = attribute.tag == askTag;
+		return !found;
+	});
+	return found;
+}
+
+// The tags of a value on a Field record: each value is one item of the Field's type.
 [[nodiscard]] inline bool validFieldArea(const LimitTypes& tables, TypeId id,
                                          std::span<const std::byte> area) noexcept
 {
@@ -283,7 +342,7 @@ inline void forEachAttribute(std::span<const std::byte> area, Visit&& visit) noe
 	std::span<const std::byte> range{}, value{};
 	const auto* type = tables.type(id);
 	forEachAttribute(area, [&](const Attribute& attribute) {
-		if (attribute.tag < rangeTag || attribute.tag > stepTag)
+		if (!valueTag(attribute.tag))
 			return true; // another advisory or application tag: skipped
 		if (!type || (attribute.tag == defaultTag && type->kind == TypeKind::Struct) ||
 		    itemSize(tables, attribute.tag, id, attribute.value) != attribute.value.size()) {
@@ -296,7 +355,8 @@ inline void forEachAttribute(std::span<const std::byte> area, Visit&& visit) noe
 			value = attribute.value;
 		return true;
 	});
-	return valid && (range.empty() || value.empty() || defaultInside(tables, id, range, value));
+	return valid && !holdsAsk(area) &&
+	       (range.empty() || value.empty() || defaultInside(tables, id, range, value));
 }
 
 // The member bitmap of a struct tag: ceil(count / 8) bytes, no bit past the
@@ -338,15 +398,15 @@ memberItem(const LimitTypes& tables, const RuntimeType& type, std::uint8_t tag,
 		if (!memberPresent(value.first(size), m))
 			continue;
 		const auto skip = itemSize(tables, tag, members[m].typeId, rest);
-		if (skip == 0)
+		if (skip == noItem)
 			return {};
 		rest = rest.subspan(skip);
 	}
 	const auto own = itemSize(tables, tag, members[member].typeId, rest);
-	return own == 0 ? std::span<const std::byte>{} : rest.first(own);
+	return own == noItem ? std::span<const std::byte>{} : rest.first(own);
 }
 
-// The four tags of a Struct Type record: a member bitmap, then one item per
+// The tags of a value on a Struct Type record: a member bitmap, then one item per
 // member set, each fitting that member's type; a member's default inside its range.
 [[nodiscard]] inline bool validStructArea(const LimitTypes& tables, const RuntimeType& type,
                                           std::span<const std::byte> area) noexcept
@@ -355,7 +415,7 @@ memberItem(const LimitTypes& tables, const RuntimeType& type, std::uint8_t tag,
 	std::span<const std::byte> ranges{}, defaults{};
 	const auto members = tables.members.subspan(type.firstMember, type.memberCount);
 	forEachAttribute(area, [&](const Attribute& attribute) {
-		if (attribute.tag < rangeTag || attribute.tag > stepTag)
+		if (!valueTag(attribute.tag))
 			return true;
 		const auto size = bitmapSize(type.memberCount, attribute.value);
 		if (size == 0) {
@@ -367,7 +427,7 @@ memberItem(const LimitTypes& tables, const RuntimeType& type, std::uint8_t tag,
 			if (!memberPresent(attribute.value.first(size), m))
 				continue;
 			const auto item = itemSize(tables, attribute.tag, members[m].typeId, rest);
-			if (item == 0) {
+			if (item == noItem) {
 				valid = false;
 				return false;
 			}
@@ -383,8 +443,10 @@ memberItem(const LimitTypes& tables, const RuntimeType& type, std::uint8_t tag,
 			defaults = attribute.value;
 		return true;
 	});
-	if (!valid || ranges.empty() || defaults.empty())
-		return valid;
+	if (!valid || holdsAsk(area))
+		return false;
+	if (ranges.empty() || defaults.empty())
+		return true;
 	for (std::uint32_t m = 0; m < type.memberCount; ++m) {
 		const auto range = memberItem(tables, type, rangeTag, ranges, m);
 		const auto value = memberItem(tables, type, defaultTag, defaults, m);
@@ -395,16 +457,25 @@ memberItem(const LimitTypes& tables, const RuntimeType& type, std::uint8_t tag,
 	return true;
 }
 
-// Whether an area holds one of the four tags: a record that may not carry
-// them (an Enum or Array type, a Command or Service) is refused for it.
-[[nodiscard]] inline bool holdsLimitTags(std::span<const std::byte> area) noexcept
+// An Enum or Array Type record carries none of them.
+[[nodiscard]] inline bool validPlainArea(std::span<const std::byte> area) noexcept
 {
-	bool found = false;
+	return !holdsValueTag(area) && !holdsAsk(area);
+}
+
+// A Command's or a Service's own record: no word of a value, for its arguments' ride on the
+// request struct; and Ask, whose value is the whole text, at most 120 bytes of it.
+[[nodiscard]] inline bool validCallArea(std::span<const std::byte> area) noexcept
+{
+	bool valid = true;
 	forEachAttribute(area, [&](const Attribute& attribute) {
-		found = found || (attribute.tag >= rangeTag && attribute.tag <= stepTag);
-		return !found;
+		if (attribute.tag == askTag)
+			valid = attribute.value.size() <= maxAskBytes && plainText(textOf(attribute.value));
+		else
+			valid = !valueTag(attribute.tag);
+		return valid;
 	});
-	return found;
+	return valid;
 }
 
 } // namespace telemetry::runtime::detail
@@ -431,6 +502,32 @@ inline Result<ValueLimits> RuntimeSchema::limits(TypeId type,
 	if (type >= owner_->counts_.types)
 		return {Status::InvalidPath, {}};
 	return limitsFrom(type, member, nullptr);
+}
+
+inline AskBefore RuntimeSchema::askBefore(const RuntimeEndpoint& endpoint) const noexcept
+{
+	AskBefore result;
+	if (!valid() || endpoint.category == descriptor::Category::Field)
+		return result;
+	detail::forEachAttribute(
+	    owner_->bytes_.subspan(endpoint.attributeOffset, endpoint.attributeBytes),
+	    [&](const detail::Attribute& attribute) {
+		    if (attribute.tag != detail::askTag)
+			    return true;
+		    result = {true, detail::textOf(attribute.value)};
+		    return false;
+	    });
+	return result;
+}
+
+inline Result<AskBefore> RuntimeSchema::askBefore(std::string_view path) const noexcept
+{
+	if (!valid())
+		return {Status::Stale, {}};
+	const auto* found = findEndpoint(path);
+	if (!found)
+		return {Status::InvalidPath, {}};
+	return {Status::Ok, askBefore(*found)};
 }
 
 inline Result<ValueLimits> RuntimeSchema::limitsFrom(TypeId start, std::string_view rest,
@@ -514,7 +611,7 @@ inline Result<ValueLimits> RuntimeSchema::limitsFrom(TypeId start, std::string_v
 	    fieldLevel ? own->typeId : tables.members[holder->firstMember + member].typeId;
 	const auto area = owner_->bytes_.subspan(attributeOffset, attributeBytes);
 	detail::forEachAttribute(area, [&](const detail::Attribute& attribute) {
-		if (attribute.tag < detail::rangeTag || attribute.tag > detail::stepTag)
+		if (!detail::valueTag(attribute.tag))
 			return true;
 		const auto item = fieldLevel ? attribute.value
 		                             : detail::memberItem(tables, *holder, attribute.tag,
@@ -531,6 +628,8 @@ inline Result<ValueLimits> RuntimeSchema::limitsFrom(TypeId start, std::string_v
 		} else if (attribute.tag == detail::stepTag) {
 			result.number = detail::numberCode(tables, itemType);
 			result.step = item.first(detail::scalarBytes(result.number));
+		} else if (attribute.tag == detail::decimalsTag) {
+			result.decimals = std::to_integer<std::int8_t>(item[0]);
 		} else if (element) {
 			const auto* elementType = tables.type(current);
 			if (elementType && elementOffset + elementType->wireBytes <= item.size())

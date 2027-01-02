@@ -22,7 +22,8 @@
 // 1 sends the names of enums and structs in the descriptor, 0 leaves them out of the image.
 // #define TELEMETRY_TYPE_NAMES 1
 
-// 1 sends ranges, units, steps and defaults to the client, 0 leaves them out of the image.
+// 1 sends ranges, units, steps, decimals and defaults to the client, 0 leaves them out of the image.
+// What is asked before a Command, .ask(), is sent either way.
 // #define TELEMETRY_VALUE_LIMITS 1
 
 // 1 builds the Modbus map a project declares, 0 builds none.

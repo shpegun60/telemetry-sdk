@@ -84,9 +84,7 @@ inline constexpr std::uint8_t groupCategory = 0;
 
 // Attribute tag ranges. A host skips an advisory tag it does not know
 // (validating order and bounds, skipping the value by its length), refuses a
-// reserved tag, and refuses the descriptor for an unknown critical tag. No tag
-// is defined yet; Range, Unit and Default are reserved for their own reviewed
-// contracts.
+// reserved tag, and refuses the descriptor for an unknown critical tag.
 inline constexpr std::uint8_t sdkAdvisoryTagFirst = 0x01;
 inline constexpr std::uint8_t sdkAdvisoryTagLast = 0x3f;
 inline constexpr std::uint8_t applicationTagFirst = 0x40;
@@ -97,6 +95,9 @@ inline constexpr std::uint8_t rangeTag = 0x01;
 inline constexpr std::uint8_t unitTag = 0x02;
 inline constexpr std::uint8_t defaultTag = 0x03;
 inline constexpr std::uint8_t stepTag = 0x04;
+inline constexpr std::uint8_t askTag = 0x05; // of a Command or a Service. May still change.
+inline constexpr std::uint8_t decimalsTag =
+    0x06; // of a value, as the four before. May still change.
 
 enum class AttributeTagClass : std::uint8_t {
 	Reserved,

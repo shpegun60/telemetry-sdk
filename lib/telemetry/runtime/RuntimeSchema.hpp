@@ -173,7 +173,8 @@ struct LimitTypes {
                                          std::span<const std::byte> area) noexcept;
 [[nodiscard]] inline bool validStructArea(const LimitTypes& tables, const RuntimeType& type,
                                           std::span<const std::byte> area) noexcept;
-[[nodiscard]] inline bool holdsLimitTags(std::span<const std::byte> area) noexcept;
+[[nodiscard]] inline bool validPlainArea(std::span<const std::byte> area) noexcept;
+[[nodiscard]] inline bool validCallArea(std::span<const std::byte> area) noexcept;
 } // namespace detail
 struct ParseResult;
 
@@ -284,10 +285,10 @@ struct EndpointTarget {
 	PreparedHandle handle{};
 };
 
-// The range, unit and default a device declares for one value - a Field, or
-// a member or an element of one (descriptor v3.1 Range, Unit and Default
-// attributes). Each part is empty when the device declares none; the bytes
-// are borrowed from the descriptor.
+// The range, unit, default and step a device declares for one value - a Field, or
+// a member or an element of one (descriptor v3.1 Range, Unit, Default and Step
+// attributes) - and how many decimals are to be shown of it. Each part is empty
+// when the device declares none; the bytes are borrowed from the descriptor.
 struct ValueLimits {
 	TypeId type = 0;                           // the value's type, for decoding defaultValue
 	ScalarCode number = ScalarCode::Bool;      // the bounds' number type when there is a range
@@ -295,6 +296,9 @@ struct ValueLimits {
 	std::string_view unit{};                   // UTF-8, at most 32 bytes
 	std::span<const std::byte> defaultValue{}; // the default's canonical wire bytes
 	std::span<const std::byte> step{};         // the step, little-endian in `number`'s type (VL-2)
+	// How many digits behind the point whoever shows the value shows of it, 0 to 9;
+	// -1 where the device does not say. The value itself is never rounded. May still change.
+	std::int8_t decimals = -1;
 
 	[[nodiscard]] bool hasRange() const noexcept
 	{
@@ -306,9 +310,30 @@ struct ValueLimits {
 		return !step.empty();
 	}
 
+	[[nodiscard]] bool hasDecimals() const noexcept // May still change.
+	{
+		return decimals >= 0;
+	}
+
 	[[nodiscard]] bool empty() const noexcept
 	{
-		return low.empty() && unit.empty() && defaultValue.empty() && step.empty();
+		return low.empty() && unit.empty() && defaultValue.empty() && step.empty() &&
+		       !hasDecimals();
+	}
+};
+
+// Whether the person is to be asked before a Command or a Service is called
+// (descriptor v3.1 Ask attribute), and the device's own sentence for that, which
+// may be empty: at most 120 bytes of UTF-8 borrowed from the descriptor. It guards
+// against a slip of the hand and is no lock: the device carries out a call that
+// comes. May still change.
+struct AskBefore {
+	bool asks = false;
+	std::string_view text{};
+
+	[[nodiscard]] explicit operator bool() const noexcept
+	{
+		return asks;
 	}
 };
 
@@ -632,6 +657,12 @@ public:
 	// limits(service->responseTypeId, "voltage"). A type on its own declares
 	// nothing: an empty member gives empty limits.
 	[[nodiscard]] Result<ValueLimits> limits(TypeId type, std::string_view member) const noexcept;
+
+	// Whether the person is to be asked before the Command or the Service at a path
+	// is called, and with which sentence. Of a Field nothing is asked. Nothing here
+	// asks by itself: who shows the Command does. May still change.
+	[[nodiscard]] Result<AskBefore> askBefore(std::string_view path) const noexcept;
+	[[nodiscard]] AskBefore askBefore(const RuntimeEndpoint& endpoint) const noexcept;
 
 	[[nodiscard]] const RuntimeEndpoint* findField(std::string_view group,
 	                                               std::string_view name) const noexcept

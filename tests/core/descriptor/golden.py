@@ -65,8 +65,8 @@ def enum_type(index, base, width, entries, **extra):
 # The mixed model's C++ types as the default (names on) producer spells them.
 MIXED_NAMES = {12: 'fixture::Mode', 14: 'fixture::State', 15: 'fixture::MotorConfig'}
 
-# Unregistered SDK advisory tags and one application tag; 0x01..0x03 (value
-# limits) have a contract and are not used here.
+# Unregistered SDK advisory tags and one application tag; 0x01..0x06 (value
+# limits and ask) have a contract and are not used here.
 ADVISORY_A, ADVISORY_B, APPLICATION = 0x3E, 0x3F, 0x40
 
 # attrs: advisory attributes on a Struct (one of them in the member shape), an
@@ -376,7 +376,7 @@ def positive_cases():
         dict(name='empty-value-application-tag', hex=fixture(
             'mixed', attributes={('type', 15): attribute(APPLICATION)}).hex(), equals='mixed'),
         dict(name='every-tag-class-but-critical', hex=fixture(
-            'mixed', attributes={('type', 15): attribute(0x05, b'r') + attribute(0x3F) + attribute(0x7F, b'z')}
+            'mixed', attributes={('type', 15): attribute(0x07, b'r') + attribute(0x3F) + attribute(0x7F, b'z')}
         ).hex(), equals='mixed'),
         # GroupTree: the tree, without type names (still minor 1), with an
         # advisory attribute on a group record, and an empty folder and a deep

@@ -4,7 +4,7 @@
 
 The second of a pair is the first one changed in a few places: another number type, a list
 of names of another size, a member more, less or moved, another count, an array in an array,
-another default. So most names stay and the bytes behind them do not, which is where a
+another default, another question before a Command. So most names stay and the bytes behind them do not, which is where a
 comparison may cut one description by the sizes of the other. The file has each
 description behind its length (u32). The wire builder is tests/codegen's, not the generator's.
 MIT."""
@@ -35,6 +35,11 @@ class Maker:
         for name in ('Part', 'Plan', 'Set'):
             self.structs[name] = self.struct_of(name)
         self.fields = [self.field(name) for name in 'ABCDEFGH'[:self.random.randint(2, 8)]]
+        self.asks = [self.ask(), self.ask()]
+
+    def ask(self):
+        """Nothing, or the sentence after a Command's name, which may be empty."""
+        return self.random.choice(((), ('',), ('Sure?',), ('It stops: 0\u00a0rpm.',)))
 
     def list_of(self, name):
         code = self.random.choice(WHOLE)
@@ -68,7 +73,7 @@ class Maker:
     def change(self):
         """One or a few things, the names mostly kept."""
         for _ in range(self.random.randint(1, 4)):
-            what = self.random.randrange(9)
+            what = self.random.randrange(10)
             if what == 0:
                 chosen = self.random.choice(list(self.lists.values()))
                 codes = [code for code in WHOLE if min(chosen[2]) >= 0 or code % 2]
@@ -99,9 +104,11 @@ class Maker:
                 # One goes to another place, in a struct or among the Fields.
                 row = self.random.choice([*(members for _, members in self.structs.values()), self.fields])
                 row.insert(self.random.randrange(len(row)), row.pop(self.random.randrange(len(row))))
-            else:
+            elif what == 8:
                 field = self.random.choice(self.fields)
                 field[2] = 4 - field[2]
+            else:
+                self.asks[self.random.randrange(2)] = self.ask()
 
     def small(self):
         """A few changes of a struct may make what holds it too large for a description."""
@@ -114,7 +121,8 @@ class Maker:
         self.records, self.known = [], {}
         rows = [(self.number(kind), name, access, self.items(kind, seed)) for name, kind, access, seed in self.fields]
         first = [self.number(('struct', name)) for name in list(self.structs)[:2]]
-        return wire.tree(self.records, [('g', 0, rows, [(first[0], 'Go')], [(0, first[1], 'Ask')])], True)
+        return wire.tree(self.records, [('g', 0, rows, [(first[0], 'Go', *self.asks[0])],
+                                         [(0, first[1], 'Ask', *self.asks[1])])], True)
 
     def number(self, kind):
         """The type id, its record made the first time."""
@@ -173,6 +181,8 @@ class Maker:
                 declared[wire.UNIT] = golden.text(of.choice(('V', 'mV', '\u00b0C')))
             if of.random() < .3:
                 declared[wire.STEP] = wire.pack(code, of.choice((1, 2)))
+            if code > 9 and of.random() < .4:
+                declared[wire.DECIMALS] = bytes([of.randrange(4)])
         if (wire.RANGE not in declared and of.random() < .7 and (member or kind[0] != 'struct')
                 and self.size(kind) <= 1500):
             declared[wire.DEFAULT] = self.value(kind, of)
