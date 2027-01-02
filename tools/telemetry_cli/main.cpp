@@ -114,11 +114,22 @@ QString outcomeWords(const insp::OperationResult& result)
 	           : clientWords(result.status);
 }
 
+// A Command or a Service that the device began, and that failed there: 7 of
+// CommandResult, 4 of ServiceStatus.
+bool failedThere(const insp::OperationResult& result)
+{
+	return result.status == cl::Status::Ok && result.dispatch == 0 &&
+	       ((result.operation == cl::Operation::Command && result.endpointStatus == 7) ||
+	        (result.operation == cl::Operation::Service && result.endpointStatus == 4));
+}
+
 // A write or a call that did not succeed. "was not written" only of one that was
 // not: where the answer is lost, or leaves it open, whoever reads it would do it
-// again, and it may have been done.
+// again, and it may have been done. One that failed on the device has run.
 QString notDone(const QString& path, const char* done, const insp::OperationResult& result)
 {
+	if (failedThere(result))
+		return QStringLiteral("%1 failed on the device").arg(path);
 	const auto why = outcomeWords(result);
 	const bool open = result.status == cl::Status::OutcomeUnknown ||
 	                  qt::detail::mayHaveRun({result.status, result.operation, result.dispatch,
@@ -384,7 +395,8 @@ public:
 	}
 
 	// Writes text into the value path names, a Field whole or a member of one,
-	// with the Field's own confirming read; the value read back.
+	// with the Field's own confirming read; the value read back. One that the
+	// device holds already is not sent, and is no failure.
 	QJsonValue write(const QString& path, const QString& text)
 	{
 		requireChanges();
@@ -396,6 +408,20 @@ public:
 		if (bench->beginEdit() != rt::Status::Ok)
 			throw Failure{exitRefused, QStringLiteral("%1 cannot be edited").arg(path)};
 		setText(fieldNodes(), steps, path, text);
+		const auto held = [&] {
+			const auto node = walk(fieldNodes(), steps);
+			const auto value = node ? nodeJson(fieldNodes(), *node) : std::nullopt;
+			return value ? *value : QJsonValue(QJsonValue::Null);
+		};
+		// Nothing to send: so it is after a write whose end was not known, and it was done.
+		if (!bench->dirty()) {
+			bench->cancelEdit();
+			std::fprintf(
+			    stderr,
+			    "telemetry-cli: %s: the device holds this value already, nothing was sent\n",
+			    path.toUtf8().constData());
+			return held();
+		}
 		auto state = std::make_shared<Done<wb::ApplyResult>>();
 		const auto submitted = bench->apply([state](const wb::ApplyResult& result) noexcept {
 			state->result = result;
@@ -416,9 +442,7 @@ public:
 		if (!state->result.refreshCompleted || !state->result.refresh.operation.succeeded())
 			throw Failure{exitRefused,
 			              QStringLiteral("%1 was written but could not be read back").arg(path)};
-		const auto node = walk(fieldNodes(), steps);
-		const auto value = node ? nodeJson(fieldNodes(), *node) : std::nullopt;
-		return value ? *value : QJsonValue(QJsonValue::Null);
+		return held();
 	}
 
 	// Runs a Command or calls a Service, its request's values set by name
