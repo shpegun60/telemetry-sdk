@@ -258,6 +258,9 @@ void firmwares()
 
 void everyKind()
 {
+	// A program may have kept the number of a kind: those of 1.6.0 stay.
+	static_assert(int(What::Added) == 0 && int(What::Unit) == 4 && int(What::Default) == 7 &&
+	              int(What::Other) == 9);
 	LINES(
 	    (compared<was, is>()),
 	    {

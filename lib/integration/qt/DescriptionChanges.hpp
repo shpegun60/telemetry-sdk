@@ -37,15 +37,9 @@ struct DescriptionChange {
 		Type,
 		// Whether it can be written.
 		Access,
-		// What a person is asked before a Command or a Service is called: was and is
-		// are the device's sentence in quotes, or yes without one; empty where it does
-		// not ask.
-		Ask,
 		Unit,
 		Range,
 		Step,
-		// How many digits behind the point are shown: "1 decimal".
-		Decimals,
 		Default,
 		// The same things one after another in another order: of the device
 		// when path is empty, of a struct's members otherwise. was and is are
@@ -53,7 +47,15 @@ struct DescriptionChange {
 		// new; of many those that differ first: "..., Ki, Kp, ... (12 members)".
 		Order,
 		// Something with no words here, as an application's own attribute.
-		Other
+		Other,
+		// What came later stands behind it, so the numbers of those before stay.
+		//
+		// What a person is asked before a Command or a Service is called: was and is
+		// are the device's sentence in quotes, or yes without one; empty where it does
+		// not ask.
+		Ask,
+		// How many digits behind the point are shown: "1 decimal".
+		Decimals
 	};
 	What what = What::Other;
 	// "room/Limit", a member "room/Settings.target", a member of the structs an
