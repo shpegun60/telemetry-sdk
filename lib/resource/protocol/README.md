@@ -24,8 +24,9 @@ bytes are exactly zero or one. Extra trailing input bytes are invalid.
 
 Status codes are fixed: Ok=0, InvalidFile=1, NotReadable=2, NotWritable=3,
 InvalidCursor=4, CursorExpired=5, BufferTooSmall=6, InvalidData=7,
-InternalError=8. STAT flags are Readable=1, Writable=2 and Savable=4. Existing
-codes are not renumbered. `consumed` remains u32 as in the revised specification;
+InternalError=8, NoRoom=9, Busy=10. STAT flags are Readable=1, Writable=2 and Savable=4. Existing
+codes are not renumbered, and a later version adds at the end; 84 (0x54) is never
+one, for over TCP that byte begins an Encoded frame. `consumed` remains u32 as in the revised specification;
 it is checked against the actual u16-length request payload.
 
 LIST data consists of repeated `[u16 pathLength][path bytes]` entries. The
@@ -83,6 +84,11 @@ Savable file needs clients built with SAVE. From SAVE on, `parseStat` keeps
 flag bits it does not know and `resource::has()` ignores them, so a later flag
 does not break this client.
 
+The same of a status, since 1.8.0: every number but 0 is a refusal of that one
+request, and the parsers keep the number. Clients built before 1.8.0 took a status
+above 8 for a broken reply: over TCP their connection ends, over a serial port
+that request fails ([what to return, and when](../../../doc/user/Resources.md#no-room-and-not-now)).
+
 ## Bounded client API
 
 Include `<resource/protocol/Packets.hpp>` for the header-only
@@ -121,12 +127,12 @@ Parsers return `ParseResult<Response>{parsing, response, shortError}`.
 `parsing` is `ParseStatus::Ok` or `Malformed`; the explicit boolean conversion
 tests parsing success. It is independent of `response.status`, which carries
 the remote resource/provider status. An ordinary provider error is a valid
-parsed response. All parsers also accept the one-byte `InvalidData` error
+parsed response, also with a number that `resource::Status` does not list. All parsers also accept the one-byte `InvalidData` error
 that `process` emits for a malformed request. Such a result has `shortError=true`;
 only `response.status` is meaningful because no normal response fields were
 transmitted. A one-byte `Ok` or any other status is malformed.
 
-Parsing checks exact packet lengths, trailing bytes, status codes, boolean
+Parsing checks exact packet lengths, trailing bytes, boolean
 bytes, declared data counts and error responses carrying data
 or completion. LIST additionally checks every complete length-prefixed path
 against the core's flat-label spelling rules and the 65533-byte path limit.

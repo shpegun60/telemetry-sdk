@@ -13,6 +13,22 @@ A later version of the same major number, `1.8.0` for one, may rename it, change
 this file then says what to write instead. Everything else keeps its promise. Once the comment no
 longer says so, the thing is frozen like the rest and stays so.
 
+## Since 1.7.0, not released yet
+
+Compatible: no call, no header and no wire format is taken away or changed.
+
+- **A device may say why it does not take a file:** `resource::Status::NoRoom`, there is no room for it, and `Busy`, not now but perhaps in a
+  moment. Your `write()` and `save()` return them, `read()` the second ([when to return which](user/Resources.md#no-room-and-not-now)). May still change.
+  **A program built before this version does not know them: over TCP its connection ends, over a serial port that one write fails.** So
+  build the programs anew before the firmware says them over TCP. Nothing in the SDK says them by itself.
+- **A number that a program does not know is the refusal of one request now, and not the end of the connection**: of a file, a Field, a
+  Command, a Service, of one value in a set and of one step in a Batch, in C++, in JavaScript and for the program that makes client
+  code. In words: "the device reported an error this program does not know (number 12)", and of a write or a call ": it may have been
+  done". The numbers reach you as they came, so a `switch` over a `Status` of a device needs its `default`. The next number that a
+  device learns costs no program its connection.
+- A rename that the device has no room for, or cannot take now, says so.
+- A `switch` over `resource::Status` without a `default` does not compile with `-Werror` until it names the two.
+
 ## 1.7.0: a reading that the serial line lost is asked for again
 
 Compatible: no call, no header and no wire format is taken away or changed. What is new is `ConnectionSession::lostAnswers()`; what

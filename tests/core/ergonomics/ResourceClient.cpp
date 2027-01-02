@@ -182,8 +182,9 @@ static void replies()
 		CHECK(parsedOther && static_cast<unsigned>(parsedOther.response.flags) == value);
 	}
 	auto badStat = stat;
-	badStat[0] = std::byte{9};
-	CHECK(!client::parseStat(badStat));
+	badStat[0] = std::byte{200};
+	CHECK(client::parseStat(badStat) &&
+	      static_cast<unsigned>(client::parseStat(badStat).response.status) == 200);
 
 	const auto write =
 	    packet(std::array<unsigned char, 14>{0, 1, 2, 3, 4, 5, 6, 7, 8, 2, 0, 0, 0, 1});
@@ -212,11 +213,22 @@ static void replies()
 	badWrite[0] = std::byte{};
 	CHECK(client::parseWrite(badWrite, 0)); // Opaque cursor-only progress is valid.
 
-	for (unsigned code = 0; code <= 8; ++code) {
-		std::array<std::byte, 12> error{};
+	// Every number is a status, of a device made later too; only Ok has data or an end.
+	for (unsigned code = 0; code <= 0xff; ++code) {
+		std::array<std::byte, 14> error{};
 		error[0] = std::byte(code);
-		const auto result = client::parseRead(error);
-		CHECK(result && result.response.status == static_cast<Status>(code));
+		const auto status = static_cast<Status>(code);
+		const auto readIt = client::parseRead(Input(error).first(12));
+		const auto listed = client::parseList(Input(error).first(12));
+		const auto written = client::parseWrite(error, 3);
+		const auto saved = client::parseSave(Input(error).first(10));
+		CHECK(readIt && readIt.response.status == status && listed &&
+		      listed.response.status == status && written && written.response.status == status &&
+		      saved && saved.response.status == status);
+		error[9] = std::byte{1};
+		CHECK(bool(client::parseRead(Input(error).first(12))) == (code == 0) &&
+		      bool(client::parseSave(Input(error).first(10))) == (code == 0) &&
+		      bool(client::parseWrite(error, 3)) == (code == 0));
 	}
 	for (unsigned code = 0; code <= 0xff; ++code) {
 		const std::array<std::byte, 1> shortReply{std::byte(code)};

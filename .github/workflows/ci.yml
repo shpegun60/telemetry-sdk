@@ -1536,6 +1536,11 @@ jobs:
           python3 -B examples/nucleo_h7s3l8/tests/run.py --build-dir "$RUNNER_TEMP/nucleo-host" \
             --cobs-root "$GITHUB_WORKSPACE/build/dependencies/cobs" --cxx /usr/bin/clang++-18 \
             --sanitize --cmake cmake --ninja ninja
+      - name: Sanitized answers with a number that the host does not know, over TCP and a serial line
+        run: |
+          python3 -B tests/unknown_numbers/run.py --build-dir "$RUNNER_TEMP/unknown-numbers" \
+            --cobs-root "$GITHUB_WORKSPACE/build/dependencies/cobs" --qt-prefix "$QT_ROOT_DIR" \
+            --cxx clang++-18 --sanitize --cmake cmake --ninja ninja --jobs 4
       - name: Sanitized ReadMany UART discovery and real CLI through PTYs
         run: |
           python3 -B tests/read_many_serial/run.py --build-dir "$RUNNER_TEMP/read-many-serial" \

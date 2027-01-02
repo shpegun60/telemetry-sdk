@@ -131,23 +131,22 @@ constexpr void store(Output output, std::size_t offset, T value) noexcept
 	return true;
 }
 
+// A number without a name here is that step's refusal, as in a reply of its
+// own (EncodedWire.hpp).
 [[nodiscard]] constexpr bool resultValid(Operation operation, std::uint8_t dispatch,
                                          std::uint8_t endpoint, std::size_t length) noexcept
 {
-	if (!operationValid(operation) ||
-	    !::telemetry::protocol::encoded::detail::validDispatch(dispatch))
+	if (!operationValid(operation))
 		return false;
 	if (dispatch != 0)
 		return endpoint == 0 && length == 0;
 	switch (operation) {
 		case Operation::FieldWrite:
-			return endpoint <= 5 && length == 0;
 		case Operation::Command:
-			return endpoint <= 7 && length == 0;
+			return length == 0;
 		case Operation::Service:
-			return endpoint <= 4 && (endpoint == 0 || length == 0);
 		case Operation::FieldRead:
-			return endpoint == 0;
+			return endpoint == 0 || length == 0;
 		default:
 			return false;
 	}

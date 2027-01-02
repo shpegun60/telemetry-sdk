@@ -191,11 +191,22 @@ static void replies()
 			CHECK(!bad && bad.count == 0 && bad.items[0].payload.empty());
 		}
 	for (std::size_t offset :
-	     {0u, 2u, 6u, 7u, 8u, 9u, 10u, 12u, 13u, 14u, 18u, 19u, 20u, 21u, 22u, 24u, 25u}) {
+	     {0u, 2u, 6u, 7u, 9u, 10u, 12u, 13u, 14u, 18u, 19u, 20u, 21u, 22u, 24u, 25u}) {
 		auto changed = body;
 		changed[offset] = std::byte{255};
 		const auto bad = bw::parseReply(Input{changed}.first(30), expected);
 		CHECK(!bad && bad.count == 0 && bad.items[1].payload.empty());
+	}
+	// A number of a device made later is that step's refusal, by the router or by
+	// the application; a request and what this version writes have none.
+	for (const auto [dispatch, endpoint] :
+	     std::array<std::array<unsigned, 2>, 4>{{{0, 8}, {0, 255}, {12, 0}, {1, 0}}}) {
+		auto changed = body;
+		changed[7] = std::byte(dispatch);
+		changed[8] = std::byte(endpoint);
+		const auto refused = bw::parseReply(Input{changed}.first(30), expected);
+		CHECK(bool(refused) && refused.items[0].dispatch == dispatch &&
+		      refused.items[0].endpointStatus == endpoint && refused.items[1].payload.size() == 4);
 	}
 	// A later malformed record must not leak an earlier successful value view.
 	std::uint32_t random = 0x6d697865u;

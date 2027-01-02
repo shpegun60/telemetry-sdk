@@ -56,7 +56,7 @@ Reply chunkReply(Output out, Status status, Cursor cursor, std::size_t count, bo
 
 bool validStatus(Status status) noexcept
 {
-	return static_cast<unsigned>(status) <= static_cast<unsigned>(Status::InternalError);
+	return static_cast<unsigned>(status) <= static_cast<unsigned>(Status::Busy);
 }
 } // namespace
 

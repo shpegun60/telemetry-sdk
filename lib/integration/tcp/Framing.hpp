@@ -206,7 +206,8 @@ private:
 	{
 		using resource::protocol::Op;
 		const auto first = std::to_integer<unsigned>(storage_[0]);
-		// A Resource reply starts with its status (0..8); 0x54 there is a push.
+		// A Resource reply starts with its status, which this version may not
+		// know; 0x54 is none (resource/Types.hpp) and there begins a push.
 		encoded_ = mode_ == Mode::EncodedReply || first == 0x54;
 		if (encoded_) {
 			if (first != 0x54) {
@@ -215,10 +216,6 @@ private:
 			}
 			header_ = protocol::encoded::headerBytes;
 		} else if (mode_ == Mode::ResourceReply) {
-			if (first > static_cast<unsigned>(resource::Status::InternalError)) {
-				status_ = Status::Invalid;
-				return false;
-			}
 			switch (operation_) {
 				case Op::List:
 				case Op::Read:
@@ -285,6 +282,12 @@ private:
 				return false;
 			}
 			payload = load(10, 2);
+			// A refusal carries nothing, whatever its number: these bytes are of
+			// another protocol, and what they count would never come.
+			if (storage_[0] != std::byte{0} && (storage_[9] != std::byte{0} || payload != 0)) {
+				status_ = Status::Invalid;
+				return false;
+			}
 		}
 		if (payload > storage_.size() - header_) {
 			status_ = Status::TooLarge;

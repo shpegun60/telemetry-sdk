@@ -293,7 +293,10 @@ for (const operation of [1, 2, 3, 4]) {
 	equal(client.recoveryRequired, false);
 }
 for (const operation of [2, 4]) {
-	for (const offset of [0, 4, 5, 7, 20, 24, 28, 29]) {
+	// At 7 and 28 is what the device says of the request: of a Command any number is
+	// an answer, and beside a value none but zero.
+	for (const offset of operation === 2 ? [ 0, 4, 5, 20, 24, 29 ]
+	                                     : [ 0, 4, 5, 7, 20, 24, 28, 29 ]) {
 		const packets = [], backend = new EncodedBackend(packet => packets.push(packet));
 		const client = new DeviceClient({backend, matchesHeader : () => true, timeoutMs : 1000});
 		equal(client.admit(header, 17), Status.Ok);
@@ -307,8 +310,10 @@ for (const operation of [2, 4]) {
 		truth(client.recoveryRequired);
 	}
 }
-for (const [operation, dispatch, endpoint] of [[ 2, 0, 1 ], [ 2, 0, 7 ], [ 3, 0, 3 ],
-                                               [ 4, 9, 0 ]]) {
+// The last of them are numbers of a device made later: that request failed.
+for (const [operation, dispatch, endpoint] of [
+         [ 2, 0, 1 ], [ 2, 0, 7 ], [ 3, 0, 3 ], [ 4, 9, 0 ], [ 1, 0, 12 ], [ 2, 0, 255 ],
+         [ 3, 0, 12 ], [ 4, 0, 12 ], [ 2, 12, 0 ], [ 3, 255, 0 ], [ 4, 12, 0 ]]) {
 	const packets = [], backend = new EncodedBackend(packet => packets.push(packet));
 	const client = new DeviceClient({backend, matchesHeader : () => true});
 	equal(client.admit(header, 17), Status.Ok);
@@ -320,7 +325,20 @@ for (const [operation, dispatch, endpoint] of [[ 2, 0, 1 ], [ 2, 0, 7 ], [ 3, 0,
 	equal(result.dispatch, dispatch);
 	equal(result.endpointStatus, endpoint);
 	equal(result.accepted, operation === 2 && endpoint === 1);
+	equal(result.succeeded, operation === 2 && endpoint === 1);
 	equal(client.recoveryRequired, false);
+}
+// So is the number of a file's answer, and an unknown one with data behind it is none.
+for (const [resourceStatus, data, message] of [[ 9, 0, /refused/ ], [ 200, 0, /refused/ ],
+                                               [ 200, 1, /Malformed/ ]]) {
+	const refusal = new Uint8Array(14);
+	refusal[0] = resourceStatus;
+	refusal[9] = data;
+	++checks;
+	await assert.rejects(
+	    runtime.rpcExchange(() => refusal, 'Command', 7, new Uint8Array(0), {transactionId : 1}),
+	    error => error instanceof runtime.RpcError && message.test(error.message) &&
+	             (data !== 0 || error.resourceStatus === resourceStatus));
 }
 for (const [operation, fragmentBytes, expected] of [[ 2, 24, Status.Cancelled ],
                                                     [ 2, 48, Status.OutcomeUnknown ],

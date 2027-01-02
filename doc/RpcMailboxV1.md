@@ -333,7 +333,8 @@ Ok, endpointStatus is determined by the operation:
 | Service | Ok=0, InvalidArgument=1, Unavailable=2, Busy=3, Failed=4 |
 
 A payload exists only for a successful FieldRead or a Service with endpoint Ok.
-A Command/FieldWrite and all refusals have payloadBytes=0. A lookup NotFound and an
+A Command/FieldWrite and all refusals have payloadBytes=0. A code that no table here
+has is a refusal as well, of a device made later; clients built before 1.8.0 called the reply malformed. A lookup NotFound and an
 application NotFound remain different results. An application Busy is
 a ready refusal of the endpoint in Ready, not a new Resource status.
 

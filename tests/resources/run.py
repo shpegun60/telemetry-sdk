@@ -185,7 +185,7 @@ def main():
             run(flags + ['-O1' if args.sanitize else '-O2', '-DCASE=0', HERE / (stem + '.cpp'),
                          *sources, '-o', program], 'build-' + stem)
             result = run([program], 'execute-' + stem)
-            expected = {'CoreCheck': 4245, 'BoundaryCheck': 384182, 'NoHeapCheck': 5000, 'BytesFileCheck': 122,
+            expected = {'CoreCheck': 4248, 'BoundaryCheck': 391820, 'NoHeapCheck': 5000, 'BytesFileCheck': 122,
                         'FileViewCheck': 88, 'Negative': 34}[stem]
             report['conditions'] += counted_conditions(result, expected)
         example = output / ('ResourceExample' + ('.exe' if os.name == 'nt' else ''))

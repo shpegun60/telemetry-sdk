@@ -732,6 +732,13 @@ A reply whose dispatch is not 0 has `endpointStatus` 0 and no payload.
 Dispatch 0 means only that the endpoint ran: whether the application accepted
 a write, a Command or a Service is in `endpointStatus`.
 
+**A number that is in neither table** comes from a device made later than the
+program. It is a refusal of that one request, for every number but 0 is one
+(and 1 of a Command), and every refusal is without a payload. So is a status above 4 of one value in
+a [ReadMany](client/ReadManyEncoded.md) reply or a push, and of one step of a
+[Mixed Batch](client/MixedBatchEncoded.md). Programs built before 1.8.0 took such a reply for a broken
+frame and ended the connection, and of a set of values they read none.
+
 ### Rules
 
 - A request has flags 0, dispatch 0, endpointStatus 0 and a nonzero session

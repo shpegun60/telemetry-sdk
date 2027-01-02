@@ -991,6 +991,26 @@ struct ConnectionSession::Impl {
 			endRename(Result::RenamedNotKept, rename.unsaved);
 	}
 
+	// Why the device did not take the name, in its own number.
+	static QString nameRefused(::resource::Status status)
+	{
+		switch (status) {
+			case ::resource::Status::NotWritable:
+				return QStringLiteral("the device does not let its name be changed");
+			case ::resource::Status::InvalidData:
+				return QStringLiteral("the device refused the name");
+			case ::resource::Status::NoRoom:
+				return QStringLiteral("the device has no room for it");
+			case ::resource::Status::Busy:
+				return QStringLiteral("the device cannot take it now: try again in a moment");
+			default:
+				return status > ::resource::Status::Busy
+				           ? detail::unknownNumber(static_cast<std::uint8_t>(status))
+				           : QStringLiteral("the device refused it (code %1)")
+				                 .arg(static_cast<int>(status));
+		}
+	}
+
 	// The WRITE of the renamed file answered.
 	void renameWritten(quint64 epoch, const files::WriteResult& result) noexcept
 	{
@@ -1016,14 +1036,7 @@ struct ConnectionSession::Impl {
 		// A clean refusal changed nothing: no read-back.
 		if (result.operation.status == client::Status::Ok && result.parsed &&
 		    result.reply.status != ::resource::Status::Ok) {
-			const auto status = result.reply.status;
-			endRename(Result::NotRenamed,
-			          status == ::resource::Status::NotWritable
-			              ? QStringLiteral("the device does not let its name be changed")
-			          : status == ::resource::Status::InvalidData
-			              ? QStringLiteral("the device refused the name")
-			              : QStringLiteral("the device refused it (code %1)")
-			                    .arg(static_cast<int>(status)));
+			endRename(Result::NotRenamed, nameRefused(result.reply.status));
 			return;
 		}
 		// Unclear: the name it serves now says what happened.
@@ -1073,6 +1086,9 @@ struct ConnectionSession::Impl {
 		    : !result.parsed ? QStringLiteral("its reply about keeping the name could not be read")
 		    : result.reply.status == ::resource::Status::Ok
 		        ? QStringLiteral("the device did not finish saving the name")
+		    : result.reply.status == ::resource::Status::NoRoom
+		        ? QStringLiteral(
+		              "the device has no room to save it, so keeps it only until it restarts")
 		        : QStringLiteral(
 		              "the device could not save it (code %1), so keeps it only until it "
 		              "restarts")

@@ -11,6 +11,7 @@
 #include <functional>
 #include <memory>
 #include <span>
+#include <vector>
 
 namespace lost_answers {
 using Input = std::span<const std::byte>;
@@ -64,6 +65,8 @@ struct Script {
 	// as if a program asked again without need; one reading of a place in ten that is
 	// its neighbour's; a byte of a file that is another one before the frame is made.
 	bool untold = false, mixesUp = false, forges = false;
+	// What leaves the device, as a later one would say it: an answer or a push, before it is framed.
+	std::function<void(std::vector<std::byte>&)> says = {};
 };
 
 // What went over the line since the connection was open.

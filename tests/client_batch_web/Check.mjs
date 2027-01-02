@@ -296,6 +296,17 @@ for (const endpoint of [0, 1, 2, 3, 4, 5, 6, 7]) {
 	equal(result.items[0].executed, endpoint === 0);
 	equal(result.items[0].succeeded, endpoint <= 1);
 }
+// A number of a device made later is that step's refusal, and the next one has its value.
+for (const [dispatch, endpoint] of [[ 0, 12 ], [ 0, 255 ], [ 12, 0 ], [ 1, 0 ]]) {
+	const f = fixture(),
+	      p = f.client.batch(cap(), Batch.items(Batch.write(write(), 9), Batch.read(field(8))));
+	await complete(f, reply([ [ 7, 1, dispatch, endpoint ], [ 8, 4, 0, 0, u32Bytes(18) ] ]));
+	const result = await p;
+	outcome(result);
+	equal([ result.items[0].dispatch, result.items[0].endpointStatus ], [ dispatch, endpoint ]);
+	equal(result.items[0].succeeded, false);
+	equal(result.items[1].value, 18);
+}
 // Structural errors preserve a checked outer outcome, without inventing item successes.
 for (const mutate of [b => b.subarray(0, 1),
                      b => {

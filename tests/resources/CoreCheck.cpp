@@ -12,6 +12,7 @@
 #include <limits>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 using namespace resource;
@@ -403,6 +404,14 @@ void saveChecks()
 	CHECK(result.status == Status::InternalError &&
 	      response[0] == std::byte(Status::InternalError) && response[9] == std::byte{0} &&
 	      get(response, 1, 8) == 0 && once.saves == 2);
+	// The device's own reasons reach the host as they are; a number that no reason has does not.
+	for (const auto [given, sent] : {std::pair{Status::NoRoom, 9u}, std::pair{Status::Busy, 10u},
+	                                 std::pair{static_cast<Status>(11), 8u}}) {
+		once.status = given;
+		result = save(1, 0);
+		CHECK(result.written == 10 && static_cast<unsigned>(result.status) == sent &&
+		      std::to_integer<unsigned>(response[0]) == sent && get(response, 1, 8) == 0);
+	}
 	once.status = Status::Ok;
 	// Nothing to persist, or no such file: in the envelope, the cursor kept.
 	result = save(2, 7);
@@ -454,7 +463,7 @@ void saveChecks()
 	const auto answered = process(fs.view(), built, response);
 	const auto parsed = rc::parseSave(Input{response}.first(answered.written));
 	CHECK(parsed && parsed.response.status == Status::Ok && parsed.response.complete &&
-	      once.saves == 3);
+	      once.saves == 6);
 	CHECK(!rc::parseSave(Input{response}.first(9)));
 	std::array<std::byte, 10> claims{};
 	claims[0] = std::byte(Status::InvalidData);

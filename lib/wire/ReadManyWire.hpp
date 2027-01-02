@@ -20,6 +20,8 @@ inline constexpr std::size_t minRequestPayload = 6, minReplyPayload = 10;
 inline constexpr std::size_t capabilityBytes = 24;
 inline constexpr std::uint32_t capabilityMagic = 0x314d5254u; // TRM1, not the prototype RCP0.
 
+// Why one of the values is not there. A device made later may give a number
+// that is not listed: that value is not there either, and the others are.
 enum class ItemStatus : std::uint8_t {
 	Ok,
 	NotFound,
@@ -212,8 +214,7 @@ constexpr void store(Output bytes, std::size_t offset, T value) noexcept
 		const auto id = detail::load<std::uint32_t>(input, cursor);
 		const auto status = std::to_integer<unsigned>(input[cursor + 4]);
 		const auto length = detail::load<std::uint16_t>(input, cursor + 6);
-		if (id != expectedIds[i] || status > static_cast<unsigned>(ItemStatus::ReadError) ||
-		    input[cursor + 5] != std::byte{0} ||
+		if (id != expectedIds[i] || input[cursor + 5] != std::byte{0} ||
 		    (status == 0 ? (length != 1 && length != 2 && length != 4 && length != 8)
 		                 : length != 0))
 			return {Status::InvalidHeader};
