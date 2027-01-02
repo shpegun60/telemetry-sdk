@@ -388,7 +388,8 @@ def _arguments(argv):
     inspect.add_argument("descriptor")
     inspect.add_argument("--namespace", default="device_api")
     inspect.add_argument("--table", action="store_true",
-                         help="a line for each value - type, access, unit, range, step, default - instead of the JSON")
+                         help="a line for each value - type, access, unit, range, step, default, and where the device "
+                              "says them its decimals and what is asked before a Command - instead of the JSON")
     inspect.add_argument("--csv", action="store_true", help="the same table for a spreadsheet, long arrays in full")
     inspect.add_argument("--output", help="write to this file, in UTF-8, instead of the console")
     generate = subcommands.add_parser("generate", help="generate owned SDK output without a device")

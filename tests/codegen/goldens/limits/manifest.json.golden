@@ -1,6 +1,6 @@
 {
-  "descriptor_fingerprint": "0xb7abf20ba61c1b53",
-  "descriptor_sha256": "0e96ccc5e69ac7d0f5da6b83ca2eadbef6a2036182a9a65e4ee2988484781253",
+  "descriptor_fingerprint": "0xfb8dc18afcd509d8",
+  "descriptor_sha256": "db1088135052f67964081858558f22fd98e08f5e3de939570dbed81eaba8a339",
   "descriptor_wire_version": [
     3,
     1
@@ -8,24 +8,24 @@
   "format": "telemetry-codegen-owned-output-v1",
   "generated_files": {
     "cpp/device_api/ClientBindings.hpp": "2fc449684ef7288d4a6a211b91e587e98dc0e5740cb5a5d6ef04ced94d30fbe4",
-    "cpp/device_api/Codec.hpp": "ca3c5154a2b6e2e434f3ebfa4151908c55bcd2c8236085357a209db717edce88",
-    "cpp/device_api/EncodedBindings.hpp": "123f606e30a0a1ec13e39c111db54d64bf215203f231ceb36e474dee07e902a6",
-    "cpp/device_api/Endpoints.hpp": "0c04fbecaeda104d8b0c0f974a094787c86b11541cdc3b5ffe7c0ec6b8f6b354",
-    "cpp/device_api/Metadata.hpp": "d528ea93ae0d2bd4e2c34216dd5717b8edac22320e655d6389b2e451d9b8576d",
-    "cpp/device_api/RpcBindings.hpp": "e88b7bb3c3965ca480f77ee8197e8947b4b726ede174b07badf3296b76fbce24",
-    "cpp/device_api/Schema.hpp": "bd87d78ede1dc9243be14c0562b135d9686a28c74fd3f568b550eb291f3455de",
-    "cpp/device_api/TelemetryBindings.hpp": "33aaaed8b40cc1ca64e5cb4b36b61a645cda80b008a57dc7b4436db29cc7409a",
-    "cpp/device_api/Types.hpp": "29747b1c5d67665149a915d0553472303d4d2bac5f7b00e4e326d665a17cbec3",
-    "js/device.d.ts": "a94759c975f8804c858fa78670f6bd5431d00b9f007e737d9d4450ded171e216",
-    "js/device.js": "40882679c3384999b750a66b2e6b5084dbd3def9624f1de572b6d1b8c821ee18",
-    "js/device.limits.d.ts": "333e0ad294e64b0c03dcbb85d4efa63aad6ca399b695a6dc19f82f4db4b8d67a",
-    "js/device.limits.js": "e8c3da808e9291b748e7ee68081681ce9b205745b21b2d7c02584fd84a8b7db2",
+    "cpp/device_api/Codec.hpp": "a43ed1b14fd31ebbfc473aa1f1c362042445c4fcabdaccfbc5b3055084311535",
+    "cpp/device_api/EncodedBindings.hpp": "ecb8ddd7e00df9e8d072efe3781838d5fc478cb9b06afef675a85ec9dc9a287c",
+    "cpp/device_api/Endpoints.hpp": "dca921a6534cae2e55f867fe19ced48ee57472205c266578261c526950780926",
+    "cpp/device_api/Metadata.hpp": "784eb0119cacc65a3c650ce3be9bbc7be6ed6b63bef4abeba95f9c545c2b378d",
+    "cpp/device_api/RpcBindings.hpp": "dd7024e0aefccd8ba89cd4708e190bd2fc5b25c7bca7b37dab95be21023f13f1",
+    "cpp/device_api/Schema.hpp": "489eae678c0d8cf00bd38ecf28aadf93240a742c915016819eea270893ef3a49",
+    "cpp/device_api/TelemetryBindings.hpp": "f1fe6e7b383882d51bb8cac8a7fe61ceb170efff19daade9de3b3c1d094bf308",
+    "cpp/device_api/Types.hpp": "ced79c13c05656f153f17383b9ab23a8fc67293c8668fc419f6d4d290ef873a1",
+    "js/device.d.ts": "9983b797dfac29d77bf4dd0d1d65df8e454773d059fc24a4f21ba651ae1345a8",
+    "js/device.js": "32003a91a00aeb57a060dced0a497d94ea44fc484a63ba0319d0353cba0347db",
+    "js/device.limits.d.ts": "22e6fec499b2563470265e1c1870f8defd4c24be6dc80270a53a7033d2e75a1f",
+    "js/device.limits.js": "320224f886a66c35cb01f2969580315a1215e94f99d534ae88973899e6750b25",
     "js/device.metadata.d.ts": "6d43224c3c982067571d0ffd0e5cc8084ccf426422e65d6e803b6929f08adf7d",
-    "js/device.metadata.js": "cacc4d55d6c9cc7438612306ddfe9ca6eb328564b5e69a075f3cb5b19ef248e9",
-    "metadata/schema.json": "43a86e0ad5a9c5202316890c1e21b04bcbbe0ecb1ed791dbf35e544901a08c6c",
-    "ts/device.limits.ts": "a16102b9cb2a3084b15ee55236ff5611c30eaad88823e9fcaf814218527bfea0",
-    "ts/device.metadata.ts": "2b4a3de8216a86bda4098c8a77697ac1d0eb7e7d967e51ced8707d0d2ab13f3b",
-    "ts/device.ts": "078666572aee78dbf193ab111d2d81f11edcf6456d73ec2ef1fbf1a473d536a8"
+    "js/device.metadata.js": "72521269c04a80f4c8d59d3d1122cc6549e12ca38b9f569607c692f809c690dc",
+    "metadata/schema.json": "7ff01413347899b305478accec913fea5a334efb680077d68f56c86f9c903d44",
+    "ts/device.limits.ts": "e42589bc97384bdb3d197532fe857a8332c32fb3016c8f9cb61766d86fc6c094",
+    "ts/device.metadata.ts": "d25d7542dc3df589a8746a146994170b7cdd3a55ac07ab60691be862382beafe",
+    "ts/device.ts": "195961e58caabfeb09e85aee6434780e28c2aaccb40525760e97501bf1ff46ac"
   },
   "generated_symbol_mapping": {
     "endpoints": [

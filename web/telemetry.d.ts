@@ -46,13 +46,15 @@ export interface ValueRange {
     readonly low: number | bigint;
     readonly high: number | bigint;
 }
-/** The range, unit and default a device declares for a value; each absent when not declared. */
+/** What a device declares for a value: range, unit, default and more; each absent when not declared. */
 export interface ValueLimits {
     readonly range?: ValueRange;
     /** UTF-8, at most 32 bytes. */
     readonly unit?: string;
     /** The increment an editor moves the value by; above zero (VL-2). */
     readonly step?: number | bigint;
+    /** How many digits behind the point to show of a float, 0 to 9. The value is whole. May still change. */
+    readonly decimals?: number;
     /** Decoded as decodeValue decodes the value's type. */
     readonly defaultValue?: unknown;
 }
@@ -97,8 +99,19 @@ export interface RuntimeField extends EndpointBase, ValueLimits {
     readonly typeId: number;
     readonly capabilities: 1 | 3;
 }
+/** What a person is to be asked before a Command or a Service is called. May still change. */
+export interface AskBefore {
+    /** The device's own sentence; empty where it has none, and the person is asked all the same. */
+    readonly text: string;
+}
 export interface RuntimeCommand extends EndpointBase {
     readonly requestTypeId: number;
+    /**
+     * It is no lock: nothing here asks, and the device carries out a call that comes. Present where the person is to
+     * be asked first, so `if (command.ask)` is the question whether, also where the device has no sentence for it. It
+     * guards against a slip of the hand. May still change.
+     */
+    readonly ask?: AskBefore;
 }
 export interface RuntimeService extends RuntimeCommand {
     readonly responseTypeId: number;

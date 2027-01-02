@@ -110,9 +110,8 @@ template<class... Definitions>
 class ServiceTable {
 	static_assert(sizeof...(Definitions) <= idComponentCapacity,
 	              "Service table exceeds the 16-bit local position space");
-	static_assert(
-	    (std::is_same_v<Definitions, ServiceDefinition<typename Definitions::BindingType>> && ...),
-	    "ServiceTable requires service() definitions");
+	static_assert((service_detail::isDefinition<Definitions> && ...),
+	              "ServiceTable requires service() definitions");
 
 public:
 	// Positional request/response pairs remain interleaved in declaration order.
@@ -484,7 +483,7 @@ private:
 		return {{ServiceEntry{
 		    detail::ErasedBinding<typename std::tuple_element_t<I, std::tuple<Definitions...>>::
 		                              BindingType>::context(std::get<I>(definitions_).binding_),
-		    &invokeOne<std::tuple_element_t<I, std::tuple<Definitions...>>>,
+		    &invokeOne<typename std::tuple_element_t<I, std::tuple<Definitions...>>::Called>,
 		    std::get<I>(definitions_).name(),
 		    wireSize<typename std::tuple_element_t<I, std::tuple<Definitions...>>::Request>,
 		    wireSize<typename std::tuple_element_t<I, std::tuple<Definitions...>>::Response>,

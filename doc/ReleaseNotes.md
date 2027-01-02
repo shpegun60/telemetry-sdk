@@ -15,6 +15,9 @@ longer says so, the thing is frozen like the rest and stays so.
 
 ## Since 1.7.0, not released yet
 
+Compatible: no call and no header changes, and every description is read as before. What goes over the wire in another form
+is what a device pushes by itself.
+
 **Firmware that is built anew with this pushes to hosts that are built anew, too.** A device of 1.7.0 or before goes on as it
 is with every host. A `DeviceServer` of this version pushes in another form, which a client built before does not know: its
 `watch()` is refused, "the device does not push values". The client application polls then; a program of your own that only
@@ -31,23 +34,42 @@ watches shows nothing. So build the program first, then the firmware.
 - **A pushed value is guarded twice.** A push proves by a CRC-32 that it is of the list that the host wrote, byte for byte. Of 16 million
   frames damaged on purpose 33 passed the line's own check sum, and none this one.
 - **With `changed()` a lost push is mended.** All values come again each heartbeat, whatever else goes on changing, so an old one
-  stands for one heartbeat at the most, and one more if that push is lost, too. Until now the heartbeat was empty, and what was lost with a push stood until it changed
-  again; so it is still with a device built before, and `missed` says it.
+  stands for one heartbeat at the most, and one more if that push is lost, too. Until now the heartbeat was empty, and what was lost
+  with a push stood until it changed again; so it is still with a device built before, and `missed` says it.
 - `WatchValues::deviceMs` is the device's own clock as it read the values.
 - In firmware: `pushFields` counts values, a member and an element too, at 12.5 bytes of RAM each where it was 14, and `rxBytes` no longer
-  limits them. The NUCLEO's showcase takes 728 bytes of flash more and 100 of RAM less. `server.push()` is a
+  limits them. The NUCLEO's showcase takes 712 bytes of flash more and 100 of RAM less. `server.push()` is a
   `BasicListEndpoint` now, and to look at only: its `active()`, `sequence()` and `capability()` are there as before,
   `items()` and `subscription()` are not, and `settings()` is new.
 - **A web page has it, too, and not a line of it changes.** `push.js` takes a list where the device offers it and ids where it was built
   before. New in it: `watchItems(model, paths)` for members and elements, `problem`, which says in words why `start()` was false, and
-  the place of each value, `item.index`. It weighs 24 KB where it was 11, and 7.1 for 3.4 with gzip. Take the files of `web/` together: `push.js` needs the
-  `telemetry.js` of the same version.
+  the place of each value, `item.index`. It weighs 24.6 KB where it was 11.5, and 7.2 for 3.4 with gzip. Take the files of `web/`
+  together: `push.js` needs the `telemetry.js` of the same version.
 - [A page that watches a device](../examples/web_watch/README.md) over one WebSocket, and the device and its web server beside it. New.
 - `ConnectionSession::pushProblem()` says why a device does not push. One that is newer than the program was said to list no
   `subscribe.bin`; now it is "the device pushes values in a form that this program does not know: build it with a newer SDK", and
   `admissionChanged()` comes when it is known. A program built with 1.7.0 or before still says the wrong thing. May still change.
 - For a host without Qt: `BasicListSubscriber`, with `submitDue()` as `Subscriber` has it. For a program that asks how many values fit:
   `ConnectionSession::listCapability()`. May still change.
+- **A question before a Command.** `ts::command<&reset>("Reset").ask("All settings go back to the factory's.")`, or `.ask()` without a
+  sentence, and the same of a Service: the description says that a person is to be asked before the call. It guards against a slip of the hand and is no lock: the device
+  carries out a call that comes, and a Modbus master is not asked ([Commands](user/Commands.md#ask-before-it-runs)). May still change.
+- **How many decimals to show.** `.unit("V").decimals(1)` on a `float`, a `double` or an array of them, `telemetry::decimals("gain", 2)` for a
+  member: 230.1 where 230.100006 stood. It is for the eye, and every number is sent, compared and recorded whole. One `std::array` does not
+  take a Field with decimals and one without ([Value limits](user/ValueLimits.md#how-many-decimals-to-show)). May still change.
+- Both are read by `RuntimeSchema` (`limits().decimals`, `askBefore()`), the web client and the Python parser, are constants of generated code,
+  columns of `inspect`, rows of `descriptionChanges()` and words of the build: "motor/Reset asks before it runs now". **To show them
+  is for your window**: the library asks nobody and rounds nothing.
+- A device that uses neither takes the flash it took ([figures](FlashCost.md)); one that serves its description piece by piece, from a
+  `DescriptorFile` over a `Descriptor`, 64 bytes less.
+- A C++ client took a description with a range, a unit or a step of no byte, which the other two refuse, and refused one of a
+  struct with `defaults()` and a member that has no members of its own. Both are as in JavaScript and Python now.
+- **Generated C++: make it anew with this SDK** when a device gets a question or decimals. What a generator of 1.7.0 or an older one makes of
+  such a device stops the build with an `#error` in `TelemetryBindings.hpp`, and in `RpcBindings.hpp` with it. Every other client since 1.0.0 passes
+  over what it does not know.
+- `DescriptionChange::What` has two values more, `Ask` and `Decimals`, at its end. A `switch` over it without a `default` does not compile
+  with `-Werror` until it names them.
+- The NUCLEO's [showcase](../examples/nucleo_h7s3l8/showcase/README.md) has one of each: `motor/Trip` asks, and two values have their decimals.
 
 ## 1.7.0: a reading that the serial line lost is asked for again
 

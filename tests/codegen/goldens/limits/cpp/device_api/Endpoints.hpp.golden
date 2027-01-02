@@ -1,5 +1,5 @@
 // Generated from a validated Telemetry Descriptor v3. Do not edit.
-// Descriptor SHA-256: 0e96ccc5e69ac7d0f5da6b83ca2eadbef6a2036182a9a65e4ee2988484781253
+// Descriptor SHA-256: db1088135052f67964081858558f22fd98e08f5e3de939570dbed81eaba8a339
 // SPDX-License-Identifier: MIT
 #pragma once
 
@@ -46,14 +46,22 @@ template<class Q, class R> struct Service {
 // Group tree: api::adc::channel1::Gain is the path adc/channel1/Gain.
 // Gain_ is what the device declares for the Field Gain: Gain_::unit. A struct Field has it
 // beside the members of its type. Advice: nothing here checks a value against it.
+// Reset_::ask says that a person is asked before Reset is called, with the device's sentence
+// or an empty one. Your program asks: nothing here does, and the device carries out what comes.
 namespace adc {
 inline constexpr endpoint::Field<detail::Type_15> Config{0, 15, 49, 3};
 inline constexpr endpoint::Field<detail::Type_15> Backup{1, 15, 49, 1};
 inline constexpr endpoint::Field<detail::Type_16> Trim{2, 16, 4, 3};
 inline constexpr endpoint::Field<detail::Type_18> Windows{3, 18, 6, 3};
 inline constexpr endpoint::Command<detail::Type_19> Start{0, 19, 2};
+struct Start_ {
+    static constexpr std::string_view ask{"One \042reading\042 \134 2 s: */ 5 \302\265V\077 Yes."};
+};
 inline constexpr endpoint::Command<detail::Type_0> Reset{1, 0, 0};
 inline constexpr endpoint::Service<detail::Type_19, detail::Type_20> Measure{0, 19, 20, 2, 10};
+struct Measure_ {
+    static constexpr std::string_view ask{"Ten seconds without readings."};
+};
 } // namespace adc
 namespace adc::channel1 {
 inline constexpr endpoint::Field<detail::Type_10> Gain{65536, 10, 4, 3};
@@ -61,6 +69,7 @@ struct Gain_ {
     static constexpr ::device_api::detail::Range_<detail::Type_10> range{0.0f, 10.0f};
     static constexpr std::string_view unit{"V/V"};
     static constexpr detail::Type_10 step = 0.25f;
+    static constexpr int decimals = 2;
     static constexpr detail::Type_10 defaultValue = 1.0f;
 };
 inline constexpr endpoint::Field<detail::Type_10> Temperature{65537, 10, 4, 1};
@@ -116,5 +125,8 @@ struct Samples_ {
 namespace status {
 inline constexpr endpoint::Field<detail::Type_6> Uptime{196608, 6, 4, 1};
 inline constexpr endpoint::Command<detail::Type_0> Clear{196608, 0, 0};
+struct Clear_ {
+    static constexpr std::string_view ask{""};
+};
 } // namespace status
 } // namespace device_api

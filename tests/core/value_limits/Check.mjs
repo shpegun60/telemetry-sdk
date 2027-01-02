@@ -1,4 +1,4 @@
-// The web client reads the C++ producer's ranges, units and defaults as the C++ decoder does. MIT.
+// The web client reads the C++ producer's limits, decimals and questions as the C++ decoder does. MIT.
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
@@ -81,6 +81,17 @@ for (const {line, limitsOf, typeOf} of readings) {
 		const [code, value] = expected.step.split(':');
 		assert.equal(limits.step, scalar(Number(code), value), path + ' step');
 	}
+	assert.equal(limits.decimals, expected.decimals === '-' ? undefined : Number(expected.decimals),
+	             path + ' decimals');
+	++checks;
+}
+// What is asked before a Command: nothing, or a sentence that may be empty.
+for (const line of readFileSync(join(folder, 'asks.txt'), 'utf8').split('\n').filter(Boolean)) {
+	const [path, asks, text] = line.split('\t');
+	// The plain test says whether, also for a question without a sentence.
+	const {ask} = t.findEndpoint(model, path).endpoint;
+	assert.equal(Boolean(ask), asks === '1', path);
+	assert.deepEqual(ask, asks === '1' ? {text} : undefined, path);
 	++checks;
 }
 assert.equal(t.valueLimits(model, 'bench/Nothing'), undefined);

@@ -142,7 +142,8 @@ template<>
 struct telemetry::reflection::TypeReflection<my_device::Phase> {
 	static constexpr auto limits = telemetry::memberLimits(
 	    telemetry::unit("Voltage", "V"), telemetry::range("Voltage", 207, 253),
-	    telemetry::unit("Current", "A"), telemetry::unit("Angle", "°"));
+	    telemetry::decimals("Voltage", 1), telemetry::unit("Current", "A"),
+	    telemetry::unit("Angle", "°"));
 };
 
 template<>
@@ -554,7 +555,7 @@ inline void poll(std::uint32_t now) noexcept
 // clang-format off
 inline constexpr ts::Model model{
 	ts::group("board",
-		ts::field<&AdcInput::celsius>("ChipTemperature", chip).unit("°C"),
+		ts::field<&AdcInput::celsius>("ChipTemperature", chip).unit("°C").decimals(1),
 		setting<100, 5000>("BlinkPeriod", blinkPeriodMs).unit("ms").defaultValue(500),
 		ts::command<&toggleLamp>("ToggleLamp"),
 		ts::field<&seconds>("Uptime").unit("s")),
@@ -591,7 +592,7 @@ inline constexpr ts::Model model{
 		setting<10, 5000>("Ramp", motor.ramp).unit("rpm/s").defaultValue(500.0f),
 		ts::command<&Motor::start>("Start", motor),
 		ts::command<&Motor::stop>("Stop", motor),
-		ts::command<&Motor::trip>("Trip", motor),
+		ts::command<&Motor::trip>("Trip", motor).ask("The motor stops. It starts again only after a reset."),
 		ts::command<&Motor::reset>("Reset", motor),
 		ts::service<&Motor::window>("SpeedWindow", motor)),
 	ts::group("types",

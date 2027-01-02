@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 
-from .limits import web_comment, web_module
+from .limits import web_ask_comment, web_comment, web_module
 
 
 def _quote(value: str) -> str:
@@ -404,9 +404,11 @@ def _named_types_declarations(schema) -> list[str]:
     return lines + both(top, "  ") + ["}"]
 
 
-def _field_comment(schema, group, endpoint, symbol, pad) -> list[str]:
-    """What the device declares for a Field, shown by an editor with the Field itself."""
-    text = web_comment(schema, endpoint.value_type, schema.field_limits(endpoint), f", {group.js}.{symbol}")
+def _endpoint_comment(schema, group, endpoint, symbol, pad) -> list[str]:
+    """What the device declares for a Field or asks before a Command, shown by an editor with the endpoint itself."""
+    where = f", {group.js}.{symbol}"
+    text = (web_comment(schema, endpoint.value_type, schema.field_limits(endpoint), where) if endpoint.category == 1
+            else web_ask_comment(schema.ask(endpoint), where))
     return [pad + text] if text else []
 
 
@@ -475,7 +477,7 @@ def _tree_runtime_ts(schema, wire_editing=False) -> list[str]:
         for child in children.get(group.index, ()):
             emit(child, depth + 1)
         for _, endpoint, symbol in rows:
-            lines.extend(_field_comment(schema, group, endpoint, symbol, pad + "  "))
+            lines.extend(_endpoint_comment(schema, group, endpoint, symbol, pad + "  "))
             lines.append(f"{pad}  export const {symbol} = {_endpoint_expression(schema, endpoint, wire_editing)};")
         lines.append(f"{pad}}}")
 
@@ -533,7 +535,7 @@ def _tree_declarations(schema, wire_editing=False) -> list[str]:
         for child in children.get(group.index, ()):
             emit(child, depth + 1)
         for _, endpoint, symbol in rows:
-            lines.extend(_field_comment(schema, group, endpoint, symbol, pad + "  "))
+            lines.extend(_endpoint_comment(schema, group, endpoint, symbol, pad + "  "))
             lines.append(f"{pad}  const {symbol}: {_endpoint_declaration(schema, endpoint, wire_editing)};")
         lines.append(f"{pad}}}")
 

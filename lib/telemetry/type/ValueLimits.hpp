@@ -29,6 +29,9 @@
  * step(member, value) and .step(value) give the increment a client's editor
  * moves a number by (VL-2): positive, exactly a value of the type; advisory,
  * any value inside the range is still accepted.
+ * decimals(member, 1) and .decimals(1) say how many digits behind the point are
+ * shown of a float or a double, or of each in an array: a word to whoever shows
+ * the value, which stays whole everywhere else. (May still change.)
  *
  * Writing a limit is the opt-in: nothing is invented. The encoders here make
  * the attribute bytes the descriptor carries (WireV3 "Value limits"); with
@@ -57,12 +60,14 @@
 namespace telemetry {
 namespace limits_detail {
 
-// The four SDK advisory tags (WireV3, attribute area).
+// The SDK advisory tags of a value (WireV3, attribute area).
 inline constexpr std::uint8_t rangeTag = 0x01;
 inline constexpr std::uint8_t unitTag = 0x02;
 inline constexpr std::uint8_t defaultTag = 0x03;
 inline constexpr std::uint8_t stepTag = 0x04;
+inline constexpr std::uint8_t decimalsTag = 0x06;
 inline constexpr std::size_t maxUnitBytes = 32;
+inline constexpr int maxDecimals = 9;
 inline constexpr std::size_t attributeHeaderBytes = 5;
 
 // Each of these stops a build at the limit written wrong; the compiler names
@@ -111,6 +116,17 @@ unitNotValid() noexcept // unit: 1 to 32 bytes of UTF-8 without control characte
 	std::abort();
 }
 
+[[noreturn]] inline void decimalsNotValid() noexcept // decimals: 0 to 9
+{
+	std::abort();
+}
+
+[[noreturn]] inline void
+decimalsOnNonFloat() noexcept // decimals: the member is not a float, a double or an array of them
+{
+	std::abort();
+}
+
 // A default holds an enum code that is no entry of the enum E's dictionary (a
 // host refuses the whole descriptor for it). Give the member an initializer
 // that is an enumerator, or add the code to the dictionary (enumEntries).
@@ -154,7 +170,8 @@ enum class ItemKind : std::uint8_t {
 	Range,
 	Unit,
 	Defaults,
-	Step
+	Step,
+	Decimals
 };
 
 // One written limit; an empty member on Defaults means every member.
@@ -209,6 +226,11 @@ struct Element<std::array<E, N>> {
 // What range(), unit() and step() apply to: a number, or a std::array of numbers.
 template<class T>
 inline constexpr bool limitable = number<typename Element<T>::type>;
+
+// What decimals() applies to: a float or a double, or a std::array of them.
+template<class T>
+inline constexpr bool fractional =
+    limitable<T> && std::is_floating_point_v<typename Element<T>::type>;
 
 // The exact value of a bound in type S, or a build error.
 template<class S>
@@ -273,11 +295,9 @@ constexpr S convert(const Bound& bound) noexcept
 	}
 }
 
-// 1..32 bytes of UTF-8, no control character.
-constexpr bool unitValid(std::string_view text) noexcept
+// UTF-8 without a control character.
+constexpr bool plainText(std::string_view text) noexcept
 {
-	if (text.empty() || text.size() > maxUnitBytes)
-		return false;
 	std::size_t i = 0;
 	while (i < text.size()) {
 		const auto c = static_cast<unsigned char>(text[i]);
@@ -303,6 +323,12 @@ constexpr bool unitValid(std::string_view text) noexcept
 		i += extra + 1;
 	}
 	return true;
+}
+
+// 1..32 bytes of UTF-8, no control character.
+constexpr bool unitValid(std::string_view text) noexcept
+{
+	return !text.empty() && text.size() <= maxUnitBytes && plainText(text);
 }
 
 // Little-endian wire bytes, written at compile time.
@@ -466,15 +492,15 @@ inline constexpr std::size_t memberCountOf = Type<T>::memberCount;
 template<class T, std::size_t I>
 using MemberOf = typename Type<T>::template Member<I>::Native;
 
-// Upper bound of T's attribute bytes: four areas, each a bitmap and every
+// Upper bound of T's attribute bytes: five areas, each a bitmap and every
 // member's widest item.
 template<class T, std::size_t... I>
 consteval std::size_t maxStructAttributeBytes(std::index_sequence<I...>) noexcept
 {
 	constexpr std::size_t bitmap = (sizeof...(I) + 7) / 8;
-	return 4 * (attributeHeaderBytes + bitmap) +
-	       (std::size_t{0} + ... +
-	        (3 * sizeof(std::uint64_t) + 4 + maxUnitBytes + std::size_t{wireSize<MemberOf<T, I>>}));
+	return 5 * (attributeHeaderBytes + bitmap) + (std::size_t{0} + ... +
+	                                              (3 * sizeof(std::uint64_t) + 4 + maxUnitBytes +
+	                                               1 + std::size_t{wireSize<MemberOf<T, I>>}));
 }
 
 // One member's part of one tag: whether it has an item and the item's bytes.
@@ -535,6 +561,25 @@ struct MemberItems {
 	}
 
 	template<class Sink>
+	static consteval bool decimals(Sink* sink) noexcept
+	{
+		constexpr const auto& written = reflection::TypeReflection<T>::limits.items;
+		bool found = false;
+		for (const auto& item : written) {
+			if (item.kind != ItemKind::Decimals || item.member != name)
+				continue;
+			if (found)
+				limitWrittenTwice();
+			found = true;
+			if constexpr (!fractional<Member>)
+				decimalsOnNonFloat();
+			if (sink)
+				sink->byte(static_cast<std::uint8_t>(item.low.signedValue));
+		}
+		return found;
+	}
+
+	template<class Sink>
 	static consteval bool unit(Sink* sink) noexcept
 	{
 		constexpr const auto& written = reflection::TypeReflection<T>::limits.items;
@@ -581,7 +626,7 @@ struct MemberItems {
 	}
 };
 
-// Every range, unit, step and defaults() name must be a member of T.
+// Every range, unit, step, decimals and defaults() name must be a member of T.
 template<class T, std::size_t... I>
 consteval void requireMemberNames(std::index_sequence<I...>) noexcept
 {
@@ -614,6 +659,8 @@ consteval void structArea(Sink& sink, std::index_sequence<I...>) noexcept
 		(present(I, MemberItems<T, I>::unit(none)), ...);
 	else if constexpr (Tag == stepTag)
 		(present(I, MemberItems<T, I>::step(none)), ...);
+	else if constexpr (Tag == decimalsTag)
+		(present(I, MemberItems<T, I>::decimals(none)), ...);
 	else
 		(present(I, MemberItems<T, I>::defaultValue(none)), ...);
 	bool any = false;
@@ -628,6 +675,8 @@ consteval void structArea(Sink& sink, std::index_sequence<I...>) noexcept
 		(MemberItems<T, I>::unit(&items), ...);
 	else if constexpr (Tag == stepTag)
 		(MemberItems<T, I>::step(&items), ...);
+	else if constexpr (Tag == decimalsTag)
+		(MemberItems<T, I>::decimals(&items), ...);
 	else
 		(MemberItems<T, I>::defaultValue(&items), ...);
 	sink.byte(static_cast<std::uint8_t>(Tag));
@@ -649,6 +698,7 @@ consteval auto encodeStructAttributes() noexcept
 	structArea<T, unitTag, Bytes<bound>>(sink, members);
 	structArea<T, defaultTag, Bytes<bound>>(sink, members);
 	structArea<T, stepTag, Bytes<bound>>(sink, members);
+	structArea<T, decimalsTag, Bytes<bound>>(sink, members);
 	return sink;
 }
 
@@ -670,22 +720,43 @@ structDefaultIsTypes() noexcept // a struct Field's defaults are its type's: Typ
 	std::abort();
 }
 
+// What a Field's type says of decimals(). The compiler's words show these names where a
+// Field with them and one without are put into one array, which takes one type.
+struct WithDecimals {};
+
+struct WithoutDecimals {};
+
 // The limits of one Field, written as options: field(...).range(0, 10)
 // .unit("V").defaultValue(1.5f).step(0.5f). It is the attribute area of the Field's
 // endpoint record (no bitmap: each value is the item) and nothing beside it, since a
 // Model keeps it in flash: what one option is checked against is read from the
 // bytes of the others. There is room for every option, whichever are written: the
 // type of a Field does not say which it has, so Fields with other options can
-// stand in one array or be returned from one function.
-template<class Value>
+// stand in one array or be returned from one function. Only decimals() is said in the
+// type: room for it in every Field would cost each that does not use it.
+template<class Value, class Shown = WithoutDecimals>
 struct FieldLimits {
 	using ElementType = typename Element<Value>::type;
 	static constexpr bool numbers = limitable<Value>;
 	static constexpr std::size_t bound =
 	    attributeHeaderBytes + std::size_t{wireSize<Value>} + // the default
-	    (numbers ? 3 * (attributeHeaderBytes + sizeof(ElementType)) + 4 + maxUnitBytes : 0);
+	    (numbers ? 3 * (attributeHeaderBytes + sizeof(ElementType)) + 4 + maxUnitBytes : 0) +
+	    (std::is_same_v<Shown, WithDecimals> ? attributeHeaderBytes + 1 : 0);
 
 	Bytes<bound> encoded{};
+
+	// The same limits with these decimals, which a Field has in a type with room for them.
+	[[nodiscard]] constexpr auto withDecimals(std::uint8_t value) const noexcept
+	{
+		FieldLimits<Value, WithDecimals> result{};
+		std::copy(encoded.data.begin(), encoded.data.begin() + encoded.size,
+		          result.encoded.data.begin());
+		result.encoded.size = static_cast<decltype(result.encoded.size)>(encoded.size);
+		result.put(decimalsTag, 1, [&](auto& sink) {
+			sink.byte(value);
+		});
+		return result;
+	}
 
 	constexpr void range(ElementType low, ElementType high) noexcept
 	{
@@ -730,6 +801,9 @@ struct FieldLimits {
 	}
 
 private:
+	template<class, class>
+	friend struct FieldLimits;
+
 	static constexpr std::size_t absent = ~std::size_t{0};
 
 	[[nodiscard]] constexpr std::uint8_t tagAt(std::size_t at) const noexcept
@@ -779,8 +853,16 @@ private:
 template<class T>
 inline constexpr bool isFieldLimits = false;
 
-template<class Value>
-inline constexpr bool isFieldLimits<FieldLimits<Value>> = true;
+template<class Value, class Shown>
+inline constexpr bool isFieldLimits<FieldLimits<Value, Shown>> = true;
+
+// How many digits behind the point, or a build error.
+constexpr std::uint8_t decimalsOf(int count) noexcept
+{
+	if (count < 0 || count > maxDecimals)
+		decimalsNotValid();
+	return static_cast<std::uint8_t>(count);
+}
 
 } // namespace limits_detail
 
@@ -807,6 +889,19 @@ consteval limits_detail::Item unit(std::string_view member, std::string_view tex
 consteval limits_detail::Item step(std::string_view member, limits_detail::Bound value) noexcept
 {
 	return {limits_detail::ItemKind::Step, member, value, limits_detail::Bound{0}, {}};
+}
+
+// How many digits behind the point are shown of a member: decimals("voltage", 1),
+// 0 to 9, on a float, a double or a std::array of them. A word to whoever shows
+// the value; what is read, sent, judged and recorded is always the whole number.
+// May still change.
+consteval limits_detail::Item decimals(std::string_view member, int count) noexcept
+{
+	return {limits_detail::ItemKind::Decimals,
+	        member,
+	        limits_detail::Bound{int{limits_detail::decimalsOf(count)}},
+	        limits_detail::Bound{0},
+	        {}};
 }
 
 // Every member's value in T{} is its default: the initialisers are the defaults.

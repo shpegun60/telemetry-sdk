@@ -175,10 +175,21 @@ public:
 		return services_->index();
 	}
 
-	// The borrowed Field catalogs, for a Descriptor that reads their limits.
+	// The borrowed catalogs, for a Descriptor that reads what was written with their
+	// definitions: a Field's limits, what is asked before a Command or a Service.
 	[[nodiscard]] constexpr const Fields& fields() const noexcept
 	{
 		return *fields_;
+	}
+
+	[[nodiscard]] constexpr const Commands& commands() const noexcept
+	{
+		return *commands_;
+	}
+
+	[[nodiscard]] constexpr const Services& services() const noexcept
+	{
+		return *services_;
 	}
 
 	[[nodiscard]] constexpr FieldIndex fieldIndex() const noexcept

@@ -145,15 +145,20 @@ class Schema:
         return self.raw["attributes"]
 
     def member_limits(self, type_id):
-        """What a struct type declares for its members, by member index: range, unit, step, default."""
+        """What a struct type declares for its members, by member index: range, unit, step, decimals, default."""
         return self.types[type_id].get("limits", {})
 
     def field_limits(self, endpoint):
         """What a Field declares for its own value; a struct Field never does, its type's members do."""
-        if endpoint.category != 1:
-            return {}
-        first = self.raw["catalogs"][0][endpoint.catalog_index]["first"]
-        return self.raw["endpoints"][0][first + (endpoint.id & 0xffff)].get("limits", {})
+        return self._record(endpoint).get("limits", {}) if endpoint.category == 1 else {}
+
+    def ask(self, endpoint):
+        """{"text": the sentence, maybe empty} that a person is asked before this is called; None: not asked."""
+        return self._record(endpoint).get("ask")
+
+    def _record(self, endpoint):
+        first = self.raw["catalogs"][endpoint.category - 1][endpoint.catalog_index]["first"]
+        return self.raw["endpoints"][endpoint.category - 1][first + (endpoint.id & 0xffff)]
 
     def type_symbol(self, type_id):
         return self.type_symbols[type_id] if self.type_symbols else None

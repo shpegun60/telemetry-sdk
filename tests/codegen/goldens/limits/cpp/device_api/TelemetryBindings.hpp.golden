@@ -47,7 +47,9 @@ template<> struct TypeReflection<::device_api::detail::Type_15> {
         ::telemetry::range("gains", Struct::gains_::range.low, Struct::gains_::range.high),
         ::telemetry::unit("gains", Struct::gains_::unit),
         ::telemetry::step("gains", Struct::gains_::step),
+        ::telemetry::decimals("gains", Struct::gains_::decimals),
         ::telemetry::unit("setpoint", Struct::setpoint_::unit),
+        ::telemetry::decimals("setpoint", Struct::setpoint_::decimals),
         ::telemetry::range("counter", Struct::counter_::range.low, Struct::counter_::range.high),
         ::telemetry::range("offset", Struct::offset_::range.low, Struct::offset_::range.high),
         ::telemetry::defaults("rateHz", "mode", "enabled", "gains", "counter", "offset", "window"));
@@ -79,6 +81,7 @@ template<> struct TypeReflection<::device_api::detail::Type_20> {
     using Struct = ::device_api::detail::Type_20;
     static constexpr auto limits = ::telemetry::memberLimits(
         ::telemetry::range("voltage", Struct::voltage_::range.low, Struct::voltage_::range.high),
-        ::telemetry::unit("voltage", Struct::voltage_::unit));
+        ::telemetry::unit("voltage", Struct::voltage_::unit),
+        ::telemetry::decimals("voltage", Struct::voltage_::decimals));
 };
 } // namespace telemetry::reflection

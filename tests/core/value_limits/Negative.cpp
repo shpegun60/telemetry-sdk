@@ -62,6 +62,10 @@ inline std::int64_t big = 0;
 inline std::uint64_t ubig = 0;
 inline float gain = 1.0f;
 inline bool flag = false;
+
+inline void reset() noexcept
+{}
+
 inline std::int16_t trim = 0;
 inline std::array<float, 3> gains{};
 } // namespace negative
@@ -69,10 +73,11 @@ inline std::array<float, 3> gains{};
 #if CASE == 0
 template<>
 struct telemetry::reflection::TypeReflection<negative::Config> {
-	static constexpr auto limits = telemetry::memberLimits(
-	    telemetry::range("level", 0, 255), telemetry::unit("level", "%"),
-	    telemetry::step("level", 5), telemetry::range("gains", -1, 2.5),
-	    telemetry::unit("gains", "µV"), telemetry::step("gains", 0.5), telemetry::defaults());
+	static constexpr auto limits =
+	    telemetry::memberLimits(telemetry::range("level", 0, 255), telemetry::unit("level", "%"),
+	                            telemetry::step("level", 5), telemetry::range("gains", -1, 2.5),
+	                            telemetry::unit("gains", "µV"), telemetry::step("gains", 0.5),
+	                            telemetry::decimals("gains", 9), telemetry::defaults());
 };
 
 template<>
@@ -127,6 +132,27 @@ struct telemetry::reflection::TypeReflection<negative::Config> {
 	static constexpr auto limits =
 	    telemetry::memberLimits(telemetry::range("level", 0, 10), telemetry::range("level", 0, 20));
 };
+#elif CASE == 29
+template<>
+struct telemetry::reflection::TypeReflection<negative::Config> {
+	static constexpr auto limits = telemetry::memberLimits(telemetry::decimals("level", 1));
+};
+#elif CASE == 30
+template<>
+struct telemetry::reflection::TypeReflection<negative::Config> {
+	static constexpr auto limits = telemetry::memberLimits(telemetry::decimals("gains", 10));
+};
+#elif CASE == 31
+template<>
+struct telemetry::reflection::TypeReflection<negative::Config> {
+	static constexpr auto limits =
+	    telemetry::memberLimits(telemetry::decimals("gains", 1), telemetry::decimals("gains", 2));
+};
+#elif CASE == 32
+template<>
+struct telemetry::reflection::TypeReflection<negative::Config> {
+	static constexpr auto limits = telemetry::memberLimits(telemetry::decimals("gain", 1));
+};
 #elif CASE == 19
 // An enum member left at a code that is no enumerator, under defaults().
 template<>
@@ -163,10 +189,16 @@ inline constexpr ts::descriptor::Descriptor descriptor{model};
 static_assert(descriptor.valid());
 #endif
 
-#if CASE <= 9
+#if CASE <= 9 || (CASE >= 29 && CASE <= 32)
 inline constexpr ts::Model model{ts::group(
     "negative", ts::field("Config", negative::config),
-    ts::field("Gain", negative::gain).range(0, 10).unit("V").defaultValue(1.0f).step(0.5),
+    ts::field("Gain", negative::gain)
+        .range(0, 10)
+        .unit("V")
+        .defaultValue(1.0f)
+        .step(0.5)
+        .decimals(9),
+    ts::field("Gains", negative::gains).decimals(0),
     ts::field("Trim", negative::trim).range(-100, 100).defaultValue(0),
     ts::field("Latch", negative::latch),
     ts::field("Fault", negative::fault).defaultValue(negative::Fault::OverCurrent),
@@ -175,7 +207,12 @@ inline constexpr ts::Model model{ts::group(
                                                      negative::Fault::OverVoltage}),
     // The largest double below 2^63 and the lowest value of the type are values.
     ts::field("Big", negative::big).range(-9.223372036854775808e18, 9.223372036854774784e18),
-    ts::field("UBig", negative::ubig).range(0, 1.844674407370955e19))};
+    ts::field("UBig", negative::ubig).range(0, 1.844674407370955e19),
+    ts::command<&negative::reset>("Reset").ask(),
+    // 120 bytes, the most there is room for.
+    ts::command<&negative::reset>("Clear").ask(
+        "123456789 123456789 123456789 123456789 123456789 123456789 "
+        "123456789 123456789 123456789 123456789 123456789 123456789 "))};
 inline constexpr ts::descriptor::Descriptor descriptor{model};
 static_assert(descriptor.valid());
 #elif CASE == 19
@@ -241,6 +278,29 @@ inline constexpr auto refused = ts::field("Gain", negative::gain).defaultValue(1
 inline constexpr auto refused = ts::field("Gains", negative::gains)
                                     .defaultValue(std::array<float, 3>{1.0f, 2.0f, 11.0f})
                                     .range(0, 10);
+#elif CASE == 33
+// Decimals of an integer.
+inline constexpr auto refused = ts::field("Trim", negative::trim).decimals(1);
+#elif CASE == 34
+// More digits than nine.
+inline constexpr auto refused = ts::field("Gain", negative::gain).decimals(10);
+#elif CASE == 35
+inline constexpr auto refused = ts::field("Gain", negative::gain).decimals(-1);
+#elif CASE == 36
+// A sentence of 121 bytes.
+inline constexpr auto refused = ts::command<&negative::reset>("Reset").ask(
+    "123456789 123456789 123456789 123456789 123456789 123456789 "
+    "123456789 123456789 123456789 123456789 123456789 123456789 1");
+#elif CASE == 37
+// A line end in the sentence.
+inline constexpr auto refused = ts::command<&negative::reset>("Reset").ask("One.\nTwo.");
+#elif CASE == 38
+// A byte that is no UTF-8.
+inline constexpr auto refused = ts::command<&negative::reset>("Reset").ask("\xff");
+#elif CASE == 39
+// An array of Fields with decimals and without: a Field with them is of another type.
+inline constexpr std::array refused{ts::field("Gain", negative::gain).unit("V").decimals(1),
+                                    ts::field("Gain", negative::gain).unit("V")};
 #elif CASE != 28
 #error "Unknown CASE"
 #endif

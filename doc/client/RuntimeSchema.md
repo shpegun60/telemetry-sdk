@@ -113,7 +113,10 @@ const auto* config = parsed.schema.findType("adc::Config"); // nullptr when abse
 `findType` is exact and case-sensitive; an empty name finds nothing.
 
 `limits(path)` gives the range, unit, default and step a device declares in the
-attribute areas ([Value limits](../user/ValueLimits.md)). Any other advisory attribute is
+attribute areas, and how many decimals to show ([Value limits](../user/ValueLimits.md));
+`askBefore(path)` whether a person is to be asked before a Command or a Service is
+called, and with which sentence ([Commands](../user/Commands.md#ask-before-it-runs)). Nothing in the client
+asks by itself. Any other advisory attribute is
 validated and skipped: the schema stores nothing for it, and the model is the
 same as without it.
 

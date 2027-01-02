@@ -13,6 +13,7 @@ const step: number = limits.adc.channel1.Gain.step;
 const unit: string = limits.adc.channel1.Gain.unit;
 const total: bigint = limits.dac.Total.range.high;
 const mode: api.types.adc.Mode = limits.adc.channel1.Mode.defaultValue;
+const shown: string = (1 / 3).toFixed(limits.adc.channel1.Gain.decimals);
 const enabled: boolean = limits.adc.channel1.Enabled.defaultValue;
 const taps: api.dac.types.Taps = limits.dac.Taps.defaultValue;
 // A member under its struct, a nested struct under members, a call under request and response.
@@ -23,6 +24,10 @@ const element: number = limits.adc.Windows.members.size.defaultValue;
 const delay: string = limits.adc.Measure.request.delayMs.unit;
 const reply: string = limits.adc.Measure.response.voltage.unit;
 const deeper: number = limits.adc.Measure.response.windows.members.size.range.low;
+
+// A Command that asks: its sentence, which may be empty. The program asks, and sends what was agreed to.
+const sentence: string = limits.adc.Measure.ask.text;
+const question = limits.status.Clear.ask.text || 'Clear?';
 
 // A form's start value: the declared defaults go into the DTO as they are.
 const start: api.types.adc.Config = {
@@ -47,10 +52,14 @@ limits.adc.Config.spare.unit;
 limits.adc.channel1.Temperature.range.low;
 // @ts-expect-error a range alone brings no unit
 limits.adc.channel1.Level.unit;
-// @ts-expect-error a Command without a request declares nothing
+// @ts-expect-error the question is an object, or an empty sentence would read as no question
+const notTheSentence: string = limits.adc.Measure.ask;
+// @ts-expect-error a Command without a request that does not ask declares nothing
 limits.adc.Reset;
+// @ts-expect-error decimals are not there where the device says none
+limits.adc.channel1.Temperature.decimals;
 // @ts-expect-error the constants are read-only
 limits.adc.channel1.Gain.unit = 'V';
 
 export const used = [low, step, unit, total, mode, enabled, taps, rate, window, size, element, delay,
-	reply, deeper, start, wrong];
+	reply, deeper, start, wrong, shown, sentence, question, notTheSentence];

@@ -8,14 +8,15 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 from typing import NamedTuple
 
 from . import table
-from .parser import LIMIT_KEYS
-from .values import ARRAY, ENUM, SCALAR, STRUCT, innermost, range_text, step_text, value_text, visible
+from .parser import SDK_TAGS
+from .values import (ARRAY, ENUM, SCALAR, STRUCT, ask_text, decimals_text, innermost, range_text, step_text, value_text,
+                     visible)
 
 SHOWN_ITEMS, SHOWN_OF_MORE, SHOWN_TEXT = 8, 4, 160
 
 
 class Row(NamedTuple):
-    what: str  # added, gone, type, access, unit, range, step, default, order or other
+    what: str  # added, gone, type, access, ask, unit, range, step, decimals, default, order or other
     path: str
     was: str = ""
     now: str = ""
@@ -40,6 +41,15 @@ def line(row):
         return changed(" is ", "unit", "in ")
     if row.what in ("range", "step", "default"):
         return changed(f" has the {row.what} ", row.what)
+    if row.what == "decimals":
+        return changed(" is shown ", "number of decimals", "with ")
+    if row.what == "ask":
+        if not now:
+            return of + " does not ask before it runs now"
+        sentence = {"yes": "without a sentence"}
+        if was:
+            return f"{of} asks {sentence.get(now, now)} before it runs now, was {sentence.get(was, was)}"
+        return of + " asks before it runs now" + (": " + now if now != "yes" else "")
     if row.what == "order":
         return changed(" has its members in the order " if row.path else "the same things stand in the order ", "order")
     return (of + " has another attribute of the application's own" if row.path
@@ -114,8 +124,8 @@ class _Comparison:
         return found
 
     def same_attributes(self, record, was_id, now_id, limits=False):
-        """Whether two records have the same attributes beside the four limits; limits: those as well."""
-        was, now = ([item for item in area.get((record, ident), ()) if limits or item[0] not in LIMIT_KEYS]
+        """Whether two records have the same attributes beside the SDK's own; limits: those as well."""
+        was, now = ([item for item in area.get((record, ident), ()) if limits or item[0] not in SDK_TAGS]
                     for area, ident in zip(self._areas, (was_id, now_id)))
         return was == now
 
@@ -153,6 +163,9 @@ class _Comparison:
                                            for each in (a, b)))
             self.value(path, a.value_type, self.was.field_limits(a), b.value_type, self.now.field_limits(b))
         else:
+            asks = ask_text(self.was.ask(a)), ask_text(self.now.ask(b))
+            if asks[0] != asks[1]:
+                self.row("ask", path, *asks)
             self.value(path, a.request_type, {}, b.request_type, {}, told)
             if a.category == 3:
                 self.answer = True
@@ -215,6 +228,7 @@ class _Comparison:
         tell("unit", lambda schema, type_id, unit: unit)
         tell("range", lambda schema, type_id, bounds: range_text(schema.types, type_id, bounds))
         tell("step", lambda schema, type_id, step: step_text(schema.types, type_id, step))
+        tell("decimals", lambda schema, type_id, decimals: decimals_text(decimals))
         # The default of an array of another length, or of another struct, is another for that reason alone.
         if another and (self.was.types[a]["kind"], self.now.types[b]["kind"]) != (SCALAR, SCALAR):
             return
