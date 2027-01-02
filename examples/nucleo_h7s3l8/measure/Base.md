@@ -11,7 +11,7 @@ What the [images of this folder](README.md) gave on a NUCLEO-H7S3L8 through its 
 
 36 runs, no value under another's name, no lost answer. How to read the columns is on the pages of [the meters](README.md#the-meters) and of
 [the program](../../../tests/wire_cost/README.md#a-board-that-says-what-it-cost-it). *Here and there* was asked for with one request a value, the worst
-way; a run with the gaps read along is still to come.
+way; [with the gaps read along](#with-the-gaps-read-along) it ran two hours later.
 
 ## Times
 
@@ -96,6 +96,34 @@ Microseconds, the mean and the most of each; 600 cycles are one.
 | 921600 | 10 | here and there, one request a value | Modbus RTU | 0.17 / 0.2 | 32.70 / 33.5 |  | 0.66 / 0.7 | 0.17 / 34.7 | 1783.63 / 1784.6 |
 | 921600 | 50 | here and there, one request a value | Modbus RTU | 0.17 / 0.2 | 32.71 / 33.2 |  | 0.66 / 0.7 | 0.17 / 34.4 | 1783.63 / 1784.2 |
 | 921600 | 300 | here and there, one request a value | Modbus RTU | 0.17 / 0.2 | 32.71 / 33.1 |  | 0.66 / 0.7 | 0.17 / 34.7 | 1783.64 / 1784.1 |
+
+## With the gaps read along
+
+`blocks` once more on 2 January 2027, until 02:05, by the same board and computer: the firmware and the computer's program of commit `f02627f`, the image's SHA-256 `6d1acd3ee2247984...`. 30 runs,
+no value under another's name, no lost answer. Every second value of an array, and a request reads 31 of them with what lies between:
+
+| Baud | Values | Each is | They come | Times | Median, ms | 95 of 100 | 99 of 100 | Times a second | Spread of a push's age, ms | False | |
+| ---: | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 115200 | 10 | here and there, the gaps read along | Modbus RTU | 2581 | 11.53 | 12.14 | 12.46 | 86.8 |  | 0 |  |
+| 115200 | 50 | here and there, the gaps read along | Modbus RTU | 683 | 43.91 | 44.31 | 44.79 | 22.8 |  | 0 |  |
+| 115200 | 300 | here and there, the gaps read along | Modbus RTU | 118 | 254.38 | 255.63 | 255.82 | 3.9 |  | 0 |  |
+| 921600 | 10 | here and there, the gaps read along | Modbus RTU | 6347 | 4.73 | 4.81 | 4.95 | 211.3 |  | 0 |  |
+| 921600 | 50 | here and there, the gaps read along | Modbus RTU | 2469 | 12.13 | 12.33 | 12.52 | 82.4 |  | 0 |  |
+| 921600 | 300 | here and there, the gaps read along | Modbus RTU | 461 | 65.23 | 65.66 | 66.00 | 15.3 |  | 0 |  |
+
+| Baud | Values | Each is | They come | Take | Answer | Push | Send | Turn | Turnaround |
+| ---: | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 115200 | 10 | here and there, the gaps read along | Modbus RTU | 0.17 / 0.2 | 56.52 / 58.0 |  | 0.70 / 0.7 | 0.14 / 59.2 | 1807.51 / 1809.0 |
+| 115200 | 50 | here and there, the gaps read along | Modbus RTU | 0.17 / 0.2 | 96.42 / 113.0 |  | 0.78 / 0.8 | 0.14 / 114.4 | 1847.48 / 1864.2 |
+| 115200 | 300 | here and there, the gaps read along | Modbus RTU | 0.17 / 0.2 | 109.94 / 112.8 |  | 0.81 / 0.8 | 0.14 / 114.1 | 1861.04 / 1863.9 |
+| 921600 | 10 | here and there, the gaps read along | Modbus RTU | 0.17 / 0.2 | 56.52 / 57.4 |  | 0.70 / 0.8 | 0.17 / 58.8 | 1807.49 / 1808.5 |
+| 921600 | 50 | here and there, the gaps read along | Modbus RTU | 0.17 / 0.2 | 96.42 / 112.8 |  | 0.78 / 0.8 | 0.16 / 114.2 | 1847.46 / 1864.0 |
+| 921600 | 300 | here and there, the gaps read along | Modbus RTU | 0.17 / 0.2 | 109.94 / 112.8 |  | 0.81 / 0.8 | 0.15 / 114.4 | 1861.00 / 1864.0 |
+
+**How far two runs lie apart.** The other 24 runs are those of above again, two hours later. At 115,200 baud the times a second differ by 5 % at the most. At 921,600
+they do by up to 20 %, both ways: 50 elements of a `float[500]` came 31.5 times a second for 39.2, ten registers in a row 233 for 219. The board's own times, `Answer`,
+`Send` and `Turnaround`, are the same within 1 %, so the difference is not the board's; what it is was not looked into. A change of the protocol that gives less than that
+at 921,600 baud is not seen in one run's times a second; the bytes and the board's own times show it.
 
 ## One by one
 

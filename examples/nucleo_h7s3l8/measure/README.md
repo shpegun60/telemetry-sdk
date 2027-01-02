@@ -54,7 +54,7 @@ what came between two silences of 1,750 µs, as the standard says for rates abov
 
 ## What it was
 
-On 1 January 2027, with SDK 1.6.0 and what was on its way to the next: [the whole tables](Base.md). `f32`, whole sets a second:
+On 1 January 2027, with SDK 1.6.0 and what was on its way to the next: [the whole tables](Base.md). `f32`, whole sets a second; the row with the gaps read along is of 2 January:
 
 | | 10 | 50 | 300 | 300 at 921,600 baud |
 | --- | ---: | ---: | ---: | ---: |
@@ -63,7 +63,7 @@ On 1 January 2027, with SDK 1.6.0 and what was on its way to the next: [the whol
 | Members of structs of 16, read | 76 | 27 | 6.8 | 50 |
 | Elements of a `float[500]`, read | 5.5 | 5.5 | 5.5 | 40 |
 | Modbus RTU, in a row of registers | 120 | 45 | 7.7 | 29.5 |
-| Modbus RTU, here and there, the gaps read along: *reckoned* | 87 | 23 | 3.9 | 15 |
+| Modbus RTU, here and there, the gaps read along | 87 | 23 | 3.9 | 15.3 |
 | Modbus RTU, here and there, one request a value | 19 | 3.7 | 0.6 | 0.8 |
 
 - **The line is nearly all of the time.** An answer costs the processor 42 µs for 10 values (taken, answered and sent) and 360 for 300 in
@@ -74,7 +74,8 @@ On 1 January 2027, with SDK 1.6.0 and what was on its way to the next: [the whol
 - **Beyond its bytes** an exchange takes 0.7 to 1.4 ms for Fields, and up to 3 for a full frame of 2,000 bytes at 921,600 baud. Of a reading
   of Fields the board has 0.06 to 0.19 of it, the USB bridge and the computer the rest. Modbus goes a shorter way through the
   computer than telemetry: [what that may be worth](../../../tests/wire_cost/README.md#a-board-that-says-what-it-cost-it).
-- 921,600 baud go over this ST-LINK without a fault.
+- 921,600 baud go over this ST-LINK without a fault. How often a second differs there by up to 20 % between two runs of one night, at 115,200 by 5 %:
+  [Base.md](Base.md#with-the-gaps-read-along).
 
 ## Build
 
