@@ -26,7 +26,8 @@ watches shows nothing. So build the program first, then the firmware.
 - **Pushed values come up to four times as often.** They had their names with them, 8 bytes beside each `float`; now host and device
   agree on a list once, and a push has the values alone. On a serial line of 115,200 baud 300 values come 9.2 times a second,
   where 167 of them were pushed and the rest read 2.5 times; 50 come 46.6 times for 18, 10 come 132 for 72
-  ([counted](../tests/wire_cost/table.md)). Nothing changes in a program or in the firmware's own code.
+  ([counted](../tests/wire_cost/table.md)). [A NUCLEO gave](../examples/nucleo_h7s3l8/measure/Lists.md) 9.2, 46.5 and 100, for no period is shorter
+  than 10 ms; at 921,600 baud 300 came 72.6 times for 17.2. Nothing changes in a program or in the firmware's own code.
   [How it works](DevicePushedValues.md). May still change.
 - **`watch()` takes members and elements:** `session.watch({"scope/Frame.Samples[3]", "motor/Limits.Current"}, ...)`. Those that
   are of one Field are of one reading. An array larger than a reply needs one number more on the device,

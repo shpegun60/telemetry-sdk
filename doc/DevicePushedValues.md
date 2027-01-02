@@ -9,7 +9,7 @@ Since SDK 1.8.0 the values come without their names. Host and device agree on a 
 and from then on a push holds the values of that list and a stamp that proves it. 300 `f32`
 are one push of 1,247 bytes on a serial line, 9.2 times a second at 115,200 baud. With their
 names 167 of them were a push and the rest was read, 2.5 times a second
-([counted](../tests/wire_cost/table.md)).
+([counted](../tests/wire_cost/table.md), and [measured on a board](../examples/nucleo_h7s3l8/measure/Lists.md)).
 **May still change.**
 
 **Build the program first, then the firmware.** A device built with SDK 1.8.0 does not push to a program
