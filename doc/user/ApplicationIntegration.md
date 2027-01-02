@@ -336,7 +336,7 @@ loop) calls the rest.
 | Call | From an interrupt | Why |
 | --- | --- | --- |
 | `Server::receive()`, `receiveFrame()`, `DeviceServer::receive()`, `receiveFrame()` | no | they run getters, setters and Commands and encode the reply |
-| `SubscriptionEndpoint::pump()` | no | it reads the Fields it pushes |
+| `BasicListEndpoint::pump()`, `SubscriptionEndpoint::pump()` | no | it reads the Fields it pushes |
 | handles, `ts::read/write/call`, the tables' `read/write/call` | no | they run the application's callbacks; a guard with a mutex would deadlock |
 | copying received bytes into your own ring buffer | yes | only the application's memory |
 | `outgoing()` / `sent()` after DMA completes | no, in the owner loop | they change the same server's state |

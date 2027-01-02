@@ -750,11 +750,12 @@ a write, a Command or a Service is in `endpointStatus`.
 
 ### Pushes
 
-A device that lists `/telemetry/subscribe.bin` sends the Fields a host
-subscribed to without a request: TEQ1 frames with flags 2 (Push) and
-operation 8, a push sequence in `requestId` and a ReadMany reply body
-([Device-pushed values](DevicePushedValues.md),
-[SubscribeWire.hpp](../lib/wire/SubscribeWire.hpp)). A push is never a reply;
+A device that lists `/telemetry/subscribe.bin` sends the values a host
+asked for once without a request: TEQ1 frames with flags 2 (Push) and
+operation 8, a push sequence in `requestId`, and behind the header a stamp, the device's time and the
+values of the agreed list ([Device-pushed values](DevicePushedValues.md),
+[ListWire.hpp](../lib/wire/ListWire.hpp)); from a device built before SDK 1.8.0 a ReadMany reply body
+([SubscribeWire.hpp](../lib/wire/SubscribeWire.hpp)). A push is never a reply;
 `parse()` refuses it, and a host that subscribed reads it with `parsePush()`.
 A device that does not list the file never sends one.
 

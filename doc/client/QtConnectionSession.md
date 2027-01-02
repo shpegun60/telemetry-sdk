@@ -222,17 +222,22 @@ if (!session.watch(paths, Options::every(100),
     qWarning() << "Cannot watch:" << problem;
 ```
 
-- Each path is a whole Field of a number, a bool or an enum, named once. A
-  misspelt path, a Command, a struct, an array or a part of a Field is refused
+- Each path is a number, a bool or an enum: a Field of its own, a member of a struct
+  (`adc/Config.Gain`) or an element of an array (`scope/Samples[3]`), named once. A
+  misspelt path, a Command, a whole struct or array is refused
   before anything is sent, and `problem` names the path: `No endpoint at path
-  "adc/Uc"`, `"adc/Config" is not pushed: watch() takes a whole Field of a
-  number, a bool or an enum`.
-- `values` holds every Field each period with `Options::every(ms)`, only those
-  that changed with `Options::changed(ms)` (and none on a heartbeat,
-  `values.heartbeat`), each with its path's position, the device's status
+  "adc/Uc"`, `"adc/Config" is not pushed: watch() takes a number, a bool or an enum,
+  a Field of its own or within one`. A device built before SDK 1.8.0 pushes whole Fields only,
+  and there a member is refused in the same way.
+- `values` holds all of them each period with `Options::every(ms)`, only those
+  that changed with `Options::changed(ms)`, and after the heartbeat's time all of them again. A
+  device built before sends an empty heartbeat instead, `values.heartbeat`. Each
+  value comes with its path's position, the device's status
   (`item.status`) and its value as a `DynamicValueView`: `get<float>()`,
   `get<std::uint32_t>()`, `enumName()`. `values.missed` counts the pushes
-  lost since the last. The values borrow the push for the call.
+  lost since the last, and `values.deviceMs` is the device's own clock as it read them, 0 from
+  a device built before: two pushes are so far apart, whatever the way to this computer took. May still
+  change. The values borrow the push for the call.
 
 `watch(ids, options, callback)` is the same by the Fields' ids, with each push
 as ReadMany items, as the Watchlist uses it:
@@ -249,8 +254,10 @@ Both work the same way:
 
 - The session writes `subscribe.bin`, renews it at half the lease (10 s by
   default, at least 3 s) and ends it with `stopWatching()`, another `watch()` or
-  the connection. One watch at a time; the device holds one subscription per
-  session.
+  the connection. One watch at a time.
+- A long list goes out in pieces, 300 values in four to eight requests, and is then agreed: the pushes have no names,
+  but prove that they are of this list. When the device has forgotten it, or sends another, the
+  session writes it again by itself.
 - Each push reaches the callback on the owner thread: its Fields as ReadMany
   items (borrowing the frame for the call), the pushes missed since the last,
   whether it was a heartbeat, and when its last byte arrived. Pushes never pass
@@ -258,7 +265,9 @@ Both work the same way:
 - `watch()` returns false, with nothing sent and a watch already running left as
   it is, for a watch the capability does not take: no Field, more than its
   `maxItems` (or `maxWatchedItems`, 1024), a Field twice, a mode it does not
-  offer, a period, heartbeat or lease outside it. The optional last argument,
+  offer, a period, heartbeat or lease outside it, more bytes than its largest push holds, or a part
+  of an array larger than it cuts. How many values fit, `listCapability()` says with
+  `lists::mostPushBytes()`; it is empty for a device built before. The optional last argument,
   `QString* problem`, says which in English, as a clause that fits after a
   colon: `a period of 5 ms: the device's shortest is 10 ms`.
 - `watchState()` is `Starting` until the device takes it, then `Running`;
@@ -273,7 +282,8 @@ Both work the same way:
   `setUnsolicitedPushCallback(callback)` with its session, its sequence and its
   Fields as ReadMany items with their ids, borrowing the frame for the call, and
   `unsolicitedPushes()` counts it on this connection (`unsolicitedPushed()`
-  announces each). A push that is not well formed goes nowhere, and the last
+  announces each). So it is with a device built before SDK 1.8.0; a push of a list names nothing, only who
+  wrote the list can read it, and it is passed over. A push that is not well formed goes nowhere, and the last
   pushes of a watch just stopped, sent before the device took the stop, are
   still its own:
 
@@ -300,7 +310,7 @@ came some hundred milliseconds late, and nothing else.
   seconds runs once.
 - **Asked again, twice at most:** a Field, ReadMany, a Batch that only reads, the list,
   the sizes and the pieces of files - so the identity and the Modbus map too - and the
-  write of a subscription, which the same write only renews.
+  write of a subscription or of a piece of its list, which the same write only renews.
 - **Sent once, whatever happens:** a write, a Command, a Service, a Batch with one of
   them in it, a piece written to a file, SAVE, a new name. When its answer is lost the
   outcome is not known and the connection ends, as ever.

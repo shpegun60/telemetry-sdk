@@ -23,7 +23,7 @@ stands a tap ([Tap.hpp](Tap.hpp)) that counts where the bytes are handed over.
 The device's clock stands still unless a scenario lets it go on, so a push falls due when the
 scenario says so, and two runs count the same. The values are cut into requests as the client's
 Watchlist cuts them: scalars by ReadMany, of a struct the whole Field and several structs in one
-Batch, pushed as far as one subscription goes and the rest read.
+Batch. Pushed are all of them, each Field, member or element for itself, in one push.
 
 `run.py` also holds every row of the values watched against the formulas of
 [ReadCost](../../doc/ReadCost.md). When only the formulas fail, that page is to be put right.
@@ -42,7 +42,7 @@ Batch, pushed as far as one subscription goes and the rest read.
   same sum. That holds while requests and replies take turns. Where pushes go beside them the time
   is that of a line in [Tap.hpp](Tap.hpp) that carries each way by itself, as a UART does.
 - **How long a person waits**: from the press to the last answer at a hundred moments that chance
-  chose. A press waits for the portion that is on its way, and behind a push that has just begun.
+  chose. Beside readings it waits for the portion that is on its way, beside pushes for the one that has just begun.
 - **A file beside pushes**: from the device the two share one way, and a push goes out between two
   pieces; to the device they have a way each, and nearly all pushes come.
 - **Damaged bytes**: each byte is replaced by another with the likelihood given, from a seed that

@@ -18,7 +18,7 @@ stands at the part it is about.
 | `lib/integration/dynamic` | [dynamic_client](dynamic_client/README.md), [client_dynamic_web](client_dynamic_web/README.md), [sdk_conformance](sdk_conformance/README.md) |
 | `lib/integration/batch` | [batch](batch/README.md), [batch_static](batch_static/README.md), [client_batch_web](client_batch_web/README.md), [qt_batch](qt_batch/README.md) |
 | `lib/integration/read_many` | [read_many](read_many/README.md), [read_many_static](read_many_static/README.md), [client_read_many_web](client_read_many_web/README.md), [qt_read_many](qt_read_many/README.md), [read_many_serial](read_many_serial/README.md) |
-| `lib/integration/encoded`: subscriptions | [push](push/README.md), [push_web](push_web/README.md) |
+| `lib/integration/encoded`: pushed values | [lists](lists/README.md), and of the form before SDK 1.8.0 [push](push/README.md), [push_web](push_web/README.md) |
 | `lib/integration/inspector`, `workbench` | [inspector](inspector/README.md), [workbench](workbench/README.md) |
 | `lib/integration/rpc`, `telemetry/v3` mailbox and sessions | [rpc/mailbox](rpc/mailbox/README.md), [rpc/sessions](rpc/sessions/README.md) |
 | `lib/integration/tcp`, `link`, `qt`, `serial`, `files` | [tcp_stream](tcp_stream/README.md), [link_transport](link_transport/README.md), [qt_transport](qt_transport/README.md), [serial_trace](serial_trace/README.md), [serial_port](serial_port/README.md), [lost_answers](lost_answers/README.md), [device_files](device_files/README.md), [device_types](device_types/README.md), [device_server_buffers](device_server_buffers/README.md), [files_discovery](files_discovery/README.md), [connection_session](connection_session/README.md), [static_client_tcp](static_client_tcp/README.md) |

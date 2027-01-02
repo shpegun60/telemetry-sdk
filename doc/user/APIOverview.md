@@ -369,9 +369,9 @@ the telemetry C++20 API. Generic Resource needs only `lib`.
 | Telemetry files | `<integration/telemetry/v3/DescriptorFile.hpp>`, `<integration/telemetry/v3/ValuesFile.hpp>` | `lib/integration/telemetry/v3/detail/Values.cpp` for Values; Descriptor header-only |
 | A device on DeviceServer: the set `device` | `<telemetry/Device.hpp>` | Without CMake, one: `lib/telemetry/DeviceSources.cpp`; with CMake, `Telemetry::device` |
 | The device server on a TCP stream or COBS frames (`tcp::DeviceServer`, component `device_server`) | `<integration/tcp/DeviceServer.hpp>` | `lib/integration/encoded/Dispatcher.cpp`, `lib/integration/encoded/ReadManyDispatcher.cpp`, `lib/telemetry/encoded/Batch.cpp`, `lib/integration/encoded/BatchDispatcher.cpp`, `lib/resource/protocol/Protocol.cpp`, `lib/integration/telemetry/v3/detail/Values.cpp` and the core (`StructuredAbi.cpp`, `Adapter.cpp`, `ReadMany.cpp`) |
-| Device-pushed values on the device (`SubscriptionEndpoint`) | `<integration/encoded/Subscription.hpp>` | Header-only over the server |
+| Device-pushed values on the device (`BasicListEndpoint`, in `DeviceServer` already; `SubscriptionEndpoint` for hosts built before SDK 1.8.0) | `<integration/encoded/ListEndpoint.hpp>`, `<integration/encoded/Subscription.hpp>` | Header-only over the server |
 | A portable C++ host without Qt: the set `host` | `<telemetry/Host.hpp>` | Header-only; with CMake, `Telemetry::host` |
-| Device-pushed values on a host (`Subscriber`, a watch by paths `read_many::WatchPaths`) | `<integration/encoded/Subscriber.hpp>`, `<integration/read_many/Watch.hpp>` | Header-only |
+| Device-pushed values on a host (`BasicListSubscriber`, `Subscriber` for a device built before SDK 1.8.0, a watch by paths `read_many::WatchPaths`) | `<integration/encoded/ListSubscriber.hpp>`, `<integration/encoded/Subscriber.hpp>`, `<integration/read_many/Watch.hpp>` | Header-only |
 
 Header-only here describes the compiled-source requirement. Native headers may
 include codec, type and reflection headers transitively; this is no promise of

@@ -28,6 +28,14 @@ header telemetry-qt_serial_transport/integration/qt/SerialPorts.hpp
 # In ConnectionSession.hpp, without a line of its own: giveUpRecovery() and target(). Until a program of its own and
 # telemetry-ux both go on to another device with it.
 
+# Device-pushed values of a list agreed once, since 1.8.0: until a program of its own and telemetry-ux both take them, and the
+# web runtime reads them. Without a line of their own: in DeviceServer.hpp the options partBytes and pushLists, and that push() is
+# a BasicListEndpoint; in Watch.hpp resolve() with parts, items(), values() of a push of a list, and WatchValues::deviceMs; in
+# ConnectionSession.hpp listCapability(), and a member or an element in the paths of watch().
+header telemetry-wire/wire/ListWire.hpp
+header telemetry-files_client/integration/encoded/ListSubscriber.hpp
+header telemetry-resource_adapter/integration/encoded/ListEndpoint.hpp
+
 # In ValueLimits.hpp, without a line of its own: TypeReflection<T>::initial. Only generated code has it so far.
 
 # The types of the device in such a program, for the same reason. In ConnectionSession.hpp: setTypes(),

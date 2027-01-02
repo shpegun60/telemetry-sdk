@@ -80,9 +80,10 @@ format and sampling behavior. Its layout is in the header-only `wire` component,
 version, size, the descriptor's fingerprint, every status and blank - before
 it hands out one span per Field for DynamicValueView. `qt_connection` brings it.
 Device-pushed values split the same way: `resource_adapter` serves
-`subscribe.bin` and makes the pushes (`SubscriptionEndpoint`), `files_client`
-holds a host's subscription (`Subscriber`), and both share `SubscribeWire.hpp`
-from `wire` ([Device-pushed values](DevicePushedValues.md)).
+`subscribe.bin` and makes the pushes (`BasicListEndpoint`), `files_client`
+holds a host's list (`BasicListSubscriber`), and both share `ListWire.hpp`
+from `wire` ([Device-pushed values](DevicePushedValues.md)). `SubscriptionEndpoint`, `Subscriber`
+and `SubscribeWire.hpp` are the same of the form before SDK 1.8.0.
 
 Old Client and Resource/Telemetry include trees and compatibility facades are
 removed. Applications must update their includes and client/transport namespaces
@@ -128,14 +129,14 @@ starts with `qt_`.
 | `runtime` | `telemetry/runtime/*` | - | Descriptor v3 and canonical payload inspection and transactional edits |
 | `resource` | `resource/*`, `resource/protocol/Wire.hpp`, `Packets.hpp` | - | Files, providers and the Resource packet bytes (the old `resource_wire`) |
 | `resource_protocol` (compiled) | `resource/protocol/Protocol.hpp` | `resource` | The generic file protocol processor |
-| `wire` | `wire/EncodedWire.hpp`, `ReadManyWire.hpp`, `BatchWire.hpp`, `SubscribeWire.hpp`, `RpcWire.hpp`, `IdentityWire.hpp`, `ModbusMapWire.hpp`, `integration/telemetry/v3/ValuesFormat.hpp` | - | The byte contracts: TEQ1 with ReadMany, Batch and Subscribe, RPC, the identity file, the Modbus map, the values file layout |
+| `wire` | `wire/EncodedWire.hpp`, `ReadManyWire.hpp`, `BatchWire.hpp`, `SubscribeWire.hpp`, `ListWire.hpp`, `RpcWire.hpp`, `IdentityWire.hpp`, `ModbusMapWire.hpp`, `integration/telemetry/v3/ValuesFormat.hpp` | - | The byte contracts: TEQ1 with ReadMany, Batch and Subscribe, RPC, the identity file, the Modbus map, the values file layout |
 | `client` | `client/*`, `integration/read_many/StaticClient.hpp`, `integration/batch/StaticClient.hpp` | `common`, `wire` | The portable client and its one FIFO, with typed ReadMany and Mixed Batch over generated or handwritten Codec policies ([Typed ReadMany](client/StaticReadMany.md), [Typed Mixed Batch](client/StaticBatch.md)) |
 | `dynamic_client` | `integration/dynamic/*`, `integration/read_many/Client.hpp`, `Watch.hpp`, `integration/batch/Client.hpp` | `runtime`, `client` | The runtime client over `runtime`, with ReadMany, the Watch by paths and Mixed Batch ([DynamicClient](client/DynamicClientUsage.md), [ReadMany](client/ReadManyEncoded.md), [Mixed Batch](client/MixedBatchEncoded.md)) |
 | `inspector` | `integration/inspector/*` | `dynamic_client` | A bounded owned snapshot and lazy value navigation; read-only ([Inspector](client/InspectorModel.md)) |
 | `workbench` | `integration/workbench/*`, `integration/read_many/Workbench.hpp`, `integration/batch/Workbench.hpp` | `inspector` | Field edits, Write/Refresh, Command and Service, and the ReadMany and Mixed Batch bridges over the one FIFO ([Workbench](client/Workbench.md), [Scalar Watchlist](https://github.com/shpegun60/telemetry-ux/blob/main/doc/ReadManyWatchlist.md)) |
-| `files_client` | `integration/files/Client.hpp`, `Discovery.hpp`, `integration/encoded/Subscriber.hpp` | `client`, `resource`, `wire` | The device's files over the client's queue, `DescriptorDiscovery` without Qt or heap, and the pushed-values `Subscriber` |
+| `files_client` | `integration/files/Client.hpp`, `Discovery.hpp`, `integration/encoded/Subscriber.hpp`, `ListSubscriber.hpp` | `client`, `resource`, `wire` | The device's files over the client's queue, `DescriptorDiscovery` without Qt or heap, and a host's half of pushed values: `BasicListSubscriber`, and `Subscriber` for a device built before SDK 1.8.0 |
 | `files_workbench` | `integration/files/Workbench.hpp` | `files_client`, `workbench` | The same over the Workbench's FIFO; separate so `workbench` needs no `resource` |
-| `resource_adapter` (compiled) | `integration/telemetry/v3/DescriptorFile.hpp`, `ValuesFile.hpp`, `IdentityFile.hpp`, `integration/encoded/Subscription.hpp` | `core`, `resource`, `wire` | The Descriptor, Values and identity files and the pushed-values endpoint |
+| `resource_adapter` (compiled) | `integration/telemetry/v3/DescriptorFile.hpp`, `ValuesFile.hpp`, `IdentityFile.hpp`, `integration/encoded/Subscription.hpp`, `ListEndpoint.hpp` | `core`, `resource`, `wire` | The Descriptor, Values and identity files and the pushed-values endpoints |
 | `values_reader` | `integration/telemetry/v3/ValuesReader.hpp` | `runtime`, `wire` | A host reads values.bin against a parsed schema |
 | `encoded_server` (compiled) | `integration/encoded/Dispatcher.hpp` | `core`, `wire` | A TEQ1 envelope checked and handed to the core dispatcher |
 | `batch_server` (compiled) | `telemetry/encoded/Batch.hpp`, `integration/encoded/BatchDispatcher.hpp` | `core`, `wire`, `encoded_server` | Mixed Batch executor and its admission mapping |
@@ -216,7 +217,7 @@ writes. `device` brings `device_server` and its dependencies and installs
 device-pushed values. `host` brings `encoded_backend`, `dynamic_client`
 and `files_client` and installs `<telemetry/Host.hpp>`: the async
 `DeviceClient`, the `DynamicClient` with ReadMany and Mixed Batch, the device's
-files, the `Subscriber` and a watch by paths, without Qt. A project without
+files, a host's half of pushed values and a watch by paths, without Qt. A project without
 CMake compiles a device from one source, `lib/telemetry/DeviceSources.cpp`
 ([tests/component_sets](../tests/component_sets/README.md)).
 

@@ -13,6 +13,34 @@ A later version of the same major number, `1.8.0` for one, may rename it, change
 this file then says what to write instead. Everything else keeps its promise. Once the comment no
 longer says so, the thing is frozen like the rest and stays so.
 
+## Since 1.7.0, not released yet
+
+**Firmware that is built anew with this pushes to hosts that are built anew, too.** A device of 1.7.0 or before goes on as it
+is with every host. A `DeviceServer` of this version pushes in another form, which a client built before does not know: its
+`watch()` is refused, "the device does not push values". The client application polls then; a program of your own that only
+watches shows nothing. So build the program first, then the firmware.
+
+- **Pushed values come up to four times as often.** They had their names with them, 8 bytes beside each `float`; now host and device
+  agree on a list once, and a push has the values alone. On a serial line of 115,200 baud 300 values come 9.2 times a second,
+  where 167 of them were pushed and the rest read 2.5 times; 50 come 46.6 times for 18, 10 come 132 for 72
+  ([counted](../tests/wire_cost/table.md)). Nothing changes in a program or in the firmware's own code.
+  [How it works](DevicePushedValues.md). May still change.
+- **`watch()` takes members and elements:** `session.watch({"scope/Frame.Samples[3]", "motor/Limits.Current"}, ...)`. Those that
+  stand together are of one reading. An array larger than a reply needs one number more on the device,
+  `DeviceServerOptions::partBytes`: with 4,096 single elements of a `float[1024]` go over a serial line that never carried the whole.
+- **A pushed value is guarded twice.** A push proves by a CRC-32 that it is of the list that the host wrote, byte for byte. Of 9.4 million
+  frames damaged on purpose 19 passed the line's own check sum, and none this one.
+- `WatchValues::deviceMs` is the device's own clock as it read the values. After a heartbeat's time without a change all values
+  come again, where an empty push came; `heartbeat` stays for devices built before.
+- In firmware: `pushFields` counts values, a member and an element too, at 12.5 bytes of RAM each where it was 14, and `rxBytes` no longer
+  limits them. The NUCLEO's showcase takes 776 bytes of flash more and 68 of RAM less. `server.push()` is a
+  `BasicListEndpoint` now: its `active()`, `sequence()` and `capability()` are there as before, `items()` is not.
+- **A web page that takes pushes with `push.js` does not know this form yet.** `decodeSubscribeCapability()` throws for such a device, and the
+  page has to poll it. A device that serves such a page stays with the SDK that it has, or has a `SubscriptionEndpoint` of its own
+  ([the form before](DevicePushedValues.md#the-form-before-sdk-180)).
+- For a host without Qt: `BasicListSubscriber`, with `submitDue()` as `Subscriber` has it. For a program that asks how many values fit:
+  `ConnectionSession::listCapability()`. May still change.
+
 ## 1.7.0: a reading that the serial line lost is asked for again
 
 Compatible: no call, no header and no wire format is taken away or changed. What is new is `ConnectionSession::lostAnswers()`; what

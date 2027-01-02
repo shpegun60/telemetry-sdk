@@ -37,7 +37,8 @@ no path;
 `parseDescriptor` refuses a malformed one, as the C++ reader does, and puts
 them on each Field and struct member too.
 
-[push.js](push.js) takes device-pushed values ([DevicePushedValues.md](../doc/DevicePushedValues.md)):
+[push.js](push.js) takes device-pushed values in [the form before SDK 1.8.0](../doc/DevicePushedValues.md#the-form-before-sdk-180); a
+`DeviceServer` of that version on offers another, `decodeSubscribeCapability` throws for it, and a page polls it:
 `decodeSubscribeCapability`, `encodeSubscription`, `isPush`, `decodePush`,
 `decodePushItems` and a `PushSubscriber` - `start` (given the capability too, it
 refuses what the device does not offer), `due(now)` (the

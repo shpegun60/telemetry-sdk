@@ -228,7 +228,8 @@ images of [measure](measure/README.md).
 
 A `MyDevice.hpp` may say two things more, and [the showcase's](showcase/MyDevice.hpp) does: `pushFields`, how many values may
 be sent to a client by themselves, which adds `/telemetry/subscribe.bin` to the files; and `files`, its own, after
-`/device/version.bin`. Without them a device has neither, and nothing of it is in the image. A push goes the way of a reply, through the
+`/device/version.bin`. Without them a device has neither, and nothing of it is in the image. A third, `partBytes`, is for
+an array larger than a frame of which single elements are to be sent: its bytes. A push goes the way of a reply, through the
 same gate and the same buffer, and only when no request waits; one that falls due while the line is taken goes out when it is
 free ([device-pushed values](../../doc/DevicePushedValues.md)).
 
