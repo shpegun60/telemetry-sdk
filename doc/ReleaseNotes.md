@@ -52,6 +52,9 @@ takes another time is a serial device that does not answer.
   [the page of the server](../lib/integration/tcp/README.md) shows it: beside a file of 64 KiB from the device 4 pushes came
   where a loop that asked only when it could send had 32. Now it is the same for both. Busy for a whole period, a push is
   still missed, and the host sees it in the sequence. The firmware is built anew for it; nothing of its own changes.
+- A subscription to many Fields is taken in a fraction of the time when their IDs grow, as they do in the order of the description: each
+  is compared once to see that none stands twice, and not with all before it. 167 values took a NUCLEO 1.9 ms, at every
+  renewal of the lease, and its loop did nothing else. IDs in any other order take about what they took. For a firmware built anew.
 
 ## 1.6.0: less flash for units and ranges, and a large device that builds faster
 
