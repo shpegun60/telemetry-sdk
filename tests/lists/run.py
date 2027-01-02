@@ -18,7 +18,7 @@ import subprocess
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 EXE = '.exe' if os.name == 'nt' else ''
-CHECKS, SESSION_CHECKS = 114, 119
+CHECKS, SESSION_CHECKS = 119, 119
 DEVICE = 'lib/integration/encoded/ListEndpoint.hpp'
 WIRE = 'lib/wire/ListWire.hpp'
 HEAD = '		list.crc = listwire::crc32(list.crc, bytes);\n'

@@ -13,6 +13,7 @@
 #include <resource/protocol/Packets.hpp>
 #include <telemetry/Telemetry.hpp>
 #include <telemetry/descriptor/Descriptor.hpp>
+#include <wire/ListWire.hpp>
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QPointer>
@@ -32,6 +33,7 @@ namespace qt = telemetry::integration::qt;
 namespace tcp = telemetry::integration::tcp;
 namespace en = telemetry::integration::encoded;
 namespace sw = telemetry::protocol::encoded::subscribe;
+namespace lw = telemetry::protocol::encoded::lists;
 namespace cl = telemetry::client;
 
 namespace {
@@ -91,13 +93,21 @@ constexpr auto pairId = telemetry::idOf<model, "test/Pair">();
 enum class Offers {
 	Ids,
 	Nothing,
-	Later // a form that no SDK has yet
+	Later,    // a form that no SDK has yet
+	LaterList // a list, with a mode and bytes that no SDK has yet, and it takes none
 };
 
 template<Offers offers>
 class Device {
 	static constexpr std::array<std::byte, 40> later{std::byte{'T'}, std::byte{'S'}, std::byte{'B'},
 	                                                 std::byte{'9'}};
+	static constexpr auto laterList = [] {
+		std::array<std::byte, 36> bytes{};
+		lw::writeCapability(std::span(bytes).template first<lw::capabilityBytes>(),
+		                    {1, 0x83, 40, 10, 500, 60000, 400, 112, 0});
+		bytes.back() = std::byte{1};
+		return bytes;
+	}();
 
 public:
 	QTcpServer listener;
@@ -112,13 +122,15 @@ public:
 	en::SubscriptionEndpoint endpoint{model.view(), pushBuffer, pushWorkspace};
 	tcp::EncodedProfile profile{std::span<const std::byte>(packed), descriptor.fingerprint()};
 
-	static inline const resource::BytesFile laterFile{later};
+	static inline const resource::BytesFile laterFile{offers == Offers::LaterList
+	                                                      ? std::span<const std::byte>{laterList}
+	                                                      : std::span<const std::byte>{later}};
 
 	static auto table(tcp::EncodedProfile& profile, en::SubscriptionEndpoint& endpoint)
 	{
 		if constexpr (offers == Offers::Ids)
 			return resource::filesystem(profile.systemFiles(), endpoint.file());
-		else if constexpr (offers == Offers::Later)
+		else if constexpr (offers != Offers::Nothing)
 			return resource::filesystem(profile.systemFiles(), resource::file(sw::path, laterFile));
 		else
 			return resource::filesystem(profile.systemFiles());
@@ -571,6 +583,31 @@ void laterForm()
 	      byIds == problem);
 }
 
+// A list with a mode and bytes that this program does not know: it has the rest, and never says
+// that it has those. A list that the device refuses ends the watch alone.
+void laterList()
+{
+	Device<Offers::LaterList> device;
+	qt::ConnectionSession session;
+	connectTo(session, device.listener.serverPort());
+	CHECK(await([&] {
+		return session.pushSupported();
+	}));
+	const auto offered = session.listCapability();
+	CHECK(session.pushProblem().isEmpty() && offered && offered->modes == 3 &&
+	      offered->maxItems == 40 && session.pushCapability()->modes == 3);
+	QString problem;
+	CHECK(session.watch(
+	    QStringList{QStringLiteral("test/Value")}, Options::every(20),
+	    [](const Values&, qint64) {
+	    },
+	    &problem));
+	CHECK(await([&] {
+		return session.watchState() == State::Refused;
+	}));
+	CHECK(session.ready() && session.watchProblem().contains(QStringLiteral("refused")));
+}
+
 // A push frame as another session's subscription would make it: one Field,
 // a four-byte value, little-endian as the wire is.
 std::vector<std::byte> foreignPush(std::uint32_t pushSession, std::uint32_t sequence,
@@ -756,6 +793,7 @@ int main(int argc, char** argv)
 	watchingByPath();
 	withoutPush();
 	laterForm();
+	laterList();
 	unsolicited();
 	reactingToRunning();
 	deletedFromWatchChanged();

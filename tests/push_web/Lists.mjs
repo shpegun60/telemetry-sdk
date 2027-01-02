@@ -37,6 +37,11 @@ for (const at of [0, 4, 5, 20, 22]) {
 	assert.throws(() => push.decodeSubscribeCapability(bad), /Subscribe capability/, `byte ${at}`);
 }
 
+// Of a device made later: a mode and bytes that nobody knows here are passed over, and not kept.
+const later = new Uint8Array([...file('lists-capability.bin'), 1, 2, 3, 4 ]);
+later[5] |= 0xfc;
+equal(push.decodeSubscribeCapability(later), capability, 'what is not known in an offer');
+
 // What C++ took of each push.
 const expected = Object.fromEntries(
     readFileSync(join(folder, 'lists.txt'), 'utf8').trim().split('\n').map(line => {
@@ -231,11 +236,12 @@ writeFileSync(join(folder, 'js-stop.bin'), stop);
 writeFileSync(join(folder, 'js-push.bin'), made);
 equal(lease.length, 28, 'a lease is twelve bytes');
 // A device that began anew counts from 1: once it has the list again, its first push is believed.
-const sealed = (sequence, body) => {
+const sealed = (sequence, body, form = 0) => {
 	const frame = new Uint8Array(41 + body.length), at = new DataView(frame.buffer);
 	frame.set(made.subarray(0, 32));
 	at.setUint32(12, sequence, true);
 	at.setUint32(20, frame.length - 32, true);
+	frame[40] = form;
 	frame.set(body, 41);
 	const items = crc32(crc32(0xffffffff, [ session, 0, 0, 0, 0 ]),
 	                    new Uint8Array(new Uint32Array([ speed, 0, 4 ]).buffer));
@@ -269,6 +275,22 @@ again.refused();
 equal([ again.running, sent(2001) ], [ true, 16 + 32 ], 'the list goes again');
 again.refused();
 equal([ again.running, again.due(9000) ], [ false, null ], 'and refused, it ends');
+
+// A flag without a name may have moved the values: nothing of such a push is taken, and as it is of
+// this list, the list does not go again for it. A state without one is of its value alone.
+again.start({...every, items : watchItems(model, [ 'm/Speed' ])}, session, index, capability);
+sent(0);
+equal([ 4, 8, 4, 12, 4 ].map((form, i) => again.onPush(sealed(i + 1, [ 1, 2, 3, 4 ], form)).status),
+      Array(5).fill(PushStatus.Malformed), 'flags without a name');
+equal([ again.due(1), again.onPush(sealed(6, [ 1, 2, 3, 4 ])).status ], [ null, PushStatus.Ok ],
+      'and the next that is known');
+const odd = new Uint8Array(made);
+odd[42] = 0b1100; // of the two that are there the second
+new DataView(odd.buffer)
+    .setUint32(32, ~crc32(crc32(list, odd.subarray(0, 32)), odd.subarray(36)) >>> 0, true);
+again.start({...every, items : mixed}, session, index, capability);
+equal(again.onPush(odd).items.map(({index, status, payload}) => [index, status, payload.length]),
+      [ [ 2, 0, 2 ], [ 5, 4, 0 ] ], 'a state without a name');
 
 const reader = new PushSubscriber();
 reader.start({...every, items : mixed}, session, index, capability);

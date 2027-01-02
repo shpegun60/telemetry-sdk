@@ -792,11 +792,8 @@ struct ConnectionSession::Impl {
 		// says that no more is to be waited for, and pushProblem() why.
 		push.admissionChanged = true;
 		push.without = QStringLiteral("the device's subscribe.bin could not be read");
-		if (!result.succeeded() || !result.reply.eof)
+		if (!result.succeeded())
 			return;
-		push.without =
-		    QStringLiteral("the device pushes values in a form that this program does not "
-		                   "know: build it with a newer SDK");
 		if (::telemetry::protocol::encoded::lists::Capability offered;
 		    ::telemetry::protocol::encoded::lists::readCapability(result.reply.data, offered)) {
 			push.lists = offered;
@@ -808,6 +805,11 @@ struct ConnectionSession::Impl {
 			                   .modes = offered.modes};
 			return;
 		}
+		if (!result.reply.eof)
+			return;
+		push.without =
+		    QStringLiteral("the device pushes values in a form that this program does not "
+		                   "know: build it with a newer SDK");
 		const auto parsed =
 		    ::telemetry::protocol::encoded::subscribe::parseCapability(result.reply.data);
 		if (!parsed)

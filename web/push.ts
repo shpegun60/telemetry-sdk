@@ -146,24 +146,25 @@ const u32 = (value: unknown): value is number =>
 
 // What a device's subscribe.bin offers: {maxItems, minPeriodMs, minLeaseMs,
 // maxLeaseMs, pushBytes, modes} (modes: bit 0 Every, bit 1 Changed), and of a
-// device that offers lists {lists, pieceBytes, partBytes} too.
+// device that offers lists {lists, pieceBytes, partBytes} too. Of a list's offer a mode without a
+// name here and what is behind its 28 bytes are passed over: a device made later has them.
 export function decodeSubscribeCapability(input: PushBytesInput): SubscribeCapability
 {
 	const bytes = bytesOf(input);
 	const view = viewOf(bytes);
-	if (bytes.length === listCapabilityBytes && view.getUint32(0, true) === listMagic) {
+	if (bytes.length >= listCapabilityBytes && view.getUint32(0, true) === listMagic) {
 		const offer = Object.freeze({
 			maxItems : view.getUint16(6, true),
 			minPeriodMs : view.getUint32(8, true),
 			minLeaseMs : view.getUint32(12, true),
 			maxLeaseMs : view.getUint32(16, true),
 			pushBytes : view.getUint16(20, true),
-			modes : bytes[5],
+			modes : bytes[5] & 3,
 			lists : bytes[4],
 			pieceBytes : view.getUint16(22, true),
 			partBytes : view.getUint32(24, true)
 		});
-		require(offer.lists >= 1 && offer.lists <= 16 && (offer.modes & ~2) === 1 &&
+		require(offer.lists >= 1 && offer.lists <= 16 && (offer.modes & 1) === 1 &&
 		            offer.maxItems >= 1 && offer.minPeriodMs >= 1 && offer.minLeaseMs >= 1 &&
 		            offer.minLeaseMs <= offer.maxLeaseMs && offer.pushBytes > listPushBytes &&
 		            offer.pieceBytes >= listHeaderBytes,
@@ -426,14 +427,16 @@ function holdList(value: Required<Omit<Subscription, 'ids'|'model'>>, given: rea
 	};
 }
 
-// The values of one push, which has to prove that it is of this list: its stamp, then its length.
+// Whether a push proves by its stamp that it is of this list, and as the device made it.
+const isOf = (list: HeldList, frame: Uint8Array): boolean => frame.length >= listPushBytes &&
+    viewOf(frame).getUint32(headerBytes, true) ===
+        ~crc32(crc32(list.crc, frame.subarray(0, headerBytes)), frame.subarray(36)) >>> 0;
+
+// The values of a push of this list. A flag without a name here may have moved them: none then.
 function readListPush(frame: Uint8Array, list: HeldList): readonly PushItem[]
 {
-	require(frame.length >= listPushBytes, 'Push body cut short');
 	const form = frame[40];
-	const stamp = ~crc32(crc32(list.crc, frame.subarray(0, headerBytes)), frame.subarray(36));
-	require((form & ~3) === 0 && viewOf(frame).getUint32(headerBytes, true) === stamp >>> 0,
-	        'Push of another list');
+	require((form & ~3) === 0, 'Push form');
 	const count = list.items.length;
 	// The bits that say which items are there; a single one is there, or there is no push.
 	const presence = (form & withPresence) !== 0 && count > 1;
@@ -447,7 +450,7 @@ function readListPush(frame: Uint8Array, list: HeldList): readonly PushItem[]
 		const state = (form & withStates) !== 0 ? bitsAt(frame, states, 2 * n, 3) : 0;
 		const payload = frame.subarray(cursor, state === 0 ? cursor + bytes : cursor);
 		cursor += bytes;
-		// ReadMany's words for it: 3 unavailable, 4 not read.
+		// ReadMany's words for it: 3 unavailable, 4 not read, and so is one without a name here.
 		return Object.freeze(
 		    {id, status : state === 0 ? 0 : state === 1 ? 3 : 4, payload, index : list.order[place]});
 	}).sort((a, b) => a.index - b.index));
@@ -682,12 +685,15 @@ export class PushSubscriber {
 				decoded = decodePushItems(push.body, this.#wanted!.ids, this.#wanted!.mode);
 			} else {
 				const bytes = bytesOf(frame);
+				if (!isOf(list, bytes)) {
+					// Damaged, or the device holds another list than this side believes.
+					this.#misfit();
+					return Object.freeze({status : PushStatus.Malformed});
+				}
 				decoded = {items : readListPush(bytes, list), heartbeat : false};
 				deviceMs = viewOf(bytes).getUint32(36, true);
 			}
 		} catch {
-			// Not of this list: damaged, or the device holds another than this side believes.
-			this.#misfit();
 			return Object.freeze({status : PushStatus.Malformed});
 		}
 		if (late) {

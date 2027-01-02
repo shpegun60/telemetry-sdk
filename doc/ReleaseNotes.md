@@ -36,6 +36,8 @@ watches shows nothing. So build the program first, then the firmware.
 - **With `changed()` a lost push is mended.** All values come again each heartbeat, whatever else goes on changing, so an old one
   stands for one heartbeat at the most, and one more if that push is lost, too. Until now the heartbeat was empty, and what was lost
   with a push stood until it changed again; so it is still with a device built before, and `missed` says it.
+- **A device made later goes on pushing to these programs and pages.** Of what a program does not know in it, a mode is not asked for and a state is
+  that of one value, which was not read. All else holds.
 - `WatchValues::deviceMs` is the device's own clock as it read the values.
 - In firmware: `pushFields` counts values, a member and an element too, at 12.5 bytes of RAM each where it was 14, and `rxBytes` no longer
   limits them. The NUCLEO's showcase takes 712 bytes of flash more and 100 of RAM less. `server.push()` is a
