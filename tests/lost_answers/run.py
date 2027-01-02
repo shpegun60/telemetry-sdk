@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 # Each with the least number of checks it has to report.
 PARTS = {'field': 390, 'many': 390, 'batch': 390, 'list': 380, 'size': 380, 'piece': 380, 'files': 400,
-         'rates': 4, 'silence': 20, 'slow': 200, 'changes': 90, 'lease': 12, 'enduring': 6, 'retries': 60}
+         'rates': 4, 'silence': 24, 'slow': 200, 'changes': 90, 'lease': 12, 'enduring': 6, 'retries': 60}
 
 
 def main():

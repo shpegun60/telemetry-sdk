@@ -75,7 +75,10 @@ On a serial line `SerialTransport` asks again by itself for a reading whose answ
 - **A packet that you give again keeps its number.** On the line the numbers may be others than yours, for
   the probes take some between; the answer comes back under yours. One that was given before goes out under
   the number it had, so the device refuses it if it had it already, over serial and over TCP alike. A write
-  that `RetryingEncodedBackend` sends again is done once at the most.
+  that `RetryingEncodedBackend` sends again is done once at the most. **It costs the connection**, as it always
+  did: the device answers such a packet with nothing, and a TCP connection it closes at once, while a serial one
+  ends when the packet's time is over. So let a backend send again only after longer than an answer ever takes; on a
+  serial line `SerialTransport` finds a lost answer by itself, and needs no second one behind it.
 - `packet.limitMs` is the limit that the request was given. `DeviceClient` fills it in; zero, in a packet of your
   own making, counts as none.
 
