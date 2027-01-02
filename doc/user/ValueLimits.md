@@ -225,5 +225,6 @@ follow an endpoint (`voltage`, `phase[1].rms`). The same call reads any value
 known only by its type. A type alone declares nothing - the limits belong to the
 struct's member or to the Field - so an empty member gives empty limits.
 
-A client or a tool made with SDK 1.6.0 or an older one does not know of decimals, nor of what is asked before a Command. It
-reads the rest as before.
+A client or a tool made with SDK 1.7.0 or an older one does not know of decimals, nor of what is asked before a Command, and reads the rest as
+before. **Generated C++ is made anew with the new generator:** of a device that has either, an older one makes a `TelemetryBindings.hpp`, and with
+it a `RpcBindings.hpp`, that stops the build with an `#error` which names the tags `0x05` and `0x06`. All the other files it makes as before.

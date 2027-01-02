@@ -48,7 +48,7 @@ def cpp_constants(schema, type_id, limits, name, scope, pad=""):
 
 def cpp_ask(ask, name):
     """`struct <name>_` of a Command or a Service that asks the person first: the sentence, maybe empty."""
-    return _cpp_struct([] if ask is None else [f"std::string_view ask{{{_cpp_text(ask)}}};"], name, "")
+    return _cpp_struct([] if ask is None else [f"std::string_view ask{{{_cpp_text(ask['text'])}}};"], name, "")
 
 
 def _cpp_struct(rows, name, pad):
@@ -140,8 +140,9 @@ def web_comment(schema, type_id, limits, where=""):
 
 def web_ask_comment(ask, where):
     """The same for a Command or a Service that asks the person first."""
-    text = visible(ask_text(ask))
-    return _declared("asks before it runs" + (": " + text if ask else "") if text else "", where)
+    if ask is None:
+        return ""
+    return _declared("asks before it runs" + (": " + visible(ask_text(ask)) if ask["text"] else ""), where)
 
 
 def _declared(text, where):
@@ -205,7 +206,7 @@ class _Web:
                 return self.struct(inner) if self.declares(inner) else None
             return self.value(endpoint.value_type, limits) if limits or self.declares(inner) else None
         ask = self.schema.ask(endpoint)
-        sides = [] if ask is None else [("ask", _quote(ask), "string")]
+        sides = [] if ask is None else [("ask", f"{{text: {_quote(ask['text'])}}}", "Readonly<{text: string}>")]
         sides += [(key, *self.struct(type_id)) for key, type_id in
                   (("request", endpoint.request_type), ("response", endpoint.response_type)) if self.declares(type_id)]
         return ("{" + ", ".join(f"{key}: {value}" for key, value, _ in sides) + "}",

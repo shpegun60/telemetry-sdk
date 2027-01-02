@@ -13,7 +13,7 @@ without them, plus its `attributes` list. The SDK tags Range (0x01), Unit
 (0x02), Default (0x03), Step (0x04) and Decimals (0x06) are checked against the record
 that carries them and decoded into `limits`: on a struct type, by member index; on a
 Field, for the Field's own value (WireV3, value limits). Ask (0x05) is the `ask` of a
-Command or a Service: the sentence, which may be empty.
+Command or a Service, {'text': the sentence, which may be empty}; none where nothing is asked.
 """
 from dataclasses import dataclass
 import struct
@@ -645,7 +645,7 @@ def parse(data, limits=Limits()):
                 for tag, value in row.items:
                     if tag == ASK_TAG:
                         require(len(value) <= MAX_ASK_BYTES, 'ask: a sentence of at most 120 bytes')
-                        item['ask'] = plain_text(bytes(value), 'ask: a sentence')
+                        item['ask'] = {'text': plain_text(bytes(value), 'ask: a sentence')}
                 endpoints[category].append(item)
     reader.done()
     if tree:

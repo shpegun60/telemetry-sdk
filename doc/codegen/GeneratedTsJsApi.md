@@ -61,7 +61,7 @@ limits.adc.Measure.request.delayMs.unit;            // a Command or a Service
 limits.adc.Measure.response.voltage.unit;
 
 shown.textContent = value.toFixed(gain.decimals);    // 2
-if (confirm(limits.adc.Measure.ask))                 // 'Ten seconds without readings.'
+if (confirm(limits.adc.Measure.ask.text))            // 'Ten seconds without readings.'
   reply = await client.service(adc.Measure, {delayMs: 10});
 ```
 
@@ -72,8 +72,8 @@ if (confirm(limits.adc.Measure.ask))                 // 'Ten seconds without rea
 - **Only what is declared is there.** Anything else - a part, a value, a group whose
   values declare nothing - is `undefined` in JavaScript and does not type-check in
   TypeScript. The module itself is generated only when the device declares something.
-- **`ask` is there for a Command or a Service that asks the person first**, `''` where the device has no sentence
-  of its own for it. Your program asks: the client sends a call without a question.
+- **`ask` is there for a Command or a Service that asks the person first**, and `ask.text` is empty where the device has no
+  sentence of its own for it. Your program asks: the client sends a call without a question.
 - **They are advice.** `encode` and the client take a value outside the range; the
   device's setter decides.
 - An `f32` is the number the codec decodes: 0.1 is `0.10000000149011612`, so a value

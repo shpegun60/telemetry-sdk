@@ -206,7 +206,8 @@ lookup uses declaration positions.
 
 ### Ask before it runs
 
-A Command that cannot be taken back can have the person asked first:
+**It is no lock.** The device does not ask, does not know whether anybody was asked, and carries out every call that comes, whoever sends it.
+`.ask()` guards against a slip of the hand on a Command that cannot be taken back:
 
 ```cpp
 ts::command<&Device::reset>("Reset", device).ask("All settings go back to the factory's.")
@@ -219,11 +220,10 @@ your program the sentence and do not ask by themselves. The sentence is a litera
 at most 120 bytes of UTF-8 without a control character, in the language of the people who will read it; a longer one is a
 build error.
 
-**It guards against a slip of the hand and is no lock.** The device does not ask, does not know whether anybody was asked, and carries out every
-call that comes:
+Nobody is asked when the call comes from elsewhere, so what must not happen the device refuses itself:
 
 - a program of your own asks only when you write it so: [what it reads](#what-a-program-reads-of-it);
-- a [Modbus master](ModbusServer.md#commands-and-services) is not asked, and neither are a script and a client made with SDK 1.6.0 or an older one;
+- a [Modbus master](ModbusServer.md#commands-and-services) is not asked, and neither are a script and a client made with SDK 1.7.0 or an older one;
 - where the device must refuse - the motor is turning, the settings are locked - its own callback does, with `CommandResult::Busy` or another
   answer, for a call from anywhere.
 
@@ -236,9 +236,17 @@ It takes the sentence twice and 7 bytes of flash, without a sentence 9 ([figures
 | | |
 | --- | --- |
 | C++ | `schema.askBefore("motor/Reset")`: `asks` and `text` |
-| JS | `ask` of a Command and a Service in the model: the sentence, `''` without one, `undefined` when nothing is asked |
-| Python | `'ask'` of a Command and a Service, the same |
-| [Generated code](../codegen/CodeGenerator.md) | `device_api::motor::Reset_::ask` in C++, `limits.motor.Reset.ask` in JS/TS, only where the device asks |
+| JS | `ask` of a Command and a Service in the model: `{text}` where the device asks, `undefined` where it does not |
+| Python | `'ask'` of a Command and a Service: `{'text': ...}`, or no such key |
+| [Generated code](../codegen/CodeGenerator.md) | `device_api::motor::Reset_::ask` in C++, the sentence itself; `limits.motor.Reset.ask`, `{text}`, in JS/TS; only where the device asks |
+
+The sentence may be empty, and the person is to be asked all the same. So look first whether anything is asked, then put words of your own in the place of a
+missing sentence:
+
+```js
+if (command.ask && !confirm(command.ask.text || 'Run ' + command.name + '?'))
+	return;
+```
 
 <a id="slot-signatures-та-bind-forms"></a>
 

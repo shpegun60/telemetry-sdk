@@ -99,14 +99,19 @@ export interface RuntimeField extends EndpointBase, ValueLimits {
     readonly typeId: number;
     readonly capabilities: 1 | 3;
 }
+/** What a person is to be asked before a Command or a Service is called. May still change. */
+export interface AskBefore {
+    /** The device's own sentence; empty where it has none, and the person is asked all the same. */
+    readonly text: string;
+}
 export interface RuntimeCommand extends EndpointBase {
     readonly requestTypeId: number;
     /**
-     * Present when the person is to be asked before this is called: the device's sentence, or ''. It guards
-     * against a slip of the hand and is no lock: nothing here asks, and the device carries out a call that
-     * comes. May still change.
+     * It is no lock: nothing here asks, and the device carries out a call that comes. Present where the person is to
+     * be asked first, so `if (command.ask)` is the question whether, also where the device has no sentence for it. It
+     * guards against a slip of the hand. May still change.
      */
-    readonly ask?: string;
+    readonly ask?: AskBefore;
 }
 export interface RuntimeService extends RuntimeCommand {
     readonly responseTypeId: number;

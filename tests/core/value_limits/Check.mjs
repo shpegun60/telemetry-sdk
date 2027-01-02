@@ -88,7 +88,10 @@ for (const {line, limitsOf, typeOf} of readings) {
 // What is asked before a Command: nothing, or a sentence that may be empty.
 for (const line of readFileSync(join(folder, 'asks.txt'), 'utf8').split('\n').filter(Boolean)) {
 	const [path, asks, text] = line.split('\t');
-	assert.equal(t.findEndpoint(model, path).endpoint.ask, asks === '1' ? text : undefined, path);
+	// The plain test says whether, also for a question without a sentence.
+	const {ask} = t.findEndpoint(model, path).endpoint;
+	assert.equal(Boolean(ask), asks === '1', path);
+	assert.deepEqual(ask, asks === '1' ? {text} : undefined, path);
 	++checks;
 }
 assert.equal(t.valueLimits(model, 'bench/Nothing'), undefined);

@@ -67,11 +67,11 @@ public:
 		return name_;
 	}
 
-	// Says in the description that a person is to be asked before a client calls this: with
-	// the sentence given, at most 120 bytes of UTF-8, or without one. The window that shows
-	// the device asks. It guards against a slip of the hand and is no lock:
-	// a Command that comes is carried out, and a Modbus master is not asked. Where
-	// the device must refuse, its own code does. May still change.
+	// It is no lock: a Command that comes is carried out, whoever sends it, and a Modbus
+	// master is not asked. Where the device must refuse, its own code does. ask() says in the
+	// description that a person is to be asked before a client calls this, with the sentence
+	// given, at most 120 bytes of UTF-8, or without one, and the window that shows the device
+	// asks. It guards against a slip of the hand. May still change.
 	[[nodiscard]] constexpr auto ask() const noexcept
 	{
 		return ask("");

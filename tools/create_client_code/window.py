@@ -1032,10 +1032,15 @@ class Window:
         window.transient(self.root)
         window.columnconfigure(0, weight=1)
         window.rowconfigure(0, weight=1)
-        table = ttk.Treeview(window, columns=titles, show="headings", selectmode="browse", height=18)
-        for title, width in zip(titles, (230, 130, 70, 60, 130, 60, 80)):
+        # What few devices say has a column only where one of its values does, as in `inspect --table`.
+        shown = [title for place, title in enumerate(titles)
+                 if title not in ("decimals", "ask") or any(row[place] for row in rows)]
+        table = ttk.Treeview(window, columns=titles, displaycolumns=shown, show="headings", selectmode="browse", height=18)
+        widths = {"path": 230, "type": 130, "access": 70, "unit": 60, "range": 130, "step": 60, "default": 80,
+                  "decimals": 70, "ask": 200}
+        for title in titles:
             table.heading(title, text=title.capitalize(), anchor="w")
-            table.column(title, width=self.px(width), stretch=title in ("path", "type", "range"))
+            table.column(title, width=self.px(widths.get(title, 80)), stretch=title in ("path", "type", "range", "ask"))
         table.grid(row=0, column=0, sticky="nsew")
         down, across = Slider(window, command=table.yview), Slider(window, orient="horizontal", command=table.xview)
         down.grid(row=0, column=1, sticky="ns")

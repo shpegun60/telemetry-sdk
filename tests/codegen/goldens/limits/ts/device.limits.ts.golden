@@ -73,8 +73,8 @@ export const adc: Readonly<{
   Backup: _Type_15;
   Trim: _Type_16;
   Windows: Readonly<{members: _Type_14}>;
-  Start: Readonly<{ask: string; request: _Type_19}>;
-  Measure: Readonly<{ask: string; request: _Type_19; response: _Type_20}>;
+  Start: Readonly<{ask: Readonly<{text: string}>; request: _Type_19}>;
+  Measure: Readonly<{ask: Readonly<{text: string}>; request: _Type_19; response: _Type_20}>;
 }> = /* @__PURE__ */ _freeze({
   channel1: {
     Gain: {range: {low: 0, high: 10}, unit: "V/V", step: 0.25, decimals: 2, defaultValue: 1},
@@ -87,8 +87,8 @@ export const adc: Readonly<{
   Backup: _type_15,
   Trim: _type_16,
   Windows: {members: _type_14},
-  Start: {ask: "One \"reading\" \\ 2 s: */ 5 \u00b5V? Yes.", request: _type_19},
-  Measure: {ask: "Ten seconds without readings.", request: _type_19, response: _type_20},
+  Start: {ask: {text: "One \"reading\" \\ 2 s: */ 5 \u00b5V? Yes."}, request: _type_19},
+  Measure: {ask: {text: "Ten seconds without readings."}, request: _type_19, response: _type_20},
 });
 export const dac: Readonly<{
   Trim: _Type_17;
@@ -106,7 +106,7 @@ export const dac: Readonly<{
   Samples: {unit: "\u00b5V", defaultValue: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]},
 });
 export const status: Readonly<{
-  Clear: Readonly<{ask: string}>;
+  Clear: Readonly<{ask: Readonly<{text: string}>}>;
 }> = /* @__PURE__ */ _freeze({
-  Clear: {ask: ""},
+  Clear: {ask: {text: ""}},
 });

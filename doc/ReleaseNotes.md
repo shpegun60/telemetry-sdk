@@ -13,9 +13,9 @@ A later version of the same major number, `1.7.0` for one, may rename it, change
 this file then says what to write instead. Everything else keeps its promise. Once the comment no
 longer says so, the thing is frozen like the rest and stays so.
 
-## Since 1.6.0, not released yet
+## Since 1.7.0, not released yet
 
-Compatible: no call, no header and no wire format changes. Every client since 1.0.0 skips what is new in a description.
+Compatible: no call, no header and no wire format changes.
 
 - **A question before a Command.** `ts::command<&reset>("Reset").ask("All settings go back to the factory's.")`, or `.ask()` without a
   sentence, and the same of a Service: the description says that a person is to be asked before the call. It guards against a slip of the hand and is no lock: the device
@@ -30,11 +30,22 @@ Compatible: no call, no header and no wire format changes. Every client since 1.
   `DescriptorFile` over a `Descriptor`, 64 bytes less.
 - A C++ client took a description with a range, a unit or a step of no byte, which the other two refuse, and refused one of a
   struct with `defaults()` and a member that has no members of its own. Both are as in JavaScript and Python now.
+- **Generated C++: make it anew with this SDK** when a device gets a question or decimals. What a generator of 1.7.0 or an older one makes of
+  such a device stops the build with an `#error` in `TelemetryBindings.hpp`, and in `RpcBindings.hpp` with it. Every other client since 1.0.0 passes
+  over what it does not know.
+- `DescriptionChange::What` has two values more, `Ask` and `Decimals`, at its end. A `switch` over it without a `default` does not compile
+  with `-Werror` until it names them.
+- The NUCLEO's [showcase](../examples/nucleo_h7s3l8/showcase/README.md) has one of each: `motor/Trip` asks, and two values have their decimals.
+
+## Since 1.6.0, not released yet
+
+Compatible: no call, no header and no wire format changes.
+
 - **The NUCLEO's second example is for whoever opens it second.** What was `bench` is
   [`showcase`](../examples/nucleo_h7s3l8/showcase/README.md), started with `FlashShowcase.bat`. Its page begins with the first five
   minutes: waves on the Plot, a signal beside its spectrum, a motor that speeds up. New in it: the board sends up to 64 values by
   itself, and `/cfg/settings.csv` holds ten of its settings, taken whole with the last piece or not at all. A frame of the scope and its
-  spectrum are one value each now, so `scope/Samples` is `scope/Frame.Samples`. `motor/Trip` has a question, and two values their decimals.
+  spectrum are one value each now, so `scope/Samples` is `scope/Frame.Samples`.
 - A `MyDevice.hpp` of your own on that board may say `pushFields` and `files` too. One that does not is built as before.
 - `DescriptionChange` in C++ that names only some of its members, `{.what = ..., .path = ...}`, compiles with `-Wextra -Werror`.
 - A device's push that falls due while its transmitter is busy waits until it is free and goes out then, with the values of

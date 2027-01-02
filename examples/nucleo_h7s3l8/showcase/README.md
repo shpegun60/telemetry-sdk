@@ -60,7 +60,7 @@ a file is. It says hundredths; where a setting has more digits than that, it kee
 reset everything is back at its first value, and your copy brings all ten back in one go.
 
 **A trip.** Call `Trip` with `Overload` and 3 seconds. Its description has a question in it for the window to ask first, "The motor
-stops. It starts again only after a reset."; a client made with SDK 1.6.0 or an older one does not know of it and calls at once. `Start` is refused now, as busy. `Reset` within the 3 seconds changes
+stops. It starts again only after a reset."; a client made with SDK 1.7.0 or an older one does not know of it and calls at once. `Start` is refused now, as busy. `Reset` within the 3 seconds changes
 nothing; after them the motor is `Stopped` and starts again. `SpeedWindow` with 10 seconds answers with the lowest, the
 highest and the mean speed.
 

@@ -153,7 +153,7 @@ class Schema:
         return self._record(endpoint).get("limits", {}) if endpoint.category == 1 else {}
 
     def ask(self, endpoint):
-        """The sentence a person is asked before this Command or Service is called, maybe empty; None: not asked."""
+        """{"text": the sentence, maybe empty} that a person is asked before this is called; None: not asked."""
         return self._record(endpoint).get("ask")
 
     def _record(self, endpoint):

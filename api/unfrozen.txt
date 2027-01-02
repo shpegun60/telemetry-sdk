@@ -29,7 +29,8 @@ header telemetry-qt_serial_transport/integration/qt/SerialPorts.hpp
 # telemetry::decimals() of a member; ask() of a Command and a Service; ValueLimits::decimals, hasDecimals(), AskBefore and
 # askBefore() in RuntimeSchema.hpp; the constants decimals and ask of generated code, and inspect's columns of these names.
 dts ./web/telemetry.d.ts export interface ValueLimits { > readonly decimals?: number;
-dts ./web/telemetry.d.ts export interface RuntimeCommand extends EndpointBase { > readonly ask?: string;
+dts ./web/telemetry.d.ts export interface AskBefore *
+dts ./web/telemetry.d.ts export interface RuntimeCommand extends EndpointBase { > readonly ask?: AskBefore;
 
 # The types of the device in such a program, for the same reason. In ConnectionSession.hpp: setTypes(),
 # types(), RefusedDevice and refusedDevice(). Without a line in the listing: the CMake command

@@ -141,14 +141,19 @@ export interface RuntimeField extends EndpointBase, ValueLimits {
 	readonly typeId: number;
 	readonly capabilities: 1|3;
 }
+/** What a person is to be asked before a Command or a Service is called. May still change. */
+export interface AskBefore {
+	/** The device's own sentence; empty where it has none, and the person is asked all the same. */
+	readonly text: string;
+}
 export interface RuntimeCommand extends EndpointBase {
 	readonly requestTypeId: number;
 	/**
-	 * Present when the person is to be asked before this is called: the device's sentence, or ''. It guards
-	 * against a slip of the hand and is no lock: nothing here asks, and the device carries out a call that
-	 * comes. May still change.
+	 * It is no lock: nothing here asks, and the device carries out a call that comes. Present where the person is to
+	 * be asked first, so `if (command.ask)` is the question whether, also where the device has no sentence for it. It
+	 * guards against a slip of the hand. May still change.
 	 */
-	readonly ask?: string;
+	readonly ask?: AskBefore;
 }
 export interface RuntimeService extends RuntimeCommand {
 	readonly responseTypeId: number;
@@ -519,14 +524,14 @@ function keepItem(owner: any, item: any): void
 }
 
 // The sentence a Command's or a Service's record asks before it is called; no value's tag is there.
-function askOf(row: Reader): string|undefined
+function askOf(row: Reader): AskBefore|undefined
 {
 	require(row.limits.every((item: any) => item.tag === askTag), 'Value limits on a Command or Service');
 	if (row.limits.length === 0)
 		return undefined;
 	const {start, length} = row.limits[0];
 	require(length <= maxAskBytes, 'Ask: a sentence of at most 120 bytes');
-	return plainText(row.bytes.subarray(start, start + length), 'Ask: a sentence');
+	return {text : plainText(row.bytes.subarray(start, start + length), 'Ask: a sentence')};
 }
 
 // Ask has no place on a Type or a Field.

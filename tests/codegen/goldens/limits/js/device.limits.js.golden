@@ -46,8 +46,8 @@ export const adc = /* @__PURE__ */ _freeze({
   Backup: _type_15,
   Trim: _type_16,
   Windows: {members: _type_14},
-  Start: {ask: "One \"reading\" \\ 2 s: */ 5 \u00b5V? Yes.", request: _type_19},
-  Measure: {ask: "Ten seconds without readings.", request: _type_19, response: _type_20},
+  Start: {ask: {text: "One \"reading\" \\ 2 s: */ 5 \u00b5V? Yes."}, request: _type_19},
+  Measure: {ask: {text: "Ten seconds without readings."}, request: _type_19, response: _type_20},
 });
 export const dac = /* @__PURE__ */ _freeze({
   Trim: _type_17,
@@ -58,5 +58,5 @@ export const dac = /* @__PURE__ */ _freeze({
   Samples: {unit: "\u00b5V", defaultValue: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]},
 });
 export const status = /* @__PURE__ */ _freeze({
-  Clear: {ask: ""},
+  Clear: {ask: {text: ""}},
 });

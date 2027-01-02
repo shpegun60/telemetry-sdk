@@ -114,7 +114,7 @@ def decimals_text(decimals):
 
 def ask_text(ask):
     """What is asked before a Command: its sentence in quotes, yes without one, "" when nothing is."""
-    return "" if ask is None else f'"{ask}"' if ask else "yes"
+    return "" if ask is None else f'"{ask["text"]}"' if ask["text"] else "yes"
 
 
 def limits_text(types, type_id, limits):

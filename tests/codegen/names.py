@@ -163,7 +163,7 @@ def _options(schema, endpoint):
 def _asked(schema, endpoint):
     """.ask() with the sentence of a Command or a Service that asks the person first."""
     ask = schema.ask(endpoint)
-    return "" if ask is None else f".ask({_string(ask)})"
+    return "" if ask is None else f".ask({_string(ask['text'])})"
 
 
 def _binding(schema, endpoint):

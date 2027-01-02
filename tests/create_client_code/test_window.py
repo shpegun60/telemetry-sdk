@@ -667,8 +667,10 @@ class PageTests(WindowCase):
         self.app.press("Show them all")
         self.app.until(lambda: self.window.values is not None and self.window.values.winfo_viewable())
         tables = [part for part in self.window.values.winfo_children() if isinstance(part, ttk.Treeview)]
-        self.assertEqual([tables[0].heading(name, "text") for name in tables[0]["columns"]],
+        # No value of this device has decimals and no Command asks: no column for either.
+        self.assertEqual([tables[0].heading(name, "text") for name in tables[0]["displaycolumns"]],
                          ["Path", "Type", "Access", "Unit", "Range", "Step", "Default"])
+        self.assertTrue(all(tables[0].heading(name, "text") for name in tables[0]["columns"]), "a column without a heading")
         self.assertGreater(len(tables[0].get_children()), 3)
         self.app.key("<Escape>", tables[0])
         self.assertFalse(self.window.values.winfo_exists())
@@ -695,6 +697,10 @@ class PageTests(WindowCase):
         self.assertEqual(tables(), [])
         self.app.press("Show them all")
         self.app.until(lambda: tables() and not self.window.waiting)
+        # This one has values with decimals and Commands that ask: a column for each, with its heading.
+        table, = (part for part in tables()[0].winfo_children() if isinstance(part, ttk.Treeview))
+        self.assertEqual([table.heading(name, "text") for name in table["displaycolumns"]][-3:],
+                         ["Default", "Decimals", "Ask"])
         self.assertEqual(tables()[0].title(), "Meter")
         self.assertNotEqual(rows(tables()[0]), of_the_first)
 

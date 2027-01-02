@@ -319,7 +319,7 @@ function askOf(row) {
         return undefined;
     const { start, length } = row.limits[0];
     require(length <= maxAskBytes, 'Ask: a sentence of at most 120 bytes');
-    return plainText(row.bytes.subarray(start, start + length), 'Ask: a sentence');
+    return { text: plainText(row.bytes.subarray(start, start + length), 'Ask: a sentence') };
 }
 // Ask has no place on a Type or a Field.
 function notAsked(row) {

@@ -391,7 +391,7 @@ would refuse them all. A tag enters the area only through its own reviewed
 contract; Range, Unit, Default, Step, Ask and Decimals are the ones defined. Decoders store
 nothing for a skipped attribute: a descriptor decodes to the same model as the
 same bytes without its attributes, plus what the tags they read say. The decoders of
-1.0.0 to 1.6.0 know the first four and skip Ask and Decimals.
+1.0.0 to 1.7.0 know the first four and skip Ask and Decimals.
 
 ### Value limits: Range, Unit, Default and Step
 
@@ -451,7 +451,7 @@ It is for the eye alone. The value on the wire is whole, and a host compares, ju
 
 The SDK advisory tag `0x05` on a Command or a Service record says that a person is to be asked before it is called. Its value is the device's
 own sentence for that, UTF-8 without a control character, 0 to 120 bytes, and nothing beside it: the attribute's length is the
-sentence's. Of length 0 the person is asked without one.
+sentence's. Of length 0 the person is asked without one: a tag that is there asks.
 
 It guards against a slip of the hand. A device that has the tag carries out a call like one that has not, whoever sends it, and nothing in
 the request says whether anybody was asked. On a Type or a Field record a host refuses it.

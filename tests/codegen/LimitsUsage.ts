@@ -26,8 +26,8 @@ const reply: string = limits.adc.Measure.response.voltage.unit;
 const deeper: number = limits.adc.Measure.response.windows.members.size.range.low;
 
 // A Command that asks: its sentence, which may be empty. The program asks, and sends what was agreed to.
-const sentence: string = limits.adc.Measure.ask;
-const question = limits.status.Clear.ask || 'Clear?';
+const sentence: string = limits.adc.Measure.ask.text;
+const question = limits.status.Clear.ask.text || 'Clear?';
 
 // A form's start value: the declared defaults go into the DTO as they are.
 const start: api.types.adc.Config = {
@@ -52,6 +52,8 @@ limits.adc.Config.spare.unit;
 limits.adc.channel1.Temperature.range.low;
 // @ts-expect-error a range alone brings no unit
 limits.adc.channel1.Level.unit;
+// @ts-expect-error the question is an object, or an empty sentence would read as no question
+const notTheSentence: string = limits.adc.Measure.ask;
 // @ts-expect-error a Command without a request that does not ask declares nothing
 limits.adc.Reset;
 // @ts-expect-error decimals are not there where the device says none
@@ -60,4 +62,4 @@ limits.adc.channel1.Temperature.decimals;
 limits.adc.channel1.Gain.unit = 'V';
 
 export const used = [low, step, unit, total, mode, enabled, taps, rate, window, size, element, delay,
-	reply, deeper, start, wrong, shown, sentence, question];
+	reply, deeper, start, wrong, shown, sentence, question, notTheSentence];

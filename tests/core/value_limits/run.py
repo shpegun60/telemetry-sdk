@@ -244,7 +244,8 @@ def check_python(folder):
         path, asks, text = line.split('\t')
         endpoint = next(item for category in (1, 2) for item in model['endpoints'][category]
                         if item['name'] == path.split('/')[1])
-        assert endpoint.get('ask') == (text if asks == '1' else None), path
+        assert bool(endpoint.get('ask')) == (asks == '1'), path
+        assert endpoint.get('ask') == ({'text': text} if asks == '1' else None), path
         checks += 1
     for case in sorted((folder / 'cases').iterdir()):
         if case.name.startswith('accept-'):

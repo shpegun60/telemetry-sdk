@@ -643,9 +643,11 @@ dts ./web/telemetry.d.ts interface EndpointBase { > readonly offset: number;
 dts ./web/telemetry.d.ts export interface RuntimeField extends EndpointBase, ValueLimits {
 dts ./web/telemetry.d.ts export interface RuntimeField extends EndpointBase, ValueLimits { > readonly typeId: number;
 dts ./web/telemetry.d.ts export interface RuntimeField extends EndpointBase, ValueLimits { > readonly capabilities: 1 | 3;
+dts ./web/telemetry.d.ts export interface AskBefore {
+dts ./web/telemetry.d.ts export interface AskBefore { > readonly text: string;
 dts ./web/telemetry.d.ts export interface RuntimeCommand extends EndpointBase {
 dts ./web/telemetry.d.ts export interface RuntimeCommand extends EndpointBase { > readonly requestTypeId: number;
-dts ./web/telemetry.d.ts export interface RuntimeCommand extends EndpointBase { > readonly ask?: string;
+dts ./web/telemetry.d.ts export interface RuntimeCommand extends EndpointBase { > readonly ask?: AskBefore;
 dts ./web/telemetry.d.ts export interface RuntimeService extends RuntimeCommand {
 dts ./web/telemetry.d.ts export interface RuntimeService extends RuntimeCommand { > readonly responseTypeId: number;
 dts ./web/telemetry.d.ts export interface RuntimeGroup {

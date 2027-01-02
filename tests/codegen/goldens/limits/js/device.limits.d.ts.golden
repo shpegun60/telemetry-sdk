@@ -40,8 +40,8 @@ export declare const adc: Readonly<{
   Backup: _Type_15;
   Trim: _Type_16;
   Windows: Readonly<{members: _Type_14}>;
-  Start: Readonly<{ask: string; request: _Type_19}>;
-  Measure: Readonly<{ask: string; request: _Type_19; response: _Type_20}>;
+  Start: Readonly<{ask: Readonly<{text: string}>; request: _Type_19}>;
+  Measure: Readonly<{ask: Readonly<{text: string}>; request: _Type_19; response: _Type_20}>;
 }>;
 export declare const dac: Readonly<{
   Trim: _Type_17;
@@ -52,5 +52,5 @@ export declare const dac: Readonly<{
   Samples: Readonly<{unit: string; defaultValue: _api.Type_22}>;
 }>;
 export declare const status: Readonly<{
-  Clear: Readonly<{ask: string}>;
+  Clear: Readonly<{ask: Readonly<{text: string}>}>;
 }>;
