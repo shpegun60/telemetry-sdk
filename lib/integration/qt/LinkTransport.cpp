@@ -822,8 +822,10 @@ bool LinkTransport::gaveUp() const noexcept
 bool LinkTransport::silent() const noexcept
 {
 	const auto& doubt = impl_->doubt;
+	// From the request on, for its own limit may be the ten seconds, and over before those of
+	// the first doubt are: a lease's renewal has such a one.
 	return !doubt.lost && impl_->awaiting && doubt.probes != 0 && doubt.since.isValid() &&
-	       doubt.since.elapsed() >= silentMs - requestGraceMs;
+	       doubt.since.elapsed() + doubt.afterMs >= silentMs - requestGraceMs;
 }
 
 LinkTransport::Lost LinkTransport::lost() const noexcept
