@@ -43,11 +43,15 @@ watches shows nothing. So build the program first, then the firmware.
   limits them. The NUCLEO's showcase takes 712 bytes of flash more and 100 of RAM less. `server.push()` is a
   `BasicListEndpoint` now, and to look at only: its `active()`, `sequence()` and `capability()` are there as before,
   `items()` and `subscription()` are not, and `settings()` is new.
-- **A web page has it, too, and not a line of it changes.** `push.js` takes a list where the device offers it and ids where it was built
-  before. New in it: `watchItems(model, paths)` for members and elements, `problem`, which says in words why `start()` was false, and
-  the place of each value, `item.index`. It weighs 24.6 KB where it was 11.5, and 7.2 for 3.4 with gzip. Take the files of `web/`
-  together: `push.js` needs the `telemetry.js` of the same version.
-- [A page that watches a device](../examples/web_watch/README.md) over one WebSocket, and the device and its web server beside it. New.
+- **A web page has it, too.** `push.js` takes a list where the device offers it and ids where it was built before, and a page that has parsed the
+  description and gives `start()` what the device offers stays as it is. **Two kinds of page change a line, or they have no pushes from such a
+  device:** one with generated code that parses no description gives `items: watchItems([adc.channel1.Gain])` in the place of its `ids`, and one
+  that calls `start()` without the capability gives it. `problem` tells both.
+- New in `push.js`: `watchItems(model, paths)` for members and elements, `problem`, which says in words why `start()` was false or that the
+  device refused, and the place of each value, `item.index`. It weighs 25.7 KB where it was 11.5, and 7.5 for 3.4 with gzip; minified 4.4. Take
+  the files of `web/` together: `push.js` needs the `telemetry.js` of the same version.
+- [A page that watches a device](../examples/web_watch/README.md) over one WebSocket, and the device and its web server beside it: what to take
+  into a page and a firmware of your own, and which files the device has to keep. New.
 - `ConnectionSession::pushProblem()` says why a device does not push. One that is newer than the program was said to list no
   `subscribe.bin`; now it is "the device pushes values in a form that this program does not know: build it with a newer SDK", and
   `admissionChanged()` comes when it is known. A program built with 1.7.0 or before still says the wrong thing. May still change.

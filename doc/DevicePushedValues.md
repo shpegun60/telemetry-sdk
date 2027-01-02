@@ -180,7 +180,7 @@ if (protocol::encoded::subscribe::isPush(frame))
 **A page** has [push.js](../web/README.md): a `PushSubscriber` takes the list where the device offers it and ids where it was built
 before, by the capability it is given, and the page's code is the same. `watchItems(model, ["adc/Ua", "scope/Frame.Samples[3]"])`
 makes the items of a list from paths; a page that gives ids goes on giving them. How wide a value is stands in the description and not in an
-id, so an id needs a description that the page has parsed, as every page that decodes values has.
+id, so an id needs a description that the page has parsed. A page with generated code that parses none gives the Fields, `watchItems([adc.Ua])`.
 [examples/web_watch](../examples/web_watch/README.md) is such a page, and the device and its web server beside it.
 
 ## The form before SDK 1.8.0

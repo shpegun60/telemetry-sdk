@@ -29,13 +29,16 @@ const seen = globalThis.seen = {
 };
 const often = [];
 
-for (;;) {
+for (let pause = 500;; pause = Math.min(2 * pause, 10000)) {
+	let device;
 	try {
-		const device = await connect(`ws://${location.host}/`);
+		device = await connect(`ws://${location.host}/`);
 		++seen.connections;
 		const watch = device.watch(paths, every, (values, {missed}) => {
 			++seen.sets;
+			pause = 250;
 			seen.missed += missed;
+			Object.assign(seen, {how : watch.how, why : watch.why});
 			seen.values = values.slice(0, 20);
 			// An element of this array is its own place.
 			seen.wrong += values
@@ -55,12 +58,12 @@ for (;;) {
 			state.textContent =
 			    `${paths.length} values, ${watch.how}, ${seen.often} times a second`;
 		});
-		Object.assign(seen, {how : watch.how, why : watch.why});
-		await device.closed;
-		state.textContent = 'The device is gone, and is looked for';
+		state.textContent = await watch.over + ', and the device is looked for';
 	} catch (error) {
 		seen.why = error.message;
 		state.textContent = error.message;
+	} finally {
+		device?.close(); // or the device keeps its buffers for this one beside the next
 	}
-	await new Promise(next => setTimeout(next, 500));
+	await new Promise(next => setTimeout(next, pause));
 }

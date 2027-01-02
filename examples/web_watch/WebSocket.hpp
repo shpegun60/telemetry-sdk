@@ -1,13 +1,15 @@
 /*
  * As much of a web server as this example needs, on Qt Network: files, and WebSockets that carry
  * whole binary messages, each with a device of its own behind it. A firmware has this from its web
- * server, Mongoose for one: what stays is a Device for each WebSocket, and its three calls.
+ * server, Mongoose for one: what stays is a Device for each WebSocket, and its two calls.
  *
  * Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
  */
 #ifndef TELEMETRY_EXAMPLES_WEB_WATCH_WEB_SOCKET_HPP
 #define TELEMETRY_EXAMPLES_WEB_WATCH_WEB_SOCKET_HPP
 #pragma once
+
+#include <integration/tcp/Framing.hpp>
 
 #include <QtCore/QCryptographicHash>
 #include <QtCore/QDir>
@@ -24,14 +26,14 @@
 #include <span>
 
 namespace web_watch {
-// What is behind one WebSocket: a DeviceServer, or whatever takes and gives whole frames.
+// What is behind one WebSocket, with the calls of Page.hpp.
 class Device {
 public:
+	using CanSend = std::function<bool()>;
+	using Send = std::function<void(std::span<const std::byte>)>;
 	virtual ~Device() = default;
-	virtual void frame(std::span<const std::byte> message) = 0;
-	// The reply, or a push that is due; empty when there is none.
-	virtual std::span<const std::byte> outgoing(std::uint32_t nowMs, bool writable) = 0;
-	virtual void sent() = 0;
+	virtual telemetry::integration::tcp::Status came(std::span<const std::byte> message) = 0;
+	virtual void turn(std::uint32_t nowMs, const CanSend& canSend, const Send& send) = 0;
 };
 
 using MakeDevice = std::function<std::unique_ptr<Device>()>;
@@ -44,25 +46,26 @@ public:
 	{
 		connect(socket, &QTcpSocket::readyRead, this, [this] {
 			bytes_ += socket_.readAll();
-			while (device_ ? message() : request()) {
-			}
+			turn();
 		});
 		connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
 	}
 
-	// Called every few milliseconds, and after each message.
-	void send()
+	// Every few milliseconds, and as bytes come: what goes, and message after message what came.
+	void turn()
 	{
-		if (!device_)
-			return;
-		const auto now = static_cast<std::uint32_t>(clock_.elapsed());
-		for (;;) {
-			const auto out = device_->outgoing(now, socket_.bytesToWrite() == 0);
-			if (out.empty())
-				return;
-			write(2, {reinterpret_cast<const char*>(out.data()), qsizetype(out.size())});
-			device_->sent();
-		}
+		do {
+			if (device_)
+				device_->turn(
+				    static_cast<std::uint32_t>(clock_.elapsed()),
+				    [this] {
+					    return socket_.bytesToWrite() == 0;
+				    },
+				    [this](std::span<const std::byte> out) {
+					    write(2,
+					          {reinterpret_cast<const char*>(out.data()), qsizetype(out.size())});
+				    });
+		} while (device_ ? message() : request());
 	}
 
 private:
@@ -138,7 +141,18 @@ private:
 		QByteArray body = bytes_.sliced(head + 4, size);
 		for (qsizetype i = 0; i < size; ++i)
 			body[i] = static_cast<char>(body[i] ^ bytes_[head + i % 4]);
+		using telemetry::integration::tcp::Status;
+		auto took = Status::Ready;
+		if (code == 2)
+			took =
+			    device_->came(std::as_bytes(std::span(body.constData(), std::size_t(body.size()))));
+		if (took == Status::Blocked)
+			return false; // it stays here until an answer has gone
 		bytes_.remove(0, head + 4 + size);
+		if (took != Status::Ready) {
+			socket_.disconnectFromHost();
+			return false;
+		}
 		if (code == 8) {
 			write(8, body.first(qMin<qsizetype>(body.size(), 2)));
 			socket_.disconnectFromHost();
@@ -146,10 +160,6 @@ private:
 		}
 		if (code == 9)
 			write(10, body);
-		else if (code == 2) {
-			device_->frame(std::as_bytes(std::span(body.constData(), std::size_t(body.size()))));
-			send();
-		}
 		return true;
 	}
 
@@ -184,7 +194,7 @@ public:
 		connect(this, &QTcpServer::newConnection, this, [this] {
 			auto* socket = nextPendingConnection();
 			auto* connection = new Connection(socket, roots_, make_, clock_);
-			connect(&turn_, &QTimer::timeout, connection, &Connection::send);
+			connect(&turn_, &QTimer::timeout, connection, &Connection::turn);
 		});
 		turn_.start(5);
 	}

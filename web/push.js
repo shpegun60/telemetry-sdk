@@ -205,7 +205,10 @@ export function watchItems(source, paths) {
             refuse(path, `is a ${found.category === 1 ? 'Command' : 'Service'}: a watch takes a Field`);
         const field = found.endpoint;
         let typeId = field.typeId, first = 0;
-        for (const step of found.member.match(/\.[^.[\]]+|\[\d+\]/g) ?? []) {
+        const steps = found.member.match(/\.[^.[\]]+|\[\d+\]/g) ?? [];
+        if (steps.join('') !== found.member)
+            throw new Error(`No member at path "${path}"`);
+        for (const step of steps) {
             const type = model.types[typeId];
             const at = step.startsWith('.') && type.kind === 3
                 ? type.members.findIndex(member => member.name === step.slice(1))
@@ -318,6 +321,7 @@ export class PushSubscriber {
     #lastSequence = 0;
     #haveSequence = false;
     #problem = '';
+    #refusal = '';
     // Of a list: how much of it went, whether what due() gave last was its lease, and how many
     // pushes in a row did not prove to be of it.
     #written = 0;
@@ -349,7 +353,7 @@ export class PushSubscriber {
             const widths = given ? [] : fieldBytes(ids, model);
             if (widths === undefined)
                 return no('how wide these Fields are is not known: parse the description first, or give ' +
-                    'it as model');
+                    'the right one as model where this page has parsed two that differ');
             const items = given ?? ids.map((id, i) => ({ id, first: 0, bytes: widths[i], of: widths[i], typeId: 0 }));
             list = holdList(value, items, session, capability.pieceBytes);
             const most = listPushBytes + list.valueBytes + Math.ceil(items.length / 4) +
@@ -363,6 +367,11 @@ export class PushSubscriber {
                     `${capability.partBytes} bytes (DeviceServerOptions::partBytes)`);
         }
         this.#problem = '';
+        this.#refusal = list ? 'the device refused the list'
+            : 'the device refused the ids' +
+                (capability ? ''
+                    : ': one built since SDK 1.8.0 takes a list, so give start() what its ' +
+                        'subscribe.bin offers');
         this.#wanted = Object.freeze({ ...value, ids: Object.freeze([...ids]) });
         this.#list = list;
         this.#session = session;
@@ -385,14 +394,17 @@ export class PushSubscriber {
         this.#writeDue = true;
     }
     /**
-     * The device's answer to the last write was not Ok. The lease of a list that it knows no
-     * more: the list is due once again, and the watch goes on.
+     * The device's answer to the last write was not Ok: the watch is over, and problem says so.
+     * The lease of a list that it knows no more: the list is due once again, and the watch goes on.
+     * Not for the answer to a write of before the last start(), which is not about this watch.
      */
     refused() {
         if (this.#running && this.#list && this.#renewing) {
             this.#writeAll();
             return;
         }
+        if (this.#running)
+            this.#problem = this.#refusal;
         this.#running = false;
         this.#writeDue = false;
     }
@@ -402,7 +414,7 @@ export class PushSubscriber {
     get subscription() {
         return this.#wanted;
     }
-    /** Why start() gave false, in words; '' when it did not. May still change. */
+    /** Why start() gave false, or the device refused, in words; '' of a watch that goes on. May still change. */
     get problem() {
         return this.#problem;
     }

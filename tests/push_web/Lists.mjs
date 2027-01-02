@@ -133,7 +133,8 @@ equal([ subscriber.running, hex(subscriber.due(3100)) ], [ true, hex(file('mixed
       'a lease refused');
 subscriber.sent(3100);
 subscriber.refused();
-equal([ subscriber.running, subscriber.due(9000) ], [ false, null ], 'a list refused ends it');
+equal([ subscriber.running, subscriber.due(9000), subscriber.problem ],
+      [ false, null, 'the device refused the list' ], 'a list refused ends it');
 subscriber.start({...every, items : mixed}, session, index, capability);
 subscriber.sent(0);
 subscriber.stop();
@@ -196,8 +197,17 @@ const thrown = (items, words) => {
 	++checks;
 	assert.throws(items, words);
 };
+// As 1.7.0 let a page start: without what the device offers. It refuses the ids, and the words say what to do.
+const blind = new PushSubscriber();
+equal(blind.start({...every, ids : [ speed ]}, session, index), true, 'ids for any device');
+blind.sent(0);
+blind.refused();
+equal(/^the device refused the ids: .*give start\(\) what/.test(blind.problem), true,
+      blind.problem);
 thrown(() => watchItems(model, [ 'm/Speet' ]), /^Error: No endpoint at path "m\/Speet"$/);
 thrown(() => watchItems(model, [ 'm/Many[300]' ]), /^Error: No member at path "m\/Many\[300\]"$/);
+for (const path of ['m/Speed[x]', 'm/Speed.', 'm/Speed[]', 'm/Many[3]junk', 'm/Many[3]]'])
+	thrown(() => watchItems(model, [ path ]), /^Error: No (member|endpoint) at path/);
 thrown(() => watchItems(model, [ 'm/Frame' ]), /"m\/Frame" is not pushed/);
 thrown(() => watchItems(model, [ 'm/Start' ]), /"m\/Start" is a Command/);
 thrown(() => watchItems(model, [ 'm/Many[1]', 'm/Many[1]' ]), /is in the watch already/);

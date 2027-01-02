@@ -135,13 +135,14 @@ export declare class PushSubscriber {
     start(subscription: ListSubscription, session: number, fileIndex: number, capability: SubscribeCapability): boolean;
     stop(): void;
     /**
-     * The device's answer to the last write was not Ok. The lease of a list that it knows no
-     * more: the list is due once again, and the watch goes on.
+     * The device's answer to the last write was not Ok: the watch is over, and problem says so.
+     * The lease of a list that it knows no more: the list is due once again, and the watch goes on.
+     * Not for the answer to a write of before the last start(), which is not about this watch.
      */
     refused(): void;
     get running(): boolean;
     get subscription(): Subscription | null;
-    /** Why start() gave false, in words; '' when it did not. May still change. */
+    /** Why start() gave false, or the device refused, in words; '' of a watch that goes on. May still change. */
     get problem(): string;
     /** The subscribe.bin Resource WRITE to send now, or null. */
     due(now: number): Uint8Array | null;

@@ -9,11 +9,14 @@ import {
 	watchItems,
 	type Subscription
 } from './web/push.js';
-import {decodeValue, type RuntimeSchema} from './web/telemetry.js';
+import {decodeValue, parseDescriptor, type RuntimeSchema} from './web/telemetry.js';
 
-// As it was written for SDK 1.7.0, by ids: not a line of it changes.
-export function before(offered: Uint8Array, session: number, file: number, frame: Uint8Array): number[]
+// As it was written for SDK 1.7.0, by ids, for a page that has parsed the description and gives what the
+// device offers: not a line of it changes. One with generated code alone has fields, below, for its ids.
+export function before(description: Uint8Array, offered: Uint8Array, session: number, file: number,
+                       frame: Uint8Array): number[]
 {
+	parseDescriptor(description);
 	const capability = decodeSubscribeCapability(offered);
 	const wanted: Subscription = {
 		mode : SubscriptionMode.Every,

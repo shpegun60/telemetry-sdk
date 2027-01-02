@@ -9,6 +9,7 @@
  *
  * Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
  */
+#include "Page.hpp"
 #include "WebSocket.hpp"
 
 #include <integration/encoded/Subscription.hpp>
@@ -78,24 +79,19 @@ constexpr ts::Model model{ts::group("grid", ts::field<&voltage<0>>("Ua").unit("V
 // ---- One for each page ----
 template<std::size_t PushFields>
 class Served final : public web_watch::Device {
-	tcp::DeviceServer<
-	    model, {.rxBytes = 2048, .txBytes = 8192, .pushFields = PushFields, .pushBytes = 2048}>
-	    server_{};
+	web_watch::Page<model,
+	                {.rxBytes = 2048, .txBytes = 8192, .pushFields = PushFields, .pushBytes = 2048}>
+	    page_{};
 
 public:
-	void frame(Input message) override
+	tcp::Status came(Input message) override
 	{
-		(void)server_.receiveFrame(message);
+		return page_.came(message);
 	}
 
-	Input outgoing(std::uint32_t nowMs, bool writable) override
+	void turn(std::uint32_t nowMs, const CanSend& canSend, const Send& send) override
 	{
-		return server_.outgoing(nowMs, writable);
-	}
-
-	void sent() override
-	{
-		server_.sent();
+		page_.turn(nowMs, canSend, send);
 	}
 };
 
@@ -113,28 +109,24 @@ class Before final : public web_watch::Device {
 	std::array<std::byte, 2048> rx_{};
 	std::array<std::byte, 8192> tx_{};
 	tcp::Server server_{model.view(), workspace_, profile_, files_.view(), rx_, tx_};
-	bool replies_ = false;
 
 public:
-	void frame(Input message) override
+	tcp::Status came(Input message) override
 	{
-		(void)server_.receive(message);
+		return server_.receive(message).status;
 	}
 
-	Input outgoing(std::uint32_t nowMs, bool writable) override
+	void turn(std::uint32_t nowMs, const CanSend& canSend, const Send& send) override
 	{
 		push_.bind(server_.session());
 		if (const auto reply = server_.reply(); !reply.empty()) {
-			replies_ = true;
-			return reply;
-		}
-		return push_.pump(nowMs, writable);
-	}
-
-	void sent() override
-	{
-		if (std::exchange(replies_, false))
+			if (!canSend())
+				return;
+			send(reply);
 			server_.releaseReply();
+		}
+		if (const auto push = push_.pump(nowMs, canSend()); !push.empty())
+			send(push);
 	}
 };
 } // namespace

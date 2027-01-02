@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SOURCES = ['lib/telemetry/DeviceSources.cpp']
 FLOOR = 58
-LISTS_FLOOR = 83
+LISTS_FLOOR = 90
 
 
 def main():
@@ -36,6 +36,11 @@ def main():
     parser.add_argument('--cmake', default='cmake')
     parser.add_argument('--ninja', default='ninja')
     args = parser.parse_args()
+    example = ROOT / 'examples/web_watch'
+    shown = re.search(r'<!-- page:begin -->\n```cpp\n(.*?)```\n<!-- page:end -->', (example / 'README.md').read_text(encoding='utf-8'), re.S)
+    runs = re.search(r'// readme:begin\n(.*?)// readme:end\n', (example / 'Page.hpp').read_text(encoding='utf-8'), re.S)
+    if not shown or not runs or shown[1].strip() != runs[1].strip():
+        raise SystemExit('The Page of examples/web_watch/README.md is not the one of Page.hpp')
     out = args.build_dir.resolve()
     if out == ROOT or (ROOT in out.parents and (ROOT / 'build') not in out.parents):
         parser.error('Use an output directory outside the checkout or under its ignored build/')
