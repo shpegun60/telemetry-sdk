@@ -57,8 +57,9 @@ struct Script {
 	// How long the device works on this request before it answers.
 	std::function<int(const Frame&)> worksMs = {};
 	// Each byte, either way, becomes another one with this likelihood; the same seed
-	// damages the same bytes of the same traffic.
+	// damages the same bytes of the same traffic. Of pushes too where it says so.
 	double damage = 0;
+	bool damagesPushes = false;
 	std::uint64_t seed = 0;
 	// Three faults for the hour's program to find. Losses of which the device knows nothing,
 	// as if a program asked again without need; one reading of a place in ten that is

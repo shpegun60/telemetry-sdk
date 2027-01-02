@@ -298,6 +298,9 @@ public:
 	// with admissionChanged().
 	bool pushSupported() const noexcept;
 	std::optional<protocol::encoded::subscribe::Capability> pushCapability() const noexcept;
+	// The same of a device that offers lists (SDK 1.8.0), nothing of one before: with it
+	// lists::mostPushBytes() says how many values one watch may hold. May still change.
+	std::optional<protocol::encoded::lists::Capability> listCapability() const noexcept;
 	// Asks the device to push these Fields instead of being polled for them:
 	// the session writes subscribe.bin, renews it at half the lease, and ends it
 	// with stopWatching(), another watch() (which replaces it) or the

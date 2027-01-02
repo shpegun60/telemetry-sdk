@@ -286,7 +286,7 @@ private:
 		QByteArray bytes(reinterpret_cast<const char*>(encoded.data()), qsizetype(encoded.size()));
 		if (telemetry::protocol::encoded::subscribe::isPush(leaving_)) {
 			++seen_.pushes;
-			toComputer_ += bytes;
+			toComputer_ += script_.damagesPushes ? changed(std::move(bytes), Fate::Passes) : bytes;
 			return true;
 		}
 		toComputer_ += changed(std::move(bytes), fateOf(describe(leaving_, false)));

@@ -1,6 +1,6 @@
 // What subscribe.bin offers is what the device takes, and a name it has no room
-// for is refused before it is sent. DeviceServers of 512 and 128 bytes with
-// more Fields to push than a request can name, and an identity a client may
+// for is refused before it is sent. DeviceServers of 512 and 128 bytes that push more
+// Fields than one request can name, and an identity a client may
 // rename, over TCP: the largest watch and the longest name go through, one more
 // Field and one more byte are refused in words by the ConnectionSession - and the
 // connection stays open through all of it. Every failure is printed, so a run on
@@ -74,6 +74,9 @@ std::vector<std::uint32_t> first(std::size_t count)
 	return ids;
 }
 
+// Of the Model's 160; a list of them goes in as many pieces as the receive buffer needs.
+constexpr std::uint16_t most = 150;
+
 // Its name is a client's to change.
 struct Identity : resource::telemetry::v3::IdentityFile {
 	[[nodiscard]] resource::WriteResult write(resource::Cursor cursor, resource::Input bytes,
@@ -88,8 +91,9 @@ struct Identity : resource::telemetry::v3::IdentityFile {
 };
 
 template<std::size_t RxBytes>
-using Server = tcp::DeviceServer<
-    model, {.rxBytes = RxBytes, .files = 1, .pushFields = fieldCount, .pushBytes = 2048}>;
+using Server =
+    tcp::DeviceServer<model,
+                      {.rxBytes = RxBytes, .files = 1, .pushFields = most, .pushBytes = 2048}>;
 
 // The server and how many connections it accepted.
 template<std::size_t RxBytes>
@@ -155,12 +159,12 @@ struct Bench {
 };
 
 template<std::size_t RxBytes>
-void watches(std::uint16_t most)
+void watches()
 {
 	Bench<RxBytes> bench(QByteArrayLiteral("EMU-1"));
 	const auto capability = bench.session.pushCapability();
 	check(capability && capability->maxItems == most,
-	      "subscribe.bin offers what one request can name");
+	      "subscribe.bin offers what the device has room for, whatever one request can name");
 	QString problem;
 	std::size_t values = 0;
 	const auto pushed = [&](const encoded::PushEvent& event, qint64) {
@@ -236,8 +240,8 @@ int main(int argc, char** argv)
 {
 	QCoreApplication app(argc, argv);
 	std::setvbuf(stdout, nullptr, _IONBF, 0);
-	watches<512>(118);
-	watches<128>(22);
+	watches<512>();
+	watches<128>();
 	largestRename();
 	smallRename();
 	noRename();
