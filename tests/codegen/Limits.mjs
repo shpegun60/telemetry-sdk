@@ -108,8 +108,8 @@ for (const row of symbols) {
 		    [ [ 'request', from.requestTypeId ], [ 'response', from.responseTypeId ] ].filter(
 		        ([, typeId ]) => typeId && holds(typeId));
 		const asks = from.ask !== undefined;
-		equal(Object.keys(node ?? {}), [...(asks ? [ 'ask' ] : []), ...sides.map(([ side ]) => side) ],
-		      where);
+		equal(Object.keys(node ?? {}),
+		      [...(asks ? [ 'ask' ] : []), ...sides.map(([ side ]) => side) ], where);
 		if (asks) {
 			equal(node.ask, from.ask, where + ' ask');
 			++declared;
