@@ -38,7 +38,7 @@ what the producer writes and what the three decoders read. No board is used.
   line end or not UTF-8, and one on a Field or a type. C++, JS and Python must refuse every one, and accept the
   variants with a later advisory and an application tag, reading the same
   limits, and a sentence of 120 bytes and of none.
-- [`released_readers.py`](released_readers.py), with `--released v1.0.0 v1.6.0`: the C++, the Python and the JS reader of each of those
+- [`released_readers.py`](released_readers.py), with `--released v1.0.0 v1.7.0`: the C++, the Python and the JS reader of each of those
   releases, taken out of git, read the same descriptor and must find in it what this SDK finds, but for the decimals and
   the questions, which they do not know. It needs the history and the tags, and CI runs it once, with the oldest and the newest release.
 - [`Negative.cpp`](Negative.cpp), compiled: `CASE=0` holds the accepted forms
@@ -101,5 +101,5 @@ python3 tests/core/value_limits/cost.py --cxx arm-none-eabi-g++ --build-dir /tmp
 ```sh
 python3 tests/core/value_limits/run.py --cxx g++ --build-dir /tmp/value-limits
 python3 tests/core/value_limits/run.py --cxx clang++-18 --sanitize --build-dir /tmp/value-limits-san
-python3 tests/core/value_limits/run.py --released v1.0.0 v1.6.0 --build-dir /tmp/value-limits-released
+python3 tests/core/value_limits/run.py --released v1.0.0 v1.7.0 --build-dir /tmp/value-limits-released
 ```

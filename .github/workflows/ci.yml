@@ -637,7 +637,7 @@ jobs:
           flags=()
           if [ "$MODE" = sanitized ]; then flags+=(--sanitize); fi
           # Readers of releases skip what is new in a descriptor: with the oldest and the newest of them, once.
-          if [ "$CXX $MODE" = "g++ release" ]; then flags+=(--released v1.0.0 v1.6.0); fi
+          if [ "$CXX $MODE" = "g++ release" ]; then flags+=(--released v1.0.0 v1.7.0); fi
           python3 -B tests/core/value_limits/run.py --build-dir build/value-limits "${flags[@]}"
       - name: Modbus maps decided at compile time
         env:
