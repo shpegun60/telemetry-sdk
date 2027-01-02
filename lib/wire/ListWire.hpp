@@ -12,15 +12,19 @@
  * and not otherwise. SubscribeWire.hpp has the form of devices built before SDK 1.8.0.
  *
  * subscribe.bin, read: what the device offers, 28 bytes, little-endian as all of it
- *   0 "TSB2"  4 u8 lists at once  5 u8 modes  6 u16 items in a list  8 u32 shortest period
+ *   0 "TSB2"  4 u8 lists at once, 1  5 u8 modes  6 u16 items in a list  8 u32 shortest period
  *  12 u32 shortest lease  16 u32 longest lease  20 u16 largest push  22 u16 longest piece of a
  *  list in one write  24 u32 largest Field of which a part may be asked for
  *
  * subscribe.bin, written: a list, in pieces of whole items when it is long
- *   0 "TSB2"  4 u8 which list  5 u8 mode  6 u16 items  8 u32 period
+ *   0 "TSB2"  4 u8 which list, 0  5 u8 mode  6 u16 items  8 u32 period
  *  12 u32 heartbeat  16 u32 lease  20 each item: u32 Field, u32 first byte, u32 bytes
  * or its lease once more, 12 bytes
- *   0 "TSB2"  4 u8 which list  5 u8 4  6 u16 0  8 u32 the CRC-32 of the list alone
+ *   0 "TSB2"  4 u8 which list, 0  5 u8 4  6 u16 0  8 u32 the CRC-32 of the list alone
+ *
+ * There is one list, number 0, and a device refuses another. More may come later without a
+ * break: a device then says how many, and the pieces of one have its number in the upper half of
+ * their cursor.
  *
  * A push: the header of every frame, flags 2, operation 8, the sequence of its list, then
  *  32 u32 stamp, over all but itself  36 u32 the device's milliseconds  40 u8 form
@@ -79,7 +83,7 @@ struct Item {
 };
 
 struct Settings {
-	std::uint8_t number = 0; // which list of the device
+	std::uint8_t number = 0; // which list of the device: there is one
 	Mode mode = Mode::Off;
 	std::uint16_t items = 0;
 	std::uint32_t periodMs = 0;
@@ -204,23 +208,23 @@ constexpr void writePiece(Output out, const Settings& settings, std::span<const 
 }
 
 constexpr void writeRenewal(std::span<std::byte, renewalBytes> out, std::uint8_t number,
-                            std::uint32_t name) noexcept
+                            std::uint32_t crc) noexcept
 {
 	store<std::uint32_t>(out, 0, magic);
 	out[4] = std::byte{number};
 	out[5] = std::byte(Mode::Renew);
 	store<std::uint16_t>(out, 6, std::uint16_t{0});
-	store<std::uint32_t>(out, 8, name);
+	store<std::uint32_t>(out, 8, crc);
 }
 
 [[nodiscard]] constexpr bool readRenewal(Input bytes, std::uint8_t& number,
-                                         std::uint32_t& name) noexcept
+                                         std::uint32_t& crc) noexcept
 {
 	if (bytes.size() != renewalBytes || load<std::uint32_t>(bytes, 0) != magic ||
 	    bytes[5] != std::byte(Mode::Renew) || load<std::uint16_t>(bytes, 6) != 0)
 		return false;
 	number = std::to_integer<std::uint8_t>(bytes[4]);
-	name = load<std::uint32_t>(bytes, 8);
+	crc = load<std::uint32_t>(bytes, 8);
 	return true;
 }
 
@@ -333,8 +337,8 @@ struct Held {
 	std::span<const Item> items{};
 	std::size_t valueBytes = 0; // of all items together
 
-	// What renews its lease.
-	[[nodiscard]] constexpr std::uint32_t name() const noexcept
+	// The CRC-32 of the list, which renews its lease.
+	[[nodiscard]] constexpr std::uint32_t crc() const noexcept
 	{
 		return ~list;
 	}
@@ -502,6 +506,10 @@ public:
 
 	constexpr PushItems(const Push& push, const Held& held) noexcept : push_(&push), held_(&held)
 	{}
+
+	// A temporary would be gone before the first item is read.
+	constexpr PushItems(const Push&&, const Held&) = delete;
+	constexpr PushItems(const Push&, const Held&&) = delete;
 
 	[[nodiscard]] constexpr Iterator begin() const noexcept
 	{

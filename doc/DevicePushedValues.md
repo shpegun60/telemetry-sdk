@@ -10,8 +10,11 @@ and from then on a push holds the values of that list and a stamp that proves it
 are one push of 1,247 bytes on a serial line, 9.2 times a second at 115,200 baud. With their
 names 167 of them were a push and the rest was read, 2.5 times a second
 ([counted](../tests/wire_cost/table.md)).
-**May still change.** A device and a host built before understand each other as they always
-did: [the form before](#the-form-before-sdk-180).
+**May still change.**
+
+**Build the program first, then the firmware.** A device built with SDK 1.8.0 does not push to a program
+built before: its `watch()` is refused, and it has to ask for each value. The other way round all
+goes on: a device built before pushes to every program, as it did ([the form before](#the-form-before-sdk-180)).
 
 ## In a program
 
@@ -28,8 +31,8 @@ In a Qt program the paths and a callback
 session.watch({"adc/Ua", "scope/Frame.Samples[3]"}, WatchOptions::every(100), show);
 ```
 
-A path may name a Field, a member of a struct or an element of an array. Members and elements
-that stand together in the list come from one reading of their Field.
+A path may name a Field, a member of a struct or an element of an array. Those of one Field are of
+one reading, wherever they stand among the paths.
 
 ## The list: `/telemetry/subscribe.bin`
 
@@ -42,7 +45,7 @@ both sides.
 | At | | |
 | ---: | --- | --- |
 | 0 | `u32` | `TSB2` |
-| 4 | `u8` | how many lists there may be at once, 1 to 16 |
+| 4 | `u8` | how many lists there may be at once: 1 |
 | 5 | `u8` | bit 0: every period, which each device does; bit 1: what changed |
 | 6 | `u16` | how many items a list may have |
 | 8 | `u32` | the shortest period, ms |
@@ -56,7 +59,7 @@ both sides.
 | At | | |
 | ---: | --- | --- |
 | 0 | `u32` | `TSB2` |
-| 4 | `u8` | which list, from 0 |
+| 4 | `u8` | which list: 0, and another is refused |
 | 5 | `u8` | 0 the end of it, 1 every period, 2 what changed |
 | 6 | `u16` | how many items |
 | 8 | `u32` | the period |
@@ -68,11 +71,15 @@ both sides.
   begins, so a whole Field, a member, an element, or several of them in a row; half a number is refused.
 - A list longer than one write goes in pieces of whole items, each at its place in the file, the last
   one final. A piece may come twice, for its answer can be lost. The device judges the whole at the end:
-  it runs, or it is refused, and the list that stood there before is gone with the first piece.
-- **The lease** is 12 bytes: `TSB2`, the number of the list, 4, two zeros, and the CRC-32 of the list
+  it runs, or it is refused. The list that stood there before is gone with the first piece that is taken; a head that
+  is refused, for its period or its lease, leaves it running.
+- Parts that stand side by side in the list are of one reading of their Field. Two that do not are of two, so a host that
+  writes its own list puts those of one Field together; the SDK's do.
+- **The lease** is 12 bytes: `TSB2`, 0, 4, two zeros, and the CRC-32 of the list
   alone. A device that does not hold that very list refuses, and the host writes it again. A serial line gives
   no sign that its host has gone, so the lease is not optional; a host renews at half of it.
-- A list belongs to the session that wrote it and ends with it.
+- A list belongs to the session that wrote it and ends with it. There is one; more may come later without a break, with the
+  number of each in the upper half of its pieces' cursor.
 - On a serial link a host that lists the files from the start may be the next one, which must not meet the
   pushes of the one before. A `DeviceServer` holds them back after such a list until a request of the session
   comes, or for about a second after the last file request; those left out count in the sequence.
@@ -87,14 +94,15 @@ Then:
 | ---: | --- | --- |
 | 32 | `u32` | the stamp |
 | 36 | `u32` | the device's milliseconds as it read the values |
-| 40 | `u8` | bits 4 to 7 which list; bit 1, not every item is there; bit 0, not every one is well |
+| 40 | `u8` | bits 4 to 7 which list, 0; bit 1, not every item is there; bit 0, not every one is well |
 | 41 | | with bit 1: a bit for each item of the list, 1 where it is there |
 | | | with bit 0: two bits for each item that is there: 0 well, 1 unavailable, 2 not read |
 | | | the items that are there, in the order of the list, each at its full width, zeros where it is not well |
 
 - **Every period** each push has all of them. **What changed** has the items whose bytes or state are
-  others than in the last push, nothing goes out when there is none, and after the heartbeat's time all of
-  them come again. So a host that missed a push is right again after one heartbeat.
+  others than in the last push, and nothing goes out when there is none. A heartbeat's time after the last push that had
+  all of them all come again, whatever else went on changing. So what was lost with a push stands old for one heartbeat at the
+  most, and `missed` says at once that something was.
 - A gap in the sequence tells of pushes that were lost, or for which the line had no time.
 - A list of one item has no bit for it: it is there, or there is no push.
 
@@ -108,19 +116,19 @@ and devices restarted, no value came under another's name ([tests/lists](../test
 ## The device's part
 
 [BasicListEndpoint](../lib/integration/encoded/ListEndpoint.hpp) serves the file and makes the pushes; a
-`DeviceServer` has one built in, and its loop is the one [its page](../lib/integration/tcp/README.md) shows. Four options:
+`DeviceServer` has one built in, and its loop is the one [its page](../lib/integration/tcp/README.md) shows. Three options:
 
 | Option | What it says | RAM |
 | --- | --- | ---: |
 | `pushFields` | how many items a list may have; 0, and the device pushes nothing | 12.5 bytes each |
-| `pushBytes` | the largest push: 41 bytes, the values, and two to three bits for each | as many |
-| `partBytes` | the largest Field of which a part may be asked for, when it is larger than `txBytes` | as many; 0 otherwise |
-| `pushLists` | how many lists at once, each with a period of its own | each `pushFields` items |
+| `pushBytes` | the largest push: 41 bytes, the values, and two to three bits for each. 546 when it is not given, which are 118 `float` | as many |
+| `partBytes` | the largest Field of which a part may be asked for, when it is larger than `txBytes`; less than 64 KiB | as many; 0 otherwise |
 
 - A push that falls due while the transmitter is busy waits until it is free and is made then, of the values as they are
   at that moment. Nothing is queued. Busy for a whole period more, it gives its place to the next one.
 - To cut a part out of a Field the device needs the whole of it somewhere. That is the buffer of the replies, which is
-  free then; only an array larger than that needs `partBytes`, 4,096 for the elements of a `float[1024]`.
+  free then; only an array larger than that needs `partBytes`, 4,096 for the elements of a `float[1024]`. A loop of your own around a
+  `BasicListEndpoint` gives it a buffer that nothing waits in while it calls `pump()`.
 - Nothing of a value is kept. *What changed* compares a CRC-32 of each item, which finds every change within four bytes, and a
   longer one but for once in four thousand million; the heartbeat sends that one too.
 - A list with more bytes than a push holds is refused when it is written, and the host says so before it sends it.
@@ -137,7 +145,7 @@ holds the list, hands out the writes one after the other, and takes the pushes. 
 read_many::BasicWatchPaths<64> paths;
 encoded::BasicListSubscriber<64> subscriber;
 const std::array<std::string_view, 2> wanted{"adc/Ua", "scope/Frame.Samples[3]"};
-if (const auto found = paths.resolve(schema, wanted, true); !found)  // true: members and elements too
+if (const auto found = paths.resolve(schema, wanted, read_many::WatchOf::PartsToo); !found)
     return refused(found);           // found.index: the path, or wanted.size() for the list
 namespace lists = protocol::encoded::lists;
 lists::Capability offered{};         // subscribe.bin, read
@@ -159,6 +167,7 @@ if (protocol::encoded::subscribe::isPush(frame))
 
 - It writes the list again by itself when the device refuses its lease, and when three pushes in a row do not prove to be of it.
 - Never a second write before the first is answered, and no answer is taken for another's.
+- A device that began anew counts its pushes from 1 again; once it has taken the list its first is believed.
 - A push is routed by its flag and never through the request queue, so it cannot complete, delay or reorder a request.
 
 **The web runtime** knows the form before and no list yet. `decodeSubscribeCapability()` throws for what a
@@ -184,6 +193,8 @@ write. A device of your own that is to serve hosts built before, or a page of th
   ([ReadManyEncoded.md](client/ReadManyEncoded.md)): a `u16 count`, then for each Field `u32 id`, `u8 status`, `u8` zero, `u16 length` and
   the value, in the order of the subscription; of Changed only those whose bytes changed, and none for a heartbeat. It may
   carry more than 32 Fields and more than 514 bytes, up to the capability's `pushBytes`.
+- **A push that was lost leaves the old value standing until it changes again**, for this heartbeat is empty. `missed` says that
+  something was lost: read the values then, or watch every period.
 - `SubscriptionEndpoint` takes 32 Fields, `BasicSubscriptionEndpoint<N>` N, at 14 bytes of RAM each. Its loop:
 
 ```cpp

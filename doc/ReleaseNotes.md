@@ -26,15 +26,18 @@ watches shows nothing. So build the program first, then the firmware.
   ([counted](../tests/wire_cost/table.md)). Nothing changes in a program or in the firmware's own code.
   [How it works](DevicePushedValues.md). May still change.
 - **`watch()` takes members and elements:** `session.watch({"scope/Frame.Samples[3]", "motor/Limits.Current"}, ...)`. Those that
-  stand together are of one reading. An array larger than a reply needs one number more on the device,
+  are of one Field are of one reading. An array larger than a reply needs one number more on the device,
   `DeviceServerOptions::partBytes`: with 4,096 single elements of a `float[1024]` go over a serial line that never carried the whole.
 - **A pushed value is guarded twice.** A push proves by a CRC-32 that it is of the list that the host wrote, byte for byte. Of 16 million
   frames damaged on purpose 33 passed the line's own check sum, and none this one.
-- `WatchValues::deviceMs` is the device's own clock as it read the values. After a heartbeat's time without a change all values
-  come again, where an empty push came; `heartbeat` stays for devices built before.
+- **With `changed()` a lost push is mended.** All values come again each heartbeat, whatever else goes on changing, so an old one
+  stands for one heartbeat at the most. Until now the heartbeat was empty, and what was lost with a push stood until it changed
+  again; so it is still with a device built before, and `missed` says it.
+- `WatchValues::deviceMs` is the device's own clock as it read the values.
 - In firmware: `pushFields` counts values, a member and an element too, at 12.5 bytes of RAM each where it was 14, and `rxBytes` no longer
-  limits them. The NUCLEO's showcase takes 776 bytes of flash more and 68 of RAM less. `server.push()` is a
-  `BasicListEndpoint` now: its `active()`, `sequence()` and `capability()` are there as before, `items()` is not.
+  limits them. The NUCLEO's showcase takes 728 bytes of flash more and 100 of RAM less. `server.push()` is a
+  `BasicListEndpoint` now, and to look at only: its `active()`, `sequence()` and `capability()` are there as before,
+  `items()` and `subscription()` are not, and `settings()` is new.
 - **A web page that takes pushes with `push.js` does not know this form yet.** `decodeSubscribeCapability()` throws for such a device, and the
   page has to poll it. A device that serves such a page stays with the SDK that it has, or has a `SubscriptionEndpoint` of its own
   ([the form before](DevicePushedValues.md#the-form-before-sdk-180)).

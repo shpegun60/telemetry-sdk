@@ -3,6 +3,7 @@
 #include "../lost_answers/Device.hpp"
 #include "Scope.hpp"
 
+#include <resource/protocol/Packets.hpp>
 #include <wire/ListWire.hpp>
 
 #include <vector>
@@ -43,10 +44,10 @@ std::array<std::uint32_t, Size> places() noexcept
 
 ts::FunctionSlot<std::uint32_t() noexcept> sensor;
 
-constexpr ts::Model model{
-    ts::group("m", ts::field<&speed>("Speed"), ts::field<&mode>("Mode"), ts::field<&frame>("Frame"),
-              ts::field<&places<scope::manyItems>>("Many"),
-              ts::field<&places<scope::waveItems>>("Wave"), ts::field("Sensor", sensor))};
+constexpr ts::Model model{ts::group(
+    "m", ts::field<&speed>("Speed"), ts::field<&mode>("Mode"), ts::field<&frame>("Frame"),
+    ts::field<&places<scope::manyItems>>("Many"), ts::field<&places<scope::waveItems>>("Wave"),
+    ts::field("Sensor", sensor), ts::field<&places<1500>>("Large"))};
 
 class Scope final : public Device {
 public:
@@ -73,8 +74,20 @@ public:
 			});
 		else
 			sensor.reset();
-		if (scope::told.forget.exchange(false))
-			server_.push().end();
+		// As if another program had ended the list: a write of its own, and nobody gets the answer.
+		if (scope::told.forget && server_.outgoing(nowMs, false).empty()) {
+			namespace lists = ts::protocol::encoded::lists;
+			std::array<std::byte, lists::listHeaderBytes> off{};
+			lists::writeSettings(off, {});
+			std::array<std::byte, 64> packet{};
+			const auto built =
+			    resource::protocol::client::makeWrite(packet, 4, 0, off, true).written;
+			if (server_.receiveFrame(Input{packet}.first(built)).status == tcp::Status::Ready) {
+				(void)server_.outgoing(nowMs);
+				server_.sent();
+				scope::told.forget = false;
+			}
+		}
 		const auto out = server_.outgoing(nowMs, writable);
 		if (!ts::protocol::encoded::subscribe::isPush(out))
 			return out;

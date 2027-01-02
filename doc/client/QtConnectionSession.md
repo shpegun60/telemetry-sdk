@@ -230,9 +230,11 @@ if (!session.watch(paths, Options::every(100),
   a Field of its own or within one`. A device built before SDK 1.8.0 pushes whole Fields only,
   and there a member is refused in the same way.
 - `values` holds all of them each period with `Options::every(ms)`, only those
-  that changed with `Options::changed(ms)`, and after the heartbeat's time all of them again. A
-  device built before sends an empty heartbeat instead, `values.heartbeat`. Each
-  value comes with its path's position, the device's status
+  that changed with `Options::changed(ms)`, and all of them again each heartbeat, 1 s at the least
+  (`changed(ms, heartbeatMs)`). So a value whose push was lost is right again after one heartbeat. A
+  device built before sends an empty heartbeat instead, `values.heartbeat`, and there an old value
+  stands until it changes again; `values.missed` says that a push was lost. Each
+  value comes, in the order of the paths, with its path's position, the device's status
   (`item.status`) and its value as a `DynamicValueView`: `get<float>()`,
   `get<std::uint32_t>()`, `enumName()`. `values.missed` counts the pushes
   lost since the last, and `values.deviceMs` is the device's own clock as it read them, 0 from
@@ -255,6 +257,7 @@ Both work the same way:
 - The session writes `subscribe.bin`, renews it at half the lease (10 s by
   default, at least 3 s) and ends it with `stopWatching()`, another `watch()` or
   the connection. One watch at a time.
+- Parts of one Field are of one reading, wherever they stand among the paths.
 - A long list goes out in pieces, 300 values in four to eight requests, and is then agreed: the pushes have no names,
   but prove that they are of this list. When the device has forgotten it, or sends another, the
   session writes it again by itself.

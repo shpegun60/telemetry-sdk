@@ -1,5 +1,5 @@
-// Does a value of a list ever stand under another name? A real DeviceServer with two lists at
-// once, a real COBS link each way, and a host that holds its lists. Every leaf of every Field is a
+// Does a value of a list ever stand under another name, or an old one for longer than a heartbeat? A
+// real DeviceServer, a real COBS link each way, and a host that holds its list. Every leaf of every Field is a
 // hash of its place and of the millisecond that its push carries, so each byte that comes can be
 // said to be right or not. Meanwhile lists change, half of them to one of the same length, pieces
 // and pushes are lost, doubled, late and damaged, the device restarts and the host begins anew. MIT.
@@ -224,8 +224,7 @@ using Server = tcp::DeviceServer<model, {.rxBytes = buffers,
                                          .pushFields = 300,
                                          .pushBytes = 2048,
                                          .partOfModel = true,
-                                         .partBytes = 4096,
-                                         .pushLists = 2}>;
+                                         .partBytes = 4096}>;
 constexpr resource::FileIndex sessionFile = 1, subscribeFile = 4;
 constexpr std::size_t pushBytes = 2048, maxItems = 300;
 
@@ -272,7 +271,7 @@ struct Counts {
 	// stamp let through as well.
 	std::array<std::uint64_t, 6> damagedSo{}, slipped{}, slippedTaken{};
 	std::uint64_t givenUp = 0;
-	std::uint64_t partial = 0, troubled = 0, unchanged = 0;
+	std::uint64_t partial = 0, troubled = 0, unchanged = 0, old = 0;
 	// What must be 0.
 	std::uint64_t falseName = 0, falseValue = 0, length = 0, stale = 0, falseState = 0,
 	              takenWrong = 0;
@@ -329,11 +328,11 @@ public:
 		while (counts.taken < pushes) {
 			tick();
 			if (one(60))
-				newList(pick(2));
+				newList();
 			if (one(400))
-				renew(pick(2));
+				renew();
 			if (one(3000))
-				off(pick(2));
+				off();
 			if (one(5000))
 				wrongList();
 			if (one(20000))
@@ -521,7 +520,10 @@ private:
 		std::vector<const Known*> fields;
 		lists::Held view{};
 		std::uint32_t last = 0;
-		bool whole = false; // what stands in image is what the device sent last
+		// A push was lost at that time of the device, and none that had all items came since. How
+		// long an old value may stand after it.
+		bool doubtful = false;
+		std::uint32_t doubtfulSince = 0, mendedMs = 0;
 		std::vector<Bytes> image;
 	};
 
@@ -529,8 +531,7 @@ private:
 	{
 		++counts.sessions;
 		troubles_ = 0;
-		for (auto& mine : mine_)
-			mine.held = false;
+		mine_.held = false;
 		const auto session = std::uint32_t(random_()) | 1;
 		std::array<std::byte, 4> said{};
 		lists::store<std::uint32_t>(said, 0, session);
@@ -641,9 +642,9 @@ private:
 		}
 	}
 
-	void newList(std::size_t number)
+	void newList()
 	{
-		auto& mine = mine_[number];
+		auto& mine = mine_;
 		mine.held = false;
 		if (mine.items.size() > 1 && one(2)) {
 			++counts.sameLength;
@@ -653,7 +654,7 @@ private:
 			mine.items = randomItems(mine.fields);
 		}
 		mine.mode = one(3) ? lists::Mode::Changed : lists::Mode::Every;
-		const lists::Settings settings{std::uint8_t(number),
+		const lists::Settings settings{0,
 		                               mine.mode,
 		                               std::uint16_t(mine.items.size()),
 		                               10 + pick(60),
@@ -661,9 +662,11 @@ private:
 		                               20000 + pick(40000)};
 		Bytes content(lists::listBytes(mine.items.size()));
 		lists::writePiece(content, settings, mine.items, 0);
-		mine.view = lists::hold(session_, std::uint8_t(number), mine.items);
+		mine.view = lists::hold(session_, 0, mine.items);
 		mine.last = 0;
-		mine.whole = false;
+		mine.doubtful = false;
+		// A heartbeat waits for the next period, and then for the transmitter.
+		mine.mendedMs = settings.heartbeatMs + settings.periodMs + 400;
 		mine.image.assign(mine.items.size(), {});
 		// Held from the first piece on: what comes is taken by its stamp, and by nothing else.
 		mine.held = true;
@@ -677,23 +680,23 @@ private:
 		}
 	}
 
-	void renew(std::size_t number)
+	void renew()
 	{
-		auto& mine = mine_[number];
+		auto& mine = mine_;
 		if (!mine.held)
 			return;
 		std::array<std::byte, lists::renewalBytes> content{};
-		lists::writeRenewal(content, std::uint8_t(number), mine.view.name());
+		lists::writeRenewal(content, 0, mine.view.crc());
 		++counts.renewals;
 		if (!write(subscribeFile, content, content.size()))
-			newList(number);
+			newList();
 	}
 
-	void off(std::size_t number)
+	void off()
 	{
-		mine_[number].held = false;
+		mine_.held = false;
 		Bytes content(lists::listHeaderBytes);
-		lists::writePiece(content, {.number = std::uint8_t(number)}, {}, 0);
+		lists::writePiece(content, {}, {}, 0);
 		(void)write(subscribeFile, content, content.size());
 	}
 
@@ -710,13 +713,13 @@ private:
 		else if (one(3))
 			item = {field.id + 0x40000, 0, leaf.bytes};
 		Bytes content(lists::listBytes(1));
-		lists::writePiece(content, {1, lists::Mode::Every, 1, 50, 0, 20000}, std::span(&item, 1),
+		lists::writePiece(content, {0, lists::Mode::Every, 1, 50, 0, 20000}, std::span(&item, 1),
 		                  0);
-		mine_[1].held = false;
+		mine_.held = false;
 		(void)write(subscribeFile, content, content.size());
 		// Asked of the device itself, for an answer that came late may be another list's.
 		const auto& push = server_->push();
-		if (push.active(1) && push.name(1) == lists::hold(session_, 1, {&item, 1}).name())
+		if (push.active() && push.crc() == lists::hold(session_, 0, {&item, 1}).crc())
 			++counts.takenWrong;
 		else
 			++counts.refusedRight;
@@ -741,46 +744,41 @@ private:
 	{
 		const bool slipped = !isKnown(body);
 		counts.slipped[kind_] += slipped;
-		bool foreign = false;
-		for (auto& mine : mine_) {
-			if (!mine.held)
-				continue;
-			const auto push = lists::readPush(body, mine.view);
-			if (push.taken == lists::Taken::OtherSession) {
-				++counts.otherSession;
-				return;
-			}
-			if (push.taken == lists::Taken::Stamp) {
-				foreign = true;
-				continue;
-			}
-			if (!push) {
-				counts.length += !slipped;
-				return;
-			}
-			if (slipped) {
-				++counts.slippedTaken[kind_];
-				mine.whole = false;
-				return;
-			}
-			// A copy that comes late, or twice.
-			if (mine.last != 0 && std::int32_t(push.sequence - mine.last) <= 0) {
-				++counts.older;
-				return;
-			}
-			judge(mine, push);
+		auto& mine = mine_;
+		if (!mine.held)
 			return;
+		const auto push = lists::readPush(body, mine.view);
+		if (push.taken == lists::Taken::OtherSession) {
+			++counts.otherSession;
+		} else if (push.taken == lists::Taken::Stamp) {
+			++counts.otherList;
+		} else if (!push) {
+			counts.length += !slipped;
+		} else if (slipped) {
+			++counts.slippedTaken[kind_];
+			doubt(mine, push.deviceMs);
+		} else if (mine.last != 0 && std::int32_t(push.sequence - mine.last) <= 0) {
+			++counts.older; // a copy that comes late, or twice
+		} else {
+			judge(mine, push);
 		}
-		counts.otherList += foreign;
+	}
+
+	// A push was lost, and with it perhaps a value that is another since.
+	static void doubt(Mine& mine, std::uint32_t ms)
+	{
+		mine.doubtful = true;
+		mine.doubtfulSince = ms;
 	}
 
 	void judge(Mine& mine, const lists::Push& push)
 	{
 		++counts.taken;
-		const bool next = push.sequence == mine.last + 1;
-		mine.last = push.sequence;
 		const bool full = push.there == mine.items.size();
-		mine.whole = full || (mine.whole && next);
+		if (push.sequence != mine.last + 1)
+			doubt(mine, push.deviceMs);
+		mine.doubtful = mine.doubtful && !full;
+		mine.last = push.sequence;
 		counts.partial += !full;
 		counts.troubled += (push.form & lists::withStates) != 0;
 		for (const auto [i, state, bytes] : lists::PushItems(push, mine.view)) {
@@ -799,14 +797,20 @@ private:
 			if (mine.mode == lists::Mode::Changed)
 				mine.image[i].assign(bytes.begin(), bytes.end());
 		}
-		// What did not come has not changed: what stands there is still right.
-		if (mine.mode == lists::Mode::Changed && mine.whole && !full)
-			for (std::size_t i = 0; i < mine.items.size(); ++i)
-				if (!mine.image[i].empty()) {
-					++counts.unchanged;
-					counts.stale +=
-					    bool(differs(*mine.fields[i], mine.items[i], mine.image[i], push.deviceMs));
-				}
+		if (mine.mode != lists::Mode::Changed || full)
+			return;
+		// What did not come has not changed, so what stands there is right. After a push that was lost
+		// not at once: but when a heartbeat's time is over, whatever else went on changing.
+		const bool mended = push.deviceMs - mine.doubtfulSince > mine.mendedMs;
+		for (std::size_t i = 0; i < mine.items.size(); ++i) {
+			if (mine.image[i].empty())
+				continue;
+			const bool right =
+			    !differs(*mine.fields[i], mine.items[i], mine.image[i], push.deviceMs);
+			counts.unchanged += right;
+			counts.old += !right && mine.doubtful;
+			counts.stale += !right && (!mine.doubtful || mended);
+		}
 	}
 
 	std::optional<std::size_t> differs(const Known& field, const Item& item, Input bytes,
@@ -889,7 +893,7 @@ private:
 	Link toHost_, toDevice_, atHost_, atDevice_;
 	std::vector<std::uint8_t> sent_;
 	std::deque<Late> lateToHost_, lateToDevice_;
-	std::array<Mine, 2> mine_;
+	Mine mine_;
 	Bytes answer_;
 	bool answered_ = false;
 	std::uint32_t session_ = 0, now_ = 1000;
@@ -922,8 +926,8 @@ int main(int argc, char** argv)
 	    n(c.sessions), n(c.lost), n(c.doubled), n(c.late), n(c.damaged));
 	std::printf(
 	    "  not taken: %llu of another list, %llu of another session, %llu older; %llu wrong "
-	    "lists refused; %llu values that did not come held against what stands there\n",
-	    n(c.otherList), n(c.otherSession), n(c.older), n(c.refusedRight), n(c.unchanged));
+	    "lists refused; %llu values that did not come held against what stands there, %llu of them old for a while\n",
+	    n(c.otherList), n(c.otherSession), n(c.older), n(c.refusedRight), n(c.unchanged), n(c.old));
 	constexpr std::array kinds{"one byte",  "a burst",      "here and there",
 	                           "cut short", "some missing", "some too many"};
 	std::uint64_t slipped = 0, taken = 0;

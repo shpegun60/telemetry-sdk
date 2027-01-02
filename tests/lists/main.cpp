@@ -207,7 +207,7 @@ void taken()
 	      "a list without a session");
 	CHECK(device.session(7), "the session");
 	CHECK(device.write(listFile, 0, image(each, whole), true) && push.active(), "a list");
-	CHECK(push.name() == lists::hold(7, 0, whole).name(), "its name");
+	CHECK(push.crc() == lists::hold(7, 0, whole).crc(), "its name");
 
 	const auto refused = [&](const lists::Settings& settings, std::vector<Item> items) {
 		const bool good = device.write(listFile, 0, image(settings, items), true);
@@ -231,7 +231,7 @@ void taken()
 	// The settings are judged first, and a list that runs is not touched by them.
 	const auto stays = [&](lists::Settings settings, std::vector<Item> items) {
 		return !device.write(listFile, 0, image(settings, items), true) && push.active() &&
-		       push.name() == lists::hold(7, 0, whole).name();
+		       push.crc() == lists::hold(7, 0, whole).crc();
 	};
 	auto other = each;
 	other.periodMs = 9;
@@ -261,7 +261,7 @@ void taken()
 	CHECK(piece(0, 32, false) && piece(32, 44, false) && piece(32, 44, false) &&
 	          piece(44, 56, true) && piece(44, 56, true) && push.active(),
 	      "a piece and the last one once more, for their answers were lost");
-	CHECK(push.name() == lists::hold(7, 0, three).name(), "and it is the same list");
+	CHECK(push.crc() == lists::hold(7, 0, three).crc(), "and it is the same list");
 	CHECK(!device.write(listFile, 44, image(each, whole), true), "another last one");
 	CHECK(push.active(), "changes nothing");
 	CHECK(piece(0, 32, false) && !piece(44, 56, true) && !piece(32, 50, false) &&
@@ -279,16 +279,16 @@ void taken()
 	CHECK(piece(0, 56, true), "the list again");
 	(void)device.after(0);
 	std::array<std::byte, lists::renewalBytes> again{};
-	lists::writeRenewal(again, 0, push.name());
+	lists::writeRenewal(again, 0, push.crc());
 	(void)device.after(4000);
 	CHECK(device.write(listFile, 0, again, true), "its lease again");
 	(void)device.after(4000);
 	CHECK(push.active(), "lasts from then on");
-	lists::writeRenewal(again, 0, push.name() ^ 1);
+	lists::writeRenewal(again, 0, push.crc() ^ 1);
 	CHECK(!device.write(listFile, 0, again, true), "the lease of another list");
 	(void)device.after(5000);
 	CHECK(!push.active(), "over when nobody renews it");
-	lists::writeRenewal(again, 0, push.name());
+	lists::writeRenewal(again, 0, push.crc());
 	CHECK(!device.write(listFile, 0, again, true), "and is not to be renewed");
 	CHECK(piece(0, 56, true) && device.write(listFile, 0, image({}, {}), true) && !push.active(),
 	      "the end");
@@ -398,9 +398,27 @@ void onlyWhatChanged()
 	CHECK(push && push.there == 1 && push.form == (lists::withPresence | lists::withStates) &&
 	          (*lists::PushItems(push, held).begin()).state == lists::State::Unavailable,
 	      "a state is news, too");
-	CHECK(device.after(900).empty(), "still, until");
+	CHECK(device.after(500).empty(), "still, until");
 	push = lists::readPush(device.after(100), held);
-	CHECK(push && push.there == 3 && push.form == lists::withStates, "a heartbeat sends all of it");
+	CHECK(push && push.there == 3 && push.form == lists::withStates,
+	      "a heartbeat's time after the last that had all of it all comes again");
+	// Also where another value changes all the time: what was lost is right again after it.
+	std::uint8_t shown = 0;
+	unsigned wrongFor = 0;
+	for (unsigned i = 0; i < 20; ++i) {
+		speed = float(i);
+		mode = i < 5 ? 4 : 5;
+		const auto next = device.after(100);
+		push = lists::readPush(next, held);
+		if (i != 5)
+			for (const auto item : lists::PushItems(push, held))
+				if (item.index == 1)
+					shown = std::to_integer<std::uint8_t>(item.bytes[0]);
+		wrongFor += i >= 5 && shown != 5;
+	}
+	CHECK(shown == 5 && wrongFor > 1 && wrongFor <= 10, "a value whose push was lost");
+	speed = 1.5f;
+	mode = 4;
 
 	// One item alone never says that it is there.
 	const std::vector<Item> one{{speedField, 0, 4}};
@@ -472,7 +490,7 @@ void subscriber()
 	      "no session, no items, too many, more than a push holds");
 	CHECK(host.start(each, items, 7, listFile, offered) && host.running() && !host.agreed(),
 	      "a list of thirty");
-	CHECK(settle(host, device) && device.server.push().name() == host.held().name(),
+	CHECK(settle(host, device) && device.server.push().crc() == host.held().crc(),
 	      "in seven pieces, and both hold the same");
 	auto event = host.onPush(device.after(100));
 	CHECK(event.status == encoded::PushStatus::Ok && event.missed == 0 && event.push.there == 30,
@@ -492,7 +510,8 @@ void subscriber()
 	CHECK(settle(host, device), "and taken");
 
 	// The device forgets the list: the renewal is refused, and it is written again by itself.
-	device.server.push().end();
+	CHECK(device.write(listFile, 0, image({}, {}), true) && !device.server.push().active(),
+	      "a program of its own ends it");
 	device.now += 2500;
 	CHECK(settle(host, device) && device.server.push().active() &&
 	          host.onPush(device.after(100)).status == encoded::PushStatus::Ok,
@@ -507,7 +526,7 @@ void subscriber()
 		                   cursor + length == lists::listBytes(items.size()));
 		cursor += length;
 	}
-	CHECK(device.server.push().active() && device.server.push().name() != host.held().name(),
+	CHECK(device.server.push().active() && device.server.push().crc() != host.held().crc(),
 	      "is there in its place");
 	unsigned shown = 0;
 	for (int i = 0; i < 3; ++i)
@@ -522,6 +541,20 @@ void subscriber()
 	CHECK(host.onPush(damaged).status == encoded::PushStatus::Malformed &&
 	          host.onPush(device.after(100)).missed == 1 && host.agreed(),
 	      "one that was damaged");
+
+	// The device begins anew and gets its old session again: it counts from 1, and is believed.
+	for (int i = 0; i < 20; ++i)
+		(void)host.onPush(device.after(100));
+	Device<{
+	    .rxBytes = 80, .pushFields = 40, .pushBytes = 300, .partOfModel = true, .partBytes = 4096}>
+	    again;
+	again.now = device.now + 2500;
+	CHECK(again.session(7) && settle(host, again), "a restart under the same session");
+	event = host.onPush(again.after(100));
+	CHECK(event.status == encoded::PushStatus::Ok && event.push.sequence == 1 &&
+	          event.missed == 0 && host.onPush(again.after(100)).status == encoded::PushStatus::Ok,
+	      "its first push is taken");
+	CHECK(settle(host, device), "and back");
 
 	host.stop();
 	CHECK(!host.running() && !settle(host, device) && !device.server.push().active(), "the end");
@@ -620,8 +653,14 @@ void queues()
 	device.now += 2500;
 	CHECK(turn(queue, 1) == 1, "its lease");
 	host.drop();
-	queue.answer();
+	auto late = std::exchange(queue.waiting, {});
 	CHECK(!host.running() && turn(queue, 2) == 0 && !host.pending(), "the end on this side alone");
+	// A list begun then is not hit by what comes of the write before, good or bad.
+	CHECK(host.start(each, items, 7, listFile, offered) && turn(queue, 1) == 1, "a list after it");
+	late();
+	CHECK(host.running() && turn(queue, 1) == 0, "waits for its own answer");
+	queue.answer();
+	CHECK(turn(queue, 1) == 1, "and goes on with it");
 }
 } // namespace
 

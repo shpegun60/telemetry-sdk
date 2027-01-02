@@ -180,6 +180,8 @@ struct ConnectionSession::Impl {
 		::telemetry::protocol::encoded::subscribe::Subscription settings;
 		std::vector<std::uint32_t> ids;
 		std::vector<::telemetry::protocol::encoded::lists::Item> items;
+		// What the program wrote for each item, where it wrote a path.
+		QStringList names = {};
 	};
 
 	// One push that was taken, in the form its device speaks. It borrows the frame.
@@ -2165,21 +2167,21 @@ namespace {
 // larger than the device cuts parts of.
 QString listRefusal(const protocol::encoded::lists::Capability& lists,
                     const runtime::RuntimeSchema& schema,
-                    std::span<const protocol::encoded::lists::Item> items,
+                    std::span<const protocol::encoded::lists::Item> items, const QStringList& names,
                     const protocol::encoded::subscribe::Subscription& settings)
 {
 	namespace lw = protocol::encoded::lists;
 	std::size_t values = 0;
-	for (const auto& item : items) {
+	for (std::size_t i = 0; i < items.size(); ++i) {
+		const auto& item = items[i];
 		values += item.bytes;
 		const auto* field = schema.endpoint(descriptor::Category::Field, item.field);
 		const auto* type = field ? schema.type(field->typeId) : nullptr;
-		if (!type)
-			return QStringLiteral("the device has no Field %1").arg(item.field);
-		if (item.bytes != type->wireBytes && type->wireBytes > lists.partBytes)
-			return QStringLiteral("Field %1 has %2 bytes: the device pushes parts only of Fields "
-			                      "up to %3 (DeviceServerOptions::partBytes)")
-			    .arg(item.field)
+		if (type && item.bytes != type->wireBytes && type->wireBytes > lists.partBytes)
+			return QStringLiteral(
+			           "\"%1\" is a part of a Field of %2 bytes: the device pushes parts "
+			           "only of Fields up to %3 (DeviceServerOptions::partBytes)")
+			    .arg(names.value(qsizetype(i)))
 			    .arg(type->wireBytes)
 			    .arg(lists.partBytes);
 	}
@@ -2198,7 +2200,7 @@ QString watchRefusal(const std::optional<protocol::encoded::subscribe::Capabilit
                      const runtime::RuntimeSchema* schema, bool ready,
                      std::span<const std::uint32_t> ids,
                      std::span<const protocol::encoded::lists::Item> items,
-                     const ConnectionSession::WatchOptions& options,
+                     const QStringList& names, const ConnectionSession::WatchOptions& options,
                      const protocol::encoded::subscribe::Subscription& settings, bool callback)
 {
 	namespace sw = protocol::encoded::subscribe;
@@ -2237,12 +2239,13 @@ QString watchRefusal(const std::optional<protocol::encoded::subscribe::Capabilit
 		    .arg(options.leaseMs)
 		    .arg(shortest)
 		    .arg(capability->maxLeaseMs);
-	for (std::size_t i = 0; i < ids.size(); ++i)
+	// Of paths it was looked at as they were resolved.
+	for (std::size_t i = 0; names.isEmpty() && i < ids.size(); ++i)
 		for (std::size_t j = 0; j < i; ++j)
-			if (ids[i] == ids[j] && (!lists || items[i].first == items[j].first))
+			if (ids[i] == ids[j])
 				return QStringLiteral("Field %1 is named twice").arg(ids[i]);
 	if (lists)
-		return listRefusal(*lists, *schema, items, settings);
+		return listRefusal(*lists, *schema, items, names, settings);
 	if (!sw::wellFormed(settings, ids))
 		return QStringLiteral("the device cannot take this watch");
 	return {};
@@ -2265,7 +2268,7 @@ bool ConnectionSession::Impl::watch(Wanted wanted, const WatchOptions& options, 
 	const auto refusal =
 	    watchRefusal(session.pushCapability(), push.lists ? &*push.lists : nullptr,
 	                 current ? &current->schema : nullptr, session.ready(), wanted.ids,
-	                 wanted.items, options, wanted.settings, bool(callback));
+	                 wanted.items, wanted.names, options, wanted.settings, bool(callback));
 	if (problem)
 		*problem = refusal;
 	if (!refusal.isEmpty())
@@ -2305,7 +2308,7 @@ bool ConnectionSession::watch(std::span<const std::uint32_t> ids, const WatchOpt
 {
 	namespace sw = protocol::encoded::subscribe;
 	namespace lw = protocol::encoded::lists;
-	Impl::Wanted wanted{{}, {ids.begin(), ids.end()}, {}};
+	Impl::Wanted wanted{{}, {ids.begin(), ids.end()}, {}, {}};
 	Impl::WatchTaker taker;
 	if (!callback || !ready() || !d->push.lists) {
 		if (callback)
@@ -2391,7 +2394,9 @@ bool ConnectionSession::watch(const QStringList& paths, const WatchOptions& opti
 	}
 	auto resolved = std::make_shared<read_many::BasicWatchPaths<maxWatchedItems>>();
 	const bool inList = d->push.lists.has_value();
-	const auto found = resolved->resolve(storage->schema, views, inList);
+	const auto found =
+	    resolved->resolve(storage->schema, views,
+	                      inList ? read_many::WatchOf::PartsToo : read_many::WatchOf::WholeFields);
 	if (!found) {
 		const auto at = found.index < views.size() ? views[found.index] : std::string_view{};
 		// Of a list these two are about a value, and not about its whole Field.
@@ -2410,9 +2415,11 @@ bool ConnectionSession::watch(const QStringList& paths, const WatchOptions& opti
 		return refuse(
 		    QString::fromUtf8(text.data(), static_cast<qsizetype>(std::min(size, text.size()))));
 	}
-	Impl::Wanted wanted{{}, {resolved->ids().begin(), resolved->ids().end()}, {}};
+	Impl::Wanted wanted{{}, {resolved->ids().begin(), resolved->ids().end()}, {}, {}};
 	if (inList)
 		wanted.items.assign(resolved->items().begin(), resolved->items().end());
+	for (std::size_t i = 0; i < wanted.items.size(); ++i)
+		wanted.names.push_back(paths[qsizetype(resolved->pathOf(i))]);
 	return d->watch(
 	    std::move(wanted), options,
 	    [storage, resolved, inList, callable = std::move(callback)](const Impl::TakenPush& taken,

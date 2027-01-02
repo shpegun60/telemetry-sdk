@@ -36,7 +36,7 @@
  *   tcp::DeviceServer<model, {.files = 1, .modbus = true}> server{
  *       modbus, resource::file("/logs/events.csv", eventLog)};
  *
- * Every part stays reachable (profile(), server(), push()) for those who want
+ * Every part stays reachable (profile(), server(), push() to look at) for those who want
  * them; nothing here is required to use the SDK.
  */
 #ifndef TELEMETRY_INTEGRATION_TCP_DEVICE_SERVER_HPP
@@ -83,9 +83,6 @@ struct DeviceServerOptions {
 	// fits txBytes, for its parts are cut in the buffer of the replies. A larger one needs a
 	// buffer of this size of its own: 4,096 for the elements of a float[1024].
 	std::size_t partBytes = 0;
-	// How many lists of values a host may have at once, each of pushFields of them and with a
-	// period of its own. The SDK's own session has one; a host of your own may have more.
-	std::size_t pushLists = 1;
 };
 
 // Why a DeviceServer answers nothing: a Server fault, or push limits that make
@@ -102,9 +99,9 @@ enum class DeviceServerFault : std::uint8_t {
 
 namespace detail {
 // The push part, present only when the device pushes.
-template<std::size_t Fields, std::size_t Bytes, std::size_t PartBytes, std::size_t Lists>
+template<std::size_t Fields, std::size_t Bytes, std::size_t PartBytes>
 struct DevicePushes {
-	using Endpoint = encoded::BasicListEndpoint<Fields, Lists>;
+	using Endpoint = encoded::BasicListEndpoint<Fields>;
 
 	// reply: the server's buffer for its replies, free whenever a push is made.
 	DevicePushes(ModelView model, Workspace& workspace, std::span<std::byte> reply,
@@ -161,8 +158,8 @@ struct DevicePushes {
 	bool counting = false; // since holds
 };
 
-template<std::size_t Bytes, std::size_t PartBytes, std::size_t Lists>
-struct DevicePushes<0, Bytes, PartBytes, Lists> {
+template<std::size_t Bytes, std::size_t PartBytes>
+struct DevicePushes<0, Bytes, PartBytes> {
 	DevicePushes(ModelView, Workspace&, std::span<std::byte>, std::size_t) noexcept
 	{}
 };
@@ -290,6 +287,7 @@ class DeviceServer {
 	static_assert(!pushes || options.rxBytes >= resource::protocol::wire::writeRequestHeaderSize +
 	                                                protocol::encoded::lists::listHeaderBytes,
 	              "Pushes need 36 bytes of rxBytes at the least");
+	static_assert(options.partBytes <= 0xffff, "Parts are of Fields of less than 64 KiB");
 	static_assert(options.pushBytes > protocol::encoded::headerBytes,
 	              "A push frame must hold its header and a body");
 	// Whatever one request or reply of this Model takes, the buffers hold.
@@ -479,8 +477,9 @@ public:
 		return server_;
 	}
 
-	// The push endpoint, when the device pushes.
-	auto& push() noexcept
+	// What is pushed, when the device pushes: active(), settings(), sequence(). To look at only, for
+	// its pump() cuts parts in the buffer of the replies: outgoing() calls it when none waits there.
+	[[nodiscard]] const auto& push() const noexcept
 	    requires pushes
 	{
 		return pushes_.endpoint;
@@ -582,8 +581,7 @@ private:
 	Workspace workspace_{scratch_};
 	EncodedProfile profile_;
 	detail::DevicePushes<options.pushFields, options.pushBytes,
-	                     (options.partBytes > options.txBytes ? options.partBytes : 0),
-	                     options.pushLists>
+	                     (options.partBytes > options.txBytes ? options.partBytes : 0)>
 	    pushes_;
 	resource::FileSystem<fileCount> table_;
 	std::array<std::byte, options.rxBytes> rx_{};

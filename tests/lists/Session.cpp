@@ -150,7 +150,7 @@ void byPath(bool tcp)
 	                        QStringLiteral("m/Frame.Raw[3]"), QStringLiteral("m/Wave[1023]"),
 	                        QStringLiteral("m/Mode"),         QStringLiteral("m/Sensor"),
 	                        QStringLiteral("m/Frame.Number")};
-	unsigned pushes = 0, wrong = 0, apart = 0;
+	unsigned pushes = 0, wrong = 0, together = 0;
 	std::uint32_t before = 0;
 	bool sensorThere = true;
 	QString problem;
@@ -161,14 +161,18 @@ void byPath(bool tcp)
 		          std::map<std::size_t, telemetry::integration::read_many::WatchedValue> by;
 		          for (const auto& item : values)
 			          by[item.index] = item;
+		          // In the order asked, though the list has the parts of a Field together.
+		          std::size_t place = 0;
+		          for (const auto& item : values)
+			          wrong += item.index != place++;
 		          const auto volt = by[1].value.get<float>().value;
 		          const auto number = by[6].value.get<std::uint32_t>().value;
 		          wrong += values.size() != 7 || by[0].value.get<float>().value != 1.5f ||
 		                   by[2].value.get<std::uint16_t>().value != std::uint16_t(volt + 2.5f) ||
 		                   scope::placeOf(by[3].value.get<std::uint32_t>().value) != 1023 ||
 		                   by[4].value.enumUnderlying<std::uint8_t>().value != 1 || arrivalNs <= 0;
-		          // Number stands apart from the other two of its Field, so it is another reading.
-		          apart += number == std::uint32_t(volt) + 1;
+		          // Number stands apart from the other two of its Field, and is of the same reading.
+		          together += number == std::uint32_t(volt);
 		          sensorThere = by[5].hasValue() && by[5].value.get<std::uint32_t>().value == 77;
 		          wrong += !sensorThere && by[5].status != rm::ItemStatus::Unavailable;
 		          if (pushes++ > 0)
@@ -188,8 +192,8 @@ void byPath(bool tcp)
 		      return !sensorThere;
 	      }),
 	      "a Field behind which there is nobody says so");
-	CHECK(wrong == 0 && apart == pushes,
-	      std::to_string(wrong) + " wrong, " + std::to_string(pushes - apart) + " not as said");
+	CHECK(wrong == 0 && together == pushes,
+	      std::to_string(wrong) + " wrong, " + std::to_string(pushes - together) + " torn");
 
 	// Requests share the connection with it.
 	bool read = false;
@@ -512,6 +516,13 @@ void refused()
 	for (int i = 0; i < 321; ++i)
 		wave << QStringLiteral("m/Wave[%1]").arg(i);
 	says(why(wave), "321 values: the device pushes at most 320 in one watch");
+	wave.removeLast();
+	says(why(wave), "these values take a push of 1401 bytes: the device's largest has 1400 "
+	                "(DeviceServerOptions::pushBytes)");
+	says(
+	    why({QStringLiteral("m/Speed"), QStringLiteral("m/Large[3]")}),
+	    "\"m/Large[3]\" is a part of a Field of 6000 bytes: the device pushes parts only of Fields up "
+	    "to 4096 (DeviceServerOptions::partBytes)");
 	says(why({QStringLiteral("m/Speed")}, Options::every(5)),
 	     "a period of 5 ms: the device's shortest is 10 ms");
 	CHECK(session.watchState() == State::Off && bench.line->seen().requests == before,
