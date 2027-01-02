@@ -335,6 +335,11 @@ jobs:
           python3 -B web/build.py --node node \
             --tsc "$RUNNER_TEMP/async-tools/node_modules/typescript/bin/tsc" \
             --output "$RUNNER_TEMP/web-runtime-emit"
+      - name: Device-pushed values, the same bytes in both languages and a page's types
+        run: |
+          python3 -B tests/push_web/run.py --node node --cxx g++ \
+            --tsc "$RUNNER_TEMP/async-tools/node_modules/typescript/bin/tsc" \
+            --build-dir "$RUNNER_TEMP/push-web"
       - name: Strict TS, emitted JS, shared traces and real Encoded/RPC servers
         run: |
           python3 -B tests/client_web/run.py --node node \
@@ -1560,6 +1565,13 @@ jobs:
           python3 -B tests/lists/run.py --build-dir "$RUNNER_TEMP/lists" \
             --cobs-root "$GITHUB_WORKSPACE/build/dependencies/cobs" --qt-prefix "$QT_ROOT_DIR" \
             --cxx clang++-18 --sanitize --cmake cmake --ninja ninja --jobs 4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: A page that watches a device, in a headless browser
+        run: |
+          python3 -B tests/push_web/run.py --node node --cxx g++ --build-dir "$RUNNER_TEMP/push-web" \
+            --chrome "$(type -P google-chrome)" --qt-prefix "$QT_ROOT_DIR" --cmake cmake --ninja ninja
       - name: Sanitized serial transport against its golden trace over PTYs
         run: |
           python3 -B tests/serial_trace/run.py --build-dir "$RUNNER_TEMP/serial-trace" \

@@ -33,7 +33,11 @@ export interface SubscribeCapability {
     /** The largest Field of which a member or an element may be pushed. */
     readonly partBytes?: number;
 }
-/** What a host writes: heartbeatMs only for Changed, at least the period. */
+/**
+ * What a host writes: heartbeatMs only for Changed, at least the period. All values come again each
+ * heartbeat, so an old one stands no longer when a push was lost; a device built before SDK 1.8.0
+ * sends an empty push instead.
+ */
 export interface Subscription {
     readonly mode: SubscriptionModeValue;
     readonly periodMs: number;

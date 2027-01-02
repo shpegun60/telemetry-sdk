@@ -28,7 +28,8 @@ export async function connect(url)
 
 	// ---- What comes: a push, the reply to a value's request, or the reply to a file's ----
 	const waiting = [];
-	let pushed = () => {};
+	let pushed = () => {
+	};
 	const backend = new EncodedBackend(packet => socket.send(packet));
 	socket.addEventListener('message', ({data}) => {
 		const frame = new Uint8Array(data);
@@ -90,7 +91,8 @@ export async function connect(url)
 	const descriptor = await whole(3, fileOf('/telemetry/descriptor.bin'));
 	const model = parseDescriptor(descriptor);
 	const session = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
-	if (!await write(fileOf('/telemetry/session.bin'), new Uint8Array(new Uint32Array([ session ]).buffer)))
+	if (!await write(fileOf('/telemetry/session.bin'),
+	                 new Uint8Array(new Uint32Array([ session ]).buffer)))
 		throw new Error('The device took no session');
 	const client = new DynamicClient({backend});
 	if (client.admit(model, descriptor.slice(0, 64), session) !== Status.Ok)
@@ -101,7 +103,7 @@ export async function connect(url)
 	// ---- The values at these paths, every so many milliseconds ----
 	// show(values, {missed, deviceMs}) gets them in the order of the paths, undefined where the
 	// device could not read one. The device sends them by itself where it can, as a list or by ids,
-	// and else each is asked for. Gives {how, why, stop()}.
+	// and else each is asked for. One at a time: stop() the one before. Gives {how, why, stop()}.
 	const watch = (paths, periodMs, show) => {
 		const items = watchItems(model, paths), values = new Array(paths.length);
 		const subscriber = new PushSubscriber();
@@ -110,7 +112,8 @@ export async function connect(url)
 			periodMs : Math.max(periodMs, offered.minPeriodMs),
 			leaseMs : 10000,
 			items
-		}, session, file, offered);
+		},
+		                                                         session, file, offered);
 		if (!pushes) {
 			const handles = paths.map(path => client.endpoint(path));
 			let going = true;
@@ -123,17 +126,25 @@ export async function connect(url)
 					}
 					if (going)
 						show(values, {missed : 0});
-					await new Promise(next => setTimeout(next, Math.max(0, periodMs - (now() - begun))));
+					await new Promise(
+					    next => setTimeout(next, Math.max(0, periodMs - (now() - begun))));
 				}
 			})();
-			return {how : 'asked for', why : subscriber.problem, stop() { going = false; }};
+			return {
+				how : 'asked for',
+				why : subscriber.problem,
+				stop() {
+				    going = false;
+				}
+			};
 		}
 		pushed = frame => {
 			const event = subscriber.onPush(frame);
 			if (event.status !== PushStatus.Ok)
 				return;
 			for (const {index, status, payload} of event.items)
-				values[index] = status === 0 ? decodeValue(model, items[index].typeId, payload) : undefined;
+				values[index] =
+				    status === 0 ? decodeValue(model, items[index].typeId, payload) : undefined;
 			show(values, event);
 		};
 		// What is due goes out in its order: the list piece by piece, its lease, its end.
@@ -158,7 +169,12 @@ export async function connect(url)
 		return {
 			how : offered.lists ? 'a list' : 'by ids',
 			why : '',
-			stop() { subscriber.stop(); turn(); }
+			stop() {
+			    subscriber.stop();
+			    pushed = () => {
+			    };
+			    turn().then(() => clearInterval(timer));
+			}
 		};
 	};
 	return {model, watch, closed, close : () => socket.close()};

@@ -685,6 +685,7 @@ dts ./web/telemetry.d.ts export type IdentityProblem = 'Empty' | 'Truncated' | '
 dts ./web/telemetry.d.ts export declare function descriptorFingerprint(input: ByteInput): bigint;
 dts ./web/telemetry.d.ts export declare function escapePathSegment(name: string): string;
 dts ./web/telemetry.d.ts export declare function parseDescriptor(input: ByteInput, overrides?: Partial<Limits>): RuntimeSchema;
+dts ./web/telemetry.d.ts export declare function fieldBytes(ids: readonly number[], model?: RuntimeSchema): readonly number[] | undefined;
 dts ./web/telemetry.d.ts export declare function findType(model: RuntimeSchema, name: string): RuntimeType | undefined;
 dts ./web/telemetry.d.ts export declare function findGroup(model: RuntimeSchema, path: string): RuntimeGroup | undefined;
 dts ./web/telemetry.d.ts export declare function findEndpoint(model: RuntimeSchema, path: string): EndpointMatch | undefined;
@@ -965,6 +966,7 @@ dts ./web/WebSocketTransport.d.ts export interface WebSocketTransport { > readon
 dts ./web/WebSocketTransport.d.ts export interface WebSocketTransport { > dispose(): void;
 dts ./web/WebSocketTransport.d.ts export declare function bindWebSocket(socket: WebSocket, options: WebSocketTransportOptions): WebSocketTransport;
 export ./push ./web/push.js ./web/push.d.ts
+dts ./web/push.d.ts import { type RuntimeSchema } from './telemetry.js';
 dts ./web/push.d.ts export declare const subscribePath: "/telemetry/subscribe.bin";
 dts ./web/push.d.ts export declare const SubscriptionMode: Readonly<{
 dts ./web/push.d.ts export declare const SubscriptionMode: Readonly<{ > readonly Off: 0;
@@ -985,12 +987,31 @@ dts ./web/push.d.ts export interface SubscribeCapability { > readonly minLeaseMs
 dts ./web/push.d.ts export interface SubscribeCapability { > readonly maxLeaseMs: number;
 dts ./web/push.d.ts export interface SubscribeCapability { > readonly pushBytes: number;
 dts ./web/push.d.ts export interface SubscribeCapability { > readonly modes: number;
+dts ./web/push.d.ts export interface SubscribeCapability { > readonly lists?: number;
+dts ./web/push.d.ts export interface SubscribeCapability { > readonly pieceBytes?: number;
+dts ./web/push.d.ts export interface SubscribeCapability { > readonly partBytes?: number;
 dts ./web/push.d.ts export interface Subscription {
 dts ./web/push.d.ts export interface Subscription { > readonly mode: SubscriptionModeValue;
 dts ./web/push.d.ts export interface Subscription { > readonly periodMs: number;
 dts ./web/push.d.ts export interface Subscription { > readonly heartbeatMs?: number;
 dts ./web/push.d.ts export interface Subscription { > readonly leaseMs: number;
 dts ./web/push.d.ts export interface Subscription { > readonly ids: readonly number[];
+dts ./web/push.d.ts export interface Subscription { > readonly model?: RuntimeSchema;
+dts ./web/push.d.ts export interface WatchItem {
+dts ./web/push.d.ts export interface WatchItem { > readonly id: number;
+dts ./web/push.d.ts export interface WatchItem { > readonly first: number;
+dts ./web/push.d.ts export interface WatchItem { > readonly bytes: number;
+dts ./web/push.d.ts export interface WatchItem { > readonly of: number;
+dts ./web/push.d.ts export interface WatchItem { > readonly typeId: number;
+dts ./web/push.d.ts export interface ListSubscription extends Omit<Subscription, 'ids' | 'model'> {
+dts ./web/push.d.ts export interface ListSubscription extends Omit<Subscription, 'ids' | 'model'> { > readonly items: readonly WatchItem[];
+dts ./web/push.d.ts export interface WatchedField {
+dts ./web/push.d.ts export interface WatchedField { > readonly id: number;
+dts ./web/push.d.ts export interface WatchedField { > readonly path: string;
+dts ./web/push.d.ts export interface WatchedField { > readonly valueTypeId: number;
+dts ./web/push.d.ts export interface WatchedField { > readonly read: {
+dts ./web/push.d.ts export interface WatchedField { > readonly read: { > readonly responseBytes: number;
+dts ./web/push.d.ts export interface WatchedField { > readonly read: { > readonly readManyScalar?: number;
 dts ./web/push.d.ts export interface PushFrame {
 dts ./web/push.d.ts export interface PushFrame { > readonly session: number;
 dts ./web/push.d.ts export interface PushFrame { > readonly sequence: number;
@@ -999,6 +1020,7 @@ dts ./web/push.d.ts export interface PushItem {
 dts ./web/push.d.ts export interface PushItem { > readonly id: number;
 dts ./web/push.d.ts export interface PushItem { > readonly status: number;
 dts ./web/push.d.ts export interface PushItem { > readonly payload: Uint8Array;
+dts ./web/push.d.ts export interface PushItem { > readonly index: number;
 dts ./web/push.d.ts export interface PushItems {
 dts ./web/push.d.ts export interface PushItems { > readonly items: readonly PushItem[];
 dts ./web/push.d.ts export interface PushItems { > readonly heartbeat: boolean;
@@ -1010,19 +1032,24 @@ dts ./web/push.d.ts export type PushEvent = { > readonly items: readonly PushIte
 dts ./web/push.d.ts export type PushEvent = { > readonly sequence: number;
 dts ./web/push.d.ts export type PushEvent = { > readonly missed: number;
 dts ./web/push.d.ts export type PushEvent = { > readonly heartbeat: boolean;
+dts ./web/push.d.ts export type PushEvent = { > readonly deviceMs?: number;
 dts ./web/push.d.ts export declare function decodeSubscribeCapability(input: PushBytesInput): SubscribeCapability;
 dts ./web/push.d.ts export declare function encodeSubscription(subscription: Subscription): Uint8Array;
 dts ./web/push.d.ts export declare function isPush(input: PushBytesInput): boolean;
 dts ./web/push.d.ts export declare function decodePush(input: PushBytesInput): PushFrame;
 dts ./web/push.d.ts export declare function decodePushItems(input: PushBytesInput, ids: readonly number[], mode: SubscriptionModeValue): PushItems;
+dts ./web/push.d.ts export declare function watchItems(model: RuntimeSchema, paths: readonly string[]): readonly WatchItem[];
+dts ./web/push.d.ts export declare function watchItems(fields: readonly WatchedField[]): readonly WatchItem[];
 dts ./web/push.d.ts export declare class PushSubscriber {
 dts ./web/push.d.ts export declare class PushSubscriber { > #private;
 dts ./web/push.d.ts export declare class PushSubscriber { > start(subscription: Subscription, session: number, fileIndex: number): boolean;
 dts ./web/push.d.ts export declare class PushSubscriber { > start(subscription: Subscription, session: number, fileIndex: number, capability: SubscribeCapability): boolean;
+dts ./web/push.d.ts export declare class PushSubscriber { > start(subscription: ListSubscription, session: number, fileIndex: number, capability: SubscribeCapability): boolean;
 dts ./web/push.d.ts export declare class PushSubscriber { > stop(): void;
 dts ./web/push.d.ts export declare class PushSubscriber { > refused(): void;
 dts ./web/push.d.ts export declare class PushSubscriber { > get running(): boolean;
 dts ./web/push.d.ts export declare class PushSubscriber { > get subscription(): Subscription | null;
+dts ./web/push.d.ts export declare class PushSubscriber { > get problem(): string;
 dts ./web/push.d.ts export declare class PushSubscriber { > due(now: number): Uint8Array | null;
 dts ./web/push.d.ts export declare class PushSubscriber { > sent(now: number): void;
 dts ./web/push.d.ts export declare class PushSubscriber { > onPush(frame: PushBytesInput): PushEvent;

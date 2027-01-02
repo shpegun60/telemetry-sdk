@@ -13,7 +13,7 @@ names 167 of them were a push and the rest was read, 2.5 times a second
 **May still change.**
 
 **Build the program first, then the firmware.** A device built with SDK 1.8.0 does not push to a program
-built before: its `watch()` is refused, and it has to ask for each value. The other way round all
+built before: its `watch()` is refused, and it has to ask for each value; a page that is served by the device comes with it. The other way round all
 goes on: a device built before pushes to every program, as it did ([the form before](#the-form-before-sdk-180)).
 
 ## In a program
@@ -170,9 +170,11 @@ if (protocol::encoded::subscribe::isPush(frame))
 - A device that began anew counts its pushes from 1 again; once it has taken the list its first is believed.
 - A push is routed by its flag and never through the request queue, so it cannot complete, delay or reorder a request.
 
-**The web runtime** knows the form before and no list yet. `decodeSubscribeCapability()` throws for what a
-`DeviceServer` of SDK 1.8.0 offers, and the page has to poll it. A device whose page takes its pushes stays with the SDK that it
-has, or gets a `SubscriptionEndpoint` of its own ([below](#the-form-before-sdk-180)).
+**A page** has [push.js](../web/README.md): a `PushSubscriber` takes the list where the device offers it and ids where it was built
+before, by the capability it is given, and the page's code is the same. `watchItems(model, ["adc/Ua", "scope/Frame.Samples[3]"])`
+makes the items of a list from paths; a page that gives ids goes on giving them. How wide a value is stands in the description and not in an
+id, so an id needs a description that the page has parsed, as every page that decodes values has.
+[examples/web_watch](../examples/web_watch/README.md) is such a page, and the device and its web server beside it.
 
 ## The form before SDK 1.8.0
 
@@ -211,8 +213,9 @@ if (server.closed()) endpoint.end();            // the session's end
 
 ## The web runtime's connection
 
-Designed, and deferred until a device serves telemetry over WebSocket (decided 8 December 2026). Today the web runtime
-reaches only the UX demo server, whose native peer answers request by request, and `bindWebSocket` hands every message to
+Designed, and deferred until a device serves telemetry over WebSocket (decided 8 December 2026). Until then a page brings its own, and
+[the one of the example](../examples/web_watch/page/device.js) has all three: pushes, requests and files on one WebSocket. The session of the
+web runtime reaches only the UX demo server, whose native peer answers request by request, and `bindWebSocket` hands every message to
 the request client, so a push would end the request in flight. The design:
 - `bindWebSocket` routes each message by its first bytes: a TEQ1 push to the session, any other TEQ1 frame to the request
   client, a Resource frame to the session's file writer.

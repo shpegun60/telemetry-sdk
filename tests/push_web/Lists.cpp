@@ -226,7 +226,7 @@ void back()
 		need(device.write(load("js-row-" + std::to_string(i) + ".bin")),
 		     "a piece of the page's list");
 	const auto held = lists::hold(session, 0, row);
-	need(device.server.push().active() && device.server.push().name() == held.name(),
+	need(device.server.push().active() && device.server.push().crc() == held.crc(),
 	     "the device holds the page's list");
 	(void)device.pushAt(1000);
 	device.now = 5000;

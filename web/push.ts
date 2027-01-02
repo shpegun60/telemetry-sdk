@@ -37,7 +37,11 @@ export interface SubscribeCapability {
 	/** The largest Field of which a member or an element may be pushed. */
 	readonly partBytes?: number;
 }
-/** What a host writes: heartbeatMs only for Changed, at least the period. */
+/**
+ * What a host writes: heartbeatMs only for Changed, at least the period. All values come again each
+ * heartbeat, so an old one stands no longer when a push was lost; a device built before SDK 1.8.0
+ * sends an empty push instead.
+ */
 export interface Subscription {
 	readonly mode: SubscriptionModeValue;
 	readonly periodMs: number;
@@ -384,15 +388,22 @@ const bitsAt = (bytes: Uint8Array, at: number, bit: number, mask: number): numbe
 // items that each push's stamp goes on from, and the bytes of all its values.
 interface HeldList {
 	readonly items: readonly WatchItem[];
+	/** Of each item its place as the page gave them. */
+	readonly order: readonly number[];
 	readonly image: Uint8Array;
 	readonly crc: number;
 	readonly valueBytes: number;
 	readonly pieceBytes: number;
 }
 
-function holdList(value: Required<Omit<Subscription, 'ids'|'model'>>, items: readonly WatchItem[],
+function holdList(value: Required<Omit<Subscription, 'ids'|'model'>>, given: readonly WatchItem[],
                   session: number, pieceBytes: number): HeldList
 {
+	// The parts of one Field together: the device then reads it once for all of them.
+	const first = new Map<number, number>();
+	given.forEach(({id}, i) => first.has(id) || first.set(id, i));
+	const order = given.map((_, i) => i).sort((a, b) => first.get(given[a].id)! - first.get(given[b].id)! || a - b);
+	const items = order.map(i => given[i]);
 	const image = new Uint8Array(listHeaderBytes + itemBytes * items.length);
 	const view = viewOf(image);
 	view.setUint32(0, listMagic, true);
@@ -407,6 +418,7 @@ function holdList(value: Required<Omit<Subscription, 'ids'|'model'>>, items: rea
 	viewOf(begin).setUint32(0, session, true);
 	return {
 		items,
+		order,
 		image,
 		crc : crc32(crc32(-1, begin), image.subarray(listHeaderBytes)),
 		valueBytes : items.reduce((sum, item) => sum + item.bytes, 0),
@@ -430,14 +442,15 @@ function readListPush(frame: Uint8Array, list: HeldList): readonly PushItem[]
 	let cursor = states + ((form & withStates) !== 0 ? Math.ceil(there.length / 4) : 0);
 	require(frame.length === there.reduce((end, i) => end + list.items[i].bytes, cursor),
 	        'Push body length');
-	return Object.freeze(there.map((index, n) => {
-		const {id, bytes} = list.items[index];
+	return Object.freeze(there.map((place, n) => {
+		const {id, bytes} = list.items[place];
 		const state = (form & withStates) !== 0 ? bitsAt(frame, states, 2 * n, 3) : 0;
 		const payload = frame.subarray(cursor, state === 0 ? cursor + bytes : cursor);
 		cursor += bytes;
 		// ReadMany's words for it: 3 unavailable, 4 not read.
-		return Object.freeze({id, status : state === 0 ? 0 : state === 1 ? 3 : 4, payload, index});
-	}));
+		return Object.freeze(
+		    {id, status : state === 0 ? 0 : state === 1 ? 3 : 4, payload, index : list.order[place]});
+	}).sort((a, b) => a.index - b.index));
 }
 
 // The host's half of one watch: start(), due(now) -> the subscribe.bin Resource WRITE to send
@@ -464,6 +477,8 @@ export class PushSubscriber {
 	#written = 0;
 	#renewing = false;
 	#misfits = 0;
+	// It was written since the last push: a device that began anew counts from 1 again.
+	#anew = false;
 
 	start(subscription: Subscription, session: number, fileIndex: number): boolean;
 	/**
@@ -521,7 +536,7 @@ export class PushSubscriber {
 		this.#session = session;
 		this.#file = fileIndex;
 		this.#running = true;
-		this.#haveSequence = false;
+		this.#haveSequence = this.#anew = false;
 		this.#writeAll();
 		return true;
 	}
@@ -634,6 +649,7 @@ export class PushSubscriber {
 		this.#renewing = this.#written === list.image.length;
 		this.#written = this.#pieceEnd(list);
 		this.#writeDue = this.#written < list.image.length;
+		this.#anew ||= !this.#renewing && !this.#writeDue;
 	}
 
 	// One push: {status, items, sequence, missed, heartbeat, deviceMs}; its values borrow the frame.
@@ -650,7 +666,8 @@ export class PushSubscriber {
 		if (!this.#running || push.session !== this.#session ||
 		    (list !== null && push.body.length > 8 && push.body[8] >> 4 !== 0))
 			return Object.freeze({status : PushStatus.NotOurs});
-		const late = this.#haveSequence && ((push.sequence - this.#lastSequence) | 0) <= 0;
+		const ahead = (push.sequence - this.#lastSequence) | 0;
+		const late = this.#haveSequence && ahead <= 0 && !this.#anew;
 		let decoded: PushItems, deviceMs: number|undefined;
 		try {
 			if (list === null) {
@@ -672,7 +689,8 @@ export class PushSubscriber {
 		this.#misfits = 0;
 		if (late)
 			return Object.freeze({status : PushStatus.Stale});
-		const missed = this.#haveSequence ? ((push.sequence - this.#lastSequence - 1) >>> 0) : 0;
+		const missed = this.#haveSequence && ahead > 0 ? ahead - 1 : 0;
+		this.#anew = false;
 		this.#lastSequence = push.sequence;
 		this.#haveSequence = true;
 		return Object.freeze({

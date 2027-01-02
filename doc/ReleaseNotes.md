@@ -38,9 +38,14 @@ watches shows nothing. So build the program first, then the firmware.
   limits them. The NUCLEO's showcase takes 728 bytes of flash more and 100 of RAM less. `server.push()` is a
   `BasicListEndpoint` now, and to look at only: its `active()`, `sequence()` and `capability()` are there as before,
   `items()` and `subscription()` are not, and `settings()` is new.
-- **A web page that takes pushes with `push.js` does not know this form yet.** `decodeSubscribeCapability()` throws for such a device, and the
-  page has to poll it. A device that serves such a page stays with the SDK that it has, or has a `SubscriptionEndpoint` of its own
-  ([the form before](DevicePushedValues.md#the-form-before-sdk-180)).
+- **A web page has it, too, and not a line of it changes.** `push.js` takes a list where the device offers it and ids where it was built
+  before. New in it: `watchItems(model, paths)` for members and elements, `problem`, which says in words why `start()` was false, and
+  the place of each value, `item.index`. It weighs 24 KB where it was 11, and 7.1 for 3.4 with gzip. Take the files of `web/` together: `push.js` needs the
+  `telemetry.js` of the same version.
+- [A page that watches a device](../examples/web_watch/README.md) over one WebSocket, and the device and its web server beside it. New.
+- `ConnectionSession::pushProblem()` says why a device does not push. One that is newer than the program was said to list no
+  `subscribe.bin`; now it is "the device pushes values in a form that this program does not know: build it with a newer SDK", and
+  `admissionChanged()` comes when it is known. A program built with 1.7.0 or before still says the wrong thing. May still change.
 - For a host without Qt: `BasicListSubscriber`, with `submitDue()` as `Subscriber` has it. For a program that asks how many values fit:
   `ConnectionSession::listCapability()`. May still change.
 

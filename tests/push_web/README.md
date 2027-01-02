@@ -18,6 +18,19 @@ with receive buffers of 512 and 128 bytes, say 118 and 22: a `PushSubscriber` gi
 that capability starts with exactly so many and refuses one more, a mode, a period or
 a lease the device does not offer. At least 58 checks.
 
+**A list**, as a device since SDK 1.8.0 has it, in both languages. [`Lists.cpp`](Lists.cpp), a `DeviceServer` with the SDK's
+`BasicListSubscriber` over it, writes the description, the offer, every write of two lists, one of them in five pieces, of the lease and of
+the end, and their pushes: with a value that is not well, with a gap, of what changed, and a heartbeat. [`Lists.mjs`](Lists.mjs) makes the
+same writes byte for byte from paths, and reads the same values under the same stamp; one byte changed anywhere, and nothing is shown. It
+writes a list, a lease, an end and a push of its own, with a CRC-32 of its own, and `Lists.cpp` gives them to a device and to
+`readPush()`. Then a page as it was before, by ids; a list that is refused, in words; a lease that the device knows no more; a restart.
+
+With `--tsc` [`Page.ts`](Page.ts) is compiled: what a page's author writes, before and since, and with generated Fields.
+
+With `--chrome` and `--qt-prefix` [`Browser.mjs`](Browser.mjs) opens [examples/web_watch](../../examples/web_watch/README.md) in a headless
+browser on a device of this computer: values as a list, by ids and asked for; 300 elements; two pages at once; a page that is loaded again; a
+device that is ended and started. No window is opened.
+
 ```sh
 python3 tests/push_web/run.py --cxx g++ --node node --build-dir /tmp/push-web
 ```

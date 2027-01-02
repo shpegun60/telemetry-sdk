@@ -37,14 +37,19 @@ no path;
 `parseDescriptor` refuses a malformed one, as the C++ reader does, and puts
 them on each Field and struct member too.
 
-[push.js](push.js) takes device-pushed values in [the form before SDK 1.8.0](../doc/DevicePushedValues.md#the-form-before-sdk-180); a
-`DeviceServer` of that version on offers another, `decodeSubscribeCapability` throws for it, and a page polls it:
-`decodeSubscribeCapability`, `encodeSubscription`, `isPush`, `decodePush`,
-`decodePushItems` and a `PushSubscriber` - `start` (given the capability too, it
-refuses what the device does not offer), `due(now)` (the
-`subscribe.bin` write to send: the first, a renewal at half the lease, the
-stop), `sent`, `onPush(frame)` with the Fields, the pushes missed and the
-heartbeat. A frame `isPush()` accepts goes to the subscriber, never to the
+[push.js](push.js) takes [device-pushed values](../doc/DevicePushedValues.md), as a list from a device since SDK 1.8.0 and by ids from one built
+before. What the page does is the same:
+- `decodeSubscribeCapability(bytes)` of `/telemetry/subscribe.bin`;
+- `new PushSubscriber()` and its `start({mode, periodMs, leaseMs, ids}, session, file, capability)`, or `items` in the place of `ids`,
+  from `watchItems(model, ["adc/Ua", "scope/Samples[3]"])` or `watchItems([adc.channel1.Gain])` of generated code. False when the
+  device does not offer it, and `problem` says why: then ask for the values;
+- `due(now)`, every quarter of a second or so, gives the write to send: a list, which may be several, its lease at half its time, the end.
+  Send them in their order, tell it `sent(now)`, and `refused()` when the answer is not Ok;
+- `onPush(frame)` gives the values that came, each with its place (`item.index`), id, status and bytes, and how many pushes were missed.
+  `decodeValue(model, items[item.index].typeId, item.payload)` reads one.
+
+[examples/web_watch](../examples/web_watch/README.md) has all of it in one page. `encodeSubscription`, `decodePush` and `decodePushItems` are of
+the form before. A frame `isPush()` accepts goes to the subscriber, never to the
 client waiting for a reply ([tests/push_web](../tests/push_web/README.md)).
 
 `decodeIdentity(bytes)` reads the device's `/telemetry/identity.bin`

@@ -248,7 +248,12 @@ const crc32 = (crc, bytes) => {
     return crc;
 };
 const bitsAt = (bytes, at, bit, mask) => (bytes[at + (bit >> 3)] >> (bit & 7)) & mask;
-function holdList(value, items, session, pieceBytes) {
+function holdList(value, given, session, pieceBytes) {
+    // The parts of one Field together: the device then reads it once for all of them.
+    const first = new Map();
+    given.forEach(({ id }, i) => first.has(id) || first.set(id, i));
+    const order = given.map((_, i) => i).sort((a, b) => first.get(given[a].id) - first.get(given[b].id) || a - b);
+    const items = order.map(i => given[i]);
     const image = new Uint8Array(listHeaderBytes + itemBytes * items.length);
     const view = viewOf(image);
     view.setUint32(0, listMagic, true);
@@ -262,6 +267,7 @@ function holdList(value, items, session, pieceBytes) {
     viewOf(begin).setUint32(0, session, true);
     return {
         items,
+        order,
         image,
         crc: crc32(crc32(-1, begin), image.subarray(listHeaderBytes)),
         valueBytes: items.reduce((sum, item) => sum + item.bytes, 0),
@@ -281,14 +287,14 @@ function readListPush(frame, list) {
     const there = list.items.map((_, i) => i).filter(i => !presence || bitsAt(frame, listPushBytes, i, 1));
     let cursor = states + ((form & withStates) !== 0 ? Math.ceil(there.length / 4) : 0);
     require(frame.length === there.reduce((end, i) => end + list.items[i].bytes, cursor), 'Push body length');
-    return Object.freeze(there.map((index, n) => {
-        const { id, bytes } = list.items[index];
+    return Object.freeze(there.map((place, n) => {
+        const { id, bytes } = list.items[place];
         const state = (form & withStates) !== 0 ? bitsAt(frame, states, 2 * n, 3) : 0;
         const payload = frame.subarray(cursor, state === 0 ? cursor + bytes : cursor);
         cursor += bytes;
         // ReadMany's words for it: 3 unavailable, 4 not read.
-        return Object.freeze({ id, status: state === 0 ? 0 : state === 1 ? 3 : 4, payload, index });
-    }));
+        return Object.freeze({ id, status: state === 0 ? 0 : state === 1 ? 3 : 4, payload, index: list.order[place] });
+    }).sort((a, b) => a.index - b.index));
 }
 // The host's half of one watch: start(), due(now) -> the subscribe.bin Resource WRITE to send
 // now, sent(now), refused(), stop(), onPush(frame). One u32 millisecond clock. With the
@@ -314,6 +320,8 @@ export class PushSubscriber {
     #written = 0;
     #renewing = false;
     #misfits = 0;
+    // It was written since the last push: a device that began anew counts from 1 again.
+    #anew = false;
     start(subscription, session, fileIndex, capability) {
         const given = 'items' in subscription ? subscription.items : undefined;
         const { model, ...settings } = { heartbeatMs: 0, model: undefined, ...subscription };
@@ -357,7 +365,7 @@ export class PushSubscriber {
         this.#session = session;
         this.#file = fileIndex;
         this.#running = true;
-        this.#haveSequence = false;
+        this.#haveSequence = this.#anew = false;
         this.#writeAll();
         return true;
     }
@@ -448,6 +456,7 @@ export class PushSubscriber {
         this.#renewing = this.#written === list.image.length;
         this.#written = this.#pieceEnd(list);
         this.#writeDue = this.#written < list.image.length;
+        this.#anew ||= !this.#renewing && !this.#writeDue;
     }
     // One push: {status, items, sequence, missed, heartbeat, deviceMs}; its values borrow the frame.
     onPush(frame) {
@@ -463,7 +472,8 @@ export class PushSubscriber {
         if (!this.#running || push.session !== this.#session ||
             (list !== null && push.body.length > 8 && push.body[8] >> 4 !== 0))
             return Object.freeze({ status: PushStatus.NotOurs });
-        const late = this.#haveSequence && ((push.sequence - this.#lastSequence) | 0) <= 0;
+        const ahead = (push.sequence - this.#lastSequence) | 0;
+        const late = this.#haveSequence && ahead <= 0 && !this.#anew;
         let decoded, deviceMs;
         try {
             if (list === null) {
@@ -487,7 +497,8 @@ export class PushSubscriber {
         this.#misfits = 0;
         if (late)
             return Object.freeze({ status: PushStatus.Stale });
-        const missed = this.#haveSequence ? ((push.sequence - this.#lastSequence - 1) >>> 0) : 0;
+        const missed = this.#haveSequence && ahead > 0 ? ahead - 1 : 0;
+        this.#anew = false;
         this.#lastSequence = push.sequence;
         this.#haveSequence = true;
         return Object.freeze({

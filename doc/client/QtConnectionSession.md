@@ -200,7 +200,9 @@ When the device lists `/telemetry/subscribe.bin`
 capability as the connection becomes ready; `pushSupported()` turns true a
 moment after `ready()`, with `admissionChanged()`, and `pushCapability()` holds
 it. A device without the file, or with one this side cannot read, is polled as
-before.
+before. `pushProblem()` says why in words, and `admissionChanged()` comes when that is known: "the device pushes values in a
+form that this program does not know: build it with a newer SDK" is a device built with a later version. Show it where values stay
+away; a program that only waits for `pushSupported()` would wait for ever.
 
 Watch the Fields by their paths, and each push arrives decoded:
 

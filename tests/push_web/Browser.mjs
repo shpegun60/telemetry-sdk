@@ -32,7 +32,8 @@ const startDevice = async (offers, port = 0) => {
 	let said = '';
 	process.stdout.on('data', part => said += part);
 	process.stderr.on('data', part => said += part);
-	const url = await until(() => /http:\/\/127\.0\.0\.1:(\d+)\//.exec(said), 'the device: ' + said);
+	const url =
+	    await until(() => /http:\/\/127\.0\.0\.1:(\d+)\//.exec(said), 'the device: ' + said);
 	const ended = new Promise(resolve => process.once('exit', resolve));
 	return {url : url[0], port : Number(url[1]), stop : () => (process.kill(), ended)};
 };
@@ -40,12 +41,13 @@ const startDevice = async (offers, port = 0) => {
 // ---- The browser, spoken to as its own tools do ----
 const browser = spawn(chrome, [
 	'--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + folder, '--no-first-run',
-	'--no-default-browser-check', '--disable-gpu', ...(process.platform === 'linux' ? [ '--no-sandbox' ] : []),
-	'about:blank'
+	'--no-default-browser-check', '--disable-gpu',
+	...(process.platform === 'linux' ? [ '--no-sandbox' ] : []), 'about:blank'
 ]);
 const errors = [];
 const open = async (base, url) => {
-	const {webSocketDebuggerUrl, id} = await (await fetch(`${base}/json/new?about:blank`, {method : 'PUT'})).json();
+	const {webSocketDebuggerUrl, id} =
+	    await (await fetch(`${base}/json/new?about:blank`, {method : 'PUT'})).json();
 	const socket = new WebSocket(webSocketDebuggerUrl), waiting = new Map();
 	await new Promise(resolve => socket.addEventListener('open', resolve, {once : true}));
 	socket.addEventListener('message', ({data}) => {
@@ -66,25 +68,30 @@ const open = async (base, url) => {
 	return {
 		reload : () => call('Page.reload'),
 		seen : async () => {
-			const {result} = await call('Runtime.evaluate', {
-				expression : 'JSON.stringify({...globalThis.seen, state: document.getElementById("state")?.textContent})',
-				returnByValue : true
-			});
-			return JSON.parse(result.value ?? '{}');
+		    const {result} = await call('Runtime.evaluate', {
+			    expression :
+			        'JSON.stringify({...globalThis.seen, state: document.getElementById("state")?.textContent})',
+			    returnByValue : true
+		    });
+		    return JSON.parse(result.value ?? '{}');
 		},
 		close : () => fetch(`${base}/json/close/${id}`)
 	};
 };
 // So many sets more, and how the page is then.
-const more = (page, sets, what) => page.seen().then(
-    before => until(async () => {
-	    const now = await page.seen();
-	    return now.sets >= (before.sets ?? 0) + sets && now;
-    }, what).catch(async error => { throw new Error(`${error.message}: ${JSON.stringify(await page.seen())} ${errors[0] ?? ''}`); }));
+const more = (page, sets, what) =>
+    page.seen().then(before => until(async () => {
+	                               const now = await page.seen();
+	                               return now.sets >= (before.sets ?? 0) + sets && now;
+                               }, what).catch(async error => {
+	    throw new Error(
+	        `${error.message}: ${JSON.stringify(await page.seen())} ${errors[0] ?? ''}`);
+    }));
 
 try {
 	const active = join(folder, 'DevToolsActivePort');
-	await until(() => existsSync(active) && readFileSync(active, 'utf8').includes('\n'), 'the browser');
+	await until(() => existsSync(active) && readFileSync(active, 'utf8').includes('\n'),
+	            'the browser');
 	const base = 'http://127.0.0.1:' + readFileSync(active, 'utf8').split('\n')[0];
 
 	let device = await startDevice('list');
@@ -105,7 +112,8 @@ try {
 	await page.reload();
 	await until(async () => (await page.seen()).connections === 1, 'the page again');
 	seen = await more(page, 10, 'a page that was loaded again');
-	check(seen.how === 'a list' && seen.connections === 1 && seen.wrong === 0, JSON.stringify(seen));
+	check(seen.how === 'a list' && seen.connections === 1 && seen.wrong === 0,
+	      JSON.stringify(seen));
 	await more(many, 20, 'and the other one never stopped');
 	check((await many.seen()).connections === 1, 'on its first connection');
 
@@ -113,7 +121,7 @@ try {
 	await device.stop();
 	await until(async () => !/a second/.test((await page.seen()).state), 'the page notices');
 	device = await startDevice('list', device.port);
-	for (const [one, name] of [[page, 'the page'], [many, 'the large one']]) {
+	for (const [one, name] of [[ page, 'the page' ], [ many, 'the large one' ]]) {
 		await until(async () => (await one.seen()).connections === 2, name + ' connects again');
 		seen = await more(one, 10, name + ' after the restart');
 		check(seen.how === 'a list' && seen.wrong === 0, name + JSON.stringify(seen));
@@ -125,16 +133,19 @@ try {
 	device = await startDevice('ids', device.port);
 	const whole = await open(base, device.url + '?paths=grid/Ua,grid/Ub');
 	seen = await more(whole, 10, 'by ids');
-	check(seen.how === 'by ids' && seen.values.every(value => Math.abs(value) <= 325), JSON.stringify(seen));
+	check(seen.how === 'by ids' && seen.values.every(value => Math.abs(value) <= 325),
+	      JSON.stringify(seen));
 	const parts = await open(base, device.url);
 	seen = await more(parts, 5, 'members of a device built before');
-	check(seen.how === 'asked for' && /before SDK 1\.8\.0/.test(seen.why) && seen.values[3] === 1500,
+	check(seen.how === 'asked for' && /before SDK 1\.8\.0/.test(seen.why) &&
+	          seen.values[3] === 1500,
 	      JSON.stringify(seen));
 	await device.stop();
 	device = await startDevice('nothing', device.port);
 	const asked = await open(base, device.url);
 	seen = await more(asked, 5, 'asked for');
-	check(seen.how === 'asked for' && seen.values[3] === 1500 && seen.values[5] === 1023, JSON.stringify(seen));
+	check(seen.how === 'asked for' && seen.values[3] === 1500 && seen.values[5] === 1023,
+	      JSON.stringify(seen));
 	await device.stop();
 	check(errors.length === 0, errors.join('\n'));
 	console.log(`Web watch in a browser: ${checks} checks, 0 failures`);
