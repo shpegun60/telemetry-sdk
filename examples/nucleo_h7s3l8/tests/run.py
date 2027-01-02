@@ -113,6 +113,16 @@ def main():
         if not showcase_count or int(showcase_count[1]) < 1000:
             raise RuntimeError('Maintained checks of showcase/MyDevice.hpp did not run')
         report['showcaseChecks'] = int(showcase_count[1])
+        # measure/ is looked for at 115,200 baud and comes back to it: no image of another rate.
+        refused = subprocess.run(list(map(str, [
+            tools['cxx'], '-std=c++20', '-fsyntax-only', '-DTELEMETRY_NUCLEO_MY_DEVICE=1', '-DTELEMETRY_REQUIRE_NOEXCEPT=0',
+            '-DTELEMETRY_NUCLEO_BAUD=9600', *('-I' + str(path) for path in (
+                HERE / 'fake_hal', HERE.parent / 'measure', HERE.parent, ROOT / 'lib', ROOT / 'lib/boost_pfr/include',
+                ROOT / 'lib/magic_enum', ROOT / 'lib/delegate', cobs / 'src')), HERE / 'Measure.cpp'])),
+            cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+        if refused.returncode == 0 or 'looked for at 115,200 baud' not in refused.stdout:
+            raise RuntimeError('measure/ was built for 9,600 baud, or refused in other words:\n' + refused.stdout[-3000:])
+        print('measure-other-rate: refused', flush=True)
         report['measureChecks'] = {}
         for values, least in (('scalars', 3000), ('blocks', 700)):
             name = 'nucleo_h7s_measure_' + values + ('.exe' if os.name == 'nt' else '')

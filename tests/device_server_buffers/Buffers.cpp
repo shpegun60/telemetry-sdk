@@ -8,7 +8,7 @@
 #include <telemetry/Telemetry.hpp>
 #include <wire/BatchWire.hpp>
 #include <wire/EncodedWire.hpp>
-#include <wire/SubscribeWire.hpp>
+#include <wire/ListWire.hpp>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -92,7 +92,7 @@ constexpr ts::Model model{ts::group("d", ts::command<&Device::go>("Go", device))
 constexpr auto operation = ew::Operation::Batch;
 constexpr std::uint32_t sent = 10, returned = 14;
 #else
-// Pushes: a subscription to one Field.
+// Pushes: the head of a list, in its first piece.
 constexpr ts::Model model{ts::group("d", ts::field("Level", level))};
 constexpr auto operation = ew::Operation::FieldRead;
 constexpr std::uint32_t sent = 0, returned = 1;
@@ -122,9 +122,10 @@ std::size_t answered(std::size_t bytes)
 	return size;
 }
 
-bool writes(resource::FileIndex index, std::span<const std::byte> bytes)
+bool writes(resource::FileIndex index, std::span<const std::byte> bytes,
+            resource::Cursor cursor = 0, bool final = true)
 {
-	const auto built = rc::makeWrite(frame, index, 0, bytes, true);
+	const auto built = rc::makeWrite(frame, index, cursor, bytes, final);
 	if (built.status != rc::BuildStatus::Ok ||
 	    server.receiveFrame(std::span(frame).first(built.written)).status != tcp::Status::Ready)
 		return false;
@@ -138,12 +139,14 @@ bool writes(resource::FileIndex index, std::span<const std::byte> bytes)
 bool largestServed()
 {
 	if constexpr (BUFFERS_CASE == 7) {
-		std::array<std::byte, ew::subscribe::subscriptionBytes(1)> wanted{};
-		const std::array<std::uint32_t, 1> ids{0};
-		if (!ew::subscribe::writeSubscription(wanted, {ew::subscribe::Mode::Every, 100, 0, 1000},
-		                                      ids))
-			return false;
-		return writes(4, wanted);
+		const std::array<ew::lists::Item, 1> items{{{0, 0, 1}}};
+		const ew::lists::Settings wanted{
+		    .mode = ew::lists::Mode::Every, .items = 1, .periodMs = 100, .leaseMs = 1000};
+		std::array<std::byte, ew::lists::listHeaderBytes> head{};
+		std::array<std::byte, ew::lists::itemBytes> item{};
+		ew::lists::writePiece(head, wanted, items, 0);
+		ew::lists::writePiece(item, wanted, items, head.size());
+		return writes(4, head, 0, false) && writes(4, item, head.size(), true);
 	}
 	ew::Header header{};
 	header.operation = operation;

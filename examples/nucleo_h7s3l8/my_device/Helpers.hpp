@@ -30,10 +30,12 @@ namespace ts = telemetry;
 using ts::setting;
 
 // What a MyDevice.hpp may say beside its list, under the same names: its own stands before these.
-// ../showcase/MyDevice.hpp says both.
+// ../showcase/MyDevice.hpp says the first two.
 namespace unless_said {
 // How many values a client may have sent to it by themselves. 0: it asks for every one.
 inline constexpr std::size_t pushFields = 0;
+// A Field larger than a frame of the line of which members or elements go out so: its bytes.
+inline constexpr std::size_t partBytes = 0;
 // Files of its own, after the ones that every device has.
 inline constexpr std::array<resource::FileEntry, 0> files{};
 // true: a Field too large for a frame of the line may stand in the list, and nobody reads it there.

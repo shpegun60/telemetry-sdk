@@ -6,6 +6,10 @@
 #include <integration/qt/ConnectionSession.hpp>
 #include <wire/EncodedWire.hpp>
 #include <wire/SubscribeWire.hpp>
+#if __has_include(<wire/ListWire.hpp>)
+#include <wire/ListWire.hpp>
+#define PUSHES_A_LIST 1
+#endif
 #include <QtCore/QCoreApplication>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QThread>
@@ -85,8 +89,28 @@ auto ofFile(std::size_t size, unsigned number)
 	};
 }
 
-// The second value in an answer, or in a push, of several. Each has an ID, a
-// status, a zero and its length before it.
+// The second value of a push has two bits to say how it is, and three of the four numbers have
+// a name: this is the fourth. The push is sealed anew, as the device would.
+#ifdef PUSHES_A_LIST
+std::array<ew::lists::Item, 3> watched{};
+
+void ofPushed(Bytes& bytes)
+{
+	namespace lists = ew::lists;
+	if (bytes.size() != lists::pushHeaderBytes + 12)
+		return;
+	const auto load = [&bytes](std::size_t place) {
+		return ew::subscribe::detail::load<std::uint32_t>(bytes, place);
+	};
+	const auto session = load(8), sequence = load(12), deviceMs = load(lists::timeOffset);
+	bytes.insert(bytes.begin() + std::ptrdiff_t(lists::pushHeaderBytes), std::byte{0b001100});
+	lists::sealPush(bytes, session, 0, lists::hold(session, 0, watched).list, sequence, deviceMs,
+	                lists::withStates);
+}
+#endif
+
+// The second value in an answer, or in a push of the form before SDK 1.8.0, of several. Each has an
+// ID, a status, a zero and its length before it.
 auto ofItem(bool push, unsigned number)
 {
 	return [=](Bytes& bytes) {
@@ -94,6 +118,10 @@ auto ofItem(bool push, unsigned number)
 		    push ? ew::subscribe::isPush(bytes) : answers(bytes, ew::Operation::ReadMany);
 		if (!mine)
 			return;
+#ifdef PUSHES_A_LIST
+		if (push)
+			return ofPushed(bytes);
+#endif
 		const auto second = ew::headerBytes + 2 + 8 + 4;
 		bytes[second + 4] = std::byte(number);
 		bytes[second + 6] = bytes[second + 7] = std::byte{0};
@@ -214,6 +242,10 @@ void watches(Session& session, Ended& ended)
 	QString problem;
 	const QStringList paths{QStringLiteral("bench/Reading"), QStringLiteral("bench/Second"),
 	                        QStringLiteral("bench/Third")};
+#ifdef PUSHES_A_LIST
+	for (std::size_t i = 0; i < watched.size(); ++i)
+		watched[i] = {session.endpoint(paths[qsizetype(i)]).id(), 0, 4};
+#endif
 	const bool begun = session.watch(
 	    paths, Session::WatchOptions::every(100),
 	    [&ended](const auto& values, qint64) {
@@ -231,6 +263,17 @@ void watches(Session& session, Ended& ended)
 	    &problem);
 	if (!begun)
 		ended = {true, false, problem.toStdString()};
+}
+
+// What is to be pushed, which the device does not take: that watch is over, and says why.
+void isRefused(Session& session, Ended& ended)
+{
+	Ended pushed;
+	watches(session, pushed);
+	(void)await([&session] {
+		return session.watchState() == Session::WatchState::Refused;
+	});
+	ended = {true, false, session.watchProblem().toStdString()};
 }
 
 template<class Run>
@@ -347,7 +390,16 @@ const std::vector<Case>& cases()
 	     [](unsigned number) {
 		     return std::function<void(Bytes&)>(ofItem(true, number));
 	     },
-	     watches, "3 values, the second's status %1", true}};
+#ifdef PUSHES_A_LIST
+	     watches, "3 values, the second's status 4", true},
+#else
+	     watches, "3 values, the second's status %1", true},
+#endif
+	    {"what is to be pushed",
+	     [](unsigned number) {
+		     return std::function<void(Bytes&)>(ofFile(14, number));
+	     },
+	     isRefused, "the device reported an error this program does not know (number %1)", false}};
 	return all;
 }
 
@@ -414,7 +466,9 @@ void play(const char* medium, std::function<std::unique_ptr<Line>()> make,
 					return after.over;
 				});
 			}
-			const auto words = QString::fromLatin1(each.words).arg(number).toStdString();
+			const auto words = QString::fromLatin1(each.words)
+			                       .replace(QStringLiteral("%1"), QString::number(number))
+			                       .toStdString();
 			const bool right =
 			    over && stands && after.good && told.good == each.rest && told.words == words;
 			++counted;

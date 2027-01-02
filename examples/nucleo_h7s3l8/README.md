@@ -228,12 +228,13 @@ images of [measure](measure/README.md).
 
 A `MyDevice.hpp` may say two things more, and [the showcase's](showcase/MyDevice.hpp) does: `pushFields`, how many values may
 be sent to a client by themselves, which adds `/telemetry/subscribe.bin` to the files; and `files`, its own, after
-`/device/version.bin`. Without them a device has neither, and nothing of it is in the image. A push goes the way of a reply, through the
+`/device/version.bin`. Without them a device has neither, and nothing of it is in the image. A third, `partBytes`, is for
+an array larger than a frame of which single elements are to be sent: its bytes. A push goes the way of a reply, through the
 same gate and the same buffer, and only when no request waits; one that falls due while the line is taken goes out when it is
 free ([device-pushed values](../../doc/DevicePushedValues.md)).
 
 The announced limits are those of the profile: 2016 bytes each way for a Batch, 130 and 514 for a
-ReadMany. The image takes 39,172 bytes of the 64 KiB flash and 29,528 bytes of AXI SRAM (CubeIDE GCC
+ReadMany. The image takes 39,400 bytes of the 64 KiB flash and 29,528 bytes of AXI SRAM (CubeIDE GCC
 14.3, offline, 1 January 2027). ADC1 runs on the 24 MHz crystal, so nothing of the clock tree changes.
 
 ## Host contract checks

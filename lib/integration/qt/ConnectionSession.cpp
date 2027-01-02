@@ -3,6 +3,7 @@
  * @brief One Qt transport/session owner with explicit same-peer recovery.
  * @author Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT
  */
+#include <integration/encoded/ListSubscriber.hpp>
 #include <integration/qt/ConnectionSession.hpp>
 #include <integration/qt/DescriptionChanges.hpp>
 #include <integration/qt/DeviceTypes.hpp>
@@ -173,6 +174,121 @@ struct ConnectionSession::Impl {
 		}
 	} identityRename;
 
+	// What a watch asks for: ids of a device built before SDK 1.8.0, items of one that
+	// offers lists.
+	struct Wanted {
+		::telemetry::protocol::encoded::subscribe::Subscription settings;
+		std::vector<std::uint32_t> ids;
+		std::vector<::telemetry::protocol::encoded::lists::Item> items;
+		// What the program wrote for each item, where it wrote a path.
+		QStringList names = {};
+	};
+
+	// One push that was taken, in the form its device speaks. It borrows the frame.
+	struct TakenPush {
+		encoded::PushEvent event; // ids
+		encoded::ListPushEvent list;
+		::telemetry::protocol::encoded::lists::Held held;
+		encoded::PushStatus status = encoded::PushStatus::NotOurs;
+	};
+
+	using WatchTaker = std::function<void(const TakenPush&, qint64 arrivalNs)>;
+
+	// The one watch of a connection: a list that is agreed once, or a subscription by ids.
+	// Everything around it is the same for both.
+	class OneWatch {
+		static constexpr auto most = ConnectionSession::maxWatchedItems;
+		using Lists = ::telemetry::protocol::encoded::lists::Capability;
+
+	public:
+		bool start(const Wanted& wanted, quint32 session, ::resource::FileIndex file,
+		           const std::optional<Lists>& offered)
+		{
+			using Mode = ::telemetry::protocol::encoded::lists::Mode;
+			inList_ = offered.has_value();
+			const auto& settings = wanted.settings;
+			if (!inList_)
+				return ids_.start(settings, wanted.ids, session, file);
+			return list_.start({.mode = static_cast<Mode>(settings.mode),
+			                    .periodMs = settings.periodMs,
+			                    .heartbeatMs = settings.heartbeatMs,
+			                    .leaseMs = settings.leaseMs},
+			                   wanted.items, session, file, *offered);
+		}
+
+		void stop() noexcept
+		{
+			inList_ ? list_.stop() : ids_.stop();
+		}
+
+		// The write that went last was answered. ofThis: it was one of this watch, and not of
+		// the one before it or its stop.
+		void answered(bool good, bool ofThis) noexcept
+		{
+			if (inList_)
+				good ? list_.accepted() : list_.refused();
+			else if (ofThis && !good)
+				ids_.refused();
+		}
+
+		// Nothing can be sent any more.
+		void drop() noexcept
+		{
+			inList_ ? list_.drop() : ids_.refused();
+		}
+
+		bool running() const noexcept
+		{
+			return inList_ ? list_.running() : ids_.running();
+		}
+
+		// The device has the whole of it.
+		bool agreed() const noexcept
+		{
+			return inList_ ? list_.agreed() : ids_.running();
+		}
+
+		// A write of a list waits to be sent: its next piece, or the list once more.
+		bool pending() const noexcept
+		{
+			return inList_ && list_.pending();
+		}
+
+		quint32 session() const noexcept
+		{
+			return inList_ ? list_.session() : ids_.session();
+		}
+
+		std::span<const std::byte> due(std::uint32_t now) noexcept
+		{
+			return inList_ ? list_.due(now) : ids_.due(now);
+		}
+
+		void sent(std::uint32_t now) noexcept
+		{
+			inList_ ? list_.sent(now) : ids_.sent(now);
+		}
+
+		TakenPush onPush(std::span<const std::byte> frame) noexcept
+		{
+			TakenPush taken;
+			if (inList_) {
+				taken.list = list_.onPush(frame);
+				taken.held = list_.held();
+				taken.status = taken.list.status;
+			} else {
+				taken.event = ids_.onPush(frame);
+				taken.status = taken.event.status;
+			}
+			return taken;
+		}
+
+	private:
+		encoded::BasicSubscriber<most> ids_;
+		encoded::BasicListSubscriber<most> list_;
+		bool inList_ = false;
+	};
+
 	// Device-pushed values: subscribe.bin's capability, read once as the
 	// connection becomes ready, and the one watch on it. Completions only
 	// record; advancePush() submits and publishes, from the owner loop.
@@ -181,8 +297,11 @@ struct ConnectionSession::Impl {
 		::resource::FileIndex index = 0;
 		bool due = false, inFlight = false;
 		std::optional<::telemetry::protocol::encoded::subscribe::Capability> capability;
-		std::unique_ptr<encoded::BasicSubscriber<ConnectionSession::maxWatchedItems>> subscriber;
-		ConnectionSession::WatchCallback callback;
+		// Of a device that offers lists; capability then says the same of it as far as that
+		// form can.
+		std::optional<::telemetry::protocol::encoded::lists::Capability> lists;
+		std::unique_ptr<OneWatch> subscriber;
+		WatchTaker callback;
 		ConnectionSession::WatchState state = ConnectionSession::WatchState::Off;
 		QString problem;
 		// Which watch a write belongs to: a reply to a replaced or stopped
@@ -197,9 +316,8 @@ struct ConnectionSession::Impl {
 		// answered: every push of the old one comes before that answer on the
 		// stream, so none reaches the new callback as its own.
 		struct Next {
-			::telemetry::protocol::encoded::subscribe::Subscription settings;
-			std::vector<std::uint32_t> ids;
-			ConnectionSession::WatchCallback callback;
+			Wanted wanted;
+			WatchTaker callback;
 		};
 
 		std::optional<Next> next;
@@ -256,7 +374,8 @@ struct ConnectionSession::Impl {
 			return true;
 		return identityRead.due || identityRead.inFlight || mapRead.due || mapRead.inFlight ||
 		       identityRename.running() || identityRename.step == IdentityRename::Step::Ended ||
-		       push.due || push.inFlight || push.writeInFlight || renewalNear();
+		       push.due || push.inFlight || push.writeInFlight || renewalNear() ||
+		       (push.subscriber && push.subscriber->pending());
 	}
 
 	// The watch's renewal falls before the next heartbeat would look.
@@ -666,7 +785,21 @@ struct ConnectionSession::Impl {
 			return;
 		push.inFlight = false;
 		// No usable capability: the device is polled, as one without the file.
-		if (!result.succeeded() || !result.reply.eof)
+		if (!result.succeeded())
+			return;
+		if (::telemetry::protocol::encoded::lists::Capability offered;
+		    ::telemetry::protocol::encoded::lists::readCapability(result.reply.data, offered)) {
+			push.lists = offered;
+			push.capability = {.maxItems = offered.maxItems,
+			                   .minPeriodMs = offered.minPeriodMs,
+			                   .minLeaseMs = offered.minLeaseMs,
+			                   .maxLeaseMs = offered.maxLeaseMs,
+			                   .pushBytes = offered.pushBytes,
+			                   .modes = offered.modes};
+			push.admissionChanged = true;
+			return;
+		}
+		if (!result.reply.eof)
 			return;
 		const auto parsed =
 		    ::telemetry::protocol::encoded::subscribe::parseCapability(result.reply.data);
@@ -676,16 +809,21 @@ struct ConnectionSession::Impl {
 		push.admissionChanged = true;
 	}
 
+	// What both watch() come to: the settings judged, and the watch made, or put behind the
+	// stop of the one before.
+	bool watch(Wanted wanted, const ConnectionSession::WatchOptions& options, WatchTaker callback,
+	           QString* problem);
+
 	// Starts the watch that waited for a stop: its write goes on this pass.
 	void startNext() noexcept
 	{
 		auto next = std::move(*push.next);
 		push.next.reset();
-		if (!push.subscriber->start(next.settings, next.ids, lastSession, push.index))
+		if (!push.subscriber->start(next.wanted, lastSession, push.index, push.lists))
 			return setWatch(ConnectionSession::WatchState::Refused,
 			                QStringLiteral("the subscription could not be made"));
 		push.callback = std::move(next.callback);
-		push.leaseMs = next.settings.leaseMs;
+		push.leaseMs = next.wanted.settings.leaseMs;
 	}
 
 	void subscriptionWritten(quint64 epoch, quint64 watch, std::size_t bytes, bool stopping,
@@ -694,6 +832,13 @@ struct ConnectionSession::Impl {
 		if (epoch != generation || push.epoch != epoch)
 			return;
 		push.writeInFlight = false;
+		const auto reply = ::resource::protocol::client::parseWrite(result.payload, bytes);
+		const bool written = result.succeeded() && reply;
+		const bool good = written && reply.response.status == ::resource::Status::Ok;
+		const bool ofThis =
+		    !stopping && watch == push.watch && push.subscriber && push.subscriber->running();
+		if (push.subscriber)
+			push.subscriber->answered(good, ofThis);
 		if (stopping) {
 			// Answered or not, the old pushes are behind this point.
 			push.stopping = false;
@@ -701,23 +846,19 @@ struct ConnectionSession::Impl {
 				startNext();
 			return;
 		}
-		if (watch != push.watch || !push.subscriber || !push.subscriber->running())
+		if (!ofThis)
 			return;
-		const auto reply = ::resource::protocol::client::parseWrite(result.payload, bytes);
-		if (!result.succeeded() || !reply) {
-			push.subscriber->refused();
-			return setWatch(ConnectionSession::WatchState::Refused,
-			                QStringLiteral("the subscription could not be written"));
+		if (push.subscriber->running()) {
+			// Not so while a list goes out in pieces, or once more: the device had forgotten it.
+			if (push.state == ConnectionSession::WatchState::Starting && push.subscriber->agreed())
+				setWatch(ConnectionSession::WatchState::Running);
+			return;
 		}
-		if (reply.response.status != ::resource::Status::Ok) {
-			push.subscriber->refused();
-			return setWatch(
-			    ConnectionSession::WatchState::Refused,
-			    fileRefused(reply.response.status,
-			                QStringLiteral("the device refused the subscription (code %1)")));
-		}
-		if (push.state == ConnectionSession::WatchState::Starting)
-			setWatch(ConnectionSession::WatchState::Running);
+		setWatch(ConnectionSession::WatchState::Refused,
+		         written
+		             ? fileRefused(reply.response.status,
+		                           QStringLiteral("the device refused the subscription (code %1)"))
+		             : QStringLiteral("the subscription could not be written"));
 	}
 
 	// A push from the transport, on the owner thread outside every pass. One
@@ -742,13 +883,17 @@ struct ConnectionSession::Impl {
 			unsolicitedPush(frame, arrivalNs);
 			return;
 		}
-		const auto event = push.subscriber->onPush(frame);
-		if (event.status == encoded::PushStatus::NotOurs) {
+		const auto taken = push.subscriber->onPush(frame);
+		if (taken.status == encoded::PushStatus::NotOurs) {
 			unsolicitedPush(frame, arrivalNs);
 			return;
 		}
-		if (event.status != encoded::PushStatus::Ok)
+		if (taken.status != encoded::PushStatus::Ok) {
+			// Several in a row that are not of the list: it is written once again.
+			if (owner && push.subscriber->pending())
+				owner->pumpSoon();
 			return;
+		}
 		// A push proves the device took it, even before its write's reply is settled.
 		if (push.state == ConnectionSession::WatchState::Starting) {
 			setWatch(ConnectionSession::WatchState::Running);
@@ -766,14 +911,17 @@ struct ConnectionSession::Impl {
 		}
 		// A copy: the callback may replace the watch, and with it this one.
 		const auto callback = push.callback;
-		callback(event, arrivalNs);
+		callback(taken, arrivalNs);
 	}
 
-	// A push this session did not ask for, well formed: counted, said, and
-	// given to the host's callback with its items and their ids.
+	// A push this session did not ask for, well formed: counted, said, and given to the
+	// host's callback with its items and their ids. One of a list names nothing, so only
+	// who wrote the list can read it, and it is passed over.
 	void unsolicitedPush(std::span<const std::byte> frame, qint64 arrivalNs)
 	{
 		namespace sw = ::telemetry::protocol::encoded::subscribe;
+		if (push.lists)
+			return;
 		const auto parsed = sw::parsePush(frame);
 		if (!parsed)
 			return;
@@ -853,12 +1001,12 @@ struct ConnectionSession::Impl {
 				} else if (!retryable(submitted.status)) {
 					if (stopping) {
 						// The stop cannot go: the device lets the lease run out.
-						push.subscriber->refused();
+						push.subscriber->drop();
 						push.stopping = false;
 						if (push.next)
 							startNext();
 					} else {
-						push.subscriber->refused();
+						push.subscriber->drop();
 						setWatch(ConnectionSession::WatchState::Refused,
 						         QStringLiteral("the subscription could not be sent"));
 					}
@@ -2047,11 +2195,51 @@ ConnectionSession::pushCapability() const noexcept
 	return pushSupported() ? d->push.capability : std::nullopt;
 }
 
+std::optional<protocol::encoded::lists::Capability>
+ConnectionSession::listCapability() const noexcept
+{
+	return ready() ? d->push.lists : std::nullopt;
+}
+
 namespace {
+// What only a list can be refused for: how large its push would be, and a part of a Field that is
+// larger than the device cuts parts of.
+QString listRefusal(const protocol::encoded::lists::Capability& lists,
+                    const runtime::RuntimeSchema& schema,
+                    std::span<const protocol::encoded::lists::Item> items, const QStringList& names,
+                    const protocol::encoded::subscribe::Subscription& settings)
+{
+	namespace lw = protocol::encoded::lists;
+	std::size_t values = 0;
+	for (std::size_t i = 0; i < items.size(); ++i) {
+		const auto& item = items[i];
+		values += item.bytes;
+		const auto* field = schema.endpoint(descriptor::Category::Field, item.field);
+		const auto* type = field ? schema.type(field->typeId) : nullptr;
+		if (type && item.bytes != type->wireBytes && type->wireBytes > lists.partBytes)
+			return QStringLiteral(
+			           "\"%1\" is a part of a Field of %2 bytes: the device pushes parts "
+			           "only of Fields up to %3 (DeviceServerOptions::partBytes)")
+			    .arg(names.value(qsizetype(i)))
+			    .arg(type->wireBytes)
+			    .arg(lists.partBytes);
+	}
+	const auto push = lw::mostPushBytes(static_cast<lw::Mode>(settings.mode), items.size(), values);
+	if (push > lists.pushBytes)
+		return QStringLiteral("these values take a push of %1 bytes: the device's largest has %2 "
+		                      "(DeviceServerOptions::pushBytes)")
+		    .arg(push)
+		    .arg(lists.pushBytes);
+	return {};
+}
+
 // Why a watch cannot start, as a clause that fits after a colon; empty when it can.
 QString watchRefusal(const std::optional<protocol::encoded::subscribe::Capability>& capability,
-                     bool ready, std::span<const std::uint32_t> ids,
-                     const ConnectionSession::WatchOptions& options,
+                     const protocol::encoded::lists::Capability* lists,
+                     const runtime::RuntimeSchema* schema, bool ready,
+                     std::span<const std::uint32_t> ids,
+                     std::span<const protocol::encoded::lists::Item> items,
+                     const QStringList& names, const ConnectionSession::WatchOptions& options,
                      const protocol::encoded::subscribe::Subscription& settings, bool callback)
 {
 	namespace sw = protocol::encoded::subscribe;
@@ -2066,8 +2254,9 @@ QString watchRefusal(const std::optional<protocol::encoded::subscribe::Capabilit
 	const auto limit =
 	    std::min<std::size_t>(capability->maxItems, ConnectionSession::maxWatchedItems);
 	if (ids.size() > limit)
-		return QStringLiteral("%1 Fields: the device pushes at most %2 in one watch")
+		return QStringLiteral("%1 %2: the device pushes at most %3 in one watch")
 		    .arg(ids.size())
+		    .arg(lists ? QStringLiteral("values") : QStringLiteral("Fields"))
 		    .arg(limit);
 	const bool every = options.mode == sw::Mode::Every;
 	if (!every && options.mode != sw::Mode::Changed)
@@ -2089,21 +2278,24 @@ QString watchRefusal(const std::optional<protocol::encoded::subscribe::Capabilit
 		    .arg(options.leaseMs)
 		    .arg(shortest)
 		    .arg(capability->maxLeaseMs);
-	for (std::size_t i = 0; i < ids.size(); ++i)
+	// Of paths it was looked at as they were resolved.
+	for (std::size_t i = 0; names.isEmpty() && i < ids.size(); ++i)
 		for (std::size_t j = 0; j < i; ++j)
 			if (ids[i] == ids[j])
 				return QStringLiteral("Field %1 is named twice").arg(ids[i]);
+	if (lists)
+		return listRefusal(*lists, *schema, items, names, settings);
 	if (!sw::wellFormed(settings, ids))
 		return QStringLiteral("the device cannot take this watch");
 	return {};
 }
 } // namespace
 
-bool ConnectionSession::watch(std::span<const std::uint32_t> ids, const WatchOptions& options,
-                              WatchCallback callback, QString* problem)
+bool ConnectionSession::Impl::watch(Wanted wanted, const WatchOptions& options, WatchTaker callback,
+                                    QString* problem)
 {
 	namespace sw = protocol::encoded::subscribe;
-	auto& push = d->push;
+	auto& session = *owner;
 	auto heartbeat = std::uint32_t{0};
 	if (options.mode == sw::Mode::Changed)
 		heartbeat = options.heartbeatMs != 0
@@ -2111,15 +2303,17 @@ bool ConnectionSession::watch(std::span<const std::uint32_t> ids, const WatchOpt
 		                : std::max<std::uint32_t>(1000, options.periodMs > 0xffffffffu / 10
 		                                                    ? 0xffffffffu
 		                                                    : options.periodMs * 10);
-	const sw::Subscription settings{options.mode, options.periodMs, heartbeat, options.leaseMs};
+	wanted.settings = {options.mode, options.periodMs, heartbeat, options.leaseMs};
 	const auto refusal =
-	    watchRefusal(pushCapability(), ready(), ids, options, settings, bool(callback));
+	    watchRefusal(session.pushCapability(), push.lists ? &*push.lists : nullptr,
+	                 current ? &current->schema : nullptr, session.ready(), wanted.ids,
+	                 wanted.items, wanted.names, options, wanted.settings, bool(callback));
 	if (problem)
 		*problem = refusal;
 	if (!refusal.isEmpty())
 		return false;
 	if (!push.subscriber)
-		push.subscriber = std::make_unique<encoded::BasicSubscriber<maxWatchedItems>>();
+		push.subscriber = std::make_unique<OneWatch>();
 	++push.watch;
 	if (push.subscriber->running() || push.stopping) {
 		// Replacing a watch: stop it first, start this one once that is answered.
@@ -2128,9 +2322,9 @@ bool ConnectionSession::watch(std::span<const std::uint32_t> ids, const WatchOpt
 			push.stopping = true;
 		}
 		push.callback = nullptr;
-		push.next = Impl::Push::Next{settings, {ids.begin(), ids.end()}, std::move(callback)};
+		push.next = Push::Next{std::move(wanted), std::move(callback)};
 	} else {
-		if (!push.subscriber->start(settings, ids, d->lastSession, push.index)) {
+		if (!push.subscriber->start(wanted, lastSession, push.index, push.lists)) {
 			if (problem)
 				*problem = QStringLiteral("the session has no device session to watch on");
 			return false;
@@ -2138,14 +2332,73 @@ bool ConnectionSession::watch(std::span<const std::uint32_t> ids, const WatchOpt
 		push.callback = std::move(callback);
 		push.leaseMs = options.leaseMs;
 	}
-	d->setWatch(WatchState::Starting);
+	setWatch(WatchState::Starting);
 	push.stateChanged = false;
 	// A slot of the signal may delete the session: nothing of it after.
-	const QPointer<ConnectionSession> guard(this);
-	Q_EMIT watchChanged();
+	const QPointer<ConnectionSession> guard(&session);
+	Q_EMIT session.watchChanged();
 	if (guard)
 		guard->pumpSoon();
 	return true;
+}
+
+bool ConnectionSession::watch(std::span<const std::uint32_t> ids, const WatchOptions& options,
+                              WatchCallback callback, QString* problem)
+{
+	namespace sw = protocol::encoded::subscribe;
+	namespace lw = protocol::encoded::lists;
+	Impl::Wanted wanted{{}, {ids.begin(), ids.end()}, {}, {}};
+	Impl::WatchTaker taker;
+	if (!callback || !ready() || !d->push.lists) {
+		if (callback)
+			taker = [callback = std::move(callback)](const Impl::TakenPush& taken,
+			                                         qint64 arrivalNs) {
+				callback(taken.event, arrivalNs);
+			};
+		return d->watch(std::move(wanted), options, std::move(taker), problem);
+	}
+	// A list says how many bytes of each Field it takes. The callback gets the values with their
+	// ids and statuses, as from any device.
+	for (const auto id : ids) {
+		const auto* field = d->current->schema.endpoint(descriptor::Category::Field, id);
+		const auto* type = field ? d->current->schema.type(field->typeId) : nullptr;
+		if (!type || !read_many::pushable(*type)) {
+			if (problem)
+				*problem = (field ? QStringLiteral("Field %1 is not a number, a bool or an enum")
+				                  : QStringLiteral("the device has no Field %1"))
+				               .arg(id);
+			return false;
+		}
+		wanted.items.push_back({id, 0, type->wireBytes});
+	}
+	taker = [callback = std::move(callback), known = wanted.ids](const Impl::TakenPush& taken,
+	                                                             qint64 arrivalNs) {
+		using Status = protocol::encoded::read_many::ItemStatus;
+		const auto& push = taken.list.push;
+		std::vector<std::byte> body(2);
+		body.reserve(push.frame.size() + 8 * push.there);
+		sw::detail::store<std::uint16_t>(body, 0, static_cast<std::uint16_t>(push.there));
+		for (const auto item : lw::PushItems(push, taken.held)) {
+			const bool good = item.state == lw::State::Ok;
+			const auto at = body.size();
+			body.resize(at + 8);
+			sw::detail::store<std::uint32_t>(body, at, known[item.index]);
+			body[at + 4] = std::byte(good                                   ? Status::Ok
+			                         : item.state == lw::State::Unavailable ? Status::Unavailable
+			                                                                : Status::ReadError);
+			sw::detail::store<std::uint16_t>(
+			    body, at + 6, static_cast<std::uint16_t>(good ? item.bytes.size() : 0));
+			if (good)
+				body.insert(body.end(), item.bytes.begin(), item.bytes.end());
+		}
+		encoded::PushEvent event;
+		event.status = encoded::PushStatus::Ok;
+		event.items = sw::parseItems(body, known, sw::Mode::Changed);
+		event.sequence = push.sequence;
+		event.missed = taken.list.missed;
+		callback(event, arrivalNs);
+	};
+	return d->watch(std::move(wanted), options, std::move(taker), problem);
 }
 
 bool ConnectionSession::watch(const QStringList& paths, const WatchOptions& options,
@@ -2179,9 +2432,20 @@ bool ConnectionSession::watch(const QStringList& paths, const WatchOptions& opti
 		views.emplace_back(utf8.back().constData(), static_cast<std::size_t>(utf8.back().size()));
 	}
 	auto resolved = std::make_shared<read_many::BasicWatchPaths<maxWatchedItems>>();
-	const auto found = resolved->resolve(storage->schema, views);
+	const bool inList = d->push.lists.has_value();
+	const auto found =
+	    resolved->resolve(storage->schema, views,
+	                      inList ? read_many::WatchOf::PartsToo : read_many::WatchOf::WholeFields);
 	if (!found) {
 		const auto at = found.index < views.size() ? views[found.index] : std::string_view{};
+		// Of a list these two are about a value, and not about its whole Field.
+		if (inList && found.status == dynamic::PathStatus::NotPushable)
+			return refuse(QStringLiteral("\"%1\" is not pushed: watch() takes a number, a bool or "
+			                             "an enum, a Field of its own or within one")
+			                  .arg(QString::fromUtf8(at.data(), qsizetype(at.size()))));
+		if (inList && found.status == dynamic::PathStatus::Repeated)
+			return refuse(QStringLiteral("\"%1\" is in the watch already")
+			                  .arg(QString::fromUtf8(at.data(), qsizetype(at.size()))));
 		const auto target = storage->schema.resolvePath(at);
 		const auto kind =
 		    target ? dynamic::kindName(target.value.endpoint->category) : std::string_view{"Field"};
@@ -2190,11 +2454,20 @@ bool ConnectionSession::watch(const QStringList& paths, const WatchOptions& opti
 		return refuse(
 		    QString::fromUtf8(text.data(), static_cast<qsizetype>(std::min(size, text.size()))));
 	}
-	return watch(
-	    resolved->ids(), options,
-	    [storage, resolved, callable = std::move(callback)](const encoded::PushEvent& event,
-	                                                        qint64 arrivalNs) {
-		    callable(resolved->values(storage->schema, event.items, event.missed, event.heartbeat),
+	Impl::Wanted wanted{{}, {resolved->ids().begin(), resolved->ids().end()}, {}, {}};
+	if (inList)
+		wanted.items.assign(resolved->items().begin(), resolved->items().end());
+	for (std::size_t i = 0; i < wanted.items.size(); ++i)
+		wanted.names.push_back(paths[qsizetype(resolved->pathOf(i))]);
+	return d->watch(
+	    std::move(wanted), options,
+	    [storage, resolved, inList, callable = std::move(callback)](const Impl::TakenPush& taken,
+	                                                                qint64 arrivalNs) {
+		    const auto& event = taken.event;
+		    callable(inList ? resolved->values(storage->schema, taken.list.push, taken.held,
+		                                       taken.list.missed)
+		                    : resolved->values(storage->schema, event.items, event.missed,
+		                                       event.heartbeat),
 		             arrivalNs);
 	    },
 	    problem);

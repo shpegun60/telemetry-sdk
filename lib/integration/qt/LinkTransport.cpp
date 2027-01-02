@@ -14,6 +14,7 @@
 #include <telemetry/type/WireTypes.hpp>
 #include <wire/BatchWire.hpp>
 #include <wire/EncodedWire.hpp>
+#include <wire/ListWire.hpp>
 #include <wire/SubscribeWire.hpp>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QTimer>
@@ -37,6 +38,7 @@ constexpr qsizetype numberOffset = 12;
 namespace rc = resource::protocol::client;
 namespace ew = telemetry::protocol::encoded;
 namespace sw = telemetry::protocol::encoded::subscribe;
+namespace lw = telemetry::protocol::encoded::lists;
 using Op = resource::protocol::Op;
 using Input = telemetry::client::Input;
 
@@ -430,11 +432,30 @@ struct LinkTransport::Impl {
 	}
 
 	// From here on a push may be on the line before an answer: as long as one of these
-	// values can be, 8 bytes each.
+	// values can be, 8 bytes each. A list says it, and comes in pieces.
 	void noteSubscription(Input packet)
 	{
-		const auto written =
-		    sw::parseSubscription(packet.subspan(resource::protocol::wire::writeRequestHeaderSize));
+		const auto body = packet.subspan(resource::protocol::wire::writeRequestHeaderSize);
+		const auto add = [this](Input items) {
+			for (; items.size() >= lw::itemBytes; items = items.subspan(lw::itemBytes))
+				doubt.pushBytes += lw::loadItem(items, 0).bytes;
+			doubt.pushBytes = std::min(framer->maxFrameBytes(), doubt.pushBytes);
+		};
+		// The cursor of the write: 0 where a list or a subscription begins.
+		if (std::ranges::any_of(packet.subspan(5, 8), [](std::byte byte) {
+			    return byte != std::byte{0};
+		    }))
+			return add(body);
+		std::uint8_t number = 0;
+		std::uint32_t name = 0;
+		if (lw::readRenewal(body, number, name))
+			return;
+		if (lw::Settings list{}; lw::readSettings(body, list)) {
+			doubt.pushBytes =
+			    list.mode == lw::Mode::Off ? 0 : lw::mostPushBytes(list.mode, list.items, 0);
+			return add(body.subspan(lw::listHeaderBytes));
+		}
+		const auto written = sw::parseSubscription(body);
 		if (!written || written.subscription.mode == sw::Mode::Off || written.count == 0)
 			doubt.pushBytes = 0;
 		else

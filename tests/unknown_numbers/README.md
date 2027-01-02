@@ -9,9 +9,10 @@ python tests/unknown_numbers/run.py --build-dir <empty folder> --cobs-root <cobs
 ```
 
 The device and its two lines, TCP and a serial port in memory, are those of [lost_answers](../lost_answers/README.md); what leaves the device is changed on
-its way to say the number. Sixteen requests, each with 12 and with 255 (no version gives either), over both lines: a piece of a
+its way to say the number. Seventeen requests, each with 12 and with 255 (no version gives either), over both lines: a piece of a
 file written and read, its size, SAVE and the list; a value, a write, a Command and a Service, by the router and by the application;
-one of three values read together, and of a push; a write in a Batch. Each has to end with its number, in words where there are some,
+one of three values read together, and of a push; what is to be pushed; a write in a Batch. A push of a list has two bits for how a
+value is, so its number is 3, the only one without a name. Each has to end with its number, in words where there are some,
 the connection has to stand 100 ms later, and the next value is read.
 
 ## What an older program makes of them

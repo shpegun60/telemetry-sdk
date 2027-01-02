@@ -40,6 +40,8 @@ def read_cost(values, each, how, framing):
     def scalars(count):
         return exchanges(-(-count // 32), 4 * count, 12 * count)
 
+    if how == 'pushed':
+        return 0, 41 + 4 * values + framing, 0
     if 'array' in each or 'element' in each:
         return 32 + framing, 32 + 4096 + framing, 1
     if 'struct' in each:
@@ -47,11 +49,7 @@ def read_cost(values, each, how, framing):
         if structs == 1:
             return 32 + framing, 32 + 64 + framing, 1
         return exchanges(1, 8 * structs, 76 * structs)
-    if how == 'read':
-        return scalars(values)
-    pushed = values if how == 'pushed' else number(how.split(' pushed')[0])
-    rest = scalars(values - pushed) if values > pushed else (0, 0, 0)
-    return rest[0], rest[1] + 34 + 12 * pushed + framing, rest[2]
+    return scalars(values)
 
 
 def formulas(text):

@@ -6,7 +6,7 @@
 #include "Harness.hpp"
 #include "measure/Loop.hpp"
 #include <wire/ReadManyWire.hpp>
-#include <wire/SubscribeWire.hpp>
+#include <integration/encoded/ListSubscriber.hpp>
 #include <algorithm>
 #include <bit>
 
@@ -38,6 +38,12 @@ struct Clock {
 
 struct Uart : Physical {
 	std::uint32_t baud = 115200;
+	std::uint16_t coming = 0; // bytes that came and are not handed over yet
+
+	std::uint16_t rx_progress() const noexcept
+	{
+		return coming;
+	}
 
 	bool setBaudRate(std::uint32_t wanted) noexcept
 	{
@@ -176,6 +182,11 @@ struct Board {
 		return static_cast<ts::CommandResult>(status);
 	}
 
+	std::uint32_t session() const noexcept
+	{
+		return session_;
+	}
+
 	unsigned status = 0;
 
 private:
@@ -261,6 +272,28 @@ void rates()
 	fake::tick += 1;
 	(void)board.pass();
 	CHECK(board.uart.baud == 115200 && board.loop.speech() == Speech::Telemetry);
+	CHECK(board.read<std::uint32_t>(ts::idOf<device, "meter/Clock">()) == SystemCoreClock);
+
+	// An answer that the UART did not take is given up, and the way back is open all the same.
+	CHECK(board.talk(Speech::Telemetry, 921600, 5) == Executed);
+	(void)board.pass();
+	CHECK(board.uart.baud == 921600);
+	const auto around = measure::meters.turnaround.cycles().Times;
+	std::array<std::byte, 64> frame{};
+	ew::Header header{};
+	header.operation = ew::Operation::FieldRead;
+	header.session = board.session();
+	header.requestId = ++board.requestId;
+	header.endpoint = ts::idOf<device, "meter/Clock">();
+	header.expectedResponseBytes = 4;
+	board.request(Input{frame}.first(ew::write(frame, header, {}).written));
+	CHECK(board.pass() == Action::Dispatched);
+	board.uart.failNext = true;
+	CHECK(board.pass() == Action::TxFailed);
+	fake::tick += 5000;
+	(void)board.pass();
+	CHECK(board.uart.baud == 115200 && board.loop.baud() == 115200);
+	CHECK(measure::meters.turnaround.cycles().Times == around);
 	CHECK(board.read<std::uint32_t>(ts::idOf<device, "meter/Clock">()) == SystemCoreClock);
 }
 
@@ -365,13 +398,26 @@ void modbus()
 	board.clock.passMicroseconds(1700);
 	CHECK(board.pass() == Action::Sent);
 	board.uart.busy = false;
+	// Also when the second is so long in coming that the silence before it would have been one: the
+	// line is not silent while bytes come, though the UART says so only behind them.
+	came(Input{request}.first(3));
+	board.clock.passMicroseconds(700);
+	board.uart.coming = 2;
+	board.clock.passMicroseconds(1700);
+	CHECK(board.pass() == Action::Idle);
+	board.uart.coming = 0;
+	came(Input{request}.subspan(3));
+	CHECK(board.pass() == Action::Idle);
+	board.clock.passMicroseconds(1700);
+	CHECK(board.pass() == Action::Sent);
+	board.uart.busy = false;
 
 	// And by itself it is telemetry again.
 	fake::tick += 3000;
 	(void)board.pass();
 	CHECK(board.loop.speech() == Speech::Telemetry && !measure::meters.counting);
 	const auto served = measure::meters.answer.cycles().Times;
-	CHECK(served == 2);
+	CHECK(served == 3);
 	board.open(3);
 	CHECK(measure::meters.answer.cycles().Times == served);
 	CHECK(board.read<std::uint32_t>(ts::idOf<device, "meter/Clock">()) == SystemCoreClock);
@@ -387,25 +433,57 @@ void values()
 	}
 	CHECK(board.talk(Speech::ModbusRtu, 115200, 3) == ts::CommandResult::InvalidValue);
 }
+#endif
 
-// As many as one push of a serial line holds, each at its place, and the meter of it.
+// Three hundred values in one push, each at its place, and the meter of it: Fields of their own in
+// one image, members of structs and elements of the array of 4 KiB in the other.
 void pushes()
 {
-	namespace sw = ew::subscribe;
-	constexpr std::size_t count = 167;
-	static std::array<std::uint32_t, count> ids;
-	for (std::size_t place = 0; place < count; ++place)
-		ids[place] = static_cast<std::uint32_t>(place / my_device::groupFields << 16 |
-		                                        place % my_device::groupFields);
-	static std::array<std::byte, 1024> bytes;
-	static std::array<std::byte, 1024> request;
-	const auto wanted = sw::writeSubscription(
-	    bytes, {.mode = sw::Mode::Every, .periodMs = 200, .leaseMs = 60'000}, ids);
-	CHECK(bool(wanted));
-	const auto write = rc::makeWrite(request, 4, 0, Input{bytes}.first(wanted.written), true);
-	board.request(Input{request}.first(write.written));
-	CHECK(rc::parseWrite(input(board.reply()), wanted.written).response.status ==
-	      resource::Status::Ok);
+	namespace lists = ew::lists;
+	static std::array<lists::Item, 300> items;
+#if TELEMETRY_NUCLEO_MEASURE_BLOCKS
+	constexpr auto wave = ts::idOf<device, "arrays/Wave">();
+	constexpr auto placeOf = [](std::size_t at) {
+		return at < 200 ? at : at * 3;
+	};
+	for (std::size_t at = 0; at < items.size(); ++at) {
+		const auto place = static_cast<std::uint32_t>(placeOf(at));
+		items[at] =
+		    at < 200 ? lists::Item{place / 16, place % 16 * 4, 4} : lists::Item{wave, place * 4, 4};
+	}
+#else
+	constexpr auto placeOf = [](std::size_t at) {
+		return at;
+	};
+	for (std::size_t at = 0; at < items.size(); ++at)
+		items[at] = {static_cast<std::uint32_t>(at / my_device::groupFields << 16 |
+		                                        at % my_device::groupFields),
+		             0, 4};
+#endif
+	std::array<std::byte, resource::protocol::wire::readRequestSize> ask{};
+	(void)rc::makeRead(ask, 4, 0);
+	board.request(ask);
+	const auto said = board.reply();
+	lists::Capability offered{};
+	CHECK(lists::readCapability(rc::parseRead(input(said)).response.data, offered));
+	CHECK(offered.maxItems == items.size());
+	static telemetry::integration::encoded::BasicListSubscriber<items.size()> host;
+	CHECK(host.start({.mode = lists::Mode::Every, .periodMs = 200, .leaseMs = 60'000}, items,
+	                 board.session(), 4, offered));
+	const auto write = [] {
+		const auto packet = host.due(0);
+		if (packet.empty())
+			return false;
+		const auto bytes = packet.size() - resource::protocol::wire::writeRequestHeaderSize;
+		board.request(packet);
+		host.sent(0);
+		CHECK(rc::parseWrite(input(board.reply()), bytes).response.status == resource::Status::Ok);
+		host.accepted();
+		return true;
+	};
+	while (write()) {
+	}
+	CHECK(host.agreed());
 	measure::countAnew();
 	for (std::uint32_t sequence = 1; sequence <= 3; ++sequence) {
 		CHECK(board.pass() == Action::Pushed);
@@ -413,13 +491,15 @@ void pushes()
 		board.uart.complete();
 		const auto packet = board.host.pop_packet();
 		CHECK(bool(packet));
-		const auto push = sw::parsePush(input(packet));
-		CHECK(push && push.push.sequence == sequence && push.push.body.size() == 2 + count * 12);
-		CHECK(bool(sw::parseItems(push.push.body, ids, sw::Mode::Every)));
-		for (std::size_t place = 0; place < count; ++place) {
+		const auto event = host.onPush(input(packet));
+		CHECK(event.status == telemetry::integration::encoded::PushStatus::Ok &&
+		      event.push.there == items.size() && event.push.sequence == sequence &&
+		      event.push.deviceMs == fake::tick);
+		for (const auto item : lists::PushItems(event.push, host.held())) {
 			float value = 0;
-			std::memcpy(&value, push.push.body.data() + 2 + place * 12 + 8, sizeof value);
-			CHECK(value == my_device::valueAt(place));
+			std::memcpy(&value, item.bytes.data(), sizeof value);
+			CHECK(item.state == lists::State::Ok &&
+			      value == my_device::valueAt(placeOf(item.index)));
 		}
 		CHECK(board.pass() == Action::Idle);
 		fake::tick += 200;
@@ -428,8 +508,9 @@ void pushes()
 	CHECK(measure::meters.push.cycles().Times == 3 && measure::meters.send.cycles().Times == 3);
 	CHECK(measure::meters.answer.cycles().Times == 0 &&
 	      measure::meters.turnaround.cycles().Times == 0);
+	host.stop();
+	CHECK(write() && board.pass() == Action::Idle);
 }
-#endif
 } // namespace
 
 int main()
@@ -438,12 +519,12 @@ int main()
 	board.open(1);
 	values();
 	meters();
+	pushes();
 	rates();
 #if TELEMETRY_NUCLEO_MEASURE_BLOCKS
 	modbus();
 	std::printf("NUCLEO measure blocks checks=%u passed, hardware=0\n", checks);
 #else
-	pushes();
 	std::printf("NUCLEO measure scalars checks=%u passed, hardware=0\n", checks);
 #endif
 }

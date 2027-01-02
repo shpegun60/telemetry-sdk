@@ -12,7 +12,7 @@
 #include <telemetry/Telemetry.hpp>
 #include <wire/EncodedWire.hpp>
 #include <wire/ReadManyWire.hpp>
-#include <wire/SubscribeWire.hpp>
+#include <wire/ListWire.hpp>
 #include <cobs/Cobs.h>
 #include <QtCore/QCoreApplication>
 #include <QtCore/QElapsedTimer>
@@ -35,6 +35,7 @@
 namespace qt = telemetry::integration::qt;
 namespace tcp = telemetry::integration::tcp;
 namespace ew = telemetry::protocol::encoded;
+namespace lists = telemetry::protocol::encoded::lists;
 namespace sw = telemetry::protocol::encoded::subscribe;
 namespace rc = resource::protocol::client;
 namespace serial = telemetry::integration::serial;
@@ -288,11 +289,17 @@ struct Host {
 
 	bool watch()
 	{
-		std::array<std::byte, resource::protocol::wire::writeRequestHeaderSize +
-		                          sw::subscriptionBytes(ids.size())>
+		std::array<std::byte,
+		           resource::protocol::wire::writeRequestHeaderSize + lists::listBytes(ids.size())>
 		    bytes{};
-		std::array<std::byte, sw::subscriptionBytes(ids.size())> wanted{};
-		(void)sw::writeSubscription(wanted, {sw::Mode::Every, 10, 0, 60000}, ids);
+		std::array<std::byte, lists::listBytes(ids.size())> wanted{};
+		std::array<lists::Item, ids.size()> items{};
+		for (std::size_t i = 0; i < items.size(); ++i)
+			items[i] = {ids[i], 0, 8};
+		lists::writePiece(
+		    wanted,
+		    {.mode = lists::Mode::Every, .items = ids.size(), .periodMs = 10, .leaseMs = 60000},
+		    items, 0);
 		(void)rc::makeWrite(bytes, subscribeFile, 0, wanted, true);
 		if (!ask(file(bytes)))
 			return false;

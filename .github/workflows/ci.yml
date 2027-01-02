@@ -696,6 +696,15 @@ jobs:
           flags=()
           if [ "$MODE" = sanitized ]; then flags+=(--sanitize); fi
           python3 -B tests/push/run.py --build-dir build/push "${flags[@]}"
+      - name: Device-pushed values of a list agreed once, the wire and both sides
+        env:
+          CXX: ${{ matrix.cxx }}
+          MODE: ${{ matrix.mode }}
+        shell: bash
+        run: |
+          flags=()
+          if [ "$MODE" = sanitized ]; then flags+=(--sanitize); fi
+          python3 -B tests/lists/run.py --build-dir build/lists "${flags[@]}"
       - name: DeviceServer buffers too small for the Model do not compile
         env:
           CXX: ${{ matrix.cxx }}
@@ -1551,6 +1560,11 @@ jobs:
       - name: Sanitized answers that a serial line loses, asked again and never twice without need
         run: |
           python3 -B tests/lost_answers/run.py --build-dir "$RUNNER_TEMP/lost-answers" \
+            --cobs-root "$GITHUB_WORKSPACE/build/dependencies/cobs" --qt-prefix "$QT_ROOT_DIR" \
+            --cxx clang++-18 --sanitize --cmake cmake --ninja ninja --jobs 4
+      - name: Sanitized pushes of a list, every value under its own name, and watch() of a session
+        run: |
+          python3 -B tests/lists/run.py --build-dir "$RUNNER_TEMP/lists" \
             --cobs-root "$GITHUB_WORKSPACE/build/dependencies/cobs" --qt-prefix "$QT_ROOT_DIR" \
             --cxx clang++-18 --sanitize --cmake cmake --ninja ninja --jobs 4
       - name: Sanitized serial transport against its golden trace over PTYs

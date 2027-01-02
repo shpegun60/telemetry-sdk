@@ -22,6 +22,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($MyDevice -and $ReadMany) { throw 'Choose -MyDevice or -ReadMany, not both.' }
 if ($Measure -and ($MyDevice -or $ReadMany)) { throw '-Measure is an image of its own.' }
+if ($Measure -and $Baud -ne 115200) { throw '-Measure is looked for at 115,200 baud and changes the rate by itself: no -Baud.' }
 if ($SlowSetterMs -and -not $MyDevice) { throw '-SlowSetterMs needs -MyDevice.' }
 if ($DamageOneIn -and $DamageOneIn -lt 100) { throw '-DamageOneIn: 100 at the least, or no frame stays whole.' }
 if ($MyDeviceDirectory -and -not $MyDevice) { throw '-MyDeviceDirectory needs -MyDevice.' }

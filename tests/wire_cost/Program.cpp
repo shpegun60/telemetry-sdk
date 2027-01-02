@@ -10,6 +10,7 @@
 #include <cstdlib>
 
 namespace wire_cost {
+namespace lw = telemetry::protocol::encoded::lists;
 namespace sw = telemetry::protocol::encoded::subscribe;
 namespace cl = telemetry::client;
 
@@ -98,6 +99,21 @@ Right holds(std::function<float(std::size_t)> value)
 	};
 }
 
+Room roomIn(const qt::ConnectionSession& session, std::size_t values)
+{
+	const auto offered = session.pushCapability();
+	WIRE_CHECK(offered, "the device pushes nothing");
+	const bool lists = session.listCapability().has_value();
+	constexpr std::size_t width = sizeof(float), framing = 6;
+	auto count = std::min<std::size_t>(values, offered->maxItems);
+	// States come only when a value is not well, and the device keeps room for them.
+	while ((lists ? lw::mostPushBytes(lw::Mode::Every, count, count * width)
+	              : 32 + 2 + count * (8 + width)) > offered->pushBytes)
+		--count;
+	return {count,
+	        framing + (lists ? lw::pushHeaderBytes + count * width : 34 + count * (8 + width))};
+}
+
 struct Watching::State {
 	enum class By {
 		ReadMany,
@@ -114,6 +130,8 @@ struct Watching::State {
 
 	std::vector<std::uint32_t> scalars;
 	std::vector<Whole> wholes;
+	// Of the values within the wholes, each by its path.
+	QStringList parts;
 	Right right;
 	std::vector<Portion> portions;
 	std::size_t next = 0, pushed = 0;
@@ -162,6 +180,13 @@ Watching::Watching(Program& program, std::vector<Whole> wholes, Right right)
 	plan();
 }
 
+Watching::Watching(Program& program, QStringList parts, Right right)
+    : program_(program), state_(std::make_shared<State>())
+{
+	state_->parts = std::move(parts);
+	state_->right = std::move(right);
+}
+
 Watching::Watching(Program& program, Of of, std::size_t count)
     : program_(program), state_(std::make_shared<State>())
 {
@@ -171,17 +196,23 @@ Watching::Watching(Program& program, Of of, std::size_t count)
 			    program.idOf(QStringLiteral("Group%1/Value%2")
 			                     .arg(i / watched::groupFields)
 			                     .arg(i % watched::groupFields, 2, 10, QLatin1Char('0'))));
-		state_->right = holds(watched::value);
 	} else if (of == Of::Members) {
+		for (std::size_t i = 0; i < count; ++i)
+			state_->parts.push_back(QStringLiteral("Blocks/Block%1.M%2")
+			                            .arg(i / watched::members, 2, 10, QLatin1Char('0'))
+			                            .arg(i % watched::members));
 		for (std::size_t i = 0; i * watched::members < count; ++i)
 			state_->wholes.push_back(
 			    {program.idOf(QStringLiteral("Blocks/Block%1").arg(i, 2, 10, QLatin1Char('0'))),
 			     std::min(watched::members, count - i * watched::members),
 			     watched::members * sizeof(float)});
 	} else {
+		for (std::size_t i = 0; i < count; ++i)
+			state_->parts.push_back(QStringLiteral("Scope/Wave[%1]").arg(i));
 		state_->wholes.push_back(
 		    {program.idOf(QStringLiteral("Scope/Wave")), count, watched::elements * sizeof(float)});
 	}
+	state_->right = holds(watched::value);
 	plan();
 }
 
@@ -214,6 +245,8 @@ void Watching::plan()
 		at += count;
 	}
 	std::size_t room = 0, place = 0;
+	if (!state.parts.empty() && state.pushed != 0)
+		return;
 	for (const auto& whole : state.wholes) {
 		const auto first = place++;
 		const auto needs = 12 + whole.bytes;
@@ -236,24 +269,41 @@ void Watching::subscribe(std::uint32_t periodMs, std::uint32_t leaseMs)
 	auto& state = *state_;
 	const auto offered = program_.session.pushCapability();
 	WIRE_CHECK(offered, "the device pushes nothing");
-	constexpr std::size_t record = 8 + sizeof(float), header = 32 + 2;
-	state.pushed = std::min({state.scalars.size(), std::size_t(offered->maxItems),
-	                         (offered->pushBytes - header) / record});
+	const auto count = state.parts.empty() ? state.scalars.size() : std::size_t(state.parts.size());
+	state.pushed = roomIn(program_.session, count).values;
+	WIRE_CHECK(state.parts.empty() || state.pushed == count,
+	           "one push does not hold all the members or elements");
 	state.options = {sw::Mode::Every, std::max(periodMs, offered->minPeriodMs), 0,
 	                 std::min(leaseMs, offered->maxLeaseMs)};
 	plan();
-	const bool taken = program_.session.watch(
-	    std::span<const std::uint32_t>(state.scalars).first(state.pushed), state.options,
-	    [this, state = state_](const telemetry::integration::encoded::PushEvent& event,
-	                           qint64 arrivalNs) {
-		    std::size_t at = 0;
-		    for (const auto item : event.items)
-			    state->take(at++, item.payload);
-		    ++state->pushes;
-		    if (onPush)
-			    onPush(arrivalNs);
-	    },
-	    &state.problem);
+	const auto came = [this, state = state_](qint64 arrivalNs) {
+		++state->pushes;
+		if (onPush)
+			onPush(arrivalNs);
+	};
+	const bool taken =
+	    state.parts.empty()
+	        ? program_.session.watch(
+	              std::span<const std::uint32_t>(state.scalars).first(state.pushed), state.options,
+	              [came, state = state_](const telemetry::integration::encoded::PushEvent& event,
+	                                     qint64 arrivalNs) {
+		              std::size_t at = 0;
+		              for (const auto item : event.items)
+			              state->take(at++, item.payload);
+		              came(arrivalNs);
+	              },
+	              &state.problem)
+	        : program_.session.watch(
+	              state.parts, state.options,
+	              [came,
+	               state = state_](const telemetry::integration::read_many::WatchValues& values,
+	                               qint64 arrivalNs) {
+		              for (const auto& item : values)
+			              if (item.hasValue())
+				              state->take(item.index, item.value.bytes().value);
+		              came(arrivalNs);
+	              },
+	              &state.problem);
 	WIRE_CHECK(taken, "the subscription: " + state.problem.toStdString());
 	// The first push is due at once, with the values as they are.
 	WIRE_CHECK(await([&] {
@@ -352,7 +402,7 @@ std::size_t Watching::pushed() const noexcept
 
 std::size_t Watching::polled() const noexcept
 {
-	return state_->scalars.size() - state_->pushed;
+	return state_->parts.empty() ? state_->scalars.size() - state_->pushed : 0;
 }
 
 std::uint64_t Watching::values() const noexcept

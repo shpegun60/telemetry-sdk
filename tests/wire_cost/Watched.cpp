@@ -4,6 +4,7 @@
 #include <resource/BytesFile.hpp>
 #include <telemetry/Telemetry.hpp>
 #include <algorithm>
+#include <bit>
 
 namespace wire_cost {
 namespace {
@@ -23,8 +24,25 @@ constexpr auto made = [] {
 	return result;
 }();
 std::array<float, scalars> values = made;
-std::array<Sixteen, structs> blocks{};
-std::array<float, elements> wave{};
+// A value of these, too, says its place.
+constexpr auto madeBlocks = [] {
+	std::array<Sixteen, structs> result{};
+	for (std::size_t i = 0; i < structs; ++i) {
+		std::array<float, members> each{};
+		for (std::size_t k = 0; k < members; ++k)
+			each[k] = value(i * members + k);
+		result[i] = std::bit_cast<Sixteen>(each);
+	}
+	return result;
+}();
+constexpr auto madeWave = [] {
+	std::array<float, elements> result{};
+	for (std::size_t i = 0; i < elements; ++i)
+		result[i] = value(i);
+	return result;
+}();
+std::array<Sixteen, structs> blocks = madeBlocks;
+std::array<float, elements> wave = madeWave;
 std::array<float, steps> targets{};
 float setpoint = 0;
 unsigned starts = 0;
@@ -110,13 +128,15 @@ struct Files {
 	}
 };
 
-// The array of 4 KiB goes through no frame of the serial line: part of the Model.
+// The array of 4 KiB goes through no frame of the serial line: part of the Model. Its
+// elements can be pushed, each cut from a buffer of its own.
 constexpr tcp::DeviceServerOptions onSerial{.rxBytes = serialBytes,
                                             .txBytes = serialBytes,
                                             .files = 2,
                                             .pushFields = scalars,
                                             .pushBytes = serialBytes,
-                                            .partOfModel = true};
+                                            .partOfModel = true,
+                                            .partBytes = elements * sizeof(float)};
 constexpr tcp::DeviceServerOptions onTcp{.rxBytes = tcpBytes,
                                          .txBytes = tcpBytes,
                                          .files = 2,

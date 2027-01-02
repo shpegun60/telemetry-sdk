@@ -39,7 +39,8 @@ them on each Field and struct member too. `ask` of a Command or a Service is the
 asked before it is called, and `ask.text` is the device's sentence, which may be empty; your page
 asks ([Commands](../doc/user/Commands.md#ask-before-it-runs)).
 
-[push.js](push.js) takes device-pushed values ([DevicePushedValues.md](../doc/DevicePushedValues.md)):
+[push.js](push.js) takes device-pushed values in [the form before SDK 1.8.0](../doc/DevicePushedValues.md#the-form-before-sdk-180); a
+`DeviceServer` of that version on offers another, `decodeSubscribeCapability` throws for it, and a page polls it:
 `decodeSubscribeCapability`, `encodeSubscription`, `isPush`, `decodePush`,
 `decodePushItems` and a `PushSubscriber` - `start` (given the capability too, it
 refuses what the device does not offer), `due(now)` (the

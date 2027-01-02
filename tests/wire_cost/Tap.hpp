@@ -34,6 +34,17 @@ public:
 		clockMs_ += milliseconds;
 	}
 
+	bool takesTime() const noexcept
+	{
+		return byteMs_ > 0;
+	}
+
+	// The computer has asked nothing until now.
+	void idled() noexcept
+	{
+		computerMs_ = std::max(computerMs_, clockMs_);
+	}
+
 	void passWithTheLine(double baud, double exchangeMs) noexcept
 	{
 		byteMs_ = baud > 0 ? 10000.0 / baud : 0;

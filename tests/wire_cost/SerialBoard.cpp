@@ -73,7 +73,10 @@ public:
 		    [this, end = end_, milliseconds] {
 			    {
 				    const QMutexLocker inside(&mutex_);
-				    tap_.pass(milliseconds);
+				    if (tap_.takesTime())
+					    passWhole(milliseconds);
+				    else
+					    tap_.pass(milliseconds);
 				    turn();
 			    }
 			    end->tell(0);
@@ -234,6 +237,17 @@ private:
 	};
 
 	// Under the mutex, as all below.
+	// From when the computer had its last reply.
+	void passWhole(double milliseconds)
+	{
+		const auto until = std::max(tap_.clockMs(), tap_.lineMs()) + milliseconds;
+		while (tap_.clockMs() < until) {
+			tap_.pass(std::min(1.0, until - tap_.clockMs()));
+			turn();
+		}
+		tap_.idled();
+	}
+
 	void take(QByteArray bytes)
 	{
 		// While a request is on its way the device pushes what falls due.

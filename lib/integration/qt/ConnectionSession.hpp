@@ -162,8 +162,10 @@ public:
 	// How the device pushes the watched Fields.
 	struct WatchOptions {
 		// Every: all of them each period. Changed: only those whose value
-		// changed, checked each period, and an empty push (a heartbeat) when
-		// none did for heartbeatMs.
+		// changed, checked each period, and all of them heartbeatMs after the last
+		// push that had all: so long an old value may stand when a push was lost. A
+		// device built before SDK 1.8.0 sends an empty push instead, when nothing
+		// changed for so long, and what was lost stands until it changes again.
 		protocol::encoded::subscribe::Mode mode = protocol::encoded::subscribe::Mode::Every;
 		std::uint32_t periodMs = 100;
 		// Changed only: at least the period; 0 picks ten periods, at least 1 s.
@@ -179,7 +181,7 @@ public:
 		}
 
 		// Only the Fields that changed, looked at each periodMs, and a heartbeat
-		// after heartbeatMs with no change (0: ten periods, at least 1 s).
+		// each heartbeatMs (0: ten periods, at least 1 s).
 		[[nodiscard]] static constexpr WatchOptions changed(std::uint32_t periodMs,
 		                                                    std::uint32_t heartbeatMs = 0) noexcept
 		{
@@ -196,13 +198,14 @@ public:
 	// One push of a watch by paths, decoded, on the owner thread:
 	//   for (const auto& item : values) show(paths[item.index], item.value.get<float>());
 	// Each value carries the position of its path; Every holds them all,
-	// Changed those that changed, a heartbeat none. The values borrow the push
+	// Changed those that changed. The values borrow the push
 	// for the call. It must not throw; it may call watch() or stopWatching().
 	using WatchValuesCallback =
 	    std::function<void(const read_many::WatchValues& values, qint64 arrivalNs)>;
 
 	// A push this session did not ask for (SUB-2): another session's, or one a
-	// device sends on its own - no watch of this session behind it. Its
+	// device sends on its own - no watch of this session behind it. Only of a device built
+	// before SDK 1.8.0: a push of a list names nothing that could be handed on. Its
 	// session and sequence as the frame says them, and its Fields as ReadMany
 	// items with their ids, borrowing the frame for the call:
 	//   for (const auto item : push.items) show(item.id, item.status, item.payload);
@@ -298,6 +301,9 @@ public:
 	// with admissionChanged().
 	bool pushSupported() const noexcept;
 	std::optional<protocol::encoded::subscribe::Capability> pushCapability() const noexcept;
+	// The same of a device that offers lists (SDK 1.8.0), nothing of one before: with it
+	// lists::mostPushBytes() says how many values one watch may hold. May still change.
+	std::optional<protocol::encoded::lists::Capability> listCapability() const noexcept;
 	// Asks the device to push these Fields instead of being polled for them:
 	// the session writes subscribe.bin, renews it at half the lease, and ends it
 	// with stopWatching(), another watch() (which replaces it) or the
@@ -317,8 +323,9 @@ public:
 	//   if (!session.watch({"adc/Ua", "adc/Ub"}, WatchOptions::every(100),
 	//                      [](const read_many::WatchValues& values, qint64) { ... }, &problem))
 	//       qWarning() << "Cannot watch:" << problem;
-	// Each path a whole Field of a number, a bool or an enum, none twice; a
-	// misspelt path, a Command, a struct or a part of a Field is refused here,
+	// Each path a number, a bool or an enum, none twice: a Field of its own, or a member or an
+	// element within one, "scope/Samples[3]" (of a device built before SDK 1.8.0 whole Fields
+	// only). A misspelt path, a Command, a whole struct or array is refused here,
 	// before anything is sent, with problem naming the path.
 	bool watch(const QStringList& paths, const WatchOptions& options, WatchValuesCallback callback,
 	           QString* problem = nullptr);

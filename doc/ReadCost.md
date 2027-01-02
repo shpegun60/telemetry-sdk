@@ -91,17 +91,18 @@ the exchange count is nearly all of it.
 | FieldRead | 32 | 32 + value | 1, any type |
 | ReadMany | 34 + 4 an item | 34 + (8 + value) an item | up to 32 scalars or enums |
 | Batch of FieldReads | 34 + 8 an item | 34 + (12 + value) an item | up to 32, any type, within the byte budgets |
-| A push | none | 34 + (8 + value) an item | scalars or enums, as many as one frame of the device takes |
+| A push | none | 41 + the values | whole Fields, members and elements, as many as one frame of the device takes |
+| A push of a device built before SDK 1.8.0 | none | 34 + (8 + value) an item | scalars or enums, the same |
 
 An item costs 64 bytes plus its value and a whole exchange as a FieldRead, 12
 bytes plus its value in ReadMany, and 20 bytes plus its value in a Batch. A
 1-byte bool still carries the 12; 8-byte values make 1024 of them need 2.0 s
 of airtime instead of 1.6 s.
 
-A connection has one subscription, and a subscription is one push: over a serial
-line, whose frames hold 2048 bytes, that is 167 values of 4 bytes at the most.
-300 watched values are 167 pushed and 133 read: both come every 400 ms, where
-pushing them all, in two pushes, would take 320 ms (1 January 2027).
+A push has no names since SDK 1.8.0: the list was agreed once
+([DevicePushedValues.md](DevicePushedValues.md)), 20 bytes and 12 an item, in pieces of 1 KB. So 300 values of 4 bytes
+are one push of 1,247 bytes on a serial line, 9.2 times a second. Before, its frame of 2048 bytes held 167 of them, and
+300 watched values were 167 pushed and 133 read, every 400 ms (1 and 2 January 2027).
 
 ## The Watchlist: N scalars of 4 bytes
 

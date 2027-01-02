@@ -118,7 +118,7 @@ def main():
                                        ('modbus_map', r'Modbus map: (\d+) checks, 0 failures', 62),
                                        ('device_server', r'DeviceServer: (\d+) checks, 0 failures', 60),
                                        ('device_server_frames', r'DeviceServer frames: (\d+) checks, 0 failures', 60),
-                                       ('frame_hosts', r'Frame hosts: (\d+) checks, 0 failures', 200),
+                                       ('frame_hosts', r'Frame hosts: (\d+) checks, 0 failures', 195),
                                        ('limits', r'Limits: (\d+) checks, 0 failures', 86),
                                        ('offers', r'Offers: (\d+) checks, 0 failures', 25),
                                        ('listener', r'Listener: (\d+) checks, 0 failures', 500)):

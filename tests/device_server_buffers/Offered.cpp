@@ -1,12 +1,12 @@
-// subscribe.bin offers no more Fields than the device's receive buffer takes in
-// one request, and a Subscriber given that capability refuses more before it is
-// sent. The device is a DeviceServer that would push 160 Fields, fed the
-// Subscriber's own writes. MIT.
-#include <integration/encoded/Subscriber.hpp>
+// subscribe.bin offers what the device has room for, and says in which pieces its receive
+// buffer takes a list; the SDK's own host class keeps to both, and refuses more before it
+// is sent. The device is a DeviceServer that would push 160 Fields, fed the class's own
+// writes. MIT.
+#include <integration/encoded/ListSubscriber.hpp>
 #include <integration/tcp/DeviceServer.hpp>
 #include <resource/protocol/Packets.hpp>
 #include <telemetry/Telemetry.hpp>
-#include <wire/SubscribeWire.hpp>
+#include <wire/ListWire.hpp>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -16,7 +16,8 @@
 
 namespace ts = telemetry;
 namespace tcp = telemetry::integration::tcp;
-namespace sw = telemetry::protocol::encoded::subscribe;
+namespace encoded = telemetry::integration::encoded;
+namespace lists = telemetry::protocol::encoded::lists;
 namespace rc = resource::protocol::client;
 
 namespace {
@@ -47,13 +48,13 @@ constexpr auto each = std::make_index_sequence<groupSize>{};
 constexpr ts::Model model{rows("a", each), rows("b", each), rows("c", each), rows("d", each),
                           rows("e", each)};
 constexpr std::uint32_t session = 0x51;
-constexpr resource::FileIndex sessionFile = 1, subscribeFile = 4;
-constexpr sw::Subscription every{.mode = sw::Mode::Every, .periodMs = 100, .leaseMs = 2000};
+constexpr resource::FileIndex sessionFile = 1, listFile = 4;
+constexpr lists::Settings every{.mode = lists::Mode::Every, .periodMs = 100, .leaseMs = 2000};
 
-constexpr auto ids = [] {
-	std::array<std::uint32_t, fieldCount> result{};
+constexpr auto items = [] {
+	std::array<lists::Item, fieldCount> result{};
 	for (std::uint32_t i = 0; i < fieldCount; ++i)
-		result[i] = (i / groupSize) << 16 | (i % groupSize);
+		result[i] = {std::uint32_t((i / groupSize) << 16 | (i % groupSize)), 0, 1};
 	return result;
 }();
 
@@ -83,70 +84,79 @@ struct Device {
 		return ok;
 	}
 
-	sw::Capability capability()
+	lists::Capability capability()
 	{
 		std::array<std::byte, resource::protocol::wire::readRequestSize> request{};
-		(void)rc::makeRead(request, subscribeFile, 0);
+		(void)rc::makeRead(request, listFile, 0);
 		if (server.receive(request).status != tcp::Status::Ready)
 			return {};
 		const auto reply = rc::parseRead(server.outgoing(0));
-		const auto parsed =
-		    reply ? sw::parseCapability(reply.response.data) : sw::CapabilityResult{};
-		const auto result = parsed ? parsed.capability : sw::Capability{};
+		lists::Capability result{};
+		if (!reply || !lists::readCapability(reply.response.data, result))
+			result = {};
 		server.sent();
 		return result;
 	}
 };
 
-using Subscriber = telemetry::integration::encoded::BasicSubscriber<fieldCount>;
+using Subscriber = encoded::BasicListSubscriber<fieldCount + 1>;
 
+// A list of all 160, in so many pieces.
 template<std::size_t RxBytes>
-void offered(std::uint16_t most)
+void offered(unsigned pieces)
 {
-	const auto subscribe = [](Device<RxBytes>& device, Subscriber& subscriber) {
-		const auto packet = subscriber.due(0);
-		return !packet.empty() &&
-		       device.written(packet,
-		                      packet.size() - resource::protocol::wire::writeRequestHeaderSize);
-	};
-	const auto some = [](std::size_t count) {
-		return std::span<const std::uint32_t>(ids).first(count);
-	};
 	static Device<RxBytes> device;
 	static Subscriber subscriber;
+	const auto some = [](std::size_t count) {
+		return std::span<const lists::Item>(items).first(count);
+	};
 	const auto capability = device.capability();
-	check(capability.maxItems == most, RxBytes, "the capability says what one request names");
-	check(subscriber.start(every, some(most), session, subscribeFile, capability) &&
-	          subscribe(device, subscriber),
-	      RxBytes, "exactly that many are subscribed to");
+	check(capability.maxItems == fieldCount && capability.pieceBytes == RxBytes - 16, RxBytes,
+	      "the capability says how many, and how long a piece may be");
+	check(subscriber.start(every, items, session, listFile, capability), RxBytes,
+	      "all of them are asked for");
+	unsigned sent = 0;
+	for (auto packet = subscriber.due(0); !packet.empty() && sent < 200;
+	     packet = subscriber.due(0)) {
+		if (packet.size() > RxBytes ||
+		    !device.written(packet,
+		                    packet.size() - resource::protocol::wire::writeRequestHeaderSize))
+			break;
+		subscriber.sent(0);
+		subscriber.accepted();
+		++sent;
+	}
+	check(subscriber.agreed() && sent == pieces, RxBytes, "in pieces that the buffer takes");
 	const auto push = device.server.outgoing(0);
-	check(sw::isPush(push) && push.size() == 32 + 2 + most * std::size_t{9}, RxBytes,
-	      "and one push carries them all");
+	check(subscriber.onPush(push).status == encoded::PushStatus::Ok &&
+	          push.size() == lists::pushHeaderBytes + fieldCount,
+	      RxBytes, "and one push carries them all");
 	device.server.sent();
-	check(!subscriber.start(every, some(most + 1u), session, subscribeFile, capability) &&
-	          subscriber.items().size() == most,
-	      RxBytes, "one Field more is refused by the host, and the subscription stays");
-	check(!subscriber.start({.mode = sw::Mode::Every, .periodMs = 5, .leaseMs = 2000}, some(1),
-	                        session, subscribeFile, capability) &&
-	          !subscriber.start({.mode = sw::Mode::Every, .periodMs = 100, .leaseMs = 100}, some(1),
-	                            session, subscribeFile, capability) &&
-	          !subscriber.start({.mode = sw::Mode::Every, .periodMs = 100, .leaseMs = 60001},
-	                            some(1), session, subscribeFile, capability),
+	std::array<lists::Item, fieldCount + 1> more{};
+	for (std::size_t i = 0; i < more.size(); ++i)
+		more[i] = items[i % items.size()];
+	check(!subscriber.start(every, more, session, listFile, capability) &&
+	          subscriber.held().items.size() == fieldCount,
+	      RxBytes, "one value more is refused by the host, and the list stays");
+	auto quick = every, brief = every, eternal = every;
+	quick.periodMs = 5;
+	brief.leaseMs = 100;
+	eternal.leaseMs = 60001;
+	check(!subscriber.start(quick, some(1), session, listFile, capability) &&
+	          !subscriber.start(brief, some(1), session, listFile, capability) &&
+	          !subscriber.start(eternal, some(1), session, listFile, capability),
 	      RxBytes, "so is a period or a lease out of its bounds");
-	// What the refusal saves: the same write without the capability.
-	check(subscriber.start(every, some(most + 1u), session, subscribeFile) &&
-	          !subscribe(device, subscriber) && device.server.closed(),
-	      RxBytes, "sent all the same, it ends the connection");
 }
 } // namespace
 
 int main()
 {
-	offered<512>(118);
-	offered<128>(22);
-	offered<44>(1);
+	offered<2048>(2);
+	offered<512>(4);
+	offered<128>(18);
+	offered<44>(81);
 	static Device<512, 8> few;
-	check(few.capability().maxItems == 8, 512, "fewer pushFields than fit are said as they are");
+	check(few.capability().maxItems == 8, 512, "fewer pushFields are said as they are");
 	std::printf("Offered: %u checks, %u failures\n", checks, failures);
 	return failures == 0 ? 0 : 1;
 }

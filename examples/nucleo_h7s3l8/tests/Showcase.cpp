@@ -6,7 +6,7 @@
  * themselves, also past a line that is taken, and the settings as a file, taken whole
  * or not at all. */
 #include "Client.hpp"
-#include <wire/SubscribeWire.hpp>
+#include <wire/ListWire.hpp>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -336,7 +336,7 @@ struct Passes {
 	};
 
 	Client& client;
-	std::array<std::uint32_t, 2> ids;
+	std::array<ew::lists::Item, 2> items;
 	std::uint32_t busyFor = 5;
 	std::uint32_t taken = 0;
 	std::array<Push, 64> pushes{};
@@ -367,31 +367,28 @@ struct Passes {
 			++replies;
 			return;
 		}
-		const auto push = sw::parsePush(frame);
-		CHECK(push && push.push.session == client.session && count < pushes.size());
-		const auto items = sw::parseItems(push.push.body, ids, sw::Mode::Every);
-		CHECK(bool(items));
-		// Two records of a float: an id, a status, a length and the value.
-		const auto number = [&](std::size_t item) {
-			float value = 0;
-			std::memcpy(&value, push.push.body.data() + 2 + item * 12 + 8, sizeof value);
-			return value;
-		};
-		pushes[count++] = {fake::tick, push.push.sequence, number(0), number(1)};
+		const auto held = ew::lists::hold(client.session, 0, items);
+		const auto push = ew::lists::readPush(frame, held);
+		CHECK(push && push.there == items.size() && count < pushes.size());
+		std::array<float, 2> numbers{};
+		for (const auto item : ew::lists::PushItems(push, held))
+			std::memcpy(&numbers[item.index], item.bytes.data(), sizeof(float));
+		pushes[count++] = {fake::tick, push.sequence, numbers[0], numbers[1]};
 	}
 };
 
 void values(Client& client)
 {
 	namespace sw = ew::subscribe;
-	Passes line{client, {client.field("waves/Sine").id, client.field("motor/Speed").id}};
+	namespace lists = ew::lists;
+	Passes line{client,
+	            {{{client.field("waves/Sine").id, 0, 4}, {client.field("motor/Speed").id, 0, 4}}}};
 	const auto subscribe = fileIndex(client, sw::path);
-	std::array<std::byte, 64> body{};
-	const auto wanted = sw::writeSubscription(
-	    body, {.mode = sw::Mode::Every, .periodMs = 100, .leaseMs = 10'000}, line.ids);
-	CHECK(bool(wanted));
-	CHECK(writePiece(client, subscribe, 0, Input{body}.first(wanted.written), true) ==
-	      resource::Status::Ok);
+	std::array<std::byte, lists::listBytes(2)> body{};
+	lists::writePiece(body,
+	                  {.mode = lists::Mode::Every, .items = 2, .periodMs = 100, .leaseMs = 10'000},
+	                  line.items, 0);
+	CHECK(writePiece(client, subscribe, 0, body, true) == resource::Status::Ok);
 
 	// At once, then every 100 ms, with the values of that moment.
 	line.pass(950);
@@ -439,10 +436,9 @@ void values(Client& client)
 	// No more once they are no longer wanted.
 	line.pass(20);
 	CHECK(!client.h.uart.tx_busy());
-	const auto off = sw::writeSubscription(body, sw::Subscription{}, {});
-	CHECK(bool(off));
-	CHECK(writePiece(client, subscribe, 0, Input{body}.first(off.written), true) ==
-	      resource::Status::Ok);
+	std::array<std::byte, lists::listHeaderBytes> off{};
+	lists::writeSettings(off, {});
+	CHECK(writePiece(client, subscribe, 0, off, true) == resource::Status::Ok);
 	const auto all = line.count;
 	line.pass(500);
 	CHECK(line.count == all);

@@ -268,6 +268,7 @@ int main()
 	           : 1;
 }
 #elif defined(MODULE_FILES_CLIENT)
+#include <integration/encoded/ListSubscriber.hpp>
 #include <integration/encoded/Subscriber.hpp>
 #include <integration/files/Client.hpp>
 
@@ -299,7 +300,15 @@ int main()
 	    subscriber.start({telemetry::protocol::encoded::subscribe::Mode::Every, 100, 0, 2000}, ids,
 	                     1, 0) &&
 	    !telemetry::integration::encoded::submitDue(subscriber, client, 0);
-	return subscribed && reader.start(0) == telemetry::client::Status::NotAdmitted &&
+	// So does a list, of a device that offers them.
+	namespace lists = telemetry::protocol::encoded::lists;
+	telemetry::integration::encoded::BasicListSubscriber<4> list;
+	const std::array<lists::Item, 1> items{{{1, 0, 4}}};
+	const bool listed = list.start({.mode = lists::Mode::Every, .periodMs = 100, .leaseMs = 2000},
+	                               items, 1, 0, {1, 3, 4, 10, 500, 60000, 512, 64, 512}) &&
+	                    !telemetry::integration::encoded::submitDue(list, client, 0) &&
+	                    list.pending();
+	return subscribed && listed && reader.start(0) == telemetry::client::Status::NotAdmitted &&
 	               reader.state() == telemetry::integration::files::ReadState::Failed
 	           ? 0
 	           : 1;

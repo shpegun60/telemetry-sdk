@@ -90,8 +90,8 @@ inlined) must stay within 320 B (272 and 240 B with GCC 14.3; 240 and 224 B
 before the reads were batched). `DeviceServerArm.cpp`, a static
 `tcp::DeviceServer` with pushes as firmware builds it, is compiled at `-Os`
 too: its object may name no `operator new`, `operator delete`, `malloc`,
-`calloc`, `realloc` or `free`, and its sizes are recorded (9472 B of code,
-4176 B of RAM with GCC 14.3 for a three-Field Model with 32 pushed Fields).
+`calloc`, `realloc` or `free`, and its sizes are recorded (10,566 B of code,
+4,168 B of RAM with GCC 14.3 for a three-Field Model with 32 pushed values, as a list).
 
 ```sh
 python3 tests/push/run.py --cxx g++ --build-dir /tmp/push

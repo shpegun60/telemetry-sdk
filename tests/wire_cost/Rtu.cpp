@@ -118,4 +118,14 @@ std::vector<RtuRequest> rtuSingles(const std::vector<std::uint16_t>& registers)
 		requests.push_back({registers[place], 2, {place}});
 	return requests;
 }
+
+double rtuRoundMs(const std::vector<RtuRequest>& requests, int baud)
+{
+	double milliseconds = 0;
+	for (const auto& request : requests)
+		milliseconds +=
+		    (13 + 2 * request.registers) * 1e4 / baud +
+		    2 * telemetry::modbus::rtuFrameSilenceMicroseconds(std::uint32_t(baud)) / 1e3 + 5;
+	return milliseconds;
+}
 } // namespace wire_cost

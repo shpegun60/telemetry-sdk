@@ -117,7 +117,7 @@ fails when the README and the file differ.
   do not call `tcp_recved()`) and offer it again after `pump()`. Dropping
   either would lose a pipelined request.
 - `accept()` starts a new connection on the same objects: no session, no
-  subscription, nothing pending. A firmware's static object therefore serves
+  list of values to push, nothing pending. A firmware's static object therefore serves
   every connection, not only the first.
 - `fault()` says why a DeviceServer answers nothing: a buffer empty or shared,
   the file table out of order, the profile inside a buffer, or push limits
@@ -126,18 +126,21 @@ fails when the README and the file differ.
   reply with the frame's 32-byte header. `read-many.bin` and `batch.bin`
   announce what they leave for a body - 480 and 2016 bytes for a Batch by
   default - so a host sends no request and asks for no reply over them, and a
-  longer watch or Batch goes in several requests. Buffers too small for the
+  longer ReadMany or Batch goes in several requests. Buffers too small for the
   least the format can say (6 and 10 bytes for ReadMany, 10 and 14 for a
   Batch) announce that least: it holds no Field, no argument and no value.
   `files`, how many files of the application's own the constructor
-  takes; `pushFields` (0 = no pushes) and `pushBytes`
-  (`subscribe::defaultPushBytes`).
+  takes; `pushFields`, how many values a host may have pushed at once (0 = no pushes), 12 bytes and a half
+  of RAM each, and `pushBytes` (546), the largest push: 41 bytes, the values, and two to three bits for each.
+  A value is a Field, a member of a struct or an element of an array; `partBytes` is for an array
+  larger than `txBytes` whose elements are pushed
+  ([Device-pushed values](../../../doc/DevicePushedValues.md#the-devices-part)). Since SDK 1.8.0; may still change.
 - Buffers too small for the Model do not compile. One write, one call and one
   read are never split, so `rxBytes` holds the largest value a host may write,
   the largest arguments of a Command and the largest request of a Service, and
   `txBytes` the largest value read and the largest reply of a Service, each with
-  the frame's 32 bytes; at the least 42 and 46 bytes, the smallest Batch, and 44
-  for `rxBytes` with pushes, a subscription to one Field. The refusal shows the
+  the frame's 32 bytes; at the least 42 and 46 bytes, the smallest Batch. Pushes ask for nothing more: a list
+  comes in pieces as long as `rxBytes` takes. The refusal shows the
   bytes given, the bytes needed and what needs them:
   `RxBytes<128, 292, LargestFrame::FieldWrite>`. A link that is meant to serve
   only a part - one Model over Ethernet and over a small UART - says so with
@@ -153,7 +156,7 @@ fails when the README and the file differ.
 - Such a link has no connection to accept, so the requests tell one host from
   the next. A host writes `session.bin` once a connection: a second write of it,
   valid as a first one, is the next host. It starts over as `accept()` does - the
-  old session, its subscription and its request ids are gone - and is taken as
+  old session, its list and its request ids are gone - and is taken as
   the first. A list of the files is not a new host, so a client may refresh its
   list and keep its session. But the next host lists before it writes, so a
   Resource LIST from cursor 0 quiets the pushes of the session: they go on with
@@ -163,7 +166,7 @@ fails when the README and the file differ.
   reads files and never writes `session.bin` ends no session: when the host before
   it left without a word, its pushes come back until their lease ends, and
   `SerialTransport` drops them. Up to SDK 1.0.2 the list itself started over.
-- The parts stay reachable - `profile()`, `server()`, `push()`, `files()` -
+- The parts stay reachable - `profile()`, `server()`, `files()`, and `push()` to look at -
   and are still usable on their own, as below. Nothing here is required.
 
 ### From a computer: `DeviceListener`
@@ -221,7 +224,8 @@ the owner loop above, STM32CubeIDE's GCC 14.3.1, `-mcpu=cortex-m7
 | plain Service (a struct in, a struct out) | 1788 | 2856 |
 | ReadMany, 8 Fields | 1568 | 2532 |
 | Batch, 32 items (writes, Commands, Services, reads) | **2860** | **4352** |
-| push (`outgoing()` with a subscription, 8 Fields) | 712 | 1316 |
+| a list of 8 values to push, written | 712 | 1308 |
+| push (`outgoing()` with that list) | 224 | 628 |
 
 Any host may send a Batch, so size for it. Recommended for the task that calls
 `receive()`: the measured worst case, plus a quarter as margin, plus **the
