@@ -111,7 +111,8 @@ what the board's meters say of taking a request, answering, pushing and sending.
   connection that ends of it is counted too, and the run goes on with the next one; beside pushes it ends the program, and what was
   measured until then is printed. So does a lost answer to one of the two Commands around each run: nobody sends a Command twice.
 
-What a board gave on 1 January 2027 is kept in [Base.md](../../examples/nucleo_h7s3l8/measure/Base.md), for a change to be held against.
+What a board gave on 1 January 2027 is kept in [Base.md](../../examples/nucleo_h7s3l8/measure/Base.md), for a change to be held against; what the
+pushes of SDK 1.8.0 gave beside those of 1.7.0, in [Lists.md](../../examples/nucleo_h7s3l8/measure/Lists.md).
 
 [SoftBoard.cpp](SoftBoard.cpp) is the same image in a thread of a program, behind a line that takes its time: `soft_scalars 1` and
 `soft_blocks 1`. `run.py` runs both for a moment. Their meters say nothing of a processor.

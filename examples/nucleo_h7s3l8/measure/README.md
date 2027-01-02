@@ -62,6 +62,7 @@ On 1 January 2027, with SDK 1.6.0 and what was on its way to the next: [the whol
 | --- | ---: | ---: | ---: | ---: |
 | Fields, read | 46 | 11.8 | 2.0 | 13.5 |
 | Fields, pushed; of 300 167, and 133 read | 72 | 18.0 | 2.3 | 15.9 |
+| **the same as a list, since SDK 1.8.0** ([2 January](Lists.md)) | **100** | **46.5** | **9.2** | **72.6** |
 | Members of structs of 16, read | 76 | 27 | 6.8 | 50 |
 | Elements of a `float[500]`, read | 5.5 | 5.5 | 5.5 | 40 |
 | Modbus RTU, in a row of registers | 120 | 45 | 7.7 | 29.5 |
@@ -69,7 +70,7 @@ On 1 January 2027, with SDK 1.6.0 and what was on its way to the next: [the whol
 | Modbus RTU, here and there, one request a value | 19 | 3.7 | 0.6 | 0.8 |
 
 - **The line is nearly all of the time.** An answer costs the processor 42 µs for 10 values (taken, answered and sent) and 360 for 300 in
-  structs, a push of 50 values 106 and of 167 some 340. 240 bytes are 20,800 µs of a line of 115,200 baud.
+  structs, a push of 50 values 106 and of 167 some 340. As a list 50 are 47 and 300 are 238. 240 bytes are 20,800 µs of a line of 115,200 baud.
 - **Here and there** is every second value of an array. A good master reads the gaps along, 31 such values in a request, and that is the row
   to hold beside the Fields, which may lie anywhere. One request a value is the worst way to ask, and the only one for values more
   than 125 registers apart.
