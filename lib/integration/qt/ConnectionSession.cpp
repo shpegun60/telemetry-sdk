@@ -295,6 +295,9 @@ struct ConnectionSession::Impl {
 		::resource::FileIndex index = 0;
 		bool due = false, inFlight = false;
 		std::optional<::telemetry::protocol::encoded::subscribe::Capability> capability;
+		// Why there is no capability, in words.
+		QString without =
+		    QStringLiteral("the device does not push values (it lists no subscribe.bin)");
 		// Of a device that offers lists; capability then says the same of it as far as that
 		// form can.
 		std::optional<::telemetry::protocol::encoded::lists::Capability> lists;
@@ -757,6 +760,7 @@ struct ConnectionSession::Impl {
 			return;
 		push.index = static_cast<::resource::FileIndex>(at);
 		push.due = true;
+		push.without = QStringLiteral("what the device pushes is not read yet");
 	}
 
 	void forgetPush()
@@ -782,9 +786,15 @@ struct ConnectionSession::Impl {
 		if (epoch != generation || push.epoch != epoch)
 			return;
 		push.inFlight = false;
-		// No usable capability: the device is polled, as one without the file.
+		// No usable capability: the device is polled, as one without the file. admissionChanged()
+		// says that no more is to be waited for, and pushProblem() why.
+		push.admissionChanged = true;
+		push.without = QStringLiteral("the device's subscribe.bin could not be read");
 		if (!result.succeeded() || !result.reply.eof)
 			return;
+		push.without =
+		    QStringLiteral("the device pushes values in a form that this program does not "
+		                   "know: build it with a newer SDK");
 		if (::telemetry::protocol::encoded::lists::Capability offered;
 		    ::telemetry::protocol::encoded::lists::readCapability(result.reply.data, offered)) {
 			push.lists = offered;
@@ -794,7 +804,6 @@ struct ConnectionSession::Impl {
 			                   .maxLeaseMs = offered.maxLeaseMs,
 			                   .pushBytes = offered.pushBytes,
 			                   .modes = offered.modes};
-			push.admissionChanged = true;
 			return;
 		}
 		const auto parsed =
@@ -802,7 +811,6 @@ struct ConnectionSession::Impl {
 		if (!parsed)
 			return;
 		push.capability = parsed.capability;
-		push.admissionChanged = true;
 	}
 
 	// What both watch() come to: the settings judged, and the watch made, or put behind the
@@ -2154,6 +2162,13 @@ ConnectionSession::pushCapability() const noexcept
 	return pushSupported() ? d->push.capability : std::nullopt;
 }
 
+QString ConnectionSession::pushProblem() const
+{
+	return pushSupported() ? QString{}
+	       : ready()       ? d->push.without
+	                       : QStringLiteral("not connected to a device");
+}
+
 std::optional<protocol::encoded::lists::Capability>
 ConnectionSession::listCapability() const noexcept
 {
@@ -2194,7 +2209,7 @@ QString listRefusal(const protocol::encoded::lists::Capability& lists,
 
 // Why a watch cannot start, as a clause that fits after a colon; empty when it can.
 QString watchRefusal(const std::optional<protocol::encoded::subscribe::Capability>& capability,
-                     const protocol::encoded::lists::Capability* lists,
+                     const QString& without, const protocol::encoded::lists::Capability* lists,
                      const runtime::RuntimeSchema* schema, bool ready,
                      std::span<const std::uint32_t> ids,
                      std::span<const protocol::encoded::lists::Item> items,
@@ -2205,7 +2220,7 @@ QString watchRefusal(const std::optional<protocol::encoded::subscribe::Capabilit
 	if (!ready)
 		return QStringLiteral("not connected to a device");
 	if (!capability)
-		return QStringLiteral("the device does not push values (it lists no subscribe.bin)");
+		return without;
 	if (!callback)
 		return QStringLiteral("no callback to give the values to");
 	if (ids.empty())
@@ -2263,7 +2278,7 @@ bool ConnectionSession::Impl::watch(Wanted wanted, const WatchOptions& options, 
 		                                                    : options.periodMs * 10);
 	wanted.settings = {options.mode, options.periodMs, heartbeat, options.leaseMs};
 	const auto refusal =
-	    watchRefusal(session.pushCapability(), push.lists ? &*push.lists : nullptr,
+	    watchRefusal(session.pushCapability(), push.without, push.lists ? &*push.lists : nullptr,
 	                 current ? &current->schema : nullptr, session.ready(), wanted.ids,
 	                 wanted.items, options, wanted.settings, bool(callback));
 	if (problem)
@@ -2371,8 +2386,7 @@ bool ConnectionSession::watch(const QStringList& paths, const WatchOptions& opti
 	if (!ready() || !storage)
 		return refuse(QStringLiteral("not connected to a device"));
 	if (!pushCapability())
-		return refuse(
-		    QStringLiteral("the device does not push values (it lists no subscribe.bin)"));
+		return refuse(pushProblem());
 	if (!callback)
 		return refuse(QStringLiteral("no callback to give the values to"));
 	if (paths.isEmpty())

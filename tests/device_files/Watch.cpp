@@ -88,8 +88,17 @@ constexpr auto pairId = telemetry::idOf<model, "test/Pair">();
 // The device as an application builds it: the profile's files, subscribe.bin
 // beside them when it pushes, the server, and a loop that pumps the endpoint
 // between replies. One connection per Device.
-template<bool Pushes>
+enum class Offers {
+	Ids,
+	Nothing,
+	Later // a form that no SDK has yet
+};
+
+template<Offers offers>
 class Device {
+	static constexpr std::array<std::byte, 40> later{std::byte{'T'}, std::byte{'S'}, std::byte{'B'},
+	                                                 std::byte{'9'}};
+
 public:
 	QTcpServer listener;
 	QPointer<QTcpSocket> socket;
@@ -103,10 +112,14 @@ public:
 	en::SubscriptionEndpoint endpoint{model.view(), pushBuffer, pushWorkspace};
 	tcp::EncodedProfile profile{std::span<const std::byte>(packed), descriptor.fingerprint()};
 
+	static inline const resource::BytesFile laterFile{later};
+
 	static auto table(tcp::EncodedProfile& profile, en::SubscriptionEndpoint& endpoint)
 	{
-		if constexpr (Pushes)
+		if constexpr (offers == Offers::Ids)
 			return resource::filesystem(profile.systemFiles(), endpoint.file());
+		else if constexpr (offers == Offers::Later)
+			return resource::filesystem(profile.systemFiles(), resource::file(sw::path, laterFile));
 		else
 			return resource::filesystem(profile.systemFiles());
 	}
@@ -198,7 +211,7 @@ void connectTo(qt::ConnectionSession& session, quint16 port)
 
 void watching()
 {
-	Device<true> device;
+	Device<Offers::Ids> device;
 	qt::ConnectionSession session;
 	unsigned changes = 0;
 	QObject::connect(&session, &qt::ConnectionSession::watchChanged, &session, [&] {
@@ -377,7 +390,7 @@ using Values = telemetry::integration::read_many::WatchValues;
 // by the position of their paths.
 void watchingByPath()
 {
-	Device<true> device;
+	Device<Offers::Ids> device;
 	qt::ConnectionSession session;
 	connectTo(session, device.listener.serverPort());
 	CHECK(await([&] {
@@ -507,7 +520,7 @@ void watchingByPath()
 
 void withoutPush()
 {
-	Device<false> device;
+	Device<Offers::Nothing> device;
 	qt::ConnectionSession session;
 	connectTo(session, device.listener.serverPort());
 	settle(300);
@@ -522,8 +535,40 @@ void withoutPush()
 	          },
 	          &problem) &&
 	      problem == QStringLiteral("the device does not push values (it lists no subscribe.bin)"));
-	CHECK(session.watchState() == State::Off);
+	CHECK(session.watchState() == State::Off && session.pushProblem() == problem);
 	session.disconnect();
+	CHECK(session.pushProblem() == QStringLiteral("not connected to a device"));
+}
+
+// A device newer than this program: it says so, to who waits and to who asks.
+void laterForm()
+{
+	Device<Offers::Later> device;
+	qt::ConnectionSession session;
+	bool told = false;
+	QObject::connect(&session, &qt::ConnectionSession::admissionChanged, &session, [&] {
+		told = told || session.pushProblem().contains(QStringLiteral("does not know"));
+	});
+	connectTo(session, device.listener.serverPort());
+	CHECK(await([&] {
+		return told;
+	}));
+	QString problem;
+	const auto sink = [](const Values&, qint64) {
+	};
+	CHECK(!session.pushSupported() &&
+	      !session.watch(QStringList{QStringLiteral("test/Value")}, Options::every(20), sink,
+	                     &problem) &&
+	      problem == QStringLiteral("the device pushes values in a form that this program does not "
+	                                "know: build it with a newer SDK"));
+	const std::array<std::uint32_t, 1> one{valueId};
+	QString byIds;
+	CHECK(!session.watch(
+	          one, {sw::Mode::Every, 20, 0, 4000},
+	          [](const en::PushEvent&, qint64) {
+	          },
+	          &byIds) &&
+	      byIds == problem);
 }
 
 // A push frame as another session's subscription would make it: one Field,
@@ -554,7 +599,7 @@ std::vector<std::byte> foreignPush(std::uint32_t pushSession, std::uint32_t sequ
 // counts again from 0.
 void unsolicited()
 {
-	Device<true> device;
+	Device<Offers::Ids> device;
 	qt::ConnectionSession session;
 	unsigned said = 0;
 	QObject::connect(&session, &qt::ConnectionSession::unsolicitedPushed, &session, [&] {
@@ -631,7 +676,7 @@ void reactingToRunning()
 {
 	for (const bool replace : {false, true})
 		for (int round = 0; round != 20; ++round) {
-			Device<true> device;
+			Device<Offers::Ids> device;
 			qt::ConnectionSession session;
 			connectTo(session, device.listener.serverPort());
 			CHECK(await([&] {
@@ -672,7 +717,7 @@ void reactingToRunning()
 void deletedFromWatchChanged()
 {
 	for (const bool stop : {false, true}) {
-		Device<true> device;
+		Device<Offers::Ids> device;
 		auto* session = new qt::ConnectionSession;
 		connectTo(*session, device.listener.serverPort());
 		CHECK(await([&] {
@@ -710,6 +755,7 @@ int main(int argc, char** argv)
 	watching();
 	watchingByPath();
 	withoutPush();
+	laterForm();
 	unsolicited();
 	reactingToRunning();
 	deletedFromWatchChanged();

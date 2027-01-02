@@ -299,6 +299,10 @@ public:
 	// with admissionChanged().
 	bool pushSupported() const noexcept;
 	std::optional<protocol::encoded::subscribe::Capability> pushCapability() const noexcept;
+	// Why pushSupported() is false, as a clause that fits after a colon; empty when it is true:
+	// "the device pushes values in a form that this program does not know: build it with a newer
+	// SDK". admissionChanged() comes when it is known. May still change.
+	QString pushProblem() const;
 	// The same of a device that offers lists (SDK 1.8.0), nothing of one before: with it
 	// lists::mostPushBytes() says how many values one watch may hold. May still change.
 	std::optional<protocol::encoded::lists::Capability> listCapability() const noexcept;
