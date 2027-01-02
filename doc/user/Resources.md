@@ -352,12 +352,50 @@ resource::SaveResult save(resource::Cursor cursor) noexcept
 | `BufferTooSmall` | The provider or protocol cannot start the progress needed in the span |
 | `InvalidData` | The provider or protocol rejected the input |
 | `InternalError` | An internal or provider configuration error |
+| `NoRoom` | There is no room on the device for what is written or saved. Since 1.8.0; may still change |
+| `Busy` | Not now: the same request may be good a moment later. Since 1.8.0; may still change |
+| another number | It comes from a device made later than this program. That request failed, and nothing else did |
 
 On a core InvalidFile, NotReadable or NotWritable the provider is not called, the
 cursor is unchanged and the byte count is 0. Declared writable does not mean
 every request is accepted: a provider may refuse by its own rules.
 `resource::WriteResult` and `telemetry::WriteResult` are different types and
 domains.
+
+### No room, and not now
+
+These two are yours to say, in `write()` and `save()`, and `Busy` in `read()` too:
+
+```cpp
+resource::WriteResult write(resource::Cursor cursor, resource::Input input, bool final) noexcept
+{
+    if (logging)                                         // the device writes this file itself just now
+        return {resource::Status::Busy, cursor};
+    if (cursor > room.size() || input.size() > room.size() - cursor)
+        return {resource::Status::NoRoom, cursor};
+    // ...
+}
+```
+
+| Return | When |
+| --- | --- |
+| `NoRoom` | The flash or the buffer is full, and will be in a minute as well. Say it at the first piece if the device knows by then: after a later one the file may be part old and part new |
+| `Busy` | Waiting helps, and a person or a program may ask again: the device writes the file itself, or erases a sector. Nothing of this request was done |
+| `NotWritable` | It is never written. A file without `write()` answers so by itself |
+| `InvalidData` | There is room, and the content is wrong |
+| `InternalError` | None of these |
+
+**Programs built before 1.8.0 do not know the two numbers.** Tried with `ConnectionSession` of 1.6.0 and of 1.7.0, a device that answers
+`NoRoom` to a piece of a file:
+
+| | What the older program does |
+| --- | --- |
+| over TCP | **The connection ends**, with "Malformed or oversized TCP frame", and it does not know whether the piece was written |
+| over a serial port | That write fails, with an answer that cannot be read. The connection stands |
+
+So where a device is reached over TCP by programs that are not built anew, let it say `InternalError` as before. A program built with
+1.8.0 or later takes any number for the refusal of that one request, also of Fields, Commands and Services, so the next
+number will not ask this again.
 
 `FileFlags` is an alias of `FileFlag`: `None=0`, `Readable=1`, `Writable=2`,
 `Savable=4`. `operator|` joins capabilities; `resource::has(flags, bit)` checks

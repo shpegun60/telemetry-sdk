@@ -153,7 +153,7 @@ another way (jumper for the 5 V source, ST's manual UM3276) and pull the cable.
   board never stands in another. Keep it so in a device of your own:
   [which device it is](../../../doc/user/GettingStarted.md#step-11-say-which-device-it-is). Its name in
   the client, `NUCLEO-H7S3L8`, stands in [Protocol.hpp](../Protocol.hpp).
-- **Room.** Of 65,536 bytes of flash the build takes 39,172 and leaves 26,364; of
+- **Room.** Of 65,536 bytes of flash the build takes 39,400 and leaves 26,136; of
   466,944 bytes of RAM it takes 29,528. The
   four lines of this page cost 952 bytes of flash together.
 - **Taken pins.** PD8 and PD9 are the serial port, PD10 and PD13 the two lamps, PB7 the red one.

@@ -51,3 +51,6 @@ dts ./web/telemetry.d.ts export interface RuntimeCommand extends EndpointBase { 
 # telemetry_device_types(), the generator's --qt-session, and the class it makes, <name>::Device.
 header telemetry-qt_connection/integration/qt/DescriptionChanges.hpp
 header telemetry-qt_connection/integration/qt/DeviceTypes.hpp
+
+# In resource/Types.hpp, without a line of their own: Status::NoRoom and Status::Busy, and their numbers 9 and 10. Until a
+# device that is used says them and telemetry-ux has words for them.

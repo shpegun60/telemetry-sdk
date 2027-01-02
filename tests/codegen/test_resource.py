@@ -17,7 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from tools.telemetry_codegen.parser import InvalidDescriptor
-from tools.telemetry_codegen.resource import ResourceError, UdpExchange, fetch
+from tools.telemetry_codegen.resource import Refused, ResourceError, UdpExchange, fetch
 
 
 def chunk(cursor, eof, payload=b"", status=0):
@@ -109,12 +109,17 @@ class ResourceTests(unittest.TestCase):
 
     def test_bad_chunk_envelopes_and_statuses(self):
         bad = [b"", b"\0" * 11, bytearray(chunk(0, True)), chunk(0, True) + b"extra",
-               struct.pack("<BQBH", 0, 0, 2, 0), chunk(0, True, status=9),
+               struct.pack("<BQBH", 0, 0, 2, 0),
                chunk(0, True, status=1), struct.pack("<BQBH", 0, 0, 1, 3) + b"x"]
         for response in bad:
             with self.subTest(response=response):
                 with self.assertRaises(ResourceError):
                     fetch(lambda packet: response)
+
+    def test_a_number_of_a_device_made_later_is_a_refusal(self):
+        for status, words in ((9, "NoRoom"), (10, "Busy"), (12, "does not know .number 12"), (255, "number 255")):
+            with self.subTest(status=status), self.assertRaisesRegex(Refused, words):
+                fetch(lambda packet: chunk(0, False, status=status))
 
     def test_invalid_list_names_and_cursors(self):
         for name in ("relative", "/", "/a/", "/a//b", "/a/../b", "/a/./b", "/a\\b", "/a\0b", "/a\nb"):

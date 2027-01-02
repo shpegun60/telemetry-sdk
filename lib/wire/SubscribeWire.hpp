@@ -482,9 +482,7 @@ parseItems(Input body, std::span<const std::uint32_t> subscribed, Mode mode) noe
 		const auto length = detail::load<std::uint16_t>(body, cursor + 6);
 		while (next < subscribed.size() && subscribed[next] != id)
 			++next;
-		if (next == subscribed.size() ||
-		    status > static_cast<unsigned>(read_many::ItemStatus::ReadError) ||
-		    body[cursor + 5] != std::byte{0} ||
+		if (next == subscribed.size() || body[cursor + 5] != std::byte{0} ||
 		    (status == 0 ? (length != 1 && length != 2 && length != 4 && length != 8)
 		                 : length != 0))
 			return {Status::InvalidField};
@@ -515,8 +513,7 @@ parseItems(Input body, std::span<const std::uint32_t> subscribed, Mode mode) noe
 			return {Status::Truncated};
 		const auto status = std::to_integer<unsigned>(body[cursor + 4]);
 		const auto length = detail::load<std::uint16_t>(body, cursor + 6);
-		if (status > static_cast<unsigned>(read_many::ItemStatus::ReadError) ||
-		    body[cursor + 5] != std::byte{0} ||
+		if (body[cursor + 5] != std::byte{0} ||
 		    (status == 0 ? (length != 1 && length != 2 && length != 4 && length != 8)
 		                 : length != 0))
 			return {Status::InvalidField};

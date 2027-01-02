@@ -73,7 +73,13 @@ public:
 	Input outgoing(std::uint32_t nowMs, bool writable)
 	{
 		serving(device_.get());
-		return clock_.elapsed() < busyUntil_ ? Input{} : device_->outgoing(nowMs, writable);
+		const auto next =
+		    clock_.elapsed() < busyUntil_ ? Input{} : device_->outgoing(nowMs, writable);
+		if (next.empty() || !script_.says)
+			return next;
+		said_.assign(next.begin(), next.end());
+		script_.says(said_);
+		return said_;
 	}
 
 	void sent()
@@ -96,7 +102,7 @@ private:
 	std::unique_ptr<Device> device_ = makeDevice();
 	Script script_;
 	Seen seen_;
-	std::vector<std::byte> request_;
+	std::vector<std::byte> request_, said_;
 	QElapsedTimer clock_;
 	qint64 busyUntil_ = 0;
 	qt::DeviceListener listener_;

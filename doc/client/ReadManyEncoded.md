@@ -167,6 +167,7 @@ Response body: `count:u16`, then ordered records:
 | UnsupportedType | 2 | None |
 | Unavailable | 3 | None |
 | ReadError | 4 | None |
+| another number, of a device made later | 5 and above | None |
 
 No TypeId comes from the reply. The runtime client uses its captured schema.
 It validates the complete count, order, IDs, statuses, reserved bytes, lengths,

@@ -14,11 +14,13 @@
 #include <QtCore/QPointer>
 #include <QtNetwork/QTcpServer>
 #include <QtNetwork/QTcpSocket>
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
 #include <limits>
 #include <memory>
+#include <utility>
 
 namespace tcp = telemetry::integration::tcp;
 
@@ -53,6 +55,10 @@ struct EnumReflection<device::Mode> {
 } // namespace telemetry::reflection
 
 namespace {
+// The next answer's number in the place of Applied, Executed or Ok: one that a
+// device made later than the tool may give, and the tool has no name for.
+std::uint8_t unknownNumber = 0;
+
 struct Device {
 	std::uint32_t setpoint = 7;
 	device::Config config{};
@@ -68,6 +74,7 @@ struct Device {
 	{
 		if (requested > 1000)
 			return telemetry::WriteResult::InvalidValue;
+		unknownNumber = requested == 900 ? 12 : 0;
 		setpoint = requested;
 		return telemetry::WriteResult::Applied;
 	}
@@ -108,11 +115,13 @@ struct Device {
 	telemetry::CommandResult scale(const device::Limits& limits) noexcept
 	{
 		config.Gain = limits.high - limits.low;
+		unknownNumber = config.Gain == 900 ? 13 : 0;
 		return telemetry::CommandResult::Executed;
 	}
 
 	telemetry::ServiceResult<device::Reply> add(const device::Limits& limits) noexcept
 	{
+		unknownNumber = limits.low + limits.high == 900 ? 14 : 0;
 		return telemetry::ServiceResult<device::Reply>::successFrom([&limits]() noexcept {
 			return device::Reply{limits.low + limits.high, 2};
 		});
@@ -197,9 +206,16 @@ private:
 				socket_->abort();
 				return;
 			}
-			const auto bytes = server_->reply();
-			socket_->write(reinterpret_cast<const char*>(bytes.data()),
-			               static_cast<qint64>(bytes.size()));
+			const auto reply = server_->reply();
+			QByteArray bytes(reinterpret_cast<const char*>(reply.data()),
+			                 static_cast<qsizetype>(reply.size()));
+			if (const auto number = std::exchange(unknownNumber, 0); number != 0) {
+				// A refusal has no value: the payload and its length go.
+				bytes.truncate(32);
+				std::fill_n(bytes.begin() + 20, 4, '\0');
+				bytes[28] = static_cast<char>(number);
+			}
+			socket_->write(bytes);
 			server_->releaseReply(); // QTcpSocket has copied the complete reply.
 		}
 	}

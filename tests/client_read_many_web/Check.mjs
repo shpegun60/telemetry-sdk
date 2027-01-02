@@ -410,7 +410,8 @@ for (const mutate of [b => b.subarray(0, 1),
 	f.client.close();
 	equal((await f.client.readMany(b)).status, Status.Closed);
 }
-for (const status of [1, 2, 3, 4]) {
+// The last two are numbers of a device made later.
+for (const status of [1, 2, 3, 4, 5, 255]) {
 	const f = fixture(), b = bound(f), p = f.client.readMany(b);
 	await complete(f, reply([ [ 7, status ] ]));
 	const result = await p;

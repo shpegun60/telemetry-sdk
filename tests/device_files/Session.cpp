@@ -336,7 +336,11 @@ void profileWithApplicationFiles()
 struct KeptIdentity : resource::telemetry::v3::IdentityFile {
 	unsigned taken = 0, steps = 0;
 	std::size_t shortenTo = 0;
-	bool refuseName = false, refuseSave = false, ignore = false, endless = false;
+	bool refuseSave = false, ignore = false, endless = false;
+	// It takes the name first and says the refusal then.
+	bool refuseAfter = false;
+	// Why it does not take a name, or does not save it.
+	resource::Status refusal = resource::Status::Ok;
 	bool emptyAfterWrite = false, empty = false;
 
 	[[nodiscard]] resource::FileSize size() const noexcept
@@ -358,14 +362,16 @@ struct KeptIdentity : resource::telemetry::v3::IdentityFile {
 		std::string_view name;
 		if (cursor != 0 || !final || check(bytes, name) != resource::Status::Ok)
 			return {resource::Status::InvalidData, cursor};
-		if (refuseName)
-			return {resource::Status::InternalError, cursor};
+		if (refusal != resource::Status::Ok && !refuseSave && !refuseAfter)
+			return {refusal, cursor};
 		if (shortenTo != 0 && name.size() > shortenTo)
 			name = name.substr(0, shortenTo);
 		if (!ignore && !rename(name))
 			return {resource::Status::InvalidData, cursor};
 		empty = emptyAfterWrite;
 		++taken;
+		if (refuseAfter)
+			return {refusal, cursor};
 		const auto size = static_cast<std::uint32_t>(bytes.size());
 		return {resource::Status::Ok, size, size, true};
 	}
@@ -373,7 +379,7 @@ struct KeptIdentity : resource::telemetry::v3::IdentityFile {
 	[[nodiscard]] resource::SaveResult save(resource::Cursor cursor) noexcept
 	{
 		if (refuseSave)
-			return {resource::Status::InternalError, cursor};
+			return {refusal, cursor};
 		++steps;
 		if (endless)
 			return {resource::Status::Ok, cursor + 1, false};
@@ -674,20 +680,53 @@ void sessionIdentity()
 	      session.deviceId() == QStringLiteral("EMU-00A1") && identity.name() == "Bench B" &&
 	      identity.taken == 1 && identity.steps == 2);
 	// The device refuses the name: it stays, and the session says so.
-	identity.refuseName = true;
-	CHECK(renameTo(QStringLiteral("Refused")));
-	CHECK(result == Result::NotRenamed && !why.isEmpty() &&
-	      session.deviceName() == QStringLiteral("Bench B") && identity.name() == "Bench B" &&
-	      identity.taken == 1 && identity.steps == 2);
-	identity.refuseName = false;
+	for (const auto& [refusal, words] :
+	     {std::pair{resource::Status::InternalError, QStringLiteral("refused it (code 8)")},
+	      std::pair{resource::Status::NoRoom, QStringLiteral("has no room for it")},
+	      std::pair{resource::Status::Busy, QStringLiteral("try again in a moment")}}) {
+		identity.refusal = refusal;
+		CHECK(renameTo(QStringLiteral("Refused")));
+		CHECK(result == Result::NotRenamed && why.contains(words) &&
+		      session.deviceName() == QStringLiteral("Bench B") && identity.name() == "Bench B" &&
+		      identity.taken == 1 && identity.steps == 2);
+	}
 	// It takes the name but cannot keep it.
 	identity.refuseSave = true;
+	identity.refusal = resource::Status::NoRoom;
 	CHECK(renameTo(QStringLiteral("Not kept")));
 	CHECK(result == Result::RenamedNotKept &&
-	      why.contains(QStringLiteral("only until it restarts")) &&
+	      why.contains(QStringLiteral("no room to save it, so keeps it only until it restarts")) &&
 	      session.deviceName() == QStringLiteral("Not kept") && identity.taken == 2 &&
 	      identity.steps == 2);
+	identity.refusal = resource::Status::Busy;
+	CHECK(renameTo(QStringLiteral("Not now")));
+	CHECK(result == Result::RenamedNotKept &&
+	      why.contains(QStringLiteral("could not save it just now")) &&
+	      session.deviceName() == QStringLiteral("Not now"));
+	// For a reason without a name here nobody knows whether it is kept.
+	identity.refusal = resource::Status::InternalError;
+	peer.device.number = 12;
+	CHECK(renameTo(QStringLiteral("Number 12")));
+	CHECK(result == Result::RenamedNotKept &&
+	      why.contains(QStringLiteral("(number 12), so whether it keeps the name")) &&
+	      session.deviceName() == QStringLiteral("Number 12"));
 	identity.refuseSave = false;
+	// Such a number for the name itself: read back before it is said. What the
+	// device then serves is the answer, the old name or the new one.
+	const auto takenBefore = identity.taken;
+	for (const bool done : {false, true}) {
+		identity.refuseAfter = done;
+		CHECK(renameTo(QStringLiteral("In doubt")));
+		CHECK(result == (done ? Result::RenamedNotKept : Result::NotRenamed) &&
+		      why.contains(done ? QStringLiteral("not asked to keep it")
+		                        : QStringLiteral("(number 12)")) &&
+		      session.deviceName() ==
+		          (done ? QStringLiteral("In doubt") : QStringLiteral("Number 12")) &&
+		      identity.taken == takenBefore + (done ? 1U : 0U));
+	}
+	identity.refuseAfter = false;
+	peer.device.number = 0;
+	identity.refusal = resource::Status::Ok;
 	// It shortens the name: renamed, to what it serves.
 	identity.shortenTo = 5;
 	CHECK(renameTo(QStringLiteral("Shortened name")));

@@ -22,13 +22,13 @@ python tests/resources/run.py --cxx arm-none-eabi-g++ --arm --build-dir build/re
 - `BoundaryCheck.cpp` adds an independent reply byte grammar. A fixed-seed
   corpus tests 39,832 complete, truncated, extended, single-byte-mutated and
   biased random packets against `parseRead`, `parseList`, `parseStat`,
-  `parseWrite` and `parseSave`; a STAT reply keeps any flag bits. Accepted data/path ranges must remain inside the original
+  `parseWrite` and `parseSave`; a STAT reply keeps any flag bits, and any number is a status. Accepted data/path ranges must remain inside the original
   packet; every validated LIST iterator is exhausted and counted. A further
   5,000 generated requests check server output canaries, parseable replies,
   unchanged request bytes and absence of provider callbacks for malformed
   requests, SAVE among them against a provider that saves in steps. Positive
   controls require all provider operations and all five reply parsers to be
-  exercised. Its 384,182 conditions are counted by the
+  exercised. Its 391,820 conditions are counted by the
   host runner; ARM compiles this same body without executing it. This finite
   deterministic corpus is additional boundary coverage, not an exhaustive
   proof or a measurement of transport concurrency.
@@ -73,7 +73,7 @@ Compiler, diagnostics, disassembly, sections and symbol logs are retained
 beside the summary. Linked ARM allocation/formatting checks use the same
 newlib-aware controls as the final telemetry qualification suite.
 
-The current host runner requires 393,694 counted conditions across its seven
+The current host runner requires 401,335 counted conditions across its seven
 executables, with 68 intended compile-time refusals. This is the configured
 coverage gate, not a newly executed result. ARM has 67 refusals: the external
 array larger than u32 used by the last host control cannot be declared on its

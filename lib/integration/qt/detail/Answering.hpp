@@ -141,6 +141,8 @@ template<class V>
 // The device answered that it failed, and its own code may have run by then: for a
 // write or a call that is not a refusal, which a program may send again.
 [[nodiscard]] bool mayHaveRun(const client::ResultView& result) noexcept;
+// A number of a device made later than this program, which has no words for it.
+[[nodiscard]] QString unknownNumber(std::uint8_t number);
 // Why the device, or the connection, did not do it; empty when it was done.
 [[nodiscard]] QString whyNot(const client::ResultView& result);
 // The same for a request that was not sent and whose refusal has no words yet.

@@ -506,7 +506,7 @@ static void malformedBodies() noexcept
 				break; // Reserved.
 			case 3:
 				body[6] = std::byte{5};
-				break; // Unknown status.
+				break; // A status, and a value behind it.
 			case 4:
 				body[8] = std::byte{4};
 				break; // Wrong captured U64 length.

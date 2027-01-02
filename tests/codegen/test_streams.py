@@ -138,7 +138,7 @@ class ReadingTests(unittest.TestCase):
                 return self.answer if packet[0] == self.kind else given
 
         statuses = ("InvalidFile", "NotReadable", "NotWritable", "InvalidCursor", "CursorExpired", "BufferTooSmall",
-                    "InvalidData", "InternalError")
+                    "InvalidData", "InternalError", "NoRoom", "Busy", "does not know (number 11)")
         cases = [(kind, struct.pack(layout, number, *rest), name) for number, name in enumerate(statuses, 1)
                  for kind, layout, rest in ((1, "<BQBH", (0, 0, 0)), (2, "<BIB", (0, 0)), (3, "<BQBH", (0, 0, 0)))]
         cases += [(2, struct.pack("<BIB", 0, len(MIXED), 0), "not readable"),

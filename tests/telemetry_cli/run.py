@@ -149,8 +149,18 @@ def main():
         check('no such member' in tool('read', 'device/Config.Nope', code=1).stderr, 'an unknown member is said')
         check('read-only' in tool('--allow-changes', 'write', 'measure/Voltage=1', code=1).stderr, 'a read-only Field refuses')
         check('is not a u32' in tool('--allow-changes', 'write', 'device/Setpoint=abc', code=2).stderr, 'text that is no u32 refuses')
-        check('was not written' in tool('--allow-changes', 'write', 'device/Setpoint=5000', code=1).stderr,
-              'a value the device refuses is said')
+        refused = tool('--allow-changes', 'write', 'device/Setpoint=5000', code=1).stderr
+        check('device/Setpoint was not written: the device does not take this value' in refused, 'a value the device refuses is said: ' + refused)
+        # A number of a device made later than the tool: nobody knows whether it was done, so "not" is not said.
+        for number, path, command in (
+                (12, 'device/Setpoint', ('write', 'device/Setpoint=900')),
+                (13, 'control/Scale', ('call', 'control/Scale', 'low=0', 'high=900')),
+                (14, 'control/Add', ('call', 'control/Add', 'low=0', 'high=900'))):
+            said = tool('--allow-changes', *command, code=1).stderr
+            check(said.strip().endswith(f'{path}: the device reported an error this program does not know (number {number}): '
+                                        'it may have been done') and ' not w' not in said and 'was not' not in said,
+                  'a number without a name leaves it open: ' + said)
+        tool('--allow-changes', 'write', 'device/Setpoint=7', 'device/Config.Gain=1.5')
         # write: a scalar, an enum by name and a member in hex, each read back.
         written = json.loads(tool('--allow-changes', 'write', 'device/Setpoint=42', 'device/Config.Operating=Run',
                                   'device/Config.Offsets[1]=0x10').stdout)

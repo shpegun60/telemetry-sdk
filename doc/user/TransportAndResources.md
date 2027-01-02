@@ -340,9 +340,10 @@ the usual envelope. A provider result with an impossible count, status or
 progress is turned into `InternalError`.
 
 The Resource statuses are `Ok`, `InvalidFile`, `NotReadable`, `NotWritable`,
-`InvalidCursor`, `CursorExpired`, `BufferTooSmall`, `InvalidData` and
-`InternalError`. Their wire codes 0..8 are fixed in that order. `Readable=1`,
-`Writable=2`, `Savable=4`; a read/write file has flags=3.
+`InvalidCursor`, `CursorExpired`, `BufferTooSmall`, `InvalidData`,
+`InternalError`, `NoRoom` and `Busy`. Their wire codes 0..10 are fixed in that
+order; [any other number](Resources.md#status-and-declared-capability) is a refusal
+too. `Readable=1`, `Writable=2`, `Savable=4`; a read/write file has flags=3.
 
 <a id="клієнт-зібрати-request-і-перевірити-response"></a>
 
