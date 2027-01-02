@@ -107,6 +107,16 @@ def value_text(types, type_id, value, whole=True):
     return "[" + ", ".join(texts) + "]"
 
 
+def decimals_text(decimals):
+    """1 decimal, 2 decimals."""
+    return f"{decimals} decimal" + "s" * (decimals != 1)
+
+
+def ask_text(ask):
+    """What is asked before a Command: its sentence in quotes, yes without one, "" when nothing is."""
+    return "" if ask is None else f'"{ask}"' if ask else "yes"
+
+
 def limits_text(types, type_id, limits):
     """The declared parts of one value in a line, for a comment; "" when there are none."""
     parts = []
@@ -116,6 +126,8 @@ def limits_text(types, type_id, limits):
         parts.append("unit " + limits["unit"])
     if "step" in limits:
         parts.append("step " + step_text(types, type_id, limits["step"]))
+    if "decimals" in limits:
+        parts.append(decimals_text(limits["decimals"]))
     if "default" in limits:
         parts.append("default " + value_text(types, type_id, limits["default"], whole=False))
     return visible(", ".join(parts))

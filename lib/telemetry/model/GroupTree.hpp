@@ -63,11 +63,13 @@ template<class Getter, class Setter, class Limits>
 inline constexpr TreeItemKind treeItemKind<FieldDefinition<Getter, Setter, Limits>> =
     TreeItemKind::Field;
 
-template<class Binding>
-inline constexpr TreeItemKind treeItemKind<CommandDefinition<Binding>> = TreeItemKind::Command;
+template<class Binding, class Asked>
+inline constexpr TreeItemKind treeItemKind<CommandDefinition<Binding, Asked>> =
+    TreeItemKind::Command;
 
-template<class Binding>
-inline constexpr TreeItemKind treeItemKind<ServiceDefinition<Binding>> = TreeItemKind::Service;
+template<class Binding, class Asked>
+inline constexpr TreeItemKind treeItemKind<ServiceDefinition<Binding, Asked>> =
+    TreeItemKind::Service;
 
 template<class T>
 inline constexpr bool groupTreeItem = treeItemKind<T> != TreeItemKind::None;

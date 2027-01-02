@@ -31,9 +31,9 @@ export interface Type_15 {
   "mode": Type_12;
   /** Declared: default true. Constants: device.limits.js. */
   "enabled": Type_1;
-  /** Declared: range -1.5 to 10, unit V/V, step 0.5, default [1, 2, 3]. Constants: device.limits.js. */
+  /** Declared: range -1.5 to 10, unit V/V, step 0.5, 1 decimal, default [1, 2, 3]. Constants: device.limits.js. */
   "gains": Type_13;
-  /** Declared: unit °C. Constants: device.limits.js. */
+  /** Declared: unit °C, 3 decimals. Constants: device.limits.js. */
   "setpoint": Type_11;
   /** Declared: range 0 to 18446744073709551615, default 9007199254740993. Constants: device.limits.js. */
   "counter": Type_8;
@@ -57,14 +57,14 @@ export interface Type_19 {
   "delayMs": Type_4;
 }
 export interface Type_20 {
-  /** Declared: range 0 to 300, unit V. Constants: device.limits.js. */
+  /** Declared: range 0 to 300, unit V, 1 decimal. Constants: device.limits.js. */
   "voltage": Type_10;
   "windows": Type_18;
 }
 export type Type_21 = ReadonlyArray<Type_5> & { readonly length: 4 };
 export type Type_22 = ReadonlyArray<Type_10> & { readonly length: 16 };
 export declare class TelemetryCodecError extends Error { constructor(reason: string); }
-export declare const fingerprint: 13234938061803756371n;
+export declare const fingerprint: 18126356877927582168n;
 export declare const descriptorSha256: string;
 export declare const wireVersion: Readonly<{major: 3; minor: 1}>;
 export declare const Operation: Readonly<{FieldRead: 'FieldRead'; FieldWrite: 'FieldWrite'; Command: 'Command'; Service: 'Service'}>;
@@ -148,7 +148,7 @@ export declare namespace adc {
       type Enabled = Type_1;
       const Enabled: typeof codecs.Type_1;
     }
-    /** Declared: range 0 to 10, unit V/V, step 0.25, default 1. Constants: device.limits.js, adc.channel1.Gain. */
+    /** Declared: range 0 to 10, unit V/V, step 0.25, 2 decimals, default 1. Constants: device.limits.js, adc.channel1.Gain. */
     const Gain: Readonly<{readonly id: 65536; readonly category: 1; readonly catalogName: string; readonly name: string; readonly path: string; readonly valueTypeId: 10; readonly capabilities: 3; readonly read: Readonly<{readonly fingerprint: typeof fingerprint; operation: 'FieldRead'; id: 65536; typeId: 10; requestBytes: 0; responseBytes: 4; readonly readManyScalar: 10; decode: ValueCodec<Type_10>['decode']}>; readonly write: Readonly<{readonly fingerprint: typeof fingerprint; operation: 'FieldWrite'; id: 65536; typeId: 10; requestBytes: 4; responseBytes: 0; encode: ValueCodec<Type_10>['encode']; encodeInto: ValueCodec<Type_10>['encodeInto']}>}>;
     /** Declared: unit °C. Constants: device.limits.js, adc.channel1.Temperature. */
     const Temperature: Readonly<{readonly id: 65537; readonly category: 1; readonly catalogName: string; readonly name: string; readonly path: string; readonly valueTypeId: 10; readonly capabilities: 1; readonly read: Readonly<{readonly fingerprint: typeof fingerprint; operation: 'FieldRead'; id: 65537; typeId: 10; requestBytes: 0; responseBytes: 4; readonly readManyScalar: 10; decode: ValueCodec<Type_10>['decode']}>}>;
@@ -163,8 +163,10 @@ export declare namespace adc {
   const Backup: Readonly<{readonly id: 1; readonly category: 1; readonly catalogName: string; readonly name: string; readonly path: string; readonly valueTypeId: 15; readonly capabilities: 1; readonly read: Readonly<{readonly fingerprint: typeof fingerprint; operation: 'FieldRead'; id: 1; typeId: 15; requestBytes: 0; responseBytes: 49; decode: ValueCodec<Type_15>['decode']}>}>;
   const Trim: Readonly<{readonly id: 2; readonly category: 1; readonly catalogName: string; readonly name: string; readonly path: string; readonly valueTypeId: 16; readonly capabilities: 3; readonly read: Readonly<{readonly fingerprint: typeof fingerprint; operation: 'FieldRead'; id: 2; typeId: 16; requestBytes: 0; responseBytes: 4; decode: ValueCodec<Type_16>['decode']}>; readonly write: Readonly<{readonly fingerprint: typeof fingerprint; operation: 'FieldWrite'; id: 2; typeId: 16; requestBytes: 4; responseBytes: 0; encode: ValueCodec<Type_16>['encode']; encodeInto: ValueCodec<Type_16>['encodeInto']}>}>;
   const Windows: Readonly<{readonly id: 3; readonly category: 1; readonly catalogName: string; readonly name: string; readonly path: string; readonly valueTypeId: 18; readonly capabilities: 3; readonly read: Readonly<{readonly fingerprint: typeof fingerprint; operation: 'FieldRead'; id: 3; typeId: 18; requestBytes: 0; responseBytes: 6; decode: ValueCodec<Type_18>['decode']}>; readonly write: Readonly<{readonly fingerprint: typeof fingerprint; operation: 'FieldWrite'; id: 3; typeId: 18; requestBytes: 6; responseBytes: 0; encode: ValueCodec<Type_18>['encode']; encodeInto: ValueCodec<Type_18>['encodeInto']}>}>;
+  /** Declared: asks before it runs: "One "reading" \ 2 s: *\/ 5 µV? Yes.". Constants: device.limits.js, adc.Start. */
   const Start: Readonly<{readonly id: 0; readonly category: 2; readonly catalogName: string; readonly name: string; readonly path: string; readonly fingerprint: typeof fingerprint; readonly operation: 'Command'; readonly requestTypeId: 19; readonly requestBytes: 2; readonly responseBytes: 0; readonly encode: ValueCodec<Type_19>['encode']; readonly encodeInto: ValueCodec<Type_19>['encodeInto']}>;
   const Reset: Readonly<{readonly id: 1; readonly category: 2; readonly catalogName: string; readonly name: string; readonly path: string; readonly fingerprint: typeof fingerprint; readonly operation: 'Command'; readonly requestTypeId: 0; readonly requestBytes: 0; readonly responseBytes: 0; readonly encode: ValueCodec<Type_0>['encode']; readonly encodeInto: ValueCodec<Type_0>['encodeInto']}>;
+  /** Declared: asks before it runs: "Ten seconds without readings.". Constants: device.limits.js, adc.Measure. */
   const Measure: Readonly<{readonly id: 0; readonly category: 3; readonly catalogName: string; readonly name: string; readonly path: string; readonly fingerprint: typeof fingerprint; readonly operation: 'Service'; readonly requestTypeId: 19; readonly requestBytes: 2; readonly responseBytes: 10; readonly encode: ValueCodec<Type_19>['encode']; readonly encodeInto: ValueCodec<Type_19>['encodeInto']; readonly responseTypeId: 20; readonly decodeResponse: ValueCodec<Type_20>['decode']}>;
 }
 export declare namespace dac {
@@ -202,5 +204,6 @@ export declare namespace status {
     const ClearRequest: typeof codecs.Type_0;
   }
   const Uptime: Readonly<{readonly id: 196608; readonly category: 1; readonly catalogName: string; readonly name: string; readonly path: string; readonly valueTypeId: 6; readonly capabilities: 1; readonly read: Readonly<{readonly fingerprint: typeof fingerprint; operation: 'FieldRead'; id: 196608; typeId: 6; requestBytes: 0; responseBytes: 4; readonly readManyScalar: 6; decode: ValueCodec<Type_6>['decode']}>}>;
+  /** Declared: asks before it runs. Constants: device.limits.js, status.Clear. */
   const Clear: Readonly<{readonly id: 196608; readonly category: 2; readonly catalogName: string; readonly name: string; readonly path: string; readonly fingerprint: typeof fingerprint; readonly operation: 'Command'; readonly requestTypeId: 0; readonly requestBytes: 0; readonly responseBytes: 0; readonly encode: ValueCodec<Type_0>['encode']; readonly encodeInto: ValueCodec<Type_0>['encodeInto']}>;
 }

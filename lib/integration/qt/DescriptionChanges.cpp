@@ -113,7 +113,7 @@ const char* scalarName(ScalarCode code)
 // read by the types of the same description, never by those of the other: the two may give one name
 // another number of bytes.
 struct Limits {
-	Bytes range, unit, step, byDefault;
+	Bytes range, unit, step, decimals, byDefault;
 };
 
 // One description, parsed, with its endpoints by their path.
@@ -211,7 +211,7 @@ public:
 		area::forEachAttribute(
 		    attributes(type.attributeOffset, type.attributeBytes),
 		    [&](const area::Attribute& attribute) {
-			    if (attribute.tag < area::rangeTag || attribute.tag > area::stepTag)
+			    if (!area::valueTag(attribute.tag))
 				    return true;
 			    const area::LimitTypes tables = lists();
 			    // The items stand one after another, for the members the bitmap names.
@@ -229,14 +229,14 @@ public:
 		return limits;
 	}
 
-	// A record's attributes that are not those four: an application's own, or a newer SDK's.
+	// A record's attributes that are not the SDK's own: an application's, or a newer SDK's.
 	Bytes other(std::uint32_t offset, std::uint32_t size) const
 	{
 		Bytes found;
 		const auto all = attributes(offset, size);
 		area::forEachAttribute(all, [&](const area::Attribute& attribute) {
-			// Tags ascend, so what is past the four is the end of the area.
-			if (attribute.tag <= area::stepTag)
+			// Tags ascend, so what is past the SDK's is the end of the area.
+			if (attribute.tag <= area::decimalsTag)
 				return true;
 			found = all.subspan(static_cast<std::size_t>(attribute.value.data() - all.data()) - 5);
 			return false;
@@ -330,6 +330,23 @@ public:
 		return item.empty() ? QString{} : numberText(number(id), item);
 	}
 
+	static QString decimalsText(Bytes item)
+	{
+		if (item.empty())
+			return {};
+		const auto count = std::to_integer<int>(item[0]);
+		return count == 1 ? QStringLiteral("1 decimal") : QStringLiteral("%1 decimals").arg(count);
+	}
+
+	// What is asked before a Command: the device's sentence in quotes, or yes without one.
+	QString askText(const runtime::RuntimeEndpoint& endpoint) const
+	{
+		const auto ask = schema().askBefore(endpoint);
+		return !ask               ? QString{}
+		       : ask.text.empty() ? QStringLiteral("yes")
+		                          : QLatin1Char('"') + utf8(ask.text) + QLatin1Char('"');
+	}
+
 	// A default as a person writes it: 0.25, Auto (1), [1, 2, 3], {gain: 2, mode: Auto (1)}.
 	QString valueText(TypeId id, Bytes bytes) const
 	{
@@ -355,6 +372,8 @@ private:
 			limits.unit = item;
 		else if (tag == area::stepTag)
 			limits.step = item;
+		else if (tag == area::decimalsTag)
+			limits.decimals = item;
 		else if (tag == area::defaultTag)
 			limits.byDefault = item;
 	}
@@ -501,6 +520,8 @@ public:
 			}
 			value(path, a.typeId, was_.fieldLimits(a), b.typeId, is_.fieldLimits(b));
 		} else {
+			if (const auto was = was_.askText(a), is = is_.askText(b); was != is)
+				row(What::Ask, path, was, is);
 			value(path, a.typeId, {}, b.typeId, {}, told);
 			if (a.category == Category::Service) {
 				answer_ = true;
@@ -667,6 +688,10 @@ private:
 		compare(What::Step, before.step, now.step, [](const Side& side, TypeId id, Bytes item) {
 			return side.stepText(id, item);
 		});
+		compare(What::Decimals, before.decimals, now.decimals,
+		        [](const Side& side, TypeId, Bytes item) {
+			        return side.decimalsText(item);
+		        });
 		// The default of an array of another length, or of another struct, is another
 		// for that reason alone.
 		if (otherType &&
@@ -861,6 +886,9 @@ QString DescriptionChange::text() const
 	const auto place = [&](const char* stands) {
 		return standsBefore.isEmpty() ? QString{} : QLatin1String(stands) + visible(standsBefore);
 	};
+	const auto asked = [](const QString& text) {
+		return text == QLatin1String("yes") ? QStringLiteral("without a sentence") : text;
+	};
 	switch (what) {
 		case What::Added:
 			return of + QStringLiteral(" is new") + place(" and stands before ");
@@ -869,12 +897,22 @@ QString DescriptionChange::text() const
 		case What::Type:
 		case What::Access:
 			return changed(" is ", "type");
+		case What::Ask:
+			if (now.isEmpty())
+				return of + QStringLiteral(" does not ask before it runs now");
+			if (!before.isEmpty())
+				return of + QStringLiteral(" asks ") + asked(now) +
+				       QStringLiteral(" before it runs now, was ") + asked(before);
+			return of + QStringLiteral(" asks before it runs now") +
+			       (now == QLatin1String("yes") ? QString{} : QStringLiteral(": ") + now);
 		case What::Unit:
 			return changed(" is ", "unit", "in ");
 		case What::Range:
 			return changed(" has the range ", "range");
 		case What::Step:
 			return changed(" has the step ", "step");
+		case What::Decimals:
+			return changed(" is shown ", "number of decimals", "with ");
 		case What::Default:
 			return changed(" has the default ", "default");
 		case What::Order:

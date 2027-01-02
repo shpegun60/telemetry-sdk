@@ -10,9 +10,10 @@ three family catalogs.
 Attributes are validated and kept raw beside the model, as (record, tag,
 bytes): a descriptor with attributes yields the model of the same bytes
 without them, plus its `attributes` list. The SDK tags Range (0x01), Unit
-(0x02), Default (0x03) and Step (0x04) are checked against the record that carries them
-and decoded into `limits`: on a struct type, by member index; on a Field,
-for the Field's own value (WireV3, value limits).
+(0x02), Default (0x03), Step (0x04) and Decimals (0x06) are checked against the record
+that carries them and decoded into `limits`: on a struct type, by member index; on a
+Field, for the Field's own value (WireV3, value limits). Ask (0x05) is the `ask` of a
+Command or a Service: the sentence, which may be empty.
 """
 from dataclasses import dataclass
 import struct
@@ -269,8 +270,8 @@ class Reader:
         self.items = tuple(items)
 
 
-RANGE_TAG, UNIT_TAG, DEFAULT_TAG, STEP_TAG = 0x01, 0x02, 0x03, 0x04
-MAX_UNIT_BYTES = 32
+RANGE_TAG, UNIT_TAG, DEFAULT_TAG, STEP_TAG, ASK_TAG, DECIMALS_TAG = 0x01, 0x02, 0x03, 0x04, 0x05, 0x06
+MAX_UNIT_BYTES, MAX_ASK_BYTES, MAX_DECIMALS = 32, 120, 9
 SCALAR_FORMATS = {1: '<?', 2: '<B', 3: '<b', 4: '<H', 5: '<h', 6: '<I', 7: '<i', 8: '<Q', 9: '<q',
                   10: '<f', 11: '<d'}
 
@@ -307,6 +308,15 @@ def limit_value(types, type_id, data, offset):
     return result
 
 
+def plain_text(raw, what):
+    """UTF-8 without a control character; what: the words of the refusal before "with" or "that is"."""
+    require(all(c >= 0x20 and c != 0x7f for c in raw), what + ' with a control character')
+    try:
+        return raw.decode('utf-8', errors='strict')
+    except UnicodeDecodeError as error:
+        raise InvalidDescriptor(what + ' that is not UTF-8') from error
+
+
 def limit_item(types, tag, type_id, data, offset, end):
     """One item of one tag for a value of type_id: (size, decoded)."""
     if tag == RANGE_TAG:
@@ -334,12 +344,12 @@ def limit_item(types, tag, type_id, data, offset, end):
         require(offset + 4 <= end, 'value limits: item past its attribute')
         length = int.from_bytes(data[offset:offset + 4], 'little')
         require(1 <= length <= MAX_UNIT_BYTES and offset + 4 + length <= end, 'value limits: a unit of 1 to 32 bytes')
-        raw = bytes(data[offset + 4:offset + 4 + length])
-        require(all(c >= 0x20 and c != 0x7f for c in raw), 'value limits: a unit with a control character')
-        try:
-            return 4 + length, raw.decode('utf-8', errors='strict')
-        except UnicodeDecodeError as error:
-            raise InvalidDescriptor('value limits: a unit that is not UTF-8') from error
+        return 4 + length, plain_text(bytes(data[offset + 4:offset + 4 + length]), 'value limits: a unit')
+    if tag == DECIMALS_TAG:
+        require(number_code(types, type_id) in (10, 11), 'value limits: decimals of a value that is not a float')
+        require(offset + 1 <= end, 'value limits: item past its attribute')
+        require(data[offset] <= MAX_DECIMALS, 'value limits: 0 to 9 decimals')
+        return 1, data[offset]
     wire = types[type_id]['wire']
     require(offset + wire <= end, 'value limits: item past its attribute')
     return wire, limit_value(types, type_id, data, offset)
@@ -350,7 +360,8 @@ def default_inside(value, bounds):
     return all(bounds[0] <= v <= bounds[1] for v in values)
 
 
-LIMIT_KEYS = {RANGE_TAG: 'range', UNIT_TAG: 'unit', DEFAULT_TAG: 'default', STEP_TAG: 'step'}
+LIMIT_KEYS = {RANGE_TAG: 'range', UNIT_TAG: 'unit', DEFAULT_TAG: 'default', STEP_TAG: 'step', DECIMALS_TAG: 'decimals'}
+SDK_TAGS = frozenset((*LIMIT_KEYS, ASK_TAG))  # those this reader knows; another one is kept raw
 
 
 def field_limits(types, type_id, items):
@@ -434,9 +445,11 @@ def parse(data, limits=Limits()):
         """Keep one record's attribute area raw, as (record, tag, bytes).
 
         inspect lists it and the C++ bindings refuse a model that carries one.
-        The value limits are also decoded, as `limits`; host outputs read those
-        and no other tag.
+        The value limits are also decoded, as `limits`, and Ask as `ask`; host outputs
+        read those and no other tag.
         """
+        require(record not in ('type', 'field') or all(tag != ASK_TAG for tag, _ in row.items),
+                'ask: on a Type or a Field')
         if row.items:
             item['attributes'] = row.items
             attributes.extend(dict(record=record, id=ident, category=category, offset=row.offset,
@@ -629,6 +642,10 @@ def parse(data, limits=Limits()):
                 if any(tag in LIMIT_KEYS for tag, _ in row.items):
                     require(category == 0, 'value limits on a Command or Service')
                     item['limits'] = field_limits(types, primary, row.items)
+                for tag, value in row.items:
+                    if tag == ASK_TAG:
+                        require(len(value) <= MAX_ASK_BYTES, 'ask: a sentence of at most 120 bytes')
+                        item['ask'] = plain_text(bytes(value), 'ask: a sentence')
                 endpoints[category].append(item)
     reader.done()
     if tree:

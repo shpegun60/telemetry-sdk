@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""What the options of a Field cost in flash on a Cortex-M7, and where the bytes are.
+"""What the options of a Field or a Command cost in flash on a Cortex-M7, and where the bytes are.
 
 Builds a DeviceServer with one plain Field of a type, and beside it none, one or twenty more: plain,
-or with an option each. What such a model takes more than the one with as many plain Fields is the
+or with an option each. Of the kind `command` it is twenty Commands, each with a function of its own. What such a model takes more than the one with as many plain Fields is the
 option's. From one and twenty follows what is paid once and what for each Field. The linked image's symbols
 say where the bytes are; what no symbol has are strings and the gaps between symbols. The program's own
 variables are left out. Nothing is run.
@@ -27,17 +27,22 @@ ARRAY = 'std::array<float, 64>'
 TYPES = {'float': 'float', 'float[64]': ARRAY, 'struct': 'Settings', 'float[64] in a struct': 'Samples',
          'bool': 'bool', 'enum': 'Mode', 'u8': 'std::uint8_t', 'i16': 'std::int16_t', 'u32': 'std::uint32_t',
          'u64': 'std::uint64_t', 'double': 'double', 'float[4]': 'std::array<float, 4>',
-         'float[16]': 'std::array<float, 16>'}
+         'float[16]': 'std::array<float, 16>', 'command': 'float'}
 # An option as it is written after field("Name", variable); {n} is the Field's number.
 OPTIONS = {
     'float': {
         'unit': '.unit("V")', 'range': '.range(0, 10)', 'default': '.defaultValue(1.5f)', 'step': '.step(0.5f)',
         'all four': '.range(0, 10).unit("V").defaultValue(1.5f).step(0.5f)',
+        'decimals': '.decimals(1)', 'unit and decimals': '.unit("V").decimals(1)',
+        'all four and decimals': '.range(0, 10).unit("V").defaultValue(1.5f).step(0.5f).decimals(1)',
         'check': '.check(&check)', 'onWrite': '.onWrite(&applied)',
         'setting': ('setting<0, 10>', ''), 'setting, ranges differ': ('setting<0, 10 + {n}>', '')},
+    # A sentence of 38 bytes, and the question without one.
+    'command': {'ask, 38 bytes': '.ask("All settings go back to the factory\'s.")', 'ask': '.ask()'},
     'float[64]': {
         'unit': '.unit("V")', 'range': '.range(0, 10)', 'default': '.defaultValue(' + ARRAY + '{{1.5f}})',
         'step': '.step(0.5f)', 'all four': '.range(0, 10).unit("V").defaultValue(' + ARRAY + '{{1.5f}}).step(0.5f)',
+        'decimals': '.decimals(1)', 'unit and decimals': '.unit("V").decimals(1)',
         'check': '.check(&check)', 'onWrite': '.onWrite(&applied)',
         'setting': ('setting<0, 10>', ''), 'setting, ranges differ': ('setting<0, 10 + {n}>', '')},
     # A struct's limits belong to its type: every Field of the type has them.
@@ -51,7 +56,8 @@ LIMITS = {
     'unit': ', '.join('telemetry::unit("%s", "V")' % name for name in MEMBERS),
     'range': ', '.join('telemetry::range("%s", 0, 10)' % name for name in MEMBERS),
     'default': 'telemetry::defaults()',
-    'step': ', '.join('telemetry::step("%s", 1)' % name for name in MEMBERS)}
+    'step': ', '.join('telemetry::step("%s", 1)' % name for name in MEMBERS),
+    'decimals of three': ', '.join('telemetry::decimals("%s", 1)' % name for name in MEMBERS[:3])}
 LIMITS['all four'] = ', '.join(LIMITS[name] for name in ('unit', 'range', 'default', 'step'))
 LIMITS = {'struct': LIMITS, 'float[64] in a struct': {
     'unit': 'telemetry::unit("values", "V")',
@@ -100,7 +106,8 @@ def source(kind, count, option=None, limits=None, served='packed'):
         written = options_of(kind)[option]
         form, after = written if isinstance(written, tuple) else ('field', written)
     fields = ['ts::field("Beat", beat)', 'ts::field("Plain", plain)']
-    fields += ['ts::%s("F%02d", v[%d])%s' % (form.replace('{n}', str(n)), n, n, after) for n in range(count)]
+    fields += ['ts::command<&run<%d>>("F%02d")%s' % (n, n, after) if kind == 'command' else
+               'ts::%s("F%02d", v[%d])%s' % (form.replace('{n}', str(n)), n, n, after) for n in range(count)]
     reflection = '' if limits is None else (
         'template<> struct telemetry::reflection::TypeReflection<' + value + '> {\n'
         '\tstatic constexpr auto limits = telemetry::memberLimits(' + LIMITS[kind][limits] + ');\n};\n')
@@ -120,6 +127,7 @@ Value plain, v[''' + str(max(count, 1)) + '''];
 volatile std::uint32_t port;
 ts::WriteResult check(const Value&) noexcept { return port ? ts::WriteResult::Busy : ts::WriteResult::Applied; }
 void applied(const Value&) noexcept { port = 1; }
+template<int N> void run() noexcept { port = N; }
 inline constexpr ts::Model model{ts::group("device",
 \t''' + ',\n\t'.join(fields) + ')};\n' + SERVED[served]
 
@@ -147,7 +155,11 @@ def main():
     parser.add_argument('--define', action='append', default=[], help='a macro for every source, as -D takes it')
     parser.add_argument('--jobs', type=int, default=4)
     parser.add_argument('--types', nargs='+', choices=TYPES, default=list(TYPES))
+    parser.add_argument('--options', nargs='+', metavar='OPTION', help='only these of the options, as the rows name them')
     args = parser.parse_args()
+    for table in (OPTIONS, LIMITS) if args.options else ():
+        for kind in table:
+            table[kind] = {name: written for name, written in table[kind].items() if name in args.options}
     out = args.build_dir.resolve()
     out.mkdir(parents=True, exist_ok=True)
     compiler = Path(shutil.which(args.cxx) or args.cxx).absolute()
@@ -215,7 +227,7 @@ def main():
 
     for kind in args.types:
         print('\n' + kind)
-        row('a plain Field', *(more('%s, plain, %d' % (kind, count), '%s, plain, 0' % kind) for count in (1, MANY)))
+        row('a plain ' + ('Command' if kind == 'command' else 'Field'), *(more('%s, plain, %d' % (kind, count), '%s, plain, 0' % kind) for count in (1, MANY)))
         if kind == 'float[64] in a struct' and 'float[64]' in args.types:
             print('the struct itself, once: %d' % (images[kind + ', plain, 0']['flash'] - images['float[64], plain, 0']['flash']))
         for option in [*options_of(kind), *LIMITS.get(kind, ())]:

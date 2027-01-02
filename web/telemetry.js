@@ -53,11 +53,15 @@ const u32Max = 0xffffffff;
 const typeNamed = 1; // Type prefix typeFlags bit 0
 const recordAttributes = 1; // record header flags bit 0
 const attributeHeaderBytes = 5; // attribute: u8 tag, u32 length
-const rangeTag = 0x01; // SDK advisory tags with a contract (WireV3, value limits)
+const rangeTag = 0x01; // SDK advisory tags with a contract (WireV3, value limits and ask)
 const unitTag = 0x02;
 const defaultTag = 0x03;
 const stepTag = 0x04;
+const askTag = 0x05;
+const decimalsTag = 0x06;
 const maxUnitBytes = 32;
+const maxAskBytes = 120;
+const maxDecimals = 9;
 const headerGroupTree = 1; // descriptor header flags bit 0
 const groupCategory = 0; // group record category
 const pathCharacters = /[/.[\]\\]/;
@@ -190,14 +194,14 @@ class Reader {
         }
         require(this.pos < this.end, 'Attribute flag without attribute');
         let previous = -1;
-        // Range, Unit and Default are kept for the record's own checks.
+        // The SDK's tags are kept for the record's own checks.
         this.limits = [];
         while (this.pos < this.end) {
             require(this.end - this.pos >= attributeHeaderBytes, 'Attribute header cut short');
             const tag = this.u8();
             const length = this.u32();
             require(length <= this.end - this.pos, 'Attribute value past the record');
-            if (tag >= rangeTag && tag <= stepTag)
+            if (tag >= rangeTag && tag <= decimalsTag)
                 this.limits.push({ tag, start: this.pos, length });
             this.pos += length;
             require(tag > previous, 'Attribute tag out of order or repeated');
@@ -244,6 +248,16 @@ function validLimitValue(types, type, view, offset) {
             }
     }
 }
+// UTF-8 without a control character; what: the words of the refusal before "with" or "that is".
+function plainText(raw, what) {
+    require(!raw.some(c => c < 0x20 || c === 0x7f), what + ' with a control character');
+    try {
+        return utf8.decode(raw);
+    }
+    catch {
+        throw new TelemetryFormatError(what + ' that is not UTF-8');
+    }
+}
 // One item of one tag for a value of typeId, read at offset: its size and
 // what it holds. Refuses an item that does not fit the type.
 function limitItem(types, tag, typeId, view, offset, end) {
@@ -274,15 +288,14 @@ function limitItem(types, tag, typeId, view, offset, end) {
         const length = view.getUint32(offset, true);
         require(length >= 1 && length <= maxUnitBytes && offset + 4 + length <= end, 'Value limits: a unit of 1 to 32 bytes');
         const raw = new Uint8Array(view.buffer, view.byteOffset + offset + 4, length);
-        require(!raw.some(c => c < 0x20 || c === 0x7f), 'Value limits: a unit with a control character');
-        let unit;
-        try {
-            unit = utf8.decode(raw);
-        }
-        catch {
-            throw new TelemetryFormatError('Value limits: a unit that is not UTF-8');
-        }
-        return { size: 4 + length, unit };
+        return { size: 4 + length, unit: plainText(raw, 'Value limits: a unit') };
+    }
+    if (tag === decimalsTag) {
+        require([10, 11].includes(numberCode(types, typeId)), 'Value limits: decimals of a value that is not a float');
+        require(offset + 1 <= end, 'Value limits: item past its attribute');
+        const decimals = view.getUint8(offset);
+        require(decimals <= maxDecimals, 'Value limits: 0 to 9 decimals');
+        return { size: 1, decimals };
     }
     require(offset + type.wireBytes <= end, 'Value limits: item past its attribute');
     validLimitValue(types, type, view, offset);
@@ -293,20 +306,32 @@ function defaultInside(value, range) {
     const values = Array.isArray(value) ? value : [value];
     return values.every(v => v >= range.low && v <= range.high);
 }
+// What one item holds, beside what its Field or its member has already.
+function keepItem(owner, item) {
+    for (const part of ['range', 'unit', 'step', 'decimals', 'defaultValue'])
+        if (part in item)
+            owner[part] = item[part];
+}
+// The sentence a Command's or a Service's record asks before it is called; no value's tag is there.
+function askOf(row) {
+    require(row.limits.every((item) => item.tag === askTag), 'Value limits on a Command or Service');
+    if (row.limits.length === 0)
+        return undefined;
+    const { start, length } = row.limits[0];
+    require(length <= maxAskBytes, 'Ask: a sentence of at most 120 bytes');
+    return plainText(row.bytes.subarray(start, start + length), 'Ask: a sentence');
+}
+// Ask has no place on a Type or a Field.
+function notAsked(row) {
+    require(row.limits.every((item) => item.tag !== askTag), 'Ask: on a Type or a Field');
+}
 // A Field record's limits: each value is one item of the Field's type.
 function fieldLimits(types, endpoint, row) {
     for (const { tag, start, length } of row.limits) {
         require(tag !== defaultTag || types[endpoint.typeId].kind !== TypeKind.Struct, 'Value limits: a default on a struct Field');
         const item = limitItem(types, tag, endpoint.typeId, row.view, start, start + length);
         require(item.size === length, 'Value limits: attribute length');
-        if (item.range)
-            endpoint.range = item.range;
-        else if (item.unit !== undefined)
-            endpoint.unit = item.unit;
-        else if (item.step !== undefined)
-            endpoint.step = item.step;
-        else
-            endpoint.defaultValue = item.defaultValue;
+        keepItem(endpoint, item);
     }
     if (endpoint.range && 'defaultValue' in endpoint)
         require(defaultInside(endpoint.defaultValue, endpoint.range), 'Value limits: default outside its range');
@@ -326,14 +351,7 @@ function structLimits(types, type, row) {
                 return;
             const item = limitItem(types, tag, member.typeId, row.view, at, start + length);
             at += item.size;
-            if (item.range)
-                member.range = item.range;
-            else if (item.unit !== undefined)
-                member.unit = item.unit;
-            else if (item.step !== undefined)
-                member.step = item.step;
-            else
-                member.defaultValue = item.defaultValue;
+            keepItem(member, item);
         });
         require(at === start + length, 'Value limits: attribute length');
     }
@@ -538,7 +556,8 @@ export function parseDescriptor(input, overrides = {}) {
         require(type.nodes <= limits.expandedValueNodes, 'Expanded value node budget');
         row.done();
         types.push(type);
-        if (row.limits?.length) {
+        if (row.attributes && row.limits.length) {
+            notAsked(row);
             require(kind === TypeKind.Struct, 'Value limits on a type other than Struct');
             structLimits(types, type, row);
         }
@@ -655,9 +674,14 @@ export function parseDescriptor(input, overrides = {}) {
                 }
                 names.add(endpoint.name);
                 row.done(); // Only a flagged, skippable attribute area may follow the name.
-                if (row.limits?.length) {
-                    require(category === 0, 'Value limits on a Command or Service');
+                if (row.attributes && category === 0) {
+                    notAsked(row);
                     fieldLimits(types, endpoint, row);
+                }
+                else if (row.attributes) {
+                    const ask = askOf(row);
+                    if (ask !== undefined)
+                        endpoint.ask = ask;
                 }
                 endpoints[category].push(endpoint);
             }
@@ -768,8 +792,8 @@ export function findEndpoint(model, path) {
 }
 // The range, unit and default a device declares for the value at a path - a
 // Field, or a member or an element of one: {range: {low, high}, unit, step,
-// defaultValue}, each absent when not declared (64-bit numbers are BigInt).
-// A range and a unit apply to every element of an array; an element's
+// decimals, defaultValue}, each absent when not declared (64-bit numbers are BigInt).
+// All but the default apply to every element of an array; an element's
 // default is its part of the whole. undefined for a path that names nothing.
 /**
  * The range, unit and default declared for the value at a path - a Field, or a member or an
@@ -828,6 +852,8 @@ function limitsFrom(model, typeId, owner, member) {
         result.unit = owner.unit;
     if (owner.step !== undefined)
         result.step = owner.step;
+    if (owner.decimals !== undefined)
+        result.decimals = owner.decimals;
     if ('defaultValue' in owner)
         result.defaultValue = elements.reduce((value, index) => value[index], owner.defaultValue);
     return freezeShape(result);

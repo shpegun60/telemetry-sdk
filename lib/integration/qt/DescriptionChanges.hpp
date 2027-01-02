@@ -37,9 +37,15 @@ struct DescriptionChange {
 		Type,
 		// Whether it can be written.
 		Access,
+		// What a person is asked before a Command or a Service is called: was and is
+		// are the device's sentence in quotes, or yes without one; empty where it does
+		// not ask.
+		Ask,
 		Unit,
 		Range,
 		Step,
+		// How many digits behind the point are shown: "1 decimal".
+		Decimals,
 		Default,
 		// The same things one after another in another order: of the device
 		// when path is empty, of a struct's members otherwise. was and is are

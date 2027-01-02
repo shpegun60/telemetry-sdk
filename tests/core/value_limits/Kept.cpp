@@ -1,7 +1,7 @@
 /*
  * @file Kept.cpp
- * @brief What a Field keeps of its options, that its type does not tell which it has, and the
- *        defaults of a struct without initialisers.
+ * @brief What a Field and a Command keep of their options, that a Field's type tells of none but
+ *        decimals(), and the defaults of a struct without initialisers.
  * @author Ruslan Kovtun (shpegun60), codexAi
  * SPDX-License-Identifier: MIT
  *
@@ -50,6 +50,33 @@ static_assert(sizeof(ts::limits_detail::FieldLimits<float>) == 4 * 5 + 4 * 4 + 4
 static_assert(sizeof(ts::limits_detail::FieldLimits<std::array<float, 64>>) ==
               4 * 5 + 3 * 4 + 256 + 4 + 32 + 2);
 
+// Only decimals() makes a Field another type, with the six bytes of room for it. A Field
+// without it keeps what it kept before there were any.
+inline constexpr auto shown = ts::field("Volts", volts).unit("V").decimals(1);
+using Shown = std::remove_const_t<decltype(shown)>;
+static_assert(!std::is_same_v<decltype(ts::field("Volts", volts).unit("V")), Shown>);
+static_assert(std::is_same_v<decltype(ts::field("Speed", speed).decimals(0)), Shown> &&
+              std::is_same_v<decltype(ts::field("Volts", volts).decimals(1).unit("V")), Shown>);
+static_assert(sizeof(ts::limits_detail::FieldLimits<float, ts::limits_detail::WithDecimals>) ==
+              sizeof(ts::limits_detail::FieldLimits<float>) + 6);
+
+// A Command that asks keeps the attribute of it: five bytes and the sentence. One that does
+// not ask keeps nothing.
+constexpr void reset() noexcept
+{}
+
+inline constexpr auto silent = ts::command<&reset>("Reset");
+
+struct Named {
+	const char* name;
+	std::array<std::byte, 1 + 10> bytes;
+};
+
+static_assert(sizeof(silent) == 2 * sizeof(const char*) &&
+              sizeof(silent.ask("Sure?")) == sizeof(Named));
+static_assert(silent.askArea().empty() && silent.ask().askArea().size() == 5 &&
+              silent.ask("Sure?").askArea().size() == 10);
+
 // In whatever order they are written, and one written again takes the place of the first.
 template<class A, class B>
 constexpr bool alike(const A& a, const B& b) noexcept
@@ -69,6 +96,14 @@ static_assert(alike(whole, ts::field("Speed", speed)
                                .step(0.5)
                                .unit("rpm")
                                .range(-1, 9)));
+static_assert(alike(whole.decimals(2), ts::field("Speed", speed)
+                                           .decimals(7)
+                                           .step(0.5)
+                                           .decimals(2)
+                                           .defaultValue(3)
+                                           .range(-1, 9)
+                                           .unit("rpm")) &&
+              whole.decimals(2).limitArea().size() == whole.limitArea().size() + 6);
 } // namespace one_type
 
 // A struct that has no initialisers says its defaults beside its limits, and the

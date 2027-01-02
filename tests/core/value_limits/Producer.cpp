@@ -1,17 +1,19 @@
 /*
  * @file Producer.cpp
- * @brief Ranges, units and defaults: the C++ producer's bytes and the C++ decoder's reading.
+ * @brief Limits, decimals and the question: the C++ producer's bytes and the C++ decoder's reading.
  * @author Ruslan Kovtun (shpegun60), codexAi
  * SPDX-License-Identifier: MIT
  *
- * A Model whose structs write limits in TypeReflection<T>::limits and whose
- * Fields take range(), unit() and defaultValue(). The program checks what
- * RuntimeSchema::limits() reads back for every path, that the same Model
- * without limits has another fingerprint, and - built with
- * TELEMETRY_VALUE_LIMITS=0 - that nothing reaches the descriptor at all. It
- * writes the descriptor and the limits it read (one line per path) for the
- * JS and Python decoders to agree with, and with --refuse checks that every
- * damaged descriptor given is refused.
+ * A Model whose structs write limits in TypeReflection<T>::limits, whose
+ * Fields take range(), unit(), defaultValue() and decimals(), and whose
+ * Commands and Service take ask(). The program checks what
+ * RuntimeSchema::limits() and askBefore() read back for every path, that the
+ * same Model without limits has another fingerprint, and - built with
+ * TELEMETRY_VALUE_LIMITS=0 - that no limit reaches the descriptor at all, and
+ * that the question does. It writes the descriptor, the limits and the
+ * questions it read (one line per path) for the JS and Python decoders to
+ * agree with, and with --refuse checks that every damaged descriptor given is
+ * refused.
  */
 
 #include <telemetry/Telemetry.hpp>
@@ -23,8 +25,10 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace ts = telemetry;
@@ -62,6 +66,15 @@ struct Request {
 	std::uint16_t delayMs = 10;
 };
 
+// A member without members: its default is no byte, and the one behind it stands there.
+struct Nothing {};
+
+struct Around {
+	std::uint8_t before = 3;
+	Nothing nothing{};
+	std::uint8_t behind = 4;
+};
+
 struct Reading {
 	float voltage = 0;
 	std::array<Inner, 2> phase{};
@@ -70,12 +83,15 @@ struct Reading {
 
 inline Config config{};
 inline Plain plain{};
+inline Around around{};
 inline float gain = 1.5f;
 inline std::array<std::int16_t, 4> taps{};
 inline Mode mode = Mode::Idle;
 inline bool enabled = false;
 inline std::uint64_t big = 0;
 inline std::int8_t tiny = 0;
+inline double ratio = 1.0 / 3.0;
+inline std::array<float, 2> curve{};
 inline unsigned started = 0;
 
 inline ts::CommandResult start(const Request&) noexcept
@@ -83,6 +99,9 @@ inline ts::CommandResult start(const Request&) noexcept
 	++started;
 	return ts::CommandResult::Executed;
 }
+
+inline void stop() noexcept
+{}
 
 inline Reading measure(const Request&) noexcept
 {
@@ -96,6 +115,7 @@ struct telemetry::reflection::TypeReflection<bench::Config> {
 	    telemetry::range("rateHz", 100, 10000u), telemetry::unit("rateHz", "Hz"),
 	    telemetry::step("rateHz", 100), telemetry::step("gains", 0.5),
 	    telemetry::range("gains", -1.5, 10), telemetry::unit("gains", "V/V"),
+	    telemetry::decimals("gains", 2), telemetry::decimals("setpoint", 0),
 	    telemetry::range("setpoint", 0, 1.0), telemetry::unit("setpoint", "°C"),
 	    telemetry::range("counter", 0u, std::numeric_limits<std::uint64_t>::max()),
 	    telemetry::range("offset", std::numeric_limits<std::int64_t>::min(), 0),
@@ -109,6 +129,11 @@ struct telemetry::reflection::TypeReflection<bench::Inner> {
 };
 
 template<>
+struct telemetry::reflection::TypeReflection<bench::Around> {
+	static constexpr auto limits = telemetry::memberLimits(telemetry::defaults());
+};
+
+template<>
 struct telemetry::reflection::TypeReflection<bench::Request> {
 	static constexpr auto limits = telemetry::memberLimits(telemetry::range("delayMs", 1, 5000),
 	                                                       telemetry::unit("delayMs", "ms"));
@@ -116,14 +141,15 @@ struct telemetry::reflection::TypeReflection<bench::Request> {
 
 template<>
 struct telemetry::reflection::TypeReflection<bench::Reading> {
-	static constexpr auto limits = telemetry::memberLimits(telemetry::range("voltage", 0, 300),
-	                                                       telemetry::unit("voltage", "V"));
+	static constexpr auto limits =
+	    telemetry::memberLimits(telemetry::range("voltage", 0, 300),
+	                            telemetry::unit("voltage", "V"), telemetry::decimals("voltage", 1));
 };
 
 namespace bench {
 inline constexpr ts::Model model{ts::group(
     "bench", ts::field("Config", config), ts::field("Plain", plain),
-    ts::field("Gain", gain).range(0, 10).unit("V/V").defaultValue(1).step(0.25),
+    ts::field("Gain", gain).range(0, 10).unit("V/V").defaultValue(1).step(0.25).decimals(2),
     ts::field("Taps", taps).range(-512, 511).defaultValue(std::array<std::int16_t, 4>{1, 2, 3, 4}),
     ts::field("Mode", mode).defaultValue(Mode::Run),
     ts::field("Enabled", enabled).defaultValue(true),
@@ -131,20 +157,40 @@ inline constexpr ts::Model model{ts::group(
         .range(1u, std::numeric_limits<std::uint64_t>::max())
         .unit("counts")
         .step(10u),
-    ts::field("Tiny", std::cref(tiny)).unit("dB"), ts::command<&start>("Start"),
-    ts::service<&measure>("Measure"))};
+    ts::field("Tiny", std::cref(tiny)).unit("dB"), ts::field("Ratio", ratio).decimals(9),
+    ts::field("Curve", curve).decimals(0).unit("V"),
+    ts::command<&start>("Start").ask("The motor turns: 50\u00a0Hz at once."),
+    ts::command<&stop>("Stop").ask(), ts::command<&stop>("Halt"),
+    ts::service<&measure>("Measure").ask("Ten seconds without readings."))};
 
-// The same Fields without one option: the descriptor's identity covers limits.
+// The same Fields without one option: the descriptor's identity covers limits. What
+// is asked before a Command stays: it is no limit of a value.
 inline constexpr ts::Model plainModel{ts::group(
     "bench", ts::field("Config", config), ts::field("Plain", plain), ts::field("Gain", gain),
     ts::field("Taps", taps), ts::field("Mode", mode), ts::field("Enabled", enabled),
-    ts::field("Big", big), ts::field("Tiny", std::cref(tiny)), ts::command<&start>("Start"),
-    ts::service<&measure>("Measure"))};
+    ts::field("Big", big), ts::field("Tiny", std::cref(tiny)), ts::field("Ratio", ratio),
+    ts::field("Curve", curve),
+    ts::command<&start>("Start").ask("The motor turns: 50\u00a0Hz at once."),
+    ts::command<&stop>("Stop").ask(), ts::command<&stop>("Halt"),
+    ts::service<&measure>("Measure").ask("Ten seconds without readings."))};
+
+// And without the questions: they are part of the identity too.
+inline constexpr ts::Model silentModel{ts::group(
+    "bench", ts::field("Config", config), ts::field("Plain", plain), ts::field("Gain", gain),
+    ts::field("Taps", taps), ts::field("Mode", mode), ts::field("Enabled", enabled),
+    ts::field("Big", big), ts::field("Tiny", std::cref(tiny)), ts::field("Ratio", ratio),
+    ts::field("Curve", curve), ts::command<&start>("Start"), ts::command<&stop>("Stop"),
+    ts::command<&stop>("Halt"), ts::service<&measure>("Measure"))};
+
+inline constexpr ts::Model aroundModel{ts::group("bench", ts::field("Around", around))};
 
 inline constexpr ts::descriptor::Descriptor descriptor{model};
+inline constexpr ts::descriptor::Descriptor aroundDescriptor{aroundModel};
 inline constexpr ts::descriptor::Descriptor plainDescriptor{plainModel};
+inline constexpr ts::descriptor::Descriptor silentDescriptor{silentModel};
 inline constexpr auto bytes = ts::descriptor::packDescriptor<descriptor>();
 inline constexpr auto plainBytes = ts::descriptor::packDescriptor<plainDescriptor>();
+inline constexpr auto aroundBytes = ts::descriptor::packDescriptor<aroundDescriptor>();
 } // namespace bench
 
 static int checks = 0;
@@ -168,6 +214,20 @@ static T read(std::span<const std::byte> bytes)
 	return value;
 }
 
+// A description as a device that does not pack it serves it: piece by piece, as it is asked for.
+template<class Descriptor>
+static std::vector<std::byte> streamed(const Descriptor& descriptor, std::size_t piece)
+{
+	std::vector<std::byte> bytes, part(piece);
+	for (;;) {
+		const auto read = descriptor.read(bytes.size(), part);
+		bytes.insert(bytes.end(), part.begin(),
+		             part.begin() + static_cast<std::ptrdiff_t>(read.written));
+		if (read.eof || read.written == 0)
+			return bytes;
+	}
+}
+
 static std::string hex(std::span<const std::byte> bytes)
 {
 	std::string text;
@@ -179,7 +239,7 @@ static std::string hex(std::span<const std::byte> bytes)
 	return text;
 }
 
-// One path's limits as a line: path, range bytes, unit, default bytes, step.
+// One path's limits as a line: path, range bytes, unit, default bytes, step, decimals.
 static std::string line(std::string_view path, const rt::ValueLimits& limits)
 {
 	std::string text{path};
@@ -192,6 +252,8 @@ static std::string line(std::string_view path, const rt::ValueLimits& limits)
 	text += " step=" + (limits.hasStep() ? std::to_string(static_cast<int>(limits.number)) + ":" +
 	                                           hex(limits.step)
 	                                     : std::string{"-"});
+	text += " decimals=" + (limits.hasDecimals() ? std::to_string(static_cast<int>(limits.decimals))
+	                                             : std::string{"-"});
 	return text;
 }
 
@@ -267,6 +329,20 @@ int main(int argc, char** argv)
 	check(bench::descriptor.fingerprint() != bench::plainDescriptor.fingerprint() &&
 	          bench::bytes.size() > bench::plainBytes.size(),
 	      "limits are part of the descriptor's bytes and identity");
+	check(at("bench/Gain").value.decimals == 2 && at("bench/Ratio").value.decimals == 9 &&
+	          at("bench/Ratio").value.hasDecimals() && !at("bench/Ratio").value.empty() &&
+	          !at("bench/Ratio").value.hasRange(),
+	      "a Field's decimals, beside other options and alone");
+	check(at("bench/Curve").value.decimals == 0 && at("bench/Curve[1]").value.decimals == 0 &&
+	          at("bench/Curve[1]").value.unit == "V",
+	      "an array Field's decimals are every element's, and none is a number too");
+	check(at("bench/Config.gains").value.decimals == 2 &&
+	          at("bench/Config.gains[2]").value.decimals == 2 &&
+	          at("bench/Config.setpoint").value.decimals == 0 &&
+	          reply("voltage").value.decimals == 1,
+	      "a member's decimals: an array's, a double's and a reply's");
+	check(at("bench/Config.rateHz").value.decimals == -1 && !at("bench/Big").value.hasDecimals(),
+	      "decimals that are not said");
 	const auto rate = at("bench/Config.rateHz").value;
 	check(rate.number == ts::ScalarCode::U32 && read<std::uint32_t>(rate.low) == 100 &&
 	          read<std::uint32_t>(rate.high) == 10000 && rate.unit == "Hz" &&
@@ -357,6 +433,40 @@ int main(int argc, char** argv)
 	check(service && reply("voltage") && reply("voltage").value.empty(),
 	      "TELEMETRY_VALUE_LIMITS=0: nothing in a reply");
 #endif
+	const std::vector<std::byte> packed{bench::bytes.begin(), bench::bytes.end()};
+	bool alike = true;
+	for (std::size_t piece = 1; piece < 40; ++piece)
+		alike = alike && streamed(bench::descriptor, piece) == packed;
+	check(alike, "read piece by piece, of any size, it is the packed one");
+	auto first = std::make_unique<std::remove_const_t<decltype(bench::descriptor)>>(bench::model);
+	const auto copy = *first;
+	std::memset(static_cast<void*>(first.get()), 0xa5, sizeof *first);
+	check(streamed(copy, 7) == packed,
+	      "made at run time it is the same, and a copy stands by itself");
+	check(
+	    bench::plainDescriptor.fingerprint() != bench::silentDescriptor.fingerprint(),
+	    "what is asked before a Command is part of the identity, whatever TELEMETRY_VALUE_LIMITS");
+	const auto asked = [&](std::string_view path) {
+		return schema.askBefore(path);
+	};
+	check(asked("bench/Start") && asked("bench/Start").value &&
+	          asked("bench/Start").value.text == "The motor turns: 50\u00a0Hz at once.",
+	      "a Command that asks, and its sentence");
+	check(asked("bench/Stop").value.asks && asked("bench/Stop").value.text.empty(),
+	      "a Command that asks without a sentence");
+	check(asked("bench/Halt") && !asked("bench/Halt").value, "a Command that does not ask");
+	check(service && schema.askBefore(*service).text == "Ten seconds without readings.",
+	      "a Service that asks");
+	check(asked("bench/Gain") && !asked("bench/Gain").value &&
+	          asked("bench/Nothing").status == rt::Status::InvalidPath,
+	      "a Field does not ask, and a path that names nothing");
+	Workspace other;
+	const auto around = rt::RuntimeSchema::parse(bench::aroundBytes, other.schema);
+	check(
+	    around && around.schema.limits("bench/Around.behind") &&
+	        read<std::uint8_t>(around.schema.limits("bench/Around.behind").value.defaultValue) ==
+	            (TELEMETRY_VALUE_LIMITS ? 4 : 0),
+	    "a struct whose member has no members: its default has no byte, and the next one is found");
 	check(reply("") && reply("").value.empty() && reply("samples") &&
 	          reply("samples").value.empty(),
 	      "a type on its own, and a member without limits: empty");
@@ -401,6 +511,9 @@ int main(int argc, char** argv)
 		                         "bench/Enabled",
 		                         "bench/Big",
 		                         "bench/Tiny",
+		                         "bench/Ratio",
+		                         "bench/Curve",
+		                         "bench/Curve[1]",
 		                         "bench/Start",
 		                         "bench/Start.delayMs"})
 			std::fprintf(out, "%s\n", line(path, at(path).value).c_str());
@@ -410,6 +523,15 @@ int main(int argc, char** argv)
 		for (const auto* member :
 		     {"voltage", "phase", "phase[1]", "phase[1].trim", "phase[0].armed", "samples"})
 			std::fprintf(out, "%s\n", line(member, reply(member).value).c_str());
+		std::fclose(out);
+	}
+	// One line a Command or a Service: its path, whether it asks, the sentence.
+	if (FILE* out = std::fopen((base + "asks.txt").c_str(), "wb")) {
+		for (const auto* path : {"bench/Start", "bench/Stop", "bench/Halt", "bench/Measure"}) {
+			const auto ask = asked(path).value;
+			std::fprintf(out, "%s\t%d\t%.*s\n", path, ask.asks ? 1 : 0,
+			             static_cast<int>(ask.text.size()), ask.text.data());
+		}
 		std::fclose(out);
 	}
 	std::printf("Value limits producer: %d checks, %d failures\n", checks, failures);

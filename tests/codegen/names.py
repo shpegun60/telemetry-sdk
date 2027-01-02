@@ -155,8 +155,15 @@ def _options(schema, endpoint):
     """What the device declares for a Field's own value, from the constants beside the Field."""
     constants = f"::{schema.namespace}::{endpoint.group}::{endpoint.symbol}_::"
     options = {"range": f"range({constants}range.low, {constants}range.high)", "unit": f"unit({constants}unit)",
-               "default": f"defaultValue({constants}defaultValue)", "step": f"step({constants}step)"}
+               "default": f"defaultValue({constants}defaultValue)", "step": f"step({constants}step)",
+               "decimals": f"decimals({constants}decimals)"}
     return "".join("." + options[limit] for limit in schema.field_limits(endpoint))
+
+
+def _asked(schema, endpoint):
+    """.ask() with the sentence of a Command or a Service that asks the person first."""
+    ask = schema.ask(endpoint)
+    return "" if ask is None else f".ask({_string(ask)})"
 
 
 def _binding(schema, endpoint):
@@ -168,7 +175,8 @@ def _binding(schema, endpoint):
         return f"ts::field<&get<{value}>{setter}>({name})" + _options(schema, endpoint)
     request = _type(schema, endpoint.request_type) if endpoint.request_type else None
     if endpoint.category == 2:
-        return f"ts::command<&commandWith<{request}>>({name})" if request else f"ts::command<&command>({name})"
+        return (f"ts::command<&commandWith<{request}>>({name})" if request else
+                f"ts::command<&command>({name})") + _asked(schema, endpoint)
     response = _type(schema, endpoint.response_type) if endpoint.response_type else None
     if request and response:
         target = f"serviceWith<{request}, {response}>"
@@ -178,7 +186,7 @@ def _binding(schema, endpoint):
         target = f"serviceReturn<{response}>"
     else:
         target = "serviceVoid"
-    return f"ts::service<&{target}>({name})"
+    return f"ts::service<&{target}>({name})" + _asked(schema, endpoint)
 
 
 REBUILD_PRELUDE = """#include <telemetry/Telemetry.hpp>

@@ -588,14 +588,14 @@ private:
 			if (good() && row.attributes()) {
 				item.attributeOffset = row.areaOffset();
 				item.attributeBytes = row.areaBytes();
-				// Range, Unit and Default describe a struct's members; on an
-				// Enum or Array record they are refused.
+				// Range, Unit and the others of a value describe a struct's members;
+				// on an Enum or Array record they are refused.
 				const auto area = bytes_.subspan(item.attributeOffset, item.attributeBytes);
 				const detail::LimitTypes tables{ws_.types_.first(index + 1),
 				                                ws_.members_.first(memberPos),
 				                                ws_.enums_.first(enumPos)};
 				require(item.kind == TypeKind::Struct ? detail::validStructArea(tables, item, area)
-				                                      : !detail::holdsLimitTags(area),
+				                                      : detail::validPlainArea(area),
 				        ParseError::Record);
 			}
 		}
@@ -818,13 +818,14 @@ private:
 						item.attributeOffset = row.areaOffset();
 						item.attributeBytes = row.areaBytes();
 						// A Field's own limits fit its type; a Command or a Service
-						// carries none (its arguments' ride on the request struct).
+						// carries none (its arguments' ride on the request struct), but
+						// may say that the person is asked before it is called.
 						const auto area = bytes_.subspan(item.attributeOffset, item.attributeBytes);
 						const detail::LimitTypes tables{ws_.types_.first(required_.types),
 						                                ws_.members_.first(required_.members),
 						                                ws_.enums_.first(required_.enumEntries)};
 						require(c == 0 ? detail::validFieldArea(tables, item.typeId, area)
-						               : !detail::holdsLimitTags(area),
+						               : detail::validCallArea(area),
 						        ParseError::Record);
 					}
 					// Endpoint names of a tree are path segments too.

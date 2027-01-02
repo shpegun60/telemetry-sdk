@@ -344,6 +344,19 @@ device.pid.Loop.write(this, {1, 2, 3});
         files["Pump.qml"] = 'TelemetrySession { types: "" }\n'
         self.assertEqual(self.said(files, room(), hall=(hall, None)), {"Main.qml": {2: [lacks("room/Pressure")]}})
 
+    def test_a_command_that_asks_now(self):
+        """A program that calls it has to ask first; how many decimals are shown is nothing a program has to do."""
+        def described(ask, decimals):
+            return limits.tree([], [("motor", 0, [(10, "Speed", 1, limits.declared(10, decimals=decimals))],
+                                     [(0, "Reset", *ask), (0, "Start")], [])], True)
+        files = {"Main.qml": 'A { path: "motor/Speed" }\nCall { path: "motor/Reset" }\nCall { path: "motor/Start" }\n',
+                 "Panel.cpp": 'void f(Device& device) { device.motor.Reset(); device.motor.Start(); }\n'
+                              'auto reset = device.endpoint("motor/Reset");\n'}
+        asks = 'motor/Reset asks before it runs now: "Everything stops."'
+        self.assertEqual(self.said(files, described(("Everything stops.",), 1), described((), 2)),
+                         {"Main.qml": {2: [asks]}, "Panel.cpp": {1: [asks], 2: [asks]}})
+        self.assertEqual(self.said(files, described((), 1), described((), 2)), {})
+
     def test_a_description_that_is_none(self):
         """The types cannot be made of it; the error is said there, and this ends quietly."""
         self.assertEqual(self.said({"Main.qml": 'Item { path: "a/b" }\n'}, b"TDS3"), {})

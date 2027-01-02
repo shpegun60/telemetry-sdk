@@ -336,7 +336,7 @@ private:
 		return std::array<CommandEntry, staticSize>{{CommandEntry{
 		    detail::ErasedBinding<typename Definitions::BindingType>::context(
 		        std::get<I>(definitions_).binding_),
-		    &invokeOne<Definitions>, std::get<I>(definitions_).name(),
+		    &invokeOne<typename Definitions::Called>, std::get<I>(definitions_).name(),
 		    wireSize<typename Definitions::Request>, requiredScratch<Definitions>}...}};
 	}
 

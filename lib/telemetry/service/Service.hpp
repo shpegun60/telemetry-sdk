@@ -19,6 +19,7 @@
 #pragma once
 
 #include "../reflection/Callable.hpp"
+#include "../detail/Ask.hpp"
 #include "../detail/Binding.hpp"
 #include "../detail/Name.hpp"
 #include "../result/ServiceResult.hpp"
@@ -88,8 +89,10 @@ struct Shape : reflection::EndpointTraits<reflection::EndpointKind::Service, Sig
 // Public methods:
 // - ServiceDefinition(): Bind named operation.
 // - name(): Borrow endpoint name.
+// - ask(): Have the person asked before a client calls it.
+// - askArea(): Borrow the descriptor attribute of that.
 // - call(): Invoke native service.
-template<class Binding>
+template<class Binding, class Asked = detail::NoAsk>
 class ServiceDefinition {
 	using Shape = service_detail::Shape<typename Binding::Signature>;
 
@@ -100,13 +103,38 @@ public:
 	using Result = std::conditional_t<borrowsResponse, BorrowedServiceResult<Response>,
 	                                  ServiceResult<Response>>;
 
-	constexpr ServiceDefinition(detail::Name name, Binding binding) noexcept
-	    : name_(name), binding_(binding)
+	static constexpr bool asks = Asked::written;
+
+	constexpr ServiceDefinition(detail::Name name, Binding binding, Asked ask = {}) noexcept
+	    : name_(name), binding_(binding), ask_(ask)
 	{} // detail::Name already validated the borrowed metadata.
 
 	[[nodiscard]] constexpr const char* name() const noexcept
 	{
 		return name_;
+	}
+
+	// A client asks the person before it calls this: with the sentence given, at most
+	// 120 bytes of UTF-8, or without one. It guards against a slip of the hand and is no lock:
+	// a call that comes is carried out, and a Modbus master is not asked. Where
+	// the device must refuse, its own code does. May still change.
+	[[nodiscard]] constexpr auto ask() const noexcept
+	{
+		return ask("");
+	}
+
+	template<std::size_t Size>
+	[[nodiscard]] constexpr auto ask(const char (&text)[Size]) const noexcept
+	{
+		using Asking = decltype(detail::askOf(text));
+		return ServiceDefinition<Binding, Asking>{detail::Name{name_}, binding_,
+		                                          detail::askOf(text)};
+	}
+
+	// The attribute area of the endpoint's record; empty without ask().
+	[[nodiscard]] constexpr std::span<const std::byte> askArea() const noexcept
+	{
+		return ask_.area();
 	}
 
 	[[nodiscard]] Result call() const noexcept
@@ -129,6 +157,8 @@ private:
 	friend class ServiceTable;
 
 	using BindingType = Binding;
+	// What is called is the same with ask() and without, so its code is made once.
+	using Called = ServiceDefinition<Binding>;
 
 	template<class... Args>
 	[[nodiscard]] Result callResolved(Args&&... args) const noexcept
@@ -166,7 +196,16 @@ private:
 
 	const char* name_;
 	Binding binding_;
+	[[no_unique_address]] Asked ask_;
 };
+
+namespace service_detail {
+template<class T>
+inline constexpr bool isDefinition = false;
+
+template<class Binding, class Asked>
+inline constexpr bool isDefinition<ServiceDefinition<Binding, Asked>> = true;
+} // namespace service_detail
 
 // Template-target forms keep the exact function/method in the binding type.
 template<auto Target>

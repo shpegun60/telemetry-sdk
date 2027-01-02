@@ -46,13 +46,15 @@ export interface ValueRange {
     readonly low: number | bigint;
     readonly high: number | bigint;
 }
-/** The range, unit and default a device declares for a value; each absent when not declared. */
+/** What a device declares for a value: range, unit, default and more; each absent when not declared. */
 export interface ValueLimits {
     readonly range?: ValueRange;
     /** UTF-8, at most 32 bytes. */
     readonly unit?: string;
     /** The increment an editor moves the value by; above zero (VL-2). */
     readonly step?: number | bigint;
+    /** How many digits behind the point to show of a float, 0 to 9. The value is whole. May still change. */
+    readonly decimals?: number;
     /** Decoded as decodeValue decodes the value's type. */
     readonly defaultValue?: unknown;
 }
@@ -99,6 +101,12 @@ export interface RuntimeField extends EndpointBase, ValueLimits {
 }
 export interface RuntimeCommand extends EndpointBase {
     readonly requestTypeId: number;
+    /**
+     * Present when the person is to be asked before this is called: the device's sentence, or ''. It guards
+     * against a slip of the hand and is no lock: nothing here asks, and the device carries out a call that
+     * comes. May still change.
+     */
+    readonly ask?: string;
 }
 export interface RuntimeService extends RuntimeCommand {
     readonly responseTypeId: number;

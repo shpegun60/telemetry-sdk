@@ -1,4 +1,4 @@
-"""The units, ranges, steps and defaults a device declares, as constants of the generated code.
+"""The units, ranges, steps, decimals and defaults a device declares, as constants of the generated code.
 
 Only what is declared becomes a constant: no empty unit, no limits of the type.
 Nothing generated checks a value against one; the device's setter decides.
@@ -6,7 +6,7 @@ A device that declares none gets the files it got before.
 
 C++ puts them beside the value, in a struct of its name and an underscore:
 Gain_::unit beside the Field Gain, Config::rateHz_::range beside the member
-rateHz. JS and TS put them in a module of their own, device.limits, under the
+rateHz; and Reset_::ask beside a Command that asks the person first. JS and TS put them in a module of their own, device.limits, under the
 names device.js uses, so a program that does not import it carries none.
 
 naming.identifier() strips underscores from both ends of a device's own names.
@@ -16,7 +16,8 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 """
 import json
 
-from ..values import ARRAY, ENUM, F32, F64, INFINITY, SCALAR, STRUCT, innermost, limits_text, number_text, number_type
+from ..values import (ARRAY, ENUM, F32, F64, INFINITY, SCALAR, STRUCT, ask_text, innermost, limits_text, number_text,
+                      number_type, visible)
 
 
 def _finite(value):
@@ -36,10 +37,21 @@ def cpp_constants(schema, type_id, limits, name, scope, pad=""):
         rows.append(f"std::string_view unit{{{_cpp_text(limits['unit'])}}};")
     if "step" in limits:
         rows.append(f"{number} step = {_cpp(schema, number_type(schema.types, type_id), limits['step'], scope)};")
+    if "decimals" in limits:
+        rows.append(f"int decimals = {limits['decimals']};")
     if "default" in limits:
         value, name_of = _cpp(schema, type_id, limits["default"], scope), f"{scope}Type_{type_id}"
         aggregate = value.startswith(name_of + "{")
         rows.append(f"{name_of} defaultValue" + (value[len(name_of):] if aggregate else " = " + value) + ";")
+    return _cpp_struct(rows, name, pad)
+
+
+def cpp_ask(ask, name):
+    """`struct <name>_` of a Command or a Service that asks the person first: the sentence, maybe empty."""
+    return _cpp_struct([] if ask is None else [f"std::string_view ask{{{_cpp_text(ask)}}};"], name, "")
+
+
+def _cpp_struct(rows, name, pad):
     if not rows:
         return ""
     return (f"{pad}struct {name}_ {{\n" + "".join(f"{pad}    static constexpr {row}\n" for row in rows) +
@@ -123,7 +135,16 @@ def _js(schema, type_id, value):
 
 def web_comment(schema, type_id, limits, where=""):
     """The declared limits as the comment an editor shows with the member or the Field in device.ts."""
-    text = limits_text(schema.types, type_id, limits)
+    return _declared(limits_text(schema.types, type_id, limits), where)
+
+
+def web_ask_comment(ask, where):
+    """The same for a Command or a Service that asks the person first."""
+    text = visible(ask_text(ask))
+    return _declared("asks before it runs" + (": " + text if ask else "") if text else "", where)
+
+
+def _declared(text, where):
     if not text:
         return ""
     return "/** Declared: " + text.replace("*/", "*\\/") + f". Constants: device.limits.js{where}. */"
@@ -166,6 +187,8 @@ class _Web:
             fields.append(("unit", _quote(limits["unit"]), "string"))
         if "step" in limits:
             fields.append(("step", _js(self.schema, number, limits["step"]), f"_api.Type_{number}"))
+        if "decimals" in limits:
+            fields.append(("decimals", str(limits["decimals"]), "number"))
         if "default" in limits:
             fields.append(("defaultValue", _js(self.schema, type_id, limits["default"]), f"_api.Type_{type_id}"))
         inner, _ = innermost(self.types, type_id)
@@ -175,14 +198,16 @@ class _Web:
                 "Readonly<{" + "; ".join(f"{key}: {kind}" for key, _, kind in fields) + "}>")
 
     def endpoint(self, endpoint):
-        """A struct Field is its members; a Command and a Service have them under request and response."""
+        """A struct Field is its members; a Command and a Service have them under request and response, beside ask."""
         if endpoint.category == 1:
             limits, inner = self.schema.field_limits(endpoint), innermost(self.types, endpoint.value_type)[0]
             if self.types[endpoint.value_type]["kind"] == STRUCT:
                 return self.struct(inner) if self.declares(inner) else None
             return self.value(endpoint.value_type, limits) if limits or self.declares(inner) else None
-        sides = [(key, *self.struct(type_id)) for key, type_id in
-                 (("request", endpoint.request_type), ("response", endpoint.response_type)) if self.declares(type_id)]
+        ask = self.schema.ask(endpoint)
+        sides = [] if ask is None else [("ask", _quote(ask), "string")]
+        sides += [(key, *self.struct(type_id)) for key, type_id in
+                  (("request", endpoint.request_type), ("response", endpoint.response_type)) if self.declares(type_id)]
         return ("{" + ", ".join(f"{key}: {value}" for key, value, _ in sides) + "}",
                 "Readonly<{" + "; ".join(f"{key}: {kind}" for key, _, kind in sides) + "}>") if sides else None
 
@@ -213,7 +238,8 @@ class _Web:
         return [(type_id, *rows[type_id]) for type_id in sorted(rows)]
 
 
-ABOUT = """// What the device declares for its values: ranges, units, steps and defaults. SPDX-License-Identifier: MIT.
+ABOUT = """// What the device declares for its values: ranges, units, steps, decimals, defaults. SPDX-License-Identifier: MIT.
+// And what a person is asked before a Command is called: your program asks, nothing here does.
 // Under the names device.js uses, and only where declared. Advice: nothing generated checks a value against it.
 """
 

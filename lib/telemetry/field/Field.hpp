@@ -369,6 +369,19 @@ public:
 		return withLimits(limits);
 	}
 
+	// How many digits behind the point are shown of the Field, 0 to 9, for a
+	// float, a double or an array of them (every element). A word to whoever
+	// shows it: what is read, sent, judged and recorded is the whole number.
+	// Unlike the other options it makes the Field another type, so that a Field
+	// without it takes no byte for it: one array does not take a Field with
+	// decimals() and one without. May still change.
+	[[nodiscard]] constexpr auto decimals(int count) const noexcept
+	{
+		static_assert(limits_detail::fractional<Value>,
+		              "decimals() takes a Field of a float, a double or an array of them");
+		return withLimits(startLimits().withDecimals(limits_detail::decimalsOf(count)));
+	}
+
 	// The Field's default, offered by a client as Reset to default; inside
 	// the range when there is one. A number is converted exactly; an enum,
 	// a bool or an array is given as the Field's own type.

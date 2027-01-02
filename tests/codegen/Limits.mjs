@@ -18,7 +18,7 @@ const {parseDescriptor, TypeKind} =
 const model = parseDescriptor(new Uint8Array(fs.readFileSync(descriptorPath)));
 const symbols =
     JSON.parse(fs.readFileSync(manifestPath, 'utf8')).generated_symbol_mapping.endpoints;
-const parts = [ 'range', 'unit', 'step', 'defaultValue' ];
+const parts = [ 'range', 'unit', 'step', 'decimals', 'defaultValue' ];
 let checks = 0, declared = 0;
 
 // deepStrictEqual compares by Object.is: NaN equals itself and -0 is not 0.
@@ -107,7 +107,13 @@ for (const row of symbols) {
 		const sides =
 		    [ [ 'request', from.requestTypeId ], [ 'response', from.responseTypeId ] ].filter(
 		        ([, typeId ]) => typeId && holds(typeId));
-		equal(Object.keys(node ?? {}), sides.map(([ side ]) => side), where);
+		const asks = from.ask !== undefined;
+		equal(Object.keys(node ?? {}), [...(asks ? [ 'ask' ] : []), ...sides.map(([ side ]) => side) ],
+		      where);
+		if (asks) {
+			equal(node.ask, from.ask, where + ' ask');
+			++declared;
+		}
 		for (const [side, typeId] of sides)
 			struct(node[side], model.types[typeId], where + '.' + side);
 	}

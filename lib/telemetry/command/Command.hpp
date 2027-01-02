@@ -18,6 +18,7 @@
 #define TELEMETRY_COMMAND_COMMAND_HPP
 #pragma once
 
+#include "../detail/Ask.hpp"
 #include "../detail/Binding.hpp"
 #include "../detail/Name.hpp"
 #include <telemetry/result/EndpointStatus.hpp>
@@ -35,8 +36,10 @@ class CommandTable;
 // Public methods:
 // - CommandDefinition(): Bind named operation.
 // - name(): Borrow endpoint name.
+// - ask(): Have the person asked before a client calls it.
+// - askArea(): Borrow the descriptor attribute of that.
 // - call(): Invoke native command.
-template<class Binding>
+template<class Binding, class Asked = detail::NoAsk>
 class CommandDefinition {
 	using Shape =
 	    reflection::EndpointTraits<reflection::EndpointKind::Command, typename Binding::Signature>;
@@ -53,13 +56,38 @@ public:
 	              "Command request must be an aggregate struct or void: put a single value in a "
 	              "struct of its own");
 
-	constexpr CommandDefinition(detail::Name name, Binding binding) noexcept
-	    : name_(name), binding_(binding)
+	static constexpr bool asks = Asked::written;
+
+	constexpr CommandDefinition(detail::Name name, Binding binding, Asked ask = {}) noexcept
+	    : name_(name), binding_(binding), ask_(ask)
 	{} // detail::Name already validated the borrowed metadata.
 
 	[[nodiscard]] constexpr const char* name() const noexcept
 	{
 		return name_;
+	}
+
+	// A client asks the person before it calls this: with the sentence given, at most
+	// 120 bytes of UTF-8, or without one. It guards against a slip of the hand and is no lock:
+	// a Command that comes is carried out, and a Modbus master is not asked. Where
+	// the device must refuse, its own code does. May still change.
+	[[nodiscard]] constexpr auto ask() const noexcept
+	{
+		return ask("");
+	}
+
+	template<std::size_t Size>
+	[[nodiscard]] constexpr auto ask(const char (&text)[Size]) const noexcept
+	{
+		using Asking = decltype(detail::askOf(text));
+		return CommandDefinition<Binding, Asking>{detail::Name{name_}, binding_,
+		                                          detail::askOf(text)};
+	}
+
+	// The attribute area of the endpoint's record; empty without ask().
+	[[nodiscard]] constexpr std::span<const std::byte> askArea() const noexcept
+	{
+		return ask_.area();
 	}
 
 	[[nodiscard]] telemetry::CommandResult call() const noexcept
@@ -81,6 +109,8 @@ private:
 	template<class... Definitions>
 	friend class CommandTable;
 	using BindingType = Binding;
+	// What is called is the same with ask() and without, so its code is made once.
+	using Called = CommandDefinition<Binding>;
 
 	// Check and invoke the same selected target. Rebinding or destroying the
 	// referenced owner/slot during this interval is an application violation.
@@ -100,6 +130,7 @@ private:
 
 	const char* name_;
 	Binding binding_;
+	[[no_unique_address]] Asked ask_;
 };
 
 template<auto Target>
