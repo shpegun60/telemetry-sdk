@@ -644,14 +644,15 @@ public:
 			header_.fieldAreas = fieldAreas_.areas;
 		}
 		if constexpr (asks) {
+			// Each place of the two tables is written, an empty one too: GCC 13 cannot read the
+			// others at compile time. So both families are visited when one of them asks.
 			AskAreas areas{};
-			if constexpr (commandAsks != 0)
+			if constexpr (CommandShape::endpoints != 0)
 				model.commands().forEach(detail::AskAreaWriter{areas.data()});
-			if constexpr (serviceAsks != 0)
+			if constexpr (ServiceShape::endpoints != 0)
 				model.services().forEach(
 				    detail::AskAreaWriter{areas.data() + CommandShape::endpoints});
 			const auto types = emittedTypeAttributes();
-			// Each one is written, an empty one too: GCC 13 cannot read the others at compile time.
 			std::size_t next = 0;
 			for (; next < Registry::typeCount; ++next)
 				askAreas_.areas[next] =

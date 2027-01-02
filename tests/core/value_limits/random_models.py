@@ -3,7 +3,7 @@
 
 Each model is a tree of groups with Fields of numbers, bools, enums, arrays, nested arrays and structs, on
 variables, read-only or as a setting, with range(), unit(), defaultValue(), step() and decimals() in any order
-and some written twice; the structs say limits of their members; some groups have a Command that asks. What the C++ descriptor carries has to be, byte for
+and some written twice; the structs say limits of their members; some groups have a Command or a Service, which ask or do not. What the C++ descriptor carries has to be, byte for
 byte, what this file makes of the same choices. The models are only compiled: marked() puts a packed
 descriptor into the object file behind a mark, and marks() finds it there.
 Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
@@ -291,10 +291,12 @@ def make_batch(seed, first, count):
                 form, kind, area = make_field(rng, own, 'v%d_%d' % (index, len(fields)), kinds, out)
                 fields.append((path + '/' + own, kind, area))
                 items.append(form)
-            if rng.random() < 0.4:
-                text = rng.choice([None, '', 'Sure?', 'The pump stops: 0 \u00b0C.', 'x' * 120])
-                items.append('ts::command<&done>("call")%s' % ('' if text is None else '.ask("%s")' % text))
-                fields.append((path + '/call', None, () if text is None else ((5, text.encode()),)))
+            # Each asks or not for itself: a Command that does beside a Service that does not, and the other way.
+            for form, own in (('ts::command<&done>("%s")', 'call'), ('ts::service<&done>("%s")', 'serve')):
+                if rng.random() < 0.4:
+                    text = rng.choice([None, None, '', 'Sure?', 'The pump stops: 0 \u00b0C.', 'x' * 120])
+                    items.append(form % own + ('' if text is None else '.ask("%s")' % text))
+                    fields.append((path + '/' + own, None, () if text is None else ((5, text.encode()),)))
             inner = [group('g%d' % number, path + '/g%d' % number, depth + 1)
                      for number in range(rng.randint(0, 2) if depth < 3 else 0)]
             rows = [*items, *inner]
@@ -321,7 +323,7 @@ def compare(data, fields):
     """How many attribute areas a descriptor has as they have to be; anything else is an error."""
     model = parser.parse(data)
     found = {parser.endpoint_path(model, category, item): item.get('attributes', ())
-             for category in (0, 1) for item in model['endpoints'][category]}
+             for category in range(3) for item in model['endpoints'][category]}
     wanted = {path: area for path, _, area in fields}
     assert found == wanted, [(path, found.get(path), wanted.get(path)) for path in found.keys() | wanted.keys()
                              if found.get(path) != wanted.get(path)][:3]

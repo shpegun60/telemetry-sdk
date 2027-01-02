@@ -65,7 +65,7 @@ what the producer writes and what the three decoders read. No board is used.
   A struct without initialisers that gives its defaults as `initial` has the same bytes as one that has them.
 - [`random_models.py`](random_models.py): sixty random Models, compiled - trees of groups with numbers of every
   width, `bool`, enums, arrays, nested arrays and structs with limits of their members, on variables, read-only
-  and as `setting()`, with the options in any order and some written twice, and Commands that ask. Every attribute area of their
+  and as `setting()`, with the options in any order and some written twice, and Commands and Services that ask or do not. Every attribute area of their
   descriptors has to be what an encoder in Python makes of the same choices. On its own it takes `--models`
   and `--seed`.
 
