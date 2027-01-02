@@ -248,16 +248,27 @@ again.sent(0);
 const statuses = (...sequences) =>
     sequences.map(n => again.onPush(sealed(n, [ 1, 2, 3, 4 ])).status);
 equal(statuses(300, 1), [ PushStatus.Ok, PushStatus.Stale ], 'no push of before');
-again.sent(1000); // its lease,
-again.refused();  // which the device that began anew does not know
-again.sent(1000);
+const sent = now => {
+	const length = again.due(now).length;
+	again.sent(now);
+	return length;
+};
+equal(sent(1000), 16 + 12, 'its lease');
+again.refused(); // the device that began anew does not know it
+equal(sent(1000), 16 + 32, 'and gets the list');
 equal(statuses(1, 2, 2), [ PushStatus.Ok, PushStatus.Ok, PushStatus.Stale ], 'after a restart');
 // One of before out of its order: the next are old beside it, and after three the list goes again.
 equal(statuses(900, 3, 4, 5), [ PushStatus.Ok, ...Array(3).fill(PushStatus.Stale) ],
       'out of order');
-equal(again.due(1001)?.length, 16 + 32, 'the whole list');
-again.sent(1001);
+equal(sent(1001), 16 + 32, 'the whole list');
 equal(statuses(6, 7), [ PushStatus.Ok, PushStatus.Ok ], 'and the device is believed');
+// The same three while a lease waits for its answer, and that is a refusal: the watch goes on.
+equal([ sent(2001), ...statuses(5, 5, 5) ], [ 16 + 12, ...Array(3).fill(PushStatus.Stale) ],
+      'old ones beside a lease');
+again.refused();
+equal([ again.running, sent(2001) ], [ true, 16 + 32 ], 'the list goes again');
+again.refused();
+equal([ again.running, again.due(9000) ], [ false, null ], 'and refused, it ends');
 
 const reader = new PushSubscriber();
 reader.start({...every, items : mixed}, session, index, capability);

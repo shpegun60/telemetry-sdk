@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SOURCES = ['lib/telemetry/DeviceSources.cpp']
 FLOOR = 58
-LISTS_FLOOR = 74
+LISTS_FLOOR = 79
 
 
 def main():

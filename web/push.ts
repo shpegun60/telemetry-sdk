@@ -472,8 +472,8 @@ export class PushSubscriber {
 	#lastSequence = 0;
 	#haveSequence = false;
 	#problem = '';
-	// Of a list: how much of it went, whether the last write was its lease, and how many pushes
-	// in a row did not prove to be of it.
+	// Of a list: how much of it went, whether what due() gave last was its lease, and how many
+	// pushes in a row did not prove to be of it.
 	#written = 0;
 	#renewing = false;
 	#misfits = 0;
@@ -545,7 +545,6 @@ export class PushSubscriber {
 	#writeAll(): void
 	{
 		this.#written = 0;
-		this.#renewing = false;
 		this.#misfits = 0;
 		this.#writeDue = true;
 	}
@@ -604,7 +603,8 @@ export class PushSubscriber {
 			                    // An Off subscription carries no period or lease.
 			                    {mode : SubscriptionMode.Off, ids : []} as unknown as Subscription));
 		const end = this.#pieceEnd(list);
-		if (this.#running && end > this.#written)
+		this.#renewing = this.#running && end === this.#written;
+		if (this.#running && !this.#renewing)
 			return this.#packet(list.image.subarray(this.#written, end), this.#written,
 			                    end === list.image.length);
 		// Its lease, by the CRC-32 of the list alone; or a list without items, which ends it.
@@ -653,7 +653,6 @@ export class PushSubscriber {
 		this.#lastWrite = now >>> 0;
 		if (list === null || !this.#running)
 			return;
-		this.#renewing = this.#written === list.image.length;
 		this.#written = this.#pieceEnd(list);
 		this.#writeDue = this.#written < list.image.length;
 		this.#anew ||= !this.#renewing && !this.#writeDue;
