@@ -107,11 +107,12 @@ def main():
             if not device_count or int(device_count[1]) < 500:
                 raise RuntimeError('Maintained MyDevice.hpp checks did not run')
             report['myDeviceChecks'][variant] = int(device_count[1])
-        bench_output = run('bench-runtime', [build / ('nucleo_h7s_bench' + ('.exe' if os.name == 'nt' else ''))])
-        bench_count = re.search(r'NUCLEO bench checks=(\d+) passed', bench_output)
-        if not bench_count or int(bench_count[1]) < 1000:
-            raise RuntimeError('Maintained checks of bench/MyDevice.hpp did not run')
-        report['benchChecks'] = int(bench_count[1])
+        showcase_output = run('showcase-runtime', [
+            build / ('nucleo_h7s_showcase' + ('.exe' if os.name == 'nt' else ''))])
+        showcase_count = re.search(r'NUCLEO showcase checks=(\d+) passed', showcase_output)
+        if not showcase_count or int(showcase_count[1]) < 1000:
+            raise RuntimeError('Maintained checks of showcase/MyDevice.hpp did not run')
+        report['showcaseChecks'] = int(showcase_count[1])
         report.update(checks=int(count[1]), binarySha256=digest(binary),
                       readManyChecks=int(many_count[1]), readManyBinarySha256=digest(many),
                       inputHashesAfter=inputs())

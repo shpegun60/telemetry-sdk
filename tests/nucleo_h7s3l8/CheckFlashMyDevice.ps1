@@ -1,5 +1,5 @@
 # Author: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
-# OFFLINE controls of examples/nucleo_h7s3l8/my_device/FlashMyDevice.bat and of bench/FlashBench.bat,
+# OFFLINE controls of examples/nucleo_h7s3l8/my_device/FlashMyDevice.bat and of showcase/FlashShowcase.bat,
 # which starts the same script for the other device: the programmer is
 # MockHardware.cs over a file, the build is a stand-in. No board, ST-LINK, USB or COM port.
 [CmdletBinding()]
@@ -22,7 +22,7 @@ if ($LASTEXITCODE -ne 0) { throw "The stand-in does not compile: $said" }
 
 # The real folder beside a stand-in of Build.ps1, which leaves what the real one leaves.
 $example = Join-Path $output 'example with a space'
-foreach ($folder in 'my_device', 'bench') {
+foreach ($folder in 'my_device', 'showcase') {
     Copy-Item -LiteralPath (Join-Path $repo "examples\nucleo_h7s3l8\$folder") -Destination (Join-Path $example $folder) -Recurse
 }
 [IO.File]::WriteAllText((Join-Path $example 'Build.ps1'), @'
@@ -131,10 +131,10 @@ try {
 
     Assert-Case $run 'must build the simple example' ($run.Device -eq '' -and $run.Text -like '*Building MyDevice.hpp.*')
 
-    $run = Invoke-Flash 'the-bench' 'pass' "S`r`n" $build '' 'bench\FlashBench.bat'
+    $run = Invoke-Flash 'the-showcase' 'pass' "S`r`n" $build '' 'showcase\FlashShowcase.bat'
     Assert-Written $run $built
-    Assert-Case $run 'must build the bench device' ($run.Device -like '*\bench\MyDevice.hpp' -and $run.Text -like '*Building bench\MyDevice.hpp.*')
-    $run = Invoke-Flash 'put-back-by-the-bench' 'pass' "W`r`n" @($image) '' 'bench\FlashBench.bat'
+    Assert-Case $run 'must build the showcase' ($run.Device -like '*\showcase\MyDevice.hpp' -and $run.Text -like '*Building showcase\MyDevice.hpp.*')
+    $run = Invoke-Flash 'put-back-by-the-showcase' 'pass' "W`r`n" @($image) '' 'showcase\FlashShowcase.bat'
     Assert-Written $run $other
 
     $run = Invoke-Flash 'write-only' 'pass' "w`r`n" ($build + @('-SlowSetterMs', '1000'))

@@ -39,11 +39,11 @@ DEFINES = {
     'examples/nucleo_h7s3l8/tests/Host.cpp': ['', 'TELEMETRY_NUCLEO_READ_MANY=1'],
     'examples/nucleo_h7s3l8/tests/MyDevice.cpp': [
         'TELEMETRY_NUCLEO_MY_DEVICE=1 TELEMETRY_REQUIRE_NOEXCEPT=0 TELEMETRY_NUCLEO_SLOW_SETTER_MS=0 MY_DEVICE_README_LINES=0'],
-    'examples/nucleo_h7s3l8/tests/Bench.cpp': [
+    'examples/nucleo_h7s3l8/tests/Showcase.cpp': [
         'TELEMETRY_NUCLEO_MY_DEVICE=1 TELEMETRY_REQUIRE_NOEXCEPT=0 TELEMETRY_NUCLEO_SLOW_SETTER_MS=0'],
 }
 FOLDERS = {'examples/nucleo_h7s3l8/tests/MyDevice.cpp': ['examples/nucleo_h7s3l8/my_device'],
-           'examples/nucleo_h7s3l8/tests/Bench.cpp': ['examples/nucleo_h7s3l8/bench', 'examples/nucleo_h7s3l8/my_device']}
+           'examples/nucleo_h7s3l8/tests/Showcase.cpp': ['examples/nucleo_h7s3l8/showcase', 'examples/nucleo_h7s3l8/my_device']}
 
 
 def end_of_declaration(text, brace):

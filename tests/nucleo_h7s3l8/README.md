@@ -60,7 +60,7 @@ python -B tests/nucleo_h7s3l8/VerifyReadManyEvidence.py --self-test
 `CheckFlashMyDevice.ps1` double-clicks
 [FlashMyDevice.bat](../../examples/nucleo_h7s3l8/my_device/README.md) for you: the same mock programmer
 over a file, a stand-in for the build, and the keys a person would type. It needs neither ARM tools nor
-ST's package. [FlashBench.bat](../../examples/nucleo_h7s3l8/bench/README.md) starts the same script with
+ST's package. [FlashShowcase.bat](../../examples/nucleo_h7s3l8/showcase/README.md) starts the same script with
 the other device and is tried here too.
 
 ```powershell
@@ -69,7 +69,7 @@ powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass `
   -ExternalOutput "$env:RUNNER_TEMP\flash-my-device-controls"
 ```
 
-The 24 controls: save then write, the same by `FlashBench.bat` with its own device, write only, the right
+The 24 controls: save then write, the same by `FlashShowcase.bat` with its own device, write only, the right
 board beside another one, a saved flash put back by either, ST's package beside its own zip, a build alone;
 and with the flash left as it was every other answer than S or W, another board, no board, two boards,
 another chip, another board when asked again, a flash that cannot be read or is read short, code that does

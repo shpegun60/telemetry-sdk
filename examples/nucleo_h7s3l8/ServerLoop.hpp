@@ -22,13 +22,15 @@ enum class Action {
 	Sent,
 	Refused,
 	TxFailed,
-	Capacity
+	Capacity,
+	Pushed
 };
 
 // Caller drives RX and endpoint.poll first, then invokes step() from exactly
 // one loop. No dequeue, Model call or fresh LIST can overtake a physical TX
-// borrow, an unreclaimed COBS lease, or a pending reply. Endpoint and serial
-// outlive this object. There is no independent execution queue here.
+// borrow, an unreclaimed COBS lease, or a pending reply. Values that go out by
+// themselves go the same way, and only when no request waits. Endpoint and
+// serial outlive this object. There is no independent execution queue here.
 template<class Serial, class Endpoint>
 class ServerLoop {
 public:
@@ -37,8 +39,10 @@ public:
 
 	[[nodiscard]] Action step(std::uint32_t now) noexcept
 	{
-		if (serial_.tx_busy() || endpoint_.tx_active())
+		if (serial_.tx_busy() || endpoint_.tx_active()) {
+			(void)protocol_.push(reply_, now, false); // one that is due now waits
 			return Action::Busy;
+		}
 		if (pending_) {
 			const auto result = endpoint_.send(pending_);
 			if (result == wire::SendResult::Sent)
@@ -49,21 +53,29 @@ public:
 			return Action::TxFailed; // never replay a failed UART transfer
 		}
 		auto packet = endpoint_.pop_packet();
-		if (!packet)
-			return Action::Idle;
+		if (!packet) {
+			const auto pushed = protocol_.push(reply_, now, true);
+			return pushed == 0 ? Action::Idle : prepare(pushed, Action::Pushed);
+		}
 		const auto bytes = packet.data();
 		const auto written = protocol_.dispatch(
 		    {reinterpret_cast<const std::byte*>(bytes.data()), bytes.size()}, reply_, now);
 		if (!written)
 			return Action::Refused;
-		pending_ = endpoint_.make_message(written);
-		if (!pending_ ||
-		    !pending_.append_bytes({reinterpret_cast<const std::uint8_t*>(reply_.data()), written}))
-			return Action::Capacity;
-		return Action::Dispatched;
+		return prepare(written, Action::Dispatched);
 	}
 
 private:
+	// What stands in reply_ goes out with the next pass.
+	[[nodiscard]] Action prepare(std::size_t bytes, Action done) noexcept
+	{
+		pending_ = endpoint_.make_message(bytes);
+		if (!pending_ ||
+		    !pending_.append_bytes({reinterpret_cast<const std::uint8_t*>(reply_.data()), bytes}))
+			return Action::Capacity;
+		return done;
+	}
+
 	Serial& serial_;
 	Endpoint& endpoint_;
 	Protocol protocol_;
