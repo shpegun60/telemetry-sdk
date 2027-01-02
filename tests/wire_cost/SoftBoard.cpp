@@ -88,6 +88,12 @@ struct Uart {
 		return end->write(reinterpret_cast<const char*>(bytes.data()), size) == size;
 	}
 
+	// Whatever came is handed over at once.
+	static std::uint16_t rx_progress() noexcept
+	{
+		return 0;
+	}
+
 	bool setBaudRate(std::uint32_t baud) noexcept
 	{
 		end.emplace(between.change(int(baud)), SerialLine::Device);

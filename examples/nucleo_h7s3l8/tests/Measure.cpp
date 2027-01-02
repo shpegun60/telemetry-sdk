@@ -38,6 +38,12 @@ struct Clock {
 
 struct Uart : Physical {
 	std::uint32_t baud = 115200;
+	std::uint16_t coming = 0; // bytes that came and are not handed over yet
+
+	std::uint16_t rx_progress() const noexcept
+	{
+		return coming;
+	}
 
 	bool setBaudRate(std::uint32_t wanted) noexcept
 	{
@@ -267,6 +273,28 @@ void rates()
 	(void)board.pass();
 	CHECK(board.uart.baud == 115200 && board.loop.speech() == Speech::Telemetry);
 	CHECK(board.read<std::uint32_t>(ts::idOf<device, "meter/Clock">()) == SystemCoreClock);
+
+	// An answer that the UART did not take is given up, and the way back is open all the same.
+	CHECK(board.talk(Speech::Telemetry, 921600, 5) == Executed);
+	(void)board.pass();
+	CHECK(board.uart.baud == 921600);
+	const auto around = measure::meters.turnaround.cycles().Times;
+	std::array<std::byte, 64> frame{};
+	ew::Header header{};
+	header.operation = ew::Operation::FieldRead;
+	header.session = board.session();
+	header.requestId = ++board.requestId;
+	header.endpoint = ts::idOf<device, "meter/Clock">();
+	header.expectedResponseBytes = 4;
+	board.request(Input{frame}.first(ew::write(frame, header, {}).written));
+	CHECK(board.pass() == Action::Dispatched);
+	board.uart.failNext = true;
+	CHECK(board.pass() == Action::TxFailed);
+	fake::tick += 5000;
+	(void)board.pass();
+	CHECK(board.uart.baud == 115200 && board.loop.baud() == 115200);
+	CHECK(measure::meters.turnaround.cycles().Times == around);
+	CHECK(board.read<std::uint32_t>(ts::idOf<device, "meter/Clock">()) == SystemCoreClock);
 }
 
 #if TELEMETRY_NUCLEO_MEASURE_BLOCKS
@@ -370,13 +398,26 @@ void modbus()
 	board.clock.passMicroseconds(1700);
 	CHECK(board.pass() == Action::Sent);
 	board.uart.busy = false;
+	// Also when the second is so long in coming that the silence before it would have been one: the
+	// line is not silent while bytes come, though the UART says so only behind them.
+	came(Input{request}.first(3));
+	board.clock.passMicroseconds(700);
+	board.uart.coming = 2;
+	board.clock.passMicroseconds(1700);
+	CHECK(board.pass() == Action::Idle);
+	board.uart.coming = 0;
+	came(Input{request}.subspan(3));
+	CHECK(board.pass() == Action::Idle);
+	board.clock.passMicroseconds(1700);
+	CHECK(board.pass() == Action::Sent);
+	board.uart.busy = false;
 
 	// And by itself it is telemetry again.
 	fake::tick += 3000;
 	(void)board.pass();
 	CHECK(board.loop.speech() == Speech::Telemetry && !measure::meters.counting);
 	const auto served = measure::meters.answer.cycles().Times;
-	CHECK(served == 2);
+	CHECK(served == 3);
 	board.open(3);
 	CHECK(measure::meters.answer.cycles().Times == served);
 	CHECK(board.read<std::uint32_t>(ts::idOf<device, "meter/Clock">()) == SystemCoreClock);

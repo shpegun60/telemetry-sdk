@@ -11,7 +11,7 @@ every other image; `blocks` pushes single members, and single elements of `Wave`
 
 | `NUCLEO_MEASURE` | Values | Flash, left of 65,536 |
 | --- | --- | ---: |
-| `scalars` | 300 `f32`, each a Field: `s0/V00` to `s5/V49` | 3,100 |
+| `scalars` | 300 `f32`, each a Field: `s0/V00` to `s5/V49` | 3,120 |
 | `blocks` | 19 structs of 16 `f32`, `blocks/B00` to `B18`; `arrays/Part`, 500 in one Field; `arrays/Wave`, 1,024, which no frame of a serial line takes. The same as input registers of the SDK's Modbus server: 0 to 607 the blocks, from 608 on `Wave` and then `Part` | 13,444 |
 
 The value at place *n* is 1 + *n* / 2, in the scalars, in the blocks one after the other and in the arrays alike, so one that
@@ -34,13 +34,13 @@ is not in them. With Modbus RTU they begin and end by themselves, for it cannot 
 
 What is in them that one would not think:
 - **`Turnaround` beside pushes is the line's time and not the device's.** A request that comes while a push is on its way waits for the
-  end of it, up to 176 ms for one of 167 values at 115,200 baud. Without pushes it is the device's: 0.04 to 0.45 ms, of
+  end of it, up to 108 ms for one of 300 values at 115,200 baud. Without pushes it is the device's: 0.04 to 0.45 ms, of
   which the UART takes 87 µs, or 11 at 921,600 baud, to notice that no byte follows.
 - **`Turnaround` of Modbus RTU is a silence of 1.75 ms**, the standard's own rule: 3.5 characters up to 19,200 baud, and above
   that always 1,750 µs. So it is the same at 115,200 and at 921,600 baud, and no slowness of the server, which answers in 20 to 120 µs.
   An exchange has it twice, for the master waits as well: 17.5 of the 34 ms that 300 values in a row take at 921,600 baud.
-- **The most of `Answer` beside pushes is the subscription**, written at the beginning and to renew its lease: 1.9 ms for 167 values, while an
-  ordinary answer takes 0.03. In that SDK each of its IDs was compared with all before it.
+- **The most of `Answer` beside pushes was the subscription** in the tables below, written at the beginning and to renew its lease: 1.9 ms for 167
+  values, while an ordinary answer takes 0.03. Each of its IDs was compared with all before it. Since SDK 1.8.0 it is a list, written once.
 
 Interrupts that come meanwhile are in all of them. The SDK's Modbus server reckons its check sums by itself, so there both are in
 `Answer`: compare `Take`, `Answer` and `Send` together. `meter/Milliseconds` is the board's clock, to be pushed among the values: how
@@ -49,9 +49,10 @@ old a value is when it arrives.
 ## The line
 
 `line/Talk` says what the line speaks from the end of its answer on, `Telemetry` or `ModbusRtu`, at which rate, and for how many
-seconds. Then it is telemetry at 115,200 baud again, whatever happened, so a board is never lost to a program. `line/Echo` is a value to write
+seconds. Then it is telemetry at 115,200 baud again, whatever happened, so a board is never lost to a program; an image of another rate (`-Baud`) is refused
+when it is built. `line/Echo` is a value to write
 and to read back. Modbus RTU is in the image `blocks` alone. Its server is [the SDK's](../../../doc/user/ModbusServer.md); [Loop.hpp](Loop.hpp) has the framing, which is a wait: a frame is
-what came between two silences of 1,750 µs, as the standard says for rates above 19,200. The unit answers every address.
+what came between two silences of 1,750 µs, as the standard says for rates above 19,200, and no byte on its way. The unit answers every address.
 
 ## What it was
 

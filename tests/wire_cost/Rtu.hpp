@@ -26,6 +26,9 @@ struct RtuRequest {
 std::vector<RtuRequest> rtuRequests(const std::vector<std::uint16_t>& registers, int baud);
 // One for each value, as who reads them one by one asks.
 std::vector<RtuRequest> rtuSingles(const std::vector<std::uint16_t>& registers);
+// The most milliseconds that a round of them takes: the bytes, two silences for each request, and
+// 5 ms of the board and the computer, which take some 0.3.
+double rtuRoundMs(const std::vector<RtuRequest>& requests, int baud);
 
 // Public methods:
 // - open(): The port, as the SDK's own transport opens it; false and problem() else.

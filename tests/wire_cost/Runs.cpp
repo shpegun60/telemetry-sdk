@@ -503,22 +503,25 @@ private:
 		for (const std::size_t values : {10, 50, 300})
 			modbus(baud, values, "here and there, the gaps read along", apart, 2, false);
 		for (const std::size_t values : {10, 50, 300})
-			// A request for each takes some 10 ms: no run for less than one round.
-			if (double(values) * 0.01 <= options_.seconds)
-				modbus(baud, values, "here and there, one request a value", apart, 2, true);
+			modbus(baud, values, "here and there, one request a value", apart, 2, true);
 	}
 
 	// every: the value at a place is that of this many places further on in the device's own order.
 	void modbus(int baud, std::size_t values, const std::string& each,
 	            std::uint16_t (*registerOf)(std::size_t), std::size_t every, bool singly)
 	{
-		auto run = begin(values, each, "Modbus RTU");
-		run.baud = baud;
 		std::vector<std::uint16_t> registers;
 		for (std::size_t place = 0; place < values; ++place)
 			registers.push_back(registerOf(place));
 		const auto requests = singly ? rtuSingles(registers) : rtuRequests(registers, baud);
-		const int seconds = int(std::ceil(options_.seconds)) + 2;
+		// The last round begins before the time is over, and the board has to speak Modbus to its end:
+		// at 9,600 baud 300 single requests are 9 s. No run for less than one round.
+		const auto round = rtuRoundMs(requests, baud) / 1000;
+		if (singly && round > options_.seconds)
+			return;
+		auto run = begin(values, each, "Modbus RTU");
+		run.baud = baud;
+		const int seconds = int(std::ceil(options_.seconds + round)) + 2;
 		talk(1, baud, seconds);
 		QElapsedTimer all, one;
 		all.start();

@@ -17,9 +17,14 @@
 #include <cstdint>
 #include <span>
 
+#if defined(TELEMETRY_NUCLEO_BAUD) && TELEMETRY_NUCLEO_BAUD != 115200
+#error                                                                                             \
+    "measure: this image is looked for at 115,200 baud and comes back to it. Build it without -Baud; line/Talk changes the rate."
+#endif
+
 namespace measure {
-// Serial is the UART's driver: tx_busy(), send(), setBaudRate(). Clock gives the processor's
-// cycles, now() and hz(). Everything is called from one loop but silent().
+// Serial is the UART's driver: tx_busy(), send(), setBaudRate(), rx_progress(). Clock gives the
+// processor's cycles, now() and hz(). Everything is called from one loop but silent().
 //
 // Public methods:
 // - bytes(): What came over the line, as the driver hands it over.
@@ -113,6 +118,8 @@ private:
 			if (answering_)
 				turnedAround();
 			answering_ = false;
+		} else if (did == nucleo_demo::Action::TxFailed) {
+			answering_ = false; // given up, and nobody waits for the end of it
 		}
 		return did;
 	}
@@ -123,8 +130,10 @@ private:
 		if (serial_.tx_busy())
 			return nucleo_demo::Action::Busy;
 		// The interrupt comes one character after the last byte; the rest of the silence is waited here.
+		// It is none when more has come meanwhile, which the driver hands over only behind the next
+		// interrupt.
 		const auto silence = cyclesOf(::telemetry::modbus::rtuFrameSilenceMicroseconds(baud_));
-		if (inBytes_ == 0 || clock_.now() - lastByteAt() < silence)
+		if (inBytes_ == 0 || serial_.rx_progress() != 0 || clock_.now() - lastByteAt() < silence)
 			return nucleo_demo::Action::Idle;
 		if (!tooLong_)
 			count(meters.take, taking_);
