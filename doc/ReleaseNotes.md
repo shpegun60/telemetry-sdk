@@ -9,11 +9,11 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
 The API is frozen, but for what is so new that nobody has worked with it. Its comment says "May
 still change.", and [`api/unfrozen.txt`](../api/unfrozen.txt) names it. You may use it like the rest.
-A later version of the same major number, `1.7.0` for one, may rename it, change it or take it away;
+A later version of the same major number, `1.8.0` for one, may rename it, change it or take it away;
 this file then says what to write instead. Everything else keeps its promise. Once the comment no
 longer says so, the thing is frozen like the rest and stays so.
 
-## Since 1.6.0, not released yet
+## 1.7.0: a reading that the serial line lost is asked for again
 
 Compatible: no call, no header and no wire format is taken away or changed. What is new is `ConnectionSession::lostAnswers()`; what
 takes another time is a serial device that does not answer.
