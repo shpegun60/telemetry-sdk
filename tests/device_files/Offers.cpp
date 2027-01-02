@@ -76,6 +76,7 @@ std::vector<std::uint32_t> first(std::size_t count)
 
 // Of the Model's 160; a list of them goes in as many pieces as the receive buffer needs.
 constexpr std::uint16_t most = 150;
+static_assert(most < fieldCount); // one more is a Field, too
 
 // Its name is a client's to change.
 struct Identity : resource::telemetry::v3::IdentityFile {
