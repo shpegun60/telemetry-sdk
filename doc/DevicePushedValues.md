@@ -101,8 +101,8 @@ Then:
 **The stamp is a CRC-32** that begins with the session, the number of the list and its items, as each side holds
 them itself, and goes on over the whole push but the stamp. So it is right only when both hold the same list and no
 byte has changed on the way. A host takes a push when session, stamp and its exact length agree, and shows nothing
-of it otherwise. That is more than the line's own CRC-16 gives: of 9.4 million frames damaged on purpose, in six ways,
-19 passed that one, and none the stamp. And in ten million pushes, while lists changed, pieces were lost
+of it otherwise. That is more than the line's own CRC-16 gives: of 16 million frames damaged on purpose, in six ways,
+33 passed that one, and none the stamp. And in thirty million pushes, while lists changed, pieces were lost
 and devices restarted, no value came under another's name ([tests/lists](../tests/lists/README.md)).
 
 ## The device's part

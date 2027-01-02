@@ -30,6 +30,9 @@ of 512 bytes. Ten million took a minute on 2 January 2027, and not one value was
 python3 tests/lists/run.py --build-dir build/lists --cobs-root <cobs> --pushes 2500000
 ```
 
+The program alone takes the damage, too: one frame in three, `names-2048 5000000 21 3`. Four such runs had 16 million damaged frames; 33 of them
+passed the CRC-16 of the line, and none the stamp.
+
 **[Session.cpp](Session.cpp): `watch()` of a `ConnectionSession`** on [a device of its own](Device.cpp), over TCP and over the serial line in memory of
 [tests/lost_answers](../lost_answers/README.md): members and elements by their paths, 300 values in eight pieces, ids as before, only
 what changed, one watch in the place of another, also from within a push. Each piece of the list and the lease with its request or its answer

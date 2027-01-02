@@ -28,8 +28,8 @@ watches shows nothing. So build the program first, then the firmware.
 - **`watch()` takes members and elements:** `session.watch({"scope/Frame.Samples[3]", "motor/Limits.Current"}, ...)`. Those that
   stand together are of one reading. An array larger than a reply needs one number more on the device,
   `DeviceServerOptions::partBytes`: with 4,096 single elements of a `float[1024]` go over a serial line that never carried the whole.
-- **A pushed value is guarded twice.** A push proves by a CRC-32 that it is of the list that the host wrote, byte for byte. Of 9.4 million
-  frames damaged on purpose 19 passed the line's own check sum, and none this one.
+- **A pushed value is guarded twice.** A push proves by a CRC-32 that it is of the list that the host wrote, byte for byte. Of 16 million
+  frames damaged on purpose 33 passed the line's own check sum, and none this one.
 - `WatchValues::deviceMs` is the device's own clock as it read the values. After a heartbeat's time without a change all values
   come again, where an empty push came; `heartbeat` stays for devices built before.
 - In firmware: `pushFields` counts values, a member and an element too, at 12.5 bytes of RAM each where it was 14, and `rxBytes` no longer
