@@ -12,20 +12,31 @@
 #include <integration/qt/DescriptorBootstrap.hpp>
 #include <resource/protocol/Packets.hpp>
 #include <telemetry/type/WireTypes.hpp>
+#include <wire/BatchWire.hpp>
 #include <wire/EncodedWire.hpp>
 #include <wire/SubscribeWire.hpp>
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QTimer>
 #include <algorithm>
 #include <array>
 #include <limits>
+#include <optional>
 
 namespace telemetry::integration::qt {
 namespace {
 // How long past its limit a request's exchange is kept before the transport
 // gives the connection up: longer than the session's 100 ms backstop pass.
 constexpr int requestGraceMs = 250;
+// When a probe is not answered either, the next follows after these; and so long after the
+// first doubt without any answer the device is taken for silent.
+constexpr std::array probeAfterMs{1000, 2000, 4000};
+constexpr int silentMs = 10000;
+constexpr unsigned maxRepeats = 2;
+// Where a request of the Encoded protocol has its number.
+constexpr qsizetype numberOffset = 12;
 namespace rc = resource::protocol::client;
 namespace ew = telemetry::protocol::encoded;
+namespace sw = telemetry::protocol::encoded::subscribe;
 using Op = resource::protocol::Op;
 using Input = telemetry::client::Input;
 
@@ -44,6 +55,30 @@ QByteArray copy(Input bytes)
 bool encodedFrame(Input frame)
 {
 	return telemetry::protocol::encoded::subscribe::isPush(frame) || bool(ew::parse(frame));
+}
+
+void setNumber(QByteArray& frame, quint32 number)
+{
+	for (int i = 0; i < 4; ++i)
+		frame[numberOffset + i] = static_cast<char>((number >> (8 * i)) & 0xff);
+}
+
+// The Encoded protocol's requests that change nothing when they run twice.
+bool onlyReads(Input packet)
+{
+	const auto parsed = ew::parse(packet);
+	return parsed && (parsed.header.operation == ew::Operation::FieldRead ||
+	                  parsed.header.operation == ew::Operation::ReadMany ||
+	                  (parsed.header.operation == ew::Operation::Batch &&
+	                   ew::batch::onlyReads(parsed.payload)));
+}
+
+// A list of the files, a file's size, or a piece of it.
+bool readsFiles(Input packet)
+{
+	return !packet.empty() &&
+	       (packet[0] == std::byte(Op::List) || packet[0] == std::byte(Op::Stat) ||
+	        packet[0] == std::byte(Op::Read));
 }
 
 // The link is dereferenced while the transport is built; a missing one is a
@@ -93,6 +128,29 @@ struct LinkTransport::Impl {
 	std::uint8_t resourceOperation = 0;
 	quint64 generation = 0;
 
+	// What is done about an answer that is late, on a medium that loses frames.
+	struct Doubt {
+		QTimer timer;
+		QElapsedTimer since; // the first probe, as long as nothing was answered
+		int afterMs = 0;     // zero: this exchange is not doubted
+		bool due = false;    // its time begins once the request has left
+		// The request as the session gave it, without framing, to be sent again.
+		QByteArray request;
+		unsigned probes = 0, repeats = 0;
+		bool gaveUp = false, lost = false; // lost: the device answers, but not this
+		bool breakFrame = false;
+		// Numbers on the line. They are the session's own until a probe or a repeat took
+		// some between: a device refuses one that is not above the last.
+		quint32 last = 0, awaited = 0;
+		bool renumbered = false;
+		// The highest number that the session gave, and what it went out under.
+		quint32 given = 0, givenAs = 0;
+		// The caller's own limit is waited for, however silent the device is.
+		bool patient = false;
+		// The longest push there may be, while a subscription runs.
+		std::size_t pushBytes = 0;
+	} doubt;
+
 	template<class Callback>
 	void later(int milliseconds, Callback callback)
 	{
@@ -137,6 +195,11 @@ struct LinkTransport::Impl {
 		QObject::connect(&discoveryTimeout, &QTimer::timeout, &owner, [this] {
 			fail(options.texts.discoveryTimeout);
 		});
+		doubt.timer.setSingleShot(true);
+		doubt.timer.setTimerType(Qt::PreciseTimer);
+		QObject::connect(&doubt.timer, &QTimer::timeout, &owner, [this] {
+			doubted();
+		});
 	}
 
 	void close(bool invalidatePosted = true)
@@ -152,6 +215,10 @@ struct LinkTransport::Impl {
 		framer->close();
 		awaiting = staged = writing = false;
 		resourceStaged = resourceExchange = false;
+		doubt.timer.stop();
+		doubt.request.clear();
+		doubt.afterMs = 0;
+		doubt.due = false;
 	}
 
 	void fail(QString reason)
@@ -186,6 +253,9 @@ struct LinkTransport::Impl {
 			discovery.resetSerial(opening.session());
 		else
 			discovery.resetOptionalEncoded(opening.session());
+		doubt.gaveUp = doubt.lost = doubt.breakFrame = doubt.renumbered = false;
+		doubt.last = doubt.awaited = doubt.given = doubt.givenAs = 0;
+		doubt.pushBytes = 0;
 		phase = Phase::Connecting;
 		timeout.start(timeoutMs);
 		discoveryTimeout.start(options.discoveryTimeoutMs);
@@ -296,8 +366,11 @@ struct LinkTransport::Impl {
 		    complete && !notified && (phase == Phase::Encoded || phase == Phase::FilesOnly);
 		if (complete)
 			notified = true;
-		if (complete && device.bytesToWrite() == 0)
+		if (complete && device.bytesToWrite() == 0) {
 			tx.clear();
+			if (std::exchange(doubt.due, false) && awaiting && doubt.afterMs > 0)
+				doubt.timer.start(doubt.afterMs);
+		}
 		writing = false;
 		if (!complete)
 			later(1, [this] {
@@ -310,6 +383,184 @@ struct LinkTransport::Impl {
 				Q_EMIT target->packetAccepted(sentSession, sentId);
 			});
 		}
+	}
+
+	// The number under which a packet goes out; nothing when none is left. It is the
+	// session's own until a probe took one that is not below it. A packet that was given
+	// before keeps what it had: the device refuses a number that is not above the last, and
+	// that alone keeps a write that a program gives twice from being done twice. So an older
+	// one goes out as it is, for it was under this number or a higher one.
+	std::optional<quint32> numberFor(quint32 given) const
+	{
+		if (!doubt.renumbered || given < doubt.given)
+			return given;
+		if (given == doubt.given)
+			return doubt.givenAs;
+		if (doubt.last == std::numeric_limits<quint32>::max())
+			return {};
+		return std::max(given, doubt.last + 1);
+	}
+
+	// Whether this request may be sent again once its answer is lost, and when it is
+	// doubted. Everything that changes something on the device is sent once.
+	int doubtAfterMs(Input packet, bool resource)
+	{
+		if (phase != Phase::Encoded || discovery.epochSession())
+			return 0;
+		std::size_t reply = framer->maxFrameBytes();
+		if (resource ? !readsFiles(packet) && !subscribes(packet) : !onlyReads(packet))
+			return 0;
+		if (!resource)
+			reply = ew::headerBytes + ew::parse(packet).header.expectedResponseBytes;
+		return owner.doubtMs(packet.size(), reply, doubt.pushBytes);
+	}
+
+	// The write of a subscription: the same one written twice renews it.
+	bool subscribes(Input packet) const
+	{
+		const auto at = discovery.paths().indexOf(
+		    QString::fromLatin1(sw::path.data(), qsizetype(sw::path.size())));
+		if (at < 0 || packet.size() < resource::protocol::wire::writeRequestHeaderSize ||
+		    packet[0] != std::byte(Op::Write))
+			return false;
+		quint32 index = 0;
+		for (unsigned i = 0; i < 4; ++i)
+			index |= std::to_integer<quint32>(packet[1 + i]) << (8 * i);
+		return index == quint32(at);
+	}
+
+	// From here on a push may be on the line before an answer: as long as one of these
+	// values can be, 8 bytes each.
+	void noteSubscription(Input packet)
+	{
+		const auto written =
+		    sw::parseSubscription(packet.subspan(resource::protocol::wire::writeRequestHeaderSize));
+		if (!written || written.subscription.mode == sw::Mode::Off || written.count == 0)
+			doubt.pushBytes = 0;
+		else
+			doubt.pushBytes = std::min(framer->maxFrameBytes(),
+			                           ew::headerBytes + 2 + std::size_t{written.count} * 16);
+	}
+
+	// The exchange is over, or given up.
+	void settled()
+	{
+		awaiting = resourceExchange = false;
+		timeout.stop();
+		doubt.timer.stop();
+		doubt.due = doubt.gaveUp = doubt.lost = false;
+		doubt.request.clear();
+	}
+
+	// The answer is late. Whether it is lost is asked, not guessed: with a reading of a
+	// Field that no device has, which the device answers in its turn.
+	void doubted()
+	{
+		if (!awaiting || phase != Phase::Encoded || doubt.gaveUp)
+			return;
+		if (!tx.isEmpty()) { // the one before is still on its way out
+			doubt.timer.start(10);
+			return;
+		}
+		if (doubt.probes == 0)
+			doubt.since.start();
+		const auto silent = doubt.since.elapsed();
+		if ((silent >= silentMs && !doubt.patient) ||
+		    doubt.last == std::numeric_limits<quint32>::max()) {
+			doubt.gaveUp = true;
+			return;
+		}
+		ew::Header header{};
+		header.operation = ew::Operation::FieldRead;
+		header.session = session;
+		header.requestId = ++doubt.last;
+		header.endpoint = std::numeric_limits<quint32>::max();
+		std::array<std::byte, ew::headerBytes> probe{};
+		if (ew::writeHeader(probe, header) != ew::Status::Ok)
+			return;
+		doubt.renumbered = true;
+		const auto wait =
+		    doubt.probes < probeAfterMs.size() ? probeAfterMs[doubt.probes] : silentMs;
+		++doubt.probes;
+		doubt.timer.start(doubt.patient ? wait : std::min(wait, silentMs - int(silent)));
+		sendBehind(encode(probe));
+	}
+
+	// A frame that the session does not hear of.
+	void sendBehind(QByteArray frame)
+	{
+		if (frame.isEmpty())
+			return;
+		tx = tx.mid(offset) + owner.frameBreak() + frame;
+		offset = 0;
+		notified = true;
+		doubt.breakFrame = true;
+		flush();
+	}
+
+	// A probe sent behind the request was answered: the request's own answer is lost, or
+	// the request never arrived. It is sent again, under a number of its own.
+	void lostForCertain()
+	{
+		doubt.timer.stop();
+		doubt.lost =
+		    doubt.repeats == maxRepeats || doubt.last == std::numeric_limits<quint32>::max();
+		later(0, [this, target = &owner] {
+			// Given up once the session has heard of this one too: it takes the signal in
+			// a turn of its own, and ends the connection as soon as it sees gaveUp().
+			if (doubt.lost)
+				later(0, [this] {
+					later(0, [this] {
+						doubt.gaveUp = doubt.lost;
+					});
+				});
+			Q_EMIT target->answerLost();
+		});
+		if (doubt.lost)
+			return;
+		++doubt.repeats;
+		doubt.probes = 0;
+		if (!resourceExchange) {
+			doubt.awaited = doubt.givenAs = ++doubt.last;
+			setNumber(doubt.request, doubt.awaited);
+		} else {
+			doubt.awaited = doubt.last;
+			if (!framer->expect(telemetry::integration::link::Expect::ResourceReply,
+			                    static_cast<Op>(resourceOperation))) {
+				fail(QStringLiteral("Resource request is not at a frame boundary"));
+				return;
+			}
+		}
+		doubt.due = true;
+		sendBehind(encode(input(doubt.request)));
+	}
+
+	// A reply of the Encoded protocol once the connection is open.
+	void numberedReply(const ew::Header& header, QByteArray bytes)
+	{
+		const bool ours = awaiting && header.session == session;
+		if (ours && doubt.probes != 0 && header.requestId > doubt.awaited &&
+		    header.requestId <= doubt.last) {
+			if (!doubt.gaveUp && !doubt.lost)
+				lostForCertain();
+			return;
+		}
+		auto answers = header.requestId;
+		if (ours && !resourceExchange && header.requestId == doubt.awaited) {
+			settled();
+			answers = requestId;
+			setNumber(bytes, requestId);
+		} else if (doubt.renumbered || resourceExchange) {
+			// A probe answered behind the answer it asked after, or one that came twice.
+			return;
+		}
+		auto* target = &owner;
+		// Stamped as the frame completes, not a turn later when it is
+		// handed on: the reading's time is its arrival (PL-2 b).
+		const auto arrival = incomingArrival;
+		later(0, [target, bytes, answers, sentSession = header.session, arrival] {
+			Q_EMIT target->packetReceived(bytes, sentSession, answers, arrival);
+		});
 	}
 
 	void enterFilesOnly()
@@ -386,6 +637,19 @@ struct LinkTransport::Impl {
 				});
 				continue;
 			}
+			if (phase == Phase::Encoded && resourceExchange) {
+				// The answer to a probe, among those of the files: they begin with a
+				// status and never with the Encoded protocol's mark.
+				if (const auto parsed = ew::parse(framer->frame()); parsed && parsed.header.reply) {
+					const auto header = parsed.header;
+					auto bytes = copy(framer->frame());
+					framer->release();
+					numberedReply(header, std::move(bytes));
+					if (phase == Phase::Closed)
+						return;
+					continue;
+				}
+			}
 			if ((phase == Phase::Encoded || phase == Phase::FilesOnly) && resourceExchange) {
 				// A Resource reply has no identity; it answers the one outstanding
 				// request. What follows it is framed as Encoded: a push, or a
@@ -396,8 +660,7 @@ struct LinkTransport::Impl {
 				}
 				const auto bytes = copy(framer->frame());
 				framer->release();
-				resourceExchange = awaiting = false;
-				timeout.stop();
+				settled();
 				if (!framer->expect(telemetry::integration::link::Expect::EncodedReply, Op::Read)) {
 					fail(QStringLiteral("Resource reply did not end at a frame boundary"));
 					return;
@@ -420,20 +683,12 @@ struct LinkTransport::Impl {
 					fail(options.texts.invalidEncodedReply);
 					return;
 				}
-				const auto bytes = copy(framer->frame());
+				auto bytes = copy(framer->frame());
 				const auto header = parsed.header;
 				framer->release();
-				if (awaiting && header.session == session && header.requestId == requestId) {
-					awaiting = false;
-					timeout.stop();
-				}
-				auto* target = &owner;
-				// Stamped as the frame completes, not a turn later when it is
-				// handed on: the reading's time is its arrival (PL-2 b).
-				const auto arrival = incomingArrival;
-				later(0, [target, bytes, header, arrival] {
-					Q_EMIT target->packetReceived(bytes, header.session, header.requestId, arrival);
-				});
+				numberedReply(header, std::move(bytes));
+				if (phase == Phase::Closed)
+					return;
 			} else {
 				// A Resource packet has no identity. Never reinterpret a buffered tail
 				// as the reply to a next request that has not yet been sent. On a
@@ -549,6 +804,41 @@ int LinkTransport::packetTimeoutMs(const telemetry::client::Packet&) const noexc
 	return -1;
 }
 
+int LinkTransport::doubtMs(std::size_t, std::size_t, std::size_t) const noexcept
+{
+	return 0;
+}
+
+QByteArray LinkTransport::frameBreak() const
+{
+	return {};
+}
+
+bool LinkTransport::gaveUp() const noexcept
+{
+	return impl_->doubt.gaveUp;
+}
+
+bool LinkTransport::silent() const noexcept
+{
+	const auto& doubt = impl_->doubt;
+	// From the request on, for its own limit may be the ten seconds, and over before those of
+	// the first doubt are: a lease's renewal has such a one.
+	return !doubt.lost && impl_->awaiting && doubt.probes != 0 && doubt.since.isValid() &&
+	       doubt.since.elapsed() + doubt.afterMs >= silentMs - requestGraceMs;
+}
+
+LinkTransport::Lost LinkTransport::lost() const noexcept
+{
+	if (!impl_->doubt.lost)
+		return Lost::Nothing;
+	if (!impl_->resourceExchange)
+		return ew::parse(input(impl_->doubt.request)).header.operation == ew::Operation::FieldRead
+		           ? Lost::Value
+		           : Lost::Values;
+	return impl_->resourceOperation == std::uint8_t(Op::Write) ? Lost::Pushes : Lost::File;
+}
+
 QByteArray LinkTransport::readManyCapability() const
 {
 	return ready() ? impl_->discovery.capability() : QByteArray{};
@@ -626,9 +916,37 @@ bool LinkTransport::stage(telemetry::client::Packet packet)
 	const auto deadline = packetTimeoutMs(packet);
 	if (deadline == 0)
 		return false;
-	auto bytes = impl_->encode(packet.bytes);
+	auto& doubt = impl_->doubt;
+	// Bytes that do not carry this number go out as they are, whoever made them so.
+	const auto parsed = ew::parse(packet.bytes);
+	const bool numbered = !resource && parsed && parsed.header.requestId == packet.requestId;
+	const auto number = resource   ? std::optional<quint32>(doubt.last)
+	                    : numbered ? impl_->numberFor(packet.requestId)
+	                               : std::optional<quint32>(packet.requestId);
+	if (!number)
+		return false; // four thousand million requests on one connection
+	const bool renumber = !resource && *number != packet.requestId;
+	// One that was given before is not asked again by the transport: it would need a number of
+	// its own for it, and the device would do it once more.
+	const bool again = numbered && packet.requestId <= doubt.given;
+	doubt.afterMs =
+	    again || (!resource && !numbered) ? 0 : impl_->doubtAfterMs(packet.bytes, resource);
+	doubt.patient = packet.limitMs != 0 && packet.limitMs != telemetry::client::defaultTimeoutMs;
+	QByteArray request;
+	if (renumber || doubt.afterMs > 0)
+		request = copy(packet.bytes);
+	if (renumber)
+		setNumber(request, *number);
+	auto bytes = impl_->encode(renumber ? input(request) : packet.bytes);
 	if (bytes.isEmpty())
 		return false;
+	if (doubt.breakFrame)
+		bytes.prepend(frameBreak());
+	if (resource && impl_->subscribes(packet.bytes))
+		impl_->noteSubscription(packet.bytes);
+	doubt.request = doubt.afterMs > 0 ? std::move(request) : QByteArray{};
+	doubt.awaited = *number;
+	doubt.probes = doubt.repeats = 0;
 	// The framer is switched only once the packet is really sent: a staged
 	// packet may still be discarded, and then nothing about the stream changed.
 	// The request's own time limit, when one is behind the packet, is how long
@@ -668,6 +986,14 @@ bool LinkTransport::sendStaged()
 	}
 	impl_->staged = false;
 	impl_->awaiting = true;
+	auto& doubt = impl_->doubt;
+	doubt.last = std::max(doubt.last, doubt.awaited);
+	if (!impl_->resourceStaged && impl_->requestId > doubt.given) {
+		doubt.given = impl_->requestId;
+		doubt.givenAs = doubt.awaited;
+	}
+	impl_->doubt.breakFrame = false;
+	impl_->doubt.due = impl_->doubt.afterMs > 0;
 	impl_->resourceExchange = impl_->resourceStaged;
 	impl_->resourceStaged = false;
 	impl_->timeout.start(impl_->exchangeMs > 0 ? impl_->exchangeMs : impl_->timeoutMs);

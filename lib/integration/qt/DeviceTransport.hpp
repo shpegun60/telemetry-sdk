@@ -59,6 +59,14 @@ public:
 		return {};
 	}
 
+	// The exchange on its way will not be answered: the device is silent, or the line lost
+	// the answer each time it was asked for. The session ends the request with Timeout
+	// then, and not only at its own limit. May still change.
+	[[nodiscard]] virtual bool gaveUp() const noexcept
+	{
+		return false;
+	}
+
 	// Whether packets marked ReplyFrame::Resource can be sent after discovery,
 	// for the device's files. A transport that cannot frame them refuses them.
 	virtual bool supportsResourceReplies() const noexcept
@@ -75,6 +83,9 @@ Q_SIGNALS:
 	// reaches the request client; the owner hands it to its Subscriber.
 	void pushReceived(QByteArray bytes, qint64 arrivalNs);
 	void transportError(QString message);
+	// The medium lost an answer, or the request for it, which the transport found out and
+	// asked for again. Once for each. May still change.
+	void answerLost();
 };
 } // namespace telemetry::integration::qt
 #endif

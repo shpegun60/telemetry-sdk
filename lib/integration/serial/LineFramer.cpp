@@ -36,6 +36,9 @@ std::size_t LineFramer::maxEncodedBytes(std::size_t packetBytes) const noexcept
 
 std::size_t LineFramer::encode(link::Input packet, link::Output out) noexcept
 {
+	// A probe goes out while a list is awaited, and is not the next request.
+	if (encoded::parse(packet))
+		return framer_.encode(packet, out);
 	list_ = List::None;
 	if (!listsFromStart(packet))
 		return framer_.encode(packet, out);

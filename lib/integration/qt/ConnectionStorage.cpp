@@ -66,6 +66,9 @@ QString ConnectionStorage::admitSession(quint32 session)
 
 client::Packet ConnectionStorage::progressTransport(DeviceTransport* transport)
 {
+	// Nothing will come any more: the request need not wait for its own limit.
+	if (transport && transport->gaveUp())
+		backend.cancel(client::Status::Timeout);
 	inspector.process(now());
 	if (remoteAccepted) {
 		remoteAccepted = false;

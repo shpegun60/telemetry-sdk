@@ -167,6 +167,15 @@ against a real `DeviceServer` with the heap trapped.
   order anyway: the descriptor first, the SDK's other files next, the device's
   own files last.
 
+## One request at a time, and the answers in order
+
+A device answers every request, one after the other, in the order in which they came: of the files as of the
+Encoded protocol, and across both. `DeviceServer` and `tcp::Server` do, and a loop on them keeps it by itself.
+**A server of your own has to keep it too, also one that leaves a file to another task:** the next answer waits
+until that one is out. For on a serial line a client since SDK 1.7.0 may send a small request while another is still at
+work, a reading of Field `0xffffffff`, which no device has. When that one is answered first it takes the other
+answer for lost and asks again, and an answer of a file, which has no number, would then be taken for the next piece.
+
 ## What a host may change
 
 - **The eight protocol files.** `ConnectionSession::submitResource` refuses a

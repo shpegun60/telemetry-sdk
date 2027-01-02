@@ -29,6 +29,8 @@ struct SerialWords {
 	static QString stoppedAnswering(const QString& port);
 	// The same, found by a request that was not answered in its time.
 	static QString fellSilent(const QString& port);
+	// It answers, and the line lost the answer to one request each time: what was asked for.
+	static QString losesAnswers(const QString& port, const QString& what);
 	// It answered as a Telemetry device before, and now with something else.
 	static QString wrongAnswer(const QString& port);
 	// The port took only a part of a request.

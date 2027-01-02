@@ -85,6 +85,16 @@ measured there or here, with STM32CubeIDE's GCC 14.3:
 | A large array beside the object it belongs to, and not in it | `Motor::history_`, `inline static`. The motor begins with a setpoint of 1500, so all of it is kept in flash, and 600 zeros were, too | 2,400 less |
 | A sine without the library's | `sine()`: 256 steps and straight lines between them; `std::sin()` would bring 1.7 KB | |
 
+## A bad line
+
+`FlashShowcase.bat -DamageOneIn 100000` builds the same device on a line that damages one byte in 100,000, each way, as a
+cable beside a drive does: what it sends is changed before the UART has it, and what it gets before the COBS endpoint does.
+`-Baud 9600` takes another rate. It takes 600 bytes of flash more.
+
+With an SDK since 1.7.0 nothing is to be seen of it: the values come, some of them a third of a second late, and
+`ConnectionSession::lostAnswers()` counts. Whether that is all true is tried with a device made for it, every value of which
+says whose it is, and a program that reads it for an hour: [on a board](../../../tests/lost_answers/README.md#on-a-board).
+
 ## Good to know
 
 - **Room.** 58,840 of the 65,536 bytes of flash, so 6,696 are left (STM32CubeIDE's GCC 14.3), and 38,516 of 466,944 bytes of RAM. For

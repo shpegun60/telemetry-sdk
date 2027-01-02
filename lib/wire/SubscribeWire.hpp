@@ -322,11 +322,21 @@ template<class Id>
 	if (subscription.mode == Mode::Every ? subscription.heartbeatMs != 0
 	                                     : subscription.heartbeatMs < subscription.periodMs)
 		return false;
-	// Quadratic, as a device's own limit is a few hundred ids at most.
-	for (std::size_t i = 0; i < count; ++i)
+	// An id above all before it is another one, so ids that grow, as in the order of the
+	// description, take one comparison each. Any other is looked for among those before it: in
+	// any other order that is soon nearly every pair, as it always was, of a few hundred ids by
+	// a device's own limit.
+	auto highest = id(0);
+	for (std::size_t i = 1; i < count; ++i) {
+		const auto next = id(i);
+		if (next > highest) {
+			highest = next;
+			continue;
+		}
 		for (std::size_t j = 0; j < i; ++j)
-			if (id(i) == id(j))
+			if (next == id(j))
 				return false;
+	}
 	return true;
 }
 } // namespace detail

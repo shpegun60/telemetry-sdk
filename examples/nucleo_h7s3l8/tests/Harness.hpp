@@ -136,7 +136,7 @@ Input input(const Link::Packet& packet)
 // makes it: a LIST from cursor 0, then session.bin takes the session, which
 // starts the connection. (It reads the descriptor too; the board does not
 // require it.)
-void open(Harness& h, std::uint32_t session)
+[[maybe_unused]] void open(Harness& h, std::uint32_t session)
 {
 	std::array<std::byte, 32> request{};
 	const auto list = rc::makeList(request, 0);

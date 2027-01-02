@@ -200,10 +200,12 @@ public:
 			return {};
 		auto packet = backend_.nextPacket();
 		// The time the request has left: a transport waits for the reply that long.
-		if (packet)
+		if (packet) {
 			packet.timeoutMs = expired(now, active_->deadline)
 			                       ? 1
 			                       : std::max<std::uint32_t>(1, active_->deadline - now);
+			packet.limitMs = active_->limit;
+		}
 		return packet;
 	}
 
@@ -463,6 +465,7 @@ private:
 		record.endpoint = endpoint;
 		record.responseBytes = response;
 		record.deadline = clock_.now() + timeout;
+		record.limit = timeout;
 	}
 
 	[[nodiscard]] Submission publish(Record& record) noexcept

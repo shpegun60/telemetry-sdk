@@ -10,6 +10,17 @@
  * a Framer (its frame boundaries); a subclass adds how its link is addressed
  * and calls one of the discover functions to connect. For a ConnectionSession
  * it also says target() and open() of SessionTransport.
+ *
+ * On a medium that loses frames (doubtMs()) an answer that is late is asked after.
+ * First with a probe, a reading of a Field that no device has: a device answers one
+ * request at a time and in order, so a probe's answer behind a request proves that the
+ * request's own is lost, and until then it may still come. Then the request is sent
+ * again, twice at most; a request of the Encoded protocol under a new number. Only what
+ * changes nothing when it is done twice is asked after: a Field, ReadMany, a Batch that
+ * only reads, the list, the size and the pieces of files, and the write of a
+ * subscription, which renews it. Everything else is sent once. A file's answer has no
+ * number: it is known by its place, and no second request without one goes out before
+ * the first is proved lost.
  */
 #ifndef TELEMETRY_INTEGRATION_QT_LINK_TRANSPORT_HPP
 #define TELEMETRY_INTEGRATION_QT_LINK_TRANSPORT_HPP
@@ -108,9 +119,24 @@ public:
 	quint64 refusedDescriptorSize() const noexcept override;
 	// Every LinkTransport frames Resource replies through its framer.
 	bool supportsResourceReplies() const noexcept override;
+	bool gaveUp() const noexcept override;
 
 protected:
+	// What an exchange that was given up was for, when the device answers and the line lost the
+	// answer each time. May still change.
+	enum class Lost {
+		Nothing,
+		Value,
+		Values,
+		File,
+		Pushes
+	};
+
 	Link& link() noexcept;
+	Lost lost() const noexcept;
+	// Whether the device has answered nothing since this request went out, as long as it takes
+	// to be given up, whatever the caller's own limit says; pushes are no answer. May still change.
+	bool silent() const noexcept;
 	// Says anew what the constructor was given, for a medium whose words and times
 	// depend on where it connects. The texts and the medium's name count from then on
 	// and may change at any time, as what a failure means may depend on what the
@@ -131,6 +157,16 @@ protected:
 	// it and stage() returns false.
 	virtual int discoveryExchangeTimeoutMs(std::size_t requestBytes) const noexcept;
 	virtual int packetTimeoutMs(const telemetry::client::Packet& packet) const noexcept;
+	// After how long without its answer a request is doubted, on a medium that loses
+	// frames: how long this request and the longest answer to it are on the line, a push
+	// of pushBytes that may be there first, and some time for the program. Too short a
+	// time costs a probe and nothing else. Zero, the default, never doubts: a medium
+	// that repeats what it lost by itself. May still change.
+	virtual int doubtMs(std::size_t requestBytes, std::size_t replyBytes,
+	                    std::size_t pushBytes) const noexcept;
+	// Goes before whatever is sent once a request was doubted: it ends a frame whose end
+	// the line has damaged, which would take the next one with it. May still change.
+	virtual QByteArray frameBreak() const;
 
 private:
 	struct Impl;

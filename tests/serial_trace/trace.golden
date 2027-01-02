@@ -225,6 +225,12 @@ silent-exchange sendStaged=1
 silent-exchange event packetAccepted session=5 id=1
 silent-exchange event transportError "The device on <pty> stopped answering: exchange timed out"
 silent-exchange wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
+silent-exchange wire (delimiter)
+silent-exchange wire 02220654455131010204020501010202010105ffffffff010101010101010101010103f7db00
+silent-exchange wire (delimiter)
+silent-exchange wire 02220654455131010204020501010203010105ffffffff010101010101010101010103ca0a00
+silent-exchange wire (delimiter)
+silent-exchange wire 02220654455131010204020501010204010105ffffffff0101010101010101010101037fbd00
 silent-exchange state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 silent-exchange deadline budget=5007ms firedInsideWindow=1
 silent-exchange state after timeout ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
@@ -248,6 +254,12 @@ silent-exchange-9600 sendStaged=1
 silent-exchange-9600 event packetAccepted session=5 id=1
 silent-exchange-9600 event transportError "The device on <pty> stopped answering: exchange timed out"
 silent-exchange-9600 wire 022206544551310102040205010102010101010101010101010103d007010101010103dd8500
+silent-exchange-9600 wire (delimiter)
+silent-exchange-9600 wire 02220654455131010204020501010202010105ffffffff010101010101010101010103f7db00
+silent-exchange-9600 wire (delimiter)
+silent-exchange-9600 wire 02220654455131010204020501010203010105ffffffff010101010101010101010103ca0a00
+silent-exchange-9600 wire (delimiter)
+silent-exchange-9600 wire 02220654455131010204020501010204010105ffffffff0101010101010101010101037fbd00
 silent-exchange-9600 state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 silent-exchange-9600 deadline budget=7171ms firedInsideWindow=1
 silent-exchange-9600 end
@@ -292,6 +304,12 @@ automatic-restored sendStaged=1
 automatic-restored event packetAccepted session=5 id=1
 automatic-restored event transportError "The device on <pty> stopped answering: exchange timed out"
 automatic-restored wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
+automatic-restored wire (delimiter)
+automatic-restored wire 02220654455131010204020501010202010105ffffffff010101010101010101010103f7db00
+automatic-restored wire (delimiter)
+automatic-restored wire 02220654455131010204020501010203010105ffffffff010101010101010101010103ca0a00
+automatic-restored wire (delimiter)
+automatic-restored wire 02220654455131010204020501010204010105ffffffff0101010101010101010101037fbd00
 automatic-restored state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 automatic-restored deadline budget=5007ms firedInsideWindow=1
 automatic-restored end
@@ -342,6 +360,8 @@ damaged-frame sendStaged=1
 damaged-frame event packetAccepted session=5 id=1
 damaged-frame event transportError "The device on <pty> stopped answering: exchange timed out"
 damaged-frame wire 0222065445513101020402050101020101010101010101010101020401010101010103a7ea00
+damaged-frame wire (delimiter)
+damaged-frame wire 02220654455131010204020501010202010105ffffffff010101010101010101010103f7db00
 damaged-frame state after exchange ready=0 canStage=0 quiescent=1 epoch=0 readMany=- batch=- target="serial:<pty>" peer={"productId":-1,"serialNumber":"","systemLocation":"<pty>","vendorId":-1}
 damaged-frame end
 closes-mid-discovery connect session=5 baud=115200

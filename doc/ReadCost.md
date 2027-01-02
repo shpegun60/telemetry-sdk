@@ -59,11 +59,17 @@ are reckoned anew; the bytes and the exchanges stand as they were.
   were 34/96, 50/143, 66/190 and 130/384 bytes (request/reply). Single
   observations, not averages or bounds
   ([evidence](https://github.com/shpegun60/telemetry-sdk/blob/v1.0.0/doc/evidence/read-many-uart-2026-12-12/README.md)).
-- **Who owns the 1.5 ms is not established.** The device's own work is
-  small by the code (an O(1) lookup and one getter call an item; an encoded
-  4 KiB read measured at 37k-68k cycles, while one serial byte lasts about
-  52k); the inference is that the USB serial bridge and the host take most of
-  it. A logic analyser on the UART would settle it (see "Still to measure").
+- **Who owns it: the computer and the USB serial bridge.** From the last byte in
+  to the first byte out the board takes 0.13 to 0.19 ms for a ReadMany, 0.09 of it
+  the silence in which its UART notices the end; taking, answering and sending 10
+  values are 42 µs of a processor of 600 MHz. Measured by the board itself on 1 January 2027
+  ([measure](../examples/nucleo_h7s3l8/measure/README.md#what-it-was)). An exchange
+  took 0.7 to 1.4 ms beyond its airtime there for some hundred bytes, in runs of
+  half a minute, and up to 3 ms for a frame of 2,000 bytes at 921 600 baud: for
+  those the 1.5 ms of the model are too little. A Modbus master that used the port
+  directly was left with 0.2 to 0.35 ms at 115 200 baud beside the line, the silences
+  and the board. If the bridge costs both the same, it has no more than that, and
+  the rest is the client's own way: the session and the port's thread.
 - **TCP is not measured.** "Bytes on TCP" are TEQ1 bytes only: the SDK's TCP
   framing adds none, but every exchange also costs TCP/IP headers and
   acknowledgements, and its turnaround on the demo device is unknown.
@@ -214,18 +220,20 @@ only narrows the gap between its items to one dispatch.
 
 ## One damaged byte
 
-Counted and measured on 1 January 2027 by the same suite. A frame with a damaged
-byte is dropped. When it was a push, one push is missing and the next one comes.
-When it was a request or its reply, the client waits for as long as the request may
-take, 30 s for a reading unless the program gives it less, and then the connection
-ends: a reading is not asked again. Opening it once more takes some 13 exchanges and
-4.8 KB on a device of 100 Fields.
+Counted by the same suite. A frame with a damaged byte is dropped. When it was a push,
+one push is missing and the next one comes. When it was a reading or its reply, the
+client doubts after the time of its bytes and 250 ms, makes sure with a small request
+that nothing will come any more, and asks again
+([how](client/QtConnectionSession.md#an-answer-that-the-serial-line-lost)).
 
-With one byte in 100 000 damaged, 50 values read one round after the other come for
-9 s and stand still for 31, again and again; with one in 1 000 000, for 90 s and
-31. Read once a second they come for 105 s and for 17 minutes. Pushed 10 times a
-second they lose one push in 16 s, or in 156. The
-parts of the table say what of this is counted and what is reckoned.
+With one byte in 100 000 damaged, 50 values read one round after the other are late by
+0.36 s once in 9 s, which is 4 % of the time; read once a second, once in 105 s. An
+answer lost three times in a row ends the connection: once in five million. Pushed 10
+times a second the values miss one push in 16 s.
+
+Up to SDK 1.6.0 a reading was not asked again. The client waited for as long as the
+request might take, 30 s unless the program gave it less, and then the connection
+ended: 77 % of the time without values, and 23 % with one round a second.
 
 ## What the load run said about the 10 ms
 
@@ -310,14 +318,9 @@ is recommended before the turnaround is measured on hardware and on TCP.
 All on test images and the demo device; nothing here touches production
 firmware.
 
-- **Where the 1.5 ms go.** A logic analyser on the NUCLEO's UART pins: the time
-  from a request's final delimiter to the reply's first start bit is the
-  device's own turnaround; the rest is the USB serial bridge and the host.
-  Sweep FieldRead and ReadMany at 1, 8, 16 and 32 items at 115 200 and 921 600
-  baud and fit latency = a + b x bytes for each rate; repeat through a
-  separate USB-UART adapter (its latency timer set - FTDI's default is 16 ms).
-- **The device's processor cost per item** for ReadMany and Batch of scalars,
-  structs and arrays, with the H7S cycle-counter harness on a separate image.
+- **Another bridge.** What the board and its ST-LINK take is measured
+  ([measure](../examples/nucleo_h7s3l8/measure/README.md)); a separate USB-UART
+  adapter is not (its latency timer set - FTDI's default is 16 ms).
 - **TCP.** The demo device's turnaround, and a packet capture around replies
   of about 500, 540 and 1100 bytes for delayed-acknowledgement stalls.
 - **The Client at 1024 Watchlist rows**: processor, frame time, recording rate

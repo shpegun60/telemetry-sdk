@@ -12,11 +12,18 @@ param(
     # With -MyDevice: the folder whose MyDevice.hpp is served; my_device by default.
     [string]$MyDeviceDirectory,
     [ValidateRange(0,60000)][int]$SlowSetterMs = 0,
+    # One of the two images of measure\, with its own main loop.
+    [ValidateSet('', 'scalars', 'blocks')][string]$Measure = '',
+    [ValidateRange(2400,4000000)][int]$Baud = 115200, # below it the UART has no divider
+    # One byte in so many is damaged, each way: a bad line, for a client to be tried on. 0: none.
+    [ValidateRange(0,100000000)][int]$DamageOneIn = 0,
     [ValidateRange(1,32)][int]$Jobs = 4
 )
 $ErrorActionPreference = 'Stop'
 if ($MyDevice -and $ReadMany) { throw 'Choose -MyDevice or -ReadMany, not both.' }
+if ($Measure -and ($MyDevice -or $ReadMany)) { throw '-Measure is an image of its own.' }
 if ($SlowSetterMs -and -not $MyDevice) { throw '-SlowSetterMs needs -MyDevice.' }
+if ($DamageOneIn -and $DamageOneIn -lt 100) { throw '-DamageOneIn: 100 at the least, or no frame stays whole.' }
 if ($MyDeviceDirectory -and -not $MyDevice) { throw '-MyDeviceDirectory needs -MyDevice.' }
 if (-not $MyDeviceDirectory) { $MyDeviceDirectory = Join-Path $PSScriptRoot 'my_device' }
 $MyDeviceDirectory = (Resolve-Path -LiteralPath $MyDeviceDirectory).Path
@@ -71,7 +78,7 @@ foreach ($tool in @($gcc, $gxx, $CMake, $Ninja)) {
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 $receipt = [ordered]@{passed=$false; hardware=$false; flash=$false; readMany=[bool]$ReadMany; myDevice=[bool]$MyDevice;
     myDeviceDirectory=$(if ($MyDevice) { $MyDeviceDirectory });
-    slowSetterMs=$SlowSetterMs; startedUtc=[DateTime]::UtcNow.ToString('o');
+    slowSetterMs=$SlowSetterMs; baud=$Baud; damageOneIn=$DamageOneIn; measure=$Measure; startedUtc=[DateTime]::UtcNow.ToString('o');
     sourceRoot=$repo; cobsRoot=$cobs; stm32CubeRoot=$sdk; toolchain=$gcc; commands=@()}
 $oldPath = $env:PATH
 $env:PATH = "$ArmGccBin;$oldPath"
@@ -124,6 +131,8 @@ try {
         "-DNUCLEO_MY_DEVICE=$($MyDevice.IsPresent.ToString().ToUpperInvariant())",
         "-DNUCLEO_MY_DEVICE_DIRECTORY=$($MyDeviceDirectory.Replace('\', '/'))",
         "-DNUCLEO_SLOW_SETTER_MS=$SlowSetterMs",
+        "-DNUCLEO_BAUD=$Baud", "-DNUCLEO_DAMAGE_ONE_IN=$DamageOneIn",
+        "-DNUCLEO_MEASURE=$Measure",
         '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON') | Out-Null
     Run-Logged 'build' $CMake @('--build',$build,'-j',"$Jobs") | Out-Null
     $elf = Join-Path $build 'telemetry-nucleo-h7s3.elf'

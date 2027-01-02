@@ -35,6 +35,10 @@ struct Packet {
 	// ms, at least 1; zero when no request is behind it. A transport waits for the
 	// reply that long.
 	std::uint32_t timeoutMs = 0;
+	// That limit as the caller gave it, whole; zero when no request is behind the packet.
+	// One of the caller's own, other than defaultTimeoutMs, is waited for also where a
+	// transport would take a silent device for gone. May still change.
+	std::uint32_t limitMs = 0;
 
 	[[nodiscard]] explicit operator bool() const noexcept
 	{

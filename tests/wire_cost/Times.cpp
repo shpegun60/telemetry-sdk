@@ -1,5 +1,6 @@
 // Times, of a hundred each: the middle one, and what 95 and 99 of them stay under. MIT.
 #include "Times.hpp"
+#include "Measured.hpp"
 #include "Table.hpp"
 
 #include <integration/files/Client.hpp>
@@ -7,7 +8,6 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QElapsedTimer>
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 
 namespace wire_cost {
@@ -22,34 +22,12 @@ double milliseconds(const QElapsedTimer& since)
 	return double(since.nsecsElapsed()) / 1e6;
 }
 
-class Measured {
-public:
-	void add(double value)
-	{
-		values_.push_back(value);
-	}
-
-	// The smallest value that this many of a hundred stay under.
-	double of(int percent) const
-	{
-		if (values_.empty())
-			return 0;
-		auto sorted = values_;
-		std::sort(sorted.begin(), sorted.end());
-		const auto at = std::size_t(std::ceil(double(sorted.size()) * percent / 100)) - 1;
-		return sorted[std::min(at, sorted.size() - 1)];
-	}
-
-	void print(const std::string& what, const std::string& note = {}) const
-	{
-		std::printf("| %s | %zu | %.1f | %.1f | %.1f | %s |\n", what.c_str(), values_.size(),
-		            of(50), of(95), of(99), note.c_str());
-		std::fflush(stdout);
-	}
-
-private:
-	std::vector<double> values_;
-};
+void print(const Measured& measured, const std::string& what, const std::string& note = {})
+{
+	std::printf("| %s | %zu | %.1f | %.1f | %.1f | %s |\n", what.c_str(), measured.count(),
+	            measured.of(50), measured.of(95), measured.of(99), note.c_str());
+	std::fflush(stdout);
+}
 
 class Times {
 public:
@@ -150,9 +128,9 @@ private:
 		}
 		settle();
 		const auto ids = scalars();
-		first.print("From Connect to the first value",
-		            "description of " + number(program_.session.descriptorTotal()) + " bytes, " +
-		                number(ids.size()) + " Fields of one value of 4 bytes");
+		print(first, "From Connect to the first value",
+		      "description of " + number(program_.session.descriptorTotal()) + " bytes, " +
+		          number(ids.size()) + " Fields of one value of 4 bytes");
 		return ids;
 	}
 
@@ -170,7 +148,7 @@ private:
 			}
 			char rate[64];
 			std::snprintf(rate, sizeof rate, "%.1f a second", 1000 / rounds.of(50));
-			rounds.print(words + "read, one round", rate);
+			print(rounds, words + "read, one round", rate);
 		}
 		if (!program_.session.pushSupported())
 			return;
@@ -194,7 +172,7 @@ private:
 		char rate[64];
 		std::snprintf(rate, sizeof rate, "%.1f a second, %zu of the values",
 		              1000 / std::max(apart.of(50), 0.001), watching.pushed());
-		apart.print(words + "pushed, from one to the next", rate);
+		print(apart, words + "pushed, from one to the next", rate);
 		program_.session.stopWatching();
 		settle();
 	}
@@ -241,8 +219,8 @@ private:
 			               waitMs),
 			           "a portion came to no end");
 		}
-		times.print(what +
-		            (beside.empty() ? "" : ", beside " + number(beside.size()) + " values read"));
+		print(times,
+		      what + (beside.empty() ? "" : ", beside " + number(beside.size()) + " values read"));
 	}
 
 	void requests(const std::vector<std::uint32_t>& beside)
@@ -310,7 +288,7 @@ private:
 		once.add(took);
 		char rate[64];
 		std::snprintf(rate, sizeof rate, "%.1f KiB a second", double(bytes) / 1.024 / took);
-		once.print(what + ", " + number(bytes) + " bytes", rate);
+		print(once, what + ", " + number(bytes) + " bytes", rate);
 	}
 
 	void file()

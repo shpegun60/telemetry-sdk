@@ -52,8 +52,8 @@ Scenarios:
 | `epoch`, `epoch-optional` | the older profile with no session.bin: `read-many.bin` names the session, `epochSession()` is true |
 | `broken-profile` | batch.bin without session.bin: refused |
 | `silent-mid-discovery` | the peer stops answering after two requests |
-| `silent-exchange`, `silent-exchange-9600`, `explicit-timeout` | an exchange that times out: the airtime deadline at two line rates, and `setTimeout()` |
-| `malformed-discovery`, `malformed-encoded`, `damaged-frame` | a valid frame that is not a reply; a reply damaged on the wire (dropped by the link, so the deadline ends it) |
+| `silent-exchange`, `silent-exchange-9600`, `explicit-timeout` | an exchange that times out: the airtime deadline at two line rates, and `setTimeout()`. The silence is asked after meanwhile, with probes ([lost_answers](../lost_answers/README.md)) |
+| `malformed-discovery`, `malformed-encoded`, `damaged-frame` | a valid frame that is not a reply; replies damaged on the wire, that of the probe too (dropped by the link, so the deadline ends it) |
 | `closes-mid-discovery`, `closes-instead-of-answering`, `closes-after-reply` | the peer closes the line; the last when the reply is in, with nothing asked for |
 | `short-write-in-discovery`, `short-write-in-exchange` | `setWriteChunkBytes()` makes the port accept less than a frame |
 | `close-while-awaiting`, `reconnect-while-open` | a generation change: nothing from the old connection arrives |
@@ -102,6 +102,11 @@ It counts checks and prints every one that fails:
   the old pushes come back after their quiet second.
 
 ## Where the golden comes from
+
+On 1 January 2027 a reading whose answer is late began to be asked after. Four scenarios
+in which the device stays silent got the probes on the wire, a delimiter before each:
+three in `silent-exchange`, `silent-exchange-9600` and `automatic-restored`, one in
+`damaged-frame`. Those 20 lines were added and no other changed.
 
 On 27 December 2026 the port got a thread of its own and words for a person. Which
 lines were to differ was written into the golden by hand before the port was changed:

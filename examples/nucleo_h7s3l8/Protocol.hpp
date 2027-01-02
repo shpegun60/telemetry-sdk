@@ -88,6 +88,7 @@ namespace nucleo_demo {
 inline constexpr const auto& model = my_device::model;
 inline constexpr std::size_t pushFields = my_device::pushFields;
 inline constexpr const auto& ownFiles = my_device::files;
+inline constexpr bool partOfModel = my_device::partOfModel;
 
 inline void readCalibration() noexcept
 {
@@ -118,6 +119,7 @@ inline void poll(std::uint32_t) noexcept
 
 inline constexpr std::size_t pushFields = 0;
 inline constexpr std::array<resource::FileEntry, 0> ownFiles{};
+inline constexpr bool partOfModel = false;
 
 #if TELEMETRY_NUCLEO_READ_MANY
 // Stable native owners, with position-encoding values for exact wire checks.
@@ -239,7 +241,8 @@ using Server = telemetry::integration::tcp::DeviceServer<model, {.rxBytes = fram
                                                                  .txBytes = frameBodyBytes,
                                                                  .files = 2 + ownFiles.size(),
                                                                  .pushFields = pushFields,
-                                                                 .pushBytes = frameBodyBytes}>;
+                                                                 .pushBytes = frameBodyBytes,
+                                                                 .partOfModel = partOfModel}>;
 
 // One frame in, its reply (or none) out, counting what the demo publishes in
 // device/Status; and the values that go out by themselves. The server lives at

@@ -18,7 +18,7 @@ clock is 600 MHz, AXI 300 MHz and APB1 150 MHz, matching the local H7S bench.
 [my_device](my_device/README.md)**: one file to edit and one file to double-click. It is this
 same firmware with another Model. **[showcase](showcase/README.md)** is the second such device, with something to
 show: waves, a spectrum, a motor and a value of every type, values that the board sends by itself, and its settings
-as a file.
+as a file. [measure](measure/README.md) is for whoever changes the protocol: what it costs the processor, and Modbus RTU beside it.
 
 ## Wire profile and ownership
 
@@ -220,9 +220,11 @@ read through ADC1, a lamp's blink period with a range the device enforces, and a
 loop, the UART and the whole [Protocol.hpp](Protocol.hpp) are the ones described here; in the default
 and `-ReadMany` images the three functions that `main.cpp` calls for it are empty.
 `-SlowSetterMs 1000` makes the setter of `BlinkPeriod` wait, to break the link during a write.
+`-DamageOneIn 100000` damages one byte in so many, each way ([a bad line](showcase/README.md#a-bad-line)), and `-Baud` sets the rate.
 `-MyDeviceDirectory ...\showcase` (or CMake `-DNUCLEO_MY_DEVICE_DIRECTORY=...`) takes the `MyDevice.hpp` of
 another directory.
-[Helpers.hpp](my_device/Helpers.hpp) holds the ADC driver.
+[Helpers.hpp](my_device/Helpers.hpp) holds the ADC driver. `-Measure scalars` or `blocks` (CMake `-DNUCLEO_MEASURE=`) makes the
+images of [measure](measure/README.md).
 
 A `MyDevice.hpp` may say two things more, and [the showcase's](showcase/MyDevice.hpp) does: `pushFields`, how many values may
 be sent to a client by themselves, which adds `/telemetry/subscribe.bin` to the files; and `files`, its own, after
@@ -270,9 +272,11 @@ path, so a line you add breaks nothing. They read, write in and out of the range
 once for each request, and repeat a frame. A fourth holds the [showcase](showcase/README.md) to its
 figures: the spectrum of a sine and of a square against theory, the waves, the motor's states, and what
 it refuses. It takes the values that the board sends by itself, between replies and past a line that is taken, and reads
-and writes the settings file: whole, cut in the middle, and with one wrong number.
+and writes the settings file: whole, cut in the middle, and with one wrong number. Two more run the images of
+[measure](measure/README.md) with a clock of their own: every value at its place, each meter, the change of the rate and back, and
+Modbus RTU between its silences.
 
-[arm.py](tests/arm.py) builds all six images for the processor, refuses an allocator symbol, says how much
+[arm.py](tests/arm.py) builds all eight images for the processor, refuses an allocator symbol, says how much
 flash each one leaves and fails when that is less than 2 KB, and makes each mistake of [the page's table](my_device/README.md#when-it-does-not-compile) to see that
 the compiler says those words:
 

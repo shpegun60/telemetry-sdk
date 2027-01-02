@@ -9,7 +9,7 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
 The API is frozen, but for what is so new that nobody has worked with it. Its comment says "May
 still change.", and [`api/unfrozen.txt`](../api/unfrozen.txt) names it. You may use it like the rest.
-A later version of the same major number, `1.7.0` for one, may rename it, change it or take it away;
+A later version of the same major number, `1.8.0` for one, may rename it, change it or take it away;
 this file then says what to write instead. Everything else keeps its promise. Once the comment no
 longer says so, the thing is frozen like the rest and stays so.
 
@@ -37,22 +37,48 @@ Compatible: no call, no header and no wire format changes.
   with `-Werror` until it names them.
 - The NUCLEO's [showcase](../examples/nucleo_h7s3l8/showcase/README.md) has one of each: `motor/Trip` asks, and two values have their decimals.
 
-## Since 1.6.0, not released yet
+## 1.7.0: a reading that the serial line lost is asked for again
 
-Compatible: no call, no header and no wire format changes.
+Compatible: no call, no header and no wire format is taken away or changed. What is new is `ConnectionSession::lostAnswers()`; what
+takes another time is a serial device that does not answer.
 
+- **A reading whose answer a serial line lost is asked for again**, where it stood still for 30 s and then ended the connection. An
+  answer that is late is asked after first, with a small request that every device answers in its turn, so a slow device is never
+  read twice. A Field, ReadMany, a Batch that only reads, files and the lease of a subscription are asked again, twice at most; a
+  write, a Command, a Service, a piece of a file and a new name are sent once, as ever. Firmware of any version since 1.0.0 is
+  served so, and stays as it is. [What exactly](client/QtConnectionSession.md#an-answer-that-the-serial-line-lost). Two things to know:
+  a getter that takes something away as it is read, the next event of a queue say, runs again when its answer was lost; and
+  a server of your own has to [answer in order](DeviceFileConventions.md#one-request-at-a-time-and-the-answers-in-order), also
+  across its files.
+- `ConnectionSession::lostAnswers()`, `lastLostAnswer()` and `answerLost()` say how many the line lost on this connection. May still
+  change.
+- **A serial device that answers nothing to a reading is given up after 10 s**, where it took the 30 s of a request. A getter that
+  takes longer than 10 s ends the connection now, where it was waited for up to 30 s. **A limit that you give yourself is
+  waited for as before:** `read(..., 20000)` for a getter of 15 s, and `maxTimeoutMs` as well, with which a device that is off is
+  noticed after 30 s, as ever. A write, a Command, a Service and a piece of a file wait their whole limit.
+- **When the line loses the same answer three times, the person is told so**: "The line on COM6 loses answers: a value was asked for
+  three times and did not arrive. A shorter or a shielded cable helps, or a lower baud rate."
+- For a transport or a loop of your own: `client::Packet::limitMs`, `client::defaultTimeoutMs` and `DeviceTransport::gaveUp()`
+  ([how](client/QtTransport.md)). May still change.
+- The NUCLEO example builds its image for another rate, `-Baud 9600`, and for a line that damages its bytes, `-DamageOneIn 100000`
+  ([a bad line](../examples/nucleo_h7s3l8/showcase/README.md#a-bad-line)).
 - **The NUCLEO's second example is for whoever opens it second.** What was `bench` is
   [`showcase`](../examples/nucleo_h7s3l8/showcase/README.md), started with `FlashShowcase.bat`. Its page begins with the first five
   minutes: waves on the Plot, a signal beside its spectrum, a motor that speeds up. New in it: the board sends up to 64 values by
   itself, and `/cfg/settings.csv` holds ten of its settings, taken whole with the last piece or not at all. A frame of the scope and its
   spectrum are one value each now, so `scope/Samples` is `scope/Frame.Samples`.
 - A `MyDevice.hpp` of your own on that board may say `pushFields` and `files` too. One that does not is built as before.
+- For whoever changes the protocol: [`measure`](../examples/nucleo_h7s3l8/measure/README.md), two images for the same board that say what 10, 50
+  and 300 values cost it, read, pushed and by Modbus RTU on the same line, and what they cost it on 1 January 2027.
 - `DescriptionChange` in C++ that names only some of its members, `{.what = ..., .path = ...}`, compiles with `-Wextra -Werror`.
 - A device's push that falls due while its transmitter is busy waits until it is free and goes out then, with the values of
   that moment. Until now it was skipped at once, when the loop asked `outgoing(now, writable)` all the time as
   [the page of the server](../lib/integration/tcp/README.md) shows it: beside a file of 64 KiB from the device 4 pushes came
   where a loop that asked only when it could send had 32. Now it is the same for both. Busy for a whole period, a push is
   still missed, and the host sees it in the sequence. The firmware is built anew for it; nothing of its own changes.
+- A subscription to many Fields is taken in a fraction of the time when their IDs grow, as they do in the order of the description: each
+  is compared once to see that none stands twice, and not with all before it. 167 values took a NUCLEO 1.9 ms, at every
+  renewal of the lease, and its loop did nothing else. IDs in any other order take about what they took. For a firmware built anew.
 
 ## 1.6.0: less flash for units and ranges, and a large device that builds faster
 
