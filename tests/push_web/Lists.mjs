@@ -114,9 +114,9 @@ const shown = Array
                         })
                   .filter(status => status === PushStatus.Ok);
 equal(shown.length, 0, 'a damaged push');
-for (const at of [45, 46])
-	equal([ subscriber.onPush(damaged(at)).status, subscriber.due(2001) ],
-	      [ PushStatus.Malformed, null ], 'dropped');
+// The old one before it was the first of three that do not fit.
+equal([ subscriber.onPush(damaged(45)).status, subscriber.due(2001) ],
+      [ PushStatus.Malformed, null ], 'dropped');
 subscriber.onPush(damaged(47));
 equal(hex(subscriber.due(2001)), hex(file('mixed-0.bin')), 'after three the whole list');
 subscriber.sent(2001);
@@ -252,6 +252,12 @@ again.sent(1000); // its lease,
 again.refused();  // which the device that began anew does not know
 again.sent(1000);
 equal(statuses(1, 2, 2), [ PushStatus.Ok, PushStatus.Ok, PushStatus.Stale ], 'after a restart');
+// One of before out of its order: the next are old beside it, and after three the list goes again.
+equal(statuses(900, 3, 4, 5), [ PushStatus.Ok, ...Array(3).fill(PushStatus.Stale) ],
+      'out of order');
+equal(again.due(1001)?.length, 16 + 32, 'the whole list');
+again.sent(1001);
+equal(statuses(6, 7), [ PushStatus.Ok, PushStatus.Ok ], 'and the device is believed');
 
 const reader = new PushSubscriber();
 reader.start({...every, items : mixed}, session, index, capability);

@@ -430,6 +430,11 @@ export class PushSubscriber {
         }
         return this.#packet(short);
     }
+    // Several in a row, and the list is written again; not so while it is on its way.
+    #misfit() {
+        if (this.#list !== null && !this.#writeDue && ++this.#misfits >= mostMisfits)
+            this.#writeAll();
+    }
     // A piece is of whole items, and the first has the head before them.
     #pieceEnd({ image, pieceBytes }) {
         const from = this.#written || listHeaderBytes;
@@ -488,15 +493,16 @@ export class PushSubscriber {
             }
         }
         catch {
-            // Not of this list: damaged, or the device holds another than this side believes. Not so
-            // while the list is on its way.
-            if (list !== null && !this.#writeDue && ++this.#misfits >= mostMisfits)
-                this.#writeAll();
+            // Not of this list: damaged, or the device holds another than this side believes.
+            this.#misfit();
             return Object.freeze({ status: PushStatus.Malformed });
         }
-        this.#misfits = 0;
-        if (late)
+        if (late) {
+            // Old ones and nothing else: the device counts from another place than this side believes.
+            this.#misfit();
             return Object.freeze({ status: PushStatus.Stale });
+        }
+        this.#misfits = 0;
         const missed = this.#haveSequence && ahead > 0 ? ahead - 1 : 0;
         this.#anew = false;
         this.#lastSequence = push.sequence;
