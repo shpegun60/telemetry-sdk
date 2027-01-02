@@ -31,6 +31,12 @@
 namespace telemetry::integration::encoded {
 namespace listwire = protocol::encoded::lists;
 
+template<std::size_t Capacity>
+class BasicListSubscriber;
+template<std::size_t Capacity, class Client>
+bool submitDue(BasicListSubscriber<Capacity>& subscriber, Client& client, std::uint32_t now,
+               std::uint32_t timeoutMs = 30000) noexcept;
+
 struct ListPushEvent {
 	PushStatus status = PushStatus::NotOurs;
 	// Which items came, how the reading of each went, and its bytes, borrowed from the frame:
@@ -90,7 +96,7 @@ public:
 		file_ = file;
 		pieceBytes_ =
 		    std::clamp(std::size_t{offered.pieceBytes}, listwire::listHeaderBytes, mostPiece);
-		haveSequence_ = false;
+		haveSequence_ = anew_ = false;
 		writeList();
 		return true;
 	}
@@ -109,6 +115,7 @@ public:
 	{
 		step_ = Step::Idle;
 		ready_ = waiting_ = false;
+		++turn_; // an answer that still comes is of nobody
 	}
 
 	// The device took the write that was sent last.
@@ -119,9 +126,10 @@ public:
 			return;
 		if (step_ == Step::Writing) {
 			written_ += piece_;
-			if (written_ == listwire::listBytes(settings_.items))
+			if (written_ == listwire::listBytes(settings_.items)) {
 				step_ = Step::Running;
-			else
+				anew_ = true;
+			} else
 				ready_ = true;
 		} else if (step_ == Step::Renewing) {
 			step_ = Step::Running;
@@ -197,7 +205,7 @@ public:
 		} else if (step_ == Step::Renewing) {
 			bytes = listwire::renewalBytes;
 			listwire::writeRenewal(std::span(body).template first<listwire::renewalBytes>(),
-			                       settings_.number, held_.name());
+			                       settings_.number, held_.crc());
 		} else {
 			bytes = listwire::listHeaderBytes;
 			listwire::writeSettings(std::span(body).template first<listwire::listHeaderBytes>(),
@@ -215,6 +223,7 @@ public:
 	{
 		ready_ = false;
 		waiting_ = true;
+		++turn_;
 		lastWrite_ = now;
 	}
 
@@ -244,15 +253,20 @@ public:
 			return {PushStatus::Malformed};
 		}
 		misfits_ = 0;
-		if (haveSequence_ && static_cast<std::int32_t>(push.sequence - lastSequence_) <= 0)
+		const bool later = static_cast<std::int32_t>(push.sequence - lastSequence_) > 0;
+		if (haveSequence_ && !later && !anew_)
 			return {PushStatus::Stale};
-		const auto missed = haveSequence_ ? push.sequence - lastSequence_ - 1 : 0;
+		const auto missed = haveSequence_ && later ? push.sequence - lastSequence_ - 1 : 0;
+		anew_ = false;
 		lastSequence_ = push.sequence;
 		haveSequence_ = true;
 		return {PushStatus::Ok, push, missed};
 	}
 
 private:
+	template<std::size_t N, class Client>
+	friend bool submitDue(BasicListSubscriber<N>&, Client&, std::uint32_t, std::uint32_t) noexcept;
+
 	enum class Step : std::uint8_t {
 		Idle,
 		Writing,
@@ -276,6 +290,9 @@ private:
 	Step step_ = Step::Idle;
 	// A write is to be sent, and one is not answered yet.
 	bool ready_ = false, waiting_ = false, haveSequence_ = false;
+	// The list was written since the last push: a device that began anew counts from 1 again.
+	bool anew_ = false;
+	std::uint32_t turn_ = 0; // which write waits for its answer
 	unsigned misfits_ = 0;
 	std::size_t pieceBytes_ = 0, written_ = 0, piece_ = 0;
 	std::uint32_t lastWrite_ = 0, lastSequence_ = 0;
@@ -288,7 +305,7 @@ private:
 // outlives what it submitted. True when a write was handed over.
 template<std::size_t Capacity, class Client>
 bool submitDue(BasicListSubscriber<Capacity>& subscriber, Client& client, std::uint32_t now,
-               std::uint32_t timeoutMs = 30000) noexcept
+               std::uint32_t timeoutMs) noexcept
 {
 	const auto packet = subscriber.due(now);
 	if (packet.empty())
@@ -297,12 +314,12 @@ bool submitDue(BasicListSubscriber<Capacity>& subscriber, Client& client, std::u
 	subscriber.sent(now); // first: a client may answer at once
 	const auto submitted = client.submitResource(
 	    packet, static_cast<std::uint32_t>(resource::protocol::wire::writeReplySize),
-	    [&subscriber, bytes](const auto& result) noexcept {
+	    [&subscriber, bytes, turn = subscriber.turn_](const auto& result) noexcept {
 		    const auto reply = resource::protocol::client::parseWrite(result.payload, bytes);
-		    if (result.succeeded() && reply && reply.response.status == resource::Status::Ok)
-			    subscriber.accepted();
-		    else
-			    subscriber.refused();
+		    const bool good =
+		        result.succeeded() && reply && reply.response.status == resource::Status::Ok;
+		    if (turn == subscriber.turn_)
+			    good ? subscriber.accepted() : subscriber.refused();
 	    },
 	    timeoutMs);
 	if (!submitted)

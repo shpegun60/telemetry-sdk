@@ -10,11 +10,11 @@
  * pump(now, free) returns the frame to send, or nothing. A push that falls due while the
  * transmitter is busy waits until it is free and is made then, of the values as they are at
  * that moment; nothing is queued. Busy for a whole period more, it gives its place to the next
- * one, and the sequence shows the gap. The lists belong to the bound session and end with it,
- * each one also when its lease runs out. No allocation, no thread.
+ * one, and the sequence shows the gap. The list belongs to the bound session and ends with it,
+ * and when its lease runs out. There is one at a time. No allocation, no thread.
  *
- * A list is written into its place as its pieces come, so the old one ends with the first
- * piece, also when the new one is then refused. Parts of an array or a struct are cut only
+ * A list is written into its place as its pieces come, so the one before ends with the first
+ * piece that is taken, also when the new one is then refused. Parts of an array or a struct are cut only
  * where a value of the type begins, and those that stand together in the list are of one
  * reading. It holds 12 bytes and a half for each item, and the push buffer; nothing of a value
  * is kept. DeviceServer has one built in. May still change.
@@ -78,22 +78,22 @@ namespace detail {
 
 } // namespace detail
 
-// Items: how many a list names at the most. Lists: how many there may be at once.
+// Items: how many a list names at the most.
 // Public methods:
 // - file(): The subscribe.bin entry for the device's file table.
-// - bind(), end(): The session pushes belong to; its end ends the lists.
+// - bind(), end(): The session pushes belong to; its end ends the list.
 // - pump(): The push to send now, or nothing.
-// - active(), settings(), sequence(), name(), capability(), valid(): State, for the application
+// - active(), settings(), sequence(), crc(), capability(), valid(): State, for the application
 //   and its checks.
-template<std::size_t Items, std::size_t Lists>
+template<std::size_t Items>
 class BasicListEndpoint {
 	static_assert(Items >= 1 && Items <= 5000, "a list names 1 to 5,000 items");
-	static_assert(Lists >= 1 && Lists <= listwire::maxLists, "1 to 16 lists at once");
 	static constexpr std::size_t headerBytes = protocol::encoded::headerBytes;
-	static constexpr std::size_t none = Lists;
 	static constexpr std::uint32_t none32 = 0xffffffff;
 
-	// Eight bytes where the wire has twelve: a part lies in the first 64 KiB of its Field.
+	// Eight bytes where the wire has twelve: a part is of a Field of less than 64 KiB.
+	static constexpr std::size_t mostPartBytes = 0xffff;
+
 	struct Kept {
 		std::uint32_t field;
 		std::uint16_t first, bytes;
@@ -142,8 +142,9 @@ public:
 	                  std::span<std::byte> partBuffer, Workspace& workspace, Limits limits) noexcept
 	    : model_(model), buffer_(pushBuffer.first(std::min<std::size_t>(
 	                         pushBuffer.size(), protocol::encoded::subscribe::wireMaxPushBytes))),
-	      part_(partBuffer), workspace_(workspace), file_{*this},
-	      capability_{static_cast<std::uint8_t>(Lists),
+	      part_(partBuffer.first(std::min(partBuffer.size(), mostPartBytes))),
+	      workspace_(workspace), file_{*this},
+	      capability_{1,
 	                  listwire::offersEvery | listwire::offersChanged,
 	                  limits.maxItems,
 	                  limits.minPeriodMs,
@@ -151,7 +152,7 @@ public:
 	                  limits.maxLeaseMs,
 	                  static_cast<std::uint16_t>(buffer_.size()),
 	                  limits.pieceBytes,
-	                  static_cast<std::uint32_t>(partBuffer.size())}
+	                  static_cast<std::uint32_t>(part_.size())}
 	{}
 
 	BasicListEndpoint(const BasicListEndpoint&) = delete;
@@ -173,7 +174,7 @@ public:
 		return capability_;
 	}
 
-	// The session that pushes belong to; its end ends the lists.
+	// The session that pushes belong to; its end ends the list.
 	void bind(std::uint32_t session) noexcept
 	{
 		if (session != session_)
@@ -183,67 +184,61 @@ public:
 
 	void end() noexcept
 	{
-		for (auto& list : lists_)
-			list.active = false;
-		coming_ = done_ = none;
+		list_.active = coming_ = false;
 	}
 
-	[[nodiscard]] bool active(std::size_t number = 0) const noexcept
+	[[nodiscard]] bool active() const noexcept
 	{
-		return lists_[number].active;
+		return list_.active;
 	}
 
-	[[nodiscard]] const listwire::Settings& settings(std::size_t number = 0) const noexcept
+	[[nodiscard]] const listwire::Settings& settings() const noexcept
 	{
-		return lists_[number].settings;
+		return list_.settings;
 	}
 
 	// The last push's sequence; one whose whole period the transmitter was busy counts.
-	[[nodiscard]] std::uint32_t sequence(std::size_t number = 0) const noexcept
+	[[nodiscard]] std::uint32_t sequence() const noexcept
 	{
-		return lists_[number].sequence;
+		return list_.sequence;
 	}
 
-	// What renews the list's lease, and what a host holds against its own.
-	[[nodiscard]] std::uint32_t name(std::size_t number = 0) const noexcept
+	// The CRC-32 of the list: what renews its lease, and what a host holds against its own.
+	[[nodiscard]] std::uint32_t crc() const noexcept
 	{
-		return ~lists_[number].crc;
+		return ~list_.crc;
 	}
 
 	// The push to send now, or nothing. Call it as often as the application likes with one u32
 	// millisecond clock, from the owner loop and never from an interrupt (it runs the getters);
 	// transmitterFree false keeps a push that is due for the next call, so it does not matter
-	// whether a loop asks all the time or only when it can send. Of two lists that are due the
-	// one that waited longer goes first. The frame lives in the push buffer until the next call.
+	// whether a loop asks all the time or only when it can send. The frame lives in the push buffer
+	// until the next call; the part buffer is written over within it.
 	[[nodiscard]] std::span<const std::byte> pump(std::uint32_t now, bool transmitterFree) noexcept
 	{
 		TELEMETRY_ASSERT_OWNER();
-		List* due = nullptr;
-		for (auto& list : lists_) {
-			if (!list.active)
-				continue;
-			if (list.restart) {
-				list.leaseStart = now;
-				if (list.fresh)
-					list.nextDue = list.lastSent = now;
-				list.restart = false;
-			}
-			if (now - list.leaseStart >= list.settings.leaseMs) {
-				list.active = false;
-				continue;
-			}
-			if (static_cast<std::int32_t>(now - list.nextDue) < 0)
-				continue;
-			if (!transmitterFree)
-				missPeriods(list, now);
-			else if (due == nullptr || now - list.nextDue > now - due->nextDue)
-				due = &list;
-		}
-		if (due == nullptr)
+		auto& list = list_;
+		if (!list.active)
 			return {};
-		due->nextDue = now + due->settings.periodMs;
-		return due->settings.mode == listwire::Mode::Changed ? changed(*due, now)
-		                                                     : every(*due, now);
+		if (list.restart) {
+			list.leaseStart = now;
+			if (list.fresh)
+				list.nextDue = list.wholeAt = now;
+			list.restart = false;
+		}
+		if (now - list.leaseStart >= list.settings.leaseMs) {
+			list.active = false;
+			return {};
+		}
+		if (static_cast<std::int32_t>(now - list.nextDue) < 0)
+			return {};
+		if (!transmitterFree) {
+			missPeriods(list, now);
+			return {};
+		}
+		list.nextDue = now + list.settings.periodMs;
+		return list.settings.mode == listwire::Mode::Changed ? changed(list, now)
+		                                                     : every(list, now);
 	}
 
 private:
@@ -254,7 +249,8 @@ private:
 		// from it.
 		std::uint32_t crc = 0;
 		std::uint32_t valueBytes = 0, sequence = 0;
-		std::uint32_t leaseStart = 0, nextDue = 0, lastSent = 0;
+		std::uint32_t leaseStart = 0, nextDue = 0;
+		std::uint32_t wholeAt = 0; // when the last push that had all items was made
 		bool active = false, restart = false, fresh = false;
 		// Of the last push, for Changed: a mark of each item's value, and its state.
 		std::array<std::uint32_t, Items> marks;
@@ -304,11 +300,11 @@ private:
 			bytes = bytes.subspan(listwire::listHeaderBytes);
 			cursor = listwire::listHeaderBytes;
 		}
-		// A piece comes once more when its answer was lost; the last one, when its list runs.
-		const bool runs = coming_ == none && done_ != none && lists_[done_].active;
-		if (coming_ == none && !runs)
+		// A piece comes once more when its answer was lost; the last one, when the list runs.
+		auto& list = list_;
+		const bool runs = list.active;
+		if (!coming_ && !runs)
 			return false;
-		auto& list = lists_[runs ? done_ : coming_];
 		const bool again = cursor != came_ || runs;
 		const auto whole = listwire::listBytes(list.settings.items);
 		if (cursor < listwire::listHeaderBytes || cursor > whole ||
@@ -336,12 +332,11 @@ private:
 	// The head of a list. False when none comes: it is refused, or the end of one (ended_).
 	bool begin(resource::Input bytes) noexcept
 	{
-		coming_ = done_ = none;
-		ended_ = false;
+		coming_ = ended_ = false;
 		listwire::Settings wanted{};
-		if (!listwire::readSettings(bytes, wanted) || wanted.number >= Lists)
+		if (!listwire::readSettings(bytes, wanted) || wanted.number != 0)
 			return false;
-		auto& list = lists_[wanted.number];
+		auto& list = list_;
 		ended_ = wanted.mode == listwire::Mode::Off || wanted.items == 0;
 		if (!ended_ && !listwire::offers(capability_, wanted))
 			return false;
@@ -350,7 +345,7 @@ private:
 			return false;
 		list.settings = wanted;
 		list.crc = listwire::beginList(session_, wanted.number);
-		coming_ = wanted.number;
+		coming_ = true;
 		came_ = listwire::listHeaderBytes;
 		return true;
 	}
@@ -358,8 +353,8 @@ private:
 	// Only the whole is judged, and only then the list runs.
 	bool finish() noexcept
 	{
-		auto& list = lists_[coming_];
-		const auto number = std::exchange(coming_, none);
+		auto& list = list_;
+		coming_ = false;
 		if (came_ != listwire::listBytes(list.settings.items))
 			return false;
 		std::size_t values = 0;
@@ -383,7 +378,6 @@ private:
 			return false;
 		list.valueBytes = static_cast<std::uint32_t>(values);
 		list.active = list.restart = list.fresh = true;
-		done_ = number;
 		return true;
 	}
 
@@ -391,10 +385,10 @@ private:
 	{
 		std::uint8_t number = 0;
 		std::uint32_t wanted = 0;
-		if (!listwire::readRenewal(bytes, number, wanted) || number >= Lists ||
-		    !lists_[number].active || name(number) != wanted)
+		if (!listwire::readRenewal(bytes, number, wanted) || number != 0 || !list_.active ||
+		    crc() != wanted)
 			return false;
-		lists_[number].restart = true;
+		list_.restart = true;
 		return true;
 	}
 
@@ -454,7 +448,8 @@ private:
 	}
 
 	// The items whose value or state is another one than in the last push, or all of them: in the
-	// first push, and when none went out for a heartbeat.
+	// first push, and a heartbeat's time after the last that had all. So a host that missed a push is
+	// right again after that time, whatever else goes on changing.
 	std::span<const std::byte> changed(List& list, std::uint32_t now) noexcept
 	{
 		const auto items = itemsOf(list);
@@ -464,7 +459,7 @@ private:
 		auto from = listwire::pushHeaderBytes + presence + listwire::stateBytes(count);
 		if (!readAll(list, buffer_.subspan(from)))
 			states_.fill(std::byte{0});
-		const bool all = list.fresh || now - list.lastSent >= list.settings.heartbeatMs;
+		const bool all = list.fresh || now - list.wholeAt >= list.settings.heartbeatMs;
 		const auto there = buffer_.subspan(listwire::pushHeaderBytes, presence);
 		std::ranges::fill(there, std::byte{0});
 		std::size_t n = 0, at = from;
@@ -484,6 +479,8 @@ private:
 			return {};
 		list.states = states_;
 		const bool whole = n == count; // then no bit has to say so
+		if (whole)
+			list.wholeAt = now;
 		const auto form = static_cast<std::uint8_t>((whole ? 0 : listwire::withPresence) |
 		                                            (troubled ? listwire::withStates : 0));
 		auto to = listwire::valuesAt(form, count, n);
@@ -516,7 +513,6 @@ private:
 	                                std::size_t size) noexcept
 	{
 		count(list, 1);
-		list.lastSent = now;
 		list.fresh = false;
 		const auto frame = buffer_.first(size);
 		listwire::sealPush(frame, session_, list.settings.number, list.crc, list.sequence, now,
@@ -529,11 +525,11 @@ private:
 	Workspace& workspace_;
 	File file_;
 	listwire::Capability capability_;
-	std::array<List, Lists> lists_{};
+	List list_{};
 	States states_{}; // of the push that is being made
-	// The list whose pieces are coming, the one that came whole last, and how much of it came.
-	std::size_t coming_ = none, done_ = none, came_ = 0;
-	bool ended_ = false;
+	// Whether the pieces of a list are coming, and how much of it came.
+	bool coming_ = false, ended_ = false;
+	std::size_t came_ = 0;
 	std::uint32_t session_ = 0;
 };
 } // namespace telemetry::integration::encoded

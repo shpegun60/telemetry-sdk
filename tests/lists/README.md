@@ -16,14 +16,15 @@ python3 tests/lists/run.py --build-dir build/lists --cobs-root <cobs> --qt-prefi
 - what the device takes and refuses: half a number, a part that ends within a member, a place behind the end, a Field that is not there,
   more than a push holds; a piece twice, a gap, a piece within the head; the lease, and its end;
 - its pushes: members and elements, those that stand together of one reading, states and presence, only what changed, the heartbeat, a line
-  that is busy;
-- `BasicListSubscriber`: the list in pieces, the lease, a list that the device has forgotten, another's in its place, one write at
-  a time through `submitDue()`, and no answer taken for another's.
+  that is busy, and a value whose push was lost beside one that changes all the time: right again after a heartbeat;
+- `BasicListSubscriber`: the list in pieces, the lease, a list that the device has forgotten, another's in its place, a device that
+  began anew under the same session, one write at a time through `submitDue()`, and no answer taken for another's.
 
-**[Names.cpp](Names.cpp): does a value ever stand under another name?** A device with two lists at once and a host that holds them, over
+**[Names.cpp](Names.cpp): does a value ever stand under another name, or an old one for too long?** A device and a host that holds its list, over
 COBS both ways. Every leaf of every Field is a hash of its place and of the millisecond that its push carries, so each byte that comes can
 be said to be right or not. Meanwhile lists change, half of them to one of the same length, pieces and pushes are lost, doubled, late and
-damaged in six ways, the device restarts and the host begins anew. `run.py` runs 100,000 pushes each of four seeds, with buffers of 2,048 and
+damaged in six ways, the device restarts and the host begins anew. Of a list that sends only what changed also what did not come is held
+against the device: it is right at once, and after a push that was lost when one heartbeat is over. `run.py` runs 100,000 pushes each of four seeds, with buffers of 2,048 and
 of 512 bytes. Ten million took a minute on 2 January 2027, and not one value was wrong:
 
 ```sh
@@ -45,7 +46,7 @@ refusal in its words, with nothing sent.
 python3 tests/lists/run.py --build-dir build/lists-faults --cobs-root <cobs> --faults
 ```
 
-takes ten guards away, one after the other, in a copy of `lib/`, and wants each noticed: the stamp not looked at, a stamp over the head of
-the list alone, the old list running on while the new one is written over it, parts cut from another Field's reading or anywhere, a change
+takes eleven guards away, one after the other, in a copy of `lib/`, and wants each noticed: the stamp not looked at, a stamp over the head of
+the list alone, a heartbeat that counts from any push, the old list running on while the new one is written over it, parts cut from another Field's reading or anywhere, a change
 not noted or looked for in the first four bytes only, a state one place further, a piece within the head, the last piece refused when it
 comes again. It takes some four minutes and is run by hand, after a change of the list.

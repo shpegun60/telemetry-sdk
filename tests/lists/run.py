@@ -18,7 +18,7 @@ import subprocess
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 EXE = '.exe' if os.name == 'nt' else ''
-CHECKS, SESSION_CHECKS = 104, 117
+CHECKS, SESSION_CHECKS = 112, 119
 DEVICE = 'lib/integration/encoded/ListEndpoint.hpp'
 WIRE = 'lib/wire/ListWire.hpp'
 HEAD = '		list.crc = listwire::crc32(list.crc, bytes);\n'
@@ -33,6 +33,8 @@ FAULTS = {
     'the old list goes on while the new one is written over it': ('names', (
         DEVICE, '		list.active = false; // its end, or its place is being written over\n',
         '		list.active = list.active && !ended_;\n')),
+    'a heartbeat counts from any push, and not from the last that had all': ('names', (
+        DEVICE, '		if (whole)\n			list.wholeAt = now;\n', '		list.wholeAt = now;\n')),
     'parts of the next Field are cut from the reading of this one': ('names', (
         DEVICE, 'if (whole || held != item.field) {', 'if (whole || held == none32) {')),
     'parts are cut anywhere': ('names', (
@@ -47,7 +49,7 @@ FAULTS = {
     'a piece may begin within the head': ('main', (
         DEVICE, 'if (cursor < listwire::listHeaderBytes || cursor > whole ||', 'if (cursor > whole ||')),
     'the last piece is refused when it comes again': ('main', (
-        DEVICE, '		const bool runs = coming_ == none && done_ != none && lists_[done_].active;\n',
+        DEVICE, '		const bool runs = list.active;\n',
         '		const bool runs = false;\n')),
 }
 

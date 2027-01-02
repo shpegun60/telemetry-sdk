@@ -162,8 +162,10 @@ public:
 	// How the device pushes the watched Fields.
 	struct WatchOptions {
 		// Every: all of them each period. Changed: only those whose value
-		// changed, checked each period, and all of them (a heartbeat) when none did
-		// for heartbeatMs; of a device built before SDK 1.8.0 an empty push then.
+		// changed, checked each period, and all of them heartbeatMs after the last
+		// push that had all: so long an old value may stand when a push was lost. A
+		// device built before SDK 1.8.0 sends an empty push instead, when nothing
+		// changed for so long, and what was lost stands until it changes again.
 		protocol::encoded::subscribe::Mode mode = protocol::encoded::subscribe::Mode::Every;
 		std::uint32_t periodMs = 100;
 		// Changed only: at least the period; 0 picks ten periods, at least 1 s.
@@ -179,7 +181,7 @@ public:
 		}
 
 		// Only the Fields that changed, looked at each periodMs, and a heartbeat
-		// after heartbeatMs with no change (0: ten periods, at least 1 s).
+		// each heartbeatMs (0: ten periods, at least 1 s).
 		[[nodiscard]] static constexpr WatchOptions changed(std::uint32_t periodMs,
 		                                                    std::uint32_t heartbeatMs = 0) noexcept
 		{

@@ -74,7 +74,7 @@ measured there or here, with STM32CubeIDE's GCC 14.3:
 
 | What | Where to look | Flash |
 | --- | --- | ---: |
-| Values that the board sends by itself | the one line `pushFields = 64`: how many at the most, members and elements too. All the rest is in the loop already | 4,128 |
+| Values that the board sends by itself | the one line `pushFields = 64`: how many at the most, members and elements too. All the rest is in the loop already | 4,080 |
 | A file that may be written | [SettingsFile.hpp](SettingsFile.hpp) and the line `files`. What comes is collected piece after piece, and counts once its last one is there and all of it makes sense | 1,496 |
 | Numbers that belong together | `struct Frame`: who reads it gets a rate that belongs to these samples. The unit of `Samples` is said in the struct and takes 12 bytes, on an array of its own 1,100 | |
 | A Command that takes values and may refuse, a Service that answers | `Motor::trip()`, `Motor::window()` | |
@@ -94,7 +94,7 @@ says whose it is, and a program that reads it for an hour: [on a board](../../..
 
 ## Good to know
 
-- **Room.** 59,480 of the 65,536 bytes of flash, so 6,056 are left (STM32CubeIDE's GCC 14.3), and 38,448 of 466,944 bytes of RAM. For
+- **Room.** 59,432 of the 65,536 bytes of flash, so 6,104 are left (STM32CubeIDE's GCC 14.3), and 38,416 of 466,944 bytes of RAM. For
   more than a few things of your own there is [my_device](../my_device/README.md), or take something out here first. The check
   of the images fails once less than 2 KB is left.
 - **Up to SDK 1.6.0** this device was called `bench` and had no pushes and no file; `scope/Samples` is `scope/Frame.Samples` now,
