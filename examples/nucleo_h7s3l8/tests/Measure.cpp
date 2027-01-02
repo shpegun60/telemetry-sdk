@@ -7,6 +7,7 @@
 #include "measure/Loop.hpp"
 #include <wire/ReadManyWire.hpp>
 #include <wire/SubscribeWire.hpp>
+#include <algorithm>
 #include <bit>
 
 namespace {
@@ -152,7 +153,7 @@ struct Board {
 		CHECK(parsed && parsed.header.reply && parsed.header.requestId == requestId &&
 		      parsed.header.dispatch == 0 && parsed.payload.size() <= into.size());
 		status = parsed.header.endpointStatus;
-		std::memcpy(into.data(), parsed.payload.data(), parsed.payload.size());
+		std::ranges::copy(parsed.payload, into.begin());
 		return parsed.payload.size();
 	}
 
