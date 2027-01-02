@@ -120,7 +120,10 @@ def main():
                 'showcase': ['NUCLEO_MY_DEVICE=ON',
                              'NUCLEO_MY_DEVICE_DIRECTORY=' + (EXAMPLE / 'showcase').as_posix()],
                 'measure-scalars': ['NUCLEO_MEASURE=scalars'],
-                'measure-blocks': ['NUCLEO_MEASURE=blocks']}.items():
+                'measure-blocks': ['NUCLEO_MEASURE=blocks'],
+                # The device of an hour on a bad line.
+                'bad-line': ['NUCLEO_MY_DEVICE=ON', 'NUCLEO_BAUD=9600', 'NUCLEO_DAMAGE_ONE_IN=100000',
+                             'NUCLEO_MY_DEVICE_DIRECTORY=' + (ROOT / 'tests/lost_answers/board').as_posix()]}.items():
             build = configure(name, options)
             run([args.cmake, '--build', build, '-j', args.jobs])
             symbols = run([binaries / 'arm-none-eabi-nm', '-C', build / IMAGE]).stdout

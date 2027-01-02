@@ -134,14 +134,14 @@ A device the program has seen before costs the same: every row was counted for t
 
 ## 50 values on a line that damages bytes
 
-An order of size and no more: any change of the traffic moves every damage after it. Ten seeds, this one among them, run by hand on 1 January 2027, ended 22 to 38 connections at one byte in 100 000 and 6 to 19 at one in 1 000 000. A false value would be one that came and is not what the device holds.
+An order of size and no more: any change of the traffic moves every damage after it. A false value would be one that came and is not what the device holds.
 
-| One byte in | Values | Bytes on the line | Bytes damaged | Times the values came | Times they did not | Connections ended | False values |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 100 000 | read | 3 000 016 | 29 | 2 969 | 27 | 27 | 0 |
-| 100 000 | pushed | 3 200 000 | 40 | 4 959 | 41 | 0 | 0 |
-| 1 000 000 | read | 10 000 407 | 7 | 10 378 | 7 | 7 | 0 |
-| 1 000 000 | pushed | 12 800 000 | 12 | 19 988 | 12 | 0 | 0 |
+| One byte in | Values | Bytes on the line | Bytes damaged | Times the values came | Times they did not | Answers asked for again | Connections ended | False values |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 000 | read | 3 000 458 | 31 | 3 112 | 0 | 30 | 0 | 0 |
+| 100 000 | pushed | 3 200 000 | 40 | 4 959 | 41 | 0 | 0 | 0 |
+| 1 000 000 | read | 10 000 049 | 7 | 10 414 | 0 | 7 | 0 | 0 |
+| 1 000 000 | pushed | 12 800 000 | 12 | 19 988 | 12 | 0 | 0 | 0 |
 
 ## What stands still after one damaged reply
 
@@ -149,30 +149,26 @@ Measured by the clock, in whole seconds, with the limits a program has that sets
 
 | Damaged | A reading stands still, s | Pushed values stand still, s | Then the connection |
 | --- | ---: | ---: | ---: |
-| the reply of the reading | 30 |  | ends |
-| the reply of a lease's renewal before it | 10 | 0 | ends |
+| the reply of the reading | under 1 |  | stays |
+| the reply of a lease's renewal before it | under 1 | 0 | stays |
 | a push, 10 a second | 0 | 0.2 | stays |
 
-## What a connection that ends costs, 50 values read
+## What a lost answer costs, 50 values read
 
-Reckoned for 115 200 baud from the likelihood and the bytes of a round, not from the seed above. *Waits* is how long the program waits for the reply: as it was measured above, and what the transport gives every exchange of the opening, 5 s beside the time of its bytes. What the program waits before it connects again comes on top.
+Reckoned for 115 200 baud from the likelihood and the bytes of a round, not from the seed above. The answer is doubted after 302 ms, asked after and asked for again: 671 bytes in 2 exchanges. An answer lost three times in a row ends the connection.
 
-| One byte in | Rounds of the values | Waits, ms | Exchanges to open it again | Bytes | Without values, ms | Connections last, s | Share of the time without values |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 100 000 | one after the other | 30 000 | 13 | 4 913 | 30 533 | 9.0 | 77 % |
-| 100 000 | one after the other | 5 052 | 13 | 4 913 | 5 585 | 9.0 | 38 % |
-| 100 000 | one a second | 30 000 | 13 | 4 913 | 30 533 | 104.7 | 23 % |
-| 100 000 | one a second | 5 052 | 13 | 4 913 | 5 585 | 104.7 | 5 % |
-| 1 000 000 | one after the other | 30 000 | 13 | 4 753 | 30 518 | 90.0 | 25 % |
-| 1 000 000 | one after the other | 5 052 | 13 | 4 753 | 5 570 | 90.0 | 6 % |
-| 1 000 000 | one a second | 30 000 | 13 | 4 753 | 30 518 | 1042.2 | 3 % |
-| 1 000 000 | one a second | 5 052 | 13 | 4 753 | 5 570 | 1042.2 | 1 % |
+| One byte in | Rounds of the values | An answer lost every, s | The values late by, ms | Share of the time without values | Three in a row, once in so many |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 100 000 | one after the other | 9.0 | 363 | 3.9 % | 4 900 000 |
+| 100 000 | one a second | 104.7 | 363 | 0.35 % | 4 900 000 |
+| 1 000 000 | one after the other | 90.0 | 363 | 0.40 % | 4 800 000 000 |
+| 1 000 000 | one a second | 1042.2 | 363 | 0.03 % | 4 800 000 000 |
 
 ## The same for 50 values pushed, 10 times a second
 
-Reckoned from a push and a renewal as they were counted. The connection ends with a damaged renewal of the lease. The device pushes on while the session waits for its reply: until the lease is over when the request was lost, and as long as the lease renewed when the reply was.
+Reckoned from a push and a renewal as they were counted. A lost push is gone, and the next one comes. A lost renewal of the lease is asked for again like a reading, long before the lease is over, and the pushes go on meanwhile.
 
-| One byte in | Bytes of a push | Bytes of a renewal | Renewed every, s | A push is lost every, s | Connections last, s |
+| One byte in | Bytes of a push | Bytes of a renewal | Renewed every, s | A push is lost every, s | A renewal is asked for again every, s |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 100 000 | 640 | 266 | 5.0 | 15.7 | 1882.2 |
 | 1 000 000 | 640 | 266 | 5.0 | 156.3 | 18799.5 |

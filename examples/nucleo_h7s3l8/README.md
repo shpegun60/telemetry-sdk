@@ -220,6 +220,7 @@ read through ADC1, a lamp's blink period with a range the device enforces, and a
 loop, the UART and the whole [Protocol.hpp](Protocol.hpp) are the ones described here; in the default
 and `-ReadMany` images the three functions that `main.cpp` calls for it are empty.
 `-SlowSetterMs 1000` makes the setter of `BlinkPeriod` wait, to break the link during a write.
+`-DamageOneIn 100000` damages one byte in so many, each way ([a bad line](showcase/README.md#a-bad-line)), and `-Baud` sets the rate.
 `-MyDeviceDirectory ...\showcase` (or CMake `-DNUCLEO_MY_DEVICE_DIRECTORY=...`) takes the `MyDevice.hpp` of
 another directory.
 [Helpers.hpp](my_device/Helpers.hpp) holds the ADC driver. `-Measure scalars` or `blocks` (CMake `-DNUCLEO_MEASURE=`) makes the

@@ -76,9 +76,6 @@ public:
 	// Subscribes to as many of the values as one subscription and one push take, and
 	// waits for the first push. The lease is long: no renewal falls into a count.
 	void subscribe(std::uint32_t periodMs, std::uint32_t leaseMs = 60000);
-	// How long a portion waits for its reply, for the limit a program gives a reading:
-	// 30 s unless it is told otherwise.
-	void setLimit(std::uint32_t milliseconds) noexcept;
 	// The next portion; false when the session refused it.
 	bool submit();
 	// Whether the last portion is over, and how it ended.

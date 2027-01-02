@@ -15,6 +15,7 @@
 #include <integration/qt/Values.hpp>
 #include <integration/qt/detail/Answering.hpp>
 #include <integration/workbench/Operations.hpp>
+#include <QtCore/QDateTime>
 #include <QtCore/QPointer>
 #include <integration/read_many/Workbench.hpp>
 #include <integration/batch/Workbench.hpp>
@@ -52,6 +53,8 @@ class ConnectionSession final : public QObject {
 	Q_PROPERTY(WatchState watchState READ watchState NOTIFY watchChanged)
 	Q_PROPERTY(QString watchProblem READ watchProblem NOTIFY watchChanged)
 	Q_PROPERTY(bool busy READ busy NOTIFY progressed)
+	Q_PROPERTY(quint64 lostAnswers READ lostAnswers NOTIFY answerLost)
+	Q_PROPERTY(QDateTime lastLostAnswer READ lastLostAnswer NOTIFY answerLost)
 	Q_PROPERTY(bool filesOnly READ filesOnly NOTIFY stateChanged)
 	Q_PROPERTY(Limitation limitation READ limitation NOTIFY stateChanged)
 	Q_PROPERTY(QString limitationText READ limitationText NOTIFY stateChanged)
@@ -328,6 +331,15 @@ public:
 	// How many such pushes came on this connection, well formed; a new
 	// connection starts at 0. unsolicitedPushed() says when it moves.
 	quint64 unsolicitedPushes() const noexcept;
+	// How many answers the line lost on this connection, which the session asked for again
+	// without a word: what was read came some hundred milliseconds later, and nothing that
+	// changes the device was sent twice. Only a serial line loses any. A new connection
+	// starts at 0, and when it is over the count stays until the next one. For telling a
+	// person that the cable or its baud rate is not good; answerLost() says when it moves.
+	// May still change.
+	quint64 lostAnswers() const noexcept;
+	// When the last of them was noticed; not valid while there is none. May still change.
+	QDateTime lastLostAnswer() const;
 	WatchState watchState() const noexcept;
 	// Why the watch was Refused, in English, as a clause that fits after a
 	// colon; empty otherwise.
@@ -923,6 +935,8 @@ Q_SIGNALS:
 	void watchChanged();
 	// A push this session did not ask for came (unsolicitedPushes()).
 	void unsolicitedPushed();
+	// lostAnswers() and lastLostAnswer() changed. May still change.
+	void answerLost();
 	// modbusMapState(), modbusMap() or modbusMapProblem() changed.
 	void modbusMapChanged();
 

@@ -13,9 +13,6 @@
 namespace wire_cost {
 namespace {
 constexpr std::size_t watchedValues = 50;
-// So long this program waits for a reply that does not come, to be done with it: the
-// table reckons with what a program waits. Longer than a busy computer ever stops.
-constexpr int shortWaitMs = 400;
 
 std::vector<std::uint32_t> firstIds(const Program& program)
 {
@@ -31,18 +28,16 @@ std::vector<std::uint32_t> firstIds(const Program& program)
 struct Bench {
 	Bench()
 	{
-		program.session.setExchangeTimeout(shortWaitMs);
 		(void)connect();
 	}
 
-	std::unique_ptr<Watching> watching(std::uint32_t limitMs = shortWaitMs)
+	std::unique_ptr<Watching> watching()
 	{
 		// Every value of this device is a zero.
 		auto made =
 		    std::make_unique<Watching>(program, firstIds(program), holds([](std::size_t) noexcept {
 			                               return 0.0f;
 		                               }));
-		made->setLimit(limitMs);
 		return made;
 	}
 
@@ -59,13 +54,13 @@ struct Bench {
 		}
 	}
 
-	// A request without its reply ends the connection: it is never asked again.
+	// After an answer was lost three times, or while the device is found out.
 	void ended()
 	{
 		WIRE_CHECK(await([this] {
 			           return !program.session.ready() && !program.session.connecting();
 		           }),
-		           "a lost reply did not end the connection");
+		           "the connection did not end");
 	}
 
 	std::unique_ptr<SerialBoard> board = makeSerialBoard(makeHundred(Line::Serial, false));
@@ -83,8 +78,8 @@ constexpr Badness badnesses[]{{"100 000", 1e-5, 3'000'000}, {"1 000 000", 1e-6, 
 
 struct Read {
 	std::uint64_t bytes = 0, rounds = 0, falseValues = 0;
-	unsigned damaged = 0, breaks = 0, tries = 0;
-	Count opening; // all of them together
+	unsigned damaged = 0, breaks = 0;
+	std::uint64_t lost = 0; // and asked for again
 };
 
 // Rounds of 50 values, one after the other, until so many bytes went over the line.
@@ -103,15 +98,12 @@ Read readOver(const Badness& bad)
 		}
 		++result.breaks;
 		bench.ended();
+		result.lost += bench.program.session.lostAnswers();
 		result.falseValues += watching->falseValues();
-		const auto before = bench.board->count();
-		result.tries += bench.connect();
-		const auto opening = bench.board->count() - before;
-		result.opening.toDevice += opening.toDevice;
-		result.opening.fromDevice += opening.fromDevice;
-		result.opening.exchanges += opening.exchanges;
+		(void)bench.connect();
 		watching = bench.watching();
 	}
+	result.lost += bench.program.session.lostAnswers();
 	result.falseValues += watching->falseValues();
 	result.bytes = (bench.board->count() - begin).bytes();
 	result.damaged = bench.board->damagedToDevice() + bench.board->damagedFromDevice();
@@ -175,14 +167,13 @@ Pushed pushedOver(const Badness& bad)
 class Silence {
 public:
 	// The damaged reply is that of the reading, or that of a lease's renewal before it.
-	explicit Silence(bool renewal) : watching_(bench_.watching(30000))
+	explicit Silence(bool renewal) : watching_(bench_.watching())
 	{
-		bench_.program.session.setExchangeTimeout(0);
 		const auto before = bench_.board->count().exchanges;
 		if (renewal) {
 			watching_->subscribe(periodMs, 3000);
 			WIRE_CHECK(bench_.program.settle(*bench_.board), "the connection went");
-			beside_ = bench_.watching(30000);
+			beside_ = bench_.watching();
 		}
 		bench_.board->damageNextReply();
 		if (renewal)
@@ -236,11 +227,6 @@ public:
 		           : "stays";
 	}
 
-	double milliseconds() const
-	{
-		return double(*overMs_);
-	}
-
 private:
 	Watching& reading() noexcept
 	{
@@ -286,6 +272,22 @@ double gapMs()
 	return passed;
 }
 
+// A share below one in a hundred has a digit more.
+std::string percentOfOne(double part, double whole)
+{
+	char text[32];
+	const double share = 100 * part / whole;
+	std::snprintf(text, sizeof text, share < 1 ? "%.2f %%" : "%.1f %%", share);
+	return text;
+}
+
+// To two digits that count.
+std::string rounded(double value)
+{
+	const double unit = std::pow(10, std::floor(std::log10(value)) - 1);
+	return number(std::uint64_t(std::llround(value / unit) * unit));
+}
+
 // How long until a byte is damaged, when so many go over the line in this time.
 double betweenMs(const Badness& bad, double bytes, double milliseconds)
 {
@@ -297,7 +299,9 @@ void addDamage(Table& table)
 {
 	Silence reading(false), renewal(true);
 	WIRE_CHECK(renewal.pushesGoOn(), "the pushes stopped with the renewal");
-	Count round, portion;
+	// A round of the values, the larger of its two portions, and what one damaged reply
+	// puts on the line beside them: a probe, and the portion once more.
+	Count round, portion, again;
 	{
 		Bench good;
 		const auto watching = good.watching();
@@ -309,27 +313,29 @@ void addDamage(Table& table)
 			           "a portion did not come");
 			*until = good.board->count() - begin;
 		}
+		WIRE_CHECK(good.program.session.lostAnswers() == 0, "a good line lost an answer");
+		good.board->damageNextReply();
+		const auto before = good.board->count();
+		WIRE_CHECK(watching->cycle() && good.program.session.lostAnswers() == 1,
+		           "a damaged reply was not asked for again");
+		again = good.board->count() - before - round;
 	}
 	table.heading("50 values on a line that damages bytes");
-	table.words(
-	    "An order of size and no more: any change of the traffic moves every damage after "
-	    "it. Ten seeds, this one among them, run by hand on 1 January 2027, ended 22 to 38 connections at "
-	    "one byte in 100 000 and 6 to 19 at one in 1 000 000. A false value would be one "
-	    "that came and is not what the device holds.");
+	table.words("An order of size and no more: any change of the traffic moves every damage after "
+	            "it. A false value would be one that came and is not what the device holds.");
 	table.columns({"One byte in", "Values", "Bytes on the line", "Bytes damaged",
-	               "Times the values came", "Times they did not", "Connections ended",
-	               "False values"},
+	               "Times the values came", "Times they did not", "Answers asked for again",
+	               "Connections ended", "False values"},
 	              2);
-	std::vector<std::pair<Badness, Read>> reads;
 	for (const auto& bad : badnesses) {
 		const auto read = readOver(bad);
 		WIRE_CHECK(read.damaged != 0, "a bad line damaged nothing");
 		table.row({bad.oneIn, "read", number(read.bytes), number(read.damaged), number(read.rounds),
-		           number(read.breaks), number(read.breaks), number(read.falseValues)});
-		reads.emplace_back(bad, read);
+		           number(read.breaks), number(read.lost), number(read.breaks),
+		           number(read.falseValues)});
 		const auto pushed = pushedOver(bad);
 		table.row({bad.oneIn, "pushed", number(pushed.bytes), number(pushed.damaged),
-		           number(pushed.came), number(pushed.sent - pushed.came), "0",
+		           number(pushed.came), number(pushed.sent - pushed.came), "0", "0",
 		           number(pushed.falseValues)});
 	}
 	table.heading("What stands still after one damaged reply");
@@ -338,50 +344,41 @@ void addDamage(Table& table)
 	table.columns({"Damaged", "A reading stands still, s", "Pushed values stand still, s",
 	               "Then the connection"},
 	              1);
-	// The first of these waits is what the next part reckons with.
 	const auto stood = reading.standstill(), behind = renewal.standstill();
 	table.row({"the reply of the reading", stood, "", reading.connection()});
 	table.row({"the reply of a lease's renewal before it", behind, "0", renewal.connection()});
 	table.row({"a push, 10 a second", "0", seconds(gapMs()), "stays"});
-	table.heading("What a connection that ends costs, 50 values read");
-	table.words(
-	    "Reckoned for 115 200 baud from the likelihood and the bytes of a round, not from the seed "
-	    "above. *Waits* is how long the program waits for the reply: as it was measured above, and "
-	    "what the transport gives every exchange of the opening, 5 s beside the time of its bytes. "
-	    "What the program waits before it connects again comes on top.");
-	table.columns({"One byte in", "Rounds of the values", "Waits, ms", "Exchanges to open it again",
-	               "Bytes", "Without values, ms", "Connections last, s",
-	               "Share of the time without values"},
+
+	table.heading("What a lost answer costs, 50 values read");
+	const double doubt = qt::SerialTransport::exchangeTimeoutMs(std::size_t(portion.toDevice) - 6,
+	                                                            std::size_t(portion.fromDevice) - 6,
+	                                                            std::uint32_t(tableBaud), 250);
+	table.words("Reckoned for 115 200 baud from the likelihood and the bytes of a round, not from "
+	            "the seed above. The answer is doubted after " +
+	            milliseconds(doubt) + " ms, asked after and asked for again: " +
+	            number(again.bytes()) + " bytes in " + number(again.exchanges) +
+	            " exchanges. An answer lost three times in a row ends the connection.");
+	table.columns({"One byte in", "Rounds of the values", "An answer lost every, s",
+	               "The values late by, ms", "Share of the time without values",
+	               "Three in a row, once in so many"},
 	              2);
-	for (const auto& [bad, seen] : reads) {
-		if (seen.breaks == 0)
-			continue;
-		const double opened = lineMs(seen.opening) / seen.breaks + lineMs(round);
-		const double own = qt::SerialTransport::exchangeTimeoutMs(
-		    std::size_t(portion.toDevice) - 6, std::size_t(portion.fromDevice) - 6,
-		    std::uint32_t(tableBaud), 5000);
+	for (const auto& bad : badnesses)
 		for (const bool eachSecond : {false, true}) {
-			const double every = eachSecond ? 1000 : lineMs(round);
-			const double good = betweenMs(bad, double(round.bytes()), every);
-			for (const double waits : {std::round(reading.milliseconds() / 1000) * 1000, own})
-				table.row({bad.oneIn, eachSecond ? "one a second" : "one after the other",
-				           milliseconds(waits),
-				           number(std::uint64_t(
-				               std::llround(double(seen.opening.exchanges) / seen.breaks))),
-				           number(std::uint64_t(
-				               std::llround(double(seen.opening.bytes()) / seen.breaks))),
-				           milliseconds(waits + opened), seconds(good),
-				           percent(waits + opened, good + waits + opened)});
+			const double good =
+			    betweenMs(bad, double(round.bytes()), eachSecond ? 1000 : lineMs(round));
+			const double late = doubt + lineMs(again);
+			const double lost = 1 - std::pow(1 - bad.likelihood, double(portion.bytes()));
+			table.row({bad.oneIn, eachSecond ? "one a second" : "one after the other",
+			           seconds(good), milliseconds(late), percentOfOne(late, good + late),
+			           rounded(1 / (lost * lost * lost))});
 		}
-	}
 	table.heading("The same for 50 values pushed, 10 times a second");
 	table.words(
-	    "Reckoned from a push and a renewal as they were counted. The connection ends with a "
-	    "damaged renewal of the lease. The device pushes on while the session waits for its reply: "
-	    "until the lease is over when the request was lost, and as long as the lease renewed when "
-	    "the reply was.");
+	    "Reckoned from a push and a renewal as they were counted. A lost push is gone, and "
+	    "the next one comes. A lost renewal of the lease is asked for again like a reading, "
+	    "long before the lease is over, and the pushes go on meanwhile.");
 	table.columns({"One byte in", "Bytes of a push", "Bytes of a renewal", "Renewed every, s",
-	               "A push is lost every, s", "Connections last, s"},
+	               "A push is lost every, s", "A renewal is asked for again every, s"},
 	              1);
 	for (const auto& bad : badnesses) {
 		const auto& counted = lease();

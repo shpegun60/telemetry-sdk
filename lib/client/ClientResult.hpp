@@ -89,6 +89,8 @@ struct ResultView {
 };
 
 inline constexpr std::uint32_t maxTimeoutMs = UINT32_C(0x7fffffff);
+// The limit of a request whose caller names none. May still change.
+inline constexpr std::uint32_t defaultTimeoutMs = 30000;
 // A result's value - a typed operation's, a ReadMany or Batch item's:
 // read and decoded (Ok), not read in this exchange (Stale), not there
 // (NoValue), or a reply that cannot be read as it (InvalidPayload). One enum

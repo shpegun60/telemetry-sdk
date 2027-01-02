@@ -46,11 +46,11 @@ Batch, pushed as far as one subscription goes and the rest read.
 - **A file beside pushes**: from the device the two share one way, and a push goes out between two
   pieces; to the device they have a way each, and nearly all pushes come.
 - **Damaged bytes**: each byte is replaced by another with the likelihood given, from a seed that
-  stays the same. What is counted there is an order of size: ten seeds, the table's among them, ended
-  22 to 38 connections where it says 27, and 6 to 19 where it says 7. Any change of the traffic moves
-  every damage after it. What is reckoned below it comes from the likelihood and not from the seed. The waits in this part are shortened; the seconds a program really waits are
-  measured apart, by the clock, and stand under "What stands still after one damaged reply". A
-  client that asks a reading again shows there: the wait gets short and the connection stays.
+  stays the same. What is counted there is an order of size: any change of the traffic moves every
+  damage after it. What is reckoned below it comes from the likelihood and not from the seed.
+- **What stands still after one damaged reply** is measured by the clock. It says "under 1" and
+  "stays" since the client asks a lost reading again; before that it said 30 s and "ends".
+  [tests/lost_answers](../lost_answers/README.md) holds how it asks.
 
 ## How to renew it
 
@@ -107,8 +107,9 @@ what the board's meters say of taking a request, answering, pushing and sending.
   Telemetry goes through the `ConnectionSession` and the thread of the port, as in any program. What is left of an exchange after the line,
   the silences and the board's own time was 0.2 to 0.35 ms for Modbus and 0.4 to 0.9 for telemetry at 115,200 baud, and 0.3 to 0.5 against
   0.8 to 2.7 at 921,600. So the comparison is not too kind to ours.
-- A round or a request that is lost is counted, and the run goes on. Only a reading lost beside pushes ends the program; what was
-  measured until then is printed.
+- An answer that the line loses is asked for again by the session, as in any program: it is counted, and its round takes the time it took. A
+  connection that ends of it is counted too, and the run goes on with the next one; beside pushes it ends the program, and what was
+  measured until then is printed. So does a lost answer to one of the two Commands around each run: nobody sends a Command twice.
 
 What a board gave on 1 January 2027 is kept in [Base.md](../../examples/nucleo_h7s3l8/measure/Base.md), for a change to be held against.
 

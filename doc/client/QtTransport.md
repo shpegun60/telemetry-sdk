@@ -65,6 +65,20 @@ which runs the same discovery without Qt or heap: it keeps the descriptor in a
 `QByteArray` and the listed paths in a `QStringList`. It moves but does not
 copy.
 
+On a serial line `SerialTransport` asks again by itself for a reading whose answer was lost
+([what, and how](QtConnectionSession.md#an-answer-that-the-serial-line-lost)). For a loop of your own that means:
+
+- **Ask `gaveUp()` in each turn while a request is out.** True says that its answer will not come: the
+  device has been silent for 10 s, or the line lost the answer three times. Nothing else tells you before the
+  exchange's own time is over; `ConnectionSession` ends the request with `Timeout` then. Only what is
+  asked again is given up so: a write, a Command, a Service or a piece of a file waits its whole limit.
+- **A packet that you give again keeps its number.** On the line the numbers may be others than yours, for
+  the probes take some between; the answer comes back under yours. One that was given before goes out under
+  the number it had, so the device refuses it if it had it already, over serial and over TCP alike. A write
+  that `RetryingEncodedBackend` sends again is done once at the most.
+- `packet.limitMs` is the limit that the request was given. `DeviceClient` fills it in; zero, in a packet of your
+  own making, counts as none.
+
 `close()` retires local staged TX, driver state and posted callbacks.
 `locallyQuiescent()` describes local transport ownership; it does not prove that
 a remote RPC mailbox has closed. Application recovery must still meet the
@@ -87,6 +101,7 @@ sentence for a person.
 | Open, and nothing came back | No answer on COM6. Is the device running, and at 115,200 baud? |
 | Something else came back | Not a Telemetry device on COM6: something answers, but not in the Telemetry protocol. Check the port and the baud rate (115,200). |
 | Connected, then no answer | The device on COM6 stopped answering. Connect again when it runs. |
+| Connected, and the answer to one reading was lost three times, while the device does answer | The line on COM6 loses answers: a value was asked for three times and did not arrive. A shorter or a shielded cable helps, or a lower baud rate. |
 | Connected, then an answer nobody asked for | The device on COM6 gave an answer that cannot be read. Connect again; if it stays so, restart the device. |
 | The cable came out | COM6 is gone. Was the cable pulled out, or the device switched off? |
 
@@ -105,9 +120,14 @@ sentence for a person.
   ended. Not while a driver still holds one: its thread would come back to code that is gone.
   And on Windows a program that ends by `std::exit()`, while a driver holds a port or a look of
   such a library, may stay for ever: let the application object go first.
-- **How long an answer may take** follows the baud rate: the time its bytes need, and five
-  seconds for the device. `setTimeout()` replaces it for exchanges that carry no request;
-  it does not bound the opening of the port.
+- **How long an answer may take** while the device is found out follows the baud rate: the
+  time its bytes need, and five seconds for the device. `setTimeout()` replaces it for
+  exchanges that carry no request; it does not bound the opening of the port. Afterwards
+  a request has its own limit.
+- **An answer that the line lost is asked for again** once the device has a session
+  ([what is, and what never](QtConnectionSession.md#an-answer-that-the-serial-line-lost)).
+  A device that answers nothing at all is given up after ten seconds. A medium of your own
+  on `LinkTransport` does the same once it says, in `doubtMs()`, how long its bytes take.
 - **The signals come from the event loop**, never from inside `open()`. Until the port has
   opened `peerAddress()` is empty and `locallyQuiescent()` is false.
 

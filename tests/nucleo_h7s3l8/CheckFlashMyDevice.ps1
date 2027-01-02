@@ -26,10 +26,10 @@ foreach ($folder in 'my_device', 'showcase') {
     Copy-Item -LiteralPath (Join-Path $repo "examples\nucleo_h7s3l8\$folder") -Destination (Join-Path $example $folder) -Recurse
 }
 [IO.File]::WriteAllText((Join-Path $example 'Build.ps1'), @'
-param($OutputDirectory, $CobsRoot, $Stm32CubeRoot, $ArmGccBin, $CMake, $Ninja, [switch]$MyDevice, $MyDeviceDirectory, [int]$SlowSetterMs)
+param($OutputDirectory, $CobsRoot, $Stm32CubeRoot, $ArmGccBin, $CMake, $Ninja, [switch]$MyDevice, $MyDeviceDirectory, [int]$SlowSetterMs, [int]$Baud, [int]$DamageOneIn)
 if (-not $MyDevice) { throw 'the wrong image was asked for' }
 $build = (New-Item -ItemType Directory -Path (Join-Path $OutputDirectory 'build') -Force).FullName
-"$SlowSetterMs $Stm32CubeRoot" | Set-Content (Join-Path $OutputDirectory 'asked.txt')
+"$SlowSetterMs $Baud $DamageOneIn $Stm32CubeRoot" | Set-Content (Join-Path $OutputDirectory 'asked.txt')
 if ($MyDeviceDirectory) { (Resolve-Path (Join-Path $MyDeviceDirectory 'MyDevice.hpp')).Path | Set-Content (Join-Path $OutputDirectory 'device.txt') }
 if ($env:TELEMETRY_MOCK_MODE -eq 'doesnotcompile') {
     "MyDevice.hpp:75:26: error: expected ')' before 'ts'" | Set-Content (Join-Path $OutputDirectory 'build.log')
@@ -137,10 +137,14 @@ try {
     $run = Invoke-Flash 'put-back-by-the-showcase' 'pass' "W`r`n" @($image) '' 'showcase\FlashShowcase.bat'
     Assert-Written $run $other
 
+    $run = Invoke-Flash 'bad-line' 'pass' "w`r`n" ($build + @('-Baud', '9600', '-DamageOneIn', '100000'))
+    Assert-Written $run $built
+    Assert-Case $run 'must pass the rate and the damage on to the build' ($run.Asked -like '0 9600 100000 *')
+
     $run = Invoke-Flash 'write-only' 'pass' "w`r`n" ($build + @('-SlowSetterMs', '1000'))
     Assert-Written $run $built
     Assert-Case $run 'must not save' ($run.Saved.Count -eq 0 -and -not ($run.Calls -match ' -u '))
-    Assert-Case $run 'must pass the wait on to the build' ($run.Asked -like '1000 *')
+    Assert-Case $run 'must pass the wait on to the build' ($run.Asked -like '1000 115200 0 *')
 
     $run = Invoke-Flash 'beside-another-board' 'neighbour' "W`r`n" $build
     Assert-Written $run $built

@@ -121,7 +121,6 @@ struct Watching::State {
 	std::uint64_t values = 0, pushes = 0, falseValues = 0;
 	QString problem;
 	qt::ConnectionSession::WatchOptions options{};
-	std::uint32_t limitMs = 30000;
 
 	// One scalar that came, at its place among the watched.
 	void take(std::size_t at, cl::Input bytes) noexcept
@@ -277,14 +276,12 @@ bool Watching::submit()
 	cl::Submission submitted;
 	if (portion.by == State::By::ReadMany) {
 		submitted = program_.session.readMany(
-		    portion.ids,
-		    [state, ended, at = portion.first](const auto& result) noexcept {
+		    portion.ids, [state, ended, at = portion.first](const auto& result) noexcept {
 			    for (std::size_t i = 0; i < result.count; ++i)
 				    if (const auto& item = result.items[i]; item.hasValue())
 					    state->take(at + i, item.value.bytes().value);
 			    ended(result.operation);
-		    },
-		    state->limitMs);
+		    });
 	} else if (portion.by == State::By::FieldRead) {
 		submitted = program_.session.readFieldValue(
 		    portion.ids.front(),
@@ -294,21 +291,18 @@ bool Watching::submit()
 			    else if (result.hasValue())
 				    state->take(first, result.value.bytes().value);
 			    ended(result.operation);
-		    },
-		    state->limitMs);
+		    });
 	} else {
 		std::vector<qt::ConnectionSession::BatchRequest> requests;
 		for (const auto id : portion.ids)
 			requests.push_back({cl::Operation::FieldRead, id, {}});
 		submitted = program_.session.batch(
-		    requests,
-		    [state, ended, first = portion.first](const auto& result) noexcept {
+		    requests, [state, ended, first = portion.first](const auto& result) noexcept {
 			    for (std::size_t i = 0; i < result.count; ++i)
 				    if (const auto& item = result.items[i]; item.hasValue())
 					    state->takeWhole(first + i, item.value.bytes().value);
 			    ended(result.operation);
-		    },
-		    state->limitMs);
+		    });
 	}
 	if (!submitted) {
 		state->problem = QStringLiteral("status %1").arg(int(submitted.status));
@@ -327,11 +321,6 @@ bool Watching::idle() const noexcept
 bool Watching::lost() const noexcept
 {
 	return state_->lost;
-}
-
-void Watching::setLimit(std::uint32_t milliseconds) noexcept
-{
-	state_->limitMs = milliseconds;
 }
 
 bool Watching::cycle()

@@ -283,14 +283,26 @@ private:
 		       (apart.count() < 3 && elapsed < options_.seconds * 1e9 + 8e9);
 	}
 
-	// One whole set after the other, as fast as the answers come. A round that is lost is
-	// counted and ends the connection, as in any program; the next one goes on.
+	// What the line lost, for the line of its run: answers that came when they were asked for
+	// again, in their round and its time, and connections that ended of it.
+	static std::string losses(std::uint64_t again, int ended)
+	{
+		auto note = again == 0 ? std::string{}
+		                       : "answers lost and asked for again: " + std::to_string(again);
+		if (ended != 0)
+			note += (note.empty() ? "" : "; ") + ("connections ended: " + std::to_string(ended));
+		return note;
+	}
+
+	// One whole set after the other, as fast as the answers come. The session asks for a lost
+	// answer again; only when that is in vain the connection ends, and the next one goes on.
 	void polled(Run run, const std::function<std::unique_ptr<Watching>()>& make)
 	{
 		meters("Reset");
 		auto watching = make();
-		watching->setLimit(limitMs);
-		int lost = 0;
+		auto before = program_->session.lostAnswers();
+		std::uint64_t again = 0;
+		int ended = 0;
 		QElapsedTimer all, one;
 		all.start();
 		while (goesOn(all, run.apart)) {
@@ -299,15 +311,15 @@ private:
 				run.apart.add(double(one.nsecsElapsed()) / 1e6);
 				continue;
 			}
-			WIRE_CHECK(++lost <= 5, "the line loses too much");
+			WIRE_CHECK(++ended <= 5, "the line loses too much");
+			again += program_->session.lostAnswers() - before;
 			run.falseValues += watching->falseValues();
 			watching.reset();
 			connect(baud_);
 			watching = make();
-			watching->setLimit(limitMs);
+			before = program_->session.lostAnswers();
 		}
-		if (lost != 0)
-			run.note = "rounds lost, each with its connection: " + std::to_string(lost);
+		run.note = losses(again + program_->session.lostAnswers() - before, ended);
 		meters("Hold");
 		readMeters(run);
 		run.falseValues += watching->falseValues();
@@ -359,8 +371,8 @@ private:
 		meters("Reset");
 		watching.subscribe(period, std::uint32_t(options_.seconds * 1000) + 20000);
 		counts = true;
-		watching.setLimit(limitMs);
 		const auto before = watching.falseValues();
+		const auto lostBefore = program_->session.lostAnswers();
 		QElapsedTimer all, one;
 		all.start();
 		if (watching.polled() == 0) {
@@ -381,6 +393,9 @@ private:
 			if (apart.of(50) > run.apart.of(50))
 				run.apart = apart;
 		}
+		if (const auto lost = losses(program_->session.lostAnswers() - lostBefore, 0);
+		    !lost.empty())
+			run.note += (run.note.empty() ? "" : "; ") + lost;
 		meters("Hold");
 		watching.onPush = {};
 		WIRE_CHECK(apart.count() >= 3, "the pushes stopped");
@@ -538,7 +553,6 @@ private:
 		std::fflush(stdout);
 	}
 
-	static constexpr std::uint32_t limitMs = 3000;
 	inline static const Runs* current_ = nullptr;
 	const RunsOptions options_;
 	std::unique_ptr<Program> program_;

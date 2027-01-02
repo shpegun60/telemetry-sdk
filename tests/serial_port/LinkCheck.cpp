@@ -343,6 +343,13 @@ void checkLink(Tally& check)
 		bench.setReplyAfter(name, 0);
 		(void)attempt(name);
 	}
+	// The late answers were asked after, and that device is as long about the answers to
+	// this. Two more requests: the first waits behind them and may be asked after itself,
+	// the second is answered at once, and then nothing is left that could still come.
+	bench.setReplyAfter(name, 0);
+	check(ask(5000).status == telemetry::client::Status::Ok &&
+	      ask(5000).status == telemetry::client::Status::Ok)
+	    .says(QStringLiteral("and answers at once again"));
 	// A device that falls silent, as one stopped in a debugger does: the request
 	// that meets it ends at its limit, the connection with it, and the reason says
 	// of which port.
