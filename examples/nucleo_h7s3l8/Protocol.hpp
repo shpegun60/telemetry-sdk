@@ -87,6 +87,7 @@ namespace nucleo_demo {
 #if TELEMETRY_NUCLEO_MY_DEVICE
 inline constexpr const auto& model = my_device::model;
 inline constexpr std::size_t pushFields = my_device::pushFields;
+inline constexpr std::size_t partBytes = my_device::partBytes;
 inline constexpr const auto& ownFiles = my_device::files;
 inline constexpr bool partOfModel = my_device::partOfModel;
 
@@ -118,6 +119,7 @@ inline void poll(std::uint32_t) noexcept
 {}
 
 inline constexpr std::size_t pushFields = 0;
+inline constexpr std::size_t partBytes = 0;
 inline constexpr std::array<resource::FileEntry, 0> ownFiles{};
 inline constexpr bool partOfModel = false;
 
@@ -242,7 +244,8 @@ using Server = telemetry::integration::tcp::DeviceServer<model, {.rxBytes = fram
                                                                  .files = 2 + ownFiles.size(),
                                                                  .pushFields = pushFields,
                                                                  .pushBytes = frameBodyBytes,
-                                                                 .partOfModel = partOfModel}>;
+                                                                 .partOfModel = partOfModel,
+                                                                 .partBytes = partBytes}>;
 
 // One frame in, its reply (or none) out, counting what the demo publishes in
 // device/Status; and the values that go out by themselves. The server lives at

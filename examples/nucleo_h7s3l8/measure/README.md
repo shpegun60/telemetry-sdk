@@ -6,12 +6,13 @@ processor to send them. It is for whoever changes the protocol or the device's s
 
 ## Two images
 
-All of it does not fit 64 KiB of flash, so there are two. Both have the meters, the pushes and the loop of every other image.
+All of it does not fit 64 KiB of flash, so there are two. Both have the meters, the pushes of up to 300 values and the loop of
+every other image; `blocks` pushes single members, and single elements of `Wave`.
 
 | `NUCLEO_MEASURE` | Values | Flash, left of 65,536 |
 | --- | --- | ---: |
-| `scalars` | 300 `f32`, each a Field: `s0/V00` to `s5/V49`. They can be pushed | 3,960 |
-| `blocks` | 19 structs of 16 `f32`, `blocks/B00` to `B18`; `arrays/Part`, 500 in one Field; `arrays/Wave`, 1,024, which no frame of a serial line takes. The same as input registers of the SDK's Modbus server: 0 to 607 the blocks, from 608 on `Wave` and then `Part` | 14,440 |
+| `scalars` | 300 `f32`, each a Field: `s0/V00` to `s5/V49` | 3,100 |
+| `blocks` | 19 structs of 16 `f32`, `blocks/B00` to `B18`; `arrays/Part`, 500 in one Field; `arrays/Wave`, 1,024, which no frame of a serial line takes. The same as input registers of the SDK's Modbus server: 0 to 607 the blocks, from 608 on `Wave` and then `Part` | 13,444 |
 
 The value at place *n* is 1 + *n* / 2, in the scalars, in the blocks one after the other and in the arrays alike, so one that
 arrives under another name is seen.

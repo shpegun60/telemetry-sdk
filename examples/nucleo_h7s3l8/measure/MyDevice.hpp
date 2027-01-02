@@ -194,7 +194,8 @@ inline constexpr ts::Model model{blockRows, arrays, meter, line};
 // Of the values alone: the blocks are the input registers 0 to 607, 300 values in a row.
 inline constexpr auto modbusMap = ts::modbus::map<model>(ts::modbus::only("blocks", "arrays"));
 inline ts::modbus::Server<modbusMap> modbus;
-inline constexpr std::size_t pushFields = 2;
+inline constexpr std::size_t pushFields = scalarFields;
+inline constexpr std::size_t partBytes = sizeof(wave); // its elements are pushed one by one
 #else
 inline constexpr ts::Model model{scalarGroup<0>("s0", inGroup),
                                  scalarGroup<1>("s1", inGroup),
@@ -205,6 +206,7 @@ inline constexpr ts::Model model{scalarGroup<0>("s0", inGroup),
                                  meter,
                                  line};
 inline constexpr std::size_t pushFields = scalarFields;
+inline constexpr std::size_t partBytes = 0;
 #endif
 inline constexpr bool partOfModel = true; // the array of 4 KiB
 inline constexpr std::array<resource::FileEntry, 0> files{};

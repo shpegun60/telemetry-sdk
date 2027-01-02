@@ -53,6 +53,14 @@ using Right = std::function<bool(std::size_t place, std::uint32_t raw)>;
 // The same, said by the value itself.
 Right holds(std::function<float(std::size_t place)> value);
 
+// How many of so many values of 4 bytes one push of this device holds, and its bytes on a serial
+// line.
+struct Room {
+	std::size_t values = 0, bytes = 0;
+};
+
+Room roomIn(const qt::ConnectionSession& session, std::size_t values);
+
 // So many values of one kind, read or pushed as the client's Watchlist does it:
 // scalars by ReadMany in portions of what the device announces; of a struct or an
 // array the whole Field, several of them in one Batch; by push each value for itself, as
@@ -69,6 +77,8 @@ public:
 	Watching(Program& program, std::vector<std::uint32_t> scalars, Right right = {});
 	// From whole Fields, whose values are counted one after the other.
 	Watching(Program& program, std::vector<Whole> wholes, Right right);
+	// From values of any kind by their paths, which are only pushed.
+	Watching(Program& program, QStringList parts, Right right);
 	// From the watched device's structs or its array.
 	Watching(Program& program, Of of, std::size_t count);
 	~Watching();

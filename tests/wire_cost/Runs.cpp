@@ -340,22 +340,45 @@ private:
 			return place == 0 || right(place - 1, raw);
 		});
 		auto run = begin(values, "a Field", "pushed");
-		const auto room =
-		    std::min<std::size_t>({values, program_->session.pushCapability()->maxItems,
-		                           (program_->session.pushCapability()->pushBytes - 34u) / 12u});
-		const double pushMs = double(40 + 12 * room) * 10'000 / baud_;
+		const auto room = roomIn(program_->session, values);
+		const double pushMs = double(room.bytes) * 10'000 / baud_;
 		std::uint32_t period = program_->session.pushCapability()->minPeriodMs;
-		if (room < values) {
-			Watching rest(*program_, std::vector<std::uint32_t>(
-			                             wanted.begin() + std::ptrdiff_t(room), wanted.end()));
+		if (room.values < values) {
+			Watching rest(*program_,
+			              std::vector<std::uint32_t>(wanted.begin() + std::ptrdiff_t(room.values),
+			                                         wanted.end()));
 			QElapsedTimer since;
 			since.start();
 			for (int i = 0; i < 5; ++i)
 				WIRE_CHECK(rest.cycle(), "a round of values was lost");
 			period = std::uint32_t(std::ceil((double(since.nsecsElapsed()) / 5e6 + pushMs) * 1.1));
-			run.how = number(room) + " pushed every " + std::to_string(period) + " ms, " +
-			          number(values - room) + " read";
+			run.how = number(room.values) + " pushed every " + std::to_string(period) + " ms, " +
+			          number(values - room.values) + " read";
 		}
+		pushed(run, watching, period, boardMs);
+	}
+
+	// The same of members and elements, where the device pushes them.
+	void pushed(std::size_t values, const std::string& each,
+	            const std::function<QString(std::size_t place)>& path, std::size_t every)
+	{
+		const auto lists = program_->session.listCapability();
+		if (!lists || roomIn(program_->session, values).values < values)
+			return;
+		QStringList wanted{QStringLiteral("meter/Milliseconds")};
+		for (std::size_t place = 0; place + 1 < values; ++place)
+			wanted.push_back(path(place * every));
+		std::uint32_t boardMs = 0;
+		Watching watching(*program_, wanted, [&boardMs, every](std::size_t at, std::uint32_t raw) {
+			if (at == 0)
+				boardMs = raw;
+			return at == 0 || right((at - 1) * every, raw);
+		});
+		pushed(begin(values, each, "pushed"), watching, lists->minPeriodMs, boardMs);
+	}
+
+	void pushed(Run run, Watching& watching, std::uint32_t period, const std::uint32_t& boardMs)
+	{
 		std::vector<double> late;
 		qint64 last = 0;
 		bool counts = false;
@@ -439,7 +462,22 @@ private:
 			polled(begin(values, "a member of a struct of 16", "read"), [&] {
 				return std::make_unique<Watching>(*program_, wanted, right);
 			});
+			pushed(
+			    values, "a member of a struct of 16",
+			    [](std::size_t place) {
+				    return QStringLiteral("blocks/B%1.M%2")
+				        .arg(place / blockMembers, 2, 10, QLatin1Char('0'))
+				        .arg(place % blockMembers);
+			    },
+			    1);
 		}
+		for (const std::size_t values : {10, 50, 300})
+			pushed(
+			    values, "an element of `float[1024]`",
+			    [](std::size_t place) {
+				    return QStringLiteral("arrays/Wave[%1]").arg(place);
+			    },
+			    3);
 		for (const std::size_t values : {10, 50, 300}) {
 			const std::vector<Watching::Whole> wanted{
 			    {program_->idOf(QStringLiteral("arrays/Part")), values, 500 * sizeof(float)}};
