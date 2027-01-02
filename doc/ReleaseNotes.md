@@ -15,7 +15,7 @@ longer says so, the thing is frozen like the rest and stays so.
 
 ## Since 1.6.0, not released yet
 
-Compatible: no call, no header and no wire format changes. What is new in a description is skipped by every client since 1.0.0.
+Compatible: no call, no header and no wire format changes. Every client since 1.0.0 skips what is new in a description.
 
 - **A question before a Command.** `ts::command<&reset>("Reset").ask("All settings go back to the factory's.")`, or `.ask()` without a
   sentence, and the same of a Service: the description says that a person is to be asked before the call. It guards against a slip of the hand and is no lock: the device

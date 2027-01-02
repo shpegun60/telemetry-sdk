@@ -89,7 +89,7 @@ struct Shape : reflection::EndpointTraits<reflection::EndpointKind::Service, Sig
 // Public methods:
 // - ServiceDefinition(): Bind named operation.
 // - name(): Borrow endpoint name.
-// - ask(): Have the person asked before a client calls it.
+// - ask(): Say that a person is to be asked before a client calls it.
 // - askArea(): Borrow the descriptor attribute of that.
 // - call(): Invoke native service.
 template<class Binding, class Asked = detail::NoAsk>
@@ -114,8 +114,9 @@ public:
 		return name_;
 	}
 
-	// A client asks the person before it calls this: with the sentence given, at most
-	// 120 bytes of UTF-8, or without one. It guards against a slip of the hand and is no lock:
+	// Says in the description that a person is to be asked before a client calls this: with
+	// the sentence given, at most 120 bytes of UTF-8, or without one. The window that shows
+	// the device asks. It guards against a slip of the hand and is no lock:
 	// a call that comes is carried out, and a Modbus master is not asked. Where
 	// the device must refuse, its own code does. May still change.
 	[[nodiscard]] constexpr auto ask() const noexcept
