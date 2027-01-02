@@ -249,8 +249,9 @@ public:
 			return {PushStatus::NotOurs};
 		if (!push) {
 			// Of the list before, as long as this one is on its way; else damaged, or the device
-			// holds another list than this side believes.
-			if (agreed() && ++misfits_ >= mostMisfits)
+			// holds another list than this side believes. One with the right stamp is of this list,
+			// and writing it again would make the next no better.
+			if (push.taken != listwire::Taken::Length && agreed() && ++misfits_ >= mostMisfits)
 				writeList();
 			return {PushStatus::Malformed};
 		}

@@ -54,6 +54,9 @@ both sides.
 | 22 | `u16` | the longest piece of a list in one write |
 | 24 | `u32` | the largest Field of which a part may be asked for |
 
+A host passes over what it does not know here: a mode without a name, which it never asks for, and bytes behind the
+28. So a device made later may offer more and is still used for the rest.
+
 **Written**, it is a list: 20 bytes and 12 for each item.
 
 | At | | |
@@ -105,6 +108,9 @@ Then:
   most, and for one more with each push of all that is lost, too; `missed` says at once that something was.
 - A gap in the sequence tells of pushes that were lost, or for which the line had no time.
 - A list of one item has no bit for it: it is there, or there is no push.
+- The fourth state, 3, has no name yet. A host takes it as not read, for that one item; the others come.
+- Bits 2 and 3 of byte 40 are 0. A later version may give them a meaning, and then a device sets one only in the pushes of a
+  host that asked for it: one that does not know it cannot tell where the values stand, and takes nothing of such a push.
 
 **The stamp is a CRC-32** that begins with the session, the number of the list and its items, as each side holds
 them itself, and goes on over the whole push but the stamp. So it is right only when both hold the same list and no
@@ -166,7 +172,7 @@ if (protocol::encoded::subscribe::isPush(frame))
 ```
 
 - It writes the list again by itself when the device refuses its lease, and when three pushes in a row do not prove to be of it
-  or are older than one that it has.
+  or are older than one that it has. Not for one that is of it and has a flag without a name.
 - Never a second write before the first is answered, and no answer is taken for another's.
 - A device that began anew counts its pushes from 1 again; once it has taken the list its first is believed.
 - A push is routed by its flag and never through the request queue, so it cannot complete, delay or reorder a request.

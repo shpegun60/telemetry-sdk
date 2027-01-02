@@ -785,7 +785,7 @@ struct ConnectionSession::Impl {
 			return;
 		push.inFlight = false;
 		// No usable capability: the device is polled, as one without the file.
-		if (!result.succeeded() || !result.reply.eof)
+		if (!result.succeeded())
 			return;
 		if (::telemetry::protocol::encoded::lists::Capability offered;
 		    ::telemetry::protocol::encoded::lists::readCapability(result.reply.data, offered)) {
@@ -799,6 +799,8 @@ struct ConnectionSession::Impl {
 			push.admissionChanged = true;
 			return;
 		}
+		if (!result.reply.eof)
+			return;
 		const auto parsed =
 		    ::telemetry::protocol::encoded::subscribe::parseCapability(result.reply.data);
 		if (!parsed)

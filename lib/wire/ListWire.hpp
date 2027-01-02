@@ -67,7 +67,8 @@ enum class Mode : std::uint8_t {
 	Renew = 4    // its lease once more
 };
 
-// How the reading of an item went; zeros stand in its place unless Ok.
+// How the reading of an item went; zeros stand in its place unless Ok. The fourth number has no
+// name: of a device made later it is that item's, which was not read, and the others stand.
 enum class State : std::uint8_t {
 	Ok = 0,
 	Unavailable = 1,
@@ -247,22 +248,27 @@ constexpr void writeCapability(std::span<std::byte, capabilityBytes> out,
 [[nodiscard]] constexpr bool valid(const Capability& capability) noexcept
 {
 	return capability.lists >= 1 && capability.lists <= maxLists &&
-	       (capability.modes & offersEvery) != 0 &&
-	       (capability.modes & ~(offersEvery | offersChanged)) == 0 && capability.maxItems >= 1 &&
+	       (capability.modes & offersEvery) != 0 && capability.maxItems >= 1 &&
 	       capability.minPeriodMs >= 1 && capability.minLeaseMs >= 1 &&
 	       capability.minLeaseMs <= capability.maxLeaseMs &&
 	       capability.pushBytes > pushHeaderBytes && capability.pieceBytes >= listHeaderBytes;
 }
 
-// False when the bytes are none, or offer what no device can.
+// False when the bytes are none, or offer what no device can. A device made later may offer a mode
+// that has no name here, or say more behind these bytes: both are passed over, and the rest holds.
 [[nodiscard]] constexpr bool readCapability(Input bytes, Capability& capability) noexcept
 {
-	if (bytes.size() != capabilityBytes || load<std::uint32_t>(bytes, 0) != magic)
+	if (bytes.size() < capabilityBytes || load<std::uint32_t>(bytes, 0) != magic)
 		return false;
-	capability = {std::to_integer<std::uint8_t>(bytes[4]), std::to_integer<std::uint8_t>(bytes[5]),
-	              load<std::uint16_t>(bytes, 6),           load<std::uint32_t>(bytes, 8),
-	              load<std::uint32_t>(bytes, 12),          load<std::uint32_t>(bytes, 16),
-	              load<std::uint16_t>(bytes, 20),          load<std::uint16_t>(bytes, 22),
+	capability = {std::to_integer<std::uint8_t>(bytes[4]),
+	              static_cast<std::uint8_t>(std::to_integer<unsigned>(bytes[5]) &
+	                                        (offersEvery | offersChanged)),
+	              load<std::uint16_t>(bytes, 6),
+	              load<std::uint32_t>(bytes, 8),
+	              load<std::uint32_t>(bytes, 12),
+	              load<std::uint32_t>(bytes, 16),
+	              load<std::uint16_t>(bytes, 20),
+	              load<std::uint16_t>(bytes, 22),
 	              load<std::uint32_t>(bytes, 24)};
 	return valid(capability);
 }
@@ -371,7 +377,7 @@ enum class Taken : std::uint8_t {
 	NoPush,
 	OtherSession,
 	Stamp, // another list's, this one's as it was before, or changed on the way
-	Length // the stamp is right and the bytes are not as many
+	Length // the stamp is right, but the bytes are not as many, or form has a flag without a name
 };
 
 // A push that was taken, borrowed from its frame. PushItems reads it.

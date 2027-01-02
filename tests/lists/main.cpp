@@ -164,6 +164,17 @@ void wire()
 	std::array<std::byte, sw::capabilityBytes> old{};
 	(void)sw::writeCapability(old, {32, 10, 500, 60000, 546, 3});
 	CHECK(!lists::readCapability(old, read), "nor the other way round");
+	// A device made later: modes and bytes that this host does not know are passed over, and it
+	// keeps nothing of them.
+	std::array<std::byte, lists::capabilityBytes + 8> later{};
+	std::ranges::copy(bytes, later.begin());
+	later[5] |= std::byte{0xfc};
+	later[lists::capabilityBytes] = std::byte{9};
+	read = {};
+	std::array<std::byte, lists::capabilityBytes> kept{};
+	const bool taken = lists::readCapability(later, read);
+	lists::writeCapability(kept, read);
+	CHECK(taken && kept == bytes, "what is not known in an offer is passed over");
 
 	// The CRC is the usual one, of zip and Ethernet.
 	constexpr std::array<std::byte, 9> digits{std::byte{'1'}, std::byte{'2'}, std::byte{'3'},
@@ -619,6 +630,47 @@ struct Queue {
 	}
 };
 
+// What a device made later may say in a push. A state without a name here is of that one value.
+// A flag without one may have moved them all: that push is not read, and as it proves to be of this
+// list, the list is not written again for it.
+void madeLater()
+{
+	const std::vector<Item> items{{speedField, 0, 4}, {modeField, 0, 1}, {sensorField, 0, 4}};
+	const auto held = lists::hold(7, 0, items);
+	std::uint32_t sequence = 0;
+	const auto pushOf = [&](std::uint8_t form) {
+		Bytes frame(lists::pushHeaderBytes + 1 + 9);
+		for (std::size_t i = lists::pushHeaderBytes; i < frame.size(); ++i)
+			frame[i] = std::byte(i);
+		frame[lists::pushHeaderBytes] = std::byte{0b001100};
+		lists::sealPush(frame, 7, 0, held.list, ++sequence, 0, form);
+		return frame;
+	};
+	encoded::BasicListSubscriber<4> host;
+	CHECK(host.start(each, items, 7, listFile, {1, 1, 4, 10, 500, 60000, 100, 64, 0}) &&
+	          !host.due(0).empty(),
+	      "a list of three");
+	host.sent(0);
+	host.accepted();
+	const auto frame = pushOf(lists::withStates);
+	const auto event = host.onPush(frame);
+	std::vector<unsigned> states;
+	std::vector<std::size_t> begins;
+	for (const auto item : lists::PushItems(event.push, host.held())) {
+		states.push_back(unsigned(item.state));
+		begins.push_back(std::size_t(item.bytes.data() - frame.data()));
+	}
+	const std::vector<unsigned> known{0, 3, 0};
+	const std::vector<std::size_t> places{42, 46, 47};
+	CHECK(event.status == encoded::PushStatus::Ok && states == known && begins == places,
+	      "one value with a state that has no name, and the two beside it");
+	unsigned unread = 0;
+	for (const std::uint8_t form : {4, 8, 5, 12, 4, 4, 4})
+		unread += host.onPush(pushOf(form)).status == encoded::PushStatus::Malformed;
+	CHECK(unread == 7 && host.agreed() && host.due(1).empty(), "flags that have no name");
+	CHECK(host.onPush(pushOf(lists::withStates)).missed == 7, "and the next that is known");
+}
+
 void queues()
 {
 	Device<{.rxBytes = 80, .pushFields = 40, .pushBytes = 300, .partOfModel = true}> device;
@@ -684,6 +736,7 @@ int main()
 	onlyWhatChanged();
 	smallest();
 	subscriber();
+	madeLater();
 	queues();
 	std::printf("Lists: %u checks, %u failures\n", checks, failures);
 	return failures != 0;
