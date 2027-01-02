@@ -39,14 +39,24 @@ them on each Field and struct member too. `ask` of a Command or a Service is the
 asked before it is called, and `ask.text` is the device's sentence, which may be empty; your page
 asks ([Commands](../doc/user/Commands.md#ask-before-it-runs)).
 
-[push.js](push.js) takes device-pushed values in [the form before SDK 1.8.0](../doc/DevicePushedValues.md#the-form-before-sdk-180); a
-`DeviceServer` of that version on offers another, `decodeSubscribeCapability` throws for it, and a page polls it:
-`decodeSubscribeCapability`, `encodeSubscription`, `isPush`, `decodePush`,
-`decodePushItems` and a `PushSubscriber` - `start` (given the capability too, it
-refuses what the device does not offer), `due(now)` (the
-`subscribe.bin` write to send: the first, a renewal at half the lease, the
-stop), `sent`, `onPush(frame)` with the Fields, the pushes missed and the
-heartbeat. A frame `isPush()` accepts goes to the subscriber, never to the
+[push.js](push.js) takes [device-pushed values](../doc/DevicePushedValues.md), as a list from a device since SDK 1.8.0 and by ids from one built
+before. What the page does is the same for both, when it has parsed the description and gives `start()` what the device offers:
+- `decodeSubscribeCapability(bytes)` of `/telemetry/subscribe.bin`;
+- `new PushSubscriber()` and its `start({mode, periodMs, leaseMs, ids}, session, file, capability)`, or `items` in the place of `ids`,
+  from `watchItems(model, ["adc/Ua", "scope/Samples[3]"])` or `watchItems([adc.channel1.Gain])` of generated code. An id does not say how
+  wide its value is, so `ids` need a description that the page has parsed; `items` of generated code need none. False when the
+  device does not offer it, and `problem` says why: then ask for the values;
+- `due(now)`, every quarter of a second or so and after each push, gives the write to send: a list, which may be several, its lease at half
+  its time, the end. After each push, for a page that is hidden has its timers once a minute, and its lease would run out;
+- send them in their order, one after the answer to the other, tell it `sent(now)`, and `refused()` when the answer is not Ok. Then `problem`
+  says so, unless it was a lease, after which the list goes again. Take one subscriber for a connection, as the device has one list: the next
+  `start()` is in the place of the one before, without a `stop()` between. Keep an answer to a write of before from it;
+- `onPush(frame)` gives the values that came, each with its place (`item.index`), id, status and bytes, and how many pushes were missed.
+  `decodeValue(model, items[item.index].typeId, item.payload)` reads one.
+
+[examples/web_watch](../examples/web_watch/README.md) has all of it in one page, and [which files](../examples/web_watch/README.md#on-a-device-of-your-own)
+a device has to keep for it, and how large they are. `encodeSubscription`, `decodePush` and `decodePushItems` are of
+the form before. A frame `isPush()` accepts goes to the subscriber, never to the
 client waiting for a reply ([tests/push_web](../tests/push_web/README.md)).
 
 `decodeIdentity(bytes)` reads the device's `/telemetry/identity.bin`

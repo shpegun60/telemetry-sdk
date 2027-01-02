@@ -164,6 +164,11 @@ export declare function descriptorFingerprint(input: ByteInput): bigint;
 /** A flat name as one path segment: / . [ ] and backslash escaped with a backslash. */
 export declare function escapePathSegment(name: string): string;
 export declare function parseDescriptor(input: ByteInput, overrides?: Partial<Limits>): RuntimeSchema;
+/**
+ * How many bytes the value of each of these Fields has; undefined when no description parsed
+ * here has them all, or two that do say otherwise. May still change.
+ */
+export declare function fieldBytes(ids: readonly number[], model?: RuntimeSchema): readonly number[] | undefined;
 /** The Enum/Struct with this unique type name, or undefined. */
 export declare function findType(model: RuntimeSchema, name: string): RuntimeType | undefined;
 /** The group of a GroupTree descriptor at group/.../group, or undefined. */

@@ -19,6 +19,7 @@ required only by the examples that explicitly select them.
 | --- | --- |
 | Read, write and call by name from a class of a Qt program | [Qt by name](qt_by_name/README.md), `qt_by_name/CMakeLists.txt`; no window |
 | The same with the types of the device, made by the build; another firmware is refused | [Device types](device_types/README.md), `device_types/CMakeLists.txt`; no window |
+| A page that watches a device over a WebSocket: values by themselves, members and elements | [Web watch](web_watch/README.md), `web_watch/CMakeLists.txt`; needs Qt Network for the device |
 | Connect a browser to the reference WebSocket server with an owned Session | [Connection Session](connection_session/README.md), no GUI package required |
 | Build the Model from one file per subsystem, with named handles, paths and type names | [Group tree](group_tree/README.md), `group_tree/CMakeLists.txt` |
 | A first Model: one group, handles and a member path | [User-guide programs](user_guide/README.md); start with `OrdinaryClass.cpp`, then `QuickStart.cpp`; no Qt or transport |

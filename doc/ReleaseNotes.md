@@ -35,18 +35,27 @@ watches shows nothing. So build the program first, then the firmware.
 - **A pushed value is guarded twice.** A push proves by a CRC-32 that it is of the list that the host wrote, byte for byte. Of 16 million
   frames damaged on purpose 33 passed the line's own check sum, and none this one.
 - **With `changed()` a lost push is mended.** All values come again each heartbeat, whatever else goes on changing, so an old one
-  stands for one heartbeat at the most, and one more if that push is lost, too. Until now the heartbeat was empty, and what was lost with a push stood until it changed
-  again; so it is still with a device built before, and `missed` says it.
-- **A device made later goes on pushing to these programs.** Of what a program does not know in it, a mode is not asked for and a state is
+  stands for one heartbeat at the most, and one more if that push is lost, too. Until now the heartbeat was empty, and what was lost
+  with a push stood until it changed again; so it is still with a device built before, and `missed` says it.
+- **A device made later goes on pushing to these programs and pages.** Of what a program does not know in it, a mode is not asked for and a state is
   that of one value, which was not read. All else holds.
 - `WatchValues::deviceMs` is the device's own clock as it read the values.
 - In firmware: `pushFields` counts values, a member and an element too, at 12.5 bytes of RAM each where it was 14, and `rxBytes` no longer
   limits them. The NUCLEO's showcase takes 632 bytes of flash more and 100 of RAM less. `server.push()` is a
   `BasicListEndpoint` now, and to look at only: its `active()`, `sequence()` and `capability()` are there as before,
   `items()` and `subscription()` are not, and `settings()` is new.
-- **A web page that takes pushes with `push.js` does not know this form yet.** `decodeSubscribeCapability()` throws for such a device, and the
-  page has to poll it. A device that serves such a page stays with the SDK that it has, or has a `SubscriptionEndpoint` of its own
-  ([the form before](DevicePushedValues.md#the-form-before-sdk-180)).
+- **A web page has it, too.** `push.js` takes a list where the device offers it and ids where it was built before, and a page that has parsed the
+  description and gives `start()` what the device offers stays as it is. **Two kinds of page change a line, or they have no pushes from such a
+  device:** one with generated code that parses no description gives `items: watchItems([adc.channel1.Gain])` in the place of its `ids`, and one
+  that calls `start()` without the capability gives it. `problem` tells both.
+- New in `push.js`: `watchItems(model, paths)` for members and elements, `problem`, which says in words why `start()` was false or that the
+  device refused, and the place of each value, `item.index`. It weighs 25.7 KB where it was 11.5, and 7.5 for 3.4 with gzip; minified 4.4. Take
+  the files of `web/` together: `push.js` needs the `telemetry.js` of the same version.
+- [A page that watches a device](../examples/web_watch/README.md) over one WebSocket, and the device and its web server beside it: what to take
+  into a page and a firmware of your own, and which files the device has to keep. New.
+- `ConnectionSession::pushProblem()` says why a device does not push. One that is newer than the program was said to list no
+  `subscribe.bin`; now it is "the device pushes values in a form that this program does not know: build it with a newer SDK", and
+  `admissionChanged()` comes when it is known. A program built with 1.7.0 or before still says the wrong thing. May still change.
 - For a host without Qt: `BasicListSubscriber`, with `submitDue()` as `Subscriber` has it. For a program that asks how many values fit:
   `ConnectionSession::listCapability()`. May still change.
 - **A question before a Command.** `ts::command<&reset>("Reset").ask("All settings go back to the factory's.")`, or `.ask()` without a
