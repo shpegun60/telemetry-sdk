@@ -97,7 +97,8 @@ What is made anew as code: reading and writing a value, for each type; a check o
 4. **`TELEMETRY_VALUE_LIMITS` 0** in `telemetry_config.hpp` leaves the four and the decimals out of the image and of the description, without a
    change of the Model. What is asked before a Command stays: it is no limit of a value. `setting()` still refuses what is outside its range. It is another description for a client.
 
-Of a whole device: the [bench device](../examples/nucleo_h7s3l8/bench/README.md) of the NUCLEO example takes 59,802 bytes. With the
+Of a whole device: the [bench device](https://github.com/shpegun60/telemetry-sdk/blob/v1.6.0/examples/nucleo_h7s3l8/bench/README.md)
+of SDK 1.6.0's NUCLEO example, the [showcase](../examples/nucleo_h7s3l8/showcase/README.md) of today, takes 59,802 bytes. With the
 switch at 0 it takes 3,920 less: 697 of the description and 3,224 of the Model. These figures are of its own build, as its page
 says, once as it is and once with the switch in its `telemetry_config.hpp`; the tables above are what `cost.py` prints.
 
@@ -111,7 +112,7 @@ Up to 1.5.0 a Field kept its options twice, as numbers and as the prepared bytes
 | a `float[64]` with one option, each | 630 | 338 |
 | a `bool` with a default, each | 114 | 14 |
 | the NUCLEO's [my_device](../examples/nucleo_h7s3l8/my_device/README.md) | 39,256 | 39,168 |
-| the NUCLEO's [bench device](../examples/nucleo_h7s3l8/bench/README.md) | 62,354 | 59,802 |
+| the NUCLEO's [bench device](https://github.com/shpegun60/telemetry-sdk/blob/v1.6.0/examples/nucleo_h7s3l8/bench/README.md), as it was then | 62,354 | 59,802 |
 
 For a `constexpr` Model keeping them once changes no instruction of an image and none of its RAM, compared image by image, so a
 request takes the time it took. One that the device builds at its start, because a bound or a text comes from a function,
