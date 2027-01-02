@@ -195,14 +195,58 @@ For an overloaded method choose it with an explicit member-pointer cast; wrap a
 generic or overloaded functor in a typed lambda or pass it through an exact
 callable slot. The callback and the pointer conversion must be nothrow.
 
-The factory accepts no units, limits or default arguments: the range, unit and
-default of the arguments are taken from the request struct's
+The factory accepts no units, limits or default arguments: the range, unit, default and
+decimals of the arguments are taken from the request struct's
 `TypeReflection<Request>::limits` ([Value limits](ValueLimits.md)). The name is
 a non-null, nonempty valid UTF-8 C string of bounded length. The name memory is
 borrowed and immutable. An invalid factory name is a definition contract
 violation: a constexpr diagnostic or a runtime `abort`. Duplicate names are
 checked by the descriptor within the matching catalog, and the runtime command
 lookup uses declaration positions.
+
+### Ask before it runs
+
+**It is no lock.** The device does not ask, does not know whether anybody was asked, and carries out every call that comes, whoever sends it.
+`.ask()` guards against a slip of the hand on a Command that cannot be taken back:
+
+```cpp
+ts::command<&Device::reset>("Reset", device).ask("All settings go back to the factory's.")
+ts::command<&Motor::trip>("Trip", motor).ask()                       // asked, without a sentence of the device's
+ts::service<&selfTest>("SelfTest").ask("Ten seconds without readings.")
+```
+
+The descriptor says it, for the window that shows the device to ask with that sentence before it sends the call. The SDK's own clients give
+your program the sentence and do not ask by themselves. The sentence is a literal of
+at most 120 bytes of UTF-8 without a control character, in the language of the people who will read it; a longer one is a
+build error.
+
+Nobody is asked when the call comes from elsewhere, so what must not happen the device refuses itself:
+
+- a program of your own asks only when you write it so: [what it reads](#what-a-program-reads-of-it);
+- a [Modbus master](ModbusServer.md#commands-and-services) is not asked, and neither are a script and a client made with SDK 1.7.0 or an older one;
+- where the device must refuse - the motor is turning, the settings are locked - its own callback does, with `CommandResult::Busy` or another
+  answer, for a call from anywhere.
+
+It takes the sentence twice and 7 bytes of flash, without a sentence 9 ([figures](../FlashCost.md)). It is part of the descriptor and of its fingerprint, also with
+`TELEMETRY_VALUE_LIMITS` at 0: it is no limit of a value, and a device that leaves out its units to save flash does not stop asking because of it. It
+[may still change](../ReleaseNotes.md#what-may-still-change).
+
+#### What a program reads of it
+
+| | |
+| --- | --- |
+| C++ | `schema.askBefore("motor/Reset")`: `asks` and `text` |
+| JS | `ask` of a Command and a Service in the model: `{text}` where the device asks, `undefined` where it does not |
+| Python | `'ask'` of a Command and a Service: `{'text': ...}`, or no such key |
+| [Generated code](../codegen/CodeGenerator.md) | `device_api::motor::Reset_::ask` in C++, the sentence itself; `limits.motor.Reset.ask`, `{text}`, in JS/TS; only where the device asks |
+
+The sentence may be empty, and the person is to be asked all the same. So look first whether anything is asked, then put words of your own in the place of a
+missing sentence:
+
+```js
+if (command.ask && !confirm(command.ask.text || 'Run ' + command.name + '?'))
+	return;
+```
 
 <a id="slot-signatures-та-bind-forms"></a>
 
@@ -243,6 +287,7 @@ slot while it runs. The full overloads and signature resolution are in the
 | --- | --- | --- |
 | `Request` | An aggregate type or `void` | The inferred native request |
 | `name()` | `const char*` | The borrowed declaration name |
+| `ask()`, `ask("sentence")` | `CommandDefinition` of another type | [Has the person asked](#ask-before-it-runs) before a client calls it |
 | `call()` | `CommandResult` | Calls a no-request command |
 | `call(request)` | `CommandResult` | The exact request type, category forwarded |
 

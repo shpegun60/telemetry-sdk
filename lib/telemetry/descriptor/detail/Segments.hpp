@@ -35,13 +35,14 @@ enum class SegmentKind : std::uint8_t {
 	Command,
 	Service,
 	GroupCatalog,
-	Attributes // a type record's attribute area, after its members or enum entries
+	Attributes // a record's attribute area: a type's, a Command's that asks, a Service's
 };
 
 // Twelve bytes per segment on every supported ABI. Metadata addresses remain
 // in ModelView; offsets permit binary-search resume inside a long string.
 // The low nibble is kind, bit 4 is Field writable, upper bits are a member/
-// enum index or a catalog's first endpoint ordinal. No pointer is serialized.
+// enum index, a catalog's first endpoint ordinal, or how many bytes of attributes
+// stand behind a Command's or a Service's name. No pointer is serialized.
 // Public methods:
 // - kind(): Decode segment category.
 // - index(): Decode segment ordinal.
@@ -75,6 +76,8 @@ struct Header {
 	std::uint32_t catalogsOffset = 0;
 	std::uint32_t endpointsOffset = 0;
 	std::span<const std::string_view> typeNames{};
+	// By TypeId, and behind the types the areas of the Commands and Services that ask
+	// before they run: those a segment names, so that emit() has no more to do for them.
 	std::span<const std::span<const std::byte>> typeAttributes{};
 	// Each Field record's attribute area in Field ordinal order; empty when no
 	// Field has limits. Borrows the owning Descriptor's table, which re-points
@@ -178,22 +181,13 @@ struct SliceSink {
 	}
 };
 
+// A record's header; area: whether an attribute area closes the record, counted in bytes.
 template<class Sink>
-constexpr void record(Sink& sink, RecordKind kind, std::uint32_t bytes) noexcept
+constexpr void record(Sink& sink, RecordKind kind, std::uint32_t bytes, bool area = false) noexcept
 {
 	sink.integer(static_cast<unsigned>(kind), 1);
 	sink.integer(recordVersion, 1);
-	sink.integer(0, 2);
-	sink.integer(bytes - recordHeaderBytes, 4);
-}
-
-// A record whose header flags an attribute area (the value limits).
-template<class Sink>
-constexpr void recordWithArea(Sink& sink, RecordKind kind, std::uint32_t bytes) noexcept
-{
-	sink.integer(static_cast<unsigned>(kind), 1);
-	sink.integer(recordVersion, 1);
-	sink.integer(static_cast<unsigned>(RecordFlag::Attributes), 2);
+	sink.integer(area ? static_cast<unsigned>(RecordFlag::Attributes) : 0u, 2);
 	sink.integer(bytes - recordHeaderBytes, 4);
 }
 
@@ -284,10 +278,7 @@ constexpr void fieldRecord(const Segment& part, const ts::ModelView& model, cons
 		++size;
 	const auto area = fieldArea(header, part.index());
 	const auto bytes = 24 + size + static_cast<std::uint32_t>(area.size());
-	if (area.empty())
-		record(sink, RecordKind::Field, bytes);
-	else
-		recordWithArea(sink, RecordKind::Field, bytes);
+	record(sink, RecordKind::Field, bytes, !area.empty());
 	sink.integer(part.key, 4);
 	sink.integer(model.fieldTypes[group].entries[entry], 4);
 	sink.integer((part.detail & 16) != 0 ? 3 : 1, 1);
@@ -310,10 +301,7 @@ constexpr void typeRecordHeader(const ts::TypeDescriptor& type, const Header& he
 	const auto name = typeName(header, id);
 	const auto named = name.empty() ? 0u : 4u + static_cast<std::uint32_t>(name.size());
 	const auto area = static_cast<std::uint32_t>(typeAttributes(header, id).size());
-	if (area == 0)
-		record(sink, RecordKind::Type, type.recordBytes + named);
-	else
-		recordWithArea(sink, RecordKind::Type, type.recordBytes + named + area);
+	record(sink, RecordKind::Type, type.recordBytes + named + area, area != 0);
 }
 
 // part/bytes must come from the validated positional index. The emitter
@@ -422,17 +410,19 @@ constexpr void emit(const Segment& part, std::uint32_t bytes, const ts::ModelVie
 			fieldRecord(part, model, header, sink);
 			return;
 		case SegmentKind::Command:
-			record(sink, RecordKind::Command, bytes);
-			sink.integer(part.key, 4);
-			sink.integer(model.commandTypes[group].entries[entry], 4);
-			string(sink, segmentName(part, bytes, model));
-			return;
 		case SegmentKind::Service: {
-			const auto types = model.serviceTypes[group].entries[entry];
-			record(sink, RecordKind::Service, bytes);
+			// What the record is asked with stands behind it, in a segment of its own.
+			const bool service = part.kind() == SegmentKind::Service;
+			record(sink, service ? RecordKind::Service : RecordKind::Command, bytes + part.index(),
+			       part.index() != 0);
 			sink.integer(part.key, 4);
-			sink.integer(types.requestTypeId, 4);
-			sink.integer(types.responseTypeId, 4);
+			if (service) {
+				const auto types = model.serviceTypes[group].entries[entry];
+				sink.integer(types.requestTypeId, 4);
+				sink.integer(types.responseTypeId, 4);
+			} else {
+				sink.integer(model.commandTypes[group].entries[entry], 4);
+			}
 			string(sink, segmentName(part, bytes, model));
 			return;
 		}

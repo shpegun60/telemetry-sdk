@@ -9,7 +9,7 @@ an IDE opens; none of them stops the build.
 - A path written in QML (`path:`, `paths:`, `watchPaths:`) or in a call by name
   (`endpoint("room/Limit")`, `watch({"room/Limit"}, ...)`) that no description has.
 - A place that uses a value whose unit, range, type or access is another than in the last program that
-  was built: by its path, or as `device.room.Limit`. For a member of a struct also where the
+  was built, or a Command that asks the person now and did not: by its path, or as `device.room.Limit`. For a member of a struct also where the
   struct is used as a whole, and there also when its members stand in another order. This is
   said at every build until one succeeds, since then the build keeps the new description as the
   last one; so the list's stamp is written only when there is nothing of this kind to say.
@@ -28,7 +28,7 @@ from .parser import InvalidDescriptor
 from .schema import load_schema
 from .values import STRUCT, innermost, visible
 
-SAID = ("type", "access", "unit", "range", "order")
+SAID = ("type", "access", "ask", "unit", "range", "order")
 CPP = re.compile(r"""//[^\n]*|/\*.*?(?:\*/|\Z)|(?:u8|[uUL])?R"(?P<raw>[^()\\\s]{0,16})\(.*?\)(?P=raw)"|"(?:\\.|[^"\\\n])*"|(?<![0-9A-Fa-f])'(?:\\.|[^'\\\n])*'""", re.S)
 SCRIPT = re.compile(r"""//[^\n]*|/\*.*?(?:\*/|\Z)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`""", re.S)
 CALL = re.compile(r"\b(endpoint|watch)\s*\(")

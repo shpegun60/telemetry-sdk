@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ranges, units and defaults: producer bytes, three decoders, damaged descriptors, build refusals.
+"""Limits, decimals and the question: producer bytes, three decoders, damaged descriptors, build refusals.
 
 Builds Producer.cpp twice - with limits and with TELEMETRY_VALUE_LIMITS=0 -
 and runs both. The first writes its descriptor and its C++ reading of every
@@ -10,7 +10,8 @@ limits' own) that C++, JS and Python must all refuse, and variants with
 other advisory and application tags that all must accept. Negative.cpp
 must fail to build for each refused CASE with its own message. Sixty random
 models say what an encoder in Python says of them (random_models.py), and
-Kept.cpp holds what a Field keeps of its options.
+Kept.cpp holds what a Field keeps of its options. With --released the readers of
+those releases read the same descriptor (released_readers.py).
 No board is used. Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 """
 import argparse
@@ -30,10 +31,11 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 from telemetry_codegen import parser  # noqa: E402
 import random_models  # noqa: E402
+import released_readers  # noqa: E402
 
 RANDOM_MODELS = 60
 SOURCES = ['lib/telemetry/model/Adapter.cpp', 'lib/telemetry/abi/StructuredAbi.cpp']
-PRODUCER_CHECKS = {'on': 32, 'off': 13}
+PRODUCER_CHECKS = {'on': 45, 'off': 22}
 REFUSALS = {
     1: 'limitNamesNoMember', 2: 'limitOnNonNumber', 3: 'limitOnNonNumber', 4: 'boundDoesNotFitType',
     5: 'rangeLowAboveHigh', 6: 'unitNotValid', 7: 'unitNotValid', 8: 'defaultOutsideRange',
@@ -44,6 +46,11 @@ REFUSALS = {
     22: 'enumDefaultNotInDictionary', 23: 'boundDoesNotFitType', 24: 'boundDoesNotFitType',
     25: 'boundDoesNotFitType', 26: 'defaultOutsideRange', 27: 'defaultOutsideRange',
     28: 'defaultOutsideRange',
+    29: 'decimalsOnNonFloat', 30: 'decimalsNotValid', 31: 'limitWrittenTwice', 32: 'limitNamesNoMember',
+    33: 'decimals\\(\\) takes a Field of a float', 34: 'decimalsNotValid', 35: 'decimalsNotValid',
+    36: 'ask\\(\\) takes a sentence of at most 120 bytes', 37: 'askNotValid', 38: 'askNotValid',
+    # One array of a Field with decimals() and one without: the compiler's words name the difference.
+    39: '(?s)WithDecimals.*WithoutDecimals',
 }
 
 
@@ -86,15 +93,21 @@ def cases(data):
     types = model['types']
     by_name = {t.get('name'): t for t in types if t.get('name')}
     fields = {f['name']: f for f in model['endpoints'][0]}
-    command = model['endpoints'][1][0]
+    command, service = model['endpoints'][1][0], model['endpoints'][2][0]
     float3 = next(t for t in types if t['kind'] == 4 and t['element'] == 10 and t['count'] == 3)
     f32 = lambda *v: struct.pack('<' + 'f' * len(v), *v)  # noqa: E731
     unit = lambda raw: struct.pack('<I', len(raw)) + raw  # noqa: E731
     gain = fields['Gain']['offset']
-    good_gain = attribute(1, f32(0, 10)) + attribute(2, unit(b'V/V')) + attribute(3, f32(1)) + attribute(4, f32(0.25))
+    limits_of_gain = (attribute(1, f32(0, 10)) + attribute(2, unit(b'V/V')) + attribute(3, f32(1)) +
+                      attribute(4, f32(0.25)))
+    good_gain = limits_of_gain + attribute(6, b'\x02')
     inner = by_name['bench::Inner']['offset']
     result = {
         'refuse-range-reversed': (gain, attribute(1, f32(10, 0))),
+        'refuse-range-of-no-byte': (gain, attribute(1, b'')),
+        'refuse-unit-of-no-byte': (gain, attribute(2, b'')),
+        'refuse-step-of-no-byte': (gain, attribute(4, b'')),
+        'refuse-default-of-no-byte': (gain, attribute(3, b'')),
         'refuse-range-nan': (gain, attribute(1, f32(math.nan, 10))),
         'refuse-range-infinite': (gain, attribute(1, f32(0, math.inf))),
         'refuse-unit-control': (gain, attribute(2, unit(b'V\x01'))),
@@ -125,8 +138,30 @@ def cases(data):
         'refuse-step-short': (gain, attribute(4, f32(1)[:3])),
         'refuse-step-on-bool': (fields['Enabled']['offset'], attribute(4, b'\x01')),
         'refuse-step-on-bool-member': (inner, attribute(4, b'\x02' + b'\x01')),
+        'refuse-decimals-ten': (gain, attribute(6, b'\x0a')),
+        'refuse-decimals-empty': (gain, attribute(6, b'')),
+        'refuse-decimals-long': (gain, attribute(6, b'\x01\x01')),
+        'refuse-decimals-on-integer': (fields['Big']['offset'], attribute(6, b'\x01')),
+        'refuse-decimals-on-integer-array': (fields['Taps']['offset'], attribute(6, b'\x01')),
+        'refuse-decimals-on-bool': (fields['Enabled']['offset'], attribute(6, b'\x01')),
+        'refuse-decimals-on-enum': (fields['Mode']['offset'], attribute(6, b'\x00')),
+        'refuse-decimals-on-struct-field': (fields['Config']['offset'], attribute(6, b'\x01')),
+        'refuse-decimals-on-integer-member': (inner, attribute(6, b'\x01\x01')),
+        'refuse-decimals-ten-of-member': (by_name['bench::Plain']['offset'], attribute(6, b'\x02\x0a')),
+        'refuse-decimals-member-missing': (by_name['bench::Plain']['offset'], attribute(6, b'\x02')),
+        'refuse-decimals-on-array-type': (float3['offset'], attribute(6, b'\x01')),
+        'refuse-decimals-on-command': (command['offset'], attribute(6, b'\x01')),
+        'refuse-ask-long': (command['offset'], attribute(5, b'x' * 121)),
+        'refuse-ask-control': (command['offset'], attribute(5, b'One.\nTwo.')),
+        'refuse-ask-not-utf8': (service['offset'], attribute(5, b'\xc3\x28')),
+        'refuse-ask-on-field': (gain, attribute(5, b'Sure?')),
+        'refuse-ask-on-struct': (inner, attribute(5, b'Sure?')),
+        'refuse-ask-on-enum-type': (by_name['bench::Mode']['offset'], attribute(5, b'')),
         'accept-application-tag': (gain, good_gain + attribute(0x40, b'app')),
-        'accept-later-advisory-tag': (gain, good_gain + attribute(0x05, b'\x07')),
+        'accept-later-advisory-tag': (gain, good_gain + attribute(0x07, b'\x07')),
+        'accept-ask-of-120': (command['offset'], attribute(5, b'\xc2\xb5' * 60)),
+        'accept-ask-empty': (command['offset'], attribute(5, b'')),
+        'accept-ask-and-another': (service['offset'], attribute(5, b'Sure?') + attribute(0x07, b'\x01')),
     }
     return {name: replace_area(data, offset, area) for name, (offset, area) in result.items()}
 
@@ -203,6 +238,14 @@ def check_python(folder):
         else:
             code, value = expected['step'].split(':')
             assert limits['step'] == struct.unpack(formats[int(code)], bytes.fromhex(value))[0], path
+        assert str(limits.get('decimals', '-')) == expected['decimals'], path
+        checks += 1
+    for line in (folder / 'asks.txt').read_text(encoding='utf-8').splitlines():
+        path, asks, text = line.split('\t')
+        endpoint = next(item for category in (1, 2) for item in model['endpoints'][category]
+                        if item['name'] == path.split('/')[1])
+        assert bool(endpoint.get('ask')) == (asks == '1'), path
+        assert endpoint.get('ask') == ({'text': text} if asks == '1' else None), path
         checks += 1
     for case in sorted((folder / 'cases').iterdir()):
         if case.name.startswith('accept-'):
@@ -225,6 +268,8 @@ def main():
     arguments.add_argument('--cxx', default=os.environ.get('CXX', 'g++'))
     arguments.add_argument('--node', default='node')
     arguments.add_argument('--sanitize', action='store_true')
+    arguments.add_argument('--released', nargs='+', default=[], metavar='TAG',
+                           help='releases whose readers are taken out of git and read the same descriptor')
     args = arguments.parse_args()
     out = args.build_dir.resolve()
     if out == ROOT or (ROOT in out.parents and (ROOT / 'build') not in out.parents):
@@ -284,13 +329,15 @@ def main():
         python = check_python(folder)
         print(f'python: {python} checks', flush=True)
         lines = sum(len((folder / name).read_text(encoding='utf-8').splitlines())
-                    for name in ('limits.txt', 'reply.txt'))
+                    for name in ('limits.txt', 'reply.txt', 'asks.txt'))
         if not web or int(web[1]) != lines + 7 + len(written) or python != lines + len(written):
             raise RuntimeError('A decoder checked fewer paths or cases than written')
         models, areas = random_models.check(compiler, common, out / 'random', RANDOM_MODELS, env=environment)
         if models != RANDOM_MODELS or areas < 10 * models:
             raise RuntimeError(f'Only {areas} attribute areas of {models} random models were compared')
         print(f'random: {models} models, {areas} attribute areas', flush=True)
+        released = released_readers.check(args.released, folder, out / 'released', compiler, common, node, run)
+        print(f'released: {released} readers of {", ".join(args.released) or "no release"}', flush=True)
         run([compiler, *common, '-fsyntax-only', HERE / 'Kept.cpp'], 'kept')
         # A firmware may build with -Wconversion, and no other check does. Clang's has the signs in it, GCC's has not.
         run([compiler, *common, '-Wconversion', '-Wno-sign-conversion', '-DCASE=0', '-fsyntax-only',
@@ -301,7 +348,7 @@ def main():
             if not re.search(message, text):
                 raise RuntimeError(f'CASE {case} was refused without {message!r}:\n{text[-4000:]}')
         report.update(paths=lines, cases=len(written), web=int(web[1]), python=python, refusals=len(REFUSALS),
-                      randomModels=models, randomAreas=areas)
+                      randomModels=models, randomAreas=areas, releasedReaders=released)
         report['completed'] = True
     except Exception as error:
         report['error'] = str(error)

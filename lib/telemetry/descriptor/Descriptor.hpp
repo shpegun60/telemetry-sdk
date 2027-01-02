@@ -183,6 +183,31 @@ template<class... Groups>
 struct AnyFieldLimits<ts::detail::FieldCatalogTable<Groups...>>
     : std::bool_constant<(TableFieldLimits<typename Groups::TableType>::value || ...)> {};
 
+// How many Commands or Services of a catalog were written with ask(): a fact of the types too.
+template<class Catalogs>
+struct AskCount : std::integral_constant<std::size_t, 0> {};
+
+template<class Table>
+struct TableAskCount;
+
+template<class... Definitions>
+struct TableAskCount<ts::CommandTable<Definitions...>>
+    : std::integral_constant<std::size_t, (std::size_t{Definitions::asks} + ... + 0)> {};
+
+template<class... Definitions>
+struct TableAskCount<ts::ServiceTable<Definitions...>>
+    : std::integral_constant<std::size_t, (std::size_t{Definitions::asks} + ... + 0)> {};
+
+template<class... Groups>
+struct AskCount<ts::detail::CommandCatalogTable<Groups...>>
+    : std::integral_constant<std::size_t,
+                             (TableAskCount<typename Groups::TableType>::value + ... + 0)> {};
+
+template<class... Groups>
+struct AskCount<ts::detail::ServiceCatalogTable<Groups...>>
+    : std::integral_constant<std::size_t,
+                             (TableAskCount<typename Groups::TableType>::value + ... + 0)> {};
+
 template<>
 struct Writable<ts::detail::EmptyEndpointCatalog> {
 	static constexpr bool at(std::uint32_t, std::uint32_t) noexcept
@@ -202,6 +227,17 @@ struct FieldAreaWriter {
 	constexpr void operator()(std::string_view, const Definition& definition) noexcept
 	{
 		*next++ = definition.limitArea();
+	}
+};
+
+// The same of every Command and Service.
+struct AskAreaWriter {
+	std::span<const std::byte>* next;
+
+	template<class Definition>
+	constexpr void operator()(std::string_view, const Definition& definition) noexcept
+	{
+		*next++ = definition.askArea();
 	}
 };
 
@@ -507,6 +543,29 @@ class Descriptor {
 
 	struct NoFieldAreaTable {};
 
+	// A Command or a Service written with ask(): its type says so as well. It is no limit of a
+	// value, and stands whatever the project switch of those is.
+	static constexpr std::size_t commandAsks =
+	    detail::AskCount<std::remove_cv_t<typename Catalogs::Commands>>::value;
+	static constexpr std::size_t serviceAsks =
+	    detail::AskCount<std::remove_cv_t<typename Catalogs::Services>>::value;
+	static constexpr bool asks = commandAsks + serviceAsks != 0;
+
+	// Where a device asks, the areas of its types and behind them those of the questions.
+	struct AskAreaTable {
+		std::array<std::span<const std::byte>, Registry::typeCount + commandAsks + serviceAsks>
+		    areas{};
+	};
+
+	struct NoAskAreaTable {};
+
+	// What each Command and each Service asks, while the segments are made.
+	using AskAreas =
+	    std::array<std::span<const std::byte>, CommandShape::endpoints + ServiceShape::endpoints>;
+
+	// The header borrows the object's own tables, so a copy has to point to its own.
+	static constexpr bool ownTables = fieldLimits || asks;
+
 	// Names are compile-time facts of the registry. With the project switch at
 	// 0 or a stripping profile the registry's names are never instantiated.
 	static constexpr bool emitTypeNames =
@@ -573,7 +632,8 @@ class Descriptor {
 	static constexpr bool uniqueTypeNames = typeNamesUnique();
 
 public:
-	static constexpr std::size_t segmentCount = 1 + typeSegments + catalogCount + endpointCount;
+	static constexpr std::size_t segmentCount =
+	    1 + typeSegments + catalogCount + endpointCount + commandAsks + serviceAsks;
 	static constexpr std::size_t indexBytes = (segmentCount + 1) * sizeof(Segment);
 
 	constexpr explicit Descriptor(const Model& model) noexcept : model_(model.view())
@@ -583,35 +643,58 @@ public:
 			model.fields().forEach(detail::FieldAreaWriter{fieldAreas_.areas.data()});
 			header_.fieldAreas = fieldAreas_.areas;
 		}
-		build();
+		if constexpr (asks) {
+			// Each place of the two tables is written, an empty one too: GCC 13 cannot read the
+			// others at compile time. So both families are visited when one of them asks.
+			AskAreas areas{};
+			if constexpr (CommandShape::endpoints != 0)
+				model.commands().forEach(detail::AskAreaWriter{areas.data()});
+			if constexpr (ServiceShape::endpoints != 0)
+				model.services().forEach(
+				    detail::AskAreaWriter{areas.data() + CommandShape::endpoints});
+			const auto types = emittedTypeAttributes();
+			std::size_t next = 0;
+			for (; next < Registry::typeCount; ++next)
+				askAreas_.areas[next] =
+				    next < types.size() ? types[next] : std::span<const std::byte>{};
+			for (const auto area : areas)
+				if (!area.empty())
+					askAreas_.areas[next++] = area;
+			header_.typeAttributes = askAreas_.areas;
+			build(areas);
+		} else {
+			header_.typeAttributes = emittedTypeAttributes();
+			build({});
+		}
 	}
 
-	// A copy points its header at its own Field areas, never at the original's;
-	// a descriptor without Field limits keeps its trivial copy.
+	// A copy points its header at its own areas, never at the original's;
+	// a descriptor without Field limits and without ask() keeps its trivial copy.
 	constexpr Descriptor(const Descriptor&) noexcept
-	    requires(!fieldLimits)
+	    requires(!ownTables)
 	= default;
 	constexpr Descriptor& operator=(const Descriptor&) noexcept
-	    requires(!fieldLimits)
+	    requires(!ownTables)
 	= default;
 
 	constexpr Descriptor(const Descriptor& other) noexcept
-	    requires fieldLimits
+	    requires ownTables
 	    : model_(other.model_), header_(other.header_), segments_(other.segments_),
-	      fieldAreas_(other.fieldAreas_), error_(other.error_)
+	      fieldAreas_(other.fieldAreas_), askAreas_(other.askAreas_), error_(other.error_)
 	{
-		header_.fieldAreas = fieldAreas_.areas;
+		pointToOwnTables();
 	}
 
 	constexpr Descriptor& operator=(const Descriptor& other) noexcept
-	    requires fieldLimits
+	    requires ownTables
 	{
 		model_ = other.model_;
 		header_ = other.header_;
 		segments_ = other.segments_;
 		fieldAreas_ = other.fieldAreas_;
+		askAreas_ = other.askAreas_;
 		error_ = other.error_;
-		header_.fieldAreas = fieldAreas_.areas;
+		pointToOwnTables();
 		return *this;
 	}
 
@@ -655,6 +738,14 @@ public:
 	}
 
 private:
+	constexpr void pointToOwnTables() noexcept
+	{
+		if constexpr (fieldLimits)
+			header_.fieldAreas = fieldAreas_.areas;
+		if constexpr (asks)
+			header_.typeAttributes = askAreas_.areas;
+	}
+
 	constexpr void fail(DescriptorError error) noexcept
 	{
 		error_ = error;
@@ -863,9 +954,35 @@ private:
 		return unique(begin, next - begin, true);
 	}
 
+	// Puts behind each Command and Service that asks the segment of its area, and the length of
+	// it into the segment before, whose record it closes. The names are checked by then: from
+	// here on the order is the final one.
+	constexpr bool putAsks(std::size_t begin, std::size_t& next,
+	                       std::span<const std::span<const std::byte>> areas) noexcept
+	{
+		auto key = static_cast<std::uint32_t>(Registry::typeCount + commandAsks + serviceAsks);
+		auto from = next, to = next + commandAsks + serviceAsks;
+		next = to;
+		while (from != begin) {
+			auto part = segments_[--from];
+			const auto area = static_cast<std::uint32_t>(areas[from - begin].size());
+			if (area != 0) {
+				if (header_.totalBytes > Profile::maxDescriptorBytes - area) {
+					fail(DescriptorError::TooLarge);
+					return false;
+				}
+				header_.totalBytes += area;
+				segments_[--to] = {area, --key, static_cast<std::uint32_t>(Kind::Attributes)};
+				part.detail |= area << 5;
+			}
+			segments_[--to] = part;
+		}
+		return true;
+	}
+
 	// First store validated segment lengths, then convert them to offsets and
 	// hash the final positional stream. Neither phase invokes a live endpoint.
-	constexpr void build() noexcept
+	constexpr void build(std::span<const std::span<const std::byte>> askAreas) noexcept
 	{
 		header_.typeCount = Registry::typeCount;
 		header_.catalogCount = {FieldShape::catalogs, CommandShape::catalogs,
@@ -887,7 +1004,6 @@ private:
 			return;
 		}
 		header_.typeNames = emittedTypeNames();
-		header_.typeAttributes = emittedTypeAttributes();
 		header_.groupDepths = groupDepths();
 		header_.flags = groupTree ? static_cast<std::uint16_t>(HeaderFlag::GroupTree) : 0;
 		std::size_t next = 0;
@@ -959,10 +1075,18 @@ private:
 			return;
 		}
 		header_.endpointsOffset = header_.totalBytes;
-		if (!endpoints(next, model_.fields, Kind::Field) ||
-		    !endpoints(next, model_.commands, Kind::Command) ||
+		if (!endpoints(next, model_.fields, Kind::Field)) {
+			return;
+		}
+		const auto calls = next;
+		if (!endpoints(next, model_.commands, Kind::Command) ||
 		    !endpoints(next, model_.services, Kind::Service)) {
 			return;
+		}
+		if constexpr (asks) {
+			if (!putAsks(calls, next, askAreas)) {
+				return;
+			}
 		}
 		if (next != segmentCount) {
 			fail(DescriptorError::MetadataMismatch);
@@ -989,6 +1113,7 @@ private:
 	std::array<Segment, segmentCount + 1> segments_{};
 	[[no_unique_address]] std::conditional_t<fieldLimits, FieldAreaTable, NoFieldAreaTable>
 	    fieldAreas_{};
+	[[no_unique_address]] std::conditional_t<asks, AskAreaTable, NoAskAreaTable> askAreas_{};
 	DescriptorError error_ = DescriptorError::None;
 };
 

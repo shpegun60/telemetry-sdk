@@ -224,7 +224,8 @@ A Field with no getter and no setter - bound straight to a variable, live or a
 snapshot under a guard, with a check before the assignment and a notification
 after it - is described in [Fields bound to variables](FieldsBoundToVariables.md).
 A Field gets its range, unit and default value through the options `.range()`,
-`.unit()` and `.defaultValue()` after any binding form. `.range()` only shows the
+`.unit()` and `.defaultValue()` after any binding form, and how many decimals are shown of it
+through [`.decimals()`](ValueLimits.md#how-many-decimals-to-show). `.range()` only shows the
 limits to a client; `setting<low, high>()` also refuses what is outside -
 [Value limits](ValueLimits.md#a-field-of-its-own).
 

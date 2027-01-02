@@ -1,4 +1,4 @@
-"""Declared units, ranges, steps and defaults: the inspect table, its CSV and the generated constants.
+"""Declared units, ranges, steps, decimals, defaults and questions: the inspect table, its CSV, the constants.
 
 run.py compiles and runs what is generated here (Limits.cpp, LimitsUsage.ts,
 Limits.mjs, LimitsProbe.cpp); this file reads it as text, without a compiler.
@@ -31,7 +31,7 @@ from tools.telemetry_codegen.values import F32, F64, number_text  # noqa: E402
 
 TARGETS = ("cpp", "js", "ts")
 UNITS = ("\u00b0C", "\u00b5V", "\"\\\u03a9*/")
-COLUMNS = ("path", "type", "access", "unit", "range", "step", "default")
+COLUMNS = ("path", "type", "access", "unit", "range", "step", "default", "decimals", "ask")
 
 
 def lf(data):
@@ -64,16 +64,16 @@ class TableTests(unittest.TestCase):
     def test_a_line_for_every_value(self):
         schema = load_schema(limits.device())
         rows = listing(schema)
-        self.assertEqual(rows["adc/channel1/Gain", "read/write"][1:],
+        self.assertEqual(rows["adc/channel1/Gain", "read/write"][1:7],
                          ("f32", "read/write", "V/V", "0 to 10", "0.25", "1"))
-        self.assertEqual(rows["adc/channel1/Temperature", "read"][3:], ("\u00b0C", "", "", ""))
-        self.assertEqual(rows["adc/channel1/Level", "read/write"][3:], ("", "0 to 200", "", ""))
-        self.assertEqual(rows["adc/channel1/Mode", "read/write"][3:], ("", "Idle (0), Run (1), Fault (2)", "", "Run (1)"))
-        self.assertEqual(rows["adc/channel1/Enabled", "read/write"][3:], ("", "", "", "false"))
-        self.assertEqual(rows["adc/Config", "read/write"][1:], ("adc::Config", "read/write", "", "", "", ""))
-        self.assertEqual(rows["adc/Config.counter", "read/write"][3:],
+        self.assertEqual(rows["adc/channel1/Temperature", "read"][3:7], ("\u00b0C", "", "", ""))
+        self.assertEqual(rows["adc/channel1/Level", "read/write"][3:7], ("", "0 to 200", "", ""))
+        self.assertEqual(rows["adc/channel1/Mode", "read/write"][3:7], ("", "Idle (0), Run (1), Fault (2)", "", "Run (1)"))
+        self.assertEqual(rows["adc/channel1/Enabled", "read/write"][3:7], ("", "", "", "false"))
+        self.assertEqual(rows["adc/Config", "read/write"][1:7], ("adc::Config", "read/write", "", "", "", ""))
+        self.assertEqual(rows["adc/Config.counter", "read/write"][3:7],
                          ("", "0 to 18446744073709551615", "", "9007199254740993"))
-        self.assertEqual(rows["adc/Config.gains", "read/write"][1:],
+        self.assertEqual(rows["adc/Config.gains", "read/write"][1:7],
                          ("f32[3]", "read/write", "V/V", "-1.5 to 10", "0.5", "[1, 2, 3]"))
         # The member's default for the whole struct, and the struct's own for each member: both.
         self.assertEqual(rows["adc/Config.window", "read/write"].default, "{size: 256, mode: Fault (2)}")
@@ -90,40 +90,65 @@ class TableTests(unittest.TestCase):
         self.assertEqual(rows["adc/Measure.delayMs", "request"].unit, "ms")
         self.assertEqual(rows["adc/Measure.voltage", "response"].unit, "V")
         self.assertEqual(rows["adc/Start.delayMs", "request"].range, "1 to 5000")
-        self.assertEqual(rows["adc/Reset", "command"][1:], ("()", "command", "", "", "", ""))
-        self.assertEqual(rows["status/Uptime", "read"][3:], ("", "", "", ""))
+        self.assertEqual(rows["adc/Reset", "command"][1:7], ("()", "command", "", "", "", ""))
+        self.assertEqual(rows["status/Uptime", "read"][3:7], ("", "", "", ""))
         self.assertEqual(len(rows), len(list(table.rows(schema))), "no path is said twice for one access")
 
     def test_a_flat_descriptor(self):
         """Catalogs instead of a tree: each family counts its own groups, and a name may stand in two of them."""
         rows = listing(load_schema(limits.flat()))
-        self.assertEqual(rows["motor/Speed", "read/write"][3:], ("rpm", "0 to 3000", "10", "0.1"))
-        self.assertEqual(rows["spare/Idle", "read/write"][3:], ("", "", "", ""))
+        self.assertEqual(rows["motor/Speed", "read/write"][3:7], ("rpm", "0 to 3000", "10", "0.1"))
+        self.assertEqual(rows["spare/Idle", "read/write"][3:7], ("", "", "", ""))
         self.assertEqual((rows["motor/Reset", "read/write"].default, rows["motor/Reset.volts", "request"].unit), ("7", "V"))
-        self.assertEqual(rows["other/Ask.volts", "response"][3:], ("V", "0 to 5", "", ""))
+        self.assertEqual(rows["other/Ask.volts", "response"][3:7], ("V", "0 to 5", "", ""))
+
+    def test_decimals_and_a_question(self):
+        """A number beside the value it is for; yes, or the sentence in quotes, beside the Command."""
+        rows = listing(load_schema(limits.device()))
+        self.assertEqual({path: row.decimals for (path, _), row in rows.items() if row.decimals},
+                         {"adc/Config.gains": "1", "adc/Config.setpoint": "3", "adc/Backup.gains": "1",
+                          "adc/Backup.setpoint": "3", "adc/channel1/Gain": "2", "adc/Measure.voltage": "1"})
+        self.assertEqual({path: row.ask for (path, _), row in rows.items() if row.ask},
+                         {"adc/Start": f'"{limits.ASKED}"', "status/Clear": "yes",
+                          "adc/Measure": '"Ten seconds without readings."'})
+        self.assertEqual(rows["adc/Reset", "command"].ask, "")
+        flat = listing(load_schema(limits.flat()))
+        self.assertEqual((flat["motor/Speed", "read/write"].decimals, flat["motor/Reset", "command"].ask,
+                          flat["motor/Measure", "service"].ask, flat["other/Ask", "service"].ask),
+                         ("1", '"The motor stops: 0\u00a0rpm."', "yes", ""))
+
+    def test_a_table_without_them_is_what_it_was(self):
+        """A device that says neither has no column for them; the CSV has every column always."""
+        rows = list(table.rows(load_schema(limits.device(False))))
+        self.assertEqual(tuple(table.text(rows).split("\n")[0].split()), COLUMNS[:7])
+        self.assertTrue(table.csv_text(rows).startswith(",".join(COLUMNS) + "\r\n"))
 
     def test_undeclared_is_empty(self):
         """The same device without its limits: the same lines, and only the enums' names in the last cells."""
         declared, plain = (list(table.rows(load_schema(limits.device(on)))) for on in (True, False))
         self.assertEqual([row[:3] for row in declared], [row[:3] for row in plain])
         for row in plain:
-            self.assertEqual((row.unit, row.step, row.default), ("", "", ""))
+            self.assertEqual((row.unit, row.step, row.default, row.decimals, row.ask), ("",) * 5)
             self.assertIn(row.range, ("", "Idle (0), Run (1), Fault (2)"))
 
     def test_every_width(self):
         """Aligned, no wider than asked, and nothing lost when a cell goes on in the lines below."""
         for data in (limits.device(), limits.hostile(), names.fixture("tree"), names.fixture("empty")):
             rows = list(table.rows(load_schema(data)))
+            shown_columns = COLUMNS[:7] + tuple(name for name in COLUMNS[7:] if any(getattr(row, name) for row in rows))
             for width in (79, 80, 100, 120, 159, 160):
                 lines = table.text(rows, width).split("\n")
                 self.assertEqual(lines.pop(), "")
                 self.assertLessEqual(max(map(table._columns, lines)), width)
                 self.assertTrue(all(line == line.rstrip() for line in lines))
-                self.assertEqual(tuple(lines[0].split()), COLUMNS)
-                starts = [match.start() for match in re.finditer("-+", lines[1])]
-                self.assertEqual(starts, [lines[0].index(name) for name in COLUMNS])
+                under = next(number for number, line in enumerate(lines) if line.startswith("-"))
+                starts = [match.start() for match in re.finditer("-+", lines[under])]
+                heads = ["".join(line[begin:end].strip() for line in lines[:under])
+                         for begin, end in zip(starts, [*starts[1:], None])]
+                self.assertEqual(tuple(heads), shown_columns)
+                lines[:under + 1] = ["", ""]
                 self.assertEqual("".join("".join(lines[2:]).split()) == "", not rows)
-                for name, begin, end in zip(COLUMNS, starts, [*starts[1:], None]):
+                for name, begin, end in zip(shown_columns, starts, [*starts[1:], None]):
                     if all(len(line) == table._columns(line) for line in lines):
                         shown = "".join("".join(line[begin:end].split()) for line in lines[2:])
                         self.assertEqual(shown, "".join("".join(table.visible(getattr(row, name)).split())
@@ -166,7 +191,10 @@ class CsvTests(unittest.TestCase):
                              [COLUMNS, *map(tuple, rows)])
             self.assertTrue(text.startswith(",".join(COLUMNS) + "\r\n") and text.endswith("\r\n"))
         text = table.csv_text(table.rows(load_schema(limits.device()), whole=True))
-        self.assertIn('dac/Bias,f32,read/write,"""\\\u03a9*/",-0.1 to 0.1,0.01,0.1\r\n', text)
+        self.assertIn('dac/Bias,f32,read/write,"""\\\u03a9*/",-0.1 to 0.1,0.01,0.1,,\r\n', text)
+        self.assertIn('status/Clear,(),command,,,,,,yes\r\n', text)
+        self.assertIn('adc/Measure,(adc::Request) -> adc::Reading,service,,,,,,"""Ten seconds without readings."""\r\n',
+                      text)
         self.assertIn('"[' + ", ".join(["0.5"] * 16) + ']"', text)
 
 
@@ -271,7 +299,7 @@ class GeneratedTests(unittest.TestCase):
             comment = re.compile(r"(?m)^ */\*\* Declared: .*\*/\n")
             constants = re.compile(r"(?ms)^( *)struct \w+_ \{\n.*?^\1\};\n")
             notes = re.compile(r"(?m)^(// (What the device declares|an underscore:|Gain_ is what|beside the members|"
-                               r"A declared range:).*|template<class T> struct Range_ .*|#include <(limits|string_view)>)\n")
+                               r"A declared range:|Reset_::ask says|or an empty one).*|template<class T> struct Range_ .*|#include <(limits|string_view)>)\n")
             for path in set(plain) - {"manifest.json"}:
                 before, after = plain[path].decode(), declared[path].decode()
                 if path.endswith((".d.ts", ".ts")):
@@ -299,10 +327,15 @@ class GeneratedTests(unittest.TestCase):
             if "limits" not in path:
                 self.assertNotRegex(content.decode(), r"(import|from) .*device\.limits")
         declarations = declared["js/device.d.ts"].decode()
-        self.assertIn("    /** Declared: range 0 to 10, unit V/V, step 0.25, default 1."
+        self.assertIn("    /** Declared: range 0 to 10, unit V/V, step 0.25, 2 decimals, default 1."
                       " Constants: device.limits.js, adc.channel1.Gain. */\n    const Gain: ", declarations)
         self.assertIn('  /** Declared: range 100 to 10000, unit Hz, step 100, default 1000.'
                       ' Constants: device.limits.js. */\n  "rateHz": ', declarations)
+        self.assertIn('  /** Declared: asks before it runs: "Ten seconds without readings.".'
+                      ' Constants: device.limits.js, adc.Measure. */\n  const Measure: ', declarations)
+        self.assertIn('  /** Declared: asks before it runs. Constants: device.limits.js, status.Clear. */\n  const Clear: ',
+                      declarations)
+        self.assertNotRegex(declarations, r"\*/\n  const Reset: ")
 
     def test_a_bundler_can_drop_it(self):
         """Nothing in the module but its own freezing is a call, and that is marked as one without effects."""
@@ -316,9 +349,10 @@ class GeneratedTests(unittest.TestCase):
         """A unit or a name that closes a comment or a string stays inside it."""
         declared, _ = self.both(limits.device)
         for path in ("js/device.d.ts", "ts/device.ts"):
-            line = next(line for line in declared[path].decode().split("\n") if "\u03a9" in line)
-            self.assertEqual(line.count("*/"), 1)
-            self.assertTrue(line.endswith("*/"))
+            for letter in "\u03a9\u00b5":
+                line = next(line for line in declared[path].decode().split("\n") if letter in line)
+                self.assertEqual(line.count("*/"), 1)
+                self.assertTrue(line.endswith("*/"))
         self.assertIn('unit{"\\042\\134\\316\\251*/"};', declared["cpp/device_api/Endpoints.hpp"].decode())
         self.assertIn('unit: "\\"\\\\\\u03a9*/"', declared["js/device.limits.js"].decode())
 

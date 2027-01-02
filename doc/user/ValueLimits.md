@@ -5,8 +5,8 @@
 [the check](../../tests/core/value_limits/README.md)
 
 A device can say, in its descriptor, which values a Field or a member
-accepts, in which unit, what its default is and by how much an editor
-steps it. A client then shows "Enter a number from 100 to 10000", puts "Hz"
+accepts, in which unit, what its default is, by how much an editor
+steps it and how many decimals to show of it. A client then shows "Enter a number from 100 to 10000", puts "Hz"
 beside the value, offers Reset to default and moves the value by its step on
 the arrow keys - before anything is sent. The limits are **advisory metadata
 for clients**. Nothing on the device checks a value against them: a Field
@@ -19,8 +19,9 @@ They cost flash, on an array more than one expects: [what a Field's options cost
 Nothing is invented. A limit exists only where it is written; with
 `TELEMETRY_VALUE_LIMITS` set to 0 in the project's `telemetry_config.hpp`
 none reaches the image, and the descriptor is that of the same model
-without them. The Field options (`range()`, `unit()`, `step()`,
-`defaultValue()`) still run their checks then and keep nothing, so a project
+without them. What a person is [asked before a Command](Commands.md#ask-before-it-runs) is
+no limit of a value: it stays, whatever the switch is. The Field options (`range()`, `unit()`, `step()`,
+`decimals()`, `defaultValue()`) still run their checks then and keep nothing, so a project
 keeps one source for both builds and the Model is the size of the same Model
 without options. One check is not made with the switch at 0: a default against
 a range written in another option, since the range is not kept to compare
@@ -46,7 +47,7 @@ struct telemetry::reflection::TypeReflection<adc::Config> {
 	    telemetry::range("rateHz", 100, 10000), telemetry::unit("rateHz", "Hz"),
 	    telemetry::step("rateHz", 100),
 	    telemetry::range("gains", 0.0, 10.0), telemetry::unit("gains", "V/V"),
-	    telemetry::step("gains", 0.5), telemetry::defaults());
+	    telemetry::step("gains", 0.5), telemetry::decimals("gains", 1), telemetry::defaults());
 };
 ```
 
@@ -62,6 +63,9 @@ struct telemetry::reflection::TypeReflection<adc::Config> {
   and greater than zero; `step("rateHz", 0.5)` on a `std::uint32_t` is a
   build error. It is a convenience and no grid: a value between steps is
   still accepted, and the step need not divide the range.
+- `decimals(member, count)` - how many digits behind the point are shown, 0 to 9, of a
+  `float`, a `double` or a `std::array` of them; on anything else, an integer for one, it is a
+  build error ([more](#how-many-decimals-to-show)).
 - `defaults()` - the initialisers are the defaults: every member's value in
   `T{}`. `defaults("rateHz", "mode")` takes only the members named. Any
   member type has a default, structs and enums included; a default outside
@@ -85,7 +89,7 @@ Member names are checked against the struct's own: a misspelt name, a range
 on a `bool` or an enum, a limit written twice, all fail the build with the
 reason in the compiler's message (`limitNamesNoMember`, `limitOnNonNumber`,
 `boundDoesNotFitType`, `rangeLowAboveHigh`, `unitNotValid`,
-`stepNotPositive`, `defaultOutsideRange`, `limitWrittenTwice`). The same specialisation may
+`stepNotPositive`, `decimalsNotValid`, `decimalsOnNonFloat`, `defaultOutsideRange`, `limitWrittenTwice`). The same specialisation may
 also set the struct's type name (`name = typeName("...")`).
 
 Every Field, Command or Service argument of that type carries these limits:
@@ -96,7 +100,7 @@ they belong to the type.
 A Field of a number takes options, after any binding form:
 
 ```cpp
-ts::field("Gain", gain).range(0, 10).unit("V/V").defaultValue(1).step(0.25)
+ts::field("Gain", gain).range(0, 10).unit("V/V").defaultValue(1).step(0.25).decimals(2)
 ts::field<&getTrim, &setTrim>("Trim").range(-100, 100)
 ts::field("Taps", taps).range(-512, 511).defaultValue(std::array<std::int16_t, 4>{1, 2, 3, 4})
 ts::field("Mode", mode).defaultValue(adc::Mode::Run)
@@ -154,7 +158,8 @@ ts::field("Trim", trim).range(-5.0f, 5.0f).unit("%").check(&checkTrim)
 Here the range tells the client what to offer and the check keeps the device
 honest; write both, with the same numbers.
 
-`range()`, `unit()` and `step()` take a number or an array of numbers;
+`range()`, `unit()` and `step()` take a number or an array of numbers, `decimals()` a
+`float`, a `double` or an array of them;
 `defaultValue()` takes any Field that is not a struct (a struct Field's
 defaults are its type's). A number default is converted exactly, like a
 bound; an enum, a `bool` or an array is given as the Field's own type. An
@@ -167,6 +172,27 @@ initialises dynamically - runs them at start-up, and a limit written wrong
 becomes `std::abort()` there instead of a build error. Declare the Model
 `constexpr`.
 
+## How many decimals to show
+
+A `float` of 230.1 is 230.100006 when all of it is written. `.decimals(1)` says that one digit
+behind the point is enough for a person:
+
+```cpp
+ts::field("Voltage", std::cref(voltage)).unit("V").decimals(1)      // 230.1 V
+ts::field("Phases", std::cref(phases)).unit("A").decimals(2)        // every element
+telemetry::decimals("gain", 0)                                      // a member, in its struct's limits
+```
+
+- **It is for the eye.** Nothing in the SDK rounds: the device sends the whole number, and a client reads, compares,
+  judges against the range and records the whole number. Whoever draws it uses the count, and shows all of it where a person edits it or
+  copies it.
+- The count is of the digits behind the point, 0 to 9: 0 shows a whole number. It is not how exact the value is, and it scales nothing.
+- It takes 10 bytes of flash beside a unit, and nothing in a device that does not use it ([figures](../FlashCost.md)). That is why it is the
+  one option that makes the Field another type: **one `std::array` does not take a Field with `decimals()` and one without**, nor does a
+  function return one or the other. The compiler then says that no such array can be made of two types, whose names end in `WithDecimals` and
+  `WithoutDecimals`. Give all of them decimals, or none. In a `ts::group(...)` they stand side by side as any two Fields do.
+- It [may still change](../ReleaseNotes.md#what-may-still-change).
+
 ## What a client reads
 
 | | C++ | JS | Python |
@@ -177,6 +203,7 @@ becomes `std::abort()` there instead of a build error. Declare the Model
 | Unit | `unit` | `unit` | `'unit'` |
 | Default | `defaultValue`: its wire bytes; `type` decodes them | `defaultValue`, decoded | `'default'`, decoded |
 | Step | `step`: its bytes, `number`: its scalar code; `hasStep()` | `step` (BigInt for 64-bit) | `'step'` |
+| Decimals | `decimals`: 0 to 9, -1 when not said; `hasDecimals()` | `decimals` | `'decimals'` |
 
 A program built for one device does not read them at run time: the
 [generated SDK](../codegen/CodeGenerator.md) has them as constants,
@@ -188,7 +215,7 @@ A program built for one device does not read them at run time: the
 [prints a line for each value](../codegen/CodeGenerator.md#read-a-descriptor-inspect).
 
 A path names a Field, a member or an element: `adc/Config.gains[2]` has the
-range, unit and step of `gains` and the third of its defaults. A value without
+range, unit, step and decimals of `gains` and the third of its defaults. A value without
 limits reads as empty limits.
 
 A Service has two values and one path: the path reads its request. Its reply is
@@ -197,3 +224,7 @@ with that struct: the member or element is named without the dot that would
 follow an endpoint (`voltage`, `phase[1].rms`). The same call reads any value
 known only by its type. A type alone declares nothing - the limits belong to the
 struct's member or to the Field - so an empty member gives empty limits.
+
+A client or a tool made with SDK 1.7.0 or an older one does not know of decimals, nor of what is asked before a Command, and reads the rest as
+before. **Generated C++ is made anew with the new generator:** of a device that has either, an older one makes a `TelemetryBindings.hpp`, and with
+it a `RpcBindings.hpp`, that stops the build with an `#error` which names the tags `0x05` and `0x06`. All the other files it makes as before.

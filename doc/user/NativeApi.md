@@ -184,7 +184,7 @@ Every switch of the SDK is set in one file of your project, found on the include
 | --- | --- | --- |
 | `TELEMETRY_REQUIRE_NOEXCEPT` | 1 with exceptions, 0 without | Asks every bound function to be `noexcept` ([above](#noexcept-and-exceptions)) |
 | `TELEMETRY_TYPE_NAMES` | 1 | Names of enums and structs in the descriptor ([Fields](Fields.md#turning-the-names-off-telemetry_type_names-0)) |
-| `TELEMETRY_VALUE_LIMITS` | 1 | Ranges, units, steps and defaults for the client ([Value limits](ValueLimits.md)) |
+| `TELEMETRY_VALUE_LIMITS` | 1 | Ranges, units, steps, decimals and defaults for the client ([Value limits](ValueLimits.md)); what is [asked before a Command](Commands.md#ask-before-it-runs) stays at 0 too |
 | `TELEMETRY_MODBUS` | 1 | The Modbus map, when a project declares one ([Modbus server](ModbusServer.md)) |
 | `TELEMETRY_STRUCTURED_LOCAL_BYTES` | 32 | The largest payload object kept locally; a larger one uses `Workspace` ([Codec](CodecAndWorkspace.md)) |
 | `TELEMETRY_ASSERT_OWNER()` | empty | A check that a call is not in an interrupt ([Application integration](ApplicationIntegration.md#what-may-run-in-an-interrupt)) |

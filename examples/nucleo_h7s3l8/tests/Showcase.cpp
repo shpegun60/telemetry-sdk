@@ -63,6 +63,15 @@ void served(Client& client)
 	CHECK(speed && speed.value.unit == "rpm" && speed.value.hasRange());
 	const auto setpoint = client.schema.limits("motor/Setpoint");
 	CHECK(setpoint && !setpoint.value.defaultValue.empty());
+	// How many decimals are to be shown, and what a person is to be asked first. The value is whole.
+	CHECK(client.schema.limits("board/ChipTemperature").value.decimals == 1 &&
+	      client.schema.limits("grid/PhaseA.Voltage").value.decimals == 1 &&
+	      client.schema.limits("grid/PhaseC.Voltage").value.decimals == 1 &&
+	      !speed.value.hasDecimals());
+	CHECK(client.schema.askBefore("motor/Trip").value.text ==
+	      "The motor stops. It starts again only after a reset.");
+	CHECK(!client.schema.askBefore("motor/Reset").value &&
+	      !client.schema.askBefore("motor/Stop").value);
 	run(500);
 	const auto seen = client.read<Frame>("scope/Frame");
 	CHECK(seen.Number == my_device::frame.Number && seen.Number > 0);

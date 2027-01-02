@@ -15,8 +15,27 @@ longer says so, the thing is frozen like the rest and stays so.
 
 ## Since 1.7.0, not released yet
 
-Compatible: no call, no header and no wire format is taken away or changed.
+Compatible: no call, no header and no wire format changes.
 
+- **A question before a Command.** `ts::command<&reset>("Reset").ask("All settings go back to the factory's.")`, or `.ask()` without a
+  sentence, and the same of a Service: the description says that a person is to be asked before the call. It guards against a slip of the hand and is no lock: the device
+  carries out a call that comes, and a Modbus master is not asked ([Commands](user/Commands.md#ask-before-it-runs)). May still change.
+- **How many decimals to show.** `.unit("V").decimals(1)` on a `float`, a `double` or an array of them, `telemetry::decimals("gain", 2)` for a
+  member: 230.1 where 230.100006 stood. It is for the eye, and every number is sent, compared and recorded whole. One `std::array` does not
+  take a Field with decimals and one without ([Value limits](user/ValueLimits.md#how-many-decimals-to-show)). May still change.
+- Both are read by `RuntimeSchema` (`limits().decimals`, `askBefore()`), the web client and the Python parser, are constants of generated code,
+  columns of `inspect`, rows of `descriptionChanges()` and words of the build: "motor/Reset asks before it runs now". **To show them
+  is for your window**: the library asks nobody and rounds nothing.
+- A device that uses neither takes the flash it took ([figures](FlashCost.md)); one that serves its description piece by piece, from a
+  `DescriptorFile` over a `Descriptor`, 64 bytes less.
+- A C++ client took a description with a range, a unit or a step of no byte, which the other two refuse, and refused one of a
+  struct with `defaults()` and a member that has no members of its own. Both are as in JavaScript and Python now.
+- **Generated C++: make it anew with this SDK** when a device gets a question or decimals. What a generator of 1.7.0 or an older one makes of
+  such a device stops the build with an `#error` in `TelemetryBindings.hpp`, and in `RpcBindings.hpp` with it. Every other client since 1.0.0 passes
+  over what it does not know.
+- `DescriptionChange::What` has two values more, `Ask` and `Decimals`, at its end. A `switch` over it without a `default` does not compile
+  with `-Werror` until it names them.
+- The NUCLEO's [showcase](../examples/nucleo_h7s3l8/showcase/README.md) has one of each: `motor/Trip` asks, and two values have their decimals.
 - **A device may say why it does not take a file:** `resource::Status::NoRoom`, there is no room for it, and `Busy`, not now but perhaps in a
   moment. Your `write()` and `save()` return them, `read()` the second ([when to return which](user/Resources.md#no-room-and-not-now)). May still change.
   **A program built before this version does not know them: over TCP its connection ends, over a serial port that one write fails.** So

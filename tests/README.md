@@ -63,7 +63,7 @@ check the examples of the same names.
 | [core/traversal](core/traversal/README.md) | ordered metadata access, visit, runtime `readAs` and `writeAs` |
 | [core/type_names](core/type_names/README.md) | descriptor v3.1 type names and attribute areas in C++, JavaScript and Python |
 | [core/types](core/types/run.py) | the supported wire types, enum dictionaries and compile refusals |
-| [core/value_limits](core/value_limits/README.md) | ranges, units, defaults and steps in three decoders |
+| [core/value_limits](core/value_limits/README.md) | ranges, units, defaults, steps, decimals and questions in three decoders |
 | [rpc/mailbox](rpc/mailbox/README.md) | RpcMailbox: transfer and state contract, retries, no heap, H7S UART |
 | [rpc/client](rpc/client/README.md) | the typed outgoing RPC client: packets, retry, uncertain outcomes |
 | [rpc/sessions](rpc/sessions/README.md) | several independent mailboxes, sessions, tickets and reuse |
@@ -280,9 +280,9 @@ hex block of [Reading a Field without the SDK](../doc/user/ReadingAFieldByHand.m
 and the value-encoding example of [WireV3](../doc/WireV3.md#value-encoding), to
 the bytes the server sends.
 The [value limits check](core/value_limits/README.md) holds the ranges, units,
-defaults and steps a producer writes to what the C++, JS and Python decoders
-read, to the same refusals of damaged descriptors in all three, and to
-eighteen build refusals.
+defaults, steps, decimals and questions a producer writes to what the C++, JS and Python decoders
+read, to the same refusals of damaged descriptors in all three, to
+39 build refusals, and to the decoders of releases, which skip what they do not know.
 The [Modbus layout check](modbus_layout/README.md) holds the Modbus maps
 `telemetry::modbus::map` computes at compile time to the layout of the
 [Modbus map design](../doc/ModbusMap.md), and to sixteen build refusals.

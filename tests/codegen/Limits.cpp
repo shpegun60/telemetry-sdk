@@ -37,6 +37,8 @@ template<class T>
 concept HasStep = requires { T::step; };
 template<class T>
 concept HasDefault = requires { T::defaultValue; };
+template<class T>
+concept HasDecimals = requires { T::decimals; };
 
 // A Field's own, typed as its value.
 using Gain = adc::channel1::Gain_;
@@ -45,6 +47,7 @@ static_assert(Gain::unit == "V/V" && Gain::step == 0.25f && Gain::defaultValue =
 static_assert(std::is_same_v<decltype(Gain::defaultValue), const float> &&
               std::is_same_v<decltype(Gain::step), const float> &&
               std::is_same_v<decltype(Gain::range.high), float>);
+static_assert(Gain::decimals == 2 && std::is_same_v<decltype(Gain::decimals), const int>);
 static_assert(adc::channel1::Level_::range.high == 200);
 static_assert(adc::channel1::Mode_::defaultValue == decltype(adc::channel1::Mode)::Value::Run);
 static_assert(std::is_same_v<decltype(adc::channel1::Enabled_::defaultValue), const bool> &&
@@ -62,6 +65,7 @@ static_assert(Config::counter_::defaultValue == (1ULL << 53) + 1);
 static_assert(Config::offset_::range.low == INT64_MIN);
 static_assert(Config::gains_::defaultValue == std::array<float, 3>{1, 2, 3} &&
               std::is_same_v<decltype(Config::gains_::range.low), float>);
+static_assert(Config::gains_::decimals == 1 && Config::setpoint_::decimals == 3);
 // The struct's own default and its member's are two declarations; both are there.
 static_assert(Config::window_::defaultValue.size == 256 &&
               device_api::types::adc::Window::size_::defaultValue == 512);
@@ -70,10 +74,15 @@ static_assert(adc::types::Trim::value_::unit == "V" && dac::types::Trim::value_:
 static_assert(adc::types::MeasureRequest::delayMs_::range.high == 5000 &&
               adc::types::MeasureResponse::voltage_::unit == "V");
 
+// What a person is asked before a Command: the sentence, or an empty one. The program asks.
+static_assert(adc::Measure_::ask == "Ten seconds without readings." &&
+              device_api::status::Clear_::ask.empty());
+static_assert(adc::Start_::ask == "One \"reading\" \\ 2 s: */ 5 \xc2\xb5V? Yes.");
+
 // Nothing stands in for what the device does not declare.
 using Temperature = adc::channel1::Temperature_;
 static_assert(HasUnit<Temperature> && !HasRange<Temperature> && !HasStep<Temperature> &&
-              !HasDefault<Temperature>);
+              !HasDefault<Temperature> && !HasDecimals<Temperature>);
 static_assert(HasDefault<Config::mode_> && !HasUnit<Config::mode_> && !HasRange<Config::mode_>);
 static_assert(HasRange<dac::Taps_> && !HasUnit<dac::Taps_> && !HasStep<dac::Taps_>);
 
@@ -85,6 +94,8 @@ constexpr auto undeclared = Config::spare_::unit; // a member that declares noth
 constexpr auto undeclared = adc::channel1::Temperature_::range; // a unit alone
 #elif CODEGEN_UNDECLARED == 4
 constexpr auto undeclared = adc::channel1::Level_::unit; // a range alone
+#elif CODEGEN_UNDECLARED == 5
+constexpr auto undeclared = adc::Reset_::ask; // a Command that does not ask
 #endif
 
 // The value types are the ones they were.
