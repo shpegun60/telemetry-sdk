@@ -1,6 +1,7 @@
 /*
  * @file Helpers.hpp
- * @brief What MyDevice.hpp uses: ADC inputs read in the background, a slow setter.
+ * @brief What MyDevice.hpp uses: ADC inputs read in the background, a slow setter, and
+ *        what a device has beside its list when its MyDevice.hpp does not say.
  * @author Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT
  *
  * There is nothing to edit here to add a Field, a setting or a Command.
@@ -9,7 +10,10 @@
 #define TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_MY_DEVICE_HELPERS_HPP
 #pragma once
 #include "main.h"
+#include <resource/Resource.hpp>
 #include <telemetry/Telemetry.hpp>
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -24,6 +28,17 @@ namespace ts = telemetry;
 
 // A number the client may change: setting<100, 5000>("BlinkPeriod", blinkPeriodMs).
 using ts::setting;
+
+// What a MyDevice.hpp may say beside its list, under the same names: its own stands before these.
+// ../showcase/MyDevice.hpp says both.
+namespace unless_said {
+// How many values a client may have sent to it by themselves. 0: it asks for every one.
+inline constexpr std::size_t pushFields = 0;
+// Files of its own, after the ones that every device has.
+inline constexpr std::array<resource::FileEntry, 0> files{};
+} // namespace unless_said
+
+using namespace unless_said;
 
 // Waits in a build made for pulling the cable during a write; otherwise does nothing.
 inline void slowSetter() noexcept

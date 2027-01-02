@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <cstring>
 #include <span>
+#include <utility>
 
 #ifndef TELEMETRY_NUCLEO_READ_MANY
 #define TELEMETRY_NUCLEO_READ_MANY 0
@@ -85,6 +86,8 @@ struct EnumReflection<nucleo_demo::Mode> {
 namespace nucleo_demo {
 #if TELEMETRY_NUCLEO_MY_DEVICE
 inline constexpr const auto& model = my_device::model;
+inline constexpr std::size_t pushFields = my_device::pushFields;
+inline constexpr const auto& ownFiles = my_device::files;
 
 inline void readCalibration() noexcept
 {
@@ -112,6 +115,9 @@ inline void begin() noexcept
 
 inline void poll(std::uint32_t) noexcept
 {}
+
+inline constexpr std::size_t pushFields = 0;
+inline constexpr std::array<resource::FileEntry, 0> ownFiles{};
 
 #if TELEMETRY_NUCLEO_READ_MANY
 // Stable native owners, with position-encoding values for exact wire checks.
@@ -225,17 +231,24 @@ inline bool identify(std::span<const std::byte> chipNumber) noexcept
 inline constexpr std::size_t frameBodyBytes = 2048;
 
 // The SDK's DeviceServer fed whole frames: the profile every SDK host opens -
-// /telemetry/descriptor.bin, session.bin, read-many.bin, batch.bin - then
-// identity.bin and the demo's /device/version.bin. A host writes its session to
+// /telemetry/descriptor.bin, session.bin, read-many.bin, batch.bin, and
+// subscribe.bin for a device that pushes - then identity.bin, the demo's
+// /device/version.bin and a MyDevice.hpp's own. A host writes its session to
 // session.bin; the next host's write starts a new connection.
-using Server = telemetry::integration::tcp::DeviceServer<
-    model, {.rxBytes = frameBodyBytes, .txBytes = frameBodyBytes, .files = 2}>;
+using Server = telemetry::integration::tcp::DeviceServer<model, {.rxBytes = frameBodyBytes,
+                                                                 .txBytes = frameBodyBytes,
+                                                                 .files = 2 + ownFiles.size(),
+                                                                 .pushFields = pushFields,
+                                                                 .pushBytes = frameBodyBytes}>;
 
 // One frame in, its reply (or none) out, counting what the demo publishes in
-// device/Status. The server lives at a stable address for the whole run.
+// device/Status; and the values that go out by themselves. The server lives at
+// a stable address for the whole run.
 class Protocol {
 public:
-	Protocol() noexcept = default;
+	Protocol() noexcept : Protocol(std::make_index_sequence<ownFiles.size()>{})
+	{}
+
 	Protocol(const Protocol&) = delete;
 	Protocol& operator=(const Protocol&) = delete;
 	Protocol(Protocol&&) = delete;
@@ -263,20 +276,43 @@ public:
 		return written;
 	}
 
+	// The length in output of the push that goes out now, or 0. The loop asks in every
+	// pass, also while the line is taken: a push that falls due then waits, and the
+	// server learns for how long.
+	[[nodiscard]] std::size_t push(resource::Output output, std::uint32_t now,
+	                               bool lineFree) noexcept
+	{
+		if constexpr (pushFields == 0) {
+			return 0;
+		} else {
+			const auto due = server_.outgoing(now, lineFree);
+			if (due.empty() || due.size() > output.size())
+				return 0;
+			std::memcpy(output.data(), due.data(), due.size());
+			server_.sent();
+			return due.size();
+		}
+	}
+
 	[[nodiscard]] Server& server() noexcept
 	{
 		return server_;
 	}
 
 private:
+	template<std::size_t... I>
+	explicit Protocol(std::index_sequence<I...>) noexcept
+	    : server_{resource::file(telemetry::protocol::identity::path, identity),
+	              resource::file("/device/version.bin", versionFile), ownFiles[I]...}
+	{}
+
 	std::size_t refuse() noexcept
 	{
 		++status.refused;
 		return 0;
 	}
 
-	Server server_{resource::file(telemetry::protocol::identity::path, identity),
-	               resource::file("/device/version.bin", versionFile)};
+	Server server_;
 };
 } // namespace nucleo_demo
 #endif // TELEMETRY_EXAMPLES_NUCLEO_H7S3L8_PROTOCOL_HPP

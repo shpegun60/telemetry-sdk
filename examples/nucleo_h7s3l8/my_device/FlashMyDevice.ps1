@@ -1,12 +1,12 @@
 # Builds MyDevice.hpp and writes it to a NUCLEO-H7S3L8. README.md explains it. MIT.
-# FlashMyDevice.bat starts it, and ..\bench\FlashBench.bat for the bench device. Nothing is written to a board before the one question below,
+# FlashMyDevice.bat starts it, and ..\showcase\FlashShowcase.bat for the showcase. Nothing is written to a board before the one question below,
 # and never to another kind of board.
 [CmdletBinding()]
 param(
     # A file this script saved earlier: written back as it is, nothing is built.
     [Parameter(Position=0)][string]$SavedFlash,
-    # Whose MyDevice.hpp: this folder's, or the one of ..\bench.
-    [ValidateSet('my_device', 'bench')][string]$Device = 'my_device',
+    # Whose MyDevice.hpp: this folder's, or the one of ..\showcase.
+    [ValidateSet('my_device', 'showcase')][string]$Device = 'my_device',
     [switch]$BuildOnly,
     [ValidateRange(0,60000)][int]$SlowSetterMs = 0,
     [ValidateRange(2400,4000000)][int]$Baud = 115200, # below it the UART has no divider

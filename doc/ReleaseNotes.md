@@ -37,7 +37,13 @@ takes another time is a serial device that does not answer.
 - For a transport or a loop of your own: `client::Packet::limitMs`, `client::defaultTimeoutMs` and `DeviceTransport::gaveUp()`
   ([how](client/QtTransport.md)). May still change.
 - The NUCLEO example builds its image for another rate, `-Baud 9600`, and for a line that damages its bytes, `-DamageOneIn 100000`
-  ([a bad line](../examples/nucleo_h7s3l8/bench/README.md#a-bad-line)).
+  ([a bad line](../examples/nucleo_h7s3l8/showcase/README.md#a-bad-line)).
+- **The NUCLEO's second example is for whoever opens it second.** What was `bench` is
+  [`showcase`](../examples/nucleo_h7s3l8/showcase/README.md), started with `FlashShowcase.bat`. Its page begins with the first five
+  minutes: waves on the Plot, a signal beside its spectrum, a motor that speeds up. New in it: the board sends up to 64 values by
+  itself, and `/cfg/settings.csv` holds ten of its settings, taken whole with the last piece or not at all. A frame of the scope and its
+  spectrum are one value each now, so `scope/Samples` is `scope/Frame.Samples`.
+- A `MyDevice.hpp` of your own on that board may say `pushFields` and `files` too. One that does not is built as before.
 - `DescriptionChange` in C++ that names only some of its members, `{.what = ..., .path = ...}`, compiles with `-Wextra -Werror`.
 - A device's push that falls due while its transmitter is busy waits until it is free and goes out then, with the values of
   that moment. Until now it was skipped at once, when the loop asked `outgoing(now, writable)` all the time as
@@ -201,7 +207,7 @@ connection". Now `lastError()` says "Another program is using this device, it se
 else it may be.
 
 **A board with something to show.** Double-click
-[`FlashBench.bat`](../examples/nucleo_h7s3l8/bench/README.md), and a NUCLEO-H7S3L8 serves waves, a scope with its
+[`FlashBench.bat`](https://github.com/shpegun60/telemetry-sdk/blob/v1.6.0/examples/nucleo_h7s3l8/bench/README.md), and a NUCLEO-H7S3L8 serves waves, a scope with its
 spectrum, a motor that starts, trips and stops, and one value of every type, with nothing connected to it: to try
 a client, or a program of your own, with a device that moves. The page says what to try. The simple example to begin
 your own device from is `my_device`, as before.

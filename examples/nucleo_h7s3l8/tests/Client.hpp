@@ -28,7 +28,7 @@ struct Client {
 
 	struct Reply {
 		ew::Header header{};
-		std::array<std::byte, 1024> value{};
+		std::array<std::byte, 2016> value{}; // the most that one answer brings
 		std::size_t bytes = 0;
 
 		template<class T>
