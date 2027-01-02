@@ -229,7 +229,12 @@ def main():
                 usage(obj, f'scale-{opt}-{targets}')
 
         baseline = output / 'ProtocolBaseline.cpp'
-        baseline.write_bytes(subprocess.check_output(['git', 'show', f'{BASELINE}:lib/resource/protocol/Protocol.cpp'], cwd=ROOT))
+        protocol = subprocess.check_output(['git', 'show', f'{BASELINE}:lib/resource/protocol/Protocol.cpp'], cwd=ROOT)
+        # All that is another one since: which status is the last.
+        last = b'static_cast<unsigned>(Status::InternalError)'
+        if protocol.count(last) != 1:
+            raise RuntimeError('The baseline names its last status in another way')
+        baseline.write_bytes(protocol.replace(last, b'static_cast<unsigned>(Status::Busy)'))
         for opt in opts:
             large = output / f'{opt}-LargeNativeCodegen.o'
             run(flags + [f'-{opt}', '-c', SOURCE / 'LargeNativeCodegen.cpp', '-o', large], f'large-{opt}')
