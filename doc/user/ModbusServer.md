@@ -162,6 +162,8 @@ written with FC 06.
 To call it, a master writes the request and a new call number in one FC 16:
 
 - The call runs before the reply, in the owner loop, like a setter.
+- `.ask()` on a Command [is for the window](Commands.md#ask-before-it-runs) that shows the device over the SDK's own protocol. A master is not
+  asked: its write is the call. Where the device must refuse, the Command's own code does.
 - The reply is the call's outcome: the normal reply when it is done or
   accepted, exception 03 for an invalid argument, 06 when the endpoint is
   busy, 04 when it fails.

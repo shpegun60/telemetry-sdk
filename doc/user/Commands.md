@@ -195,14 +195,50 @@ For an overloaded method choose it with an explicit member-pointer cast; wrap a
 generic or overloaded functor in a typed lambda or pass it through an exact
 callable slot. The callback and the pointer conversion must be nothrow.
 
-The factory accepts no units, limits or default arguments: the range, unit and
-default of the arguments are taken from the request struct's
+The factory accepts no units, limits or default arguments: the range, unit, default and
+decimals of the arguments are taken from the request struct's
 `TypeReflection<Request>::limits` ([Value limits](ValueLimits.md)). The name is
 a non-null, nonempty valid UTF-8 C string of bounded length. The name memory is
 borrowed and immutable. An invalid factory name is a definition contract
 violation: a constexpr diagnostic or a runtime `abort`. Duplicate names are
 checked by the descriptor within the matching catalog, and the runtime command
 lookup uses declaration positions.
+
+### Ask before it runs
+
+A Command that cannot be taken back can have the person asked first:
+
+```cpp
+ts::command<&Device::reset>("Reset", device).ask("All settings go back to the factory's.")
+ts::command<&Motor::trip>("Trip", motor).ask()                       // asked, without a sentence of the device's
+ts::service<&selfTest>("SelfTest").ask("Ten seconds without readings.")
+```
+
+The descriptor says it, for the window that shows the device to ask with that sentence before it sends the call. The SDK's own clients give
+your program the sentence and do not ask by themselves. The sentence is a literal of
+at most 120 bytes of UTF-8 without a control character, in the language of the people who will read it; a longer one is a
+build error.
+
+**It guards against a slip of the hand and is no lock.** The device does not ask, does not know whether anybody was asked, and carries out every
+call that comes:
+
+- a program of your own asks only when you write it so: [what it reads](#what-a-program-reads-of-it);
+- a [Modbus master](ModbusServer.md#commands-and-services) is not asked, and neither are a script and a client made with SDK 1.6.0 or an older one;
+- where the device must refuse - the motor is turning, the settings are locked - its own callback does, with `CommandResult::Busy` or another
+  answer, for a call from anywhere.
+
+It takes the sentence twice and 7 bytes of flash, without a sentence 9 ([figures](../FlashCost.md)). It is part of the descriptor and of its fingerprint, also with
+`TELEMETRY_VALUE_LIMITS` at 0: it is no limit of a value, and a device that leaves out its units to save flash does not stop asking because of it. It
+[may still change](../ReleaseNotes.md#what-may-still-change).
+
+#### What a program reads of it
+
+| | |
+| --- | --- |
+| C++ | `schema.askBefore("motor/Reset")`: `asks` and `text` |
+| JS | `ask` of a Command and a Service in the model: the sentence, `''` without one, `undefined` when nothing is asked |
+| Python | `'ask'` of a Command and a Service, the same |
+| [Generated code](../codegen/CodeGenerator.md) | `device_api::motor::Reset_::ask` in C++, `limits.motor.Reset.ask` in JS/TS, only where the device asks |
 
 <a id="slot-signatures-та-bind-forms"></a>
 
@@ -243,6 +279,7 @@ slot while it runs. The full overloads and signature resolution are in the
 | --- | --- | --- |
 | `Request` | An aggregate type or `void` | The inferred native request |
 | `name()` | `const char*` | The borrowed declaration name |
+| `ask()`, `ask("sentence")` | `CommandDefinition` of another type | [Has the person asked](#ask-before-it-runs) before a client calls it |
 | `call()` | `CommandResult` | Calls a no-request command |
 | `call(request)` | `CommandResult` | The exact request type, category forwarded |
 

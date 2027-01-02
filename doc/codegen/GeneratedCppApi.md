@@ -53,6 +53,7 @@ label = Gain_::unit;                                     // std::string_view "V/
 value = std::clamp(value, Gain_::range.low, Gain_::range.high);
 config.rateHz = Config::rateHz_::defaultValue;           // std::uint32_t 1000
 value += Gain_::step;                                    // float 0.25f
+text = std::format("{:.{}f}", value, Gain_::decimals);   // int 2
 ```
 
 | Constant | Type |
@@ -60,6 +61,7 @@ value += Gain_::step;                                    // float 0.25f
 | `range.low`, `range.high` | the value's own; an array's element |
 | `unit` | `std::string_view`, UTF-8 |
 | `step` | the value's own; an array's element |
+| `decimals` | `int`, how many digits behind the point to show |
 | `defaultValue` | the value's own type, an array, an enum or a struct included |
 
 - **Only what is declared exists.** `Temperature_` of a Field with a unit alone has no
@@ -67,6 +69,9 @@ value += Gain_::step;                                    // float 0.25f
   compile. There is no empty unit and no limits of the type to mistake for a promise.
 - **They are advice.** The codec and the client encode a value outside the range; the
   device's setter decides.
+- **A Command or a Service that asks the person first has the sentence**, `adc::Measure_::ask`, an empty `std::string_view` where
+  the device gives none; one that does not ask has no such struct. Your program asks: a call goes out without a
+  question, and the device carries it out.
 - A struct Field has no constants of its own: they stand in its type, and so once for
   every Field, Command or Service that uses the struct. A request's and a response's
   are reached through its alias: `adc::types::MeasureResponse::voltage_::unit`.

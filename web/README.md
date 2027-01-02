@@ -30,12 +30,14 @@ values for all supported operations. See the [checked usage and lifecycle
 contract](../doc/client/DynamicJsClient.md) and [native parity tests](../tests/client_dynamic_web/README.md).
 It introduces no DOM/Qt dependency or second execution engine.
 
-`valueLimits(model, path)` gives the range, unit and default a device declares
+`valueLimits(model, path)` gives the range, unit, default, step and decimals a device declares
 for a Field, a member or an element ([Value limits](../doc/user/ValueLimits.md)),
 `typeLimits(model, typeId, member)` the same from a type - a Service's reply has
 no path;
 `parseDescriptor` refuses a malformed one, as the C++ reader does, and puts
-them on each Field and struct member too.
+them on each Field and struct member too. `ask` of a Command or a Service is what a person is to be
+asked before it is called, `''` for a question without a sentence of the device's; your page
+asks ([Commands](../doc/user/Commands.md#ask-before-it-runs)).
 
 [push.js](push.js) takes device-pushed values ([DevicePushedValues.md](../doc/DevicePushedValues.md)):
 `decodeSubscribeCapability`, `encodeSubscription`, `isPush`, `decodePush`,

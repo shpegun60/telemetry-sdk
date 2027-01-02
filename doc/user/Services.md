@@ -225,6 +225,9 @@ encoded endpoint lookup uses positions. The factory adds no units, limits or
 defaults: the range, unit and default of a request come from
 `TypeReflection<Request>::limits` ([Value limits](ValueLimits.md)).
 
+`.ask("Ten seconds without readings.")` after it has the person asked before a client calls the Service, as
+[before a Command](Commands.md#ask-before-it-runs). It is no lock: the device answers every call that comes.
+
 <a id="slot-форми-для-різних-response-contracts"></a>
 
 ### Slot forms for different response contracts

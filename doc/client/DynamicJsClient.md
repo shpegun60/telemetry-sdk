@@ -35,8 +35,9 @@ undefined when unnamed. Names are unique, so `findType(schema, name)` from
 that type or undefined; `schema.minor` is always 1. A v3.0 descriptor is
 refused with `versionRefusal`, "Descriptor v3.0 is not supported: this SDK reads
 descriptor v3.1 only".
-Of the attribute areas it reads the declared range, unit, default and step:
-`limits` on a struct type and on a Field ([Value limits](../user/ValueLimits.md)). Other
+Of the attribute areas it reads the declared range, unit, default, step and decimals, on a struct's
+members and on a Field ([Value limits](../user/ValueLimits.md)), and `ask` on a Command and a Service: what a person is to be
+asked before it is called ([Commands](../user/Commands.md#ask-before-it-runs)); the client itself does not ask. Other
 advisory attributes are validated and skipped and never change the model.
 In GroupTree mode `schema.groupTree` is true and `schema.groups` lists the
 groups in pre-order with `depth`, `parent`, `path` and per-family counts.

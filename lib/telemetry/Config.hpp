@@ -39,9 +39,10 @@
 #define TELEMETRY_TYPE_NAMES 1
 #endif
 
-// 1 emits the ranges, units and defaults an application writes (Range, Unit
-// and Default attributes); 0 compiles none of them into the image. Nothing
-// is emitted that the application did not write.
+// 1 emits the ranges, units, defaults, steps and decimals an application writes
+// (the attributes of a value); 0 compiles none of them into the image. Nothing
+// is emitted that the application did not write. What a person is asked before a
+// Command, .ask(), is no limit of a value: it is emitted whatever this is.
 #ifndef TELEMETRY_VALUE_LIMITS
 #define TELEMETRY_VALUE_LIMITS 1
 #endif

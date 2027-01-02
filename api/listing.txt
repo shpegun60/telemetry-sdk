@@ -607,6 +607,7 @@ dts ./web/telemetry.d.ts export interface ValueLimits {
 dts ./web/telemetry.d.ts export interface ValueLimits { > readonly range?: ValueRange;
 dts ./web/telemetry.d.ts export interface ValueLimits { > readonly unit?: string;
 dts ./web/telemetry.d.ts export interface ValueLimits { > readonly step?: number | bigint;
+dts ./web/telemetry.d.ts export interface ValueLimits { > readonly decimals?: number;
 dts ./web/telemetry.d.ts export interface ValueLimits { > readonly defaultValue?: unknown;
 dts ./web/telemetry.d.ts export interface RuntimeStructMember extends ValueLimits {
 dts ./web/telemetry.d.ts export interface RuntimeStructMember extends ValueLimits { > readonly typeId: number;
@@ -644,6 +645,7 @@ dts ./web/telemetry.d.ts export interface RuntimeField extends EndpointBase, Val
 dts ./web/telemetry.d.ts export interface RuntimeField extends EndpointBase, ValueLimits { > readonly capabilities: 1 | 3;
 dts ./web/telemetry.d.ts export interface RuntimeCommand extends EndpointBase {
 dts ./web/telemetry.d.ts export interface RuntimeCommand extends EndpointBase { > readonly requestTypeId: number;
+dts ./web/telemetry.d.ts export interface RuntimeCommand extends EndpointBase { > readonly ask?: string;
 dts ./web/telemetry.d.ts export interface RuntimeService extends RuntimeCommand {
 dts ./web/telemetry.d.ts export interface RuntimeService extends RuntimeCommand { > readonly responseTypeId: number;
 dts ./web/telemetry.d.ts export interface RuntimeGroup {

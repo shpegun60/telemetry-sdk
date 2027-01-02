@@ -98,7 +98,8 @@ The [user guide](user/README.md) compares these routes on one diagram.
 | Getter/setter and concrete Field operations | [Fields](user/Fields.md) |
 | A Field directly on a variable, without a getter and setter | [Fields bound to variables](user/FieldsBoundToVariables.md) |
 | Only the parts of the SDK you need beside your own code and transport | [Using only what you need](user/UsingOnlyWhatYouNeed.md) |
-| Range, unit and default value in the descriptor | [Value limits](user/ValueLimits.md) |
+| Range, unit, default value and decimals in the descriptor | [Value limits](user/ValueLimits.md) |
+| A question before a Command that cannot be taken back | [Commands](user/Commands.md#ask-before-it-runs) |
 | What a Field and its options cost in flash | [Flash cost](FlashCost.md) |
 | The Request and the result of an application action | [Commands](user/Commands.md) |
 | Request/Response, Service statuses and the reply payload | [Services](user/Services.md) |

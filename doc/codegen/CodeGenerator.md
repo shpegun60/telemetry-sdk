@@ -71,7 +71,7 @@ For the default namespace the outputs are:
 | TypeScript | `ts/device.ts`; with declared limits also `ts/device.limits.ts` |
 | Receipt | `manifest.json` |
 
-Units, ranges, steps and defaults the device declares become constants: beside the
+Units, ranges, steps, decimals and defaults the device declares, and what it asks before a Command, become constants: beside the
 value in [C++](GeneratedCppApi.md#units-ranges-steps-and-defaults), in the module
 `device.limits` in [JS/TS](GeneratedTsJsApi.md#units-ranges-steps-and-defaults). A
 descriptor that declares none generates the same files as before, byte for byte. The
@@ -103,18 +103,21 @@ python3 -m tools.telemetry_codegen inspect descriptor.bin --csv --output descrip
 ```
 
 ```text
-path                 type                            access      unit     range                         step  default
--------------------  ------------------------------  ----------  -------  ----------------------------  ----  ----------------------------
+path                 type                            access      unit     range                    step  default               decimals  ask
+-------------------  ------------------------------  ----------  -------  -----------------------  ----  --------------------  --------  -----------------------
 adc/Config           adc::Config                     read/write
-adc/Config.rateHz    u32                             read/write  Hz       100 to 10000                  100   1000
-adc/Config.mode      adc::Mode                       read/write           Idle (0), Run (1), Fault (2)        Run (1)
-adc/Config.gains     f32[3]                          read/write  V/V      -1.5 to 10                    0.5   [1, 2, 3]
-adc/Config.window    adc::Window                     read/write                                               {size: 256, mode: Fault (2)}
-adc/Windows[].size   u16                             read/write  samples  1 to 4096                           512
-adc/channel1/Gain    f32                             read/write  V/V      0 to 10                       0.25  1
-adc/Measure          (adc::Request) -> adc::Reading  service
+adc/Config.rateHz    u32                             read/write  Hz       100 to 10000             100   1000
+adc/Config.mode      adc::Mode                       read/write           Idle (0), Run (1),             Run (1)
+                                                                          Fault (2)
+adc/Config.gains     f32[3]                          read/write  V/V      -1.5 to 10               0.5   [1, 2, 3]             1
+adc/Config.window    adc::Window                     read/write                                          {size: 256, mode:
+                                                                                                         Fault (2)}
+adc/Windows[].size   u16                             read/write  samples  1 to 4096                      512
+adc/channel1/Gain    f32                             read/write  V/V      0 to 10                  0.25  1                     2
+adc/Measure          (adc::Request) -> adc::Reading  service                                                                             "Ten seconds without
+                                                                                                                                         readings."
 adc/Measure.delayMs  u16                             request     ms       1 to 5000
-adc/Measure.voltage  f32                             response    V        0 to 300
+adc/Measure.voltage  f32                             response    V        0 to 300                                             1
 ```
 
 - A struct's members stand below its Field, the members of a request and of a
@@ -129,6 +132,9 @@ adc/Measure.voltage  f32                             response    V        0 to 3
 - In a console the table is as wide as the window, from 80 to 160 columns, and a
   long cell goes on in the lines below. In a file it is up to 160 columns wide. The
   table cuts an array of more than 8 elements; the CSV has all of it.
+- `decimals` is how many digits are shown of the value, and `ask` what a person is asked before the Command
+  or the Service is called: the device's sentence in quotes, or `yes` without one. A table of a device that says neither
+  has no such columns; the CSV has them always, at its end.
 - `--csv` writes the same rows as RFC 4180 says, with a byte order mark for Excel
   when it does not go to a console.
 

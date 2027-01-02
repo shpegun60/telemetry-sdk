@@ -42,6 +42,8 @@ Bind/Exchange are described separately.
 - [IDs from the descriptor, and the fingerprint](#ids-from-the-descriptor-and-the-fingerprint)
 - [Descriptor v3.1: type names and attributes](#descriptor-v31-type-names-and-attributes)
   - [Value limits: Range, Unit, Default and Step](#value-limits-range-unit-default-and-step)
+  - [Decimals](#decimals)
+  - [Ask](#ask)
 - [Default technical ceilings](#default-technical-ceilings)
 - [Value encoding](#value-encoding)
 - [Values header and tokens](#values-header-and-tokens)
@@ -215,7 +217,8 @@ PackedId: the high 16 bits are the group position, the low 16 bits the entry
 position ([PackedId](#packedid)). The categories have separate ID spaces. A
 Field's capabilities are 1 (read-only) or 3 (readable and writable). An
 endpoint record ends after its name unless its header flags an attribute area,
-where a Field's range, unit, default and step are ([value limits](#value-limits-range-unit-default-and-step)).
+where a Field's range, unit, default and step are ([value limits](#value-limits-range-unit-default-and-step)),
+and a Command's or a Service's [question](#ask).
 Request and Response members are described by the type
 records, which the producer's TypeRegistry emits. Empty tables are allowed; endpoint holes and reserved placeholder
 entries are not introduced. Late-bound slot state changes neither the
@@ -370,13 +373,13 @@ payload        unchanged
   presence bitmap of `ceil(memberCount / 8)` bytes (bit i is member i, at
   most 32 bytes), then one item per set bit, in member order. Command and
   Service arguments are structs, so an argument's attribute rides on its
-  request struct. Range, Unit, Default and Step take this shape ([value limits](#value-limits-range-unit-default-and-step)).
+  request struct. Range, Unit, Default, Step and Decimals take this shape ([value limits](#value-limits-range-unit-default-and-step)).
 - Void and Scalar Type records never carry an area: builtins keep fixed bytes.
 
 | Tag (u8) | Meaning | A host that does not know the tag |
 | --- | --- | --- |
 | `0x00`, `0x80`, `0xC0..0xFF` | reserved | refuses the descriptor |
-| `0x01..0x3F` | SDK advisory, registered here: `0x01` Range, `0x02` Unit, `0x03` Default and `0x04` Step ([value limits](#value-limits-range-unit-default-and-step)); the others are unassigned | skips it |
+| `0x01..0x3F` | SDK advisory, registered here: `0x01` Range, `0x02` Unit, `0x03` Default and `0x04` Step ([value limits](#value-limits-range-unit-default-and-step)), `0x05` [Ask](#ask), `0x06` [Decimals](#decimals); the others are unassigned | skips it |
 | `0x40..0x7F` | application advisory; the SDK never assigns them | skips it |
 | `0x81..0xBF` | SDK critical (must be understood); none is defined yet | refuses the descriptor |
 
@@ -385,9 +388,10 @@ value by its length. The fingerprint still covers it, so hosts of every age agre
 on the model's identity. An addition that hosts must not ignore takes a
 critical tag: it refuses only the descriptors that use it, where a minor bump
 would refuse them all. A tag enters the area only through its own reviewed
-contract; Range, Unit, Default and Step are the ones defined. Decoders store
+contract; Range, Unit, Default, Step, Ask and Decimals are the ones defined. Decoders store
 nothing for a skipped attribute: a descriptor decodes to the same model as the
-same bytes without its attributes, plus the limits of the four tags they read.
+same bytes without its attributes, plus what the tags they read say. The decoders of
+1.0.0 to 1.6.0 know the first four and skip Ask and Decimals.
 
 ### Value limits: Range, Unit, Default and Step
 
@@ -402,7 +406,9 @@ malformed or does not fit the record that carries it.
 | --- | --- | --- | --- | --- |
 | Field | the Field's type is a number or an array of numbers | as Range | the Field's type is not a struct | as Range |
 | Struct Type | member-shaped, on members that are numbers or arrays of numbers | as Range | member-shaped, on any member | as Range |
-| any other (Void, Scalar, Enum or Array Type, Catalog, group, Command, Service) | refused | refused | refused | refused |
+| any other (Void, Scalar, Enum or Array Type, Command, Service) | refused | refused | refused | refused |
+
+On a Catalog or a group record a host passes them over like a tag it does not know; the SDK's producer writes none there.
 
 A *number* is a scalar other than bool: `u8`..`u64`, `s8`..`s64`, `f32`,
 `f64`. A Range, Unit or Step on an array applies to every element, and the
@@ -429,6 +435,29 @@ not divide the range, is still a value a client may send, and nothing ties
 the Step to the Range or the Default. A device that refuses values off a
 grid says so in its setter.
 
+### Decimals
+
+The SDK advisory tag `0x06` says how many digits behind the point a person is shown of a value. It is one of the
+[value limits](#value-limits-range-unit-default-and-step) in every way, with the same records and the same bitmap, but it takes only an
+`f32`, an `f64` or an array of them: on any other value a host refuses it.
+
+| Tag | Item |
+| --- | --- |
+| Decimals | `u8`, 0 to 9 |
+
+It is for the eye alone. The value on the wire is whole, and a host compares, judges and records the whole value.
+
+### Ask
+
+The SDK advisory tag `0x05` on a Command or a Service record says that a person is to be asked before it is called. Its value is the device's
+own sentence for that, UTF-8 without a control character, 0 to 120 bytes, and nothing beside it: the attribute's length is the
+sentence's. Of length 0 the person is asked without one.
+
+It guards against a slip of the hand. A device that has the tag carries out a call like one that has not, whoever sends it, and nothing in
+the request says whether anybody was asked. On a Type or a Field record a host refuses it.
+
+### The fingerprint, the producer and the readers
+
 The fingerprint covers these bytes like any other: a model with limits has
 another identity than the same model without them. Values (`TVL3`) are
 unchanged.
@@ -436,8 +465,9 @@ unchanged.
 The C++ producer emits them when the project switch `TELEMETRY_VALUE_LIMITS`
 in [Config.hpp](../lib/telemetry/Config.hpp) is 1 (the default) and an
 application writes them: `TypeReflection<T>::limits` for a struct's members,
-`field(...).range()`, `.unit()`, `.defaultValue()` and `.step()` for a Field. 0 compiles
-none into the image ([Value limits](user/ValueLimits.md)). The C++ `RuntimeSchema::limits(path)`,
+`field(...).range()`, `.unit()`, `.defaultValue()`, `.step()` and `.decimals()` for a Field. 0 compiles
+none into the image ([Value limits](user/ValueLimits.md)). Ask is written with `.ask()` on a Command or a Service and emitted whatever the
+switch is ([Commands](user/Commands.md#ask-before-it-runs)); `RuntimeSchema::askBefore(path)`, and `ask` of the endpoint in JS and Python, read it. The C++ `RuntimeSchema::limits(path)`,
 the JS `valueLimits(model, path)` and the Python parser's `limits` read them,
 `limits(type, member)` and `typeLimits(model, typeId, member)` the same from a
 type, as a Service's reply needs;
@@ -482,7 +512,7 @@ innermost scope used twice (`left::io::Status`, `right::io::Status`) is such
 a clash. `withoutTypeNames(model)` strips names
 from one descriptor for a program that must emit both forms. The producer
 emits the attributes of the [value limits](#value-limits-range-unit-default-and-step)
-an application writes, and no other.
+and the [questions](#ask) an application writes, and no other.
 
 ### Group tree
 

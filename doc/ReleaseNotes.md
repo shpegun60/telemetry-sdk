@@ -15,8 +15,21 @@ longer says so, the thing is frozen like the rest and stays so.
 
 ## Since 1.6.0, not released yet
 
-Compatible: no call, no header and no wire format changes.
+Compatible: no call, no header and no wire format changes. What is new in a description is skipped by every client since 1.0.0.
 
+- **A question before a Command.** `ts::command<&reset>("Reset").ask("All settings go back to the factory's.")`, or `.ask()` without a
+  sentence, and the same of a Service: the description says that a person is to be asked before the call. It guards against a slip of the hand and is no lock: the device
+  carries out a call that comes, and a Modbus master is not asked ([Commands](user/Commands.md#ask-before-it-runs)). May still change.
+- **How many decimals to show.** `.unit("V").decimals(1)` on a `float`, a `double` or an array of them, `telemetry::decimals("gain", 2)` for a
+  member: 230.1 where 230.100006 stood. It is for the eye, and every number is sent, compared and recorded whole. One `std::array` does not
+  take a Field with decimals and one without ([Value limits](user/ValueLimits.md#how-many-decimals-to-show)). May still change.
+- Both are read by `RuntimeSchema` (`limits().decimals`, `askBefore()`), the web client and the Python parser, are constants of generated code,
+  columns of `inspect`, rows of `descriptionChanges()` and words of the build: "motor/Reset asks before it runs now". **To show them
+  is for your window**: the library asks nobody and rounds nothing.
+- A device that uses neither takes the flash it took ([figures](FlashCost.md)); one that serves its description piece by piece, from a
+  `DescriptorFile` over a `Descriptor`, 64 bytes less.
+- A C++ client took a description with a range, a unit or a step of no byte, which the other two refuse, and refused one of a
+  struct with `defaults()` and a member that has no members of its own. Both are as in JavaScript and Python now.
 - `DescriptionChange` in C++ that names only some of its members, `{.what = ..., .path = ...}`, compiles with `-Wextra -Werror`.
 - A device's push that falls due while its transmitter is busy waits until it is free and goes out then, with the values of
   that moment. Until now it was skipped at once, when the loop asked `outgoing(now, writable)` all the time as
