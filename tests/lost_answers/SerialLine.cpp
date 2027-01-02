@@ -251,9 +251,12 @@ private:
 				return;
 			if (const auto next = server_->outgoing(std::uint32_t(now), true); !next.empty()) {
 				leaving_ = next;
-				auto message = device_.make_message(next.size());
-				std::vector<std::uint8_t> bytes(next.size());
-				std::memcpy(bytes.data(), next.data(), next.size());
+				std::vector<std::byte> said(next.begin(), next.end());
+				if (plays_ && script_.says)
+					script_.says(said);
+				auto message = device_.make_message(said.size());
+				std::vector<std::uint8_t> bytes(said.size());
+				std::memcpy(bytes.data(), said.data(), said.size());
 				if (opened_ && script_.forges && !ew::parse(next) && bytes.size() > 500)
 					bytes[400] ^= 1;
 				if (!message || !message.append_bytes(bytes) ||

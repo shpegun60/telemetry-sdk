@@ -790,6 +790,18 @@ void wordsOfTheCodes()
 	CHECK(words(service, S::Ok).isEmpty() && words(service, S::InvalidArgument) == arguments &&
 	      words(service, S::Unavailable) == gone && words(service, S::Busy) == busy &&
 	      words(service, S::Failed) == failed);
+	// The next number of each, of a device made later: it says so and gives the
+	// number. Whether a write or a call was done, nobody knows.
+	const auto later = [](int number) {
+		return QStringLiteral("the device reported an error this program does not know (number %1)")
+		    .arg(number);
+	};
+	const auto maybe = u": it may have been done"_s;
+	CHECK(words(read, static_cast<D>(10)) == later(10) &&
+	      words(write, static_cast<D>(10)) == later(10) + maybe &&
+	      words(write, static_cast<W>(6)) == later(6) + maybe &&
+	      words(command, static_cast<C>(8)) == later(8) + maybe &&
+	      words(service, static_cast<S>(5)) == later(5) + maybe);
 }
 
 // value() of an answer that has none ends the program and says why.

@@ -286,7 +286,7 @@ export function decodePushItems(input: PushBytesInput, ids: readonly number[],
 		      length = view.getUint16(cursor + 6, true);
 		while (next < ids.length && ids[next] !== id)
 			++next;
-		require(next < ids.length && status <= 4 && body[cursor + 5] === 0 &&
+		require(next < ids.length && body[cursor + 5] === 0 &&
 		            (status === 0 ? [ 1, 2, 4, 8 ].includes(length) : length === 0),
 		        'Push item field');
 		++next;

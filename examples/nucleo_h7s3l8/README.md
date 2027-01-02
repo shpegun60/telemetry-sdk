@@ -234,7 +234,7 @@ same gate and the same buffer, and only when no request waits; one that falls du
 free ([device-pushed values](../../doc/DevicePushedValues.md)).
 
 The announced limits are those of the profile: 2016 bytes each way for a Batch, 130 and 514 for a
-ReadMany. The image takes 39,172 bytes of the 64 KiB flash and 29,528 bytes of AXI SRAM (CubeIDE GCC
+ReadMany. The image takes 39,400 bytes of the 64 KiB flash and 29,528 bytes of AXI SRAM (CubeIDE GCC
 14.3, offline, 1 January 2027). ADC1 runs on the 24 MHz crystal, so nothing of the clock tree changes.
 
 ## Host contract checks

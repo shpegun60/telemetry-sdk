@@ -100,6 +100,14 @@ equal(push.decodePushItems(push.decodePush(file('changed-2.bin')).body, changed.
                            push.SubscriptionMode.Changed)
           .items.map(item => [item.id, item.index]),
       [ [ flag, 2 ] ], 'the changed Field alone, and its place');
+// A Field that is not there for a reason of a device made later: a status without a name.
+equal(push.decodePushItems(
+              new Uint8Array([
+	              1, 0, flag & 255, (flag >> 8) & 255, (flag >> 16) & 255, flag >>> 24, 200, 0, 0, 0
+              ]),
+              changed.ids, push.SubscriptionMode.Changed)
+          .items.map(item => [item.id, item.status, item.payload.length]),
+      [ [ flag, 200, 0 ] ], 'a status without a name');
 ++checks;
 assert.throws(() => push.decodePushItems(push.decodePush(file('changed-2.bin')).body, [ voltage ],
                                          push.SubscriptionMode.Changed),

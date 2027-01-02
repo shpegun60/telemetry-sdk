@@ -16,7 +16,7 @@ its capability says 40, the write of 40 ids is the C++ one byte for byte, and
 its one push decodes to all 40 in order. Two `DeviceServer`s of 160 Fields to push,
 with receive buffers of 512 and 128 bytes, say 118 and 22: a `PushSubscriber` given
 that capability starts with exactly so many and refuses one more, a mode, a period or
-a lease the device does not offer. At least 58 checks.
+a lease the device does not offer. At least 59 checks.
 
 **A list**, as a device since SDK 1.8.0 has it, in both languages. [`Lists.cpp`](Lists.cpp), a `DeviceServer` with the SDK's
 `BasicListSubscriber` over it, writes the description, the offer, every write of two lists, one of them in five pieces, of the lease and of

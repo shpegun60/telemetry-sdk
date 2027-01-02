@@ -530,6 +530,9 @@ header takes 12 bytes, STAT 6, WRITE 14, SAVE 10.
 | 6 | BufferTooSmall | The available capacity is insufficient; check the envelope needed and the whole token/path |
 | 7 | InvalidData | An invalid packet or data rejected by the provider; also a LIST path beyond the wire limit |
 | 8 | InternalError | The provider reported an internal error or the protocol detected a contradictory result |
+| 9 | NoRoom | The device has no room for what is written or saved |
+| 10 | Busy | Not now: the same request may be good a moment later |
+| above | | A device made later than this program refused the request |
 
 The STAT flags describe the presence of callbacks, not a guarantee that the
 storage is ready. A custom read/write settings has flags 3; `BytesFile` has

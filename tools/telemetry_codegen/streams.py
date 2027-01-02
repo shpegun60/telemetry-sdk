@@ -22,7 +22,6 @@ from .resource import ResourceError
 PYSERIAL = Path(__file__).resolve().parents[1] / "pyserial/pyserial-3.5-py2.py3-none-any.whl"
 PYSERIAL_SHA256 = "c4451db6ba391ca6ca299fb3ec7bae67a5c55dde170964c7a14ceefec02f2cf0"
 LIST, STAT, READ = 1, 2, 3
-LAST_STATUS = 8
 PUSH = b"TEQ1"
 PUSH_HEADER = 32
 # A serial packet's largest body, as lib/integration/serial/Profile.hpp has it.
@@ -50,6 +49,14 @@ def _reply_length(request, head):
     if request[0] == STAT:
         return 6
     return 12 if len(head) < 12 else 12 + struct.unpack_from("<H", head, 10)[0]
+
+
+def _begins_reply(request, head):
+    """Whether these bytes can begin the reply. Its first is a status, and one that this program does not know is of a
+    device made later; a refusal has no data and is not the last piece of anything."""
+    if head[0] == PUSH[0]:
+        return False
+    return request[0] == STAT or len(head) < 12 or head[9] <= 1 and (head[0] == 0 or head[9:12] == bytes(3))
 
 
 class TcpExchange:
@@ -98,11 +105,9 @@ class TcpExchange:
             if head[:4] != PUSH:
                 raise NotTelemetry("the reply is not a Resource packet")
             self._skip(struct.unpack_from("<I", head, 20)[0])
-        if head[0] > LAST_STATUS:
-            raise NotTelemetry("the reply is not a Resource packet")
         while len(head) < _reply_length(request, head):
             head += self._receive(_reply_length(request, head) - len(head))
-            if request[0] != STAT and len(head) == 12 and head[9] > 1:
+            if not _begins_reply(request, head):
                 raise NotTelemetry("the reply is not a Resource packet")
         return head
 
@@ -153,9 +158,7 @@ def unframe(data):
 
 def _answers(request, packet):
     """Whether a packet can be the reply: a push or a late reply to another client is not."""
-    if not packet or packet[0] > LAST_STATUS:
-        return False
-    return len(packet) == _reply_length(request, packet) and (request[0] == STAT or packet[9] <= 1)
+    return bool(packet) and len(packet) == _reply_length(request, packet) and _begins_reply(request, packet)
 
 
 def pyserial(name="serial"):

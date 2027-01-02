@@ -32,6 +32,8 @@ struct BuildResult {
 
 // Parsing errors are distinct from resource/provider statuses. A valid remote
 // InvalidData response has parsing==Ok; malformed bytes have parsing==Malformed.
+// A status that is not in resource::Status is a remote one as well, of a device
+// made later: response.status is then that number, and no name here fits it.
 enum class ParseStatus : std::uint8_t {
 	Ok,
 	Malformed
@@ -54,11 +56,6 @@ constexpr void store(Output bytes, std::size_t offset, T value) noexcept
 	for (std::size_t i = 0; i < sizeof(T); ++i) {
 		bytes[offset + i] = std::byte((std::uint64_t(value) >> (8 * i)) & 0xffu);
 	}
-}
-
-constexpr bool validStatus(Input bytes) noexcept
-{
-	return std::to_integer<unsigned>(bytes[0]) <= static_cast<unsigned>(Status::InternalError);
 }
 
 inline std::string_view pathView(Input path) noexcept
@@ -309,8 +306,7 @@ constexpr ParseResult<Response> shortReply(Input bytes) noexcept
 	if (bytes.size() == 1) {
 		return detail::shortReply<ReadReply>(bytes);
 	}
-	if (bytes.size() < wire::chunkReplyHeaderSize || !detail::validStatus(bytes) ||
-	    std::to_integer<unsigned>(bytes[9]) > 1) {
+	if (bytes.size() < wire::chunkReplyHeaderSize || std::to_integer<unsigned>(bytes[9]) > 1) {
 		return {};
 	}
 	const auto count = detail::load<std::uint16_t>(bytes, 10);
@@ -369,7 +365,7 @@ constexpr ParseResult<Response> shortReply(Input bytes) noexcept
 	}
 	// Flag bits this client does not know are kept and ignored by has(), so a
 	// flag a later server adds does not turn its STAT into a malformed reply.
-	if (bytes.size() != wire::statReplySize || !detail::validStatus(bytes)) {
+	if (bytes.size() != wire::statReplySize) {
 		return {};
 	}
 	return {ParseStatus::Ok,
@@ -390,8 +386,7 @@ constexpr ParseResult<Response> shortReply(Input bytes) noexcept
 	if (bytes.size() == 1) {
 		return detail::shortReply<WriteReply>(bytes);
 	}
-	if (bytes.size() != wire::writeReplySize || !detail::validStatus(bytes) ||
-	    std::to_integer<unsigned>(bytes[13]) > 1) {
+	if (bytes.size() != wire::writeReplySize || std::to_integer<unsigned>(bytes[13]) > 1) {
 		return {};
 	}
 	const auto consumed = detail::load<std::uint32_t>(bytes, 9);
@@ -425,8 +420,7 @@ constexpr ParseResult<Response> shortReply(Input bytes) noexcept
 	if (bytes.size() == 1) {
 		return detail::shortReply<SaveReply>(bytes);
 	}
-	if (bytes.size() != wire::saveReplySize || !detail::validStatus(bytes) ||
-	    std::to_integer<unsigned>(bytes[9]) > 1) {
+	if (bytes.size() != wire::saveReplySize || std::to_integer<unsigned>(bytes[9]) > 1) {
 		return {};
 	}
 	const auto status = static_cast<Status>(std::to_integer<unsigned>(bytes[0]));

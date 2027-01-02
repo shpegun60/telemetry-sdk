@@ -60,11 +60,12 @@ bool shortReply(Input input)
 	return input.size() == 1 && byte(input, 0) == static_cast<unsigned>(Status::InvalidData);
 }
 
+// A status may be any number: one without a name is of a device made later.
 bool readGrammar(Input input)
 {
 	if (shortReply(input))
 		return true;
-	if (input.size() < 12 || byte(input, 0) > 8 || byte(input, 9) > 1)
+	if (input.size() < 12 || byte(input, 9) > 1)
 		return false;
 	const auto length = word(input, 10, 2);
 	return input.size() - 12 == length &&
@@ -114,7 +115,7 @@ bool listGrammar(Input input)
 
 bool statGrammar(Input input)
 {
-	return shortReply(input) || (input.size() == 6 && byte(input, 0) <= 8);
+	return shortReply(input) || input.size() == 6;
 }
 
 bool writeGrammar(Input input, std::size_t submitted)
@@ -123,7 +124,7 @@ bool writeGrammar(Input input, std::size_t submitted)
 		return false;
 	if (shortReply(input))
 		return true;
-	if (input.size() != 14 || byte(input, 0) > 8 || byte(input, 13) > 1)
+	if (input.size() != 14 || byte(input, 13) > 1)
 		return false;
 	const auto consumed = word(input, 9, 4);
 	return consumed <= submitted &&
@@ -134,7 +135,7 @@ bool saveGrammar(Input input)
 {
 	if (shortReply(input))
 		return true;
-	return input.size() == 10 && byte(input, 0) <= 8 && byte(input, 9) <= 1 &&
+	return input.size() == 10 && byte(input, 9) <= 1 &&
 	       (byte(input, 0) == 0 || byte(input, 9) == 0);
 }
 

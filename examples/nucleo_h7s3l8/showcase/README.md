@@ -97,7 +97,7 @@ says whose it is, and a program that reads it for an hour: [on a board](../../..
 
 ## Good to know
 
-- **Room.** 59,552 of the 65,536 bytes of flash, so 5,984 are left (STM32CubeIDE's GCC 14.3), and 38,416 of 466,944 bytes of RAM. For
+- **Room.** 59,568 of the 65,536 bytes of flash, so 5,968 are left (STM32CubeIDE's GCC 14.3), and 38,416 of 466,944 bytes of RAM. For
   more than a few things of your own there is [my_device](../my_device/README.md), or take something out here first. The check
   of the images fails once less than 2 KB is left.
 - **Up to SDK 1.6.0** this device was called `bench` and had no pushes and no file; `scope/Samples` is `scope/Frame.Samples` now,

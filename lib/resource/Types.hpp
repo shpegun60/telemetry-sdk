@@ -24,6 +24,10 @@ using Cursor = std::uint64_t;
 using Output = std::span<std::byte>;
 using Input = std::span<const std::byte>;
 
+// What a file answers, and its number in the packet. A program made before a
+// number was given reads it as an error of that one request (since 1.8.0;
+// older ones: protocol/README.md). 84 is never given: over TCP that byte begins
+// an Encoded frame.
 enum class Status : std::uint8_t {
 	Ok = 0,
 	InvalidFile = 1,
@@ -33,7 +37,12 @@ enum class Status : std::uint8_t {
 	CursorExpired = 5,
 	BufferTooSmall = 6,
 	InvalidData = 7,
-	InternalError = 8
+	InternalError = 8,
+	// There is no room on the device for what is written or saved. May still change.
+	NoRoom = 9,
+	// Not now: the device itself is writing this file, say. The same request may
+	// be good a moment later. May still change.
+	Busy = 10
 };
 enum class FileFlag : std::uint8_t {
 	None = 0,

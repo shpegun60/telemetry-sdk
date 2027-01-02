@@ -21,7 +21,7 @@ import subprocess
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SOURCES = ['lib/telemetry/DeviceSources.cpp']
-FLOOR = 58
+FLOOR = 59
 LISTS_FLOOR = 90
 
 

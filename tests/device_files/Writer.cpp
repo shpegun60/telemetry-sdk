@@ -459,12 +459,13 @@ void saving()
 	{
 		Device device;
 		Writer writer{device};
-		persisting.refuse = resource::Status::InternalError;
-		CHECK(writer.save(PersistingIndex) == cl::Status::Ok);
-		drive(device, writer);
-		CHECK(writer.state() == files::WriteState::Refused &&
-		      writer.deviceStatus() == resource::Status::InternalError &&
-		      persisting.persisted == 1);
+		for (const auto reason : {resource::Status::InternalError, resource::Status::NoRoom}) {
+			persisting.refuse = reason;
+			CHECK(writer.save(PersistingIndex) == cl::Status::Ok);
+			drive(device, writer);
+			CHECK(writer.state() == files::WriteState::Refused && writer.deviceStatus() == reason &&
+			      persisting.persisted == 1);
+		}
 		persisting.refuse = resource::Status::Ok;
 		const auto before = device.saves();
 		CHECK(writer.save(StagedIndex) == cl::Status::Ok);

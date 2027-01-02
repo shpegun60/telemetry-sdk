@@ -77,6 +77,8 @@ export interface ReadManyReadBinding<T> extends ReadBinding<T> {
 export type ReadManyField<T> = ReadManyReadBinding<T>|{readonly read : ReadManyReadBinding<T>};
 export const ReadManyStatus = Object.freeze(
     {Ok : 0, NotFound : 1, UnsupportedType : 2, Unavailable : 3, ReadError : 4} as const);
+// A device made later than this client may give a status above 4, which the type
+// cannot name: an item like those from 1 to 4, without a value.
 export type ReadManyItem<T> = {
 	readonly id: number; readonly status : 0; readonly value : T; readonly payload : Uint8Array;
 	readonly valueStatus: 'Ok'
@@ -370,10 +372,12 @@ class BackendFailure extends Error {
 	}
 }
 
+// A dispatch or endpoint status without a name here is of a device made later
+// than this client: that request failed, and the reply is not broken.
 function checkWireResult(request: WireRequest, result: WireResult): void
 {
 	const {dispatch, endpointStatus, payload} = result;
-	if (![0, 4, 5, 6, 7, 8, 9].includes(dispatch) || !u32(endpointStatus) ||
+	if (!u32(dispatch) || dispatch > 255 || !u32(endpointStatus) || endpointStatus > 255 ||
 	    (dispatch !== 0 && (endpointStatus !== 0 || payload.length !== 0)))
 		throw new BackendFailure(Status.MalformedReply, 'Invalid dispatch/status envelope');
 	if (dispatch !== 0)
@@ -392,14 +396,12 @@ function checkWireResult(request: WireRequest, result: WireResult): void
 			throw new BackendFailure(Status.MalformedReply, 'Invalid Batch envelope');
 		return;
 	}
-	const maximum = {FieldRead : 0, FieldWrite : 5, Command : 7, Service : 4}[request.operation];
 	const expected = endpointStatus === 0 &&
 	                         (request.operation === 'FieldRead' || request.operation === 'Service')
 	                     ? request.responseBytes
 	                     : 0;
-	if (endpointStatus > maximum || payload.length !== expected)
-		throw new BackendFailure(Status.MalformedReply,
-		                         'Invalid endpoint status or payload length');
+	if (payload.length !== expected)
+		throw new BackendFailure(Status.MalformedReply, 'Invalid payload length');
 }
 
 export interface ClientOptions {
@@ -947,18 +949,14 @@ export class DeviceClient {
 			      length = data.getUint16(cursor + 8, true);
 			if (id !== entry.id || operation !== Operations[entry.operation] ||
 			    payload[cursor + 7] !== 0 || payload[cursor + 10] !== 0 ||
-			    payload[cursor + 11] !== 0 || ![0, 4, 5, 6, 7, 8, 9].includes(dispatch))
+			    payload[cursor + 11] !== 0)
 				return;
-			const maximum = {FieldRead : 0,
-				             FieldWrite : 5,
-				             Command : 7,
-				             Service : 4}[entry.operation];
 			const successful =
 			    dispatch === 0 &&
 			    (endpointStatus === 0 || (entry.operation === 'Command' && endpointStatus === 1));
 			const hasPayload =
 			    successful && (entry.operation === 'FieldRead' || entry.operation === 'Service');
-			if ((dispatch !== 0 && endpointStatus !== 0) || endpointStatus > maximum ||
+			if ((dispatch !== 0 && endpointStatus !== 0) ||
 			    length !== (hasPayload ? entry.responseBytes : 0))
 				return;
 			cursor += 12;
@@ -1080,7 +1078,7 @@ export class DeviceClient {
 				invalid();
 			const id = data.getUint32(cursor, true), status = payload[cursor + 4],
 			      length = data.getUint16(cursor + 6, true);
-			if (id !== entry.id || status > 4 || payload[cursor + 5] !== 0 ||
+			if (id !== entry.id || payload[cursor + 5] !== 0 ||
 			    (status === 0 ? length !== entry.size : length !== 0))
 				invalid();
 			cursor += 8;
@@ -1853,6 +1851,22 @@ function resourceWrite(fileIndex: number, offset: bigint, fragment: Uint8Array, 
 	return packet;
 }
 
+const unknownNumber = (number: number) =>
+    'The device reported an error this program does not know (number ' + number + ')';
+
+// The words of an RpcError. A number without a name here is of a device made later than this client;
+// of a write or a call nobody knows then whether it was done, nor where the router says 6 to 8, for it
+// says so also when the Command has run and its answer could not be made.
+function refusalWords(operation: Operation, dispatch: number, endpoint: number, otherwise: string)
+{
+	const last = {FieldRead : 0, FieldWrite : 5, Command : 7, Service : 4};
+	const named = dispatch !== 0 ? dispatch >= 4 && dispatch <= 9
+	                             : endpoint <= last[operation as keyof typeof codes];
+	const words = named ? otherwise : unknownNumber(dispatch || endpoint);
+	const open = operation !== 'FieldRead' && (!named || (dispatch >= 6 && dispatch <= 8));
+	return open ? words + ': it may have been done' : words;
+}
+
 function parseResource(reply: Uint8Array, bytes: number)
 {
 	ensure(reply instanceof Uint8Array, 'Exchange must return Uint8Array');
@@ -1860,14 +1874,13 @@ function parseResource(reply: Uint8Array, bytes: number)
 		throw new RpcError('Resource refused malformed request',
 		                   {resourceStatus : 7, clientStatus : Status.TransportError});
 	ensure(reply.length >= bytes, 'Truncated Resource reply');
-	ensure(reply[0] <= 8, 'Unknown Resource status');
 	if (reply[0] !== 0) {
 		const data = view(reply);
 		ensure(reply.length === bytes &&
 		           (bytes === 14 ? data.getUint32(9, true) === 0 && reply[13] === 0
 		                         : data.getUint16(10, true) === 0 && reply[9] === 0),
 		       'Malformed Resource refusal');
-		throw new RpcError('Resource refused packet',
+		throw new RpcError(reply[0] <= 10 ? 'Resource refused packet' : unknownNumber(reply[0]),
 		                   {resourceStatus : reply[0], clientStatus : Status.TransportError});
 	}
 	return view(reply);
@@ -1994,25 +2007,22 @@ async function rpcPacketExchange(exchange: (packet: Uint8Array) => Uint8Array | 
 		offset += chunk.bytes.length;
 	}
 	const {dispatchStatus, endpointStatus} = resultHeader;
-	ensure([ 0, 4, 5, 6, 7, 8, 9 ].includes(dispatchStatus), 'Unknown dispatch status');
 	if (dispatchStatus !== 0) {
 		ensure(endpointStatus === 0 && resultHeader.payloadBytes === 0,
 		       'Failed dispatch carried endpoint result');
 		if (!preserveRefusals)
-			throw new RpcError('Encoded dispatch refused operation',
-			                   {dispatchStatus, endpointStatus});
+			throw new RpcError(
+			    refusalWords(operation, dispatchStatus, 0, 'Encoded dispatch refused operation'),
+			    {dispatchStatus, endpointStatus});
 	}
-	const maximumStatus = {FieldRead : 0,
-		                   FieldWrite : 5,
-		                   Command : 7,
-		                   Service : 4}[operation as keyof typeof codes];
-	ensure(endpointStatus <= maximumStatus, 'Unknown endpoint status');
 	const successful = endpointStatus === 0 || (operation === 'Command' && endpointStatus === 1);
 	const hasValue = operation === 'FieldRead' || operation === 'Service';
 	ensure((successful && hasValue) || resultHeader.payloadBytes === 0,
 	       'Operation/status must have no payload');
 	if (!successful && !preserveRefusals)
-		throw new RpcError('Endpoint refused operation', {dispatchStatus, endpointStatus});
+		throw new RpcError(
+		    refusalWords(operation, dispatchStatus, endpointStatus, 'Endpoint refused operation'),
+		    {dispatchStatus, endpointStatus});
 
 	return Object.freeze({
 		operation,

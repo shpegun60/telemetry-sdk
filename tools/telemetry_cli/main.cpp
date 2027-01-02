@@ -105,14 +105,26 @@ QString clientWords(cl::Status status)
 	return QStringLiteral("status %1").arg(static_cast<unsigned>(status));
 }
 
-// Why an operation did not succeed, from its client, dispatch and endpoint status.
+// Why an operation did not succeed: the device's reasons in the SDK's words.
 QString outcomeWords(const insp::OperationResult& result)
 {
-	if (result.status != cl::Status::Ok)
-		return clientWords(result.status);
-	if (result.dispatch != 0)
-		return QStringLiteral("the device refused the request (dispatch %1)").arg(result.dispatch);
-	return QStringLiteral("the device refused it (status %1)").arg(result.endpointStatus);
+	return result.status == cl::Status::Ok || result.status == cl::Status::OutcomeUnknown
+	           ? qt::detail::whyNot({result.status, result.operation, result.dispatch,
+	                                 result.endpointStatus, result.codec})
+	           : clientWords(result.status);
+}
+
+// A write or a call that did not succeed. "was not written" only of one that was
+// not: where the answer is lost, or leaves it open, whoever reads it would do it
+// again, and it may have been done.
+QString notDone(const QString& path, const char* done, const insp::OperationResult& result)
+{
+	const auto why = outcomeWords(result);
+	const bool open = result.status == cl::Status::OutcomeUnknown ||
+	                  qt::detail::mayHaveRun({result.status, result.operation, result.dispatch,
+	                                          result.endpointStatus, result.codec});
+	return open ? QStringLiteral("%1: %2").arg(path, why)
+	            : QStringLiteral("%1 was not %2: %3").arg(path, QLatin1String(done), why);
 }
 
 QString kindWords(desc::Category category)
@@ -400,8 +412,7 @@ public:
 			throw Failure{exitRefused,
 			              QStringLiteral("%1: the device did not answer in time").arg(path)};
 		if (!state->result.write.succeeded())
-			throw Failure{exitRefused, QStringLiteral("%1 was not written: %2")
-			                               .arg(path, outcomeWords(state->result.write))};
+			throw Failure{exitRefused, notDone(path, "written", state->result.write)};
 		if (!state->result.refreshCompleted || !state->result.refresh.operation.succeeded())
 			throw Failure{exitRefused,
 			              QStringLiteral("%1 was written but could not be read back").arg(path)};
@@ -474,9 +485,7 @@ public:
 				throw Failure{exitRefused,
 				              QStringLiteral("%1: the device did not answer in time").arg(path)};
 			if (!state->result.succeeded())
-				throw Failure{
-				    exitRefused,
-				    QStringLiteral("%1 was not run: %2").arg(path, outcomeWords(state->result))};
+				throw Failure{exitRefused, notDone(path, "run", state->result)};
 			// A Command the device took on but has not finished says so.
 			out.insert(QStringLiteral("result"), state->result.endpointStatus == 1
 			                                         ? QStringLiteral("accepted")
@@ -500,8 +509,7 @@ public:
 			throw Failure{exitRefused,
 			              QStringLiteral("%1: the device did not answer in time").arg(path)};
 		if (!state->result.operation.succeeded())
-			throw Failure{exitRefused, QStringLiteral("%1 was not called: %2")
-			                               .arg(path, outcomeWords(state->result.operation))};
+			throw Failure{exitRefused, notDone(path, "called", state->result.operation)};
 		out.insert(QStringLiteral("result"), QStringLiteral("called"));
 		const Nodes response{[bench] {
 			                     return bench->serviceRoot();

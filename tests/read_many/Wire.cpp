@@ -89,7 +89,13 @@ int main()
 	for (std::size_t size = 0; size < body.size(); ++size)
 		if (size != 26)
 			require(!rm::parseReply(Input{body}.first(size), selected));
-	for (std::size_t offset : {0u, 2u, 6u, 7u, 8u, 18u, 22u, 23u, 24u}) {
+	// Of a device made later: that value is not there, and the other one is.
+	auto later = body;
+	later[22] = std::byte{0xff};
+	const auto known = rm::parseReply(Input{later}.first(26), selected);
+	require(bool(known) && known.items[0].payload.size() == 8 &&
+	        static_cast<unsigned>(known.items[1].status) == 0xff && known.items[1].payload.empty());
+	for (std::size_t offset : {0u, 2u, 6u, 7u, 8u, 18u, 23u, 24u}) {
 		auto changed = body;
 		changed[offset] = std::byte{0xff};
 		const auto rejected = rm::parseReply(Input{changed}.first(26), selected);

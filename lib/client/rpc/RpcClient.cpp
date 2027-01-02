@@ -14,26 +14,6 @@ namespace {
 namespace wireClient = resource::protocol::client;
 using wireClient::detail::load;
 using wireClient::detail::store;
-
-bool validDispatch(unsigned code) noexcept
-{
-	return code == 0 || (code >= 4 && code <= 9);
-}
-
-bool validEndpoint(wire::RpcOperation operation, unsigned code) noexcept
-{
-	switch (operation) {
-		case wire::RpcOperation::FieldRead:
-			return code == 0;
-		case wire::RpcOperation::FieldWrite:
-			return code <= unsigned(::telemetry::WriteResult::Unavailable);
-		case wire::RpcOperation::Command:
-			return code <= unsigned(::telemetry::CommandResult::Failed);
-		case wire::RpcOperation::Service:
-			return code <= unsigned(::telemetry::ServiceStatus::Failed);
-	}
-	return false;
-}
 } // namespace
 
 RpcClient::RpcClient(::resource::FileIndex mailboxIndex, ::resource::Output requestStorage,
@@ -327,8 +307,8 @@ void RpcClient::readReply(::resource::Input reply) noexcept
 		const auto dispatch = std::to_integer<unsigned>(payload[22]);
 		const auto endpoint = std::to_integer<unsigned>(payload[23]);
 		const auto size = load<std::uint32_t>(payload, 16);
-		if (!validDispatch(dispatch) || !validEndpoint(diagnostic_.operation, endpoint) ||
-		    (dispatch != 0 && endpoint != 0)) {
+		// A number without a name here is a refusal of a device made later.
+		if (dispatch != 0 && endpoint != 0) {
 			fail(RpcClientStatus::MalformedReply);
 			return;
 		}

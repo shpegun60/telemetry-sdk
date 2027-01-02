@@ -100,16 +100,34 @@ constexpr void store32(std::span<std::byte> bytes, std::size_t offset, std::uint
 {
 	return value == 0 || (value >= 4 && value <= 9);
 }
-} // namespace detail
 
-// Status values match the existing Model encoded API, without importing a
-// native codec or any client/server runtime into this shared byte contract.
-[[nodiscard]] constexpr Status validate(const Header& header) noexcept
+// Whether this version has names for both: DispatchStatus, and behind it
+// WriteResult, CommandResult or ServiceStatus.
+[[nodiscard]] constexpr bool knownNumbers(const Header& header) noexcept
+{
+	if (!validDispatch(header.dispatch))
+		return false;
+	switch (header.operation) {
+		case Operation::FieldWrite:
+			return header.endpointStatus <= 5;
+		case Operation::Command:
+			return header.endpointStatus <= 7;
+		case Operation::Service:
+			return header.endpointStatus <= 4;
+		default:
+			return header.endpointStatus == 0;
+	}
+}
+
+// All but that. A device made later may refuse for a reason that this version
+// has no name for: an answer with such a number is that request's error, and
+// not a broken frame. Every refusal is without a value, whatever its number.
+[[nodiscard]] constexpr Status wellFormed(const Header& header) noexcept
 {
 	const auto operation = static_cast<std::uint8_t>(header.operation);
 	if (operation < 1 || operation > 6)
 		return Status::InvalidOperation;
-	if (header.session == 0 || header.requestId == 0 || !detail::validDispatch(header.dispatch))
+	if (header.session == 0 || header.requestId == 0)
 		return Status::InvalidHeader;
 	if ((header.operation == Operation::FieldWrite || header.operation == Operation::Command) &&
 	    header.expectedResponseBytes != 0)
@@ -137,20 +155,12 @@ constexpr void store32(std::span<std::byte> bytes, std::size_t offset, std::uint
 		                                                              : Status::InvalidHeader;
 	switch (header.operation) {
 		case Operation::FieldWrite:
-			return header.endpointStatus <= 5 && header.payloadBytes == 0 ? Status::Ok
-			                                                              : Status::InvalidHeader;
 		case Operation::Command:
-			return header.endpointStatus <= 7 && header.payloadBytes == 0 ? Status::Ok
-			                                                              : Status::InvalidHeader;
+			return header.payloadBytes == 0 ? Status::Ok : Status::InvalidHeader;
 		case Operation::Service:
-			if (header.endpointStatus > 4)
-				return Status::InvalidHeader;
+		case Operation::FieldRead:
 			return header.payloadBytes ==
 			               (header.endpointStatus == 0 ? header.expectedResponseBytes : 0)
-			           ? Status::Ok
-			           : Status::InvalidHeader;
-		case Operation::FieldRead:
-			return header.endpointStatus == 0 && header.payloadBytes == header.expectedResponseBytes
 			           ? Status::Ok
 			           : Status::InvalidHeader;
 		case Operation::ReadMany:
@@ -164,7 +174,20 @@ constexpr void store32(std::span<std::byte> bytes, std::size_t offset, std::uint
 	}
 	return Status::InvalidOperation;
 }
+} // namespace detail
 
+// What this version writes, and a device answers: numbers with a name alone.
+// parse() takes the others too. Status values match the existing Model encoded
+// API, without importing a native codec or any client/server runtime into this
+// shared byte contract.
+[[nodiscard]] constexpr Status validate(const Header& header) noexcept
+{
+	const auto status = detail::wellFormed(header);
+	return status == Status::Ok && !detail::knownNumbers(header) ? Status::InvalidHeader : status;
+}
+
+// A reply whose dispatch or endpointStatus has no name here is Ok: the caller
+// reads the number, which is not zero, as a refusal.
 [[nodiscard]] constexpr ParseResult parse(std::span<const std::byte> frame) noexcept
 {
 	if (frame.size() < headerBytes)
@@ -187,7 +210,7 @@ constexpr void store32(std::span<std::byte> bytes, std::size_t offset, std::uint
 	              detail::load32(frame, 20),
 	              detail::load32(frame, 24),
 	              std::to_integer<std::uint8_t>(frame[28])};
-	const auto status = validate(header);
+	const auto status = detail::wellFormed(header);
 	if (status != Status::Ok)
 		return {status};
 	if (frame.size() - headerBytes != header.payloadBytes)

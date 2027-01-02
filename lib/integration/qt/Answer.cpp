@@ -99,6 +99,24 @@ QString commandWords(std::uint8_t code)
 	}
 }
 
+// Whether the number has a name here; a device made later than this program may
+// give another one. The last of each enum is the last that has words here.
+bool knownNumber(const client::ResultView& result) noexcept
+{
+	if (result.dispatch != 0)
+		return result.dispatch >= 4 && result.dispatch <= 9;
+	switch (result.operation) {
+		case client::Operation::FieldWrite:
+			return result.endpointStatus <= 5;
+		case client::Operation::Command:
+			return result.endpointStatus <= 7;
+		case client::Operation::Service:
+			return result.endpointStatus <= 4;
+		default:
+			return result.endpointStatus == 0;
+	}
+}
+
 // ServiceStatus.
 QString serviceWords(std::uint8_t code)
 {
@@ -121,9 +139,9 @@ bool mayHaveRun(const client::ResultView& result) noexcept
 {
 	// BufferTooSmall, WorkspaceTooSmall and InternalError are also what the router
 	// says when the Command, the Service or the setter has run and its answer
-	// could not be made or was none.
+	// could not be made or was none. What a number without a name here means, nobody knows.
 	return result.status == client::Status::Ok && !client::isReadOnly(result.operation) &&
-	       result.dispatch >= 6 && result.dispatch <= 8;
+	       ((result.dispatch >= 6 && result.dispatch <= 8) || !knownNumber(result));
 }
 
 QString whyNot(const client::ResultView& result)
@@ -153,6 +171,9 @@ QString whyNot(const client::ResultView& result)
 	}
 	if (result.succeeded())
 		return {};
+	if (!knownNumber(result))
+		return unknownNumber(result.dispatch != 0 ? result.dispatch : result.endpointStatus) +
+		       (mayHaveRun(result) ? QStringLiteral(": it may have been done") : QString());
 	if (mayHaveRun(result))
 		return (result.dispatch == 8 ? QStringLiteral("the device failed while doing it")
 		                             : dispatchWords(result.dispatch)) +
@@ -186,6 +207,12 @@ QString whyNotSent(client::Status status)
 			return QStringLiteral("the request was refused (status %1)")
 			    .arg(static_cast<unsigned>(status));
 	}
+}
+
+QString unknownNumber(std::uint8_t number)
+{
+	return QStringLiteral("the device reported an error this program does not know (number %1)")
+	    .arg(number);
 }
 
 QString unreadable()

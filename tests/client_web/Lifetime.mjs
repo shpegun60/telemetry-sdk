@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 import {FakeClock, flush, bindings, u32Bytes} from './Trace.mjs';
 
-const {DeviceClient, RpcBackend, EncodedBackend, Status} =
+const {DeviceClient, RpcBackend, EncodedBackend, Status, rpcExchange, RpcError} =
     await import(pathToFileURL(process.argv[2]).href);
 let checks = 0;
 const equal = (actual, expected) => {
@@ -28,9 +28,10 @@ function rpcAck(packet)
 	return reply;
 }
 
-function rpcReadReply(firstWrite, value)
+function rpcReadReply(firstWrite, value, dispatch = 0, endpoint = 0)
 {
-	const request = data(firstWrite.subarray(16)), payload = u32Bytes(value);
+	const request = data(firstWrite.subarray(16));
+	const payload = value === undefined ? new Uint8Array(0) : u32Bytes(value);
 	const body = new Uint8Array(32 + payload.length), view = data(body);
 	view.setUint32(0, 0x53505254, true);
 	view.setUint16(4, 1, true);
@@ -39,6 +40,8 @@ function rpcReadReply(firstWrite, value)
 	view.setUint32(16, payload.length, true);
 	body[20] = request.getUint8(20);
 	body[21] = 4;
+	body[22] = dispatch;
+	body[23] = endpoint;
 	view.setUint32(24, 24, true);
 	view.setUint32(28, 24, true);
 	body.set(payload, 32);
@@ -85,6 +88,30 @@ async function finishRead(calls, index, handle, value)
 	equal(result.status, Status.Ok);
 	equal(result.value, value);
 	await flush();
+}
+
+// An RpcError has the device's number, and says of a write or a call with one that has no name here
+// that it may have been done; so also of the router's 6 to 8.
+for (const [operation, dispatch, endpoint, words] of [
+         [ 'Command', 0, 3, /^Endpoint refused operation$/ ],
+         [ 'Command', 9, 0, /^Encoded dispatch refused operation$/ ],
+         [ 'Command', 7, 0, /^Encoded dispatch refused operation: it may have been done$/ ],
+         [ 'Command', 0, 12, /\(number 12\): it may have been done$/ ],
+         [ 'FieldWrite', 0, 6, /\(number 6\): it may have been done$/ ],
+         [ 'Service', 12, 0, /\(number 12\): it may have been done$/ ],
+         [ 'FieldRead', 0, 12, /\(number 12\)$/ ]]) {
+	let first;
+	const exchange = packet => {
+		if (packet[0] === 3)
+			return rpcReadReply(first, undefined, dispatch, endpoint);
+		first ??= packet;
+		return rpcAck(packet);
+	};
+	++checks;
+	await assert.rejects(
+	    rpcExchange(exchange, operation, 7, new Uint8Array(0), {transactionId : 1}),
+	    error => error instanceof RpcError && words.test(error.message) &&
+	             error.dispatchStatus === dispatch && error.endpointStatus === endpoint);
 }
 
 // Ignoring abort cannot overlap an old non-final fragment with any new request.

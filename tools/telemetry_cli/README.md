@@ -45,7 +45,7 @@ A failure is one line on stderr, `telemetry-cli: ...`, and an exit code:
 | Code | Meaning |
 | --- | --- |
 | 0 | Done. |
-| 1 | The device or the request refused it: an unknown path, a read-only Field, a value the device does not take, no answer in time. |
+| 1 | The device or the request refused it: an unknown path, a read-only Field, a value the device does not take, no answer in time. Of a write or a call the line says "was not written" only where that is certain; "it may have been done" means that it is not, so read the device before you send it again. |
 | 2 | The command line is wrong, or a write or call lacks `--allow-changes`. |
 | 3 | No connection: the device did not answer, offers its files only, or its descriptor is not available. |
 

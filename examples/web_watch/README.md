@@ -118,11 +118,11 @@ enough for this page: it has one request of a file on the way at the most, and o
 
 | | As it is, gzip | Minified, gzip |
 | --- | ---: | ---: |
-| `web/push.js` | 25,679, 7,491 | 10,896, 4,358 |
+| `web/push.js` | 25,664, 7,483 | 10,890, 4,352 |
 | `web/telemetry.js` | 58,731, 15,723 | 24,083, 8,903 |
 | `page/device.js` | 9,123, 3,440 | 4,000, 1,988 |
-| **For a page whose values come by themselves** | **93,533, 26,654** | **38,979, 15,249** |
-| `web/DynamicClient.js` and `lib/client/web/Client.js` | 105,503, 22,048 | 46,874, 13,904 |
+| **For a page whose values come by themselves** | **93,518, 26,646** | **38,973, 15,243** |
+| `web/DynamicClient.js` and `lib/client/web/Client.js` | 105,974, 22,308 | 46,799, 13,950 |
 
 The last two are for what is asked: values when the device does not push them, a value to be set, a Command. `device.js` loads
 them when they are needed, and not before. A device whose page does none of it need not have them: 22 KB less, or 14.

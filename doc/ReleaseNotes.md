@@ -41,7 +41,7 @@ watches shows nothing. So build the program first, then the firmware.
   that of one value, which was not read. All else holds.
 - `WatchValues::deviceMs` is the device's own clock as it read the values.
 - In firmware: `pushFields` counts values, a member and an element too, at 12.5 bytes of RAM each where it was 14, and `rxBytes` no longer
-  limits them. The NUCLEO's showcase takes 712 bytes of flash more and 100 of RAM less. `server.push()` is a
+  limits them. The NUCLEO's showcase takes 632 bytes of flash more and 100 of RAM less. `server.push()` is a
   `BasicListEndpoint` now, and to look at only: its `active()`, `sequence()` and `capability()` are there as before,
   `items()` and `subscription()` are not, and `settings()` is new.
 - **A web page has it, too.** `push.js` takes a list where the device offers it and ids where it was built before, and a page that has parsed the
@@ -77,6 +77,20 @@ watches shows nothing. So build the program first, then the firmware.
 - `DescriptionChange::What` has two values more, `Ask` and `Decimals`, at its end. A `switch` over it without a `default` does not compile
   with `-Werror` until it names them.
 - The NUCLEO's [showcase](../examples/nucleo_h7s3l8/showcase/README.md) has one of each: `motor/Trip` asks, and two values have their decimals.
+- **A device may say why it does not take a file:** `resource::Status::NoRoom`, there is no room for it, and `Busy`, not now but perhaps in a
+  moment. Your `write()` and `save()` return them, `read()` the second ([when to return which](user/Resources.md#no-room-and-not-now)). May still change.
+  **A program built before this version does not know them: over TCP its connection ends, over a serial port that one write fails.** So
+  build the programs anew before the firmware says them over TCP. Nothing in the SDK says them by itself.
+- **A number that a program does not know is the refusal of one request now, and not the end of the connection**: of a file, a Field, a
+  Command, a Service, of one value in a set and of one step in a Batch, in C++, in JavaScript and for the program that makes client
+  code. In words: "the device reported an error this program does not know (number 12)", and of a write or a call ": it may have been
+  done". The numbers reach you as they came, so a `switch` over a `Status` of a device needs its `default`. The next number that a
+  device learns costs no program its connection.
+- **The command line tool** says "was not written" and "was not run" only where that is certain, and otherwise ": it may have been done". Its exit codes
+  are as they were. An `RpcError` in JavaScript has the same words.
+- A rename that the device has no room for, or cannot take or save now, says so. After a number without a name the name is read back before
+  "not renamed" is said. A subscription that the device refuses has these words too.
+- A `switch` over `resource::Status` without a `default` does not compile with `-Werror` until it names the two.
 
 ## 1.7.0: a reading that the serial line lost is asked for again
 
