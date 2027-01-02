@@ -405,8 +405,8 @@ void saveChecks()
 	      response[0] == std::byte(Status::InternalError) && response[9] == std::byte{0} &&
 	      get(response, 1, 8) == 0 && once.saves == 2);
 	// The device's own reasons reach the host as they are; a number that no reason has does not.
-	for (const auto [given, sent] : {std::pair{Status::NoRoom, 9u}, std::pair{Status::Busy, 10u},
-	                                 std::pair{static_cast<Status>(11), 8u}}) {
+	for (const auto& [given, sent] : {std::pair{Status::NoRoom, 9u}, std::pair{Status::Busy, 10u},
+	                                  std::pair{static_cast<Status>(11), 8u}}) {
 		once.status = given;
 		result = save(1, 0);
 		CHECK(result.written == 10 && static_cast<unsigned>(result.status) == sent &&

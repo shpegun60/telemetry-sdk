@@ -199,7 +199,7 @@ static void replies()
 	}
 	// A number of a device made later is that step's refusal, by the router or by
 	// the application; a request and what this version writes have none.
-	for (const auto [dispatch, endpoint] :
+	for (const auto& [dispatch, endpoint] :
 	     std::array<std::array<unsigned, 2>, 4>{{{0, 8}, {0, 255}, {12, 0}, {1, 0}}}) {
 		auto changed = body;
 		changed[7] = std::byte(dispatch);
