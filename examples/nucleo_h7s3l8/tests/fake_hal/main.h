@@ -25,6 +25,8 @@ inline std::uint32_t tick = 0;     // milliseconds; HAL_Delay moves it too
 inline std::uint32_t waitedMs = 0; // by HAL_Delay alone
 } // namespace fake
 
+inline constexpr std::uint32_t SystemCoreClock = 600'000'000;
+
 enum HAL_StatusTypeDef {
 	HAL_OK,
 	HAL_ERROR

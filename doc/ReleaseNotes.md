@@ -9,11 +9,11 @@ Authors: Ruslan Kovtun (shpegun60), codexAi. SPDX-License-Identifier: MIT.
 
 The API is frozen, but for what is so new that nobody has worked with it. Its comment says "May
 still change.", and [`api/unfrozen.txt`](../api/unfrozen.txt) names it. You may use it like the rest.
-A later version of the same major number, `1.7.0` for one, may rename it, change it or take it away;
+A later version of the same major number, `1.8.0` for one, may rename it, change it or take it away;
 this file then says what to write instead. Everything else keeps its promise. Once the comment no
 longer says so, the thing is frozen like the rest and stays so.
 
-## Since 1.6.0, not released yet
+## 1.7.0: a reading that the serial line lost is asked for again
 
 Compatible: no call, no header and no wire format is taken away or changed. What is new is `ConnectionSession::lostAnswers()`; what
 takes another time is a serial device that does not answer.
@@ -44,12 +44,17 @@ takes another time is a serial device that does not answer.
   itself, and `/cfg/settings.csv` holds ten of its settings, taken whole with the last piece or not at all. A frame of the scope and its
   spectrum are one value each now, so `scope/Samples` is `scope/Frame.Samples`.
 - A `MyDevice.hpp` of your own on that board may say `pushFields` and `files` too. One that does not is built as before.
+- For whoever changes the protocol: [`measure`](../examples/nucleo_h7s3l8/measure/README.md), two images for the same board that say what 10, 50
+  and 300 values cost it, read, pushed and by Modbus RTU on the same line, and what they cost it on 1 January 2027.
 - `DescriptionChange` in C++ that names only some of its members, `{.what = ..., .path = ...}`, compiles with `-Wextra -Werror`.
 - A device's push that falls due while its transmitter is busy waits until it is free and goes out then, with the values of
   that moment. Until now it was skipped at once, when the loop asked `outgoing(now, writable)` all the time as
   [the page of the server](../lib/integration/tcp/README.md) shows it: beside a file of 64 KiB from the device 4 pushes came
   where a loop that asked only when it could send had 32. Now it is the same for both. Busy for a whole period, a push is
   still missed, and the host sees it in the sequence. The firmware is built anew for it; nothing of its own changes.
+- A subscription to many Fields is taken in a fraction of the time when their IDs grow, as they do in the order of the description: each
+  is compared once to see that none stands twice, and not with all before it. 167 values took a NUCLEO 1.9 ms, at every
+  renewal of the lease, and its loop did nothing else. IDs in any other order take about what they took. For a firmware built anew.
 
 ## 1.6.0: less flash for units and ranges, and a large device that builds faster
 

@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SOURCES = ['lib/telemetry/model/Adapter.cpp', 'lib/telemetry/abi/StructuredAbi.cpp',
            'lib/telemetry/encoded/ReadMany.cpp']
-CHECKS = 49
+CHECKS = 58
 STREAM_CHECKS = 23
 WATCH_CHECKS = 36
 STREAM_SOURCES = SOURCES + ['lib/integration/encoded/Dispatcher.cpp', 'lib/resource/protocol/Protocol.cpp']

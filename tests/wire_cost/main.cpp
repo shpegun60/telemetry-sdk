@@ -1,5 +1,6 @@
 // What the protocol costs on the wire, counted; and by the clock against a device
 // that is there: README.md. MIT.
+#include "Runs.hpp"
 #include "Table.hpp"
 #include "Times.hpp"
 
@@ -65,6 +66,10 @@ int main(int argc, char** argv)
 	const auto command = value("command", "A Command to send, one without an argument.", "path");
 	const auto readFile = value("read-file", "A file to read whole.", "path");
 	const auto writeFile = value("write-file", "A file of 64 KiB to write over.", "path");
+	const auto runs = value(
+	    "runs", "On --port, with an image of examples/nucleo_h7s3l8/measure: every run so long.",
+	    "seconds");
+	const auto rates = value("rates", "For --runs, 115200,921600 unless given.", "list");
 	const auto serve = value("serve", "Be the device, on this port of this computer.", "port");
 	parser.process(app);
 
@@ -72,6 +77,19 @@ int main(int argc, char** argv)
 		return serveDevice(parser.value(serve).toUShort());
 	if (!parser.isSet(port) && !parser.isSet(host))
 		return countAll(parser.value(table));
+
+	if (parser.isSet(runs)) {
+		RunsOptions options;
+		options.port = parser.value(port);
+		options.seconds = std::max(0.1, parser.value(runs).toDouble());
+		if (parser.isSet(rates)) {
+			options.bauds.clear();
+			for (const auto& rate : parser.value(rates).split(QLatin1Char(',')))
+				options.bauds.push_back(rate.toInt());
+		}
+		WIRE_CHECK(!options.port.isEmpty(), "--runs wants --port");
+		return measureRuns(options);
+	}
 
 	TimesOptions options;
 	if (parser.isSet(times))

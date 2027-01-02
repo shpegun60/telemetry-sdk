@@ -134,8 +134,8 @@ protected:
 
 	Link& link() noexcept;
 	Lost lost() const noexcept;
-	// Whether the device has answered nothing since the first doubt, as long as it takes to be
-	// given up, whatever the caller's own limit says. May still change.
+	// Whether the device has answered nothing since this request went out, as long as it takes
+	// to be given up, whatever the caller's own limit says; pushes are no answer. May still change.
 	bool silent() const noexcept;
 	// Says anew what the constructor was given, for a medium whose words and times
 	// depend on where it connects. The texts and the medium's name count from then on

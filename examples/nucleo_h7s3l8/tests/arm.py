@@ -2,10 +2,11 @@
 """Every image of this example for the real processor, and what my_device/README.md says. MIT.
 
 Builds the example, its ReadMany variant, MyDevice.hpp three ways - as it is, with
-a setter that waits, and with the lines of the page in it - and the showcase. No
-image may hold an allocator, and each says how much flash it leaves: with less than
-LEAST_LEFT the check fails, before the linker would. Then it makes each mistake of the page's table and looks for the words the
-page promises in what the compiler says. No board, programmer or port is touched.
+a setter that waits, and with the lines of the page in it - the showcase, and the two
+images of measure/. None may hold an allocator, and each says how much flash it leaves:
+with less than LEAST_LEFT the check fails, before the linker would. Then it makes each
+mistake of the page's table and looks for the words the page promises in what the
+compiler says. No board, programmer or port is touched.
 """
 import argparse
 import json
@@ -118,6 +119,8 @@ def main():
                                      directory('readme', readme_lines.readme_lines())],
                 'showcase': ['NUCLEO_MY_DEVICE=ON',
                              'NUCLEO_MY_DEVICE_DIRECTORY=' + (EXAMPLE / 'showcase').as_posix()],
+                'measure-scalars': ['NUCLEO_MEASURE=scalars'],
+                'measure-blocks': ['NUCLEO_MEASURE=blocks'],
                 # The device of an hour on a bad line.
                 'bad-line': ['NUCLEO_MY_DEVICE=ON', 'NUCLEO_BAUD=9600', 'NUCLEO_DAMAGE_ONE_IN=100000',
                              'NUCLEO_MY_DEVICE_DIRECTORY=' + (ROOT / 'tests/lost_answers/board').as_posix()]}.items():

@@ -320,6 +320,20 @@ void checkSilence()
 		auto ended = bench->ask(readings().front(), each.limitMs);
 		running.push_back({std::move(bench), std::move(ended)});
 	}
+	// It goes on pushing and lets the renewal of its lease without an answer.
+	Bench pushing;
+	const auto second = pushing.session.endpoint(QStringLiteral("bench/Second")).id();
+	CHECK(pushing.session.watch({&second, 1}, {.periodMs = 100, .leaseMs = 3000},
+	                            [](const auto&, qint64) {
+	                            }) &&
+	          await([&] {
+		          return pushing.line->seen().pushes > 2;
+	          }),
+	      "a subscription with a short lease");
+	pushing.play({[](const Frame&) {
+		              return Fate::Lost;
+	              },
+	              {}});
 	for (std::size_t i = 0; i < running.size(); ++i) {
 		const auto& each = cases[i];
 		auto& [bench, ended] = running[i];
@@ -348,6 +362,13 @@ void checkSilence()
 		      std::string("what is said of ") + each.name + ": " +
 		          bench->session.lastError().toStdString());
 	}
+	CHECK(await([&] {
+		      return !pushing.session.ready();
+	      }) &&
+	          pushing.line->seen().requests == 1 && pushing.line->seen().pushes != 0 &&
+	          pushing.session.lastError().contains(QStringLiteral("stopped answering. Connect")),
+	      "what is said of a device that only pushes: " +
+	          pushing.session.lastError().toStdString());
 }
 
 // A getter of two seconds, a hundred times: no reading runs twice.

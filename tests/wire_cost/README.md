@@ -83,6 +83,39 @@ from one push to the next as fast as they come. It only reads and subscribes. Mo
 | `--write-file PATH` | writes 64 KiB of `0x55` over this file |
 | `--times N` | another number than 100 of each, and twice that of a write or a Command |
 
+### A board that says what it cost it
+
+With an image of [examples/nucleo_h7s3l8/measure](../../examples/nucleo_h7s3l8/measure/README.md) on a NUCLEO-H7S3L8 the same program runs
+10, 50 and 300 values in every way that the image knows, each for so many seconds and at each rate:
+
+```
+wire_cost --port COM3 --runs 30 --rates 115200,921600
+```
+
+Every value says its own place there, and one that comes under another name is counted as false. It prints two tables: the times, and
+what the board's meters say of taking a request, answering, pushing and sending.
+- **Pushed** is as fast as the line carries it, but never more often than every 10 ms, the least period that a `DeviceServer` offers: 10
+  values at 921,600 baud could come more often. Where not all values have room in one push, the rest is read beside
+  it, at a period at which both keep pace.
+- **A push's age**: the board's clock stands in each push. How old one is cannot be known, for the two clocks have no common
+  beginning, but how much its age differs can: between the youngest and what 95 of 100 stay under.
+- **Modbus RTU** is asked by a master of this suite's own ([Rtu.hpp](Rtu.hpp)), with the standard's silence of 1,750 µs between two
+  frames. *In a row* are the registers of a block. *Here and there* is every second value of an array: a good master reads the gaps
+  along, as long as they cost less time than another request, and that is the row to hold beside ours. *One request a value* is
+  for who reads them one by one, and for values more than 125 registers apart.
+- **The two do not go the same way through the computer.** That master reads and writes the port itself, in the program's own loop.
+  Telemetry goes through the `ConnectionSession` and the thread of the port, as in any program. What is left of an exchange after the line,
+  the silences and the board's own time was 0.2 to 0.35 ms for Modbus and 0.4 to 0.9 for telemetry at 115,200 baud, and 0.3 to 0.5 against
+  0.8 to 2.7 at 921,600. So the comparison is not too kind to ours.
+- An answer that the line loses is asked for again by the session, as in any program: it is counted, and its round takes the time it took. A
+  connection that ends of it is counted too, and the run goes on with the next one; beside pushes it ends the program, and what was
+  measured until then is printed. So does a lost answer to one of the two Commands around each run: nobody sends a Command twice.
+
+What a board gave on 1 January 2027 is kept in [Base.md](../../examples/nucleo_h7s3l8/measure/Base.md), for a change to be held against.
+
+[SoftBoard.cpp](SoftBoard.cpp) is the same image in a thread of a program, behind a line that takes its time: `soft_scalars 1` and
+`soft_blocks 1`. `run.py` runs both for a moment. Their meters say nothing of a processor.
+
 Without a device, `wire_cost --serve 5577` is one, on this computer only. Started on Linux, its
 way is made longer with `tc`:
 

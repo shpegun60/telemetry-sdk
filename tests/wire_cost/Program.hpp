@@ -47,16 +47,28 @@ enum class Of {
 	Elements
 };
 
+// Whether the value that came for this place is what the device holds there, for a device whose
+// every value says its place.
+using Right = std::function<bool(std::size_t place, std::uint32_t raw)>;
+// The same, said by the value itself.
+Right holds(std::function<float(std::size_t place)> value);
+
 // So many values of one kind, read or pushed as the client's Watchlist does it:
 // scalars by ReadMany in portions of what the device announces; of a struct or an
 // array the whole Field, several of them in one Batch; by push each value for itself, as
 // many as one push holds, the rest of the scalars read.
 class Watching {
 public:
-	// From ids, in the order watched; known says what each must read, for a device of
-	// this program's own.
-	Watching(Program& program, std::vector<std::uint32_t> scalars,
-	         std::function<float(std::size_t)> known = {});
+	// A Field that is read whole for the first so many of its f32.
+	struct Whole {
+		std::uint32_t id = 0;
+		std::size_t values = 0, bytes = 0;
+	};
+
+	// From ids, in the order watched.
+	Watching(Program& program, std::vector<std::uint32_t> scalars, Right right = {});
+	// From whole Fields, whose values are counted one after the other.
+	Watching(Program& program, std::vector<Whole> wholes, Right right);
 	// From the watched device's structs or its array.
 	Watching(Program& program, Of of, std::size_t count);
 	~Watching();
