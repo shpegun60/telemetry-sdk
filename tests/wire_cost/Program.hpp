@@ -49,8 +49,8 @@ enum class Of {
 
 // So many values of one kind, read or pushed as the client's Watchlist does it:
 // scalars by ReadMany in portions of what the device announces; of a struct or an
-// array the whole Field, several of them in one Batch; scalars by push as far as
-// one subscription goes, the rest read.
+// array the whole Field, several of them in one Batch; by push each value for itself, as
+// many as one push holds, the rest of the scalars read.
 class Watching {
 public:
 	// From ids, in the order watched; known says what each must read, for a device of
@@ -61,8 +61,8 @@ public:
 	Watching(Program& program, Of of, std::size_t count);
 	~Watching();
 
-	// Subscribes to as many of the values as one subscription and one push take, and
-	// waits for the first push. The lease is long: no renewal falls into a count.
+	// Has as many of the values pushed as one push holds, and waits for the first. The lease is
+	// long: no renewal falls into a count. Of a device built before SDK 1.8.0 scalars alone.
 	void subscribe(std::uint32_t periodMs, std::uint32_t leaseMs = 60000);
 	// The next portion; false when the session refused it.
 	bool submit();

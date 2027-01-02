@@ -64,57 +64,6 @@ std::string timeCell(Line line, const Count& count)
 	return line == Line::Serial ? milliseconds(lineMs(count)) : "";
 }
 
-// A round of the values after the other and pushes of this period, for so long by the
-// clock of the line.
-struct Steady {
-	double rounds = 0, pushes = 0; // a second
-};
-
-Steady steady(Board& board, Watching& watching)
-{
-	constexpr double forMs = 20000;
-	board.passWithTheLine(tableBaud, exchangeMs);
-	const auto begin = board.lineMs();
-	const auto before = board.count().pushes;
-	unsigned rounds = 0;
-	for (; board.lineMs() - begin < forMs; ++rounds)
-		WIRE_CHECK(watching.cycle(), "a round of values was lost");
-	const auto seconds = (board.lineMs() - begin) / 1000;
-	const Steady result{rounds / seconds, (board.count().pushes - before) / seconds};
-	board.passWithTheLine(0, 0);
-	return result;
-}
-
-// The shortest period at which every push comes and the rest of the values as often, in
-// steps of 50 ms.
-std::uint32_t evenPeriodMs()
-{
-	static std::uint32_t known = 0;
-	if (known != 0)
-		return known;
-	Connected on(Line::Serial);
-	for (std::uint32_t period = 200;; period += 50) {
-		WIRE_CHECK(period < 2000, "300 values find no even period");
-		Steady found;
-		{
-			Watching watching(on.program, Of::Scalars, 300);
-			watching.subscribe(period);
-			WIRE_CHECK(on.program.settle(*on.board), "the connection went");
-			found = steady(*on.board, watching);
-		}
-		WIRE_CHECK(on.program.settle(*on.board), "the connection went");
-		const auto wanted = 1000.0 / period;
-		if (found.pushes > wanted * 0.97 && found.rounds >= wanted)
-			return known = period;
-	}
-}
-
-std::string halfPushed(const Watching& watching, std::uint32_t period)
-{
-	return number(watching.pushed()) + " pushed every " + number(period) + " ms, " +
-	       number(watching.polled()) + " read";
-}
-
 std::string timesASecond(double milliseconds)
 {
 	char text[32];
@@ -209,42 +158,57 @@ struct Waited {
 	double middleMs = 0, mostMs = 0;
 };
 
-// Every ten of them on a subscription of their own: its lease ends by the clock of the
-// device, and is renewed by that of this computer, which goes slower.
 Waited waited(Connected& on, const Press& press, std::uint32_t period)
 {
 	std::mt19937_64 random(1);
+	const auto chance = [&random] {
+		return double(random() >> 11) * 0x1p-53;
+	};
 	std::vector<double> all;
+	// Ten each time: the lease ends by the clock of the device, and is renewed by that of this
+	// computer, which goes slower.
 	for (int part = 0; part < 10; ++part) {
 		Watching beside(on.program, Of::Scalars, 300);
 		if (period != 0) {
 			beside.subscribe(period);
-			WIRE_CHECK(on.program.settle(*on.board), "the connection went");
+			WIRE_CHECK(on.program.settle(*on.board) && beside.polled() == 0,
+			           "300 values are not one push");
 		}
 		on.board->passWithTheLine(tableBaud, exchangeMs);
 		const auto pushes = on.board->count().pushes;
 		const auto started = on.board->lineMs();
 		for (int i = 0; i < 10; ++i) {
-			for (auto portions = 1 + random() % beside.portions(); portions != 0; --portions)
-				WIRE_CHECK(beside.submit() && await([&] {
-					           return beside.idle();
+			if (period == 0)
+				for (auto portions = 1 + random() % beside.portions(); portions != 0; --portions)
+					WIRE_CHECK(beside.submit() && await([&] {
+						           return beside.idle();
+					           }),
+					           "a portion did not come");
+			else {
+				const auto idle = period + std::uint32_t(chance() * period);
+				const auto until = on.board->lineMs() + idle;
+				on.board->pass(idle);
+				WIRE_CHECK(await([&] {
+					           return on.board->lineMs() > until - 1;
 				           }),
-				           "a portion did not come");
-			// Somewhere in the exchange of the portion it waits for: that begins when the
-			// one before it was answered.
+				           "the line's time stood still");
+			}
+			(void)on.board->exchanges();
 			const auto begin = on.board->lineMs();
 			const auto count = pressed(on, press, &beside, false);
 			const auto exchanges = on.board->exchanges();
-			WIRE_CHECK(count.exchanges >= press.steps.size() + 1 &&
+			WIRE_CHECK(count.exchanges >= press.steps.size() + (period == 0 ? 1 : 0) &&
 			               exchanges.size() >= count.exchanges,
 			           "a press waited for no portion");
-			const auto portion = exchanges.front().answeredMs - begin;
-			const auto at = begin + portion * (double(random() >> 11) * 0x1p-53);
+			// Beside readings somewhere in the exchange of the portion it waits for: that begins
+			// when the one before it was answered.
+			const auto portion = period == 0 ? exchanges.front().answeredMs - begin : 0;
+			const auto at = begin + portion * (period == 0 ? chance() : 0);
 			all.push_back(exchanges[count.exchanges - 1].answeredMs - at);
 		}
 		const auto lasted = on.board->lineMs() - started;
 		const auto pushed = on.board->count().pushes - pushes;
-		WIRE_CHECK(period == 0 || 1.5 * pushed * std::max(period, 250u) > lasted,
+		WIRE_CHECK(period == 0 || 1.5 * pushed * std::max(period, 120u) > lasted,
 		           "the pushes stopped");
 		on.board->passWithTheLine(0, 0);
 	}
@@ -432,10 +396,9 @@ void addWatching(Table& table, Line line)
 		               "Exchanges", "Pushes", "Share that is values"},
 		              3);
 	Connected on(line);
-	const auto add = [&](std::size_t values, const char* of, const std::string& how,
-	                     const Count& count, std::uint32_t evenMs = 0) {
+	const auto add = [&](std::size_t values, const char* of, const char* how, const Count& count) {
 		const auto share = percent(double(values * sizeof(float)), double(count.bytes()));
-		const auto took = evenMs != 0 ? evenMs : lineMs(count);
+		const auto took = lineMs(count);
 		if (serial)
 			table.row({number(values), of, how, number(count.toDevice), number(count.fromDevice),
 			           number(count.exchanges), number(count.pushes), share, milliseconds(took),
@@ -462,44 +425,23 @@ void addWatching(Table& table, Line line)
 			WIRE_CHECK(watching.values() == values && watching.falseValues() == 0,
 			           "not every value came as it is");
 		}
-		if (of != Of::Scalars)
-			continue;
 		for (const std::size_t values : {10, 50, 300}) {
 			Watching watching(on.program, of, values);
 			watching.subscribe(periodMs);
 			WIRE_CHECK(on.program.settle(*on.board), "the connection went");
 			const auto before = watching.values();
 			const auto count = round(*on.board, watching);
-			WIRE_CHECK(watching.values() - before == values && watching.falseValues() == 0,
+			WIRE_CHECK(watching.polled() == 0 && watching.values() - before == values &&
+			               watching.falseValues() == 0,
 			           "not every value came as it is");
-			if (watching.polled() == 0)
-				add(values, words, "pushed", count);
-			else
-				add(values, words, halfPushed(watching, evenPeriodMs()), count, evenPeriodMs());
+			add(values, words, "pushed", count);
 		}
 		WIRE_CHECK(on.program.settle(*on.board), "the connection went");
 	}
-	// A push names whole scalar Fields: neither a struct nor an array is taken.
-	for (const char* path : {"Blocks/Block00", "Scope/Wave"}) {
-		const auto id = on.program.idOf(QLatin1String(path));
-		const bool asked = on.program.session.watch({&id, 1}, {}, [](const auto&, qint64) {
-		});
-		WIRE_CHECK(asked && await([&] {
-			           return on.program.session.watchState() ==
-			                  qt::ConnectionSession::WatchState::Refused;
-		           }),
-		           "the device pushes a Field that is no scalar");
-	}
 	if (serial)
 		table.words(
-		    "Pushes and readings share the line, which sends and receives at once: of 300 "
-		    "values the period is the shortest, in steps of 50 ms, at which every push comes "
-		    "and the rest is read as often.");
-	table.words(std::string("Not possible today: a member or an element pushed, for a push "
-	                        "carries whole scalar Fields") +
-	            (serial ? "; and an element of the array at all, for its Field has 4 096 bytes and "
-	                      "a frame of this line takes a value of 2 016."
-	                    : "."));
+		    "An element of the array is not read here, for its Field has 4 096 bytes and a "
+		    "frame of this line takes a value of 2 016. Pushed, it is cut out on the device.");
 }
 
 double Lease::everyMs() const noexcept
@@ -525,9 +467,9 @@ const Lease& lease()
 		result.share = std::round(10.0 * double(since.elapsed()) / shortestMs) / 10;
 		const auto writes = on.board->exchanges();
 		WIRE_CHECK(writes.size() == 2 && writes[1].kind == Exchange::Kind::Write &&
-		               writes[1].toDevice == writes[0].toDevice &&
+		               writes[1].toDevice < writes[0].toDevice &&
 		               writes[1].fromDevice == writes[0].fromDevice,
-		           "a renewal is the WRITE of the subscription again");
+		           "a renewal is a WRITE of its own, and a short one");
 		result.renewal = {writes[1].toDevice, writes[1].fromDevice, 1, 0};
 		result.push = round(*on.board, watching);
 		return result;
@@ -557,41 +499,51 @@ void addRequests(Table& table)
 	}
 	table.heading("How long a person waits beside 300 values, serial line");
 	table.words("Reckoned: from the press to the last answer, at a hundred chance moments. Ten "
-	            "pushes of 167 values a second are more than the line carries.");
+	            "pushes of 300 values a second are more than the line carries.");
 	table.columns({"Request", "Beside it", "Middle, ms", "Most, ms"}, 2);
 	{
 		Connected on(Line::Serial);
 		for (const auto& press : presses(on.program)) {
-			for (const auto period : {0u, evenPeriodMs(), periodMs}) {
+			for (const auto period : {0u, 200u, periodMs}) {
 				const auto ms = waited(on, press, period);
-				table.row({press.name,
-				           period == 0 ? "300 values read"
-				                       : "167 pushed every " + number(period) + " ms, 133 read",
-				           milliseconds(ms.middleMs), milliseconds(ms.mostMs)});
+				table.row(
+				    {press.name,
+				     period == 0 ? "300 values read" : "300 pushed every " + number(period) + " ms",
+				     milliseconds(ms.middleMs), milliseconds(ms.mostMs)});
 			}
 		}
 	}
-	table.heading("What a subscription costs beside its pushes");
-	table.words("Written once to begin it, and the same again to renew its lease: every " +
-	            seconds(lease().everyMs()) +
-	            " s, as measured on a shorter lease, unless the program asks for another than "
-	            "one of 10 s.");
-	table.columns({"Values", "Line", "Bytes to the device", "Bytes from it", "Reckoned ms"}, 2);
+	table.heading("What pushed values cost beside their pushes");
+	table.words(
+	    "The list of them is written once, a long one in pieces. Its lease is renewed every " +
+	    seconds(lease().everyMs()) +
+	    " s, as measured on a shorter lease, unless the program asks for another than "
+	    "one of 10 s.");
+	table.columns(
+	    {"What", "Line", "Bytes to the device", "Bytes from it", "Exchanges", "Reckoned ms"}, 2);
 	for (const auto line : {Line::Serial, Line::Tcp}) {
 		Connected on(line);
+		const auto add = [&](const std::string& what, const Count& count) {
+			table.row({what, name(line), number(count.toDevice), number(count.fromDevice),
+			           number(count.exchanges), timeCell(line, count)});
+		};
 		for (const std::size_t values : {10, 50, 300}) {
 			// The end of the one before is written too.
 			WIRE_CHECK(on.program.settle(*on.board), "the connection went");
 			(void)on.board->exchanges();
 			Watching watching(on.program, Of::Scalars, values);
 			watching.subscribe(periodMs);
-			const auto begun = on.board->exchanges();
-			WIRE_CHECK(begun.size() == 1 && begun[0].kind == Exchange::Kind::Write,
-			           "a subscription is one WRITE");
-			const Count count{begun[0].toDevice, begun[0].fromDevice, 1, 0};
-			table.row({number(watching.pushed()), name(line), number(count.toDevice),
-			           number(count.fromDevice), timeCell(line, count)});
+			Count count;
+			for (const auto& piece : on.board->exchanges()) {
+				WIRE_CHECK(piece.kind == Exchange::Kind::Write, "a list is written");
+				count.toDevice += piece.toDevice;
+				count.fromDevice += piece.fromDevice;
+				++count.exchanges;
+			}
+			add("the list of " + number(values), count);
 		}
+		if (line == Line::Serial)
+			add("its lease once more", lease().renewal);
 	}
 }
 

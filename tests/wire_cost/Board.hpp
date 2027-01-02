@@ -69,7 +69,8 @@ public:
 	Board& operator=(const Board&) = delete;
 	// A way to this device, for one connection.
 	virtual std::unique_ptr<telemetry::integration::qt::SessionTransport> transport() = 0;
-	// The device's clock goes on, and what falls due is pushed.
+	// The device's clock goes on, and what falls due is pushed. On a line that takes its time
+	// the computer's goes on with it: for so long it asks nothing.
 	virtual void pass(std::uint32_t milliseconds) = 0;
 	// From here on the clock goes on by itself, as it would with these bytes on a UART
 	// of this rate: each way by itself, for it sends and receives at once, and this
