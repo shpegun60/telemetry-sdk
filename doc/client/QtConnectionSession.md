@@ -233,7 +233,7 @@ if (!session.watch(paths, Options::every(100),
   and there a member is refused in the same way.
 - `values` holds all of them each period with `Options::every(ms)`, only those
   that changed with `Options::changed(ms)`, and all of them again each heartbeat, 1 s at the least
-  (`changed(ms, heartbeatMs)`). So a value whose push was lost is right again after one heartbeat. A
+  (`changed(ms, heartbeatMs)`). So a value whose push was lost is right again after one heartbeat, or the next when that is lost, too. A
   device built before sends an empty heartbeat instead, `values.heartbeat`, and there an old value
   stands until it changes again; `values.missed` says that a push was lost. Each
   value comes, in the order of the paths, with its path's position, the device's status

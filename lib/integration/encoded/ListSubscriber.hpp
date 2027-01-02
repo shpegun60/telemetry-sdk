@@ -12,7 +12,8 @@
  * be of this list, and gives its items, the pushes missed since the last one and the device's time.
  *
  * A push that does not prove it is dropped and nothing of it is shown. When several in a row do
- * not, or the device does not know the list any more, the list is written again by itself.
+ * not or are old ones, or the device does not know the list any more, the list is written again by
+ * itself.
  * No allocation. May still change.
  */
 #ifndef TELEMETRY_INTEGRATION_ENCODED_LIST_SUBSCRIBER_HPP
@@ -72,12 +73,13 @@ public:
 	BasicListSubscriber& operator=(const BasicListSubscriber&) = delete;
 
 	// The first write is due at once. False, and nothing due, when the device does not offer
-	// this, the items are none or more than Capacity, or one of them is empty.
+	// this, the items are none or more than Capacity, one of them is empty, or it is another list
+	// than number 0, of which this class knows nothing.
 	// settings.items is counted here.
 	[[nodiscard]] bool start(Settings settings, std::span<const Item> items, std::uint32_t session,
 	                         resource::FileIndex file, const Capability& offered) noexcept
 	{
-		if (session == 0 || items.empty() || items.size() > Capacity ||
+		if (session == 0 || settings.number != 0 || items.empty() || items.size() > Capacity ||
 		    std::ranges::any_of(items, [](const Item& item) {
 			    return item.bytes == 0;
 		    }))
@@ -252,10 +254,14 @@ public:
 				writeList();
 			return {PushStatus::Malformed};
 		}
-		misfits_ = 0;
 		const bool later = static_cast<std::int32_t>(push.sequence - lastSequence_) > 0;
-		if (haveSequence_ && !later && !anew_)
+		if (haveSequence_ && !later && !anew_) {
+			// Old ones and nothing else: the device counts from another place than this side believes.
+			if (agreed() && ++misfits_ >= mostMisfits)
+				writeList();
 			return {PushStatus::Stale};
+		}
+		misfits_ = 0;
 		const auto missed = haveSequence_ && later ? push.sequence - lastSequence_ - 1 : 0;
 		anew_ = false;
 		lastSequence_ = push.sequence;

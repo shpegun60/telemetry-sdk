@@ -31,7 +31,7 @@ watches shows nothing. So build the program first, then the firmware.
 - **A pushed value is guarded twice.** A push proves by a CRC-32 that it is of the list that the host wrote, byte for byte. Of 16 million
   frames damaged on purpose 33 passed the line's own check sum, and none this one.
 - **With `changed()` a lost push is mended.** All values come again each heartbeat, whatever else goes on changing, so an old one
-  stands for one heartbeat at the most. Until now the heartbeat was empty, and what was lost with a push stood until it changed
+  stands for one heartbeat at the most, and one more if that push is lost, too. Until now the heartbeat was empty, and what was lost with a push stood until it changed
   again; so it is still with a device built before, and `missed` says it.
 - `WatchValues::deviceMs` is the device's own clock as it read the values.
 - In firmware: `pushFields` counts values, a member and an element too, at 12.5 bytes of RAM each where it was 14, and `rxBytes` no longer

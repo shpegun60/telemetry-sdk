@@ -482,6 +482,11 @@ void subscriber()
 	std::vector<Item> items;
 	for (std::uint32_t i = 0; i < 30; ++i)
 		items.push_back({waveField, i * 8, 4});
+	auto second = each;
+	second.number = 1;
+	auto two = offered;
+	two.lists = 2;
+	CHECK(!host.start(second, items, 7, listFile, two), "the second list of a later device");
 	CHECK(!host.start(each, items, 0, listFile, offered) &&
 	          !host.start(each, {}, 7, listFile, offered) &&
 	          !host.start(each, std::vector<Item>(41, {speedField, 0, 4}), 7, listFile, offered) &&
@@ -545,15 +550,22 @@ void subscriber()
 	// The device begins anew and gets its old session again: it counts from 1, and is believed.
 	for (int i = 0; i < 20; ++i)
 		(void)host.onPush(device.after(100));
+	const auto ofBefore = device.after(100);
 	Device<{
 	    .rxBytes = 80, .pushFields = 40, .pushBytes = 300, .partOfModel = true, .partBytes = 4096}>
 	    again;
 	again.now = device.now + 2500;
 	CHECK(again.session(7) && settle(host, again), "a restart under the same session");
+	// One of before that comes only now, as it can where a line keeps no order: it is taken, the next
+	// are old beside it, and after three of them the list is written again.
+	unsigned old = host.onPush(ofBefore).status == encoded::PushStatus::Ok;
+	for (int i = 0; i < 3; ++i)
+		old += host.onPush(again.after(100)).status == encoded::PushStatus::Stale;
+	CHECK(old == 4 && !host.agreed() && settle(host, again), "a push of before, out of its order");
 	event = host.onPush(again.after(100));
-	CHECK(event.status == encoded::PushStatus::Ok && event.push.sequence == 1 &&
+	CHECK(event.status == encoded::PushStatus::Ok && event.push.sequence == 4 &&
 	          event.missed == 0 && host.onPush(again.after(100)).status == encoded::PushStatus::Ok,
-	      "its first push is taken");
+	      "the device that began anew is believed");
 	CHECK(settle(host, device), "and back");
 
 	host.stop();
