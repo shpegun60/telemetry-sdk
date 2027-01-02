@@ -11,8 +11,8 @@ python tests/device_server_buffers/run.py --build-dir build/device-server-buffer
 
 `Buffers.cpp` has seven small Models, each with one thing that asks for the most
 bytes: a Field written, a Field only read, the arguments of a Command, the request
-and the reply of a Service, nothing large (the smallest Batch), and pushes (a
-subscription to one Field). `run.py` compiles each of them
+and the reply of a Service, nothing large (the smallest Batch), and pushes, which ask
+for 36 bytes of `rxBytes` and no more. `run.py` compiles each of them
 
 - with exactly the bytes needed, and runs it: the largest request is carried out;
 - with one byte less in `rxBytes`, then in `txBytes`: refused, and the message
@@ -20,10 +20,10 @@ subscription to one Field). `run.py` compiles each of them
 - with one byte less and `.partOfModel = true`: compiled and run as SDK 1.0.2
   did it, and the link still answers what fits.
 
-`Offered.cpp` is a device that would push 160 Fields, with 512, 128 and 44 bytes to
-receive in: `subscribe.bin` says 118, 22 and 1. A `Subscriber` given that capability
-subscribes to exactly so many and refuses one more itself; sent all the same, that
-write ends the connection.
+`Offered.cpp` is a device that pushes 160 Fields, with 2,048, 512, 128 and 44 bytes to
+receive in: `subscribe.bin` says 160 each time, and how long a piece of the list may be. A
+`BasicListSubscriber` given that capability writes the list in 2, 4, 18 and 81 pieces, one
+push carries all of it, and one value more it refuses itself.
 
 `--sanitize` for Clang, `--arm-cxx` for the same refusals on Cortex-M7, `--msvc
 cl.exe` (in its prepared environment) for the refusals with Visual C++. No Qt and

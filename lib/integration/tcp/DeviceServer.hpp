@@ -43,7 +43,7 @@
 #define TELEMETRY_INTEGRATION_TCP_DEVICE_SERVER_HPP
 #pragma once
 
-#include <integration/encoded/Subscription.hpp>
+#include <integration/encoded/ListEndpoint.hpp>
 #include <integration/tcp/EncodedProfile.hpp>
 #include <integration/tcp/Server.hpp>
 #include <resource/FileSystem.hpp>
@@ -67,11 +67,11 @@ struct DeviceServerOptions {
 	// How many files of the application's own follow the telemetry's, in the
 	// order the constructor takes them.
 	std::size_t files = 0;
-	// How many Fields one subscription may push; 0 serves no subscribe.bin. The
-	// subscription is one request, so subscribe.bin announces no more than fit
-	// rxBytes: 118 Fields in 512 bytes, 22 in 128.
+	// How many values a host may have pushed at once: whole Fields, members of a struct,
+	// elements of an array, or several of them that stand together as one; 12 bytes and a
+	// half of RAM each. 0 serves no subscribe.bin. A host built before SDK 1.8.0 polls them.
 	std::size_t pushFields = 0;
-	// The largest push frame, its header included.
+	// The largest push frame: 41 bytes, the values, and two to three bits for each of them.
 	std::size_t pushBytes = protocol::encoded::subscribe::defaultPushBytes;
 	// The constructor takes a Modbus server first and lists its modbus.bin.
 	bool modbus = false;
@@ -79,6 +79,13 @@ struct DeviceServerOptions {
 	// large link and a small one. false: a buffer too small for any one Field,
 	// Command or Service of the Model does not compile.
 	bool partOfModel = false;
+	// The largest Field of which a part may be pushed, a member or some elements. 0: one that
+	// fits txBytes, for its parts are cut in the buffer of the replies. A larger one needs a
+	// buffer of this size of its own: 4,096 for the elements of a float[1024].
+	std::size_t partBytes = 0;
+	// How many lists of values a host may have at once, each of pushFields of them and with a
+	// period of its own. The SDK's own session has one; a host of your own may have more.
+	std::size_t pushLists = 1;
 };
 
 // Why a DeviceServer answers nothing: a Server fault, or push limits that make
@@ -95,19 +102,24 @@ enum class DeviceServerFault : std::uint8_t {
 
 namespace detail {
 // The push part, present only when the device pushes.
-template<std::size_t Fields, std::size_t Bytes>
+template<std::size_t Fields, std::size_t Bytes, std::size_t PartBytes, std::size_t Lists>
 struct DevicePushes {
-	using Endpoint = encoded::BasicSubscriptionEndpoint<Fields>;
+	using Endpoint = encoded::BasicListEndpoint<Fields, Lists>;
 
-	DevicePushes(ModelView model, Workspace& workspace, std::size_t mostFields) noexcept
-	    : endpoint(model, buffer, workspace, limits(mostFields))
+	// reply: the server's buffer for its replies, free whenever a push is made.
+	DevicePushes(ModelView model, Workspace& workspace, std::span<std::byte> reply,
+	             std::size_t rxBytes) noexcept
+	    : endpoint(model, buffer, PartBytes > reply.size() ? std::span<std::byte>(parts) : reply,
+	               workspace, limits(rxBytes))
 	{}
 
-	static constexpr typename Endpoint::Limits limits(std::size_t mostFields) noexcept
+	// A list comes in pieces as long as one request takes.
+	static constexpr typename Endpoint::Limits limits(std::size_t rxBytes) noexcept
 	{
 		typename Endpoint::Limits result{};
-		if (mostFields < result.maxItems)
-			result.maxItems = static_cast<std::uint16_t>(mostFields);
+		constexpr std::size_t header = resource::protocol::wire::writeRequestHeaderSize;
+		const auto piece = rxBytes > header ? rxBytes - header : 0;
+		result.pieceBytes = static_cast<std::uint16_t>(piece < 0xffff ? piece : 0xffff);
 		return result;
 	}
 
@@ -142,31 +154,18 @@ struct DevicePushes {
 	static constexpr std::uint32_t quietMs = 1000;
 
 	std::array<std::byte, Bytes> buffer{};
+	std::array<std::byte, PartBytes> parts{};
 	Endpoint endpoint;
 	std::uint32_t since = 0;
 	bool quiet = false;
 	bool counting = false; // since holds
 };
 
-template<std::size_t Bytes>
-struct DevicePushes<0, Bytes> {
-	DevicePushes(ModelView, Workspace&, std::size_t) noexcept
+template<std::size_t Bytes, std::size_t PartBytes, std::size_t Lists>
+struct DevicePushes<0, Bytes, PartBytes, Lists> {
+	DevicePushes(ModelView, Workspace&, std::span<std::byte>, std::size_t) noexcept
 	{}
 };
-
-// The write of a subscription to this many Fields, whole in one request.
-[[nodiscard]] constexpr std::size_t subscriptionRequest(std::size_t fields) noexcept
-{
-	return resource::protocol::wire::writeRequestHeaderSize +
-	       protocol::encoded::subscribe::subscriptionBytes(fields);
-}
-
-// The most Fields such a write names in rx bytes; at the least one, which a
-// capability must say.
-[[nodiscard]] constexpr std::size_t subscriptionFields(std::size_t rx) noexcept
-{
-	return rx <= subscriptionRequest(1) ? 1 : (rx - subscriptionRequest(0)) / 4;
-}
 
 // The largest request and reply bodies a capability file names.
 struct BodyLimits {
@@ -192,7 +191,6 @@ struct BodyLimits {
 // a buffer is too small, so the reader sees what asks for the bytes.
 enum class LargestFrame : std::uint8_t {
 	SmallestBatch, // what batch.bin may name at the least
-	Subscription,  // to one Field, through subscribe.bin
 	FieldWrite,
 	FieldRead,
 	Command,
@@ -216,17 +214,11 @@ struct BufferNeed {
 // The largest single request a host may send for this Model: a Batch or a
 // ReadMany is split to what the device announces, one write or call is not.
 template<const auto& model>
-[[nodiscard]] consteval BufferNeed largestRequest(bool pushes) noexcept
+[[nodiscard]] consteval BufferNeed largestRequest() noexcept
 {
 	using Fields = typename std::remove_cvref_t<decltype(model)>::FieldCatalogs;
 	BufferNeed need;
 	need.raise(protocol::encoded::batch::minRequestPayload, LargestFrame::SmallestBatch);
-	if (pushes) {
-		// A file WRITE: its own header takes the place of the frame's.
-		constexpr std::size_t one = subscriptionRequest(1);
-		if (one > need.bytes)
-			need = {one, LargestFrame::Subscription};
-	}
 	const auto fields = model.fieldIndex();
 	for (std::uint32_t group = 0; group < fields.count(); ++group)
 		for (std::uint32_t entry = 0; entry < fields.catalogs()[group].count; ++entry)
@@ -268,7 +260,7 @@ struct TxBytes : std::true_type {
 
 template<const auto& model, std::size_t rx, std::size_t tx, bool pushes>
 struct BuffersServe {
-	static constexpr BufferNeed request = largestRequest<model>(pushes);
+	static constexpr BufferNeed request = largestRequest<model>();
 	static constexpr BufferNeed reply = largestReply<model>();
 	static constexpr bool value = RxBytes<rx, request.bytes, request.what>::value &&
 	                              TxBytes<tx, reply.bytes, reply.what>::value;
@@ -294,6 +286,10 @@ class DeviceServer {
 	    systemFiles + (pushes ? 1 : 0) + (modbusFile ? 1 : 0) + options.files;
 	static_assert(options.rxBytes != 0 && options.txBytes != 0,
 	              "A DeviceServer needs both buffers");
+	// The write of a list's head, or of one item behind it.
+	static_assert(!pushes || options.rxBytes >= resource::protocol::wire::writeRequestHeaderSize +
+	                                                protocol::encoded::lists::listHeaderBytes,
+	              "Pushes need 36 bytes of rxBytes at the least");
 	static_assert(options.pushBytes > protocol::encoded::headerBytes,
 	              "A push frame must hold its header and a body");
 	// Whatever one request or reply of this Model takes, the buffers hold.
@@ -323,8 +319,7 @@ public:
 	    requires(!options.modbus && sizeof...(Entry) == options.files &&
 	             (std::same_as<Entry, resource::FileEntry> && ...))
 	explicit DeviceServer(Entry... files) noexcept
-	    : profile_(announced()),
-	      pushes_(model.view(), workspace_, detail::subscriptionFields(options.rxBytes)),
+	    : profile_(announced()), pushes_(model.view(), workspace_, tx_, options.rxBytes),
 	      table_(table(files...)),
 	      server_(model.view(), workspace_, profile_, table_.view(), rx_, tx_)
 	{
@@ -339,8 +334,7 @@ public:
 	             (std::same_as<Entry, resource::FileEntry> && ...) &&
 	             requires(Modbus& server) { server.file(); })
 	explicit DeviceServer(Modbus& modbus, Entry... files) noexcept
-	    : profile_(announced()),
-	      pushes_(model.view(), workspace_, detail::subscriptionFields(options.rxBytes)),
+	    : profile_(announced()), pushes_(model.view(), workspace_, tx_, options.rxBytes),
 	      table_(modbusTable(modbus, files...)),
 	      server_(model.view(), workspace_, profile_, table_.view(), rx_, tx_)
 	{
@@ -587,7 +581,10 @@ private:
 	alignas(std::max_align_t) std::array<std::byte, model.maxScratch()> scratch_{};
 	Workspace workspace_{scratch_};
 	EncodedProfile profile_;
-	detail::DevicePushes<options.pushFields, options.pushBytes> pushes_;
+	detail::DevicePushes<options.pushFields, options.pushBytes,
+	                     (options.partBytes > options.txBytes ? options.partBytes : 0),
+	                     options.pushLists>
+	    pushes_;
 	resource::FileSystem<fileCount> table_;
 	std::array<std::byte, options.rxBytes> rx_{};
 	std::array<std::byte, options.txBytes> tx_{};

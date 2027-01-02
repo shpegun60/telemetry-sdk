@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """DeviceServer buffers against its Model: exactly the bytes needed compile and
 serve, one byte less does not compile, .partOfModel = true says it is meant;
-and subscribe.bin offers no more Fields than the receive buffer takes.
+and a list of values to push goes in pieces that the receive buffer takes.
 
 Each refusal must name the option and show the bytes given and needed, on every
 compiler asked for. --arm-cxx compiles the same cases for Cortex-M7, --msvc
@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 EXE = '.exe' if os.name == 'nt' else ''
 # case: rx needed and for what, tx needed and for what. A frame is its 32-byte
-# header and the largest payload; a subscription is a file write of 16+24+4.
+# header and the largest payload. Pushes add nothing to it, as long as 36 bytes are there.
 CASES = {
     1: ((292, 'FieldWrite'), (292, 'FieldRead')),
     2: ((42, 'SmallestBatch'), (292, 'FieldRead')),
@@ -27,13 +27,13 @@ CASES = {
     4: ((232, 'ServiceRequest'), (46, 'SmallestBatch')),
     5: ((42, 'SmallestBatch'), (232, 'ServiceReply')),
     6: ((42, 'SmallestBatch'), (46, 'SmallestBatch')),
-    7: ((44, 'Subscription'), (46, 'SmallestBatch')),
+    7: ((42, 'SmallestBatch'), (46, 'SmallestBatch')),
 }
 # One byte less, and still served: the reply is not the one that fills the
 # buffer (a Field written, a Service whose reply is one byte), or the largest
 # request is not the one of this direction.
-STILL_SERVED = {(1, 'tx'), (2, 'rx'), (3, 'tx'), (4, 'tx'), (5, 'rx'), (7, 'tx')}
-OFFERED = 23
+STILL_SERVED = {(1, 'tx'), (2, 'rx'), (3, 'tx'), (4, 'tx'), (5, 'rx'), (7, 'rx'), (7, 'tx')}
+OFFERED = 30
 ARM = ['-mcpu=cortex-m7', '-mthumb', '-mfpu=fpv5-d16', '-mfloat-abi=hard', '-fno-exceptions', '-fno-rtti']
 
 
@@ -112,6 +112,11 @@ def main():
                 run([*command, *case(number, less_rx, less_tx), source], f'case{number}-{name}-{label}', shows)
             served = (number, name) in STILL_SERVED
             builds(number, less_rx, less_tx, served, True, f'case{number}-{name}-part')
+        if number == 7:
+            builds(number, 36, tx, True, True, 'case7-least')
+            for label, command in compilers:
+                run([*command, *case(number, 35, tx, part=True), source], f'case7-less-{label}',
+                    ('Pushes need 36 bytes of rxBytes',))
         if args.arm_cxx:
             run([*compilers[1][1], *case(number, rx, tx), source], f'case{number}-exact-arm')
             count['built'] += 1

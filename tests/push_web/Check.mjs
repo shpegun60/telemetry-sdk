@@ -137,6 +137,13 @@ equal(wideEvent.status, push.PushStatus.Ok, 'the push of 40 is ours');
 equal(wideEvent.items.map(item => ({id : item.id, payload : hex(item.payload)})),
       expect['wide-1.bin'].items, 'all 40 Fields, in order, across the batch of 32');
 
+// A device that offers lists, since SDK 1.8.0, is polled: this module says that it is no
+// capability of its own.
+equal(file('capability-lists.bin').length, 28, 'a device of SDK 1.8.0');
+assert.throws(() => push.decodeSubscribeCapability(file('capability-lists.bin')),
+              /Subscribe capability length/, 'offers lists, which this runtime does not take');
+++checks;
+
 // A device says what one request to it can name, and a subscriber given that
 // refuses more before it is sent.
 for (const [bytes, most] of [[ 512, 118 ], [ 128, 22 ]]) {

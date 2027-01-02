@@ -138,6 +138,7 @@ header telemetry-wire/integration/telemetry/v3/ValuesFormat.hpp
 header telemetry-wire/wire/BatchWire.hpp
 header telemetry-wire/wire/EncodedWire.hpp
 header telemetry-wire/wire/IdentityWire.hpp
+header telemetry-wire/wire/ListWire.hpp
 header telemetry-wire/wire/ModbusMapWire.hpp
 header telemetry-wire/wire/ReadManyWire.hpp
 header telemetry-wire/wire/RpcWire.hpp
@@ -160,11 +161,13 @@ header telemetry-workbench/integration/read_many/Workbench.hpp
 header telemetry-workbench/integration/workbench/Operations.hpp
 header telemetry-workbench/integration/workbench/RequestEditor.hpp
 header telemetry-workbench/integration/workbench/WorkbenchModel.hpp
+header telemetry-files_client/integration/encoded/ListSubscriber.hpp
 header telemetry-files_client/integration/encoded/Subscriber.hpp
 header telemetry-files_client/integration/files/Client.hpp
 header telemetry-files_client/integration/files/Discovery.hpp
 header telemetry-files_client/telemetry/type/WireTypes.hpp
 header telemetry-files_workbench/integration/files/Workbench.hpp
+header telemetry-resource_adapter/integration/encoded/ListEndpoint.hpp
 header telemetry-resource_adapter/integration/encoded/Subscription.hpp
 header telemetry-resource_adapter/integration/telemetry/v3/DescriptorFile.hpp
 header telemetry-resource_adapter/integration/telemetry/v3/IdentityFile.hpp

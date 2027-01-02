@@ -9,9 +9,9 @@
  * Changed subscription and of the stop, as SubscribeWire and the Resource
  * client make them; and the pushes of both subscriptions - one missed
  * behind a busy transmitter included - with expect.txt naming each push's
- * session, sequence and items (id and value bytes in hex). Two DeviceServers
- * of more Fields than their receive buffers take in one subscription, 512 and
- * 128 bytes, write what their subscribe.bin says.
+ * session, sequence and items (id and value bytes in hex). Two endpoints held to
+ * as many Fields as a request of 512 and of 128 bytes names write their capabilities,
+ * and so does a DeviceServer, which offers lists: the web runtime polls it.
  */
 
 #include <integration/encoded/Subscription.hpp>
@@ -55,22 +55,8 @@ constexpr auto fields(std::index_sequence<I...>)
 inline constexpr ts::Model model{fields(std::make_index_sequence<40>{})};
 } // namespace wide
 
-// 160 Fields to push, over a receive buffer of so many bytes.
-namespace many {
-template<std::size_t... I>
-constexpr auto fields(const char* name, std::index_sequence<I...>)
-{
-	return ts::group(name, ts::field(wide::names[I], wide::values[I])...);
-}
-
-inline constexpr auto each = std::make_index_sequence<40>{};
-inline constexpr ts::Model model{fields("a", each), fields("b", each), fields("c", each),
-                                 fields("d", each)};
-template<std::size_t RxBytes>
-inline telemetry::integration::tcp::DeviceServer<
-    model, {.rxBytes = RxBytes, .pushFields = 160, .pushBytes = 2048}>
-    server;
-} // namespace many
+// A device that offers lists.
+inline telemetry::integration::tcp::DeviceServer<wide::model, {.pushFields = 40}> listing;
 
 static std::string folder;
 static FILE* expect = nullptr;
@@ -197,10 +183,16 @@ int main(int argc, char** argv)
 		return 1;
 	push("wide-1.bin", wideEndpoint.pump(1000, true), wideIds, sw::Mode::Every);
 	std::fclose(expect);
-	(void)many::server<512>.files().read(4, 0, capability);
-	save("capability-512.bin", capability);
-	(void)many::server<128>.files().read(4, 0, capability);
-	save("capability-128.bin", capability);
+	for (const std::uint16_t most : {118, 22}) {
+		telemetry::integration::encoded::BasicSubscriptionEndpoint<118> endpoint{
+		    wide::model.view(), wideBuffer, wideWorkspace, {.maxItems = most}};
+		auto table = ::resource::filesystem(endpoint.file());
+		(void)table.view().read(0, 0, capability);
+		save(most == 118 ? "capability-512.bin" : "capability-128.bin", capability);
+	}
+	std::array<std::byte, 64> lists{};
+	const auto read = listing.files().read(4, 0, lists);
+	save("capability-lists.bin", std::span(lists).first(read.written));
 	std::printf("Push web golden: written\n");
 	return 0;
 }

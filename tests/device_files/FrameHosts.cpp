@@ -7,7 +7,7 @@
 #include <integration/tcp/DeviceServer.hpp>
 #include <resource/protocol/Packets.hpp>
 #include <telemetry/Telemetry.hpp>
-#include <wire/SubscribeWire.hpp>
+#include <wire/ListWire.hpp>
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -18,6 +18,7 @@
 namespace tcp = telemetry::integration::tcp;
 namespace rc = resource::protocol::client;
 namespace ew = telemetry::protocol::encoded;
+namespace lists = telemetry::protocol::encoded::lists;
 namespace sw = telemetry::protocol::encoded::subscribe;
 using Status = tcp::Status;
 using Frame = std::vector<std::byte>;
@@ -66,6 +67,7 @@ struct Settings {
 };
 
 constexpr std::uint32_t period = 50, lease = 60000;
+constexpr std::size_t listBytes = lists::listBytes(1);
 constexpr resource::FileIndex sessionFile = 1, subscribeFile = 4, settingsFile = 5;
 using Served = tcp::DeviceServer<model, {.files = 1, .pushFields = 4}>;
 
@@ -161,10 +163,11 @@ Frame session(std::uint32_t number_)
 
 Frame watch(std::uint32_t leaseMs = lease)
 {
-	const std::array<std::uint32_t, 1> ids{valueId};
-	std::array<std::byte, sw::subscriptionBytes(1)> bytes{};
-	const auto written = sw::writeSubscription(bytes, {sw::Mode::Every, period, 0, leaseMs}, ids);
-	CHECK("the subscription is written", written);
+	const std::array items{lists::Item{valueId, 0, 4}};
+	std::array<std::byte, listBytes> bytes{};
+	lists::writePiece(
+	    bytes, {.mode = lists::Mode::Every, .items = 1, .periodMs = period, .leaseMs = leaseMs},
+	    items, 0);
 	return write(subscribeFile, bytes);
 }
 
@@ -208,7 +211,7 @@ void refresh()
 {
 	Device device;
 	CHECK("a host opens", open(device, 7) && answers(device, 7, 1));
-	CHECK("it subscribes", wrote(device.ask(watch()), sw::subscriptionBytes(1)));
+	CHECK("it subscribes", wrote(device.ask(watch()), listBytes));
 	auto pushes = device.run(500);
 	CHECK("ten pushes in 500 ms", pushes.count == 10 && pushes.session == 7);
 	const auto before = pushes.last;
@@ -232,7 +235,7 @@ void refresh()
 	CHECK("brings the pushes back at once", device.run(200).count >= 3);
 	CHECK("listed a third time", !device.ask(list()).empty());
 	CHECK("again no push", device.run(200).count == 0);
-	CHECK("the watch renewed", wrote(device.ask(watch()), sw::subscriptionBytes(1)));
+	CHECK("the watch renewed", wrote(device.ask(watch()), listBytes));
 	CHECK("does the same", device.run(200).count >= 3);
 
 	// The second runs from the last file request, and only while the line is free.
@@ -256,7 +259,7 @@ void takeOver()
 {
 	Device device;
 	CHECK("the first host opens", open(device, 7) && answers(device, 7, 1));
-	CHECK("and subscribes", wrote(device.ask(watch()), sw::subscriptionBytes(1)));
+	CHECK("and subscribes", wrote(device.ask(watch()), listBytes));
 	CHECK("its pushes run", device.run(500).count == 10);
 	const std::array piece{std::byte{1}, std::byte{2}};
 	CHECK("it writes the first piece of a file",
@@ -278,7 +281,7 @@ void takeOver()
 	      device.server.receiveFrame(fieldRead(7, 2)).status == Status::Invalid &&
 	          device.server.outgoing(device.now).empty() && !device.server.closed());
 	CHECK("the new one reads, its ids from 1", answers(device, 9, 1));
-	CHECK("it subscribes", wrote(device.ask(watch()), sw::subscriptionBytes(1)));
+	CHECK("it subscribes", wrote(device.ask(watch()), listBytes));
 	const auto pushes = device.run(500);
 	CHECK("and gets pushes of its session", pushes.count == 10 && pushes.session == 9);
 	const std::array whole{std::byte{3}, std::byte{4}, std::byte{5}};
@@ -297,7 +300,7 @@ void refusals()
 {
 	Device device;
 	CHECK("a host opens", open(device, 7) && answers(device, 7, 1));
-	CHECK("and subscribes", wrote(device.ask(watch()), sw::subscriptionBytes(1)));
+	CHECK("and subscribes", wrote(device.ask(watch()), listBytes));
 	const auto bytes = number(9);
 	const std::array<std::byte, 5> five{std::byte{9}};
 	const auto kept = [&device](const char* what, const Frame& frame) {
@@ -327,7 +330,7 @@ void waiting()
 {
 	Device device;
 	CHECK("a host opens", open(device, 7) && answers(device, 7, 1));
-	CHECK("and subscribes", wrote(device.ask(watch()), sw::subscriptionBytes(1)));
+	CHECK("and subscribes", wrote(device.ask(watch()), listBytes));
 	const auto held = [&device](const Frame& frame) {
 		const auto fed = device.server.receiveFrame(frame);
 		return fed.status == Status::Blocked && fed.consumed == 0 && device.server.session() == 7;
@@ -383,7 +386,7 @@ void stream()
 	};
 	CHECK("a session over TCP", wrote(ask(session(7)), 4));
 	CHECK("a second one is refused", !wrote(ask(session(9)), 4) && device.server.session() == 7);
-	CHECK("a subscription over TCP", wrote(ask(watch()), sw::subscriptionBytes(1)));
+	CHECK("a subscription over TCP", wrote(ask(watch()), listBytes));
 	CHECK("its pushes", device.run(500).count == 10);
 	CHECK("a list over TCP", !ask(list()).empty() && device.server.session() == 7);
 	CHECK("stops none of them", device.run(500).count == 10);

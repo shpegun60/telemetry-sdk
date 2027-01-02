@@ -13,7 +13,7 @@
  */
 #include <telemetry/Device.hpp>
 
-#include <integration/encoded/Subscriber.hpp>
+#include <integration/encoded/ListSubscriber.hpp>
 #include <resource/protocol/Packets.hpp>
 
 #include <array>
@@ -27,7 +27,7 @@ namespace tcp = telemetry::integration::tcp;
 namespace ew = telemetry::protocol::encoded;
 namespace rc = resource::protocol::client;
 namespace en = telemetry::integration::encoded;
-namespace sw = telemetry::protocol::encoded::subscribe;
+namespace lists = telemetry::protocol::encoded::lists;
 
 // Semihosting: the only output.
 namespace {
@@ -363,20 +363,21 @@ void prepareBatch()
 	             1500);
 }
 
-en::Subscriber subscriber;
+en::BasicListSubscriber<8> subscriber;
 
 void prepareSubscribe()
 {
-	std::array<std::uint32_t, 8> ids{};
-	ids[0] = ts::idOf<model, "dev/R0">();
-	ids[1] = ts::idOf<model, "dev/R1">();
-	ids[2] = ts::idOf<model, "dev/R2">();
-	ids[3] = ts::idOf<model, "dev/R3">();
-	ids[4] = ts::idOf<model, "dev/R4">();
-	ids[5] = ts::idOf<model, "dev/R5">();
-	ids[6] = ts::idOf<model, "dev/R6">();
-	ids[7] = ts::idOf<model, "dev/R7">();
-	expect(subscriber.start({sw::Mode::Every, 100, 0, 60000}, ids, session, 4), "subscribe start");
+	const std::array<lists::Item, 8> items{{{ts::idOf<model, "dev/R0">(), 0, 4},
+	                                        {ts::idOf<model, "dev/R1">(), 0, 4},
+	                                        {ts::idOf<model, "dev/R2">(), 0, 4},
+	                                        {ts::idOf<model, "dev/R3">(), 0, 4},
+	                                        {ts::idOf<model, "dev/R4">(), 0, 4},
+	                                        {ts::idOf<model, "dev/R5">(), 0, 4},
+	                                        {ts::idOf<model, "dev/R6">(), 0, 4},
+	                                        {ts::idOf<model, "dev/R7">(), 0, 4}}};
+	expect(subscriber.start({.mode = lists::Mode::Every, .periodMs = 100, .leaseMs = 60000}, items,
+	                        session, 4, server.push().capability()),
+	       "subscribe start");
 	const auto packet = subscriber.due(0);
 	expect(!packet.empty() && packet.size() <= frame.size(), "subscribe packet");
 	for (std::size_t i = 0; i < packet.size(); ++i)
@@ -430,8 +431,8 @@ extern "C" int main()
 	prepareSubscribe();
 	run("subscribe-write", fieldRead);
 	run("push", push, [] {
-		// One push of the eight Fields: header, count, eight records of 8 + 4 bytes.
-		expect(replies == 1 && lastReplySize == ew::headerBytes + 2 + 8 * 12, "push frame");
+		// One push of the eight Fields: 41 bytes and eight values of four.
+		expect(replies == 1 && lastReplySize == lists::pushHeaderBytes + 8 * 4, "push frame");
 	});
 	print(failures == 0 ? "RESULT ok\n" : "RESULT failed\n");
 	finish(failures == 0 ? 0 : 1);
