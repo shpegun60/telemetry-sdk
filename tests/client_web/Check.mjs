@@ -329,7 +329,7 @@ for (const [operation, dispatch, endpoint] of [
 	equal(client.recoveryRequired, false);
 }
 // So is the number of a file's answer, and an unknown one with data behind it is none.
-for (const [resourceStatus, data, message] of [[ 9, 0, /refused/ ], [ 200, 0, /refused/ ],
+for (const [resourceStatus, data, message] of [[ 9, 0, /refused/ ], [ 200, 0, /number 200/ ],
                                                [ 200, 1, /Malformed/ ]]) {
 	const refusal = new Uint8Array(14);
 	refusal[0] = resourceStatus;

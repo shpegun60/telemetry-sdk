@@ -711,9 +711,10 @@ struct ConnectionSession::Impl {
 		}
 		if (reply.response.status != ::resource::Status::Ok) {
 			push.subscriber->refused();
-			return setWatch(ConnectionSession::WatchState::Refused,
-			                QStringLiteral("the device refused the subscription (code %1)")
-			                    .arg(static_cast<int>(reply.response.status)));
+			return setWatch(
+			    ConnectionSession::WatchState::Refused,
+			    fileRefused(reply.response.status,
+			                QStringLiteral("the device refused the subscription (code %1)")));
 		}
 		if (push.state == ConnectionSession::WatchState::Starting)
 			setWatch(ConnectionSession::WatchState::Running);
@@ -991,7 +992,12 @@ struct ConnectionSession::Impl {
 			endRename(Result::RenamedNotKept, rename.unsaved);
 	}
 
-	// Why the device did not take the name, in its own number.
+	static bool knownNumber(::resource::Status status) noexcept
+	{
+		return status <= ::resource::Status::Busy;
+	}
+
+	// Why the device did not take the name.
 	static QString nameRefused(::resource::Status status)
 	{
 		switch (status) {
@@ -999,16 +1005,21 @@ struct ConnectionSession::Impl {
 				return QStringLiteral("the device does not let its name be changed");
 			case ::resource::Status::InvalidData:
 				return QStringLiteral("the device refused the name");
-			case ::resource::Status::NoRoom:
-				return QStringLiteral("the device has no room for it");
-			case ::resource::Status::Busy:
-				return QStringLiteral("the device cannot take it now: try again in a moment");
 			default:
-				return status > ::resource::Status::Busy
-				           ? detail::unknownNumber(static_cast<std::uint8_t>(status))
-				           : QStringLiteral("the device refused it (code %1)")
-				                 .arg(static_cast<int>(status));
+				return fileRefused(status, QStringLiteral("the device refused it (code %1)"));
 		}
+	}
+
+	// A file's refusal: the reasons that help, or the number in the words given.
+	static QString fileRefused(::resource::Status status, const QString& otherwise)
+	{
+		if (!knownNumber(status))
+			return detail::unknownNumber(static_cast<std::uint8_t>(status));
+		return status == ::resource::Status::NoRoom
+		           ? QStringLiteral("the device has no room for it")
+		       : status == ::resource::Status::Busy
+		           ? QStringLiteral("the device cannot take it now: try again in a moment")
+		           : otherwise.arg(static_cast<int>(status));
 	}
 
 	// The WRITE of the renamed file answered.
@@ -1033,9 +1044,11 @@ struct ConnectionSession::Impl {
 			readBack();
 			return;
 		}
-		// A clean refusal changed nothing: no read-back.
-		if (result.operation.status == client::Status::Ok && result.parsed &&
-		    result.reply.status != ::resource::Status::Ok) {
+		// A clean refusal changed nothing: no read-back. Of a number without a name
+		// here nobody knows what it changed.
+		const bool answered = result.operation.status == client::Status::Ok && result.parsed;
+		if (answered && result.reply.status != ::resource::Status::Ok &&
+		    knownNumber(result.reply.status)) {
 			endRename(Result::NotRenamed, nameRefused(result.reply.status));
 			return;
 		}
@@ -1043,7 +1056,9 @@ struct ConnectionSession::Impl {
 		rename.unclear = result.operation.status != client::Status::Ok
 		                     ? QStringLiteral("the device did not reply")
 		                 : !result.parsed ? QStringLiteral("the device's reply could not be read")
-		                                  : QStringLiteral("the device stopped partway through");
+		                 : !knownNumber(result.reply.status)
+		                     ? nameRefused(result.reply.status)
+		                     : QStringLiteral("the device stopped partway through");
 		readBack();
 	}
 
@@ -1089,6 +1104,12 @@ struct ConnectionSession::Impl {
 		    : result.reply.status == ::resource::Status::NoRoom
 		        ? QStringLiteral(
 		              "the device has no room to save it, so keeps it only until it restarts")
+		    : result.reply.status == ::resource::Status::Busy
+		        ? QStringLiteral("the device could not save it just now, so keeps it only until it "
+		                         "restarts: rename it again in a moment")
+		    : !knownNumber(result.reply.status)
+		        ? nameRefused(result.reply.status) +
+		              QStringLiteral(", so whether it keeps the name after a restart is not known")
 		        : QStringLiteral(
 		              "the device could not save it (code %1), so keeps it only until it "
 		              "restarts")

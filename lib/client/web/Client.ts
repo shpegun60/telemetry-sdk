@@ -1851,6 +1851,22 @@ function resourceWrite(fileIndex: number, offset: bigint, fragment: Uint8Array, 
 	return packet;
 }
 
+const unknownNumber = (number: number) =>
+    'The device reported an error this program does not know (number ' + number + ')';
+
+// The words of an RpcError. A number without a name here is of a device made later than this client;
+// of a write or a call nobody knows then whether it was done, nor where the router says 6 to 8, for it
+// says so also when the Command has run and its answer could not be made.
+function refusalWords(operation: Operation, dispatch: number, endpoint: number, otherwise: string)
+{
+	const last = {FieldRead : 0, FieldWrite : 5, Command : 7, Service : 4};
+	const named = dispatch !== 0 ? dispatch >= 4 && dispatch <= 9
+	                             : endpoint <= last[operation as keyof typeof codes];
+	const words = named ? otherwise : unknownNumber(dispatch || endpoint);
+	const open = operation !== 'FieldRead' && (!named || (dispatch >= 6 && dispatch <= 8));
+	return open ? words + ': it may have been done' : words;
+}
+
 function parseResource(reply: Uint8Array, bytes: number)
 {
 	ensure(reply instanceof Uint8Array, 'Exchange must return Uint8Array');
@@ -1864,7 +1880,7 @@ function parseResource(reply: Uint8Array, bytes: number)
 		           (bytes === 14 ? data.getUint32(9, true) === 0 && reply[13] === 0
 		                         : data.getUint16(10, true) === 0 && reply[9] === 0),
 		       'Malformed Resource refusal');
-		throw new RpcError('Resource refused packet',
+		throw new RpcError(reply[0] <= 10 ? 'Resource refused packet' : unknownNumber(reply[0]),
 		                   {resourceStatus : reply[0], clientStatus : Status.TransportError});
 	}
 	return view(reply);
@@ -1995,15 +2011,18 @@ async function rpcPacketExchange(exchange: (packet: Uint8Array) => Uint8Array | 
 		ensure(endpointStatus === 0 && resultHeader.payloadBytes === 0,
 		       'Failed dispatch carried endpoint result');
 		if (!preserveRefusals)
-			throw new RpcError('Encoded dispatch refused operation',
-			                   {dispatchStatus, endpointStatus});
+			throw new RpcError(
+			    refusalWords(operation, dispatchStatus, 0, 'Encoded dispatch refused operation'),
+			    {dispatchStatus, endpointStatus});
 	}
 	const successful = endpointStatus === 0 || (operation === 'Command' && endpointStatus === 1);
 	const hasValue = operation === 'FieldRead' || operation === 'Service';
 	ensure((successful && hasValue) || resultHeader.payloadBytes === 0,
 	       'Operation/status must have no payload');
 	if (!successful && !preserveRefusals)
-		throw new RpcError('Endpoint refused operation', {dispatchStatus, endpointStatus});
+		throw new RpcError(
+		    refusalWords(operation, dispatchStatus, endpointStatus, 'Endpoint refused operation'),
+		    {dispatchStatus, endpointStatus});
 
 	return Object.freeze({
 		operation,
